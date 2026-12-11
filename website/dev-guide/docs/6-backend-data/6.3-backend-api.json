@@ -3,10 +3,10 @@
   "title": "Backend and VoIP API Classes and Functions",
   "intro": "Reference documentation covering deployed Firebase Cloud Functions (`functions/index.js`), helper modules (`functions/src/`), admin/maintenance scripts (`functions/scripts/`), and the VoIP Signaling API (`website/voip-library/src/`).",
   "stats": {
-    "files": 45,
+    "files": 49,
     "groups": 4,
-    "types": 2,
-    "functions": 316,
+    "types": 26,
+    "functions": 325,
     "deployedExports": 70
   },
   "groups": [
@@ -15,6 +15,29 @@
       "title": "Deployed Cloud Functions",
       "subtitle": "Production HTTPS Callables, Firestore Triggers, and Scheduled Functions exported by `functions/index.js`",
       "files": [
+        {
+          "fileName": "index.js",
+          "path": "functions/index.js",
+          "packageName": "functions/index.js",
+          "summary": "Deployment entry point, keep callable names stable while implementations stay feature scoped.",
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "exports",
+              "qualifiedName": "functions.exports",
+              "enclosingType": "",
+              "badges": [
+                "entry point"
+              ],
+              "description": "Aggregates and exports all production Cloud Functions triggers from `functions/src/` modules plus the internal `exports._test` helper bundle.",
+              "syntax": "functions/index.js exports",
+              "params": [],
+              "returnType": "Record<string, CloudFunction>",
+              "returns": ""
+            }
+          ],
+          "functions": []
+        },
         {
           "fileName": "accountDeletion.js",
           "path": "functions/src/accountDeletion.js",
@@ -38,7 +61,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Administrator requesting the deletion."
                 },
                 {
                   "name": "data.uid",
@@ -75,7 +98,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Administrator creating the account."
                 }
               ],
               "returnType": "Promise<object>",
@@ -97,7 +120,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Administrator requesting the account list."
                 },
                 {
                   "name": "data.view",
@@ -134,7 +157,7 @@
                   "name": "event",
                   "type": "ScheduledEvent",
                   "defaultValue": "",
-                  "description": "Cloud Scheduler invocation (`configured schedule`)."
+                  "description": "Scheduler event for the once a minute expiry check."
                 }
               ],
               "returnType": "Promise<void>",
@@ -156,7 +179,7 @@
                   "name": "event",
                   "type": "FirestoreEvent",
                   "defaultValue": "",
-                  "description": "Cloud Firestore trigger event on `Firestore document path`."
+                  "description": "Event for a write to `appReleases/android`."
                 }
               ],
               "returnType": "Promise<void>",
@@ -178,7 +201,7 @@
                   "name": "event",
                   "type": "FirestoreEvent",
                   "defaultValue": "",
-                  "description": "Cloud Firestore trigger event on `Firestore document path`."
+                  "description": "Event for a write to `conversations/{conversationId}`."
                 }
               ],
               "returnType": "Promise<void>",
@@ -200,7 +223,7 @@
                   "name": "event",
                   "type": "FirestoreEvent",
                   "defaultValue": "",
-                  "description": "Cloud Firestore trigger event on `Firestore document path`."
+                  "description": "Event for a new document in `emergencyReports/{id}`."
                 }
               ],
               "returnType": "Promise<void>",
@@ -222,7 +245,7 @@
                   "name": "event",
                   "type": "FirestoreEvent",
                   "defaultValue": "",
-                  "description": "Cloud Firestore trigger event on `Firestore document path`."
+                  "description": "Event for an update to `friendInvites/{codeHash}`."
                 }
               ],
               "returnType": "Promise<void>",
@@ -244,7 +267,7 @@
                   "name": "event",
                   "type": "FirestoreEvent",
                   "defaultValue": "",
-                  "description": "Cloud Firestore trigger event on `Firestore document path`."
+                  "description": "Event for a write to `liveLocationSessions/{ownerUid}`."
                 }
               ],
               "returnType": "Promise<void>",
@@ -266,7 +289,7 @@
                   "name": "event",
                   "type": "FirestoreEvent",
                   "defaultValue": "",
-                  "description": "Cloud Firestore trigger event on `Firestore document path`."
+                  "description": "Event for a write to `safetyPlans/{ownerUid}`."
                 }
               ],
               "returnType": "Promise<void>",
@@ -288,7 +311,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account that just signed in on a new device."
                 }
               ],
               "returnType": "Promise<object>",
@@ -320,7 +343,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account attaching the encrypted PDF to its emergency report."
                 },
                 {
                   "name": "data.id",
@@ -355,7 +378,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Administrator reopening the report."
                 }
               ],
               "returnType": "Promise<object>",
@@ -378,7 +401,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Administrator resolving the report."
                 }
               ],
               "returnType": "Promise<object>",
@@ -401,7 +424,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account raising the emergency report."
                 },
                 {
                   "name": "data.id",
@@ -430,7 +453,7 @@
                   "name": "event",
                   "type": "FirestoreEvent",
                   "defaultValue": "",
-                  "description": "Cloud Firestore trigger event on `Firestore document path`."
+                  "description": "Event for a write to `mediaUploads/{jobId}`."
                 }
               ],
               "returnType": "Promise<void>",
@@ -453,7 +476,7 @@
                   "name": "event",
                   "type": "FirestoreEvent",
                   "defaultValue": "",
-                  "description": "Cloud Firestore trigger event on `Firestore document path`."
+                  "description": "Event for a write to `emergencyUploads/{jobId}`."
                 }
               ],
               "returnType": "Promise<void>",
@@ -476,7 +499,7 @@
                   "name": "event",
                   "type": "FirestoreEvent",
                   "defaultValue": "",
-                  "description": "Cloud Firestore trigger event on `Firestore document path`."
+                  "description": "Event for a new document in `emergencyReports/{id}`."
                 }
               ],
               "returnType": "Promise<void>",
@@ -508,7 +531,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account managing its fitness subscription."
                 },
                 {
                   "name": "data.action",
@@ -537,7 +560,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account asking the fitness coach."
                 }
               ],
               "returnType": "Promise<object>",
@@ -569,7 +592,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account claiming the invite code."
                 }
               ],
               "returnType": "Promise<object>",
@@ -592,7 +615,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account creating the invite code."
                 }
               ],
               "returnType": "Promise<object>",
@@ -615,7 +638,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account whose active invite code is returned."
                 }
               ],
               "returnType": "Promise<object>",
@@ -647,7 +670,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account cancelling its upload."
                 },
                 {
                   "name": "data.jobId",
@@ -676,7 +699,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account that started the upload."
                 },
                 {
                   "name": "data.jobId",
@@ -711,7 +734,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account starting the upload."
                 }
               ],
               "returnType": "Promise<object>",
@@ -734,7 +757,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account deleting the media object."
                 },
                 {
                   "name": "data.mediaId",
@@ -763,7 +786,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account requesting the download link."
                 },
                 {
                   "name": "data.mediaId",
@@ -792,7 +815,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account sharing the document into the conversation."
                 }
               ],
               "returnType": "Promise<object>",
@@ -815,7 +838,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account changing who can open the document."
                 },
                 {
                   "name": "data.mediaId",
@@ -862,7 +885,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account registering the additional device."
                 },
                 {
                   "name": "data.mediaId",
@@ -897,7 +920,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account changing the evidence marker."
                 },
                 {
                   "name": "data.mediaId",
@@ -926,7 +949,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account uploading the part."
                 },
                 {
                   "name": "data.jobId",
@@ -970,7 +993,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account asking to reach the peer."
                 },
                 {
                   "name": "data.username",
@@ -1008,7 +1031,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account running the food search."
                 },
                 {
                   "name": "data.query",
@@ -1076,7 +1099,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account enrolling in password recovery."
                 },
                 {
                   "name": "data.registrationRequest",
@@ -1105,7 +1128,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account starting a recovery unlock."
                 },
                 {
                   "name": "data.startLoginRequest",
@@ -1134,7 +1157,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account finishing the recovery rotation."
                 },
                 {
                   "name": "data.opaqueRecordId",
@@ -1169,7 +1192,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account completing recovery enrollment."
                 },
                 {
                   "name": "data.opaqueRecordId",
@@ -1210,7 +1233,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account completing the recovery unlock."
                 },
                 {
                   "name": "data.sessionId",
@@ -1269,7 +1292,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account staging a new recovery record."
                 }
               ],
               "returnType": "Promise<object>",
@@ -1292,7 +1315,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account removing its recovery record."
                 }
               ],
               "returnType": "Promise<object>",
@@ -1315,7 +1338,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account rotating its recovery record."
                 }
               ],
               "returnType": "Promise<object>",
@@ -1346,7 +1369,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Staff or admin account finishing first login setup."
                 },
                 {
                   "name": "data.fullName",
@@ -1392,7 +1415,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Caller context for the login lookup."
                 },
                 {
                   "name": "data.identifier",
@@ -1432,7 +1455,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Staff or admin account whose login alias is restored."
                 }
               ],
               "returnType": "Promise<object>",
@@ -1463,7 +1486,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Caller context for the sign up request."
                 }
               ],
               "returnType": "Promise<object>",
@@ -1494,7 +1517,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account submitting or completing the consultation."
                 },
                 {
                   "name": "data.action",
@@ -1531,7 +1554,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Staff member changing their availability."
                 },
                 {
                   "name": "data.available",
@@ -1559,7 +1582,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Staff or admin listing consultations."
                 }
               ],
               "returnType": "Promise<object>",
@@ -1581,7 +1604,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Plan owner requesting recipient keys."
                 }
               ],
               "returnType": "Promise<object>",
@@ -1603,7 +1626,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Plan owner choosing who can view the plan."
                 },
                 {
                   "name": "data.contacts",
@@ -1631,7 +1654,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account saving safety plan edits."
                 },
                 {
                   "name": "data.ownerUid",
@@ -1677,7 +1700,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Safe Contact requesting shared plans."
                 }
               ],
               "returnType": "Promise<object>",
@@ -1708,7 +1731,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Member adding the participant."
                 },
                 {
                   "name": "data.conversationId",
@@ -1742,7 +1765,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Member leaving the group."
                 },
                 {
                   "name": "data.conversationId",
@@ -1770,7 +1793,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Group owner removing the participant."
                 },
                 {
                   "name": "data.conversationId",
@@ -1804,7 +1827,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account requesting organization staff."
                 },
                 {
                   "name": "data.conversationId",
@@ -1832,7 +1855,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Staff member escalating the conversation."
                 },
                 {
                   "name": "data.conversationId",
@@ -1860,7 +1883,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account adding the Safe Contact to the consultation."
                 },
                 {
                   "name": "data.safeContactUid",
@@ -1888,7 +1911,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Staff member closing the ticket."
                 },
                 {
                   "name": "data.conversationId",
@@ -1931,7 +1954,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Conversation participant repairing key data."
                 },
                 {
                   "name": "data.conversationId",
@@ -1959,7 +1982,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "Account requesting the ticket repair."
                 }
               ],
               "returnType": "Promise<object>",
@@ -1990,7 +2013,7 @@
                   "name": "event",
                   "type": "FirestoreEvent",
                   "defaultValue": "",
-                  "description": "Cloud Firestore trigger event on `conversations/{conversationId}`."
+                  "description": "Event for a write to `conversations/{conversationId}`."
                 }
               ],
               "returnType": "Promise<void>",
@@ -2012,7 +2035,7 @@
                   "name": "request.auth",
                   "type": "AuthData (Firebase)",
                   "defaultValue": "",
-                  "description": "Verified Firebase Authentication caller context (`uid`, email, and custom claims role)."
+                  "description": "User creating or cancelling the ticket."
                 },
                 {
                   "name": "data.action",
@@ -2061,7 +2084,7 @@
                   "name": "event",
                   "type": "FirestoreEvent",
                   "defaultValue": "",
-                  "description": "Cloud Firestore trigger event on `accountDirectory/{username}`."
+                  "description": "Event for a write to `accountDirectory/{username}`."
                 }
               ],
               "returnType": "Promise<void>",
@@ -2083,7 +2106,7 @@
                   "name": "event",
                   "type": "FirestoreEvent",
                   "defaultValue": "",
-                  "description": "Cloud Firestore trigger event on `conversations/{conversationId}/deviceKeys/{deviceKeyId}`."
+                  "description": "Event for a write to `conversations/{conversationId}/deviceKeys/{deviceKeyId}`."
                 }
               ],
               "returnType": "Promise<void>",
@@ -2105,7 +2128,7 @@
                   "name": "event",
                   "type": "FirestoreEvent",
                   "defaultValue": "",
-                  "description": "Cloud Firestore trigger event on `conversations/{conversationId}`."
+                  "description": "Event for a write to `conversations/{conversationId}`."
                 }
               ],
               "returnType": "Promise<void>",
@@ -2127,7 +2150,7 @@
                   "name": "event",
                   "type": "FirestoreEvent",
                   "defaultValue": "",
-                  "description": "Cloud Firestore trigger event on `files/{fileId}`."
+                  "description": "Event for a write to `files/{fileId}`."
                 }
               ],
               "returnType": "Promise<void>",
@@ -2149,7 +2172,7 @@
                   "name": "event",
                   "type": "FirestoreEvent",
                   "defaultValue": "",
-                  "description": "Cloud Firestore trigger event on `safetyPlans/{ownerUid}`."
+                  "description": "Event for a write to `safetyPlans/{ownerUid}`."
                 }
               ],
               "returnType": "Promise<void>",
@@ -2322,7 +2345,22 @@
           "path": "functions/src/accountPolicy.js",
           "packageName": "functions/src",
           "summary": "Checks account rules.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "accountPolicyExports",
+              "qualifiedName": "accountPolicyExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "All account roles: checks account rules.",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "accountPolicyExports",
+              "returns": ""
+            }
+          ],
           "functions": [
             {
               "entryKind": "function",
@@ -2658,7 +2696,22 @@
           "path": "functions/src/accountStorage.js",
           "packageName": "functions/src",
           "summary": "Stores account profiles and username claims.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "accountStorageExports",
+              "qualifiedName": "accountStorageExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "All account roles: stores account profiles and username claims.",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "accountStorageExports",
+              "returns": ""
+            }
+          ],
           "functions": [
             {
               "entryKind": "function",
@@ -3300,7 +3353,22 @@
           "path": "functions/src/emailService.js",
           "packageName": "functions/src",
           "summary": "Sends transactional email notifications over Hostinger SMTP with consent and idempotency checks.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "emailServiceExports",
+              "qualifiedName": "emailServiceExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "Sends transactional email notifications over Hostinger SMTP with consent and idempotency checks.",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "emailServiceExports",
+              "returns": ""
+            }
+          ],
           "functions": [
             {
               "entryKind": "function",
@@ -3747,6 +3815,29 @@
           ]
         },
         {
+          "fileName": "firebaseAdminClient.js",
+          "path": "functions/src/firebaseAdminClient.js",
+          "packageName": "functions/src",
+          "summary": "All cloud account roles, shares one Firebase Admin client across callable functions.",
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "firebaseAdminClientExports",
+              "qualifiedName": "firebaseAdminClientExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "All cloud account roles: shares one Firebase Admin client across callable functions.",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "firebaseAdminClientExports",
+              "returns": ""
+            }
+          ],
+          "functions": []
+        },
+        {
           "fileName": "fitnessAi.js",
           "path": "functions/src/fitnessAi.js",
           "packageName": "functions/src",
@@ -3900,7 +3991,22 @@
           "path": "functions/src/fitnessAiBilling.js",
           "packageName": "functions/src",
           "summary": "Backend module `functions/src/fitnessAiBilling.js`.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "fitnessAiBillingExports",
+              "qualifiedName": "fitnessAiBillingExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "fitnessAiBillingExports",
+              "returns": ""
+            }
+          ],
           "functions": [
             {
               "entryKind": "function",
@@ -3973,6 +4079,29 @@
               "returns": ""
             }
           ]
+        },
+        {
+          "fileName": "fitnessAiKnowledge.js",
+          "path": "functions/src/fitnessAiKnowledge.js",
+          "packageName": "functions/src",
+          "summary": "Versioned, curated guidance supplied with each request. User conversations never train a model.",
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "fitnessAiKnowledge",
+              "qualifiedName": "fitnessAiKnowledge",
+              "enclosingType": "",
+              "badges": [
+                "module export"
+              ],
+              "description": "Versioned, curated guidance supplied with each request. User conversations never train a model.",
+              "syntax": "module.exports",
+              "params": [],
+              "returnType": "string | object",
+              "returns": ""
+            }
+          ],
+          "functions": []
         },
         {
           "fileName": "friendInvites.js",
@@ -4174,7 +4303,7 @@
               "badges": [
                 "function"
               ],
-              "description": "Builds an S3-compatible client scoped to the configured Cloudflare R2 account.",
+              "description": "Builds an S3 compatible client scoped to the configured Cloudflare R2 account.",
               "syntax": "function client(\n    r2 = { accountId: accountId.value(), accessKeyId: accessKeyId.value(), secretAccessKey: secretAccessKey.value(), }\n)",
               "params": [
                 {
@@ -4986,11 +5115,177 @@
           ]
         },
         {
+          "fileName": "opaqueClientBridge.js",
+          "path": "functions/src/opaqueClientBridge.js",
+          "packageName": "functions/src",
+          "summary": "Backend module `functions/src/opaqueClientBridge.js`.",
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "opaqueBridge",
+              "qualifiedName": "opaqueBridge",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "",
+              "syntax": "window.opaqueBridge =",
+              "params": [],
+              "returnType": "opaqueBridge",
+              "returns": ""
+            }
+          ],
+          "functions": [
+            {
+              "entryKind": "function",
+              "name": "init",
+              "qualifiedName": "opaqueBridge.init",
+              "enclosingType": "opaqueBridge",
+              "badges": [
+                "method",
+                "async"
+              ],
+              "description": "",
+              "syntax": "opaqueBridge.init = async function()",
+              "params": [],
+              "returnType": "Promise<any>",
+              "returns": ""
+            },
+            {
+              "entryKind": "function",
+              "name": "startRegistration",
+              "qualifiedName": "opaqueBridge.startRegistration",
+              "enclosingType": "opaqueBridge",
+              "badges": [
+                "method",
+                "async"
+              ],
+              "description": "",
+              "syntax": "opaqueBridge.startRegistration = async function(password)",
+              "params": [
+                {
+                  "name": "password",
+                  "type": "Any",
+                  "defaultValue": "",
+                  "description": ""
+                }
+              ],
+              "returnType": "Promise<any>",
+              "returns": ""
+            },
+            {
+              "entryKind": "function",
+              "name": "finishRegistration",
+              "qualifiedName": "opaqueBridge.finishRegistration",
+              "enclosingType": "opaqueBridge",
+              "badges": [
+                "method",
+                "async"
+              ],
+              "description": "",
+              "syntax": "opaqueBridge.finishRegistration = async function(state, response, password)",
+              "params": [
+                {
+                  "name": "state",
+                  "type": "Any",
+                  "defaultValue": "",
+                  "description": ""
+                },
+                {
+                  "name": "response",
+                  "type": "ServerResponse",
+                  "defaultValue": "",
+                  "description": ""
+                },
+                {
+                  "name": "password",
+                  "type": "Any",
+                  "defaultValue": "",
+                  "description": ""
+                }
+              ],
+              "returnType": "Promise<any>",
+              "returns": ""
+            },
+            {
+              "entryKind": "function",
+              "name": "startLogin",
+              "qualifiedName": "opaqueBridge.startLogin",
+              "enclosingType": "opaqueBridge",
+              "badges": [
+                "method",
+                "async"
+              ],
+              "description": "",
+              "syntax": "opaqueBridge.startLogin = async function(password)",
+              "params": [
+                {
+                  "name": "password",
+                  "type": "Any",
+                  "defaultValue": "",
+                  "description": ""
+                }
+              ],
+              "returnType": "Promise<any>",
+              "returns": ""
+            },
+            {
+              "entryKind": "function",
+              "name": "finishLogin",
+              "qualifiedName": "opaqueBridge.finishLogin",
+              "enclosingType": "opaqueBridge",
+              "badges": [
+                "method",
+                "async"
+              ],
+              "description": "",
+              "syntax": "opaqueBridge.finishLogin = async function(state, response, password)",
+              "params": [
+                {
+                  "name": "state",
+                  "type": "Any",
+                  "defaultValue": "",
+                  "description": ""
+                },
+                {
+                  "name": "response",
+                  "type": "ServerResponse",
+                  "defaultValue": "",
+                  "description": ""
+                },
+                {
+                  "name": "password",
+                  "type": "Any",
+                  "defaultValue": "",
+                  "description": ""
+                }
+              ],
+              "returnType": "Promise<any>",
+              "returns": ""
+            }
+          ]
+        },
+        {
           "fileName": "opaqueRecovery.js",
           "path": "functions/src/opaqueRecovery.js",
           "packageName": "functions/src",
           "summary": "Backend module `functions/src/opaqueRecovery.js`.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "opaqueRecoveryExports",
+              "qualifiedName": "opaqueRecoveryExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "opaqueRecoveryExports",
+              "returns": ""
+            }
+          ],
           "functions": [
             {
               "entryKind": "function",
@@ -5301,7 +5596,22 @@
           "path": "functions/src/safetyChecklistMerge.js",
           "packageName": "functions/src",
           "summary": "Three-way checklist merging keeps independent row and property edits together.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "safetyChecklistMergeExports",
+              "qualifiedName": "safetyChecklistMergeExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "Three-way checklist merging keeps independent row and property edits together.",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "safetyChecklistMergeExports",
+              "returns": ""
+            }
+          ],
           "functions": [
             {
               "entryKind": "function",
@@ -5364,7 +5674,22 @@
           "path": "functions/src/safetyPlanAccess.js",
           "packageName": "functions/src",
           "summary": "Checks who can read or edit a safety plan.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "safetyPlanAccessExports",
+              "qualifiedName": "safetyPlanAccessExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "Users and support staff: checks who can read or edit a safety plan.",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "safetyPlanAccessExports",
+              "returns": ""
+            }
+          ],
           "functions": [
             {
               "entryKind": "function",
@@ -5482,7 +5807,22 @@
           "path": "functions/src/safetyPlanPolicy.js",
           "packageName": "functions/src",
           "summary": "Checks safety plan rules.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "safetyPlanPolicyExports",
+              "qualifiedName": "safetyPlanPolicyExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "Users and support staff: checks safety plan rules.",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "safetyPlanPolicyExports",
+              "returns": ""
+            }
+          ],
           "functions": [
             {
               "entryKind": "function",
@@ -6026,7 +6366,22 @@
           "path": "functions/src/supportTicketNumbers.js",
           "packageName": "functions/src",
           "summary": "Support tickets, reserves one organization-wide number for each new ticket.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "supportTicketNumbersExports",
+              "qualifiedName": "supportTicketNumbersExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "Support tickets: reserves one organization-wide number for each new ticket.",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "supportTicketNumbersExports",
+              "returns": ""
+            }
+          ],
           "functions": [
             {
               "entryKind": "function",
@@ -6755,7 +7110,22 @@
           "path": "functions/scripts/firebase-admin-app.js",
           "packageName": "functions/scripts",
           "summary": "Uses the Firebase Admin SDK's supported Application Default Credentials flow.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "firebase-admin-appExports",
+              "qualifiedName": "firebase-admin-appExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "Uses the Firebase Admin SDK's supported Application Default Credentials flow.",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "firebase-admin-appExports",
+              "returns": ""
+            }
+          ],
           "functions": [
             {
               "entryKind": "function",
@@ -6791,7 +7161,22 @@
           "path": "functions/scripts/load-test-account-fixtures.js",
           "packageName": "functions/scripts",
           "summary": "Builds repeatable fictional profiles for the Alberta and British Columbia load test.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "load-test-account-fixturesExports",
+              "qualifiedName": "load-test-account-fixturesExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "Builds repeatable fictional profiles for the Alberta and British Columbia load test.",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "load-test-account-fixturesExports",
+              "returns": ""
+            }
+          ],
           "functions": [
             {
               "entryKind": "function",
@@ -6914,7 +7299,22 @@
           "path": "functions/scripts/load-test-location-simulation.js",
           "packageName": "functions/scripts",
           "summary": "Builds repeatable city route loops and calculates where a test user should be at any time.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "load-test-location-simulationExports",
+              "qualifiedName": "load-test-location-simulationExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "Builds repeatable city route loops and calculates where a test user should be at any time.",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "load-test-location-simulationExports",
+              "returns": ""
+            }
+          ],
           "functions": [
             {
               "entryKind": "function",
@@ -7298,7 +7698,22 @@
           "path": "functions/scripts/publish-android-release.js",
           "packageName": "functions/scripts",
           "summary": "Backend module `functions/scripts/publish-android-release.js`.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "publish-android-releaseExports",
+              "qualifiedName": "publish-android-releaseExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "publish-android-releaseExports",
+              "returns": ""
+            }
+          ],
           "functions": [
             {
               "entryKind": "function",
@@ -7446,6 +7861,121 @@
                   "name": "env",
                   "type": "Any",
                   "defaultValue": "process.env",
+                  "description": ""
+                }
+              ],
+              "returnType": "Promise<any>",
+              "returns": ""
+            }
+          ]
+        },
+        {
+          "fileName": "purgePlaintextOcr.js",
+          "path": "functions/scripts/purgePlaintextOcr.js",
+          "packageName": "functions/scripts",
+          "summary": "Removes old plaintext OCR fields after an explicit project check.",
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "purgePlaintextOcrExports",
+              "qualifiedName": "purgePlaintextOcrExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "Admins: removes old plaintext OCR fields after an explicit project check.",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "purgePlaintextOcrExports",
+              "returns": ""
+            }
+          ],
+          "functions": [
+            {
+              "entryKind": "function",
+              "name": "valueAfter",
+              "qualifiedName": "valueAfter",
+              "enclosingType": "",
+              "badges": [
+                "function"
+              ],
+              "description": "",
+              "syntax": "function valueAfter(flag, args)",
+              "params": [
+                {
+                  "name": "flag",
+                  "type": "Any",
+                  "defaultValue": "",
+                  "description": ""
+                },
+                {
+                  "name": "args",
+                  "type": "Any",
+                  "defaultValue": "",
+                  "description": ""
+                }
+              ],
+              "returnType": "any",
+              "returns": ""
+            },
+            {
+              "entryKind": "function",
+              "name": "parseArgs",
+              "qualifiedName": "parseArgs",
+              "enclosingType": "",
+              "badges": [
+                "function"
+              ],
+              "description": "",
+              "syntax": "function parseArgs(args)",
+              "params": [
+                {
+                  "name": "args",
+                  "type": "Any",
+                  "defaultValue": "",
+                  "description": ""
+                }
+              ],
+              "returnType": "any",
+              "returns": ""
+            },
+            {
+              "entryKind": "function",
+              "name": "hasPlaintextOcr",
+              "qualifiedName": "hasPlaintextOcr",
+              "enclosingType": "",
+              "badges": [
+                "function"
+              ],
+              "description": "",
+              "syntax": "function hasPlaintextOcr(data)",
+              "params": [
+                {
+                  "name": "data",
+                  "type": "Any",
+                  "defaultValue": "",
+                  "description": ""
+                }
+              ],
+              "returnType": "any",
+              "returns": ""
+            },
+            {
+              "entryKind": "function",
+              "name": "purge",
+              "qualifiedName": "purge",
+              "enclosingType": "",
+              "badges": [
+                "function",
+                "async"
+              ],
+              "description": "",
+              "syntax": "async function purge({projectId, apply})",
+              "params": [
+                {
+                  "name": "options",
+                  "type": "Object ({projectId, apply})",
+                  "defaultValue": "",
                   "description": ""
                 }
               ],
@@ -7849,6 +8379,20 @@
               "syntax": "class FirebaseCallStore",
               "params": [],
               "returnType": "FirebaseCallStore",
+              "returns": ""
+            },
+            {
+              "entryKind": "type",
+              "name": "callsExports",
+              "qualifiedName": "callsExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "callsExports",
               "returns": ""
             }
           ],
@@ -8315,7 +8859,22 @@
           "path": "website/voip-library/src/config.js",
           "packageName": "website/voip-library/src",
           "summary": "Backend module `website/voip-library/src/config.js`.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "configExports",
+              "qualifiedName": "configExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "configExports",
+              "returns": ""
+            }
+          ],
           "functions": [
             {
               "entryKind": "function",
@@ -8345,7 +8904,22 @@
           "path": "website/voip-library/src/firebase.js",
           "packageName": "website/voip-library/src",
           "summary": "Backend module `website/voip-library/src/firebase.js`.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "firebaseExports",
+              "qualifiedName": "firebaseExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "firebaseExports",
+              "returns": ""
+            }
+          ],
           "functions": [
             {
               "entryKind": "function",
@@ -8417,7 +8991,22 @@
           "path": "website/voip-library/src/index.js",
           "packageName": "website/voip-library/src",
           "summary": "Backend module `website/voip-library/src/index.js`.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "indexExports",
+              "qualifiedName": "indexExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "indexExports",
+              "returns": ""
+            }
+          ],
           "functions": []
         },
         {
@@ -8425,7 +9014,22 @@
           "path": "website/voip-library/src/livekit.js",
           "packageName": "website/voip-library/src",
           "summary": "Backend module `website/voip-library/src/livekit.js`.",
-          "types": [],
+          "types": [
+            {
+              "entryKind": "type",
+              "name": "livekitExports",
+              "qualifiedName": "livekitExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "livekitExports",
+              "returns": ""
+            }
+          ],
           "functions": [
             {
               "entryKind": "function",
@@ -8468,6 +9072,20 @@
               "syntax": "class ApiError extends Error",
               "params": [],
               "returnType": "ApiError",
+              "returns": ""
+            },
+            {
+              "entryKind": "type",
+              "name": "serverExports",
+              "qualifiedName": "serverExports",
+              "enclosingType": "",
+              "badges": [
+                "module object"
+              ],
+              "description": "",
+              "syntax": "module.exports =",
+              "params": [],
+              "returnType": "serverExports",
               "returns": ""
             }
           ],
