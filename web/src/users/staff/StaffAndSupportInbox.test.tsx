@@ -275,8 +275,9 @@ describe("StaffDashboardPage, ConsultationWorkspace, StaffSafetyPlanEditor, and 
 
     // Open shared media & shared incident entry modals.
     fireEvent.click(screen.getByText("id-card.jpg").closest("button")!);
+    const closePreview = await screen.findByRole("button", { name: "Close dialog" });
     await waitFor(() => expect(screen.getByAltText("id-card.jpg")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+    fireEvent.click(closePreview);
 
     fireEvent.click(screen.getByText("Incident").closest("button")!);
     await waitFor(() => expect(screen.getByText("Incident Report")).toBeTruthy());

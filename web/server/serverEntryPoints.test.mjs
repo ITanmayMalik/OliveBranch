@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 
 const server = vi.hoisted(() => ({
   app: { use: vi.fn(), listen: vi.fn() },
+  productionHttp: { once: vi.fn(), off: vi.fn() },
   http: { listen: vi.fn(), close: vi.fn() },
   vite: { middlewares: vi.fn(), close: vi.fn() },
   startVite: vi.fn(),
@@ -21,6 +22,10 @@ vi.mock("node:fs/promises", () => ({ readFile: server.readFile }));
 vi.mock("node:fs", () => ({ existsSync: server.fileExists }));
 vi.mock("./httpApp.mjs", () => ({ createServerApp: server.createApp }));
 vi.mock("./pageSecurity.mjs", () => ({ renderPageHtml: server.renderHtml }));
+vi.mock("../scripts/deploy-notify.mjs", () => ({
+  notifyServerLive: vi.fn(),
+  notifyServerFailure: vi.fn(),
+}));
 
 describe("website server entry points", () => {
   beforeEach(() => {
@@ -36,7 +41,7 @@ describe("website server entry points", () => {
     server.startVite.mockResolvedValue(server.vite);
     server.readFile.mockResolvedValue("<html>app shell</html>");
     server.renderHtml.mockReturnValue("<html>rendered app</html>");
-    server.app.listen.mockImplementation((_port, _host, started) => started());
+    server.app.listen.mockReturnValue(server.productionHttp);
     server.http.listen.mockImplementation((_port, _host, started) => started());
   });
 
@@ -48,8 +53,14 @@ describe("website server entry points", () => {
   it("serves private routes without caching and applies cache rules for build assets and the download QR", async () => {
     server.fileExists.mockReturnValue(true);
     await import("./productionServer.mjs");
-    expect(server.loadEnv).toHaveBeenCalledExactlyOnceWith(resolve(import.meta.dirname, "../.env.local"));
+    expect(server.loadEnv.mock.calls).toEqual([
+      [resolve(import.meta.dirname, "../.env.local")],
+      [resolve(import.meta.dirname, "../.env")],
+    ]);
     expect(server.app.listen).toHaveBeenCalledExactlyOnceWith(4173, "0.0.0.0", expect.any(Function));
+    expect(server.productionHttp.once).toHaveBeenCalledExactlyOnceWith("error", expect.any(Function));
+    server.app.listen.mock.calls[0][2]();
+    expect(server.productionHttp.off).toHaveBeenCalledExactlyOnceWith("error", server.productionHttp.once.mock.calls[0][1]);
 
     const [, staticOptions] = server.staticFiles.mock.calls[0];
     expect(staticOptions.index).toBe(false);
