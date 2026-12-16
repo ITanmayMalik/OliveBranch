@@ -456,7 +456,7 @@ export default function Profile() {
         });
       }}
     &gt;
-      &lt;h2&gt;Personal details&lt;/h2&gt;
+      &lt;h2&gt;The details that matter to you.&lt;/h2&gt;
       &lt;div className="form-grid"&gt;
         &lt;Field
           label="Full name"
@@ -465,7 +465,14 @@ export default function Profile() {
           required
           maxLength={120}
         /&gt;
-        &lt;BirthdayField defaultValue={p.dob} required /&gt;
+        &lt;Field
+          label="Date of birth"
+          type="date"
+          name="dob"
+          defaultValue={p.dob}
+          required
+          max={new Date().toISOString().slice(0, 10)}
+        /&gt;
         &lt;Field
           label="People affected"
           name="affectedNames"

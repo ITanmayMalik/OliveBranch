@@ -914,7 +914,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1195,18 +1195,18 @@
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">// Signed-in users: loads the account and keeps web session state in sync.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  accounts, cloudMode, firebase, observeAccountChanges,
+  accounts, cloudMode, triggerHash, firebase, observeAccountChanges,
 } from "../services/AccountService";
 import { database } from "../services/LocalDataStore";
 import {
   issueEntryLink, savedEntryLink, verifyEntryLink, validEntryToken,
 } from "../services/PrivateEntryLinks";
 import {
-  canonicalPath, siteDestination, siteMode, webCover, type SiteMode,
+  canonicalPath, coverForRoute, siteDestination, siteMode, type SiteMode,
 } from "../sites/SiteRouting";
 import {
-  emptyHistory, friendlyError, newEvent,
-  type Enrollment, type History, type Profile, type Role,
+  coverPath, covers, emptyHistory, friendlyError, newEvent, normalizeCover,
+  type Cover, type Enrollment, type History, type Profile, type Role,
   type Page, type Entry, type Event, type Category,
 } from "../domain/DomainModels";
 import { SessionContext, useSession, type SessionValue } from "./SessionContext";
@@ -1408,7 +1408,7 @@ export function SessionProvider({
 <span class="cstat-no" title="statement not covered" >          if (cloudMode) {</span>
             const { auth } = <span class="cstat-no" title="statement not covered" >await firebase()</span>;
 <span class="cstat-no" title="statement not covered" >            await auth.authStateReady();</span>
-<span class="cstat-no" title="statement not covered" >            authenticated = auth.currentUser?.uid === savedEnrollment.uid;</span>
+<span class="cstat-no" title="statement not covered" >            authenticated = auth.currentUser?.uid === savedEnrollment?.uid;</span>
           }
           const entryToken = <span class="cstat-no" title="statement not covered" >pendingEntry.current;</span>
 <span class="cstat-no" title="statement not covered" >          if (entryToken &amp;&amp; authenticated &amp;&amp; live &amp;&amp; pendingEntry.current === entryToken) {</span>
@@ -1547,7 +1547,7 @@ export function SessionProvider({
       return;
     }
 <span class="cstat-no" title="statement not covered" >    if (current &amp;&amp; current.uid === accounts.identity?.uid) {</span>
-<span class="cstat-no" title="statement not covered" >      setEnrollment({ ...current, webCover: webCover.id, triggerHash: p.triggerHash });</span>
+<span class="cstat-no" title="statement not covered" >      setEnrollment({ ...current, cover: p.coverType, triggerHash: p.triggerHash });</span>
 <span class="cstat-no" title="statement not covered" >      accounts.lock();</span>
       const saved = <span class="cstat-no" title="statement not covered" >await savedEntryLink(current.uid);</span>
       const savedToken = <span class="cstat-no" title="statement not covered" >saved ? new URL(saved).hash.slice(1) : "";</span>
@@ -1620,6 +1620,22 @@ export function SessionProvider({
     }
     setPersonalLink(await issueEntryLink(device.uid));
     setPhase("link");
+  }
+&nbsp;
+  // Checks cover-app input for the user's private trigger phrase.
+  async function <span class="fstat-no" title="function not covered" >searchTrigger(v</span>alue: string) {
+<span class="cstat-no" title="statement not covered" >    if (!enrollment || enrollment.cover !== cover || enrollment.role !== "USER") <span class="cstat-no" title="statement not covered" >return false;</span></span>
+<span class="cstat-no" title="statement not covered" >    if ((await triggerHash(value)) !== enrollment.triggerHash) <span class="cstat-no" title="statement not covered" >return false;</span></span>
+<span class="cstat-no" title="statement not covered" >    if (entryOwner.current !== enrollment.uid) {</span>
+      const saved = <span class="cstat-no" title="statement not covered" >await savedEntryLink(enrollment.uid);</span>
+      const token = <span class="cstat-no" title="statement not covered" >saved ? new URL(saved).hash.slice(1) : "";</span>
+<span class="cstat-no" title="statement not covered" >      if (!validEntryToken(token)) <span class="cstat-no" title="statement not covered" >return false;</span></span>
+<span class="cstat-no" title="statement not covered" >      pendingEntry.current = token;</span>
+<span class="cstat-no" title="statement not covered" >      entryOwner.current = enrollment.uid;</span>
+    }
+<span class="cstat-no" title="statement not covered" >    setMessage("");</span>
+<span class="cstat-no" title="statement not covered" >    setPhase("pin");</span>
+<span class="cstat-no" title="statement not covered" >    return true;</span>
   }
 &nbsp;
   // Verifies the link and PIN before loading private account data.
@@ -1739,7 +1755,7 @@ export function SessionProvider({
     &lt;SessionContext.Provider
       value={{
         path, go, phase, personalLink, hasEntryToken: Boolean(pendingEntry.current),
-        profile, history, enrollment, page, setPage, requestedConversation, setRequestedConversation, busy, message,
+        profile, history, enrollment, cover, page, setPage, requestedConversation, setRequestedConversation, busy, message,
 <span class="fstat-no" title="function not covered" >        clearMessage: () =&gt; <span class="cstat-no" title="statement not covered" >s</span>etMessage(""), p</span>erform, authenticate, completeSetup,
         beginEntry, quickExit, unlock, recoverEncryptedAccess, enablePasswordRecovery, refreshPasswordRecoveryStatus,
         hasEncryptedAccess: Boolean(accounts.identity &amp;&amp; accountKeysetSession.current(accounts.identity.uid)),

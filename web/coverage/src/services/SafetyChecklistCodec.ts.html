@@ -50,7 +50,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">100% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>11/11</span>
+                <span class='fraction'>7/7</span>
             </div>
         
             
@@ -382,41 +382,12 @@
 <span class="cline-any cline-yes">82x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">// Keep the same display order as Android's SAFETY_CHECKLIST_SECTIONS.
-export const safetySections = [
-  "documents",
-  "grab",
-  "destination",
-  "travel",
-  "contacts",
-  "finances",
-  "aftercare",
-] as const;
-export const olderSafetySections = ["essentials", "dependants"] as const;
-export const safetySectionLabels: Record&lt;string, string&gt; = {
-  documents: "Important documents",
-  grab: "Quick-grab necessities",
-  destination: "Safe destination",
-  travel: "Transportation",
-  contacts: "Trusted contact / safe place to stay",
-  finances: "Finances",
-  aftercare: "After leaving",
-  essentials: "Essential items and documents",
-  dependants: "Children, dependants and pets",
-};
-&nbsp;
-export type SafetyChecklistItem = {
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">export type SafetyChecklistItem = {
   id: string;
   text: string;
   checked: boolean;
   attachmentIds?: string[];
   excludedAttachmentIds?: string[];
-};
-&nbsp;
-export type SafetyChecklistConflictPreview = {
-  item: string;
-  property: string;
-  value: string;
 };
 &nbsp;
 function documentIds(value: unknown): string[] | undefined {

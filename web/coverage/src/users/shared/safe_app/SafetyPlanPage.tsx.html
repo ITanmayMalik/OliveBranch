@@ -1062,6 +1062,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1085,6 +1086,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1094,6 +1097,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
@@ -1119,6 +1124,10 @@
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1423,7 +1432,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">// All safe-app roles: shows and edits safety plans for allowed roles.
 import { useEffect, useRef, useState } from "react";
 import { ShieldCheck } from "lucide-react";
@@ -1437,11 +1445,8 @@ import {
   planMediaRecipients,
   resolvePlanConflict,
   readSafetyChecklist,
-  safetyChecklistConflictPreview,
   safetyChecklistText,
   safetySections,
-  olderSafetySections,
-  safetySectionLabels,
   saveField,
   sharedPlans,
   sharePlanWithContacts,
@@ -1733,13 +1738,13 @@ export default function SafetyPlan() {
   const kind = activeKind;
   return (
     &lt;div className="safety-plan-web"&gt;
-      {feedback &amp;&amp; (
-        &lt;div className="status-banner status-success" role="status"&gt;
-          &lt;span&gt;{feedback}&lt;/span&gt;
-          &lt;Button variant="quiet" <span class="fstat-no" title="function not covered" >onClick={() =&gt; <span class="cstat-no" title="statement not covered" >s</span>etFeedback("")}&gt;</span>
-            Dismiss
-          &lt;/Button&gt;
-        &lt;/div&gt;
+      {!editable &amp;&amp; sharedOwners.length &gt; 1 &amp;&amp; (
+        &lt;label className="field"&gt;
+          &lt;span&gt;Shared safety plan&lt;/span&gt;
+          &lt;select value={sharedOwnerUid} <span class="fstat-no" title="function not covered" >onChange={(e</span>vent) =&gt; <span class="cstat-no" title="statement not covered" >setSharedOwnerUid(event.currentTarget.value)}&gt;</span>
+            {sharedOwners.<span class="fstat-no" title="function not covered" >map((o</span>wner) =&gt; <span class="cstat-no" title="statement not covered" >&lt;option key={owner.ownerUid} value={owner.ownerUid}&gt;{owner.ownerName || "Shared plan"}&lt;/option&gt;)</span>}
+          &lt;/select&gt;
+        &lt;/label&gt;
       )}
       {!editable &amp;&amp; (
         &lt;section className="panel shared-plan-heading"&gt;
@@ -1977,6 +1982,7 @@ export default function SafetyPlan() {
                 &lt;/fieldset&gt;
               );
             })}
+          &lt;/div&gt;
           &lt;/div&gt;
         &lt;/section&gt;
       &lt;/div&gt;

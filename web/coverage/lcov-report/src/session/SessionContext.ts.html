@@ -228,6 +228,7 @@
 import { createContext, useContext } from "react";
 import type {
   Category,
+  Cover,
   Enrollment,
   Entry,
   Event,
@@ -254,6 +255,7 @@ export type SessionValue = {
   profile: Profile | null;
   history: History;
   enrollment: Enrollment | null;
+  cover: Cover;
   page: Page;
   setPage: (page: Page) =&gt; void;
   requestedConversation: { id: string; uid: string } | null;
@@ -271,6 +273,7 @@ export type SessionValue = {
   completeSetup: (profile: Profile, pin: string) =&gt; Promise&lt;void&gt;;
   beginEntry: () =&gt; Promise&lt;void&gt;;
   quickExit: () =&gt; void;
+  searchTrigger: (value: string) =&gt; Promise&lt;boolean&gt;;
   unlock: (pin: string) =&gt; Promise&lt;void&gt;;
   recoverEncryptedAccess: (password: string, verifyCurrentPassword?: boolean) =&gt; Promise&lt;void&gt;;
   enablePasswordRecovery: (password: string) =&gt; Promise&lt;void&gt;;
@@ -284,8 +287,6 @@ export type SessionValue = {
   refresh: () =&gt; Promise&lt;void&gt;;
   signOut: () =&gt; Promise&lt;void&gt;;
   idleSeconds: number | null;
-  idleTimeoutSeconds: number;
-  setIdleTimeoutSeconds: (seconds: number) =&gt; Promise&lt;void&gt;;
   noteInteraction: () =&gt; void;
   cloudMode: boolean;
   onboardingProfile: Profile | null;

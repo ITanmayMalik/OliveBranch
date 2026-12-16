@@ -41,9 +41,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">93.1% </span>
+                <span class="strong">92.85% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>54/58</span>
+                <span class='fraction'>52/56</span>
             </div>
         
             
@@ -571,7 +571,6 @@ export const FLIGHT = {
   lift: -270,
 };
 export interface Branch {
-  id?: number;
   x: number;
   gapY: number;
   gap: number;
@@ -617,7 +616,6 @@ export function newFlight(
     branches: Array.from(
       { length: Math.max(2, Math.ceil(safeWidth / 250)) },
       (_, index) =&gt; ({
-        id: index,
         x: 350 + index * 250,
         gapY: index % 2 ? 195 : 238,
         gap: flightGap(0),
@@ -774,11 +772,8 @@ export function advanceFlight(
       return { ...branch, x, passed };
     })
     .filter((branch) =&gt; branch.x + FLIGHT.branchWidth &gt; -10);
-  let nextBranchId =
-    world.branches.reduce((max, b, idx) =&gt; Math.max(max, b.id ?? idx), -1) + 1;
   while (branches.length &lt; Math.max(2, Math.ceil(safeWidth / 250)))
     branches.push({
-      id: nextBranchId++,
       x: branches.length ? branches[branches.length - 1].x + 250 : <span class="branch-1 cbranch-no" title="branch not covered" >safeWidth + 40,</span>
       gapY: 155 + validRandom(random) * 165,
       gap: flightGap(score),

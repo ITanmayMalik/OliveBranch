@@ -708,7 +708,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -759,7 +758,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">30x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -983,6 +981,8 @@
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1636,15 +1636,15 @@ export default function Notes() {
               &lt;input type="hidden" name="kind" value={editing.kind} /&gt;
             &lt;/div&gt;
             &lt;Field
-              label="Title (optional)"
+              label={editing.kind === "Incident" ? "Title" : "Title (optional)"}
               name="title"
               defaultValue={editing.title}
               maxLength={160}
+              required={editing.kind === "Incident"}
             /&gt;
             {editing.kind === "Incident" &amp;&amp; (
               &lt;&gt;
-                &lt;p className="help-note"&gt;Date, time, and location are optional but recommended.&lt;/p&gt;
-                &lt;Field label="Date of incident" name="incidentDate" type="date" defaultValue={editing.incidentDate ?? ""} /&gt;
+                &lt;Field label="Date of incident" name="incidentDate" type="date" defaultValue={editing.incidentDate ?? ""} required /&gt;
                 &lt;Field label="Approx. time of incident" name="incidentTime" type="time" defaultValue={editing.incidentTime ?? ""} /&gt;
                 &lt;IncidentLocationPicker
                   label={editing.incidentLocation ?? ""}
@@ -1663,7 +1663,7 @@ export default function Notes() {
               &lt;/&gt;
             )}
             &lt;label className="field"&gt;
-              &lt;span&gt;{editing.kind === "Incident" ? "Incident details (required)" : "Note (required)"}&lt;/span&gt;
+              &lt;span&gt;Your words&lt;/span&gt;
               &lt;textarea
                 name="body"
                 defaultValue={editing.body}
@@ -1719,6 +1719,7 @@ export default function Notes() {
                         });
                     }}
                   /&gt;
+                  {document.name}{document.evidence ? " · Evidence" : ""}
                 &lt;/label&gt;
                 {attachmentUploadProgress !== null &amp;&amp; (
                   &lt;progress

@@ -585,15 +585,14 @@ import {
   useCallback,
   useEffect,
   useRef,
-  useState,
   type Dispatch,
   type MutableRefObject,
   type SetStateAction,
 } from "react";
 import { accounts } from "../services/AccountService";
 import { validEntryToken } from "../services/PrivateEntryLinks";
-import { database } from "../services/LocalDataStore";
 import {
+  coverPath,
   emptyHistory,
   type Enrollment,
   type Profile,
@@ -829,7 +828,7 @@ export function useSessionSecurity({
         document.removeEventListener(event, onActivity),
       );
     };
-  }, [buttonOnlyExit, idleTimeoutSeconds, phase, noteInteraction, quickExit, setIdleSeconds]);
+  }, [buttonOnlyExit, phase, noteInteraction, quickExit, setIdleSeconds]);
 &nbsp;
   return { noteInteraction, idleTimeoutSeconds, setIdleTimeoutSeconds };
 }

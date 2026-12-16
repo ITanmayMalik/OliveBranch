@@ -738,6 +738,18 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -887,10 +899,12 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -978,13 +992,13 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">// Safe-app users: provides staff requests, support directories, and browser location.
-import { FadedMap } from "../FadedMap";
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">// Safe-app users: provides staff requests, support directories, browser location, and camera capture.
 import { useEffect, useState } from "react";
 import {
   HeartHandshake,
   LocateFixed,
   MapPin,
+  Phone,
   RefreshCw,
   Upload,
 } from "lucide-react";
@@ -1003,10 +1017,6 @@ import {
   setBrowserDocumentEvidence,
   type BrowserDocument,
 } from "../../../services/MediaService";
-import {
-  prepareSupportTickets,
-  subscribeConversations,
-} from "../../../services/MessagingService";
 import { SafeMediaViewer } from "./SafeMediaViewer";
 import { BlurredDocumentPreview } from "../../../components/BlurredDocumentPreview";
 &nbsp;
@@ -1136,6 +1146,71 @@ export function StaffHelpPage() {
   );
 }
 &nbsp;
+const resources = <span class="cstat-no" title="statement not covered" >[</span>
+  {
+    name: "Emergency services",
+    description: "Immediate danger or urgent medical help",
+    phone: "911",
+    url: "tel:911",
+  },
+  {
+    name: "211 Canada",
+    description: "Local social, community, and crisis services",
+    phone: "211",
+    url: "tel:211",
+  },
+  {
+    name: "Government of Canada help directory",
+    description: "Province and territory violence-support services",
+    phone: "Online directory",
+    url: "https://www.canada.ca/en/women-gender-equality/gender-based-violence/get-help-now.html",
+  },
+  {
+    name: "ShelterSafe",
+    description: "Find nearby shelters across Canada",
+    phone: "Online directory",
+    url: "https://sheltersafe.ca/",
+  },
+];
+// Lists emergency and support hotlines for the user's region.
+export function <span class="fstat-no" title="function not covered" >HotlinesPage() {</span>
+<span class="cstat-no" title="statement not covered" >  return (</span>
+    &lt;section className="safe-feature-page"&gt;
+      &lt;div className="panel"&gt;
+        &lt;h2&gt;Support hotlines and shelters&lt;/h2&gt;
+        &lt;p&gt;
+          Calling links open your device dialer and do not place a call
+          automatically.
+        &lt;/p&gt;
+      &lt;/div&gt;
+      &lt;div className="safe-resource-grid"&gt;
+        {resources.<span class="fstat-no" title="function not covered" >map((r</span>esource) =&gt; (
+<span class="cstat-no" title="statement not covered" >          &lt;article className="panel" key={resource.name}&gt;</span>
+            &lt;h3&gt;{resource.name}&lt;/h3&gt;
+            &lt;p&gt;{resource.description}&lt;/p&gt;
+            &lt;strong&gt;{resource.phone}&lt;/strong&gt;
+            &lt;a
+              className="button outline"
+              href={resource.url}
+              target={resource.url.startsWith("https") ? "_blank" : undefined}
+              rel="noreferrer"
+            &gt;
+              {resource.url.startsWith("tel") ? (
+                &lt;Phone size={17} /&gt;
+              ) : (
+                &lt;ExternalLink size={17} /&gt;
+              )}
+              {resource.url.startsWith("tel")
+                ? "Open dialer"
+                : "Open directory"}
+            &lt;/a&gt;
+          &lt;/article&gt;
+        ))}
+      &lt;/div&gt;
+    &lt;/section&gt;
+  );
+}
+&nbsp;
 type Position = { latitude: number; longitude: number; accuracy: number };
 // Shows the account's saved places and the browser's current location.
 export function LocationPage() {
@@ -1163,8 +1238,7 @@ export function LocationPage() {
         setLocating(false);
         setError(
           "Location is unavailable. Check this site's location permission.",
-        );
-      },
+        ),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 },
     );
   };
@@ -1198,7 +1272,7 @@ export function LocationPage() {
           &lt;FadedMap className="current-location-map" label="Current location map" current={position} /&gt;
           &lt;p className="safe-map-meta"&gt;
             &lt;MapPin size={16} /&gt; Accuracy about {Math.round(position.accuracy)}{" "}
-            m · {position.latitude.toFixed(4)}, {position.longitude.toFixed(4)}
+            m
           &lt;/p&gt;
         &lt;/div&gt;
       ) : (
@@ -1207,6 +1281,84 @@ export function LocationPage() {
             ? <span class="branch-0 cbranch-no" title="branch not covered" >"Grant location access in your browser settings, then select Update location."</span>
             : "Allow location access to show your position."}
         &lt;/Empty&gt;
+      )}
+    &lt;/section&gt;
+  );
+}
+&nbsp;
+// Lets the user take a photo or choose a file without leaving the safe app.
+export function <span class="fstat-no" title="function not covered" >CameraPage() {</span>
+  const session = <span class="cstat-no" title="statement not covered" >useSession()</span>;
+  const [preview, setPreview] = <span class="cstat-no" title="statement not covered" >useState("");</span>
+  const [file, setFile] = <span class="cstat-no" title="statement not covered" >useState&lt;File | null&gt;(null);</span>
+  const [progress, setProgress] = <span class="cstat-no" title="statement not covered" >useState&lt;number | null&gt;(null);</span>
+<span class="cstat-no" title="statement not covered" ><span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >  useEffect(</span></span></span>
+    () =&gt; () =&gt; {
+<span class="cstat-no" title="statement not covered" >      if (preview) <span class="cstat-no" title="statement not covered" >URL.revokeObjectURL(preview);</span></span>
+    },
+    [preview],
+  );
+<span class="cstat-no" title="statement not covered" >  return (</span>
+    &lt;section className="panel safe-feature-page"&gt;
+      &lt;h2&gt;Take a photo or document image&lt;/h2&gt;
+      &lt;p&gt;
+        Capture with your device or choose an existing file. Saved files are
+        encrypted and shared with the same account vault as the phone app.
+      &lt;/p&gt;
+      &lt;label className="button"&gt;
+        &lt;Camera size={17} /&gt; Open camera
+        &lt;input
+          className="sr-only"
+          type="file"
+          accept="image/*,video/*"
+          capture="environment"
+<span class="fstat-no" title="function not covered" >          onChange={(e</span>vent) =&gt; {
+            const selected = <span class="cstat-no" title="statement not covered" >event.target.files?.[0];</span>
+<span class="cstat-no" title="statement not covered" >            if (selected) {</span>
+<span class="cstat-no" title="statement not covered" >              setFile(selected);</span>
+<span class="cstat-no" title="statement not covered" >              setPreview(URL.createObjectURL(selected));</span>
+            }
+          }}
+        /&gt;
+      &lt;/label&gt;
+      {preview &amp;&amp;
+        (file?.type.startsWith("video/") ? (
+          &lt;video
+            className="camera-preview"
+            src={preview}
+            controls
+            aria-label="Captured video preview"
+          /&gt;
+        ) : (
+          &lt;img
+            className="camera-preview"
+            src={preview}
+            alt="Captured preview"
+          /&gt;
+        ))}
+      {file &amp;&amp; (
+        &lt;p&gt;
+          {file.name} · {(file.size / (1024 * 1024)).toFixed(1)} MB
+        &lt;/p&gt;
+      )}
+      {file &amp;&amp; (
+        &lt;Button
+          disabled={session.busy}
+<span class="fstat-no" title="function not covered" >          onClick={() =&gt;</span>
+<span class="cstat-no" title="statement not covered" >            void session.perform(<span class="fstat-no" title="function not covered" >async () =&gt; {</span></span>
+<span class="cstat-no" title="statement not covered" >              if (!accounts.identity)</span>
+<span class="cstat-no" title="statement not covered" >                throw new Error("Sign in again before saving this file.");</span>
+<span class="cstat-no" title="statement not covered" >              await uploadBrowserDocument(file, accounts.identity, setProgress);</span>
+<span class="cstat-no" title="statement not covered" >              setFile(null);</span>
+<span class="cstat-no" title="statement not covered" >              setPreview("");</span>
+<span class="cstat-no" title="statement not covered" >              setProgress(null);</span>
+            })
+          }
+        &gt;
+          {progress === null
+            ? "Save encrypted file"
+            : `Uploading ${Math.round(progress * 100)}%`}
+        &lt;/Button&gt;
       )}
     &lt;/section&gt;
   );
@@ -1347,14 +1499,9 @@ export function DocumentsPage() {
         &lt;/p&gt;
       )}
       {uploadProgress !== null &amp;&amp; (
-        &lt;div className="panel" role="status"&gt;
-          &lt;p&gt;Encrypting and saving: {Math.round(uploadProgress * 100)}%&lt;/p&gt;
-          &lt;progress
-            className="progress-bar"
-            max={100}
-            value={Math.round(uploadProgress * 100)}
-          /&gt;
-        &lt;/div&gt;
+        &lt;p role="status"&gt;
+          Encrypting and saving: {Math.round(uploadProgress * 100)}%
+        &lt;/p&gt;
       )}
       {loading ? (
         &lt;Empty title="Loading documents…"&gt;
@@ -1411,7 +1558,7 @@ export function DocumentsPage() {
                 disabled={!document.approved || session.busy}
                 onClick={() =&gt; open(document)}
               &gt;
-                {document.approved ? "Open document" : "Unavailable on this device"}
+                {document.approved ? "Open document" : "Upgrade required"}
               &lt;/Button&gt;
             &lt;/article&gt;
           ))}

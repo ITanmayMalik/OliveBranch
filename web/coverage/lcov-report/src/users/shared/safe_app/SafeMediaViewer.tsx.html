@@ -195,9 +195,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">// Previews decrypted files inside Olive Branch. Audio playback is available in chats.
-import { useEffect, useState } from "react";
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">// Safe-app users: previews a decrypted photo, video, recording, PDF, or text file without leaving Olive Branch.
 import { Modal } from "../../../components/SharedComponents";
 import type { BrowserDocument } from "../../../services/MediaService";
 &nbsp;
@@ -228,26 +226,24 @@ export function SafeMediaViewer({
   document: BrowserDocument;
   url: string;
   onClose: () =&gt; void;
-  allowAudioPlayback?: boolean;
 }) {
   const mimeType = document.mimeType.toLowerCase().split(";", 1)[0].trim();
   const previewText = mimeType.startsWith("text/") &amp;&amp; document.ciphertextSize &lt;= 1024 * 1024;
   return (
     &lt;Modal title={document.name} wide onClose={onClose}&gt;
       &lt;div className="safe-document-viewer"&gt;
-        {mimeType.startsWith("image/") ? (
+        {document.mimeType.startsWith("image/") ? (
           &lt;img src={url} alt={document.name} /&gt;
-        ) : mimeType.startsWith("video/") ? (
+        ) : document.mimeType.startsWith("video/") ? (
           &lt;video src={url} controls aria-label={document.name} /&gt;
-        ) : allowAudioPlayback &amp;&amp; mimeType.startsWith("audio/") ? (
+        ) : document.mimeType.startsWith("audio/") ? (
           &lt;audio src={url} controls aria-label={document.name} /&gt;
-        ) : mimeType === "application/pdf" ? (
+        ) : document.mimeType === "application/pdf" ||
+          document.mimeType.startsWith("text/") ? (
           &lt;iframe src={url} title={document.name} /&gt;
-        ) : previewText ? (
-          &lt;TextPreview key={url} url={url} /&gt;
         ) : (
           &lt;div className="panel"&gt;
-            &lt;p&gt;This file cannot be previewed in the browser.&lt;/p&gt;
+            &lt;p&gt;This file type cannot be previewed in the browser.&lt;/p&gt;
             &lt;a className="button" href={url} download={document.name}&gt;
               Download decrypted file
             &lt;/a&gt;

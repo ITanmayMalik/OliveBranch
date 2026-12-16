@@ -645,6 +645,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -654,6 +656,8 @@
 <span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -665,6 +669,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">17x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -672,6 +677,10 @@
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">24x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-yes">3x</span>
@@ -979,17 +988,19 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">15x</span>
@@ -997,9 +1008,13 @@
 <span class="cline-any cline-yes">15x</span>
 <span class="cline-any cline-yes">15x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">9x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
@@ -1073,7 +1088,7 @@
 <span class="cline-any cline-yes">9x</span>
 <span class="cline-any cline-yes">9x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">9x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1182,7 +1197,7 @@ import {
   type Event,
   type Entry,
 } from "../domain/DomainModels";
-export const cloudMode = Boolean(
+export const cloudMode = <span class="cstat-no" title="statement not covered" >Boolean(</span>
   import.meta.env.VITE_FIREBASE_API_KEY &amp;&amp;
   import.meta.env.VITE_FIREBASE_AUTH_DOMAIN &amp;&amp;
   import.meta.env.VITE_FIREBASE_PROJECT_ID &amp;&amp;
@@ -1264,18 +1279,18 @@ export async function observeAccountChanges(
   );
 }
 export class Accounts {
-  identity: Identity | null = null;
-  private raw: Uint8Array | null = null;
-  private queue: Promise&lt;unknown&gt; = Promise.resolve();
-  async authenticate(
+  identity: Identity | null = <span class="cstat-no" title="statement not covered" >null;</span>
+  private raw: Uint8Array | null = <span class="cstat-no" title="statement not covered" >null;</span>
+  private queue: Promise&lt;unknown&gt; = <span class="cstat-no" title="statement not covered" >Promise.resolve();</span>
+<span class="fstat-no" title="function not covered" >  async a</span>uthenticate(
     username: string,
     password: string,
     role: Role,
-    create = false,
+    create = <span class="branch-0 cbranch-no" title="branch not covered" >false,</span>
   ) {
     // Local demo accounts do not contact Firebase.
-    if (!cloudMode) {
-      const result = await (create ? createLocal : loginLocal)(
+<span class="cstat-no" title="statement not covered" >    if (!cloudMode) {</span>
+      const result = <span class="cstat-no" title="statement not covered" >await (create ? createLocal : loginLocal)(</span>
         username,
         password,
         role,
@@ -1383,17 +1398,17 @@ export class Accounts {
         passwordKey: await wrapKey(password, this.raw),
       });
     }
-    return this.load();
+<span class="cstat-no" title="statement not covered" >    return this.load();</span>
   }
-  async load(): Promise&lt;{ profile: Profile | null; history: History }&gt; {
-    const { identity, raw } = this.active();
+<span class="fstat-no" title="function not covered" >  async l</span>oad(): Promise&lt;{ profile: Profile | null; history: History }&gt; {
+    const { identity, raw } = <span class="cstat-no" title="statement not covered" >this.active();</span>
     // Local demo accounts read their profile from this browser.
-    if (!cloudMode) {
-      const value = await readLocal(identity.uid, raw);
-      value.history.private_entries = value.history.private_entries.map((e) =&gt;
-        purgeEntry(e),
+<span class="cstat-no" title="statement not covered" >    if (!cloudMode) {</span>
+      const value = <span class="cstat-no" title="statement not covered" >await readLocal(identity.uid, raw);</span>
+<span class="cstat-no" title="statement not covered" >      value.history.private_entries = value.history.private_entries.<span class="fstat-no" title="function not covered" >map((e</span>) =&gt;</span>
+<span class="cstat-no" title="statement not covered" >        purgeEntry(e),</span>
       );
-      return value;
+<span class="cstat-no" title="statement not covered" >      return value;</span>
     }
     const { storage, auth } = await firebase();
     <span class="missing-if-branch" title="if path not taken" >I</span>if (auth.currentUser?.uid !== identity.uid)
@@ -1450,62 +1465,62 @@ export class Accounts {
     await writeLocal(identity.uid, raw, { profile, history });
     return { profile, history };
   }
-  private active() {
-    if (!this.identity || !this.raw)
-      throw new Error("Unlock your account first.");
-    return { identity: this.identity, raw: this.raw.slice() };
+<span class="fstat-no" title="function not covered" >  private a</span>ctive() {
+<span class="cstat-no" title="statement not covered" >    if (!this.identity || !this.raw)</span>
+<span class="cstat-no" title="statement not covered" >      throw new Error("Unlock your account first.");</span>
+<span class="cstat-no" title="statement not covered" >    return { identity: this.identity, raw: this.raw.slice() };</span>
   }
-  async enroll(profile: Profile, pin: string) {
-    const { identity, raw } = this.active();
-    const enrollment: Enrollment = {
+<span class="fstat-no" title="function not covered" >  async e</span>nroll(profile: Profile, pin: string) {
+    const { identity, raw } = <span class="cstat-no" title="statement not covered" >this.active();</span>
+    const enrollment: Enrollment = <span class="cstat-no" title="statement not covered" >{</span>
       uid: identity.uid,
       username: identity.username,
-      webCover: "GAME",
+      cover: profile.coverType,
       role: profile.role,
       triggerHash: profile.triggerHash,
       pinKey: await wrapKey(pin, raw),
       pinLength: validPin(pin) ? pin.length : <span class="branch-1 cbranch-no" title="branch not covered" >undefined,</span>
       failures: 0,
     };
-    await (await database).put("device", enrollment, "current");
-    return enrollment;
+<span class="cstat-no" title="statement not covered" >    await (await database).put("device", enrollment, "current");</span>
+<span class="cstat-no" title="statement not covered" >    return enrollment;</span>
   }
-  async unlock(pin: string) {
-    const enrollment: Enrollment = await (
+<span class="fstat-no" title="function not covered" >  async u</span>nlock(pin: string) {
+    const enrollment: Enrollment = <span class="cstat-no" title="statement not covered" >await (</span>
       await database
     ).get("device", "current");
     let raw: Uint8Array;
     // Older accounts may not have a browser-enrollment file yet.
-    try {
-      raw = await unwrapKey(pin, enrollment.pinKey);
+<span class="cstat-no" title="statement not covered" >    try {</span>
+<span class="cstat-no" title="statement not covered" >      raw = await unwrapKey(pin, enrollment.pinKey);</span>
     } catch {
-      this.lock();
-      const failures = (enrollment?.failures ?? 0) + 1;
-      if (enrollment)
-        await (
+<span class="cstat-no" title="statement not covered" >      this.lock();</span>
+      const <span class="cstat-no" title="statement not covered" >failures = (enrollment?.failures ?? 0) + 1;</span>
+<span class="cstat-no" title="statement not covered" >      if (enrollment)</span>
+<span class="cstat-no" title="statement not covered" >        await (</span>
           await database
         ).put(
           "device",
           { ...enrollment, failures: failures &gt;= 5 ? 0 : failures },
           "current",
         );
-      throw new Error(
+<span class="cstat-no" title="statement not covered" >      throw new Error(</span>
         failures &gt;= 5
           ? "Incorrect PIN. Return to your cover and try again."
           : `Incorrect PIN. ${5 - failures} attempts remaining.`,
       );
     }
-    this.raw = raw;
-    this.identity = {
+<span class="cstat-no" title="statement not covered" >    this.raw = raw;</span>
+<span class="cstat-no" title="statement not covered" >    this.identity = {</span>
       uid: enrollment.uid,
       username: enrollment.username,
       role: enrollment.role,
     };
     // Older accounts may not have any failed-entry history yet.
-    try {
-      const value = await readLocal(enrollment.uid, raw);
-      if (!value.profile) throw new Error("Sign in again to finish setup.");
-      await (
+<span class="cstat-no" title="statement not covered" >    try {</span>
+      const value = <span class="cstat-no" title="statement not covered" >await readLocal(enrollment.uid, raw);</span>
+<span class="cstat-no" title="statement not covered" >      if (!value.profile) <span class="cstat-no" title="statement not covered" >throw new Error("Sign in again to finish setup.");</span></span>
+<span class="cstat-no" title="statement not covered" >      await (</span>
         await database
       ).put("device", {
         ...enrollment,
@@ -1520,14 +1535,14 @@ export class Accounts {
         ...value,
         history: {
           ...value.history,
-          private_entries: value.history.private_entries.map((e) =&gt;
-            purgeEntry(e),
+          private_entries: value.history.private_entries.<span class="fstat-no" title="function not covered" >map((e</span>) =&gt;
+<span class="cstat-no" title="statement not covered" >            purgeEntry(e),</span>
           ),
         },
       };
     } catch (error) {
-      this.lock();
-      throw error;
+<span class="cstat-no" title="statement not covered" >      this.lock();</span>
+<span class="cstat-no" title="statement not covered" >      throw error;</span>
     }
   }
   lock() {
@@ -1536,8 +1551,8 @@ export class Accounts {
     this.identity = null;
     accountKeysetSession.clear();
   }
-  async saveProfile(profile: Profile) {
-    if (
+<span class="fstat-no" title="function not covered" >  async s</span>aveProfile(profile: Profile) {
+<span class="cstat-no" title="statement not covered" >    if (</span>
       profile.username !== this.active().identity.username ||
       profile.role !== this.active().identity.role
     )
@@ -1571,29 +1586,28 @@ export class Accounts {
         );
         await notifyAccountChanged(identity.uid);
       }
-      const cache = await readLocal(identity.uid, raw);
-      await writeLocal(identity.uid, raw, { ...cache, profile: savedProfile });
-      const enrollment: Enrollment | undefined = await (
+      const cache = <span class="cstat-no" title="statement not covered" >await readLocal(identity.uid, raw);</span>
+<span class="cstat-no" title="statement not covered" >      await writeLocal(identity.uid, raw, { ...cache, profile });</span>
+      const enrollment: Enrollment | undefined = <span class="cstat-no" title="statement not covered" >await (</span>
         await database
       ).get("device", "current");
-      if (enrollment?.uid === identity.uid)
-        await (
+<span class="cstat-no" title="statement not covered" >      if (enrollment?.uid === identity.uid)</span>
+<span class="cstat-no" title="statement not covered" >        await (</span>
           await database
         ).put(
           "device",
           {
             ...enrollment,
-            webCover: "GAME",
+            cover: profile.coverType,
             triggerHash: profile.triggerHash,
           },
           "current",
         );
-      return savedProfile;
     });
   }
-  async saveRecord(category: Category, record: Event | Entry) {
-    return this.serialize(async () =&gt; {
-      const { identity, raw } = this.active();
+<span class="fstat-no" title="function not covered" >  async s</span>aveRecord(category: Category, record: Event | Entry) {
+<span class="cstat-no" title="statement not covered" >    return this.serialize(<span class="fstat-no" title="function not covered" >async () =&gt; {</span></span>
+      const { identity, raw } = <span class="cstat-no" title="statement not covered" >this.active();</span>
       // Cloud accounts register this browser so encrypted features can identify it.
       if (cloudMode) {
         const { storage } = await firebase();
@@ -1608,19 +1622,19 @@ export class Accounts {
         );
         await notifyAccountChanged(identity.uid);
       }
-      const cache = await readLocal(identity.uid, raw);
-      const records = cache.history[category] as (Event | Entry)[];
-      cache.history[category] = [
+      const cache = <span class="cstat-no" title="statement not covered" >await readLocal(identity.uid, raw);</span>
+      const records = <span class="cstat-no" title="statement not covered" >cache.history[category] as (Event | Entry)[];</span>
+<span class="cstat-no" title="statement not covered" >      cache.history[category] = [</span>
         record,
-        ...records.filter((r) =&gt; r.id !== record.id),
+        ...records.<span class="fstat-no" title="function not covered" >filter((r</span>) =&gt; <span class="cstat-no" title="statement not covered" >r.id !== record.id)</span>,
       ] as Entry[] &amp; Event[];
-      await writeLocal(identity.uid, raw, cache);
+<span class="cstat-no" title="statement not covered" >      await writeLocal(identity.uid, raw, cache);</span>
     });
   }
-  private serialize&lt;T&gt;(action: () =&gt; Promise&lt;T&gt;) {
-    const pending = this.queue.catch(() =&gt; {}).then(action);
-    this.queue = pending;
-    return pending;
+<span class="fstat-no" title="function not covered" >  private s</span>erialize&lt;T&gt;(action: () =&gt; Promise&lt;T&gt;) {
+    const pending = <span class="cstat-no" title="statement not covered" >this.queue.<span class="fstat-no" title="function not covered" >catch(() =&gt; {</span>}).then(action);</span>
+<span class="cstat-no" title="statement not covered" >    this.queue = pending;</span>
+<span class="cstat-no" title="statement not covered" >    return pending;</span>
   }
   async changePassword(current: string, next: string) {
     const identity = this.identity;
@@ -1661,25 +1675,25 @@ export class Accounts {
       },
     });
   }
-  async changePin(current: string, next: string, profile: Profile) {
-    const { identity, raw } = this.active();
-    const saved: Enrollment | undefined = await (
+<span class="fstat-no" title="function not covered" >  async c</span>hangePin(current: string, next: string, profile: Profile) {
+    const { identity, raw } = <span class="cstat-no" title="statement not covered" >this.active();</span>
+    const saved: Enrollment | undefined = <span class="cstat-no" title="statement not covered" >await (</span>
       await database
     ).get("device", "current");
-    if (!saved || saved.uid !== identity.uid)
-      throw new Error("Enroll this browser first.");
+<span class="cstat-no" title="statement not covered" >    if (!saved || saved.uid !== identity.uid)</span>
+<span class="cstat-no" title="statement not covered" >      throw new Error("Enroll this browser first.");</span>
     let candidate: Uint8Array;
-    try {
-      candidate = await unwrapKey(current, saved.pinKey);
+<span class="cstat-no" title="statement not covered" >    try {</span>
+<span class="cstat-no" title="statement not covered" >      candidate = await unwrapKey(current, saved.pinKey);</span>
     } catch {
-      throw new Error("Current PIN is incorrect.");
+<span class="cstat-no" title="statement not covered" >      throw new Error("Current PIN is incorrect.");</span>
     }
-    let mismatch = raw.length ^ candidate.length;
-    for (let i = 0; i &lt; raw.length; i++) mismatch |= raw[i] ^ candidate[i];
-    candidate.fill(0);
-    raw.fill(0);
-    <span class="missing-if-branch" title="if path not taken" >I</span>if (mismatch) <span class="cstat-no" title="statement not covered" >throw new Error("Current PIN is incorrect.");</span>
-    await this.enroll(profile, next);
+    let mismatch = <span class="cstat-no" title="statement not covered" >raw.length ^ candidate.length;</span>
+<span class="cstat-no" title="statement not covered" >    for (let i = <span class="cstat-no" title="statement not covered" >0; i</span> &lt; raw.length; i++) <span class="cstat-no" title="statement not covered" >mismatch |= raw[i] ^ candidate[i];</span></span>
+<span class="cstat-no" title="statement not covered" >    candidate.fill(0);</span>
+<span class="cstat-no" title="statement not covered" >    raw.fill(0);</span>
+<span class="cstat-no" title="statement not covered" >    if (mismatch) <span class="cstat-no" title="statement not covered" >throw new Error("Current PIN is incorrect.");</span></span>
+<span class="cstat-no" title="statement not covered" >    await this.enroll(profile, next);</span>
   }
   async signOut() {
     this.lock();
@@ -1689,7 +1703,7 @@ export class Accounts {
     }
   }
 }
-export const accounts = new Accounts();
+export const accounts = <span class="cstat-no" title="statement not covered" >new Accounts();</span>
 export { triggerHash };
 &nbsp;</pre></td></tr></table></pre>
 

@@ -72,7 +72,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line high'></div>
+    <div class='status-line low'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -936,8 +936,12 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1491,6 +1495,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1516,6 +1521,11 @@
 <span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1560,7 +1570,13 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">8x</span>
@@ -1703,7 +1719,6 @@ import {
   collection,
   doc,
   getDoc,
-  getDocFromServer,
   getDocs,
   onSnapshot,
   query,
@@ -1712,9 +1727,7 @@ import {
 } from "firebase/firestore";
 import { accountKeysetSession, firebase } from "./AccountService";
 import {
-  encryptChatMessage,
   messageDevice,
-  type Conversation,
   register,
   unwrapRoomKeyBytes,
 } from "./MessagingService";
@@ -1758,45 +1771,45 @@ export type BrowserDocument = {
 };
 &nbsp;
 // Turns stored Base64 text back into bytes before a file is decrypted.
-const fromBase64 = (value: string) =&gt;
-  Uint8Array.from(atob(value), (character) =&gt; character.charCodeAt(0));
+const <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >fromBase64 = (v</span>alue: string) =&gt;</span>
+<span class="cstat-no" title="statement not covered" >  Uint8Array.from(atob(value<span class="fstat-no" title="function not covered" >), (c</span>haracter) =&gt; <span class="cstat-no" title="statement not covered" >character.charCodeAt(0))</span>;</span>
 &nbsp;
 // Turns binary data into Base64 without adding line breaks.
-const toBase64 = (value: Uint8Array) =&gt;
-  btoa(Array.from(value, (byte) =&gt; String.fromCharCode(byte)).join(""));
+const <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >toBase64 = (v</span>alue: Uint8Array) =&gt;</span>
+<span class="cstat-no" title="statement not covered" >  btoa(Array.from(<span class="fstat-no" title="function not covered" >value, (b</span>yte) =&gt; <span class="cstat-no" title="statement not covered" >String.fromCharCode(byte))</span>.join(""));</span>
 &nbsp;
 // Adds the Android-readable OLVM header to a browser-encrypted file.
-async function encryptMediaFile(file: File, rawKey: Uint8Array) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const body = new Uint8Array(
+async function <span class="fstat-no" title="function not covered" >encryptMediaFile(f</span>ile: File, rawKey: Uint8Array) {
+  const iv = <span class="cstat-no" title="statement not covered" >crypto.getRandomValues(new Uint8Array(12));</span>
+  const body = <span class="cstat-no" title="statement not covered" >new Uint8Array(</span>
     await crypto.subtle.encrypt(
       { name: "AES-GCM", iv, tagLength: 128 },
       await importKey(rawKey),
       await file.arrayBuffer(),
     ),
   );
-  const result = new Uint8Array(6 + iv.length + body.length);
-  result.set([0x4f, 0x4c, 0x56, 0x4d, 1, iv.length]);
-  result.set(iv, 6);
-  result.set(body, 6 + iv.length);
-  return result;
+  const result = <span class="cstat-no" title="statement not covered" >new Uint8Array(6 + iv.length + body.length);</span>
+<span class="cstat-no" title="statement not covered" >  result.set([0x4f, 0x4c, 0x56, 0x4d, 1, iv.length]);</span>
+<span class="cstat-no" title="statement not covered" >  result.set(iv, 6);</span>
+<span class="cstat-no" title="statement not covered" >  result.set(body, 6 + iv.length);</span>
+<span class="cstat-no" title="statement not covered" >  return result;</span>
 }
 &nbsp;
 // Wraps the file key for the owner's registered RSA key using Android's version 2 OAEP settings.
-async function wrapForPublicKey(
+async function <span class="fstat-no" title="function not covered" >wrapForPublicKey(</span>
   rawKey: Uint8Array,
   publicKeyText: string,
   hash: "SHA-1" | "SHA-256",
 ) {
-  const publicKey = await crypto.subtle.importKey(
+  const publicKey = <span class="cstat-no" title="statement not covered" >await crypto.subtle.importKey(</span>
     "spki",
     fromBase64(publicKeyText),
     { name: "RSA-OAEP", hash },
     false,
     ["encrypt"],
   );
-  const keyBytes = rawKey.slice().buffer as ArrayBuffer;
-  return toBase64(
+  const keyBytes = <span class="cstat-no" title="statement not covered" >rawKey.slice().buffer as ArrayBuffer;</span>
+<span class="cstat-no" title="statement not covered" >  return toBase64(</span>
     new Uint8Array(
       await crypto.subtle.encrypt({ name: "RSA-OAEP" }, publicKey, keyBytes),
     ),
@@ -1847,7 +1860,7 @@ async function uploadCiphertext(
       mode: "SINGLE" | "MULTIPART";
       partSize: number;
     };
-    mediaId = created.mediaId;
+<span class="cstat-no" title="statement not covered" >    mediaId = created.mediaId;</span>
     const partSize =
       created.mode === "SINGLE" ? ciphertext.byteLength : created.partSize;
     const parts: { partNumber: number; etag: string }[] = [];
@@ -1861,10 +1874,10 @@ async function uploadCiphertext(
         url: string;
         headers?: Record&lt;string, string&gt;;
       };
-      const start = index * partSize;
+      const start = <span class="cstat-no" title="statement not covered" >index * partSize;</span>
       let response: Response;
-      try {
-        response = await fetch(ticket.url, {
+<span class="cstat-no" title="statement not covered" >      try {</span>
+<span class="cstat-no" title="statement not covered" >        response = await fetch(ticket.url, {</span>
           method: "PUT",
           headers: ticket.headers,
           body: ciphertext.slice(
@@ -1878,17 +1891,17 @@ async function uploadCiphertext(
           `The encrypted storage upload could not be reached${detail}. Check the R2 bucket CORS policy for this website origin, PUT requests, and the signed upload headers.`,
         );
       }
-      <span class="missing-if-branch" title="if path not taken" >I</span>if (!response.ok)
+<span class="cstat-no" title="statement not covered" >      if (!response.ok)</span>
 <span class="cstat-no" title="statement not covered" >        throw new Error(`Encrypted upload failed (HTTP ${response.status}).`);</span>
-      if (created.mode === "MULTIPART") {
-        const etag = response.headers.get("ETag");
-        if (!etag)
-          throw new Error(
+<span class="cstat-no" title="statement not covered" >      if (created.mode === "MULTIPART") {</span>
+        const etag = <span class="cstat-no" title="statement not covered" >response.headers.get("ETag");</span>
+<span class="cstat-no" title="statement not covered" >        if (!etag)</span>
+<span class="cstat-no" title="statement not covered" >          throw new Error(</span>
             "Storage did not return the upload part receipt. Check the R2 CORS settings.",
           );
-        parts.push({ partNumber, etag });
+<span class="cstat-no" title="statement not covered" >        parts.push({ partNumber, etag });</span>
       }
-      report((index + 1) / count);
+<span class="cstat-no" title="statement not covered" >      report((index + 1) / count);</span>
     }
     await callProtectedMedia("mediaCompleteUpload", { jobId, parts });
     return mediaId;
@@ -1900,25 +1913,25 @@ async function uploadCiphertext(
 }
 &nbsp;
 // Encrypts and saves one phone-or-web file to the same account vault as Android uploads.
-export async function uploadBrowserDocument(
+export async function <span class="fstat-no" title="function not covered" >uploadBrowserDocument(</span>
   file: File,
   identity: Identity,
   report: (fraction: number) =&gt; void = () =&gt; undefined,
   options: { chatOnly?: boolean } = {},
 ) {
-  <span class="missing-if-branch" title="if path not taken" >I</span>if (!file.size || file.size &gt; 248 * 1024 * 1024)
+<span class="cstat-no" title="statement not covered" >  if (!file.size || file.size &gt; 248 * 1024 * 1024)</span>
 <span class="cstat-no" title="statement not covered" >    throw new Error("Choose a file smaller than 248 MB.");</span>
   await register(identity);
 &nbsp;
-  const rawKey = crypto.getRandomValues(new Uint8Array(32));
-  try {
-    const ciphertext = await encryptMediaFile(file, rawKey);
-    const metadata = new TextEncoder().encode(
+  const rawKey = <span class="cstat-no" title="statement not covered" >crypto.getRandomValues(new Uint8Array(32));</span>
+<span class="cstat-no" title="statement not covered" >  try {</span>
+    const ciphertext = <span class="cstat-no" title="statement not covered" >await encryptMediaFile(file, rawKey);</span>
+    const metadata = <span class="cstat-no" title="statement not covered" >new TextEncoder().encode(</span>
       JSON.stringify({
-        name: file.name.slice(0, 160) || <span class="branch-1 cbranch-no" title="branch not covered" >"Document",</span>
+        name: file.name.slice(0, 160) || "Document",
         mimeType: (file.type || "application/octet-stream").slice(0, 120),
         kind: file.type.startsWith("video/")
-          ? <span class="branch-0 cbranch-no" title="branch not covered" >"VIDEO"</span>
+          ? "VIDEO"
           : file.type.startsWith("image/")
             ? <span class="branch-0 cbranch-no" title="branch not covered" >"IMAGE"</span>
             : file.type.startsWith("audio/") ? "AUDIO" : "DOCUMENT",
@@ -1926,8 +1939,8 @@ export async function uploadBrowserDocument(
         ...(options.chatOnly ? { chatOnly: true } : {}),
       }),
     );
-    const metadataIv = crypto.getRandomValues(new Uint8Array(12));
-    const encryptedMetadata = toBase64(
+    const metadataIv = <span class="cstat-no" title="statement not covered" >crypto.getRandomValues(new Uint8Array(12));</span>
+    const encryptedMetadata = <span class="cstat-no" title="statement not covered" >toBase64(</span>
       new Uint8Array([
         ...metadataIv,
         ...new Uint8Array(
@@ -1939,8 +1952,8 @@ export async function uploadBrowserDocument(
         ),
       ]),
     );
-    const keys = await wrapForDocumentRecipient(rawKey, identity);
-    return await uploadCiphertext(
+    const keys = <span class="cstat-no" title="statement not covered" >await wrapForDocumentRecipient(rawKey, identity);</span>
+<span class="cstat-no" title="statement not covered" >    return await uploadCiphertext(</span>
       crypto.randomUUID(),
       ciphertext,
       encryptedMetadata,
@@ -1951,7 +1964,7 @@ export async function uploadBrowserDocument(
       report,
     );
   } finally {
-    rawKey.fill(0);
+<span class="cstat-no" title="statement not covered" >    rawKey.fill(0);</span>
   }
 }
 &nbsp;
@@ -2093,10 +2106,10 @@ async function wrapForDocumentRecipient(raw: Uint8Array, { uid, username }: { ui
   if (account.get("uid") !== uid || typeof publicKey !== "string" || !publicKey) {
     throw new Error("The recipient's encryption identity is unavailable.");
   }
-  const approvedDevices = devices.docs.map((device) =&gt; device.data()).filter((device) =&gt;
-    device.uid === uid &amp;&amp; typeof device.publicKey === "string" &amp;&amp; typeof device.deviceId === "string",
+  const approvedDevices = <span class="cstat-no" title="statement not covered" >devices.docs.<span class="fstat-no" title="function not covered" >map((d</span>evice) =&gt; <span class="cstat-no" title="statement not covered" >device.data())</span>.<span class="fstat-no" title="function not covered" >filter((d</span>evice) =&gt;</span>
+<span class="cstat-no" title="statement not covered" >    device.uid === uid &amp;&amp; typeof device.publicKey === "string" &amp;&amp; typeof device.deviceId === "string",</span>
   );
-  const deviceKeys = Object.fromEntries(await Promise.all(approvedDevices.map(async (device) =&gt; [
+  const deviceKeys = <span class="cstat-no" title="statement not covered" >Object.fromEntries(await Promise.all(approvedDevices.map(<span class="fstat-no" title="function not covered" >async (d</span>evice) =&gt; <span class="cstat-no" title="statement not covered" >[</span></span>
     `${uid}--${device.deviceId}`,
     await wrapForPublicKey(raw, device.publicKey, device.mgf1Digest === "SHA-256" ? "SHA-256" : <span class="branch-1 cbranch-no" title="branch not covered" >"SHA-1")</span>,
   ])));
@@ -2222,7 +2235,7 @@ export async function openVoiceMessage(mediaId: string, identity: Identity) {
 }
 &nbsp;
 // Wrap an attached document for the selected plan readers using their published device keys.
-export async function shareBrowserPlanDocument(
+export async function <span class="fstat-no" title="function not covered" >shareBrowserPlanDocument(</span>
   mediaId: string,
   identity: Identity,
   recipients: { uid: string; username: string }[],
@@ -2262,44 +2275,44 @@ export async function shareBrowserPlanDocument(
         mediaId, wrappedKeys, deviceWrappedKeys, accountWrappedKeys, forPlan: true,
       });
     }
-    <span class="missing-if-branch" title="else path not taken" >E</span>if (results.some((result) =&gt; result.status === "rejected")) {
-      throw new Error("A plan recipient must sign in on their device before they can open the attachment.");
+<span class="cstat-no" title="statement not covered" >    if (results.<span class="fstat-no" title="function not covered" >some((r</span>esult) =&gt; <span class="cstat-no" title="statement not covered" >result.status === "rejected")</span>) {</span>
+<span class="cstat-no" title="statement not covered" >      throw new Error("A plan recipient must sign in on their device before they can open the attachment.");</span>
     }
   } finally {
-    raw.fill(0);
+<span class="cstat-no" title="statement not covered" >    raw.fill(0);</span>
   }
 }
 &nbsp;
-export async function observeDocumentRecipientDevices(
+export async function <span class="fstat-no" title="function not covered" >observeDocumentRecipientDevices(</span>
   recipients: { username: string }[],
   onChange: () =&gt; void,
 ) {
-  const { db } = await firebase();
-  const listeners = recipients.map(({ username }) =&gt;
-    onSnapshot(collection(db, "messageDirectory", username, "devices"), () =&gt; onChange(), () =&gt; undefined),
+  const { db } = <span class="cstat-no" title="statement not covered" >await firebase()</span>;
+  const listeners = <span class="cstat-no" title="statement not covered" >recipients.<span class="fstat-no" title="function not covered" >map(({</span> username }) =&gt;</span>
+<span class="cstat-no" title="statement not covered" >    onSnapshot(collection(db, "messageDirectory", username, "devices"<span class="fstat-no" title="function not covered" >), () =&gt; <span class="cstat-no" title="statement not covered" >o</span>nChange(<span class="fstat-no" title="function not covered" >), () =&gt; <span class="cstat-no" title="statement not covered" >u</span></span>ndefined)</span>,</span>
   );
-  return () =&gt; listeners.forEach((stop) =&gt; stop());
+<span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >  return () =&gt; <span class="cstat-no" title="statement not covered" >l</span>isteners.<span class="fstat-no" title="function not covered" >forEach((s</span>top) =&gt; <span class="cstat-no" title="statement not covered" >stop())</span>;</span></span>
 }
 &nbsp;
 // Returns a lowercase SHA-256 checksum for the encrypted file.
-async function checksum(bytes: Uint8Array) {
-  const input = bytes.slice().buffer as ArrayBuffer;
-  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", input))]
-    .map((byte) =&gt; byte.toString(16).padStart(2, "0"))
+async function <span class="fstat-no" title="function not covered" >checksum(b</span>ytes: Uint8Array) {
+  const input = <span class="cstat-no" title="statement not covered" >bytes.slice().buffer as ArrayBuffer;</span>
+<span class="cstat-no" title="statement not covered" >  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", input))]</span>
+    .<span class="fstat-no" title="function not covered" >map((b</span>yte) =&gt; <span class="cstat-no" title="statement not covered" >byte.toString(16).padStart(2, "0"))</span>
     .join("");
 }
 &nbsp;
 // Decrypts the file name, type, and other private document details.
-async function decryptMetadata(value: string, key: CryptoKey) {
-  const payload = fromBase64(value);
-  <span class="missing-if-branch" title="if path not taken" >I</span>if (payload.length &lt; 29)
+async function <span class="fstat-no" title="function not covered" >decryptMetadata(v</span>alue: string, key: CryptoKey) {
+  const payload = <span class="cstat-no" title="statement not covered" >fromBase64(value);</span>
+<span class="cstat-no" title="statement not covered" >  if (payload.length &lt; 29)</span>
 <span class="cstat-no" title="statement not covered" >    throw new Error("Encrypted document metadata is invalid.");</span>
-  const plain = await crypto.subtle.decrypt(
+  const plain = <span class="cstat-no" title="statement not covered" >await crypto.subtle.decrypt(</span>
     { name: "AES-GCM", iv: payload.slice(0, 12), tagLength: 128 },
     key,
     payload.slice(12),
   );
-  return JSON.parse(new TextDecoder().decode(plain)) as {
+<span class="cstat-no" title="statement not covered" >  return JSON.parse(new TextDecoder().decode(plain)) as {</span>
     name?: unknown;
     mimeType?: unknown;
     tags?: unknown;
@@ -2321,11 +2334,11 @@ function isChatOnlyMedia(
 }
 &nbsp;
 // Lists documents this signed-in account is allowed to open.
-export async function listBrowserDocuments(
+export async function <span class="fstat-no" title="function not covered" >listBrowserDocuments(</span>
   identity: Identity,
 ): Promise&lt;BrowserDocument[]&gt; {
-  const { db } = await firebase();
-  const snapshot = await getDocs(
+  const { db } = <span class="cstat-no" title="statement not covered" >await firebase()</span>;
+  const snapshot = <span class="cstat-no" title="statement not covered" >await getDocs(</span>
     query(
       collection(db, "files"),
       where("allowed_users", "array-contains", identity.uid),
@@ -2337,20 +2350,20 @@ export async function listBrowserDocuments(
 }
 &nbsp;
 // Web safe-app documents: keeps phone and browser uploads visible as soon as Firestore records them.
-export async function observeBrowserDocuments(
+export async function <span class="fstat-no" title="function not covered" >observeBrowserDocuments(</span>
   identity: Identity,
   onUpdate: (documents: BrowserDocument[]) =&gt; void,
   onError: (error: Error) =&gt; void,
 ) {
-  void register(identity).<span class="fstat-no" title="function not covered" >catch(() =&gt; <span class="cstat-no" title="statement not covered" >u</span>ndefined)</span>;
-  const { db } = await firebase();
-  const documentsQuery = query(
+<span class="cstat-no" title="statement not covered" >  await register(identity);</span>
+  const { db } = <span class="cstat-no" title="statement not covered" >await firebase()</span>;
+  const documentsQuery = <span class="cstat-no" title="statement not covered" >query(</span>
     collection(db, "files"),
     where("allowed_users", "array-contains", identity.uid),
   );
-  let revision = 0;
-  const unsubscribe = onSnapshot(
-    documentsQuery,
+  let revision = <span class="cstat-no" title="statement not covered" >0;</span>
+  const unsubscribe = <span class="cstat-no" title="statement not covered" >onSnapshot(</span>
+<span class="fstat-no" title="function not covered" >    documentsQuery,</span>
     (snapshot) =&gt; {
       const current = ++revision;
       void resolveBrowserDocuments(identity, snapshot.docs)
@@ -2365,22 +2378,27 @@ export async function observeBrowserDocuments(
     },
     onError,
   );
-  return () =&gt; {
-    revision++;
-    unsubscribe();
+<span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >  return () =&gt; {</span></span>
+<span class="cstat-no" title="statement not covered" >    revision++;</span>
+<span class="cstat-no" title="statement not covered" >    unsubscribe();</span>
   };
 }
 &nbsp;
-async function resolveBrowserDocuments(
+async function <span class="fstat-no" title="function not covered" >resolveBrowserDocuments(</span>
   identity: Identity,
   rows: Array&lt;{ id: string; data: () =&gt; DocumentData }&gt;,
 ): Promise&lt;BrowserDocument[]&gt; {
-  const device = await messageDevice(identity.uid);
-  return Promise.all(
-    rows.map(async (row) =&gt; {
-      const value = row.data() as StoredMedia;
-      const encryptedMetadata = value.encrypted_metadata;
-      const encryptedStorage = typeof value.object_key === "string" &amp;&amp; Boolean(value.object_key);
+  const device = <span class="cstat-no" title="statement not covered" >await messageDevice(identity.uid);</span>
+  const deviceKey = <span class="cstat-no" title="statement not covered" >`${identity.uid}--${device.deviceId}`;</span>
+<span class="cstat-no" title="statement not covered" >  return Promise.all(</span>
+    rows.map(<span class="fstat-no" title="function not covered" >async (r</span>ow) =&gt; {
+      const value = <span class="cstat-no" title="statement not covered" >row.data() as StoredMedia;</span>
+      const deviceKeys = <span class="cstat-no" title="statement not covered" >value.device_wrapped_keys as</span>
+        Record&lt;string, unknown&gt; | undefined;
+      const wrapped =
+<span class="cstat-no" title="statement not covered" >        typeof deviceKeys?.[deviceKey] === "string"</span>
+          ? deviceKeys[deviceKey]
+          : "";
       let key: CryptoKey | undefined;
       let name = "Encrypted document";
       let mimeType = "application/octet-stream";
@@ -2393,21 +2411,21 @@ async function resolveBrowserDocuments(
           try {
             key = await importKey(raw);
           } finally {
-            raw.fill(0);
+<span class="cstat-no" title="statement not covered" >            raw.fill(0);</span>
           }
-          const metadata = await decryptMetadata(encryptedMetadata, key);
-          <span class="missing-if-branch" title="else path not taken" >E</span>if (typeof metadata.name === "string" &amp;&amp; metadata.name.trim())
-            name = metadata.name;
-          <span class="missing-if-branch" title="else path not taken" >E</span>if (typeof metadata.mimeType === "string" &amp;&amp; metadata.mimeType.trim())
-            mimeType = metadata.mimeType;
-          <span class="missing-if-branch" title="if path not taken" >I</span>if (Array.isArray(metadata.tags))
+          const metadata = <span class="cstat-no" title="statement not covered" >await decryptMetadata(value.encrypted_metadata, key);</span>
+<span class="cstat-no" title="statement not covered" >          if (typeof metadata.name === "string" &amp;&amp; metadata.name.trim())</span>
+<span class="cstat-no" title="statement not covered" >            name = metadata.name;</span>
+<span class="cstat-no" title="statement not covered" >          if (typeof metadata.mimeType === "string" &amp;&amp; metadata.mimeType.trim())</span>
+<span class="cstat-no" title="statement not covered" >            mimeType = metadata.mimeType;</span>
+<span class="cstat-no" title="statement not covered" >          if (Array.isArray(metadata.tags))</span>
 <span class="cstat-no" title="statement not covered" >            tags = metadata.tags.<span class="fstat-no" title="function not covered" >filter((t</span>ag): tag is string =&gt; <span class="cstat-no" title="statement not covered" >typeof tag === "string")</span>;</span>
           if (metadata.chatOnly === true) chatOnly = true;
         } catch {
-          key = undefined;
+<span class="cstat-no" title="statement not covered" >          key = undefined;</span>
         }
       }
-      return {
+<span class="cstat-no" title="statement not covered" >      return {</span>
         id: row.id,
         name,
         mimeType,
@@ -2433,7 +2451,7 @@ async function resolveBrowserDocuments(
         chatOnly,
       };
     }),
-  ).then((rows) =&gt; rows.sort((a, b) =&gt; b.createdAt - a.createdAt));
+  ).<span class="fstat-no" title="function not covered" >then((r</span>ows) =&gt; <span class="cstat-no" title="statement not covered" >rows.<span class="fstat-no" title="function not covered" >sort((a</span>, b) =&gt; <span class="cstat-no" title="statement not covered" >b.createdAt - a.createdAt)</span>)</span>;
 }
 &nbsp;
 // Documents: loads a single authorized document (such as an emergency report PDF) directly by ID.
@@ -2457,9 +2475,9 @@ export async function setBrowserDocumentEvidence(mediaId: string, evidence: bool
 }
 &nbsp;
 // Formats a checksum as lowercase hexadecimal for integrity checks.
-function hexadecimal(bytes: Uint8Array) {
-  return [...bytes]
-    .map((value) =&gt; value.toString(16).padStart(2, "0"))
+function <span class="fstat-no" title="function not covered" >hexadecimal(b</span>ytes: Uint8Array) {
+<span class="cstat-no" title="statement not covered" >  return [...bytes]</span>
+    .<span class="fstat-no" title="function not covered" >map((v</span>alue) =&gt; <span class="cstat-no" title="statement not covered" >value.toString(16).padStart(2, "0"))</span>
     .join("");
 }
 &nbsp;
@@ -2472,19 +2490,17 @@ export async function openBrowserDocument(document: BrowserDocument) {
     url?: unknown;
     headers?: unknown;
   };
-  if (typeof ticket.url !== "string" || !ticket.url.startsWith("https://"))
-    throw new Error("The encrypted download ticket is invalid.");
-  const response = await fetch(ticket.url, {
+<span class="cstat-no" title="statement not covered" >  if (typeof ticket.url !== "string" || !ticket.url.startsWith("https://"))</span>
+<span class="cstat-no" title="statement not covered" >    throw new Error("The encrypted download ticket is invalid.");</span>
+  const response = <span class="cstat-no" title="statement not covered" >await fetch(ticket.url, {</span>
     headers: ticket.headers as HeadersInit | undefined,
-  }).catch(() =&gt; {
-    throw new Error("The browser could not reach encrypted storage. Check your connection and the website's storage access settings.");
   });
-  if (!response.ok)
-    throw new Error(`Cloud download failed (${response.status}).`);
-  const encrypted = new Uint8Array(await response.arrayBuffer());
-  if (encrypted.length !== document.ciphertextSize)
-    throw new Error("The encrypted file size does not match.");
-  const digest = new Uint8Array(
+<span class="cstat-no" title="statement not covered" >  if (!response.ok)</span>
+<span class="cstat-no" title="statement not covered" >    throw new Error(`Cloud download failed (${response.status}).`);</span>
+  const encrypted = <span class="cstat-no" title="statement not covered" >new Uint8Array(await response.arrayBuffer());</span>
+<span class="cstat-no" title="statement not covered" >  if (encrypted.length !== document.ciphertextSize)</span>
+<span class="cstat-no" title="statement not covered" >    throw new Error("The encrypted file size does not match.");</span>
+  const digest = <span class="cstat-no" title="statement not covered" >new Uint8Array(</span>
     await crypto.subtle.digest("SHA-256", encrypted),
   );
   if (hexadecimal(digest) !== document.ciphertextSha256)
