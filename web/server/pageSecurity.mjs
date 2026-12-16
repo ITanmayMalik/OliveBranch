@@ -53,6 +53,25 @@ export function devGuideContentSecurityPolicy() {
   ].join("; ");
 }
 
+// The guided tour is a self-contained demo: its own scripts, images, audio and video, with no network calls.
+export function tourContentSecurityPolicy() {
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "media-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+    "upgrade-insecure-requests",
+  ].join("; ");
+}
+
 export function renderPageHtml(template, publicNonce) {
   if (!publicNonce) return template;
   if (!/^[A-Za-z0-9+/]{24}$/.test(publicNonce)) throw new Error("Invalid page nonce");
