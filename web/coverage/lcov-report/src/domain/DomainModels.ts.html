@@ -36,7 +36,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">100% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>31/31</span>
+                <span class='fraction'>33/33</span>
             </div>
         
             
@@ -50,7 +50,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">100% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>14/14</span>
+                <span class='fraction'>15/15</span>
             </div>
         
             
@@ -581,6 +581,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">// All app roles: defines web app account, cover, contact, and message data.
+import { coverSite } from "../sites/SiteRouting";
 export type Cover = "NEWS" | "FITNESS" | "GAME";
 export type Role = "USER" | "SAFE_CONTACT" | "STAFF" | "ADMIN";
 export type Page =
@@ -684,7 +685,7 @@ export interface WrappedKey {
 export interface Enrollment {
   uid: string;
   username: string;
-  webCover: "GAME";
+  cover: Cover;
   role: Role;
   triggerHash: string;
   pinKey: WrappedKey;

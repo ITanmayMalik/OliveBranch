@@ -508,6 +508,9 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -561,6 +564,8 @@ import {
   Component,
   lazy,
   Suspense,
+  useEffect,
+  useRef,
   useState,
   type ErrorInfo,
   type ReactNode,
@@ -568,6 +573,7 @@ import {
 import { createRoot } from "react-dom/client";
 import { Leaf } from "lucide-react";
 import { SessionProvider, useSession } from "./session/SessionProvider";
+import { accounts } from "./services/AccountService";
 import { AuthPage, Setup } from "./users/shared/auth/AccountEntryPage";
 import { Button, Field, Modal, shakeFormElement } from "./components/SharedComponents";
 import BrowserPinGate from "./users/shared/auth/BrowserPinGate";
@@ -719,7 +725,7 @@ class ErrorBoundary extends Component&lt;
         &lt;p&gt;
           This page could not open. Your stored account has not been deleted.
         &lt;/p&gt;
-        &lt;a href="/"&gt;Return to Little Grove&lt;/a&gt;
+        &lt;a href="/"&gt;Return to Fitness Tracker&lt;/a&gt;
       &lt;/main&gt;
     ) : (
       this.props.children

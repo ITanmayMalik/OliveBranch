@@ -246,15 +246,87 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">// Public visitors: download the signed Android release or install the iOS web app.
 import {
-  ArrowLeft, ArrowUpRight, Download, Globe, PlusSquare, ScanLine, Share, Smartphone,
+  ArrowLeft,
+  ArrowUpRight,
+  Download,
+  Smartphone,
+  Share,
+  PlusSquare,
+  Check,
 } from "lucide-react";
 import { Logo, External } from "../components/SharedComponents";
 import { ThemePullChain } from "../components/AppearanceSettings";
 import { siteHref } from "../sites/SiteRouting";
 import config from "../../site.config.json";
-import { DownloadInvite } from "./DownloadInvite";
 &nbsp;
 const androidDownload = "/download/android";
 &nbsp;
@@ -270,64 +342,140 @@ export default function DownloadPage() {
         &lt;/div&gt;
         &lt;ThemePullChain /&gt;
       &lt;/header&gt;
-      &lt;main className="install-main" id="main"&gt;
-        &lt;a className="text-link" href={siteHref("/")}&gt;
-          &lt;ArrowLeft size={16} aria-hidden="true" /&gt; Back to Little Grove
-        &lt;/a&gt;
-        &lt;div className="install-heading"&gt;
-          &lt;h1&gt;Get Olive Branch&lt;/h1&gt;
-          &lt;p&gt;Install on Android, add Little Grove to your iPhone or iPad, or use Olive Branch in your browser.&lt;/p&gt;
+      &lt;main id="main"&gt;
+        &lt;button className="text-link" <span class="fstat-no" title="function not covered" >onClick={() =&gt; <span class="cstat-no" title="statement not covered" >g</span>o("/")}&gt;</span>
+          &lt;ArrowLeft size={16} /&gt; Back to Fitness Tracker
+        &lt;/button&gt;
+        &lt;div className="download-heading"&gt;
+          &lt;span className="eyebrow"&gt;A FAMILIAR PLACE, WHEREVER YOU GO&lt;/span&gt;
+          &lt;h1&gt;
+            Make a little
+            &lt;br /&gt;
+            &lt;em&gt;room on your screen.&lt;/em&gt;
+          &lt;/h1&gt;
+          &lt;p&gt;Choose your device. Settle in. Your account goes with you.&lt;/p&gt;
         &lt;/div&gt;
-        &lt;DownloadInvite /&gt;
-        &lt;div className="install-platforms"&gt;
-          &lt;section className="access-card install-platform install-android" aria-labelledby="android-install"&gt;
-            &lt;span className="access-mark"&gt;&lt;Download size={24} aria-hidden="true" /&gt;&lt;/span&gt;
-            &lt;h2 id="android-install"&gt;Android&lt;/h2&gt;
-            &lt;p&gt;Download the latest signed release and open the APK on your Android device to install it.&lt;/p&gt;
-            &lt;a className="button" href={androidDownload}&gt;
-              &lt;Download size={17} aria-hidden="true" /&gt; Download signed APK
-            &lt;/a&gt;
-            &lt;p className="install-note"&gt;Android may ask you to allow your browser to install apps from outside the Play Store.&lt;/p&gt;
-            &lt;div className="install-qr-panel"&gt;
-              &lt;a className="install-qr" href={androidDownload} aria-label="Download signed Android APK"&gt;
-                &lt;img src="/android-download-qr.svg?v=direct-apk-v2" width={128} height={128}
-                  loading="lazy" decoding="async"
-                  alt="QR code for the latest signed Android app" /&gt;
-              &lt;/a&gt;
-              &lt;div&gt;
-                &lt;h3&gt;&lt;ScanLine size={17} aria-hidden="true" /&gt; On another device?&lt;/h3&gt;
-                &lt;p&gt;Scan the code with your Android phone to download the APK there.&lt;/p&gt;
-              &lt;/div&gt;
+        &lt;div className="download-grid"&gt;
+          &lt;section className="install-card"&gt;
+            &lt;div className="install-icon"&gt;
+              &lt;Download size={30} /&gt;
             &lt;/div&gt;
+            &lt;span className="eyebrow"&gt;FOR ANDROID&lt;/span&gt;
+            &lt;h2&gt;Download the signed Android app.&lt;/h2&gt;
+            &lt;p&gt;
+              Scan the QR code or download the current release on your Android
+              device, then open the file to install it. Android may ask you to
+              allow installation from your browser.
+            &lt;/p&gt;
+            &lt;a
+              className="download-qr"
+              href={ANDROID_DOWNLOAD_URL}
+              aria-label="Download signed Android APK"
+            &gt;
+              &lt;img
+                src="/android-download-qr.svg?v=direct-apk-v2"
+                alt="QR code for the latest signed Android app"
+              /&gt;
+            &lt;/a&gt;
+            &lt;a className="button" href={ANDROID_DOWNLOAD_URL}&gt;
+              &lt;Download size={17} /&gt; Download signed APK
+            &lt;/a&gt;
+            &lt;p className="help-note"&gt;
+              Android may show a warning because this APK is installed outside
+              the Play Store.
+            &lt;/p&gt;
           &lt;/section&gt;
-          &lt;section className="access-card install-platform" aria-labelledby="ios-install"&gt;
-            &lt;span className="access-mark"&gt;&lt;Smartphone size={24} aria-hidden="true" /&gt;&lt;/span&gt;
-            &lt;h2 id="ios-install"&gt;iPhone and iPad&lt;/h2&gt;
-            &lt;p&gt;Add Little Grove to your Home Screen from Safari.&lt;/p&gt;
-            &lt;ol className="install-guide"&gt;
-              &lt;li&gt;&lt;Globe size={18} aria-hidden="true" /&gt;&lt;h3&gt;Open &lt;a href={siteHref("/")}&gt;Little Grove&lt;/a&gt; in Safari&lt;/h3&gt;&lt;/li&gt;
-              &lt;li&gt;&lt;Share size={18} aria-hidden="true" /&gt;&lt;h3&gt;Tap Share in Safari&lt;/h3&gt;&lt;/li&gt;
-              &lt;li&gt;&lt;PlusSquare size={18} aria-hidden="true" /&gt;&lt;div&gt;&lt;h3&gt;Choose Add to Home Screen&lt;/h3&gt;&lt;p&gt;Turn on “Open as Web App” if offered, then tap Add.&lt;/p&gt;&lt;/div&gt;&lt;/li&gt;
+          &lt;section className="install-card"&gt;
+            &lt;div className="install-icon"&gt;
+              &lt;Smartphone size={30} /&gt;
+            &lt;/div&gt;
+            &lt;span className="eyebrow"&gt;FOR IPHONE &amp; IPAD&lt;/span&gt;
+            &lt;h2&gt;A place on your Home Screen.&lt;/h2&gt;
+            &lt;p&gt;
+              Install the web app from Safari. It opens from your Home Screen
+              like an app, and no App Store download is needed.
+            &lt;/p&gt;
+            &lt;ol className="install-steps"&gt;
+              &lt;li&gt;
+                &lt;span&gt;1&lt;/span&gt;
+                &lt;div&gt;
+                  &lt;h3&gt;Open your chosen cover in Safari&lt;/h3&gt;
+                  &lt;p&gt;
+                    Finish account setup first, then open your cover link in
+                    Safari. These installation steps are for Safari on iOS.
+                  &lt;/p&gt;
+                &lt;/div&gt;
+              &lt;/li&gt;
+              &lt;li&gt;
+                &lt;span&gt;
+                  &lt;Share size={18} /&gt;
+                &lt;/span&gt;
+                &lt;div&gt;
+                  &lt;h3&gt;Open the Share menu&lt;/h3&gt;
+                  &lt;p&gt;
+                    Tap Safari’s Share button. Its position varies with your
+                    Safari layout.
+                  &lt;/p&gt;
+                &lt;/div&gt;
+              &lt;/li&gt;
+              &lt;li&gt;
+                &lt;span&gt;
+                  &lt;PlusSquare size={18} /&gt;
+                &lt;/span&gt;
+                &lt;div&gt;
+                  &lt;h3&gt;Choose “Add to Home Screen”&lt;/h3&gt;
+                  &lt;p&gt;
+                    Scroll through the actions if needed. Turn on “Open as Web
+                    App” if that option appears, then tap Add.
+                  &lt;/p&gt;
+                &lt;/div&gt;
+              &lt;/li&gt;
+              &lt;li&gt;
+                &lt;span&gt;
+                  &lt;Check size={18} /&gt;
+                &lt;/span&gt;
+                &lt;div&gt;
+                  &lt;h3&gt;Open it from your Home Screen&lt;/h3&gt;
+                  &lt;p&gt;
+                    Keep your personal entry link separately. Installing the web
+                    app does not unlock your private space.
+                  &lt;/p&gt;
+                &lt;/div&gt;
+              &lt;/li&gt;
             &lt;/ol&gt;
-            &lt;p className="install-note"&gt;Keep your personal entry link separately so you can return to Safe Space.&lt;/p&gt;
             &lt;External href="https://support.apple.com/guide/iphone/turn-a-website-into-an-app-iphea86e5236/ios"&gt;
               Apple’s installation guide
             &lt;/External&gt;
           &lt;/section&gt;
         &lt;/div&gt;
-        &lt;section className="access-card install-browser" aria-labelledby="browser-install"&gt;
-          &lt;span className="access-mark"&gt;&lt;Globe size={24} aria-hidden="true" /&gt;&lt;/span&gt;
+        &lt;section className="download-web panel"&gt;
+          &lt;div className="install-icon"&gt;
+            &lt;Smartphone size={30} /&gt;
+          &lt;/div&gt;
           &lt;div&gt;
-            &lt;h2 id="browser-install"&gt;Use Olive Branch in your browser&lt;/h2&gt;
-            &lt;p&gt;Sign in with your existing account or create one to get started.&lt;/p&gt;
+            &lt;span className="eyebrow"&gt;OPEN IN A BROWSER&lt;/span&gt;
+            &lt;h2&gt;Your space, on the web.&lt;/h2&gt;
+            &lt;p&gt;
+              Sign in with the same account to open the web version of Olive
+              Branch.
+            &lt;/p&gt;
           &lt;/div&gt;
-          &lt;div className="install-browser-actions"&gt;
-            &lt;a className="button" href={new URL("/account/sign-in", config.publicOrigin).href}&gt;
-              Open the web app &lt;ArrowUpRight size={17} aria-hidden="true" /&gt;
-            &lt;/a&gt;
-            &lt;a className="text-link" href={siteHref("/account/create")}&gt;Create an account&lt;/a&gt;
-          &lt;/div&gt;
+          &lt;a className="button" href={`${config.publicOrigin}/account/sign-in`}&gt;
+            Open the web app &lt;ArrowUpRight size={17} /&gt;
+          &lt;/a&gt;
         &lt;/section&gt;
+        &lt;div className="download-account panel"&gt;
+          &lt;div&gt;
+            &lt;span className="eyebrow"&gt;NEW HERE?&lt;/span&gt;
+            &lt;h2&gt;Start with your account.&lt;/h2&gt;
+            &lt;p&gt;
+              Create an account and choose your everyday app before installing.
+            &lt;/p&gt;
+          &lt;/div&gt;
+          &lt;Button <span class="fstat-no" title="function not covered" >onClick={() =&gt; <span class="cstat-no" title="statement not covered" >g</span>o("/account/create")}&gt;</span>
+            &lt;Forward&gt;Begin onboarding&lt;/Forward&gt;
+          &lt;/Button&gt;
+        &lt;/div&gt;
       &lt;/main&gt;
     &lt;/div&gt;
   );

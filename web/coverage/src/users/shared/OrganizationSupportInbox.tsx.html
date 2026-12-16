@@ -840,9 +840,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1263,7 +1260,7 @@ export default function OrganizationSupportInbox() {
       active = false;
       stop?.();
     };
-  }, [roomScope, deviceKeyAvailable]);
+  }, [selected?.id, selected?.participantIds.join(","), identity?.uid]);
 &nbsp;
   const visible = useMemo(
     () =&gt;
@@ -1319,12 +1316,12 @@ export default function OrganizationSupportInbox() {
   return (
     &lt;section
       className="organization-inbox"
-      data-detail-open={Boolean(selected)}
       aria-label="Organization support inbox"
     &gt;
       &lt;aside className="organization-ticket-list"&gt;
         &lt;div className="organization-inbox-heading"&gt;
           &lt;div&gt;
+            &lt;span className="eyebrow"&gt;SECURE SUPPORT&lt;/span&gt;
             &lt;h2&gt;Ticket inbox&lt;/h2&gt;
           &lt;/div&gt;
           &lt;Button
@@ -1534,7 +1531,6 @@ export default function OrganizationSupportInbox() {
                   );
                 })
               )}
-              &lt;div ref={logEndRef} /&gt;
             &lt;/div&gt;
             {!selected.closedAt &amp;&amp; (
               &lt;div className="chat-composer-dock"&gt;

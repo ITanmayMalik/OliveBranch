@@ -48,9 +48,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">96% </span>
+                <span class="strong">94.11% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>24/25</span>
+                <span class='fraction'>16/17</span>
             </div>
         
             
@@ -1136,10 +1136,8 @@
 <span class="cline-any cline-yes">8x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">81x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1167,22 +1165,25 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">37x</span>
 <span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">27x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">27x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">16x</span>
 <span class="cline-any cline-yes">16x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">16x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1202,33 +1203,33 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">// Cover users: calculates lanes, traffic, obstacles, moving logs, coins, and collisions for Olive Crossing.
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">// Cover users: calculates lanes, traffic, and collisions for the crossing game.
 export const CROSSING = {
   columns: 18,
-  rows: 13,
-  rearRows: 4,
+  rows: 8,
   cell: 50,
   playerHalfWidth: 0.3,
   vehicleInset: 0.06,
 };
 &nbsp;
 export type CrossingDirection = "up" | "down" | "left" | "right";
-export type CrossingVehicleKind = "car" | "tractor" | "truck" | "semi" | "train";
-export type CrossingDeathReason = "traffic" | "train" | "water" | "eagle";
 &nbsp;
 export interface CrossingVehicle {
   id: number;
   x: number;
   width: number;
-  kind: CrossingVehicleKind;
+  kind: "truck" | "tractor" | "train";
   speed: number;
-  colorVariant?: number;
-}
-&nbsp;
-export interface CrossingLog {
-  id: number;
-  x: number;
-  width: number;
 }
 &nbsp;
 export interface CrossingLane {
@@ -1237,11 +1238,6 @@ export interface CrossingLane {
   direction: 1 | -1;
   vehicles: CrossingVehicle[];
   pads: number[];
-  waterStyle?: "lilypads" | "logs";
-  logs?: CrossingLog[];
-  logSpeed?: number;
-  obstacles?: number[];
-  coins?: number[];
   spawnIn: number;
   spawnCount: number;
 }
@@ -1254,43 +1250,18 @@ export interface CrossingWorld {
   score: number;
   nextLaneId: number;
   over: boolean;
-  coinsCollected: number;
-  coinJustCollected?: boolean;
-  deathReason?: CrossingDeathReason;
 }
-&nbsp;
-const SAFE_CORRIDORS = new Set([
-  Math.floor(CROSSING.columns / 3),
-  Math.floor(CROSSING.columns / 2),
-  Math.floor((CROSSING.columns * 2) / 3),
-]);
 &nbsp;
 // Keeps moving objects inside the board when they pass an edge.
 const wrap = (value: number, length: number) =&gt;
   ((value % length) + length) % length;
-&nbsp;
 // Replaces an invalid random value so lane generation always stays within range.
 const validRandom = (random: () =&gt; number) =&gt; {
   const value = random();
   return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0.5;
 };
 &nbsp;
-const vehicleWidth = (kind: CrossingVehicleKind, random: () =&gt; number) =&gt; {
-  if (kind === "train") return 3.4 + validRandom(random) * 1.6;
-  if (kind === "semi") return 1.85;
-  if (kind === "truck") return 1.25;
-  if (kind === "car") return 0.95;
-  return 0.9;
-};
-&nbsp;
-const pickRoadKind = (roll: number): CrossingVehicleKind =&gt; {
-  if (roll &lt; 0.34) return "car";
-  if (roll &lt; 0.62) return "tractor";
-  if (roll &lt; 0.85) return "truck";
-  return "semi";
-};
-&nbsp;
-// Creates one grass, road, water, or rail lane with Crossy Road spacing, obstacles, logs, and coins.
+// Creates one grass, road, water, or rail lane with safe spacing.
 export function createCrossingLane(
   id: number,
   random: () =&gt; number = Math.random,
@@ -1339,13 +1310,9 @@ export function createCrossingLane(
       direction,
       vehicles: [],
       pads: [],
-      obstacles,
-      coins,
       spawnIn: Number.POSITIVE_INFINITY,
       spawnCount: 0,
     };
-  }
-&nbsp;
   if (type === "water") {
     const padColumns = new Set([
       Math.floor(CROSSING.columns / 3),
@@ -1390,58 +1357,43 @@ export function createCrossingLane(
       direction,
       vehicles: [],
       pads,
-      waterStyle: useLogs ? "logs" : "lilypads",
-      logs,
-      logSpeed,
-      coins,
       spawnIn: Number.POSITIVE_INFINITY,
       spawnCount: 0,
     };
   }
-&nbsp;
-  if (type === "rail") {
+  if (type === "rail")
     return {
       id,
       type,
       direction,
       vehicles: [],
       pads: [],
-      coins: [],
       spawnIn: 2.4 + validRandom(random) * 2.4,
       spawnCount: 0,
     };
-  }
-&nbsp;
-  const targetCount = 3 + Math.floor(validRandom(random) * 3);
-  let cursor = -4.5 + validRandom(random) * 2.5;
-  const vehicles: CrossingVehicle[] = [];
-  for (let index = 0; index &lt; targetCount; index++) {
-    const gap = 2.2 + validRandom(random) * 3.4;
-    const kind = pickRoadKind(validRandom(random));
-    const width = vehicleWidth(<span class="fstat-no" title="function not covered" >kind, () =&gt; <span class="cstat-no" title="statement not covered" >0</span>.5)</span>;
-    if (cursor + width &gt; CROSSING.columns + 4.5) break;
-    vehicles.push({
+  const vehicleCount = 2 + Math.floor(validRandom(random) * 3);
+  let cursor = validRandom(random) * 3 - 1;
+  const vehicles = Array.from({ length: vehicleCount }, (_, index) =&gt; {
+    const gap = 2.2 + validRandom(random) * 4;
+    const kind = validRandom(random) &lt; 0.45 ? "truck" : "tractor";
+    const vehicle: CrossingVehicle = {
       id: id * 1000 + index,
-      x: cursor,
-      width,
+      x: wrap(cursor, CROSSING.columns + 2) - 1,
+      width: kind === "truck" ? 1.15 : 0.9,
       kind,
-      speed: 0.7 + validRandom(random) * 1.35,
-      colorVariant: (id + index) % 4,
-    });
-    cursor += width + gap;
-  }
-&nbsp;
-  const coins = id % 5 === 2 ? [Math.floor(CROSSING.columns / 2) + (id % 3) - 1] : [];
-&nbsp;
+      speed: 0.65 + validRandom(random) * 1.25,
+    };
+    cursor += gap;
+    return vehicle;
+  });
   return {
     id,
     type,
     direction,
     vehicles,
     pads: [],
-    coins,
     spawnIn: 0.75 + validRandom(random) * 2.5,
-    spawnCount: vehicles.length,
+    spawnCount: vehicleCount,
   };
 }
 &nbsp;
@@ -1449,18 +1401,16 @@ export function createCrossingLane(
 export function newCrossing(random: () =&gt; number = Math.random): CrossingWorld {
   const lanes = Array.from({ length: CROSSING.rows }, (_, row) =&gt; {
     const id = CROSSING.rows - 1 - row;
-    return createCrossingLane(id, random, id &lt;= CROSSING.rearRows);
+    return createCrossingLane(id, random, id &lt; 3);
   });
   return {
     lanes,
     playerColumn: Math.floor(CROSSING.columns / 2),
-    playerRow: CROSSING.rows - CROSSING.rearRows,
+    playerRow: CROSSING.rows - 2,
     position: 0,
     score: 0,
     nextLaneId: CROSSING.rows,
     over: false,
-    coinsCollected: 0,
-    coinJustCollected: false,
   };
 }
 &nbsp;
@@ -1470,42 +1420,18 @@ export function crossingCollision(world: CrossingWorld) {
   if (!lane || lane.type === "grass") return false;
   const playerLeft = world.playerColumn + 0.5 - CROSSING.playerHalfWidth;
   const playerRight = world.playerColumn + 0.5 + CROSSING.playerHalfWidth;
-&nbsp;
+  // Water is safe only when the olive is standing on a lily pad.
   if (lane.type === "water") {
-    if (lane.waterStyle === "logs" &amp;&amp; lane.logs &amp;&amp; lane.logs.length &gt; 0) {
-      <span class="missing-if-branch" title="if path not taken" >I</span>if (
-        world.playerColumn &lt; -0.45 ||
-        world.playerColumn &gt; CROSSING.columns - 0.55
-      ) {
-<span class="cstat-no" title="statement not covered" >        return true;</span>
-      }
-      const playerCenter = world.playerColumn + 0.5;
-      const onLog = lane.logs.some(
-        (log) =&gt;
-          playerCenter &gt;= log.x - 0.04 &amp;&amp;
-          playerCenter &lt;= log.x + log.width + 0.04,
-      );
-      return !onLog;
-    }
     const onPad = lane.pads.some(
-      (column) =&gt; Math.abs(world.playerColumn - column) &lt;= 0.42,
+      (column) =&gt; Math.abs(world.playerColumn - column) &lt;= 0.52,
     );
     return !onPad;
   }
-&nbsp;
   return lane.vehicles.some((vehicle) =&gt; {
     const vehicleLeft = vehicle.x + CROSSING.vehicleInset;
     const vehicleRight = vehicle.x + vehicle.width - CROSSING.vehicleInset;
     return playerRight &gt; vehicleLeft &amp;&amp; playerLeft &lt; vehicleRight;
   });
-}
-&nbsp;
-function detectDeathReason(world: CrossingWorld): CrossingDeathReason | undefined {
-  const lane = world.lanes[world.playerRow];
-  <span class="missing-if-branch" title="if path not taken" >I</span>if (!lane) <span class="cstat-no" title="statement not covered" >return undefined;</span>
-  if (lane.type === "water") return "water";
-  <span class="missing-if-branch" title="if path not taken" >I</span>if (lane.type === "rail") <span class="cstat-no" title="statement not covered" >return "train";</span>
-  return "traffic";
 }
 &nbsp;
 // Changes the rail light as a train gets closer to the crossing.
@@ -1516,7 +1442,7 @@ export function railSignal(lane: CrossingLane): "green" | "yellow" | "red" {
   return "green";
 }
 &nbsp;
-// Moves the olive one space when the destination is open inside the board.
+// Moves the olive one space when the destination is inside the board.
 export function moveCrossing(
   world: CrossingWorld,
   direction: CrossingDirection,
@@ -1524,7 +1450,6 @@ export function moveCrossing(
 ): CrossingWorld {
   if (world.over) return world;
   if (!["up", "down", "left", "right"].includes(direction)) return world;
-&nbsp;
   let playerColumn = world.playerColumn;
   let playerRow = world.playerRow;
   let position = world.position;
@@ -1579,13 +1504,12 @@ export function moveCrossing(
 &nbsp;
     playerRow = targetRow;
     position += 1;
-    if (playerRow &lt; CROSSING.rows - CROSSING.rearRows - 1) {
+    if (playerRow &lt;= 2) {
       lanes = [createCrossingLane(nextLaneId, random), ...lanes.slice(0, -1)];
       nextLaneId += 1;
       playerRow += 1;
     }
   }
-&nbsp;
   if (direction === "down") {
     if (playerRow &gt;= CROSSING.rows - CROSSING.rearRows) return world;
     const targetRow = playerRow + 1;
@@ -1611,21 +1535,6 @@ export function moveCrossing(
     position = Math.max(0, position - 1);
   }
 &nbsp;
-  // Collect golden coin if standing cleanly on one in the target cell.
-  let coinsCollected = world.coinsCollected ?? <span class="branch-1 cbranch-no" title="branch not covered" >0;</span>
-  let coinJustCollected = false;
-  const landedCol = Math.round(playerColumn);
-  const landedLane = lanes[playerRow];
-  if (landedLane?.coins?.includes(landedCol)) {
-    coinsCollected += 1;
-    coinJustCollected = true;
-    lanes = lanes.map((lane, row) =&gt;
-      row === playerRow
-        ? { ...lane, coins: (lane.coins ?? <span class="branch-1 cbranch-no" title="branch not covered" >[])</span>.filter((c) =&gt; c !== landedCol) }
-        : lane,
-    );
-  }
-&nbsp;
   const next: CrossingWorld = {
     ...world,
     lanes,
@@ -1634,137 +1543,64 @@ export function moveCrossing(
     position,
     score: Math.max(world.score, position),
     nextLaneId,
-    coinsCollected,
-    coinJustCollected,
   };
-&nbsp;
-  const over = crossingCollision(next);
-  return {
-    ...next,
-    over,
-    deathReason: over ? detectDeathReason(next) : undefined,
-  };
+  return { ...next, over: crossingCollision(next) };
 }
 &nbsp;
-// Moves traffic, trains, and drifting river logs forward for one animation frame.
+// Moves traffic and trains forward for one animation frame.
 export function advanceCrossing(
   world: CrossingWorld,
   seconds: number,
   random: () =&gt; number = Math.random,
-): CrossingWorld {
+) {
   if (world.over || !Number.isFinite(seconds) || seconds &lt;= 0) return world;
   const delta = Math.min(seconds, 0.05);
-&nbsp;
-  let playerColumn = world.playerColumn;
-  const standingLane = world.lanes[world.playerRow];
-  if (
-    standingLane?.type === "water" &amp;&amp;
-    standingLane.waterStyle === "logs" &amp;&amp;
-    standingLane.logSpeed
-  ) {
-    playerColumn += standingLane.direction * standingLane.logSpeed * delta;
-  }
-&nbsp;
   const lanes = world.lanes.map((lane) =&gt; {
-    if (lane.type === "grass") return lane;
-    if (lane.type === "water") {
-      <span class="missing-if-branch" title="if path not taken" >I</span>if (lane.waterStyle !== "logs" || !lane.logs || !lane.logSpeed) {
-<span class="cstat-no" title="statement not covered" >        return lane;</span>
-      }
-      const trackSpan = CROSSING.columns + 14;
-      const logs = lane.logs.map((log) =&gt; ({
-        ...log,
-        x:
-          wrap(log.x + 7 + lane.direction * lane.logSpeed! * delta, trackSpan) -
-          7,
-      }));
-      return { ...lane, logs };
-    }
-&nbsp;
-    const moved = lane.vehicles.map((vehicle) =&gt; ({
-      ...vehicle,
-      x: vehicle.x + lane.direction * vehicle.speed * delta,
-    }));
-&nbsp;
-    // Prevent overtaking/overlapping vehicles in the same road lane by maintaining a clean bumper gap.
-    const minBumperGap = 0.5;
-    if (lane.type === "road" &amp;&amp; moved.length &gt; 1) {
-      moved.sort((a, b) =&gt; (lane.direction === 1 ? b.x - a.x : <span class="branch-1 cbranch-no" title="branch not covered" >a.x - b.x))</span>;
-      for (let i = 1; i &lt; moved.length; i++) {
-        const front = moved[i - 1];
-        const curr = moved[i];
-        if (lane.direction === 1) {
-          const maxLeft = front.x - minBumperGap - curr.width;
-          if (curr.x &gt; maxLeft) {
-            curr.x = maxLeft;
-            curr.speed = Math.min(curr.speed, front.speed);
-          }
-        } else <span class="missing-if-branch" title="else path not taken" >E</span>{
-          const minLeft = <span class="cstat-no" title="statement not covered" >front.x + front.width + minBumperGap;</span>
-<span class="cstat-no" title="statement not covered" >          if (curr.x &lt; minLeft) {</span>
-<span class="cstat-no" title="statement not covered" >            curr.x = minLeft;</span>
-<span class="cstat-no" title="statement not covered" >            curr.speed = Math.min(curr.speed, front.speed);</span>
-          }
-        }
-      }
-    }
-&nbsp;
-    let vehicles = moved.filter((vehicle) =&gt;
-      lane.direction === 1
-        ? vehicle.x &lt; CROSSING.columns + 6.5
-        : vehicle.x + vehicle.width &gt; -6.5,
-    );
-&nbsp;
+    if (lane.type === "grass" || lane.type === "water") return lane;
+    let vehicles = lane.vehicles
+      .map((vehicle) =&gt; ({
+        ...vehicle,
+        x: vehicle.x + lane.direction * vehicle.speed * delta,
+      }))
+      .filter((vehicle) =&gt;
+        lane.direction === 1
+          ? vehicle.x &lt; CROSSING.columns + 1.5
+          : vehicle.x + vehicle.width &gt; -1.5,
+      );
     let spawnIn = lane.spawnIn - delta;
     let spawnCount = lane.spawnCount;
-&nbsp;
+    // Mark the lane clear after the train has fully passed.
     if (spawnIn &lt;= 0) {
-      const kind: CrossingVehicleKind =
-        lane.type === "rail" ? "train" : pickRoadKind(random());
-      const width = vehicleWidth(kind, random);
-      const spawnX =
-        lane.direction === 1 ? -width - 5.2 : CROSSING.columns + 5.2;
-      const entryClear = vehicles.every((vehicle) =&gt;
-        lane.direction === 1
-          ? vehicle.x &gt; spawnX + width + 1.8
-          : <span class="branch-1 cbranch-no" title="branch not covered" >vehicle.x + vehicle.width &lt; spawnX - 1.8,</span>
+      const kind: CrossingVehicle["kind"] =
+        lane.type === "rail" ? "train" : random() &lt; 0.45 ? <span class="branch-0 cbranch-no" title="branch not covered" >"truck" : "</span>tractor";
+      const width =
+        kind === "train" ? 3.2 + random() * 1.5 : kind === "truck" ? <span class="branch-0 cbranch-no" title="branch not covered" >1.15 : 0</span>.9;
+      const entryClear = vehicles.<span class="fstat-no" title="function not covered" >every((v</span>ehicle) =&gt;
+<span class="cstat-no" title="statement not covered" >        lane.direction === 1</span>
+          ? vehicle.x &gt; 1.3
+          : vehicle.x + vehicle.width &lt; CROSSING.columns - 0.3,
       );
       if (entryClear) {
         vehicles = [
           ...vehicles,
           {
             id: lane.id * 1000 + spawnCount,
-            x: spawnX,
+            x: lane.direction === 1 ? -width - 0.15 : CROSSING.columns + 0.15,
             width,
             kind,
             speed:
-              kind === "train" ? 12 + random() * 8 : 0.7 + random() * 1.35,
-            colorVariant: (lane.id + spawnCount) % 4,
+              kind === "train" ? 12 + random() * 8 : 0.65 + random() * 1.25,
           },
         ];
         spawnCount += 1;
         spawnIn =
-          lane.type === "rail" ? 3 + random() * 4 : 0.9 + random() * 2.6;
-      } else {
-        spawnIn = 0.2 + random() * 0.25;
-      }
+          lane.type === "rail" ? 3 + random() * 4 : 0.85 + random() * 2.8;
+      } else <span class="cstat-no" title="statement not covered" ><span class="missing-if-branch" title="else path not taken" >E</span>spawnIn = 0.2 + random() * 0.25;</span>
     }
-&nbsp;
     return { ...lane, vehicles, spawnIn, spawnCount };
   });
-&nbsp;
-  const next: CrossingWorld = {
-    ...world,
-    lanes,
-    playerColumn,
-    coinJustCollected: false,
-  };
-  const over = crossingCollision(next);
-  return {
-    ...next,
-    over,
-    deathReason: over ? detectDeathReason(next) : undefined,
-  };
+  const next = { ...world, lanes };
+  return { ...next, over: crossingCollision(next) };
 }
 &nbsp;</pre></td></tr></table></pre>
 

@@ -324,7 +324,18 @@ function ShortcutSection({ title, items, onOpen }: {
           &lt;/button&gt;
         ))}
       &lt;/div&gt;
-    &lt;/section&gt;
+      {s.profile?.role === "USER" &amp;&amp; &lt;section className="privacy-note"&gt;
+        &lt;ShieldCheck size={22} /&gt;
+        &lt;div&gt;
+          &lt;h3&gt;A quick way back.&lt;/h3&gt;
+          &lt;p&gt;
+            Quick Exit or Escape returns to your cover. Switching tabs locks
+            this space. A website cannot prevent screenshots or erase browser
+            history.
+          &lt;/p&gt;
+        &lt;/div&gt;
+      &lt;/section&gt;}
+    &lt;/&gt;
   );
 }
 &nbsp;
