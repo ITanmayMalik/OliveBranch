@@ -146,7 +146,7 @@
 
 ## Olive Tree — Admin Alert & Live Location Map (`?at=admin`)
 
-- Across town, Marcus receives the alert through Olive Tree.
+- Across town, Marcus, an administrator, receives the alert through Olive Tree.
 - He can review her emergency PDF report, send it to the appropriate emergency services when needed, and monitor her live location from a dedicated response dashboard.
 - Access to the organization’s location tools is restricted to authorized personnel.
 
