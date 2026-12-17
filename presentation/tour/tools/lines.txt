@@ -64,7 +64,7 @@ n|She opens Olive Fitness and holds the small olive for two seconds.
 n|A discreet vibration confirms her emergency alert. Visually, nothing changes.
 n|Behind the scenes, Olive prepares an emergency report containing her available profile information, emergency contacts, documented incidents, evidence, and current location.
 n|Administrators receive the information without Noor having to explain everything again.
-n|Across town, Marcus receives the alert through Olive Tree.
+n|Across town, Marcus, an administrator, receives the alert through Olive Tree.
 n|He can review her emergency PDF report, send it to the appropriate emergency services when needed, and monitor her live location from a dedicated response dashboard.
 n|Access to the organization’s location tools is restricted to authorized personnel.
 n|Near midnight, Noor finally reaches Elise’s home.

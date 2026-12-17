@@ -1918,7 +1918,7 @@ const B = {
   async admin() {
     setBeat('admin'); await device('phone'); setClock('11:11');
     $('#veil').classList.remove('on'); $('#veil-text').innerHTML = '';
-    await duo(true, 'Noor', 'Marcus');
+    await duo(true, 'Noor', 'Marcus · Admin');
     show('s-fitset', 'fade');
     await who('admin');
     $('#emg-pop').classList.remove('show'); $('#pop-scrim').classList.remove('show');
@@ -1926,7 +1926,7 @@ const B = {
     await sleep(160);
     drawMap($('#pop-svg'), 'noor');
     $('#pop-scrim').classList.add('show'); $('#emg-pop').classList.add('show'); stageCue('alert_arrived');
-    await line('Across town, Marcus receives the alert through Olive Tree.', undefined, '#emg-pop');
+    await line('Across town, Marcus, an administrator, receives the alert through Olive Tree.', undefined, '#emg-pop');
     say('He can review her emergency PDF report, send it to the appropriate emergency services when needed, and monitor her live location from a dedicated response dashboard.', 'mid');
     await stepTap($('#pop-track'), 900, true);
     $('#emg-pop').classList.remove('show'); $('#pop-scrim').classList.remove('show');
