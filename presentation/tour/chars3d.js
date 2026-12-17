@@ -1,6 +1,6 @@
 /*
   Articulated stylized 3D character rigs, continuous procedural acting, props, and the genuine 3D Olive
-  protective shield for the Three.js episodic tour stage. Strictly non-graphic; uses /brand/olive.svg only.
+  protective shield for the Three.js episodic tour stage. Strictly non-graphic; uses /brand/welcome_olive_logo.png only.
 */
 import * as THREE from 'three';
 
@@ -476,7 +476,7 @@ export function poseCharacter(rig, spec, t, dt) {
 }
 
 /**
- * 3D Olive Protective Shield Barrier using the genuine /brand/olive.svg medallion texture.
+ * 3D Olive Protective Shield Barrier using the genuine /brand/welcome_olive_logo.png medallion texture.
  */
 export function createOliveShield() {
   const group = new THREE.Group();
@@ -513,7 +513,7 @@ export function createOliveShield() {
     ribs.push(ring);
   }
 
-  // Genuine Olive SVG Medallion Crest (rasterized cleanly onto 2D Canvas for reliable WebGL texture upload)
+  // Genuine Olive Logo Medallion Crest (rasterized cleanly onto 2D Canvas for reliable WebGL texture upload)
   const logoCanvas = document.createElement('canvas');
   logoCanvas.width = 256; logoCanvas.height = 256;
   const lctx = logoCanvas.getContext('2d');
@@ -522,14 +522,17 @@ export function createOliveShield() {
   const img = new Image();
   img.onload = () => {
     lctx.clearRect(0, 0, 256, 256);
-    lctx.fillStyle = '#eef4e7';
+    lctx.fillStyle = '#FAF9F5';
     lctx.beginPath();
     lctx.arc(128, 128, 122, 0, Math.PI * 2);
     lctx.fill();
-    lctx.drawImage(img, 24, 24, 208, 208);
+    lctx.strokeStyle = '#5a7a47';
+    lctx.lineWidth = 6;
+    lctx.stroke();
+    lctx.drawImage(img, 20, 20, 216, 216);
     tex.needsUpdate = true;
   };
-  img.src = '/brand/olive.svg';
+  img.src = '/brand/welcome_olive_logo.png';
 
   const badgeGroup = new THREE.Group();
   badgeGroup.position.set(0.0, 2.32, 0.35);
