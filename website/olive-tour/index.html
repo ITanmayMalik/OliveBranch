@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Daily Digest</title>
-<link rel="icon" href="/tour/brand/ic_news.svg" type="image/svg+xml" id="favicon">
-  <script type="module" crossorigin src="/tour/assets/index-DnDwRHAZ.js"></script>
-  <link rel="stylesheet" crossorigin href="/tour/assets/index-ge6cSALt.css">
+<link rel="icon" href="/tour/brand/ic_news.svg" type="image/svg+xml" id="favicon">
+  <script type="module" crossorigin src="/tour/assets/index-DxYR6S1Z.js"></script>
+  <link rel="stylesheet" crossorigin href="/tour/assets/index-Dv8areTV.css">
 </head>
 <body>
 <!--
@@ -25,9 +25,19 @@
   <h1 class="serif">Four days with Noor</h1>
   <p>A guided story through Olive. Sound on: a narrator will walk you through it.</p>
   <button class="btn begin-btn" id="begin-btn">Begin</button>
-  <small>Plays by itself · → or Space skips ahead · A pauses autoplay · M mutes · R restarts</small>
+  <small>Plays by itself · S sections · ← / → prev/next · Space skips line · A autoplay · M mutes · R restarts</small>
 </div>
-<div id="touchbar"><button id="tb-auto" aria-pressed="true" aria-label="Toggle autoplay"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path class="pl" d="M7 5v14l11-7z"/><path class="ps" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><b>Auto</b></button><button id="tb-mute" aria-label="Mute or unmute the narrator"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg></button><button id="tb-skip" aria-label="Skip ahead"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 7 6-7 6zM17 6v12"/></svg></button></div>
+<div id="touchbar"><button id="tb-prev" aria-label="Previous section" title="Previous section (←)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><button id="tb-next" aria-label="Next section" title="Next section (→)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button><button id="tb-auto" aria-pressed="true" aria-label="Toggle autoplay"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path class="pl" d="M7 5v14l11-7z"/><path class="ps" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><b>Auto</b></button><button id="tb-mute" aria-label="Mute or unmute the narrator"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg></button><button id="tb-skip" aria-label="Skip ahead" title="Skip line (Space)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 7 6-7 6zM17 6v12"/></svg></button></div>
+<button id="nav-open" type="button" aria-label="Open sections sidebar" aria-controls="tour-nav" aria-expanded="false" title="Sections (S)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg><span>Sections</span></button>
+<div id="nav-scrim" aria-hidden="true"></div>
+<aside id="tour-nav" aria-label="Tour sections" aria-hidden="true">
+  <div class="tn-head">
+    <div><small>GUIDE</small><b class="serif">Sections</b></div>
+    <button id="nav-close" type="button" aria-label="Collapse sidebar" title="Collapse sidebar (Esc)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+  </div>
+  <div class="tn-list" id="tn-list"></div>
+  <div class="tn-foot">← / → step · S toggle · Esc close</div>
+</aside>
 <div id="rotate"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg><p>Turn your phone upright to follow along</p></div>
 <div id="chapter" aria-hidden="true"><small id="ch-n"></small><b id="ch-t"></b></div>
 <div id="role" aria-hidden="true"><img id="role-ic" src="/tour/brand/ic_news_launcher_art.png" alt=""><span id="role-name">Noor · User</span></div>
@@ -1112,7 +1122,7 @@
     <!-- Web: Get Olive Branch (AppDownloadInstructions.tsx) -->
     <section class="scr web-s" id="s-getapp">
       <header class="web-hd">
-        <span class="web-brand"><i data-ic="leaf"></i><span>olive<em>branch</em><i>®</i></span></span>
+        <span class="web-brand"><img class="brand-ic" src="/tour/brand/welcome_olive_logo.png" alt=""><span>olive<em>branch</em><i>®</i></span></span>
         <span class="web-hd-r">Sign in <i data-ic="ne_arrow"></i></span>
         <i data-pullchain></i>
       </header>
@@ -1130,7 +1140,7 @@
             <span class="wbtn"><i data-ic="download"></i>Download signed APK</span>
             <p class="ga-note">Android may ask you to allow your browser to install apps from outside the Play Store.</p>
             <div class="ga-qrbox">
-              <div class="ga-qrwrap"><img class="ga-qr" src="/tour/brand/android-download-qr.svg" alt="QR code for the latest signed Android app"></div>
+              <div class="ga-qrwrap"><img class="ga-qr" src="/tour/brand/android-download-qr.svg" alt="QR code for the latest signed Android app" loading="eager" decoding="sync"></div>
               <div><h3><i data-ic="scan"></i>On another device?</h3><p>Scan the code with your Android phone to download the APK there.</p></div>
             </div>
           </section>
@@ -1158,7 +1168,7 @@
     <!-- Web: Sign in + Unlock encrypted access (AccountEntryPage.tsx, main.tsx) -->
     <section class="scr web-s" id="s-websign">
       <header class="web-hd">
-        <span class="web-brand"><i data-ic="leaf"></i><span>olive<em>branch</em><i>®</i></span></span>
+        <span class="web-brand"><img class="brand-ic" src="/tour/brand/welcome_olive_logo.png" alt=""><span>olive<em>branch</em><i>®</i></span></span>
         <span class="web-hd-r">Get the app <i data-ic="arrow"></i></span>
         <i data-pullchain></i>
       </header>
@@ -1191,7 +1201,7 @@
     <section class="scr web-s" id="s-webhome">
       <div class="wshell">
         <aside class="wside">
-          <div class="wside-brand"><span class="wside-ic"><i data-ic="leaf"></i></span><div><b class="serif">Olive Branch</b><small>Safe Space</small></div></div>
+          <div class="wside-brand"><span class="wside-ic"><img class="brand-ic" src="/tour/brand/welcome_olive_logo.png" alt=""></span><div><b class="serif">Olive Branch</b><small>Safe Space</small></div></div>
           <div class="wside-nav">
             <small>WORKSPACE</small>
             <span class="on"><i data-ic="home"></i>Home</span>
@@ -1373,7 +1383,7 @@
     <section class="scr night" id="s-phonehome">
       <div class="ph-bar"><span>8:09</span><span class="ph-pill"><i></i><span id="ph-time">00:05</span></span><span class="ph-st"><i data-ic="signal"></i><i data-ic="wifi"></i><i data-ic="battery"></i></span></div>
       <div class="ph-notif">
-        <div class="ph-nh"><span class="ph-nic"><i data-ic="leaf"></i></span><b>Olive Fitness</b><small>now</small></div>
+        <div class="ph-nh"><span class="ph-nic"><img class="brand-ic" src="/tour/brand/welcome_olive_logo.png" alt=""></span><b>Olive Fitness</b><small>now</small></div>
         <p class="ph-nt">Call running in background</p>
         <div class="ph-nacts"><span>End call</span><span>Quick exit</span></div>
       </div>
@@ -1407,6 +1417,6 @@
   <div class="toast" id="toast"></div>
   <span class="dtag" id="dtag1"></span>
 </div>
-<div id="device2" aria-hidden="true"><div id="screen2"></div><span class="dtag" id="dtag2"></span></div>
+<div id="device2" aria-hidden="true"><div id="screen2"></div><span class="dtag" id="dtag2"></span></div>
 </body>
 </html>
