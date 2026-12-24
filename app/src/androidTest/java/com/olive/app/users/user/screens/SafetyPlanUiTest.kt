@@ -182,7 +182,7 @@ class SafetyPlanUiTest : OliveUiTestBase() {
         listOf("destination", "travel", "aftercare").forEach { section ->
             click("safety_jump_$section")
             compose.onNodeWithTag("safety_heading_primary_$section").assertIsDisplayed()
-            compose.onNodeWithTag("safety_check_primary_${section}_0").performScrollTo()
+            compose.onNodeWithTag("safety_check_primary_${section}_0").scrollClear()
                 .performClick().assertIsOn()
         }
         click("safety_jump_contacts")
@@ -242,7 +242,7 @@ class SafetyPlanUiTest : OliveUiTestBase() {
         val progress = compose.onNodeWithTag("safety_checklist_progress")
         val progressRange = SemanticsProperties.ProgressBarRangeInfo
         val initialProgress = progress.fetchSemanticsNode().config[progressRange].current
-        compose.onNodeWithTag("safety_check_primary_documents_0").performScrollTo().performClick()
+        compose.onNodeWithTag("safety_check_primary_documents_0").scrollClear().performClick()
         progress.assertIsDisplayed()
         assertTrue(progress.fetchSemanticsNode().config[progressRange].current > initialProgress)
 
@@ -267,7 +267,7 @@ class SafetyPlanUiTest : OliveUiTestBase() {
         val session = setup()
         compose.onNodeWithTag("safety_save_status").assertTextEquals(compose.activity.getString(R.string.safety_saved))
         // This action now opens the attachment-source sheet before any system picker.
-        compose.onNodeWithTag("safety_upload_primary_documents_0").performScrollTo()
+        compose.onNodeWithTag("safety_upload_primary_documents_0").scrollClear()
             .assertIsEnabled().performClick()
         waitFor("documents_choose_document")
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
@@ -277,9 +277,9 @@ class SafetyPlanUiTest : OliveUiTestBase() {
         }
         val originalCount =
             readSafetyChecklist(session.safetyPlans.plan!!.fields.getValue("primary_documents").value).size
-        compose.onNodeWithTag("safety_check_primary_documents_0").performScrollTo().performClick()
+        compose.onNodeWithTag("safety_check_primary_documents_0").scrollClear().performClick()
             .assertIsOn()
-        compose.onNodeWithTag("safety_add_primary_documents").performScrollTo().performClick()
+        compose.onNodeWithTag("safety_add_primary_documents").scrollClear().performClick()
         compose.onAllNodes(hasSetTextAction() and hasContentDescription("Important documents"))
             .onLast()
             .performScrollTo().performTextReplacement("Bring spare keys")
@@ -304,7 +304,7 @@ class SafetyPlanUiTest : OliveUiTestBase() {
         compose.onNodeWithTag("safety_check_primary_documents_0").performScrollTo().assertIsOn()
         compose.onNode(hasSetTextAction() and hasText("Bring spare keys")).performScrollTo()
             .assertExists()
-        compose.onNodeWithTag("safety_remove_primary_documents_$originalCount").performScrollTo()
+        compose.onNodeWithTag("safety_remove_primary_documents_$originalCount").scrollClear()
             .performClick()
         compose.onNode(hasSetTextAction() and hasText("Bring spare keys")).assertDoesNotExist()
     }

@@ -179,9 +179,22 @@ class DocumentWorkspaceUiTest {
         compose.onNodeWithText(text(R.string.save)).performClick()
         compose.waitUntil(10000) {source.shared}
         compose.onNodeWithContentDescription(text(R.string.remove)).performClick()
+        compose.onNodeWithTag("document_delete_confirm").performClick()
         compose.waitUntil(10000) {source.rows.none {it.id=="pdf"}}
         compose.onNodeWithText(text(R.string.documents_empty)).assertExists()
     }
+    @Test
+    fun filterButtonsHaveTheSameWidthAndHeight() {
+        val session = session(Documents())
+        compose.setContent {OliveTheme {SafetyDocumentsScreen(session)}}
+        val sizes = listOf("all", "photos", "videos", "documents").map {
+            compose.onNodeWithTag("documents_filter_$it").assertIsDisplayed().fetchSemanticsNode().size
+        }
+        assertEquals(1, sizes.map { it.width }.distinct().size)
+        assertEquals(1, sizes.map { it.height }.distinct().size)
+        compose.onNodeWithTag("documents_filter_all").assertIsSelected()
+    }
+
     @Test
     fun reportPreviewCanAdvanceWithArrowsAndSwipeThenCloseWithoutLeavingDocuments() {
         val session=session(Documents())

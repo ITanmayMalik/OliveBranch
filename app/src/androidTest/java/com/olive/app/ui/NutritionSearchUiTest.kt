@@ -43,6 +43,8 @@ class NutritionSearchUiTest {
         compose.onNodeWithText("Oats autocomplete").performClick()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text(R.string.nutrition_more)))
         compose.onNodeWithText(text(R.string.nutrition_more)).performClick()
+        compose.onNode(hasScrollToIndexAction())
+            .performScrollToNode(hasText(text(R.string.some_food_sources_unavailable)))
         compose.onNodeWithText(text(R.string.some_food_sources_unavailable)).assertExists()
         val oatmeal = hasContentDescription("Synthetic oats", substring = true)
         val porridge = hasContentDescription("Synthetic porridge", substring = true)

@@ -1,28 +1,21 @@
 package com.olive.app.ui.users.user.account
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.Newspaper
+import androidx.compose.material.icons.outlined.Cached
+import androidx.compose.material.icons.outlined.LockClock
+import androidx.compose.material.icons.outlined.ScreenLockPortrait
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -37,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -44,13 +38,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
-import com.olive.app.data.account.CoverType
 import com.olive.app.data.account.UserProfile
 import com.olive.app.security.IdlePolicy
 import com.olive.app.security.InputPolicy
@@ -58,15 +51,14 @@ import com.olive.app.security.ScreenCapturePreferences
 import com.olive.app.ui.shared.AddressFields
 import com.olive.app.ui.shared.AppVersionFooter
 import com.olive.app.ui.shared.BirthdayPicker
-import com.olive.app.ui.shared.CardTintEnabled
-import com.olive.app.ui.shared.Cream
-import com.olive.app.ui.shared.LocalOliveDark
-import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
+import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OlivePrivateLayout
+import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton as TextButton
+import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.OliveTrack
 import com.olive.app.ui.shared.rememberBirthdayInput
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.walkthroughTarget
@@ -77,8 +69,6 @@ import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.navigation.Status
 import com.olive.app.ui.users.shared.onboarding.EmailConsentSection
 import com.olive.app.ui.users.shared.walkthrough.LocalWalkthroughSettingsTab
-import java.text.DateFormat
-import java.util.Date
 import kotlin.math.roundToInt
 
 /**
@@ -92,8 +82,13 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
     val uiText = rememberResourceText()
     val userRole = profile.role == AccountRole.USER
     val tabs = if (userRole) SettingsCategory.entries else accountSettingsTabs
-    var selectedTab by rememberSaveable(session.coverAccountId) { mutableStateOf(SettingsCategory.Profile) }
+    val grouped = userRole && com.olive.app.ui.shared.LocalPrivateFrame.current
+    val registerUp = com.olive.app.ui.users.user.dashboard.LocalSettingsUp.current
+    var selectedTab by rememberSaveable(session.coverAccountId) {
+        mutableStateOf(SettingsTabRequest.take() ?: if (grouped) null else SettingsCategory.Profile)
+    }
     val requestedTourTab = LocalWalkthroughSettingsTab.current
+    LaunchedEffect(Unit) { SettingsTabRequest.take()?.let { selectedTab = it } }
     LaunchedEffect(requestedTourTab) { tabs.firstOrNull { it.tag == requestedTourTab }?.let { selectedTab = it } }
     val activeTab = selectedTab.takeIf { it in tabs } ?: SettingsCategory.Profile
     val focus = LocalFocusManager.current
@@ -147,18 +142,41 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
         }
     }
 
+    val up: () -> Unit = {
+        keyboard?.hide()
+        focus.clearFocus()
+        currentPassword = ""; newPassword = ""; confirmPassword = ""; trigger = ""; pin = ""
+        passwordErrors = false; triggerErrors = false; currentPasswordRejected = false; triggerPinRejected = false
+        selectedTab = null
+    }
+    androidx.compose.runtime.DisposableEffect(registerUp, selectedTab) {
+        registerUp?.invoke(if (selectedTab != null) up else null)
+        onDispose { registerUp?.invoke(null) }
+    }
+    androidx.activity.compose.BackHandler(grouped && selectedTab != null && requestedTourTab == null) { up() }
+    if (grouped && selectedTab == null) {
+        Box(Modifier.fillMaxSize()) {
+            SettingsGroups(session) { selectedTab = it }
+            com.olive.app.ui.shared.AppearancePullChain(
+                modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp),
+            )
+        }
+        return
+    }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SafeBack(session)
-                SettingsHeading(Modifier.weight(1f))
-            }
+            if (!grouped) {
+            Box(Modifier.padding(horizontal = 8.dp)) { SafeBack(session) }
+            // The title has its own line so it stays whole with large text and long translations.
+            SettingsHeading(
+                Modifier.fillMaxWidth().padding(horizontal = OlivePrivateLayout.ScreenPadding)
+                    .padding(top = OliveSpace.xs, bottom = OliveSpace.sm),
+            )
             SecondaryScrollableTabRow(
                 selectedTabIndex = tabs.indexOf(activeTab),
-                edgePadding = 8.dp
+                containerColor = OliveTrack,
+                edgePadding = OliveSpace.sm,
+                divider = { SettingsDivider() },
             ) {
                 tabs.forEach { tab ->
                     Tab(
@@ -171,9 +189,20 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                             }
                         },
                         modifier = Modifier.walkthroughTarget(tab.tag).testTag(tab.tag),
-                        text = { Text(uiText(tab.label)) }
+                        text = {
+                            Text(
+                                uiText(tab.label),
+                                fontWeight = if (tab == activeTab) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (tab == activeTab) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     )
                 }
+            }
+            } else {
+                Text(uiText(activeTab.label), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    .testTag(activeTab.tag).walkthroughTarget(activeTab.tag).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge)
             }
             key(activeTab) {
                 FormColumn {
@@ -191,7 +220,7 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                                 )
                                 session.changeCover(type)
                             }
-                            HorizontalDivider()
+                            SettingsDivider()
                             SafeEntryMethodSettings(session)
                         }
                         SettingsSection(uiText(R.string.settings_category_profile), headerTargetId = "settings_card_profile_header") {
@@ -262,10 +291,8 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                                         "Focused situation"
                                     )
                                 }) { situation = it.take(2000) }
-                            Text(
-                                uiText(R.string.ui_location_city_required),
-                                style = MaterialTheme.typography.titleLarge,
-                                modifier = Modifier.semantics { heading() })
+                        }
+                        SettingsSection(uiText(R.string.ui_location_city_required)) {
                             AddressFields(
                                 address,
                                 cityOnlyRequired = true,
@@ -311,7 +338,7 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                                     email = email,
                                     emailCommunicationConsent = email.isNotBlank() && emailConsent,
                                 )
-                            }, enabled = !session.busy, modifier = Modifier.testTag("save_settings")) {
+                            }, enabled = !session.busy, modifier = Modifier.fillMaxWidth().testTag("save_settings")) {
                                 Text(
                                     stringResource(R.string.save_settings)
                                 )
@@ -408,7 +435,7 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                                 currentPassword = ""
                                 newPassword = ""
                                 confirmPassword = ""
-                            }, enabled = !session.busy, modifier = Modifier.testTag("change_password")) {
+                            }, enabled = !session.busy, modifier = Modifier.fillMaxWidth().testTag("change_password")) {
                                 Text(
                                     stringResource(R.string.change_password)
                                 )
@@ -478,7 +505,7 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                                     )
                                     pin = ""
                                     trigger = ""
-                                }, enabled = !session.busy, modifier = Modifier.testTag("change_trigger")) {
+                                }, enabled = !session.busy, modifier = Modifier.fillMaxWidth().testTag("change_trigger")) {
                                     Text(
                                         stringResource(R.string.change_trigger_word)
                                     )
@@ -491,27 +518,23 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                             Column(Modifier.fillMaxWidth().walkthroughTarget("settings_privacy_capture_group"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(uiText(R.string.cover_emergency_help_title), style = MaterialTheme.typography.titleMedium)
                                 Text(uiText(R.string.cover_emergency_help), style = MaterialTheme.typography.bodySmall)
-                                HorizontalDivider()
+                                SettingsDivider()
                                 ScreenCaptureSetting(session.coverAccountId)
                             }
-                            HorizontalDivider()
+                            SettingsDivider()
                             Column(Modifier.fillMaxWidth().walkthroughTarget("settings_privacy_idle_group")) { IdleTimeoutSetting(session) }
-                            HorizontalDivider()
-                            Column(Modifier.fillMaxWidth().walkthroughTarget("settings_privacy_cache_group"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                stringResource(R.string.documents_recent_cache_title),
-                                style = MaterialTheme.typography.titleLarge,
-                                modifier = Modifier.semantics { heading() },
-                            )
+                            SettingsDivider()
+                            Column(Modifier.fillMaxWidth().walkthroughTarget("settings_privacy_cache_group"), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                             Row(
                                 Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                             ) {
+                                OliveIconBadge(Icons.Outlined.Cached, OliveTileColor.Sky, 32.dp)
                                 Text(
-                                    stringResource(R.string.documents_recent_cache_help),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Muted,
-                                    modifier = Modifier.weight(1f),
+                                    stringResource(R.string.documents_recent_cache_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.weight(1f).semantics { heading() },
                                 )
                                 Switch(
                                     checked = session.media?.recentCachingEnabled == true,
@@ -522,6 +545,11 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                                     modifier = Modifier.testTag("recent_file_caching"),
                                 )
                             }
+                            Text(
+                                stringResource(R.string.documents_recent_cache_help),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Muted,
+                            )
                             }
                         }
                     SettingsCategory.Permissions -> SafePermissionsSettings()
@@ -536,67 +564,6 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
         )
     }
 
-}
-
-internal enum class SettingsCategory(val label: Int, val tag: String) {
-    Profile(R.string.ui_profile, "settings_tab_profile"),
-    Password(R.string.password, "settings_tab_password"),
-    Privacy(R.string.settings_category_privacy, "settings_tab_privacy"),
-    Permissions(R.string.app_permissions_tab, "settings_tab_permissions"),
-}
-
-internal val accountSettingsTabs = listOf(SettingsCategory.Profile, SettingsCategory.Password, SettingsCategory.Permissions)
-
-/**
- * Composes the settings heading UI element.
- *
- * @param modifier Compose modifier applied to the root layout.
- */
-@Composable
-internal fun SettingsHeading(modifier: Modifier = Modifier) {
-    Text(
-        stringResource(R.string.settings),
-        modifier = modifier.semantics { heading() },
-        style = MaterialTheme.typography.headlineSmall,
-    )
-}
-
-/**
- * Composes the settings section UI element.
- *
- * @param title Heading text for the section.
- * @param content Composable content lambda rendered inside this container.
- * @param targetId Walkthrough target ID for the section body, or null to skip.
- * @param headerTargetId The ID used to associate the header with its walkthrough target.
- */
-@Composable
-internal fun SettingsSection(
-    title: String,
-    targetId: String? = null,
-    headerTargetId: String? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val dark = LocalOliveDark.current
-    Surface(
-        modifier = Modifier.fillMaxWidth().then(if (targetId != null) Modifier.walkthroughTarget(targetId) else Modifier),
-        shape = OlivePrivateLayout.GroupShape,
-        color = CardTintEnabled,
-        contentColor = colors.onSurface,
-        border = BorderStroke(1.dp, if (dark) colors.outlineVariant.copy(alpha = 0.5f) else colors.outlineVariant),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.then(if (headerTargetId != null) Modifier.walkthroughTarget(headerTargetId) else Modifier).semantics { heading() }
-            )
-            content()
-        }
-    }
 }
 
 /**
@@ -628,9 +595,18 @@ private fun IdleTimeoutSetting(session: SessionViewModel) {
         )
     }
     sliderState.value = options.indexOf(timeout).coerceAtLeast(0).toFloat()
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        Text(selectedLabel, style = MaterialTheme.typography.bodyLarge, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
+    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        ) {
+            OliveIconBadge(Icons.Outlined.LockClock, OliveTileColor.Honey, 32.dp)
+            Column(Modifier.weight(1f)) {
+                Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                Text(selectedLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            }
+        }
         Slider(
             state = sliderState,
             onValueChange = { timeout = options[it.roundToInt().coerceIn(options.indices)] },
@@ -651,61 +627,6 @@ private fun IdleTimeoutSetting(session: SessionViewModel) {
 }
 
 /**
- * UI sizing/text, cover choices fill the form width and use Material button text so longer translated names can wrap.
- *
- * @param enabled Whether the cover options can be selected.
- * @param onSelect Called with the cover type the user selects.
- */
-@Composable
-internal fun CoverPicker(selected: CoverType, enabled: Boolean, onSelect: (CoverType) -> Unit) {
-    val uiText = rememberResourceText()
-    Text(
-        stringResource(R.string.choose_your_cover_app),
-        style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier.semantics { heading() })
-    Text(
-        stringResource(R.string.the_app_stays_open_its_icon_and_name_update_after_you_return_to_the_home_screen),
-        style = MaterialTheme.typography.bodySmall,
-        color = Muted
-    )
-    CoverType.entries.forEach { type ->
-        val isSelected = selected == type
-        val label = when (type) {
-            CoverType.NEWS -> uiText(R.string.news_app_daily_digest)
-            CoverType.FITNESS -> uiText(R.string.olive_fitness)
-        }
-        val dark = LocalOliveDark.current
-        OutlinedButton(
-            onClick = { onSelect(type) },
-            enabled = enabled,
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = if (isSelected) MaterialTheme.colorScheme.primary else if (dark) MaterialTheme.colorScheme.surfaceContainerHighest else Cream,
-                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else if (dark) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
-            border = BorderStroke(
-                1.dp,
-                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-            ),
-            modifier = Modifier.fillMaxWidth()
-                .testTag("cover_choice_${type.name.lowercase()}")
-                .semantics { this.selected = isSelected },
-        ) {
-            Icon(
-                // Saves the chosen cover, or asks for a backup PIN when the cover needs one.
-                when (type) {
-                    CoverType.NEWS -> Icons.Outlined.Newspaper
-                    CoverType.FITNESS -> Icons.Outlined.FitnessCenter
-                }, null, Modifier.size(20.dp).testTag("cover_choice_icon_${type.name.lowercase()}")
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(label)
-        }
-    }
-}
-
-/**
  * Composes the screen capture setting UI element.
  *
  * @param uid Firebase UID whose screen capture preference is edited, or null when no account is signed in.
@@ -715,18 +636,21 @@ internal fun ScreenCaptureSetting(uid: String?) {
     val context = LocalContext.current
     val label = stringResource(R.string.privacy_block_captures)
     var enabled by remember(uid) { mutableStateOf(ScreenCapturePreferences.enabled(context, uid)) }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+    ) {
+        OliveIconBadge(Icons.Outlined.ScreenLockPortrait, OliveTileColor.Leaf, 32.dp)
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.privacy_block_captures_help), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.privacy_block_captures_help), style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         Switch(checked = enabled, enabled = !uid.isNullOrBlank(), onCheckedChange = { value ->
             uid?.let { ScreenCapturePreferences.setEnabled(context, it, value); enabled = value }
         }, modifier = Modifier.testTag("block_screen_captures").semantics { contentDescription = label })
     }
 }
-
-// The profile screen displays saved information without mixing it with form editing.
 
 /**
  * Prompts the signed in user for their backup recovery password when encrypted access

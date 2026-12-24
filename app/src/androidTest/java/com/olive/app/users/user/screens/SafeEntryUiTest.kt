@@ -78,7 +78,7 @@ class SafeEntryUiTest : OliveUiTestBase() {
         } finally {
             compose.mainClock.autoAdvance = true
         }
-        compose.onNodeWithTag("safe_settings").assertIsDisplayed()
+        compose.onNodeWithTag("safe_home_content").assertIsDisplayed()
     }
 
     // Checks the safety answer changes recommendation and separate pin still unlocks step with the test's sample data.
@@ -238,7 +238,7 @@ class SafeEntryUiTest : OliveUiTestBase() {
         assertFalse(saved.has("pinVerifier"))
         openDeviceLockFromCover()
         confirmPhonePin()
-        waitFor("safe_settings")
+        waitFor("safe_home_content")
         compose.onNodeWithTag("quick_exit").performClick()
         waitCover()
         openDeviceLockFromCover()
@@ -251,6 +251,7 @@ class SafeEntryUiTest : OliveUiTestBase() {
             .assertExists()
         compose.runOnIdle { session.account.submitPin("123456") }
         assertEquals(SessionScreen.Pin, session.screen)
+        compose.onNodeWithTag("unlock_pin").assertDoesNotExist()
         compose.onNodeWithTag("pin_digit_1").assertDoesNotExist()
         click("device_lock_unlock")
         waitForPhonePin()

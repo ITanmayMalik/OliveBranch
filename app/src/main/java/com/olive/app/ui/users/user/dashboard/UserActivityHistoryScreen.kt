@@ -1,9 +1,7 @@
 // Lists their private account activity.
 package com.olive.app.ui.users.user.dashboard
 
-import com.olive.app.ui.shared.OliveCard as Card
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import com.olive.app.ui.shared.OliveOutlinedCard as OutlinedCard
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.users.shared.navigation.*
@@ -15,10 +13,8 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -54,6 +50,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
  * Tap a range edge to choose its local calendar date first and clock time second. UI sizing, date/time controls split the row evenly with 8dp gaps and 14x12dp button content padding.
@@ -170,12 +172,6 @@ private fun ActivityDateTimePicker(
 @Composable
 internal fun ActivityHistory(session: SessionViewModel) {
     val uiText = rememberResourceText()
-    val formatter = remember {
-        DateTimeFormatter.ofPattern(
-            "MMM d, yyyy · HH:mm:ss z",
-            Locale.getDefault()
-        ).withZone(ZoneId.systemDefault())
-    }
     var from by remember { mutableStateOf<Long?>(null) }
     var to by remember { mutableStateOf<Long?>(null) }
     /**
@@ -220,8 +216,7 @@ internal fun ActivityHistory(session: SessionViewModel) {
     LazyColumn(
         Modifier.fillMaxSize().oliveScrollbar(listState).testTag("activity_list"),
         state = listState,
-        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 112.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(start = OliveSpace.xl, end = OliveSpace.xl, top = OliveSpace.lg, bottom = 112.dp),
     ) {
         item {
             TextButton(onClick = session::activityBack) {
@@ -233,7 +228,7 @@ internal fun ActivityHistory(session: SessionViewModel) {
             }
         }
         item {
-            Heading(
+            SupportPageTitle(
                 // Show the account summary until the user opens one history category.
                 if (selected == null) uiText(R.string.account_activity) else when (selected) {
                     ActivityCategory.Settings -> uiText(R.string.settings_history)
@@ -254,43 +249,37 @@ internal fun ActivityHistory(session: SessionViewModel) {
             return@LazyColumn
         }
         item {
-            Column(Modifier.walkthroughTarget("activity_date_filters"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActivityDateTimePicker(uiText(R.string.from), from, "activity_from") { from = it }
-                ActivityDateTimePicker(uiText(R.string.to), to, "activity_to") { to = it }
+            OliveSection(Modifier.padding(top = OliveSpace.lg).walkthroughTarget("activity_date_filters")) {
+                Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                    ActivityDateTimePicker(uiText(R.string.from), from, "activity_from") { from = it }
+                    ActivityDateTimePicker(uiText(R.string.to), to, "activity_to") { to = it }
+                }
             }
         }
         if (selected == null || selected == ActivityCategory.Settings) {
             item {
-                Text(
+                ActivitySectionTitle(
                     stringResource(R.string.settings_history),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.walkthroughTarget("activity_settings_section").semantics { heading() })
+                    Modifier.walkthroughTarget("activity_settings_section"),
+                )
             }
-            if (settings.isEmpty()) item { Text(stringResource(R.string.no_settings_activity_yet)) }
-            items(visible(ActivityCategory.Settings, settings), key = { it.id }) { event ->
-                Card(Modifier.fillMaxWidth().testTag("settings_history_row")) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Text("${event.area} · ${event.action}", fontWeight = FontWeight.SemiBold)
+            if (settings.isEmpty()) item { ActivityEmptyRow(stringResource(R.string.no_settings_activity_yet)) }
+            val shown = visible(ActivityCategory.Settings, settings)
+            val times = shown.map { it.timestamp }
+            itemsIndexed(shown, key = { _, event -> event.id }) { index, event ->
+                ActivityTimelineRow(activityRowPlace(times, index), event.timestamp, "settings_history_row") {
+                    Text("${event.area} · ${event.action}", fontWeight = FontWeight.SemiBold)
+                    event.changes.forEach { change ->
                         Text(
-                            formatter.format(Instant.ofEpochMilli(event.timestamp)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Muted
+                            "${change.field}: ${
+                                change.before.ifBlank {
+                                    uiText(
+                                        R.string.empty
+                                    )
+                                }
+                            } → ${change.after.ifBlank { uiText(R.string.empty) }}",
+                            style = MaterialTheme.typography.bodySmall
                         )
-                        event.changes.forEach { change ->
-                            Text(
-                                "${change.field}: ${
-                                    change.before.ifBlank {
-                                        uiText(
-                                            R.string.empty
-                                        )
-                                    }
-                                } → ${change.after.ifBlank { uiText(R.string.empty) }}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
                     }
                 }
             }
@@ -305,39 +294,26 @@ internal fun ActivityHistory(session: SessionViewModel) {
         }
         // Show trigger history on the summary and its full category page.
         if (selected == null || selected == ActivityCategory.Triggers) {
-            item {
-                HorizontalDivider()
-                Text(
-                    stringResource(R.string.trigger_history),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() })
-            }
-            if (triggers.isEmpty()) item { Text(stringResource(R.string.no_trigger_activity_yet)) }
-            items(visible(ActivityCategory.Triggers, triggers), key = { it.id }) { event ->
-                Card(Modifier.fillMaxWidth().testTag("trigger_history_row")) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Text(event.source, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            formatter.format(Instant.ofEpochMilli(event.timestamp)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Muted
-                        )
-                        if (event.pinAttempts > 0) Text(
-                            "${stringResource(R.string.pin_attempts)}: ${event.pinAttempts} · ${
-                                // Chooses the activity rows whose dates fall inside the selected range.
-                                when (event.lastResult) {
-                                    "Accepted" -> uiText(R.string.accepted); "Incorrect PIN" -> uiText(
-                                    R.string.incorrect_pin
-                                ); "No PIN attempt" -> uiText(
-                                    R.string.no_pin_attempt
-                                ); else -> event.lastResult
-                                }
-                            }"
-                        )
-                    }
+            item { ActivitySectionTitle(stringResource(R.string.trigger_history)) }
+            if (triggers.isEmpty()) item { ActivityEmptyRow(stringResource(R.string.no_trigger_activity_yet)) }
+            val shown = visible(ActivityCategory.Triggers, triggers)
+            val times = shown.map { it.timestamp }
+            itemsIndexed(shown, key = { _, event -> event.id }) { index, event ->
+                ActivityTimelineRow(activityRowPlace(times, index), event.timestamp, "trigger_history_row") {
+                    Text(event.source, fontWeight = FontWeight.SemiBold)
+                    if (event.pinAttempts > 0) Text(
+                        "${stringResource(R.string.pin_attempts)}: ${event.pinAttempts} · ${
+                            // Translates the stored result of the last PIN attempt.
+                            when (event.lastResult) {
+                                "Accepted" -> uiText(R.string.accepted); "Incorrect PIN" -> uiText(
+                                R.string.incorrect_pin
+                            ); "No PIN attempt" -> uiText(
+                                R.string.no_pin_attempt
+                            ); else -> event.lastResult
+                            }
+                        }",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
             // The summary shows only the five newest trigger events.
@@ -351,27 +327,14 @@ internal fun ActivityHistory(session: SessionViewModel) {
         }
         // Show failed PIN attempts on the summary and their full category page.
         if (selected == null || selected == ActivityCategory.PinAttempts) {
-            item {
-                HorizontalDivider()
-                Text(
-                    stringResource(R.string.pin_attempt_history),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() })
-            }
+            item { ActivitySectionTitle(stringResource(R.string.pin_attempt_history)) }
             // Tell the user when no failed private entry attempts were recorded.
-            if (attempts.isEmpty()) item { Text(stringResource(R.string.no_failed_attempts_recorded)) }
-            items(visible(ActivityCategory.PinAttempts, attempts), key = { it.id }) { attempt ->
-                Card(Modifier.fillMaxWidth().testTag("attempt_row")) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(stringResource(R.string.incorrect_pin))
-                        Text(
-                            formatter.format(
-                                Instant.ofEpochMilli(
-                                    attempt.timestamp
-                                )
-                            ), style = MaterialTheme.typography.bodySmall, color = Muted
-                        )
-                    }
+            if (attempts.isEmpty()) item { ActivityEmptyRow(stringResource(R.string.no_failed_attempts_recorded)) }
+            val shown = visible(ActivityCategory.PinAttempts, attempts)
+            val times = shown.map { it.timestamp }
+            itemsIndexed(shown, key = { _, attempt -> attempt.id }) { index, attempt ->
+                ActivityTimelineRow(activityRowPlace(times, index), attempt.timestamp, "attempt_row") {
+                    Text(stringResource(R.string.incorrect_pin))
                 }
             }
             // The summary shows only the five newest failed attempts.
@@ -384,25 +347,14 @@ internal fun ActivityHistory(session: SessionViewModel) {
             }
         }
         if (selected == null || selected == ActivityCategory.Privacy) {
-            item {
-                HorizontalDivider()
-                Text(
-                    stringResource(R.string.privacy_events),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() })
-            }
+            item { ActivitySectionTitle(stringResource(R.string.privacy_events)) }
             // Tell the user when Android has not reported any screen capture events.
-            if (privacy.isEmpty()) item { Text(stringResource(R.string.no_capture_events_reported_by_android)) }
-            items(visible(ActivityCategory.Privacy, privacy), key = { it.id }) { event ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(event.action)
-                        Text(
-                            formatter.format(Instant.ofEpochMilli(event.timestamp)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Muted
-                        )
-                    }
+            if (privacy.isEmpty()) item { ActivityEmptyRow(stringResource(R.string.no_capture_events_reported_by_android)) }
+            val shown = visible(ActivityCategory.Privacy, privacy)
+            val times = shown.map { it.timestamp }
+            itemsIndexed(shown, key = { _, event -> event.id }) { index, event ->
+                ActivityTimelineRow(activityRowPlace(times, index), event.timestamp) {
+                    Text(event.action)
                 }
             }
             // The summary shows only the five newest privacy events.
@@ -417,12 +369,12 @@ internal fun ActivityHistory(session: SessionViewModel) {
     }
 }
 
-private enum class ReadinessIssue(val explanation: Int, val action: Int) {
-    Location(R.string.emergency_readiness_location, R.string.emergency_readiness_allow_location),
-    DeviceLocation(R.string.emergency_readiness_device_location, R.string.emergency_readiness_enable_location),
-    Background(R.string.emergency_readiness_background, R.string.emergency_readiness_allow_background),
-    AppNotifications(R.string.emergency_readiness_notifications, R.string.emergency_readiness_notification_settings),
-    TrackingNotifications(R.string.emergency_readiness_notifications, R.string.emergency_readiness_notification_settings),
+private enum class ReadinessIssue(val explanation: Int, val action: Int, val icon: ImageVector) {
+    Location(R.string.emergency_readiness_location, R.string.emergency_readiness_allow_location, Icons.Outlined.LocationOn),
+    DeviceLocation(R.string.emergency_readiness_device_location, R.string.emergency_readiness_enable_location, Icons.Outlined.MyLocation),
+    Background(R.string.emergency_readiness_background, R.string.emergency_readiness_allow_background, Icons.Outlined.Explore),
+    AppNotifications(R.string.emergency_readiness_notifications, R.string.emergency_readiness_notification_settings, Icons.Outlined.Notifications),
+    TrackingNotifications(R.string.emergency_readiness_notifications, R.string.emergency_readiness_notification_settings, Icons.Outlined.Notifications),
 }
 
 /**
@@ -520,47 +472,54 @@ internal fun EmergencyReadinessCard(accountId: String, localMode: Boolean) {
             }
         }
     }
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.emergency_readiness_title), style = MaterialTheme.typography.titleMedium)
+    OliveSection(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+            Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+                Text(
+                    stringResource(R.string.emergency_readiness_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(stringResource(R.string.resources_readiness_intro), style = MaterialTheme.typography.bodySmall, color = Muted)
+            }
             issues.forEach { issue ->
-                Text(stringResource(issue.explanation), style = MaterialTheme.typography.bodyMedium)
-                if (issue == ReadinessIssue.Background && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    Text(
-                        stringResource(
-                            R.string.emergency_readiness_location_settings_path,
-                            context.packageManager.backgroundPermissionOptionLabel.toString(),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                val colors = MaterialTheme.colorScheme
-                OutlinedButton(
-                    enabled = !opening,
-                    border = if (!opening) BorderStroke(2.dp, colors.outlineVariant)
-                        else ButtonDefaults.outlinedButtonBorder(enabled = !opening),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = colors.primaryContainer,
-                        contentColor = colors.onPrimaryContainer,
-                    ),
-                    onClick = {
-                        settingsError = false
-                        when (issue) {
-                            ReadinessIssue.Location -> requestAccess(requestLocation)
-                            ReadinessIssue.Background -> requestBackground?.let { requestAccess(it) } ?: check()
-                            ReadinessIssue.DeviceLocation -> openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-                            ReadinessIssue.AppNotifications -> openSettings(
-                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-                            )
-                            ReadinessIssue.TrackingNotifications -> openSettings(
-                                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                    .putExtra(Settings.EXTRA_CHANNEL_ID, OliveNotificationManager.CHANNEL_LOCATION),
+                HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
+                Row(horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+                    OliveIconBadge(issue.icon, MaterialTheme.colorScheme.primary, 32.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                        Text(stringResource(issue.explanation), style = MaterialTheme.typography.bodyMedium)
+                        if (issue == ReadinessIssue.Background && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            Text(
+                                stringResource(
+                                    R.string.emergency_readiness_location_settings_path,
+                                    context.packageManager.backgroundPermissionOptionLabel.toString(),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
                             )
                         }
-                    },
-                ) { Text(stringResource(issue.action)) }
+                        OliveFilledTonalButton(
+                            enabled = !opening,
+                            onClick = {
+                                settingsError = false
+                                when (issue) {
+                                    ReadinessIssue.Location -> requestAccess(requestLocation)
+                                    ReadinessIssue.Background -> requestBackground?.let { requestAccess(it) } ?: check()
+                                    ReadinessIssue.DeviceLocation -> openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                                    ReadinessIssue.AppNotifications -> openSettings(
+                                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                                    )
+                                    ReadinessIssue.TrackingNotifications -> openSettings(
+                                        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                            .putExtra(Settings.EXTRA_CHANNEL_ID, OliveNotificationManager.CHANNEL_LOCATION),
+                                    )
+                                }
+                            },
+                        ) { Text(stringResource(issue.action)) }
+                    }
+                }
             }
             if (settingsError) Text(
                 stringResource(R.string.app_permissions_settings_unavailable),

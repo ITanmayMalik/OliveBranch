@@ -9,6 +9,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -53,6 +55,7 @@ import com.olive.app.ui.users.shared.navigation.OliveRoot
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -226,6 +229,11 @@ class OrganizationAndChatUiTest {
         compose.onNodeWithTag("private_contact_note_text").performTextReplacement("Synthetic private note")
         compose.onNodeWithTag("save_private_contact_note").assertIsEnabled()
         compose.onNodeWithText(text(R.string.cancel)).performClick()
+        compose.runOnUiThread { compose.activity.dismissTestKeyboard() }
+        compose.waitUntil(10_000) {
+            ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
+                ?.isVisible(WindowInsetsCompat.Type.ime()) == false
+        }
 
         compose.onNode(row).performSemanticsAction(SemanticsActions.OnLongClick)
         compose.onNodeWithText(text(R.string.archive_chat)).performClick()
@@ -237,8 +245,15 @@ class OrganizationAndChatUiTest {
         compose.onNode(row).performSemanticsAction(SemanticsActions.OnLongClick)
         compose.onNodeWithText(text(R.string.archive_chat)).performClick()
         val archive = hasTestTag("archived_chats")
-        list.performScrollToNode(archive)
+        compose.runOnIdle {
+            assertTrue("Second archive must be reflected in session state", "action-chat" in session.messages.archivedConversationIds)
+        }
+        list.performScrollToNode(hasTestTag("inbox_options"))
+        compose.onNodeWithTag("inbox_options").performClick()
         compose.onNode(archive).performClick()
+        compose.waitUntil(3_000) {
+            compose.onAllNodesWithText(text(R.string.back_to_messages)).fetchSemanticsNodes().isNotEmpty()
+        }
         list.performScrollToNode(row)
         compose.onNode(row).performSemanticsAction(SemanticsActions.OnLongClick)
         compose.onNodeWithText(text(R.string.unarchive_chat)).performClick()
@@ -259,7 +274,7 @@ class OrganizationAndChatUiTest {
                 SafetyConsultation("owner-b", "Private owner B"),
             )
         }
-        compose.setContent { OliveTheme { SafetyConsultations(session) {} } }
+        compose.setContent { OliveTheme { SafetyConsultations(session, onBack = {}) } }
         val assigned = compose.onNodeWithText("${text(R.string.safety_assigned_to_staff)} (1)")
         val waiting = compose.onNodeWithText("${text(R.string.safety_waiting_for_staff)} (1)")
         val assignedCard = compose.onNodeWithTag("safety_consultation_owner-a")
@@ -288,7 +303,7 @@ class OrganizationAndChatUiTest {
                 SafetyConsultation("owner", "Private owner", "ticket", "staff", ticketNumber = 42L),
             )
         }
-        compose.setContent { OliveTheme { SafetyConsultations(session) {} } }
+        compose.setContent { OliveTheme { SafetyConsultations(session, onBack = {}) } }
         compose.onNodeWithTag("safety_staff_available").assertHasClickAction()
         compose.onNodeWithTag("safety_consultation_owner").performClick()
         compose.onNodeWithText("Private owner").assertDoesNotExist()
@@ -501,8 +516,16 @@ class OrganizationAndChatUiTest {
             list.performScrollToNode(hasText(label))
             compose.onNodeWithText(label).performClick()
         }
-        list.performScrollToNode(hasTestTag("friend_invite_code"))
+        fun toggleUnreadOnly() {
+            list.performScrollToNode(hasTestTag("inbox_options"))
+            compose.onNodeWithTag("inbox_options").performClick()
+            compose.onNodeWithTag("inbox_unread_only").performClick()
+        }
+        compose.onNodeWithTag("friend_invite_code").assertDoesNotExist()
+        list.performScrollToNode(hasTestTag("messages_add_someone"))
+        compose.onNodeWithTag("messages_add_someone").performClick()
         compose.onNodeWithTag("friend_invite_code").assertExists()
+        compose.onNodeWithText(text(R.string.friend_invite_done)).performScrollTo().performClick()
         compose.onNodeWithTag("message_username").assertDoesNotExist()
         goTo(R.string.incoming_friend_requests)
         list.performScrollToNode(hasTestTag("accept_friend_ask"))
@@ -513,15 +536,19 @@ class OrganizationAndChatUiTest {
         compose.onNodeWithTag("cancel_friend_pending").assertIsEnabled()
         list.performScrollToNode(hasTestTag("conversation_read"))
         compose.onNodeWithTag("conversation_read").assertIsDisplayed()
-        goTo(R.string.chat_unread_only)
+        toggleUnreadOnly()
         list.performScrollToNode(hasTestTag("conversation_unread"))
         compose.onNodeWithTag("conversation_unread").assertIsDisplayed()
         compose.onNodeWithTag("conversation_read").assertDoesNotExist()
-        goTo(R.string.chat_unread_only)
+        toggleUnreadOnly()
         list.performScrollToNode(hasTestTag("messages_tickets_tab"))
         compose.onNodeWithTag("messages_tickets_tab").performClick()
         compose.onNodeWithTag("message_username").assertDoesNotExist()
-        list.performScrollToNode(hasTestTag("archived_chats"))
+        compose.onNodeWithTag("friend_invite_code").assertDoesNotExist()
+        compose.onNodeWithTag("friend_invite").assertDoesNotExist()
+        compose.onNodeWithTag("messages_add_someone").assertDoesNotExist()
+        list.performScrollToNode(hasTestTag("inbox_options"))
+        compose.onNodeWithTag("inbox_options").performClick()
         compose.onNodeWithTag("archived_chats").performClick()
         list.performScrollToNode(hasTestTag("conversation_closed"))
         compose.onNodeWithTag("conversation_closed").assertIsDisplayed()
@@ -568,6 +595,7 @@ class OrganizationAndChatUiTest {
         compose.onNodeWithTag("conversation_consult").assertDoesNotExist()
         compose.onNodeWithTag("conversation_unassigned").assertDoesNotExist()
         compose.onNodeWithTag("support_filter_$SUPPORT_TAG_NEEDS_ADMIN").performClick()
+        compose.onNodeWithTag("inbox_options").performClick()
         compose.onNodeWithTag("archived_chats").performClick()
         compose.onNodeWithTag("conversation_escalated").assertIsDisplayed()
         compose.onNodeWithTag("conversation_support").assertDoesNotExist()
@@ -614,7 +642,7 @@ class OrganizationAndChatUiTest {
         val staffRow = hasContentDescription("fixture_staff", substring = true)
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(staffRow)
         compose.onNode(staffRow).assertExists()
-        compose.onNodeWithText(text(R.string.ui_delete), ignoreCase = true).performClick()
+        compose.onNodeWithText(text(R.string.ui_delete), ignoreCase = true).performScrollTo().performClick()
         val confirmation = context.getString(R.string.ui_delete_value, "fixture_staff")
         compose.onNodeWithText(confirmation).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.cancel)).performClick()
@@ -634,7 +662,7 @@ class OrganizationAndChatUiTest {
             )
         }
         compose.setContent { OliveTheme { StaffPortal(session) } }
-        compose.onNodeWithText(text(R.string.safety_inbox)).performClick()
+        compose.onNodeWithText(text(R.string.safety_inbox)).performScrollTo().performClick()
         compose.onNodeWithTag("safety_staff_available").assertIsDisplayed().assertIsToggleable()
             .assertContentDescriptionEquals(text(R.string.safety_available))
         compose.onNodeWithText(text(R.string.safety_available)).assertDoesNotExist()
@@ -665,11 +693,13 @@ class OrganizationAndChatUiTest {
             OliveTheme { EmergencyResponseScreen(session, alerts, null, {}, { tracked = it }) }
         }
         compose.onNodeWithText("Active test account").assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.emergency_response_waiting_pdf)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.emergency_response_waiting_pdf)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(text(R.string.emergency_response_resolve)).assertIsEnabled()
         compose.onNodeWithText("Resolved test account").assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.emergency_response_track)).performClick()
+        compose.onNodeWithText(text(R.string.emergency_response_track)).performScrollTo().performClick()
         compose.runOnIdle { assertEquals("active-user", tracked) }
+        compose.onNode(hasScrollToIndexAction())
+            .performScrollToNode(hasText(text(R.string.emergency_response_resolved)))
         compose.onNodeWithText(text(R.string.emergency_response_resolved)).performClick()
         compose.onNodeWithText("Resolved test account").assertIsDisplayed()
         compose.onNodeWithText(text(R.string.emergency_response_reopen)).assertIsEnabled()
@@ -683,9 +713,11 @@ class OrganizationAndChatUiTest {
         val alerts = listOf(EmergencyAlert("fixture", "owner", "Active fixture request", 100, ""))
         compose.setContent { OliveTheme { EmergencyResponseScreen(session, alerts, null, {}, {}) } }
         val resolve = compose.onNodeWithText(text(R.string.emergency_response_resolve))
-        resolve.performClick()
-        compose.onNodeWithText("Active fixture request").assertIsDisplayed()
+        resolve.performScrollTo().performClick()
+        compose.onNodeWithText("Active fixture request").performScrollTo().assertIsDisplayed()
         resolve.assertIsEnabled()
+        compose.onNode(hasScrollToIndexAction())
+            .performScrollToNode(hasText(text(R.string.emergency_response_resolved)))
         compose.onNodeWithText(text(R.string.emergency_response_resolved)).performClick()
         compose.onNodeWithText(text(R.string.emergency_response_empty)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.emergency_response_active)).performClick()
@@ -721,7 +753,7 @@ class OrganizationAndChatUiTest {
         compose.onNodeWithText(text(R.string.ui_setup_required)).performClick()
         list.performScrollToNode(pending)
         compose.onNode(pending).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.ui_delete)).performClick()
+        compose.onNodeWithText(text(R.string.ui_delete)).performScrollTo().performClick()
         compose.runOnIdle { assertEquals("pending", selected) }
     }
 

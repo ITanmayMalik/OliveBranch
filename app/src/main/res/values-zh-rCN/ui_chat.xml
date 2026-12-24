@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_yesterday">昨天</string>
+    <string name="chat_search_conversations">搜索聊天</string>
+    <string name="chat_no_search_results">未找到聊天</string>
+    <string name="chat_no_search_results_message">请换一个名称试试。</string>
+    <string name="chat_no_message_results_message">请换一个词试试。</string>
+    <string name="chat_all_read">你已全部看完</string>
+    <string name="chat_all_read_message">目前没有未读聊天。</string>
+    <string name="chat_empty_dms_message">邀请好友，开始私密对话。</string>
+    <string name="chat_empty_tickets_message">当你联系工作人员后，聊天会显示在这里。</string>
+    <string name="chat_empty_staff_message">新的支持聊天会显示在这里。</string>
+    <string name="chat_empty_archived_message">你归档的聊天会保存在这里。</string>
+    <string name="chat_empty_timeline_message">准备好了再写，不用着急。</string>
+    <string name="chat_unread_state">未读</string>
+    <string name="chat_conversation_options">聊天选项</string>
+    <string name="chat_scroll_latest">跳到最新消息</string>
+    <string name="chat_staff_clocked_out">工作人员已结束本次值班</string>
+    <string name="chat_staff_returned">工作人员回来了</string>
+    <string name="chat_staff_replaced">一位新的工作人员加入了聊天</string>
+    <string name="chat_former_member">前成员</string>
+</resources>

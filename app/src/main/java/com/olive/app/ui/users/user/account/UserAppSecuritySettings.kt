@@ -2,13 +2,11 @@
 package com.olive.app.ui.users.user.account
 
 
-import com.olive.app.ui.shared.systemLocale
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveCard as Card
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import com.olive.app.ui.shared.OliveOutlinedCard as OutlinedCard
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import android.app.KeyguardManager
 import androidx.activity.compose.BackHandler
@@ -59,7 +57,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
-import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.SafeContact
 import com.olive.app.data.account.UserProfile
 import com.olive.app.security.InputPolicy
@@ -67,8 +64,11 @@ import com.olive.app.security.SafeEntryMethod
 import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.LightSage
 import com.olive.app.ui.shared.Muted
-import com.olive.app.ui.shared.OliveGreen
-import com.olive.app.ui.shared.localizedTitle
+import com.olive.app.ui.shared.OliveAvatar
+import com.olive.app.ui.shared.OliveChip
+import com.olive.app.ui.shared.OliveSection
+import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.walkthroughTarget
 import com.olive.app.ui.users.shared.auth.AppPinSetup
@@ -322,15 +322,21 @@ internal fun SafeEntryMethodSettings(session: SessionViewModel) {
     }
     Text(
         stringResource(R.string.entry_choose_method),
-        style = MaterialTheme.typography.titleLarge,
+        style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.semantics { heading() })
     val currentLabel =
         stringResource(if (session.account.preferredEntryMethod == SafeEntryMethod.DEVICE_LOCK) R.string.entry_device_lock else R.string.entry_new_pin)
-    Text(
+    OliveChip(
         stringResource(R.string.entry_current_method, currentLabel),
         modifier = Modifier.testTag("entry_current_method")
-            .semantics { liveRegion = LiveRegionMode.Polite })
-    Text(stringResource(R.string.entry_backup_description))
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        tint = OliveTileColor.Leaf,
+    )
+    Text(
+        stringResource(R.string.entry_backup_description),
+        style = MaterialTheme.typography.bodySmall,
+        color = Muted,
+    )
     Button(
         onClick = { select(SafeEntryMethod.DEVICE_LOCK) },
         enabled = !session.busy && session.account.phoneHasLock,
@@ -561,19 +567,26 @@ internal fun ContactEditor(session: SessionViewModel, profile: UserProfile) {
         }
         profile.contacts.forEach { contact ->
             val safeStayDescription = stringResource(R.string.safe_to_stay_for, contact.name)
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            OliveSection {
+                Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                     Row(
                         Modifier.fillMaxWidth(),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                     ) {
-                        Column(Modifier.weight(1f)) {
+                        OliveAvatar(contact.name, size = 40.dp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(contact.name, style = MaterialTheme.typography.titleMedium)
-                            Text(contact.details)
-                            if (contact.relationship.isNotBlank()) Text(contact.relationship, color = Muted)
-                            if (contact.safeToStay) Text(
-                                stringResource(R.string.safe_to_stay), color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.labelLarge
+                            Text(contact.details, style = MaterialTheme.typography.bodyMedium)
+                            if (contact.relationship.isNotBlank()) Text(
+                                contact.relationship,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Muted,
+                            )
+                            if (contact.safeToStay) OliveChip(
+                                stringResource(R.string.safe_to_stay),
+                                modifier = Modifier.padding(top = OliveSpace.xs),
+                                tint = OliveTileColor.Leaf,
                             )
                         }
                         Switch(
@@ -729,75 +742,5 @@ internal fun ContactEditor(session: SessionViewModel, profile: UserProfile) {
             linkedUid = ""
             showErrors = false
         }) { Text(stringResource(R.string.cancel_edit)) }
-    }
-}
-
-/**
- * Edit the private profile, safe-entry methods and authenticated trigger settings. UI sizing/text, settings reuse shared form spacing and Material titleLarge section headings so translated labels can wrap.
- *
- * @param session Shared session view model owning application state and actions.
- * @param profile Profile whose private details are edited.
- */
-@Composable
-internal fun SafeProfileScreen(session: SessionViewModel, profile: UserProfile) {
-    val locale = systemLocale()
-    val uiText = rememberResourceText()
-    FormColumn {
-        SafeBack(session)
-        Heading(uiText(R.string.my_profile), uiText(R.string.your_saved_account_information))
-        val rows = buildList {
-            add(uiText(R.string.account_type) to profile.role.localizedTitle(uiText))
-            add(uiText(R.string.username) to profile.username)
-            add(
-                uiText(R.string.full_name) to profile.fullName
-            )
-            if (profile.role == AccountRole.USER) {
-                add(uiText(R.string.people_experiencing_abuse) to profile.affectedNames)
-                add(
-                    uiText(
-                        R.string.abuser_s_name
-                    ) to profile.abuserName
-                )
-                add(uiText(R.string.situation) to profile.situation)
-            }
-            add(uiText(R.string.date_of_birth) to profile.dob)
-            if (profile.role in setOf(AccountRole.USER, AccountRole.SAFE_CONTACT)) {
-                add(uiText(R.string.ui_email) to profile.email)
-                if (profile.email.isNotBlank()) {
-                    add(
-                        uiText(R.string.email_notifications_label) to uiText(
-                            if (profile.emailCommunicationConsent) R.string.email_notifications_enabled
-                            else R.string.email_notifications_disabled
-                        )
-                    )
-                }
-            }
-            add(uiText(R.string.preferred_language) to locale.getDisplayLanguage(locale))
-            add(
-                uiText(R.string.region_city_state) to profile.region
-            )
-            // Only users choose a discreet cover. Other roles open their workspace directly.
-            if (profile.role == AccountRole.USER) {
-                add(uiText(R.string.cover_app) to profile.coverType.localizedTitle(uiText))
-                add(
-                    uiText(R.string.delivery_address) to listOf(
-                        profile.address.line1,
-                        profile.address.line2,
-                        profile.address.city,
-                        profile.address.province,
-                        profile.address.postalCode,
-                        profile.address.country
-                    ).filter { it.isNotBlank() }.joinToString(", ")
-                )
-            }
-        }
-        rows.forEachIndexed { index, (label, value) ->
-            OutlinedCard(Modifier.fillMaxWidth().then(if (index == 0) Modifier.walkthroughTarget("profile_summary_cards") else Modifier)) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-                    Text(value.ifBlank { stringResource(R.string.not_provided) }, style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-        }
     }
 }

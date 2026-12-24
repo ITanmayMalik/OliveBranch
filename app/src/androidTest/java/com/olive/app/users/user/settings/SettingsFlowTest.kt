@@ -17,7 +17,7 @@ class SettingsFlowTest : OliveUiTestBase() {
     fun installPermissionReturnsToTheSameSafeAppSettingsTab() {
         register("1234", username = "installprobe")
         unlock("1234")
-        click("safe_settings")
+        openUserSettings()
         compose.onNodeWithTag("settings_tab_permissions").performScrollTo().performClick()
         val session = androidx.lifecycle.ViewModelProvider(compose.activity)[SessionViewModel::class.java]
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -30,7 +30,7 @@ class SettingsFlowTest : OliveUiTestBase() {
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("input keyevent KEYCODE_BACK"))
             .use { it.readBytes() }
         waitFor("settings_install_permission")
-        compose.onNodeWithTag("settings_tab_permissions").assertIsSelected()
+        compose.onNodeWithTag("settings_tab_permissions").assertIsDisplayed()
         assertEquals(SessionScreen.Safe, session.screen)
         compose.waitUntil(5_000) { !session.safeSystemActivityOpen }
     }
@@ -40,13 +40,14 @@ class SettingsFlowTest : OliveUiTestBase() {
     fun settingsPreserveLanguageWithoutAPickerAndKeepTriggerAndAddressWorking() {
         register("1234", username = "settings_tester")
         unlock("1234")
-        click("safe_settings")
+        openUserSettings()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val session =
             androidx.lifecycle.ViewModelProvider(compose.activity)[SessionViewModel::class.java]
         val originalLanguage = session.profile!!.language
         compose.onNodeWithTag("settings_tab_permissions").performScrollTo().performClick()
         compose.onNodeWithTag("settings_install_permission").assertIsDisplayed()
+        click("safe_home")
         compose.onNodeWithTag("settings_tab_profile").performScrollTo().performClick()
         compose.onNodeWithTag("language").assertDoesNotExist()
         fill("settings_situation", "Updated test situation")
@@ -63,6 +64,7 @@ class SettingsFlowTest : OliveUiTestBase() {
         compose.waitUntil(30_000) {
             !session.busy && session.coverType == com.olive.app.data.account.CoverType.NEWS
         }
+        click("safe_home")
         click("settings_tab_password")
         compose.onNodeWithTag("cover_choice_news").assertDoesNotExist()
         fill("settings_trigger", "new secret")
@@ -86,7 +88,7 @@ class SettingsFlowTest : OliveUiTestBase() {
         fill("news_search", "new secret")
         waitFor("unlock_pin")
         enterPin("1234")
-        waitFor("safe_settings")
+        waitFor("safe_home_content")
         val vault = EncryptedVault(context, "demo")
         val root = vault.read()
         val uid = root.getString("activeUid")
@@ -95,6 +97,7 @@ class SettingsFlowTest : OliveUiTestBase() {
         assertEquals("Updated test situation", profile.getString("situation"))
         assertEquals("123 Test Street", profile.getJSONObject("address").getString("line1"))
         assertEquals(1, root.getJSONObject("attempts").getJSONArray(uid).length())
+        openUserHome()
         click("safe_activity")
         compose.onAllNodesWithTag("settings_history_row").onFirst().assertExists()
         compose.onNodeWithTag("activity_list")

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="zen_app_name" translatable="false">Zen</string>
+    <string name="zen_background_notification">Zen is running in the background.</string>
+    <string name="zen_breathe">Breathe</string>
+    <string name="zen_timer">Timer</string>
+    <string name="zen_progress">Progress</string>
+    <string name="zen_ready">Ready when you are</string>
+    <string name="zen_begin">Begin</string>
+    <string name="zen_again">Go again</string>
+    <string name="zen_end_session">End session</string>
+    <string name="zen_session_complete">Session complete</string>
+    <string name="zen_done_today">%1$s today. Nicely done.</string>
+    <string name="zen_choose_pattern">Choose a rhythm</string>
+    <string name="zen_rounds">Number of breaths</string>
+    <string name="zen_pattern_unwind">Unwind 4-4-6</string>
+    <string name="zen_pattern_unwind_detail">Breathe in for 4, hold for 4, out for 6.</string>
+    <string name="zen_pattern_box">Box 4-4-4-4</string>
+    <string name="zen_pattern_box_detail">In for 4, hold for 4, out for 4, hold for 4.</string>
+    <string name="zen_pattern_deep">Slow 4-7-8</string>
+    <string name="zen_pattern_deep_detail">In for 4, hold for 7, out for 8.</string>
+    <string name="zen_pattern_even">Even 5-5</string>
+    <string name="zen_pattern_even_detail">In for 5, out for 5. No holding.</string>
+    <string name="zen_dizzy_note">Skip the holds if they feel uncomfortable, and stop if you feel dizzy.</string>
+    <string name="zen_length">Length</string>
+    <string name="zen_minutes_short">%1$d min</string>
+    <string name="zen_scene">Scene</string>
+    <string name="zen_scene_ripples">Ripples</string>
+    <string name="zen_scene_dusk">Dusk</string>
+    <string name="zen_scene_leaves">Leaves</string>
+    <string name="zen_timer_running">Settle in and let time pass</string>
+    <string name="zen_timer_practice">Quiet timer, %1$d min</string>
+    <string name="zen_timer_detail">Sit with a calm scene.</string>
+    <string name="zen_grounding">Five senses 5-4-3-2-1</string>
+    <string name="zen_grounding_detail">Notice what is around you, one sense at a time.</string>
+    <string name="zen_grounding_close">Back to Today</string>
+    <string name="zen_search">Find a practice</string>
+    <string name="zen_search_empty">No practices found.</string>
+    <string name="zen_practices">Practices</string>
+    <string name="zen_reflection_title">Today’s reflection</string>
+    <string name="zen_week">Last 7 days</string>
+    <string name="zen_day_minutes">%1$s: %2$s</string>
+    <string name="zen_progress_start">Whenever you feel like it, even one breath is a start.</string>
+    <string name="zen_progress_kind">Time you gave yourself today.</string>
+    <string name="zen_streak_none">A fresh start is always here</string>
+    <string name="zen_streak_note">Rest days are part of it too.</string>
+    <string name="zen_reflection_1">Let this moment be enough.</string>
+    <string name="zen_reflection_2">You can move slowly and still arrive.</string>
+    <string name="zen_reflection_3">Notice one small thing that is pleasant right now.</string>
+    <string name="zen_reflection_4">Loosen your shoulders. Soften your hands.</string>
+    <string name="zen_reflection_5">A quiet minute is still time well spent.</string>
+    <string name="zen_reflection_6">Thoughts pass like leaves on water.</string>
+    <string name="zen_reflection_7">Do one thing, and let it be the only thing.</string>
+    <string name="zen_reflection_8">Rest is something you are allowed.</string>
+    <string name="zen_reflection_9">Look up. How far can you see?</string>
+    <string name="zen_reflection_10">Begin again as many times as you like.</string>
+    <string name="zen_reflection_11">Listen for the quietest sound around you.</string>
+    <string name="zen_reflection_12">Speak to yourself the way a good friend would.</string>
+    <string name="zen_reflection_13">Growth is often too slow to see.</string>
+    <string name="zen_reflection_14">Let the next breath be an easy one.</string>
+    <plurals name="zen_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="zen_streak">
+        <item quantity="one">%1$d day so far</item>
+        <item quantity="other">%1$d days in a row</item>
+    </plurals>
+</resources>

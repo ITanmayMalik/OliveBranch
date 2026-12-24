@@ -17,6 +17,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
@@ -25,12 +26,16 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -203,6 +208,9 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
                         media.kind,
                         ocr,
                         session.pendingCameraUploadTags,
+                        onQueued = { jobId ->
+                            session.runtime.state.noteDraft = session.runtime.state.noteDraft?.copy(cameraUpload = jobId)
+                        },
                     ) {
                         session.pendingCameraUploadTags = emptySet()
                         media.previewFile?.takeIf { it != media.file }?.delete()
@@ -234,66 +242,132 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(start = 12.dp, end = 12.dp, bottom = 150.dp),
+                        .padding(start = OliveSpace.lg, end = OliveSpace.lg, bottom = 148.dp),
                 )
-                Column(
-                    Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)
-                        .background(CameraControlScrim, RoundedCornerShape(24.dp))
-                        .padding(4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                Surface(
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = OliveSpace.md),
+                    color = CameraControlScrim,
+                    contentColor = Color.White,
+                    shape = OlivePill,
+                    border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.16f)),
                 ) {
-                    IconButton(
-                        onClick = viewModel::zoomIn,
-                        enabled = ready && (!busy || recording),
-                        modifier = Modifier.testTag("camera_zoom_in"),
+                    Column(
+                        Modifier.padding(4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(Icons.Outlined.Add, stringResource(R.string.a11y_zoom_in), tint = Color.White)
-                    }
-                    Text(
-                        "%.1f×".format(zoomRatio),
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                    IconButton(
-                        onClick = viewModel::zoomOut,
-                        enabled = ready && (!busy || recording) && zoomRatio > 1.01f,
-                        modifier = Modifier.testTag("camera_zoom_out"),
-                    ) {
-                        Icon(Icons.Outlined.Remove, stringResource(R.string.a11y_zoom_out), tint = Color.White)
+                        IconButton(
+                            onClick = viewModel::zoomIn,
+                            enabled = ready && (!busy || recording),
+                            modifier = Modifier.size(48.dp).testTag("camera_zoom_in"),
+                        ) {
+                            Icon(Icons.Outlined.Add, stringResource(R.string.a11y_zoom_in), tint = Color.White)
+                        }
+                        Text(
+                            "%.1f×".format(zoomRatio),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(vertical = 2.dp),
+                        )
+                        IconButton(
+                            onClick = viewModel::zoomOut,
+                            enabled = ready && (!busy || recording) && zoomRatio > 1.01f,
+                            modifier = Modifier.size(48.dp).testTag("camera_zoom_out"),
+                        ) {
+                            Icon(Icons.Outlined.Remove, stringResource(R.string.a11y_zoom_out), tint = Color.White)
+                        }
                     }
                 }
-                IconButton(
-                    onClick = session.navigation::back,
-                    Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)
-                        .background(CameraControlScrim, CircleShape)
-                        .testTag("camera_back")
+                Row(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                        .statusBarsPadding().padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ArrowBack,
-                        stringResource(R.string.back),
-                        tint = Color.White
-                    )
-                }
-                IconButton(
-                    onClick = { viewModel.flip(lifecycleOwner, preview) },
-                    enabled = ready && !busy && !recording,
-                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
-                        .background(CameraControlScrim, CircleShape)
-                        .testTag("camera_flip")
-                ) {
-                    Icon(
-                        Icons.Outlined.Cameraswitch,
-                        stringResource(R.string.camera_flip),
-                        tint = Color.White
-                    )
+                    Surface(
+                        color = CameraControlScrim,
+                        shape = CircleShape,
+                        border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.16f)),
+                    ) {
+                        IconButton(
+                            onClick = session.navigation::back,
+                            modifier = Modifier.size(48.dp).testTag("camera_back"),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.ArrowBack,
+                                stringResource(R.string.back),
+                                tint = Color.White,
+                            )
+                        }
+                    }
+                    Surface(
+                        color = CameraControlScrim,
+                        shape = OlivePill,
+                        border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.14f)),
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = OliveSpace.md, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                when (mode) {
+                                    CameraMode.Photo -> Icons.Outlined.PhotoCamera
+                                    CameraMode.Video -> Icons.Outlined.Videocam
+                                    CameraMode.Document -> Icons.Outlined.DocumentScanner
+                                },
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                stringResource(
+                                    when (mode) {
+                                        CameraMode.Photo -> R.string.camera_photo
+                                        CameraMode.Video -> R.string.camera_video
+                                        CameraMode.Document -> R.string.camera_document
+                                    }
+                                ),
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                    Surface(
+                        color = CameraControlScrim,
+                        shape = CircleShape,
+                        border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.16f)),
+                    ) {
+                        IconButton(
+                            onClick = { viewModel.flip(lifecycleOwner, preview) },
+                            enabled = ready && !busy && !recording,
+                            modifier = Modifier.size(48.dp).testTag("camera_flip"),
+                        ) {
+                            Icon(
+                                Icons.Outlined.Cameraswitch,
+                                stringResource(R.string.camera_flip),
+                                tint = Color.White,
+                            )
+                        }
+                    }
                 }
                 cameraError?.let {
-                    Text(
-                        it,
-                        Modifier.align(Alignment.Center).padding(24.dp)
-                            .background(CameraControlScrim).padding(12.dp),
-                        color = Color.White
-                    )
+                    Surface(
+                        Modifier.align(Alignment.Center).padding(OliveSpace.xxl),
+                        color = CameraControlScrim,
+                        shape = MaterialTheme.shapes.large,
+                        border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.18f)),
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                        ) {
+                            Icon(Icons.Outlined.ErrorOutline, null, tint = OliveErrorContainer, modifier = Modifier.size(20.dp))
+                            Text(it, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                 }
                 if (ready) Spacer(
                     Modifier.size(1.dp).align(Alignment.Center).testTag("camera_ready")
@@ -359,30 +433,48 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
                 }
                 if (busy && mode == CameraMode.Document) Surface(
                     Modifier.align(Alignment.Center).testTag("camera_ocr_processing"),
-                    color = CameraControlScrim, shape = MaterialTheme.shapes.medium
+                    color = CameraControlScrim,
+                    shape = MaterialTheme.shapes.large,
+                    border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.18f)),
                 ) {
                     Row(
-                        Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        Modifier.padding(horizontal = OliveSpace.xl, vertical = OliveSpace.lg),
+                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CircularProgressIndicator(
                             Modifier.size(22.dp),
                             strokeWidth = 2.dp,
-                            color = Color.White
+                            color = Color.White,
                         )
-                        Text(stringResource(R.string.camera_scanning_document), color = Color.White)
+                        Text(
+                            stringResource(R.string.camera_scanning_document),
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
                     }
                 }
-                if (recording) Text(
-                    stringResource(R.string.camera_recording),
+                if (recording) Surface(
                     Modifier.align(Alignment.BottomCenter)
-                        .navigationBarsPadding().padding(bottom = 220.dp)
-                        .background(CameraControlScrim, RoundedCornerShape(16.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .navigationBarsPadding().padding(bottom = 216.dp)
                         .testTag("camera_recording_active"),
-                    color = Color.White
-                )
+                    color = CameraControlScrim,
+                    shape = OlivePill,
+                    border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.2f)),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = OliveSpace.md, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                    ) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(CallRed))
+                        Text(
+                            stringResource(R.string.camera_recording),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
             }
         }
     }
@@ -402,13 +494,20 @@ private fun CameraModeSelector(
     onModeSelected: (CameraMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(modifier, color = CameraControlScrim, contentColor = Paper, shape = RoundedCornerShape(24.dp)) {
+    Surface(
+        modifier,
+        color = CameraControlScrim,
+        contentColor = Paper,
+        shape = OlivePill,
+        border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.16f)),
+    ) {
         Row(
-            Modifier.fillMaxWidth().padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxWidth().padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             CameraModeButton(
                 label = stringResource(R.string.camera_photo),
+                icon = Icons.Outlined.PhotoCamera,
                 selected = mode == CameraMode.Photo,
                 enabled = enabled,
                 tag = "camera_mode_photo",
@@ -416,6 +515,7 @@ private fun CameraModeSelector(
             )
             CameraModeButton(
                 label = stringResource(R.string.camera_video),
+                icon = Icons.Outlined.Videocam,
                 selected = mode == CameraMode.Video,
                 enabled = enabled,
                 tag = "camera_mode_video",
@@ -423,6 +523,7 @@ private fun CameraModeSelector(
             )
             CameraModeButton(
                 label = stringResource(R.string.camera_document),
+                icon = Icons.Outlined.DocumentScanner,
                 selected = mode == CameraMode.Document,
                 enabled = enabled,
                 tag = "camera_mode_document",
@@ -433,43 +534,50 @@ private fun CameraModeSelector(
 }
 
 /**
- * Shows one camera mode as a full width text button with a clear selected state.
+ * Shows one camera mode as a quiet text segment, filled only when selected.
  *
  * @receiver The row layout scope that contains the control.
  * @param label Accessible label or display caption.
+ * @param icon Leading icon identifying the capture mode.
  * @param enabled Whether this feature or control is currently enabled.
  * @param onClick Callback invoked when the control is activated.
  */
 @Composable
 private fun RowScope.CameraModeButton(
     label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     selected: Boolean,
     enabled: Boolean,
     tag: String,
     onClick: () -> Unit,
 ) {
-    if (selected) Button(
-        onClick = onClick,
-        enabled = enabled,
-        colors = ButtonDefaults.buttonColors(containerColor = PaleOlive, contentColor = DarkOlive),
-        modifier = Modifier.weight(1f).heightIn(min = 56.dp).semantics {
-            this.selected = selected
-        }.testTag(tag),
-        contentPadding = PaddingValues(horizontal = 4.dp),
+    // Large text needs the whole segment for the word, so the icon steps aside.
+    val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val contentColor = if (selected) OliveLight.Ink else Color.White.copy(alpha = if (enabled) 1f else .6f)
+    Box(
+        Modifier.weight(1f).heightIn(min = 48.dp)
+            .clip(OlivePill)
+            .background(if (selected) OliveLight.PaleOlive else Color.Transparent)
+            .selectable(selected = selected, enabled = enabled, role = Role.Tab, onClick = onClick)
+            .testTag(tag)
+            .padding(horizontal = if (largeText) 4.dp else OliveSpace.sm, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-    }
-    else OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.weight(1f).heightIn(min = 56.dp).semantics {
-            this.selected = selected
-        }.testTag(tag),
-        contentPadding = PaddingValues(horizontal = 4.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-        border = BorderStroke(1.dp, if (enabled) PaleOlive else OliveDivider),
-    ) {
-        Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        ) {
+            if (!largeText) Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(16.dp))
+            Text(
+                label,
+                color = contentColor,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -486,15 +594,22 @@ private fun CameraPermissionPrompt(request: () -> Unit, back: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(stringResource(R.string.camera_permission_required), color = Color.White)
+        Icon(Icons.Outlined.PhotoCamera, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
         Spacer(Modifier.height(16.dp))
+        Text(
+            stringResource(R.string.camera_permission_required),
+            color = Color.White,
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
         Button(onClick = request) { Text(stringResource(R.string.grant_camera_permission)) }
         TextButton(onClick = back) { Text(stringResource(R.string.cancel), color = Color.White) }
     }
 }
 
 /**
- * Draws the shutter button and gives TalkBack its action label.
+ * Draws the shutter as a ringed round button and gives TalkBack its action label.
  *
  * @param modifier Compose modifier applied to the root layout.
  * @param onClick Callback invoked when the control is activated.
@@ -508,34 +623,44 @@ private fun CameraShutter(
     modifier: Modifier,
     onClick: () -> Unit
 ) {
-    FilledIconButton(
-        onClick = onClick,
-        enabled = ready && (!busy || recording),
-        modifier = modifier.size(84.dp).testTag("camera_shutter"),
-        shape = CircleShape,
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = if (recording) CallRed else Paper
-        )
+    val enabled = ready && (!busy || recording)
+    val description = stringResource(
+        when {
+            recording -> R.string.camera_stop_recording
+            mode == CameraMode.Photo -> R.string.camera_take_photo
+            mode == CameraMode.Document -> R.string.camera_scan_document
+            else -> R.string.camera_start_recording
+        }
+    )
+    Box(
+        modifier.size(84.dp).border(4.dp, Color.White.copy(alpha = if (enabled) 1f else .4f), CircleShape).padding(8.dp),
     ) {
-        Icon(
-            when (mode) {
-                CameraMode.Photo -> Icons.Outlined.PhotoCamera
-                CameraMode.Video -> Icons.Outlined.Videocam
-                CameraMode.Document -> Icons.Outlined.Description
-            },
-            stringResource(
-                when {
-                    recording -> R.string.camera_stop_recording
-                    mode == CameraMode.Photo -> R.string.camera_take_photo
-                    mode == CameraMode.Document -> R.string.camera_scan_document
-                    else -> R.string.camera_start_recording
+        FilledIconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.fillMaxSize().testTag("camera_shutter")
+                .semantics { contentDescription = description },
+            shape = CircleShape,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = when {
+                    recording -> Color.Transparent
+                    mode == CameraMode.Video -> CallRed
+                    else -> Paper
                 }
-            ),
-            tint = if (recording) Color.White else Color.Black,
-            modifier = Modifier.size(38.dp)
-        )
+            )
+        ) {
+            // A red square means stop, like the phone's own camera.
+            if (recording) Box(Modifier.size(32.dp).background(CallRed, RoundedCornerShape(8.dp)))
+            else if (mode == CameraMode.Document) Icon(
+                Icons.Outlined.Description,
+                contentDescription = null,
+                tint = Color.Black,
+                modifier = Modifier.size(32.dp),
+            )
+        }
     }
 }
+
 /**
  * Previews the captured file before the user saves or retakes it.
  *
@@ -566,80 +691,135 @@ internal fun CameraReview(
             }
         }, modifier = Modifier.fillMaxSize(), onRelease = { it.stopPlayback() })
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-                .padding(start = 24.dp, end = 24.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(Color.Transparent, CallBackground.copy(alpha = 0.86f), CallBackground),
+                    ),
+                )
+                .navigationBarsPadding()
+                .padding(start = OliveSpace.xl, end = OliveSpace.xl, top = OliveSpace.xxl, bottom = 100.dp),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             media.ocrResult?.let { result ->
+                val lowConfidence = isLowOcrConfidence(result)
                 Surface(
                     Modifier.fillMaxWidth().heightIn(max = 220.dp).testTag("camera_ocr_result"),
-                    color = CameraControlScrim, shape = MaterialTheme.shapes.medium
+                    color = CameraControlScrim,
+                    shape = MaterialTheme.shapes.large,
+                    border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.18f)),
                 ) {
                     Column(
-                        Modifier.verticalScroll(rememberScrollState()).padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        Modifier.verticalScroll(rememberScrollState()).padding(OliveSpace.lg),
+                        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                     ) {
-                        Text(
-                            stringResource(if (result.success) R.string.camera_ocr_complete else R.string.camera_ocr_failed),
-                            style = MaterialTheme.typography.titleMedium, color = Color.White
-                        )
-                        Text(
-                            stringResource(
-                                R.string.camera_ocr_confidence,
-                                (result.confidence * 100).toInt()
-                            ),
-                            style = MaterialTheme.typography.labelMedium, color = Color.White
-                        )
-                        if (isLowOcrConfidence(result)) Text(
-                            stringResource(R.string.camera_ocr_low_confidence),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.tertiaryContainer,
-                            modifier = Modifier.testTag("camera_ocr_low_confidence")
-                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                        ) {
+                            Icon(
+                                if (result.success) Icons.Outlined.DocumentScanner else Icons.Outlined.ErrorOutline,
+                                contentDescription = null,
+                                tint = if (result.success && !lowConfidence) OliveLight.SageGreen else OliveErrorContainer,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                stringResource(if (result.success) R.string.camera_ocr_complete else R.string.camera_ocr_failed),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color.White,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Surface(
+                                color = Color.White.copy(alpha = 0.14f),
+                                shape = OlivePill,
+                            ) {
+                                Text(
+                                    stringResource(
+                                        R.string.camera_ocr_confidence,
+                                        (result.confidence * 100).toInt(),
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = OliveSpace.sm, vertical = 2.dp),
+                                )
+                            }
+                        }
+                        if (lowConfidence) Surface(
+                            color = CallRed.copy(alpha = 0.24f),
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                stringResource(R.string.camera_ocr_low_confidence),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OliveErrorContainer,
+                                modifier = Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm)
+                                    .testTag("camera_ocr_low_confidence"),
+                            )
+                        }
+                        if (result.extractedText.isNotBlank()) {
+                            HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.16f))
+                        }
                         Text(
                             result.extractedText,
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White,
-                            modifier = Modifier.testTag("camera_ocr_text")
+                            modifier = Modifier.testTag("camera_ocr_text"),
                         )
                     }
                 }
             }
-            if (controllerLoading) Text(
-                stringResource(R.string.camera_saving), color = Color.White,
-                modifier = Modifier.align(Alignment.CenterHorizontally).testTag("camera_saving")
-            )
-            uploadError?.let {
-                AccessibleMessage(
-                    it, color = OliveErrorContainer,
-                    modifier = Modifier.background(
-                        CameraControlScrim,
-                        MaterialTheme.shapes.small
-                    ).padding(10.dp).testTag("camera_upload_error")
+            if (controllerLoading) Row(
+                Modifier.align(Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            ) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                Text(
+                    stringResource(R.string.camera_saving),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.testTag("camera_saving"),
                 )
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            uploadError?.let {
+                AccessibleMessage(
+                    it,
+                    color = OliveErrorContainer,
+                    modifier = Modifier.fillMaxWidth()
+                        .background(CameraControlScrim, MaterialTheme.shapes.medium)
+                        .border(0.5.dp, OliveErrorContainer.copy(alpha = 0.35f), MaterialTheme.shapes.medium)
+                        .padding(OliveSpace.md)
+                        .testTag("camera_upload_error"),
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
                 OutlinedButton(
                     onClick = onRetake,
                     enabled = !controllerLoading,
-                    modifier = Modifier.weight(1f).testTag("camera_retake"),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Paper),
-                    border = BorderStroke(1.dp, PaleOlive),
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("camera_retake"),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = CallControlBackground.copy(alpha = 0.72f),
+                        contentColor = Paper,
+                    ),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                 ) { Text(stringResource(R.string.take_again)) }
                 Button(
                     onClick = { onSave(media) },
                     enabled = !controllerLoading,
-                    modifier = Modifier.weight(1f).testTag("camera_save")
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("camera_save"),
                 ) {
                     if (controllerLoading) CircularProgressIndicator(
                         Modifier.size(18.dp),
-                        strokeWidth = 2.dp
+                        strokeWidth = 2.dp,
+                        color = Paper,
                     )
                     else Text(
                         stringResource(
                             if (media.ocrResult?.let(::isLowOcrConfidence) == true)
-                                R.string.camera_save_anyway else R.string.camera_save
-                        )
+                                R.string.camera_save_anyway else R.string.camera_save,
+                        ),
                     )
                 }
             }

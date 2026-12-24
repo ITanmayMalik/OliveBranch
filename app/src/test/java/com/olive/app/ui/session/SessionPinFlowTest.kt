@@ -8,7 +8,12 @@ import com.olive.app.security.InputPolicy
 import com.olive.app.support.SessionRuntimeFixture
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import java.util.concurrent.Executors
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,6 +55,26 @@ class SessionPinFlowTest {
         }
     }
 
+    // One fixture per test: two in a row would share a vault file but not its key.
+    @Test
+    fun newsSearchRecordsItsOwnNameAsTheEntrySource() = searchRecordsSource(CoverType.NEWS, "Daily Digest search")
+
+    @Test
+    fun zenSearchRecordsItsOwnNameAsTheEntrySource() = searchRecordsSource(CoverType.ZEN, "Zen search")
+
+    private fun searchRecordsSource(cover: CoverType, source: String) = runBlocking<Unit> {
+        fixture().use { fixture ->
+            val runtime = fixture.runtime
+            runtime.state.coverType = cover
+            assertFalse(runtime.access.interceptSearchAsync("moon gardens"))
+            assertEquals(SessionScreen.Cover, runtime.state.screen)
+            assertTrue(runtime.access.interceptSearchAsync("moon garden"))
+            assertEquals(SessionScreen.Pin, runtime.state.screen)
+            fixture.await { runtime.store.triggerHistory("owner").isNotEmpty() }
+            assertEquals(source, runtime.store.triggerHistory("owner").single().source)
+        }
+    }
+
     @Test
     fun legacyEnrollmentLearnsPinLengthOnlyAfterSuccessfulUnlock() = runBlocking<Unit> {
         fixture().use { fixture ->
@@ -72,23 +97,28 @@ class SessionPinFlowTest {
 
     @Test
     fun fifthFailedCoverPinReturnsToTheCoverAndCannotBeBypassedWithTheCorrectPin() = runBlocking<Unit> {
-        fixture().use { fixture ->
-            val runtime = fixture.runtime
-            runtime.access.beginDiscreetEntry()
-            val challenge = runtime.state.pinChallengeVersion
-            repeat(5) {
-                runtime.access.submitPin("999999", challenge)
-                fixture.await { !runtime.state.busy }
+        // Match the app's single UI dispatcher for PIN operations and navigation state.
+        Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { dispatcher ->
+            withContext(dispatcher) {
+                fixture(dispatcher).use { fixture ->
+                    val runtime = fixture.runtime
+                    runtime.access.beginDiscreetEntry()
+                    val challenge = runtime.state.pinChallengeVersion
+                    repeat(5) {
+                        runtime.access.submitPin("999999", challenge)
+                        fixture.await { !runtime.state.busy }
+                    }
+                    assertEquals(SessionScreen.Cover, runtime.state.screen)
+                    assertNull(runtime.pinAuthorizedUid)
+                    runtime.access.submitPin("123456", challenge)
+                    assertEquals(SessionScreen.Cover, runtime.state.screen)
+                    assertNull(runtime.state.profile)
+                }
             }
-            assertEquals(SessionScreen.Cover, runtime.state.screen)
-            assertNull(runtime.pinAuthorizedUid)
-            runtime.access.submitPin("123456", challenge)
-            assertEquals(SessionScreen.Cover, runtime.state.screen)
-            assertNull(runtime.state.profile)
         }
     }
 
-    private fun fixture() = SessionRuntimeFixture().also { fixture ->
+    private fun fixture(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined) = SessionRuntimeFixture(dispatcher = dispatcher).also { fixture ->
         val runtime = fixture.runtime
         val identity = AccountIdentity("owner", "fixture_owner")
         val profile = UserProfile("fixture_owner", "Synthetic enrolled user", "", "", "2000-01-01",

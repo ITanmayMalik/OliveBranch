@@ -7,6 +7,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.text.AnnotatedString
 import androidx.activity.ComponentActivity
 import android.content.Intent
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.AndroidComposeTestRule
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -49,6 +50,32 @@ internal fun ComponentActivity.dismissTestKeyboard() {
     val token = currentFocus?.windowToken ?: window.decorView.windowToken
     keyboard.hideSoftInputFromWindow(token, 0)
     currentFocus?.clearFocus()
+}
+
+private val cornerButtonTags = listOf("quick_exit", "support_menu_toggle")
+
+/**
+ * Scrolls [node] into view, then further when Quick Exit or the menu button floats over the point a tap would hit.
+ * Without this a test tap on a control at the bottom edge would press the button above it.
+ */
+internal fun ComposeTestRule.scrollClearOfCornerButtons(node: SemanticsNodeInteraction): SemanticsNodeInteraction {
+    if (runCatching { node.assertIsDisplayed() }.isFailure) node.performScrollTo()
+    repeat(3) {
+        val target = node.fetchSemanticsNode()
+        val covering = cornerButtonTags.flatMap { onAllNodesWithTag(it).fetchSemanticsNodes() }
+            .filter { it.id != target.id && it.boundsInRoot.contains(target.boundsInRoot.center) }
+        if (covering.isEmpty()) return node
+        val pages = onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
+                SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy) and
+                hasAnyDescendant(SemanticsMatcher("is the control to press") { it.id == target.id }),
+        )
+        if (pages.fetchSemanticsNodes().isEmpty()) return node
+        val distance = target.boundsInRoot.bottom - covering.minOf { it.boundsInRoot.top }
+        pages.onLast().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, distance) }
+        waitForIdle()
+    }
+    return node
 }
 
 // Shared setup keeps every end-to-end UI test isolated and gives feature files the same common actions.
@@ -140,10 +167,12 @@ abstract class OliveUiTestBase {
             compose.onNodeWithTag("private_editor_list").performScrollToNode(hasTestTag(tag))
             compose.waitForIdle()
         }
-        val node = compose.onNodeWithTag(tag)
-        if (runCatching { node.assertIsDisplayed() }.isFailure) node.performScrollTo()
-        return node
+        return compose.onNodeWithTag(tag).scrollClear()
     }
+
+    // Brings a control into view and out from under the floating corner buttons before a real tap.
+    protected fun SemanticsNodeInteraction.scrollClear(): SemanticsNodeInteraction =
+        compose.scrollClearOfCornerButtons(this)
 
     // Replaces all text in a tagged input field.
     protected fun fill(tag: String, text: String) {
@@ -191,13 +220,19 @@ abstract class OliveUiTestBase {
         compose.waitForIdle()
     }
 
+    // Opens the cover's settings page, where the discreet olive lives, for covers with a header button.
+    protected fun openCoverSettings() {
+        val zen = compose.onAllNodesWithTag("zen_account_settings").fetchSemanticsNodes().isNotEmpty()
+        click(if (zen) "zen_account_settings" else "fitness_account_settings")
+    }
+
     // A clean install stays inside the cover until the discreet olive is double-tapped.
     protected fun openOnboarding(grantPermissions: Boolean = true) {
         if (grantPermissions) grantFeaturePermissions()
         waitCover()
         // Quick exit preserves the cover's settings page when it was already open.
         if (compose.onAllNodesWithTag("discreet_cover_olive").fetchSemanticsNodes().isEmpty()) {
-            click("fitness_account_settings")
+            openCoverSettings()
         }
         waitFor("discreet_cover_olive")
         visibleNode("discreet_cover_olive").performTouchInput { doubleClick() }
@@ -206,6 +241,7 @@ abstract class OliveUiTestBase {
 
     protected fun signOutAndOpenOnboarding() {
         val session = ViewModelProvider(compose.activity)[SessionViewModel::class.java]
+        openUserHome()
         click("sign_out")
         compose.waitUntil(30_000) { !session.busy && session.coverAccountId == null }
         openOnboarding()
@@ -424,10 +460,23 @@ abstract class OliveUiTestBase {
     protected fun unlock(pin: String = "123456") {
         trigger()
         enterPin(pin)
-        waitFor("safe_settings")
+        openUserHome()
+    }
+
+    /** Waits until Home, the one hub of the private area, is on screen and accepts touches. */
+    protected fun openUserHome() {
+        waitFor("safe_home_content")
+        waitFor("home_settings_row")
         // Dashboard controls are composed before the private reveal stops intercepting touches.
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("pin_safe_animation").fetchSemanticsNodes().isEmpty()
         }
+    }
+
+    /** Opens the grouped user settings screen. */
+    protected fun openUserSettings() {
+        openUserHome()
+        clickAccessibleAction("home_settings_row")
+        waitFor("settings_tab_profile")
     }
 }

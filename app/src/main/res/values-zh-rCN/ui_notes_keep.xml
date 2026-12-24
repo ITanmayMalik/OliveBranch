@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notes_keep_take_note">写条笔记…</string>
+    <string name="notes_keep_new_checklist">新建清单</string>
+    <string name="notes_keep_new_attachment">新建带照片或文件的笔记</string>
+    <string name="notes_keep_new_incident">新建事件记录</string>
+    <string name="notes_keep_others">其他</string>
+    <string name="notes_keep_all">全部</string>
+    <string name="notes_keep_sort">笔记排序</string>
+    <string name="notes_keep_show">显示</string>
+    <string name="notes_keep_hide">隐藏</string>
+    <string name="notes_keep_select">选择</string>
+    <string name="notes_keep_clear_selection">清除选择</string>
+    <string name="notes_keep_edited_at">编辑于 %1$s</string>
+    <string name="notes_keep_add">添加到此条目</string>
+    <string name="notes_keep_add_file">照片或文件</string>
+    <string name="notes_keep_add_incident">事件详情</string>
+    <string name="notes_keep_show_boxes">转换为清单</string>
+    <string name="notes_keep_hide_boxes">隐藏复选框</string>
+    <string name="notes_keep_item">清单项目</string>
+    <string name="notes_keep_add_item">添加项目</string>
+    <string name="notes_keep_remove_item">移除项目</string>
+    <string name="notes_keep_checked">已完成</string>
+    <string name="notes_keep_unchecked">未完成</string>
+    <string name="notes_keep_more">更多选项</string>
+    <string name="notes_keep_empty_help">使用底部的输入栏写下第一条。</string>
+    <string name="notes_keep_files">照片和文件</string>
+    <plurals name="notes_keep_selected">
+        <item quantity="other">已选择 %d 项</item>
+    </plurals>
+    <plurals name="notes_keep_trashed">
+        <item quantity="other">已将 %d 个条目移至回收站。</item>
+    </plurals>
+    <plurals name="notes_keep_more_items">
+        <item quantity="other">还有 %d 行</item>
+    </plurals>
+</resources>

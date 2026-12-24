@@ -81,31 +81,33 @@ internal fun SafetyDocumentViewer(document: SafetyDocument, file: File, onBack: 
     // Reload the preview when the selected encrypted file changes.
     DisposableEffect(file) { onDispose { file.delete() } }
     Column(Modifier.fillMaxSize().oliveBackPreview(back)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.ArrowBack,
-                    stringResource(R.string.back)
-                )
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    document.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() })
-                Text(
-                    stringResource(R.string.documents_private_viewer),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Muted
-                )
-            }
-        }
-        HorizontalDivider()
+        OliveTopBar(
+            title = {
+                Column {
+                    Text(
+                        document.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        stringResource(R.string.documents_private_viewer),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Muted,
+                    )
+                }
+            },
+            scrolled = true,
+            leading = {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowBack,
+                        stringResource(R.string.back),
+                    )
+                }
+            },
+        )
         // Opens the correct in app viewer for an image, video, PDF, or text document.
         when {
             pickerMediaKind(document.mimeType) == MediaKind.AUDIO -> UnsupportedViewer()
@@ -301,21 +303,31 @@ private fun PdfViewer(file: File) {
             contentAlignment = Alignment.Center
         ) { LoadingSkeleton(SkeletonLayout.DocumentPage, Modifier.fillMaxWidth().padding(16.dp)) }
         else -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            // Keep page controls above the preview, clear of floating safety actions.
-            Row(
-                Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            // Keep page controls above the preview in a compact pill bar, clear of floating safety actions.
+            Surface(
+                modifier = Modifier.padding(top = OliveSpace.sm, bottom = OliveSpace.xs),
+                shape = OlivePill,
+                color = ElevatedPaper,
+                border = BorderStroke(0.5.dp, OliveHairline),
             ) {
-                IconButton(onClick = { page-- }, enabled = page > 0,
-                    modifier = Modifier.testTag("pdf_previous_page")) {
-                    Icon(Icons.AutoMirrored.Outlined.NavigateBefore, stringResource(R.string.ui_previous_safe_page))
-                }
-                Text(stringResource(R.string.documents_pdf_page, page + 1, result.count),
-                    modifier = Modifier.testTag("pdf_page_number"))
-                IconButton(onClick = { page++ }, enabled = page + 1 < result.count,
-                    modifier = Modifier.testTag("pdf_next_page")) {
-                    Icon(Icons.AutoMirrored.Outlined.NavigateNext, stringResource(R.string.next))
+                Row(
+                    Modifier.padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                ) {
+                    IconButton(onClick = { page-- }, enabled = page > 0,
+                        modifier = Modifier.size(48.dp).testTag("pdf_previous_page")) {
+                        Icon(Icons.AutoMirrored.Outlined.NavigateBefore, stringResource(R.string.ui_previous_safe_page))
+                    }
+                    Text(
+                        stringResource(R.string.documents_pdf_page, page + 1, result.count),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.testTag("pdf_page_number"),
+                    )
+                    IconButton(onClick = { page++ }, enabled = page + 1 < result.count,
+                        modifier = Modifier.size(48.dp).testTag("pdf_next_page")) {
+                        Icon(Icons.AutoMirrored.Outlined.NavigateNext, stringResource(R.string.next))
+                    }
                 }
             }
             Box(
@@ -470,11 +482,11 @@ private fun ZoomControls(
     val resetDescription = stringResource(R.string.a11y_reset_zoom)
     Surface(
         modifier,
-        shape = MaterialTheme.shapes.extraLarge,
-        color = RaisedPaper,
+        shape = OlivePill,
+        color = ElevatedPaper.copy(alpha = 0.94f),
         contentColor = Ink,
-        border = BorderStroke(1.dp, OliveOutline),
-        shadowElevation = 4.dp,
+        // A hairline keeps the controls visible over photos without a heavy shadow.
+        border = BorderStroke(0.5.dp, OliveHairline),
     ) {
         FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
             if (onRotate != null) IconButton(
@@ -564,21 +576,11 @@ private fun readDocx(file: File): String {
  */
 @Composable
 private fun UnsupportedViewer() {
-    Column(
-        Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(Icons.Outlined.Description, null, Modifier.size(48.dp), tint = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(16.dp))
-        Text(
-            stringResource(R.string.documents_preview_unavailable),
-            style = MaterialTheme.typography.titleMedium
-        )
-        Text(
-            stringResource(R.string.documents_preview_supported),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Muted
+    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+        OliveEmptyState(
+            icon = Icons.Outlined.Description,
+            title = stringResource(R.string.documents_preview_unavailable),
+            message = stringResource(R.string.documents_preview_supported),
         )
     }
 }
-

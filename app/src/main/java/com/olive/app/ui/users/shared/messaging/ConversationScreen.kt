@@ -1,6 +1,10 @@
 // All safe app roles, shows messages, attachments, and chat actions.
 package com.olive.app.ui.users.shared.messaging
 
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveFilledIconButton as FilledIconButton
 import com.olive.app.ui.shared.OliveIconButton as IconButton
@@ -12,11 +16,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -30,14 +30,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
@@ -53,34 +56,11 @@ import com.olive.app.ui.users.shared.camera.AttachmentPicker
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.user.documents.SafetyDocumentViewer
 import java.io.File
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
-private sealed interface ConversationTimelineItem {
-    val key: String
-    val timestamp: Long
-
-    data class Message(val value: ChatMessage) : ConversationTimelineItem {
-        override val key = "message-${value.id}"
-        override val timestamp = value.sentAt
-    }
-
-    data class Call(val value: VoipCall) : ConversationTimelineItem {
-        override val key = "call-${value.callId}"
-        override val timestamp = value.endedAt.takeIf { it > 0 } ?: value.createdAt
-    }
-
-    data class Membership(val value: ChatMembershipEvent) : ConversationTimelineItem {
-        override val key = "membership-${value.id}"
-        override val timestamp = value.createdAt
-    }
-}
-
 /**
- * UI sizing/color, chat bubbles cap at 340dp, sent bubbles use OliveGreen, and the header stays at least 76dp tall.
+ * The open chat: header, grouped timeline and composer. Bubbles cap at 320dp and sent bubbles use OliveGreen.
  *
  * @param session Shared session view model owning application state and actions.
  * @param showBack Whether to show back.
@@ -95,7 +75,8 @@ internal fun ChatPane(
     val uiText = rememberResourceText()
     val active = session.messages.activeConversation ?: return
     val callState by session.calls.state.collectAsState()
-    val callAllowed = canCallFromConversation(session.accountRole, active, currentUid, session.calls.available)
+    // Eligibility only: the buttons stay visible and explain when calling is unavailable.
+    val callEligible = canCallFromConversation(session.accountRole, active, currentUid, featureAvailable = true)
     val canAttachMedia = session.accountRole !in setOf(
         AccountRole.STAFF,
         AccountRole.ADMIN,
@@ -191,7 +172,7 @@ internal fun ChatPane(
         }
     }
     openedMedia?.let { (document, file) ->
-        Box(modifier) {
+        Box(modifier.background(ChatPageBackground).windowInsetsPadding(WindowInsets.safeDrawing)) {
             SafetyDocumentViewer(document, file) {
                 file.delete()
                 openedMedia = null
@@ -206,35 +187,46 @@ internal fun ChatPane(
             ConversationHeader(
                 session, active, currentUid, chatHeaderFocus,
                 showBack = showBack,
-                showQuickExit = exit != null,
-                showCall = callAllowed && callState == VoipSessionState.Idle,
+                showCall = callEligible,
+                callState = callState,
+                exit = exit,
                 onOpenInfo = { showChatInfo = true },
                 onSearch = { if (searching) closeSearch() else searching = true },
-                onStartCall = { withMicrophonePermission { session.calls.start(active, currentUid, session.accountRole) } },
             )
-            HorizontalDivider()
-            if (session.accountRole == AccountRole.STAFF &&
-                active.type == "SUPPORT" && active.closedAt == 0L && active.adminUid.isBlank()) {
-                OutlinedButton(
-                    onClick = { session.messages.requestAdminHelp(active.id) },
-                    enabled = session.staffSupport.saving == 0,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                        .testTag("request_admin_help"),
-                ) { Text(stringResource(R.string.request_admin_help)) }
-            }
-            if (session.accountRole in setOf(
-                    AccountRole.STAFF,
-                    AccountRole.ADMIN,
-                ) &&
+            HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
+            if (session.accountRole in setOf(AccountRole.STAFF, AccountRole.ADMIN) &&
                 active.type == "SUPPORT" && active.closedAt == 0L) {
-                OutlinedButton(
-                    onClick = { session.messages.closeSupportChat(active.id) },
-                    enabled = session.staffSupport.saving == 0,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("close_support_chat"),
-                ) { Text(stringResource(R.string.support_close_chat)) }
+                val showAdminHelp = session.accountRole == AccountRole.STAFF && active.adminUid.isBlank()
+                val actions: @Composable (Modifier) -> Unit = { actionModifier ->
+                    if (showAdminHelp) OutlinedButton(
+                        onClick = { session.messages.requestAdminHelp(active.id) },
+                        enabled = session.staffSupport.saving == 0,
+                        border = BorderStroke(0.5.dp, OliveHairline),
+                        modifier = actionModifier.testTag("request_admin_help"),
+                    ) { Text(stringResource(R.string.request_admin_help)) }
+                    OutlinedButton(
+                        onClick = { session.messages.closeSupportChat(active.id) },
+                        enabled = session.staffSupport.saving == 0,
+                        border = BorderStroke(0.5.dp, OliveHairline),
+                        modifier = actionModifier.testTag("close_support_chat"),
+                    ) { Text(stringResource(R.string.support_close_chat)) }
+                }
+                val actionsPadding = Modifier.fillMaxWidth()
+                    .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm)
+                // Side by side would truncate the labels once text is enlarged.
+                if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) Column(
+                    actionsPadding, verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                ) { actions(Modifier.fillMaxWidth()) }
+                else Row(actionsPadding, horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                    actions(Modifier.weight(1f))
+                }
             }
             session.staffSupport.error?.let { message ->
-                Text(stringResource(message), color = MaterialTheme.colorScheme.error)
+                Text(
+                    stringResource(message),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
             }
             Column(Modifier.weight(1f).fillMaxWidth().imePadding()) {
                 if (incomingAnnouncements > 0) {
@@ -249,7 +241,15 @@ internal fun ChatPane(
                         onValueChange = { messageSearch = it.take(120) },
                         label = { Text(uiText(R.string.chat_search_messages)) },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        shape = OlivePill,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = OliveTrack,
+                            unfocusedContainerColor = OliveTrack,
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = OliveHairline,
+                        ),
+                        leadingIcon = { Icon(Icons.Outlined.Search, null, tint = Muted) },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
                         trailingIcon = {
                             IconButton(onClick = closeSearch) {
                                 Icon(Icons.Outlined.Close, uiText(R.string.clear_search))
@@ -259,6 +259,7 @@ internal fun ChatPane(
                 }
                 ConversationTimeline(
                     session, active, currentUid, listState, timeline,
+                    formerStaff = formerStaffUids(membershipEvents),
                     hasSearch = messageSearch.isNotBlank(),
                     callState = callState,
                     withMicrophonePermission = withMicrophonePermission,
@@ -274,6 +275,14 @@ internal fun ChatPane(
                     VoiceMessageUploadStatus()
                 }
                 Status(session)
+                // At most half of the room left, so the message box below always stays on screen.
+                StaffHandoverBar(session, active, Modifier.layout { measurable, constraints ->
+                    val half = if (constraints.hasBoundedHeight) constraints.maxHeight / 2 else constraints.maxHeight
+                    val bar = measurable.measure(
+                        constraints.copy(minHeight = 0, maxHeight = maxOf(half, 0)),
+                    )
+                    layout(bar.width, bar.height) { bar.place(0, 0) }
+                })
                 if (active.closedAt == 0L) ConversationComposer(
                     session, active, currentUid, callState, draft,
                     canAttachMedia = canAttachMedia,
@@ -281,78 +290,6 @@ internal fun ChatPane(
                     onDraftChange = { draft = it },
                     onAttach = { showAttachmentPicker = true },
                 )
-            }
-        }
-        if (exit != null) FloatingQuickExit(
-            exit, Modifier.align(Alignment.TopEnd).padding(12.dp), compact = true,
-        )
-        if (exit != null && session.messages.chatQuickExitHintVisible && session.screen == SessionScreen.Safe && !session.privacyBlackout) {
-            val density = LocalDensity.current
-            Popup(
-                alignment = Alignment.TopEnd,
-                offset = IntOffset(
-                    with(density) { (-14).dp.roundToPx() },
-                    with(density) { 82.dp.roundToPx() }),
-                onDismissRequest = session.messages::dismissChatQuickExitHint,
-                properties = PopupProperties(
-                    focusable = true,
-                    dismissOnBackPress = true,
-                    dismissOnClickOutside = true
-                )
-            ) {
-                val hintColors = com.olive.app.ui.users.shared.walkthrough.walkthroughCoachmarkColors(
-                    MaterialTheme.colorScheme, com.olive.app.ui.shared.LocalOliveDark.current,
-                )
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = hintColors.container,
-                    contentColor = hintColors.content,
-                    shadowElevation = 14.dp,
-                    border = BorderStroke(1.dp, hintColors.outline),
-                    modifier = Modifier.widthIn(min = 280.dp, max = 340.dp)
-                        .testTag("chat_quick_exit_hint").semantics {
-                            paneTitle = uiText(R.string.ui_quick_exit_moved_here)
-                        }) {
-                    Column(
-                        Modifier.padding(horizontal = 22.dp, vertical = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                uiText(R.string.ui_quick_exit_moved_here),
-                                fontSize = 20.sp,
-                                lineHeight = 25.sp,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                                color = hintColors.content,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Icon(
-                                Icons.Outlined.NorthEast,
-                                null,
-                                tint = hintColors.content,
-                                modifier = Modifier.size(30.dp)
-                            )
-                        }
-                        Text(
-                            uiText(R.string.ui_while_you_are_in_a_chat_use_exit_in_the_top_right_corner),
-                            fontSize = 16.sp, lineHeight = 22.sp, color = hintColors.content
-                        )
-                        Button(
-                            onClick = session.messages::dismissChatQuickExitHint,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = hintColors.action,
-                                contentColor = hintColors.onAction
-                            ),
-                            modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)
-                                .testTag("dismiss_chat_quick_exit_hint")
-                        ) {
-                            Text(uiText(R.string.ui_okay), fontSize = 16.sp)
-                        }
-                    }
-                }
             }
         }
         if (showAttachmentPicker && canAttachMedia) {
@@ -365,7 +302,7 @@ internal fun ChatPane(
             onOpenMedia = { document, file -> showChatInfo = false; openedMedia = document to file },
         )
         session.calls.message?.takeIf {
-            callAllowed && callState == VoipSessionState.Idle
+            callEligible && callState == VoipSessionState.Idle
         }?.let { message ->
             AlertDialog(
                 onDismissRequest = session.calls::clearMessage,
@@ -380,333 +317,191 @@ internal fun ChatPane(
 }
 
 /**
- * Displays the chat identity and its call, back, and search actions.
+ * Shows the first-use hint under Quick Exit. The hint points up at the button in the header corner.
+ *
+ * @param session The active session, which remembers whether the first-use hint was shown.
+ */
+@Composable
+private fun ChatQuickExitHint(session: SessionViewModel) {
+    val uiText = rememberResourceText()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Popup(
+        alignment = Alignment.TopEnd,
+        // Starts just below the 56dp button it explains.
+        offset = IntOffset(0, with(LocalDensity.current) { 64.dp.roundToPx() }),
+        onDismissRequest = session.messages::dismissChatQuickExitHint,
+        properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true),
+    ) {
+        val hintColors = com.olive.app.ui.users.shared.walkthrough.walkthroughCoachmarkColors(
+            MaterialTheme.colorScheme, com.olive.app.ui.shared.LocalOliveDark.current,
+        )
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = hintColors.container,
+            contentColor = hintColors.content,
+            shadowElevation = 14.dp,
+            border = BorderStroke(1.dp, hintColors.outline),
+            modifier = Modifier.widthIn(min = 280.dp, max = 340.dp)
+                .testTag("chat_quick_exit_hint").semantics {
+                    paneTitle = uiText(R.string.ui_quick_exit_moved_here)
+                }) {
+            Column(
+                Modifier.padding(horizontal = 22.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        uiText(R.string.ui_quick_exit_moved_here),
+                        fontSize = 20.sp,
+                        lineHeight = 25.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        color = hintColors.content,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        Icons.Outlined.NorthEast,
+                        null,
+                        tint = hintColors.content,
+                        modifier = Modifier.size(30.dp).graphicsLayer { scaleX = if (rtl) -1f else 1f }
+                    )
+                }
+                Text(
+                    uiText(R.string.ui_while_you_are_in_a_chat_use_exit_in_the_top_right_corner),
+                    fontSize = 16.sp, lineHeight = 22.sp, color = hintColors.content
+                )
+                Button(
+                    onClick = session.messages::dismissChatQuickExitHint,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = hintColors.action,
+                        contentColor = hintColors.onAction
+                    ),
+                    modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)
+                        .testTag("dismiss_chat_quick_exit_hint")
+                ) {
+                    Text(uiText(R.string.ui_okay), fontSize = 16.sp)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Displays the chat identity and its call, back, and search actions. Actions wrap to a
+ * second line when the name would otherwise be squeezed, including at large font sizes.
  *
  * @param session The active session supplying the role and chat actions.
  * @param active The chat displayed in the header.
  * @param currentUid The account viewing the chat.
  * @param focus The focus requester used when the chat opens.
  * @param showBack Whether to show the back button.
- * @param showQuickExit Whether to reserve room for the floating Quick Exit control.
- * @param showCall Whether to show the start call action.
+ * @param showCall Whether this chat can show call buttons.
+ * @param callState The current voice call state, which disables the call buttons while a call is open.
+ * @param exit Leaves the private area. Only the User role gets it, so other roles pass null.
  * @param onOpenInfo Opens the chat details.
  * @param onSearch Toggles the message search field.
- * @param onStartCall Requests microphone access and starts the call.
  */
 @Composable
 private fun ConversationHeader(
     session: SessionViewModel, active: ChatConversation, currentUid: String, focus: FocusRequester,
-    showBack: Boolean, showQuickExit: Boolean, showCall: Boolean, onOpenInfo: () -> Unit,
-    onSearch: () -> Unit, onStartCall: () -> Unit,
+    showBack: Boolean, showCall: Boolean, callState: VoipSessionState, exit: (() -> Unit)?,
+    onOpenInfo: () -> Unit, onSearch: () -> Unit,
 ) {
     val uiText = rememberResourceText()
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 78.dp)
-            .background(if (LocalOliveDark.current) MaterialTheme.colorScheme.surfaceContainerLow else Paper)
-            .padding(start = 12.dp, end = if (showQuickExit) 76.dp else 12.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    val title = conversationTitle(active, currentUid, session.accountRole, uiText)
+    val titleTaps = remember { MutableInteractionSource() }
+    // Opening a chat focuses its title for screen readers. Only keyboard users need to see that focus.
+    val titleIndication = LocalIndication.current
+        .takeIf { LocalInputModeManager.current.inputMode == InputMode.Keyboard }
+    FlowRow(
+        Modifier.fillMaxWidth().background(ElevatedPaper)
+            .then(if (LocalPrivateFrame.current) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)) else Modifier)
+            .heightIn(min = 72.dp)
+            .padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.End,
+        verticalArrangement = Arrangement.Center,
     ) {
-        if (showBack) IconButton(
-            onClick = session.messages::closeConversation,
-            modifier = Modifier.testTag("messages_conversation_back")
+        Row(
+            Modifier.weight(1f).widthIn(min = 160.dp).align(Alignment.CenterVertically),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, uiText(R.string.all_conversations))
-        }
-        Box(
-            Modifier.size(44.dp).background(OliveGreen, RoundedCornerShape(14.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                when {
-                    active.type == "SUPPORT" -> Icons.Outlined.SupportAgent
-                    active.type == "GROUP" || active.participantIds.size > 2 -> Icons.Outlined.Group
-                    else -> Icons.Outlined.PersonOutline
-                },
-                null,
-                tint = Color.White,
-            )
-            Box(
-                Modifier.size(10.dp).background(OnlineIndicatorGreen, CircleShape)
-                    .align(Alignment.BottomEnd),
-            )
-        }
-        Column(
-            Modifier.weight(1f).focusProperties { canFocus = true }.focusRequester(focus).clickable(onClick = onOpenInfo)
-                .testTag("open_chat_info")
-                .semantics { contentDescription = uiText(R.string.chat_open_info) },
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                active.displayName(
-                    currentUid,
-                    session.accountRole,
-                    active.anonymousStaffDisplayName(
-                        uiText(R.string.support_chat_name),
-                        uiText(R.string.support_ticket_consultation),
-                        uiText(R.string.support_ticket_support),
-                        uiText(R.string.support_ticket_escalation),
-                    ),
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() })
-            Text(
-                if (active.type == "SUPPORT") {
-                    stringResource(R.string.support_conversation)
-                } else {
-                    pluralStringResource(R.plurals.chat_header_member_count, active.participantIds.size, active.participantIds.size)
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = Muted,
-            )
-            if (active.type == "SUPPORT" && session.accountRole in setOf(
-                    AccountRole.STAFF,
-                    AccountRole.ADMIN,
+            if (showBack) IconButton(
+                onClick = session.messages::closeConversation,
+                modifier = Modifier.testTag("messages_conversation_back")
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, uiText(R.string.all_conversations))
+            } else Spacer(Modifier.width(12.dp))
+            OliveAvatar(title, size = 40.dp, symbol = conversationSymbol(active))
+            Column(
+                Modifier.weight(1f).padding(start = 10.dp).heightIn(min = 48.dp)
+                    .focusProperties { canFocus = true }.focusRequester(focus)
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable(interactionSource = titleTaps, indication = titleIndication, onClick = onOpenInfo)
+                    .testTag("open_chat_info")
+                    .semantics { contentDescription = uiText(R.string.chat_open_info) },
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { heading() })
+                Text(
+                    if (active.type == "SUPPORT") {
+                        stringResource(R.string.support_conversation)
+                    } else {
+                        pluralStringResource(R.plurals.chat_header_member_count, active.participantIds.size, active.participantIds.size)
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Muted,
                 )
-            ) Text(
-                stringResource(
-                    when (active.supportTag) {
-                        SUPPORT_TAG_PLAN_CONSULT -> R.string.support_filter_plan_consults
-                        SUPPORT_TAG_NEEDS_ADMIN -> R.string.support_filter_needs_admin
-                        else -> R.string.support_filter_support
-                    }
-                ),
-                style = MaterialTheme.typography.labelMedium,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-            )
+                if (active.type == "SUPPORT" && session.accountRole in setOf(
+                        AccountRole.STAFF,
+                        AccountRole.ADMIN,
+                    )
+                ) OliveChip(
+                    text = stringResource(
+                        when (active.supportTag) {
+                            SUPPORT_TAG_PLAN_CONSULT -> R.string.support_filter_plan_consults
+                            SUPPORT_TAG_NEEDS_ADMIN -> R.string.support_filter_needs_admin
+                            else -> R.string.support_filter_support
+                        },
+                    ),
+                    tint = when (active.supportTag) {
+                        SUPPORT_TAG_NEEDS_ADMIN -> OliveTileColor.Rose
+                        SUPPORT_TAG_PLAN_CONSULT -> OliveTileColor.Teal
+                        else -> OliveTileColor.Sky
+                    },
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
         }
-        if (showCall) IconButton(
-            onClick = onStartCall,
-            modifier = Modifier.testTag("start_voice_call"),
-        ) {
-            Icon(Icons.Outlined.Call, stringResource(R.string.ui_start_voice_call))
-        }
-        IconButton(
-            onClick = onSearch,
-            modifier = Modifier.testTag("chat_search_toggle"),
-        ) {
-            Icon(Icons.Outlined.Search, uiText(R.string.chat_search_messages))
+        Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+            if (showCall) ConversationCallButtons(session, active, currentUid, enabled = callState == VoipSessionState.Idle)
+            IconButton(
+                onClick = onSearch,
+                modifier = Modifier.testTag("chat_search_toggle"),
+            ) {
+                Icon(Icons.Outlined.Search, uiText(R.string.chat_search_messages))
+            }
+            if (exit != null) ChatQuickExitButton(session, exit)
         }
     }
 }
 
 /**
- * Shows messages, membership changes and calls in timeline order.
+ * Quick Exit in the top corner of the chat header, with the first-use hint anchored beneath it.
  *
- * @param session The active session supplying loading state and message actions.
- * @param active The chat displayed in the timeline.
- * @param currentUid The account viewing the messages.
- * @param listState The scroll state shared with the screen.
- * @param timeline The entries to display, including any search filter.
- * @param hasSearch Whether a message search query is active.
- * @param callState The current voice call state.
- * @param withMicrophonePermission Runs an action after microphone access is available.
- * @param modifier The layout modifier for the timeline.
- * @param onOpenMedia Opens a document preview in the conversation.
+ * @param session The active session, which remembers whether the first-use hint was shown.
+ * @param exit Leaves the private area at once.
  */
 @Composable
-private fun ConversationTimeline(
-    session: SessionViewModel, active: ChatConversation, currentUid: String, listState: LazyListState,
-    timeline: List<ConversationTimelineItem>, hasSearch: Boolean, callState: VoipSessionState,
-    withMicrophonePermission: (() -> Unit) -> Unit, modifier: Modifier,
-    onOpenMedia: (SafetyDocument, File) -> Unit,
-) {
-    val uiText = rememberResourceText()
-    LazyColumn(
-        modifier.fillMaxWidth(),
-        state = listState,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (session.messages.loadingConversation) {
-            item { LoadingSkeleton(SkeletonLayout.Conversation, modifier = Modifier.fillMaxWidth().clearAndSetSemantics { }, rows = 3) }
-            return@LazyColumn
-        }
-        if (timeline.isEmpty() && session.message == null) item {
-            Text(
-                stringResource(if (!hasSearch) R.string.no_messages_yet_say_hello_when_you_are_ready
-                    else R.string.chat_no_matching_messages),
-                color = Muted,
-                modifier = Modifier.padding(12.dp)
-            )
-        }
-        items(timeline, key = ConversationTimelineItem::key) { timelineItem ->
-            if (timelineItem is ConversationTimelineItem.Membership) {
-                val event = timelineItem.value
-                val added = event.action == ChatMembershipAction.ADDED
-                val organizationViewer = session.accountRole in setOf(AccountRole.STAFF, AccountRole.ADMIN)
-                val label = if (event.action == ChatMembershipAction.ADMIN_HELP_REQUESTED) {
-                    stringResource(R.string.chat_admin_help_requested)
-                } else if (active.type == "SUPPORT" && organizationViewer) {
-                    stringResource(
-                        if (added) R.string.ticket_added_friend else R.string.ticket_removed_friend,
-                        active.ticketNumber(),
-                    )
-                } else {
-                    val staffName = uiText(R.string.support_chat_name)
-                    val adminName = uiText(R.string.support_admin_chat_name)
-                    val accountName = uiText(R.string.account)
-                    val actor = active.senderDisplayName(
-                        event.actorUid, event.actorName.ifBlank { accountName }, session.accountRole, staffName, adminName,
-                    )
-                    val participant = active.senderDisplayName(
-                        event.participantUid, event.participantName.ifBlank { accountName }, session.accountRole, staffName, adminName,
-                    )
-                    if (!added && event.actorUid == event.participantUid) {
-                        stringResource(R.string.chat_member_left, participant)
-                    } else stringResource(
-                        if (added) R.string.chat_member_added else R.string.chat_member_removed,
-                        actor, participant,
-                    )
-                }
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted,
-                    )
-                }
-                return@items
-            }
-            if (timelineItem is ConversationTimelineItem.Call) {
-                val call = timelineItem.value
-                CallHistoryRow(
-                    call = call,
-                    canJoin = callState == VoipSessionState.Idle &&
-                        call.canBeJoinedBy(currentUid),
-                    onJoin = {
-                        withMicrophonePermission {
-                            session.calls.joinActive(
-                                call,
-                                currentUid,
-                                session.accountRole,
-                            )
-                        }
-                    },
-                )
-                return@items
-            }
-            val chat = (timelineItem as ConversationTimelineItem.Message).value
-            val mine = chat.senderUid == currentUid
-            var menuOpen by remember(chat.id) { mutableStateOf(false) }
-            Row(
-                Modifier.animateItem().fillMaxWidth(),
-                horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
-            ) {
-                Surface(
-                    color = if (mine) ChatSentBubble else ChatIncomingBubble,
-                    contentColor = if (mine) Paper else Ink,
-                    shape = RoundedCornerShape(
-                        topStart = 18.dp,
-                        topEnd = 18.dp,
-                        bottomStart = if (mine) 18.dp else 5.dp,
-                        bottomEnd = if (mine) 5.dp else 18.dp,
-                    ),
-                    tonalElevation = 1.dp,
-                    shadowElevation = 1.dp,
-                    border = if (mine) null else BorderStroke(1.dp, ChatBorder),
-                    modifier = Modifier.fillMaxWidth(.84f).widthIn(max = 360.dp).then(
-                        if (mine && !chat.unsent) Modifier.combinedClickable(
-                            onClickLabel = uiText(R.string.a11y_message_actions),
-                            onClick = { menuOpen = true },
-                            onLongClickLabel = uiText(R.string.a11y_message_actions),
-                            onLongClick = { menuOpen = true },
-                        ) else Modifier
-                    )
-                ) {
-                    Row(
-                        Modifier.padding(
-                            start = 15.dp,
-                            end = 6.dp,
-                            top = 11.dp,
-                            bottom = 10.dp
-                        ), verticalAlignment = Alignment.Top
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            val sender =
-                                if (mine && !active.isChatAdmin(chat.senderUid)) session.coverUsername else active.senderDisplayName(
-                                    chat.senderUid,
-                                    chat.senderUsername,
-                                    session.accountRole,
-                                    uiText(R.string.support_chat_name),
-                                    uiText(R.string.support_admin_chat_name),
-                                )
-                            Text(
-                                sender,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (mine) Paper else Muted
-                            )
-                            ChatMessageBody(
-                                chat,
-                                session,
-                                mine,
-                                sender,
-                                onOpenMedia,
-                            )
-                            if (chat.sentAt > 0) Text(
-                                DateTimeFormatter.ofPattern(uiText(R.string.ui_mmm_d_hh_mm))
-                                    .withZone(ZoneId.systemDefault())
-                                    .format(Instant.ofEpochMilli(chat.sentAt)),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (mine) Paper else Muted
-                            )
-                            if (mine && chat.deliveryStatus != MessageDeliveryStatus.SENT) {
-                                val retryable = canManuallyRetryMessage(chat.deliveryStatus)
-                                val discardable = canDiscardFailedMessage(chat.deliveryStatus)
-                                val label = stringResource(
-                                    when (chat.deliveryStatus) {
-                                        MessageDeliveryStatus.QUEUED -> R.string.message_delivery_queued_retry
-                                        MessageDeliveryStatus.SENDING -> R.string.message_delivery_sending
-                                        MessageDeliveryStatus.FAILED_RETRYABLE -> R.string.message_delivery_failed_retry
-                                        MessageDeliveryStatus.FAILED_PERMANENT ->
-                                            if (chat.deliveryFailureCode in setOf(
-                                                    "ATTACHMENT_ACCESS_REVOKED",
-                                                    "ATTACHMENT_KEY_UNAVAILABLE",
-                                                )
-                                            ) R.string.message_delivery_attachment_access_revoked
-                                            else R.string.message_delivery_failed_permanent
-                                        MessageDeliveryStatus.SENT -> R.string.message_delivery_sent
-                                    }
-                                )
-                                val statusModifier = Modifier.testTag("message_status_${chat.id}")
-                                if (retryable || discardable) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            if (retryable) session.messages.retryMessage(chat)
-                                            else session.messages.discardFailedMessage(chat)
-                                        },
-                                        border = BorderStroke(1.dp, Paper),
-                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Paper),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                        modifier = statusModifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                    ) { Text(label, style = MaterialTheme.typography.labelMedium) }
-                                } else {
-                                    AccessibleMessage(label, modifier = statusModifier, color = Paper)
-                                }
-                            }
-                        }
-                        if (mine && !chat.unsent && chat.deliveryStatus == MessageDeliveryStatus.SENT) Box {
-                            IconButton(
-                                onClick = { menuOpen = true },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    Icons.Outlined.MoreVert,
-                                    uiText(R.string.a11y_message_actions)
-                                )
-                            }
-                            DropdownMenu(menuOpen, { menuOpen = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.unsend_message)) },
-                                    onClick = {
-                                        menuOpen = false
-                                        session.messages.unsendMessage(chat)
-                                    })
-                            }
-                        }
-                    }
-                }
-            }
+private fun ChatQuickExitButton(session: SessionViewModel, exit: () -> Unit) {
+    Box {
+        FloatingQuickExit(exit, Modifier.padding(start = 4.dp), compact = true)
+        if (session.messages.chatQuickExitHintVisible && session.screen == SessionScreen.Safe && !session.privacyBlackout) {
+            ChatQuickExitHint(session)
         }
     }
 }
@@ -730,29 +525,24 @@ private fun ConversationComposer(
     draft: String, canAttachMedia: Boolean, withMicrophonePermission: (() -> Unit) -> Unit,
     onDraftChange: (String) -> Unit, onAttach: () -> Unit,
 ) {
-    Surface(
-        color = ElevatedPaper,
-        shadowElevation = 8.dp,
-        border = BorderStroke(1.dp, ChatBorder),
-    ) {
+    Box(Modifier.fillMaxWidth().oliveGlass(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))) {
+        val navPad = if (LocalPrivateFrame.current) Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) else Modifier
         val composer: @Composable (Boolean, (@Composable () -> Unit)?) -> Unit = { voiceOpen, mic ->
-            // The outlined field reserves space above the outline for its floating label.
-            val labelInset = 8.dp
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().then(navPad).padding(horizontal = OliveSpace.sm, vertical = OliveSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
             ) {
                 if (canAttachMedia) {
                     IconButton(
                         onClick = onAttach,
                         enabled = !voiceOpen && !session.messages.busy,
-                        modifier = Modifier.padding(top = labelInset)
-                            .testTag("attach_private_entry")
+                        modifier = Modifier.size(48.dp).testTag("attach_private_entry"),
                     ) {
                         Icon(
                             Icons.Outlined.AttachFile,
-                            stringResource(R.string.attach_secure_entry)
+                            stringResource(R.string.attach_secure_entry),
+                            tint = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }
@@ -760,16 +550,22 @@ private fun ConversationComposer(
                     OutlinedTextField(
                         draft,
                         { if (it.length <= 2_000) onDraftChange(it) },
-                        label = { Text(stringResource(R.string.message)) },
+                        placeholder = { Text(stringResource(R.string.message), color = Muted) },
                         modifier = Modifier.fillMaxWidth().testTag("message_body")
                             .keepVisibleWhileTyping(),
                         readOnly = voiceOpen,
                         maxLines = 4,
                         shape = RoundedCornerShape(24.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = ElevatedPaper,
+                            unfocusedContainerColor = ElevatedPaper,
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = OliveOutline,
+                        ),
                         trailingIcon = if (mic != null) { { Spacer(Modifier.size(48.dp)) } } else null,
                     )
                     if (mic != null) Box(
-                        Modifier.matchParentSize().padding(top = labelInset),
+                        Modifier.matchParentSize(),
                         contentAlignment = Alignment.CenterEnd,
                     ) { mic() }
                 }
@@ -777,8 +573,7 @@ private fun ConversationComposer(
                     onClick = { session.messages.sendMessage(draft) { onDraftChange("") } },
                     enabled = !voiceOpen && draft.isNotBlank() && !session.messages.busy &&
                         (active.type != "SUPPORT" || active.participantIds.size >= 2),
-                    modifier = Modifier.padding(top = labelInset)
-                        .size(50.dp).testTag("send_message")
+                    modifier = Modifier.size(48.dp).testTag("send_message"),
                 ) { Icon(Icons.AutoMirrored.Outlined.Send, stringResource(R.string.send)) }
             }
         }

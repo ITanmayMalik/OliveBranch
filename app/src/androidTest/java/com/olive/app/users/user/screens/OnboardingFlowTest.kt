@@ -219,6 +219,7 @@ class OnboardingFlowTest : OliveUiTestBase() {
         }
         compose.onNodeWithTag("cover_choice_news").assertIsSelected()
         compose.onNodeWithTag("cover_choice_fitness").assertIsNotSelected()
+        compose.onNodeWithTag("cover_choice_zen").assertIsNotSelected()
         advanceOnboarding("trigger", "friend_invite_code")
         advanceOnboarding("friend_invite_code", "profile_submit")
         compose.onNodeWithText("Step 6 of 6", useUnmergedTree = true).assertExists()
@@ -239,7 +240,7 @@ class OnboardingFlowTest : OliveUiTestBase() {
     @Test
     fun everyCoverChoiceCanBecomeTheSingleSelectedOption() {
         reachCoverPicker("cover_picker_test")
-        val tags = listOf("cover_choice_news", "cover_choice_fitness")
+        val tags = listOf("cover_choice_news", "cover_choice_fitness", "cover_choice_zen")
         tags.forEach { selectedTag ->
             compose.onNodeWithTag(selectedTag).performScrollTo().performClick()
             compose.waitUntil(5_000) {
@@ -265,10 +266,14 @@ class OnboardingFlowTest : OliveUiTestBase() {
         compose.onNodeWithTag("safe_safety_plan").assertExists()
         compose.onNodeWithTag("safe_documents").assertExists()
         click("safe_messages")
+        click("messages_add_someone")
         waitFor("friend_invite")
-        compose.onAllNodesWithText("Messaging needs a Firebase-connected build.")
-            .assertAny(hasText("Messaging needs a Firebase-connected build."))
+        val offline = compose.activity.getString(R.string.inbox_offline)
+        compose.onAllNodesWithText(offline).assertAny(hasText(offline))
+        compose.onNodeWithTag("friend_invite").assertIsNotEnabled()
+        compose.onNodeWithText(compose.activity.getString(R.string.friend_invite_done)).performClick()
         click("safe_home")
+        waitFor("safe_home_content")
         click("safe_notes")
         click("new_private_entry")
         click("private_kind_incident")
@@ -313,6 +318,8 @@ class OnboardingFlowTest : OliveUiTestBase() {
         fill("private_notes_search", "Private incident")
         hideKeyboard()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("private_entry_row"))
+        compose.onNodeWithText("Details that must stay inside Olive Branch").assertDoesNotExist()
+        click("private_preview_toggle")
         compose.onNodeWithText("Details that must stay inside Olive Branch").assertExists()
         fill("private_notes_search", "")
         hideKeyboard()
@@ -375,11 +382,16 @@ class OnboardingFlowTest : OliveUiTestBase() {
         compose.waitUntil(30_000) {
             compose.onAllNodesWithTag("scratchpad_entry").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("Updated private incident details").assertDoesNotExist()
+        click("trash_preview_toggle")
         compose.onNodeWithText("Updated private incident details").assertExists()
         click("restore_private_entry")
         compose.waitUntil(30_000) {
             compose.onAllNodesWithText("Restored from Trash.").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("private_entry_row"))
+        compose.onNodeWithText("Updated private incident details").assertDoesNotExist()
+        click("private_preview_toggle")
         compose.onNodeWithText("Updated private incident details").assertExists()
         click("new_private_entry")
         compose.onNodeWithText("Restored from Trash.").assertDoesNotExist()
@@ -392,7 +404,7 @@ class OnboardingFlowTest : OliveUiTestBase() {
         assertFalse(privateBytes.contains("Updated private incident details"))
         click("safe_home")
         compose.runOnIdle { assertFalse(compose.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) }
-        click("support_menu_toggle")
+        openUserHome()
         click("support_contacts")
         fill("contact_name", "Trusted Friend")
         fill(
@@ -403,7 +415,7 @@ class OnboardingFlowTest : OliveUiTestBase() {
         compose.waitUntil(30_000) {
             !session.busy && session.profile?.contacts?.any { it.name == "Trusted Friend" } == true
         }
-        compose.onNodeWithText("Edit").performScrollTo().performClick()
+        compose.onNodeWithText("Edit").scrollClear().performClick()
         fill("contact_name", "Updated Friend")
         compose.onNodeWithTag("save_contact").performScrollTo().assertIsEnabled().performClick()
         // The draft field already contains this text before saving. Wait for the saved profile,
@@ -417,7 +429,7 @@ class OnboardingFlowTest : OliveUiTestBase() {
         compose.activityRule.scenario.recreate()
         waitCover()
         unlock()
-        click("support_menu_toggle")
+        openUserHome()
         click("support_contacts")
         compose.onNodeWithText("Updated Friend")
             .assertExists()
@@ -470,7 +482,7 @@ class OnboardingFlowTest : OliveUiTestBase() {
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.activity)).performClick()
         waitCover()
         unlock("654321")
-        click("support_menu_toggle")
+        openUserHome()
         click("support_contacts")
         compose.onNodeWithText(
             "Updated Friend"

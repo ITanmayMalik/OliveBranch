@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inbox_add_someone">Add someone</string>
+    <string name="inbox_people">People</string>
+    <string name="inbox_options">Messages options</string>
+    <string name="inbox_close_search">Close chat search</string>
+    <string name="inbox_show_all">Show all chats</string>
+    <string name="inbox_offline">Messaging services are unavailable in this build.</string>
+    <string name="inbox_load_failed">Couldn’t load chats. Check your connection and try again.</string>
+    <string name="inbox_invite_prompt">Enter an invite code</string>
+    <string name="inbox_invite_required">Enter the invite code.</string>
+    <string name="inbox_invite_claim_failed">Couldn’t add this connection. Check the code and try again.</string>
+    <string name="inbox_invite_create_failed">Couldn’t open the invite. Check your connection and try again.</string>
+    <string name="inbox_close_ticket_description">Participants can still read the chat, but they won’t be able to send messages.</string>
+    <plurals name="inbox_chat_count">
+        <item quantity="one">%1$d conversation</item>
+        <item quantity="other">%1$d conversations</item>
+    </plurals>
+    <plurals name="inbox_unread_chats">
+        <item quantity="one">%1$d unread chat</item>
+        <item quantity="other">%1$d unread chats</item>
+    </plurals>
+</resources>

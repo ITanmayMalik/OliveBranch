@@ -164,4 +164,5 @@
     <string name="fitness_questionnaire_estimate_disclaimer">هذه الأهداف تقديرات أولية للياقة البدنية وليست نصيحة طبية.</string>
     <string name="fitness_questionnaire_save_goals">حفظ الأهداف</string>
     <string name="fitness_questionnaire_customize_goals">حفظ وتعديل الأرقام يدويًا</string>
+    <string name="fitness_portion_macros">بروتين %1$s غ · كربوهيدرات %2$s غ · دهون %3$s غ</string>
 </resources>

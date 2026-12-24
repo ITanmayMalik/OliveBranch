@@ -3,7 +3,11 @@
     <string name="walkthrough_subtitle">Elige cualquier función del índice para iniciar una guía interactiva dentro de las pantallas reales de Olive Branch.</string>
     <string name="walkthrough_toc_title">Índice de contenidos</string>
     <string name="walkthrough_toc_subtitle">Elige un tema para recorrer todas sus herramientas en vivo (%1$d categorías)</string>
-    <string name="walkthrough_toc_step_count">%1$d pasos</string>
+    <plurals name="walkthrough_toc_step_count">
+        <item quantity="one">%1$d paso</item>
+        <item quantity="many">%1$d de pasos</item>
+        <item quantity="other">%1$d pasos</item>
+    </plurals>
     <string name="walkthrough_start_tour">Iniciar guía completa</string>
     <string name="walkthrough_tour_step_counter">Paso %1$d de %2$d</string>
     <string name="walkthrough_tour_next">Siguiente</string>
@@ -18,13 +22,13 @@
 
     <string name="walkthrough_topic_cover_title">Pestañas de Ajustes y entrada secreta</string>
     <string name="walkthrough_topic_cover_summary">Recorre las pestañas de Ajustes: Perfil y portada, Contraseña y frase secreta, Privacidad y Permisos.</string>
-    <string name="walkthrough_topic_cover_step_1">Elige Daily Digest o Olive Fitness en Ajustes para que el icono y nombre de la app pasen desapercibidos.</string>
-    <string name="walkthrough_topic_cover_step_2">Escribe tu frase secreta en la búsqueda de la portada o toca dos veces la pequeña aceituna en la pestaña Cuenta.</string>
+    <string name="walkthrough_topic_cover_step_1">Elige Daily Digest, Olive Fitness o Zen en Ajustes para que el icono y nombre de la app pasen desapercibidos.</string>
+    <string name="walkthrough_topic_cover_step_2">En Daily Digest o Zen, escribe tu frase secreta en la búsqueda. En cualquier portada, puedes tocar dos veces la pequeña aceituna en su página de Cuenta o Ajustes.</string>
     <string name="walkthrough_topic_cover_step_3">Supera tu PIN de 4–6 dígitos o el bloqueo del dispositivo Android para abrir Tu Espacio Seguro.</string>
 
     <string name="walkthrough_topic_exit_title">Atajos de Inicio y Salida rápida</string>
     <string name="walkthrough_topic_exit_summary">Explora la Salida rápida, la cámara privada, Mi perfil, Actividad de la cuenta y recordatorios.</string>
-    <string name="walkthrough_topic_exit_step_1">Toca el botón flotante Salida rápida en cualquier pantalla privada para volver de inmediato a tu portada.</string>
+    <string name="walkthrough_topic_exit_step_1">Usa Salida rápida en la esquina inferior para bloquear esta zona y volver a la aplicación de cobertura.</string>
     <string name="walkthrough_topic_exit_step_2">Cambiar de aplicación o apagar la pantalla bloquea automáticamente Tu Espacio Seguro.</string>
     <string name="walkthrough_topic_exit_step_3">En Ajustes → Privacidad, ajusta el temporizador de bloqueo por inactividad a tu medida.</string>
 
@@ -48,7 +52,7 @@
 
     <string name="walkthrough_topic_chat_title">Amigos, mensajes, voz, medios y llamadas</string>
     <string name="walkthrough_topic_chat_summary">Agrega amigos o códigos 48 h, envía voz solo en chat, comparte archivos/notas/planes/ubicación, llama y busca.</string>
-    <string name="walkthrough_topic_chat_step_1">Agrega personas de confianza buscando su usuario o creando un código o enlace de invitación válido por 48 horas.</string>
+    <string name="walkthrough_topic_chat_step_1">Toca Agregar a alguien para ingresar un código o crear un código o enlace de invitación válido por 48 horas.</string>
     <string name="walkthrough_topic_chat_step_2">Envía texto cifrado, mensajes de voz exclusivos del chat, adjuntos, notas, planes o ubicación en tiempo real.</string>
     <string name="walkthrough_topic_chat_step_3">Inicia llamadas de voz cifradas, busca mensajes, anula envíos o abre Información del chat para ver miembros y archivos.</string>
 
@@ -59,14 +63,14 @@
     <string name="walkthrough_topic_location_step_3">Elige un contacto o busca un destino para iniciar la navegación paso a paso.</string>
 
     <string name="walkthrough_topic_staff_title">Ayuda del personal y chats de soporte</string>
-    <string name="walkthrough_topic_staff_summary">Abre el menú Apoyo (+) para pedir ayuda al personal de la organización o escalar una conversación.</string>
-    <string name="walkthrough_topic_staff_step_1">Abre el menú Apoyo (+) y toca Solicitar ayuda del personal, o pídelo desde una conversación activa.</string>
+    <string name="walkthrough_topic_staff_summary">Pide ayuda en Inicio o Mensajes. Puedes cancelar mientras esperas.</string>
+    <string name="walkthrough_topic_staff_step_1">Pide ayuda en Inicio o Mensajes. Puedes cancelar mientras esperas.</string>
     <string name="walkthrough_topic_staff_step_2">Espera mientras Olive Branch asigna a un miembro disponible (puedes cancelar la solicitud en cualquier momento).</string>
     <string name="walkthrough_topic_staff_step_3">Conversa con el personal asignado, comparte notas o planes y agrega a un amigo aceptado al ticket si lo necesitas.</string>
 
     <string name="walkthrough_topic_emergency_title">Alerta e informe PDF de emergencia</string>
-    <string name="walkthrough_topic_emergency_summary">Abre el menú Apoyo (+) para generar un PDF cifrado con GPS y enviar alerta a los administradores.</string>
-    <string name="walkthrough_topic_emergency_step_1">Activa Emergencia desde el menú Apoyo (+) o mantén pulsada la aceituna de la portada durante 2 segundos.</string>
+    <string name="walkthrough_topic_emergency_summary">Usa Emergencia en Inicio o en el menú de apoyo para crear un informe cifrado y avisar a los administradores cuando tengas conexión.</string>
+    <string name="walkthrough_topic_emergency_step_1">Usa Emergencia en Inicio o en el menú de apoyo para crear un informe cifrado y avisar a los administradores cuando tengas conexión.</string>
     <string name="walkthrough_topic_emergency_step_2">Olive Branch reúne tu perfil, incidentes y coordenadas actuales en un PDF cifrado dentro de Documentos.</string>
     <string name="walkthrough_topic_emergency_step_3">Con conexión, los administradores reciben una alerta de emergencia con tu informe y seguimiento en el mapa.</string>
 
@@ -83,20 +87,20 @@
     <string name="walkthrough_topic_activity_step_3">Usa Ajustes → Permisos para revisar y conceder permisos de cámara, micrófono, ubicación, notificaciones y salud.</string>
 
     <string name="wt_step_quick_exit_fab_title">Salida rápida y bloqueo</string>
-    <string name="wt_step_quick_exit_fab_body">Toca Salida rápida abajo a la derecha cuando necesites bloquear Tu Espacio Seguro y volver a la portada.</string>
-    <string name="wt_step_home_header_shortcuts_title">Cámara privada y atajos</string>
-    <string name="wt_step_home_header_shortcuts_body">Usa el icono de cámara arriba para capturas cifradas o el engranaje para abrir Ajustes rápidamente.</string>
-    <string name="wt_step_home_profile_activity_title">Mi perfil y Actividad</string>
-    <string name="wt_step_home_profile_activity_body">Consulta Mi perfil, audita Actividad de la cuenta o abre tus herramientas abajo.</string>
+    <string name="wt_step_quick_exit_fab_body">Usa Salida rápida en la esquina inferior para bloquear esta zona y volver a la aplicación de cobertura.</string>
+    <string name="wt_step_home_header_shortcuts_title">Perfil y ajustes</string>
+    <string name="wt_step_home_header_shortcuts_body">Tu imagen abre Mi perfil. El engranaje abre Ajustes.</string>
+    <string name="wt_step_home_profile_activity_title">Actividad, recorrido y cierre de sesión</string>
+    <string name="wt_step_home_profile_activity_body">Consulta la actividad de tu cuenta, repite este recorrido o cierra sesión.</string>
     <string name="wt_step_home_feature_grid_title">Tarjetas de funciones privadas</string>
-    <string name="wt_step_home_feature_grid_body">Abre Notas e incidentes, Mensajes, Plan de seguridad o Documentos cifrados directamente desde aquí.</string>
+    <string name="wt_step_home_feature_grid_body">Abre tu plan de seguridad, mensajes, notas o documentos.</string>
 
-    <string name="wt_step_support_menu_staff_title">Menú Apoyo (+) · Personal</string>
-    <string name="wt_step_support_menu_staff_body">Abrimos el menú +: solicita ayuda del personal, cancela antes de la asignación o suma luego a un amigo aceptado.</string>
-    <string name="wt_step_support_menu_emergency_title">Menú Apoyo (+) · PDF y alerta de emergencia</string>
+    <string name="wt_step_support_menu_staff_title">Ayuda del personal</string>
+    <string name="wt_step_support_menu_staff_body">Pide ayuda en Inicio o Mensajes. Puedes cancelar mientras esperas.</string>
+    <string name="wt_step_support_menu_emergency_title">Informe de emergencia</string>
     <string name="wt_step_support_menu_emergency_body">Toca Emergencia (o mantén la aceituna 2 s en la portada) para guardar un PDF cifrado con GPS y alertar a admins.</string>
-    <string name="wt_step_support_menu_quick_links_title">Menú Apoyo (+) · Mapa, líneas y contactos</string>
-    <string name="wt_step_support_menu_quick_links_body">Abre Vista de mapa, Guía, Líneas de ayuda o Contactos seguros desde el menú + en cualquier pantalla.</string>
+    <string name="wt_step_support_menu_quick_links_title">Menú de apoyo</string>
+    <string name="wt_step_support_menu_quick_links_body">Este botón abre Emergencia, el mapa, las líneas de ayuda, los contactos seguros y el ayudante desde casi todas las páginas.</string>
 
     <string name="wt_step_plan_primary_tab_title">Plan de seguridad · Pestaña Principal</string>
     <string name="wt_step_plan_primary_tab_body">Revisa y edita tu plan principal; los cambios se guardan sin conexión al instante y sincronizan luego.</string>
@@ -155,14 +159,14 @@
     <string name="wt_step_contacts_directory_body">Guarda hasta 100 contactos de confianza, marca con quién es seguro quedarse en emergencias y vincula amigos.</string>
 
     <string name="wt_step_profile_overview_title">Mi perfil · Resumen de cuenta</string>
-    <string name="wt_step_profile_overview_body">Consulta tu rol, usuario, consentimiento de correo, portada elegida y dirección o ciudad guardada en un lugar.</string>
+    <string name="wt_step_profile_overview_body">Consulta tu rol, tu usuario y si tu perfil está completo, y haz la revisión de seguridad. Los datos privados siguen ocultos hasta que elijas mostrarlos.</string>
     <string name="wt_step_activity_date_filters_title">Actividad · Filtro por fecha y hora</string>
     <string name="wt_step_activity_date_filters_body">Elige fechas y horas opcionales (Desde/Hasta) para auditar cambios o intentos de entrada en un rango concreto.</string>
     <string name="wt_step_activity_audit_title">Actividad · Registro de seguridad</string>
     <string name="wt_step_activity_audit_body">Revisa ediciones con fecha y hora, usos de frase secreta, intentos de PIN y alertas de captura de pantalla.</string>
 
     <string name="wt_step_settings_profile_cover_title">Ajustes (Perfil) · Portada y entrada</string>
-    <string name="wt_step_settings_profile_cover_body">Cambia el disfraz de portada (Daily Digest o Olive Fitness) y elige entre PIN o bloqueo del dispositivo.</string>
+    <string name="wt_step_settings_profile_cover_body">Cambia el disfraz de portada (Daily Digest, Olive Fitness o Zen) y elige entre PIN o bloqueo del dispositivo.</string>
     <string name="wt_step_settings_profile_details_title">Ajustes (Perfil) · Identidad y correo</string>
     <string name="wt_step_settings_profile_details_body">Actualiza nombre, fecha de nacimiento, consentimiento de correo electrónico, descripción y dirección/ciudad.</string>
     <string name="wt_step_settings_password_account_title">Ajustes (Contraseña) · Contraseña</string>

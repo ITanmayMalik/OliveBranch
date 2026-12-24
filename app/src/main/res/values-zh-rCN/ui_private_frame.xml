@@ -1,0 +1,30 @@
+<resources>
+    <string name="nav_safety">安全</string>
+    <string name="nav_vault">保险箱</string>
+    <string name="nav_more">更多</string>
+    <string name="nav_test">本地测试 · 离线</string>
+    <string name="nav_sync">更改待同步</string>
+    <string name="nav_recent">最近动态</string>
+    <string name="nav_shortcuts">快捷操作</string>
+    <string name="nav_support">找人聊聊</string>
+    <string name="nav_unread">未读消息</string>
+    <string name="nav_appearance">外观</string>
+    <string name="nav_groups">账户与访问</string>
+    <string name="nav_device">此设备</string>
+    <string name="nav_tools">个人工具</string>
+    <string name="nav_test_help">请使用虚构信息。消息和云服务不可用。</string>
+    <string name="nav_plan_continue">继续制定计划</string>
+    <string name="nav_home_default_hint">支持与安全工具已就绪</string>
+    <string name="nav_tile_plan_hint">清单与步骤</string>
+    <string name="nav_tile_notes_hint">私密并隐藏</string>
+    <string name="nav_tile_docs_hint">加密保险箱</string>
+    <string name="nav_tile_hotlines_hint">危机与本地援助</string>
+    <string name="nav_appearance_cord_hint">拉动拉绳切换</string>
+    <string name="nav_people">联系人</string>
+    <string name="nav_queue">队列</string>
+    <string name="nav_consultations">计划</string>
+    <string name="nav_map">地图</string>
+    <string name="nav_emergencies">警报</string>
+    <string name="nav_management">管理</string>
+    <string name="nav_resources">资源</string>
+</resources>

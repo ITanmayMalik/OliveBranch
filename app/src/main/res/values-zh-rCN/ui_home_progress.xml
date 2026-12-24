@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_steps_title">您的安全步骤</string>
+    <string name="home_steps_count">已完成 %1$d / %2$d</string>
+    <string name="home_steps_pace">按自己的节奏来。每一步随时都可以进行。</string>
+    <string name="home_steps_all">这些步骤都已完成。您可以随时修改。</string>
+    <string name="home_step_done">已完成</string>
+    <string name="home_step_todo">准备好时再做</string>
+    <string name="home_step_unknown">打开查看</string>
+    <string name="home_step_plan">在安全计划中勾选一项</string>
+    <string name="home_step_contact">添加一位安全联系人</string>
+    <string name="home_step_stay">标记一位可以投宿的人</string>
+    <string name="home_step_profile">填写个人资料</string>
+    <string name="home_step_saved">保存一条笔记或一个文件</string>
+    <string name="hub_location">地点与位置共享</string>
+    <string name="hub_camera">在应用内拍照</string>
+    <string name="hub_camera_unavailable">需要在线账户</string>
+    <string name="hub_profile">您的资料和头像</string>
+    <string name="hub_activity">最近的账户记录</string>
+    <string name="hub_contacts">您信任的人</string>
+    <string name="hub_settings">隐私、密码与外观</string>
+    <string name="hub_helper">寻求帮助找到功能</string>
+    <string name="hub_breathing">给自己一点安静时间</string>
+    <string name="hub_walkthrough">应用导览</string>
+    <string name="home_contact_open_messages">打开消息</string>
+    <string name="home_staff_title">当前队列</string>
+    <string name="home_staff_waiting">等待您回复</string>
+    <string name="home_staff_unread">未读工单</string>
+    <string name="home_staff_plans">计划咨询</string>
+    <string name="home_staff_answered">%2$d 个未结工单中有 %1$d 个无需您回复</string>
+    <string name="home_staff_next">回复等待最久的人</string>
+    <string name="hub_vault_title">你的私密空间</string>
+    <string name="hub_vault_help">此区域受应用锁保护。由你决定分享什么。</string>
+</resources>

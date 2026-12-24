@@ -82,6 +82,41 @@ class SessionCallsFlowTest {
         assertEquals(VoipSessionState.Idle, calls.state.value)
     }
 
+    /** Quick Exit on a slow network must stop the connection itself, not wait for it and hang up later. */
+    @Test
+    fun finishingWhileConnectingStopsTheConnectionAndTellsTheService() = runBlocking<Unit> {
+        val neverConnects = CompletableDeferred<Unit>()
+        var connectionStopped = false
+        val slowAudio = object : VoipAudioSession by audio {
+            override suspend fun connect(details: LiveKitConnectionDetails) {
+                try {
+                    neverConnects.await()
+                } catch (error: CancellationException) {
+                    connectionStopped = true
+                    throw error
+                }
+            }
+        }
+        val slowCalls = SessionCalls(
+            RuntimeEnvironment.getApplication(), scope, manager, VoipSessionController(manager, slowAudio), available = true,
+        )
+        `when`(manager.getLiveKitConnectionDetails("call")).thenReturn(details)
+        val direct = room.copy(participants = room.participants.take(2))
+        slowCalls.joinActive(direct, "owner", AccountRole.USER)
+        assertTrue(slowCalls.state.value is VoipSessionState.Connecting)
+
+        slowCalls.finish("owner", "wrong-call").join()
+        assertFalse(connectionStopped)
+        assertTrue(slowCalls.state.value is VoipSessionState.Connecting)
+
+        withTimeout(5_000) { slowCalls.finish("owner").join() }
+        assertTrue(connectionStopped)
+        assertEquals(VoipSessionState.Idle, slowCalls.state.value)
+        verify(manager).endCall("call")
+        assertNull(slowCalls.message)
+        slowCalls.close()
+    }
+
     @Test
     fun pollingFiltersExpiredInvitesAndDecliningSuppressesTheMatchingCall() = runBlocking<Unit> {
         val incoming = room.copy(participants = room.participants.map {

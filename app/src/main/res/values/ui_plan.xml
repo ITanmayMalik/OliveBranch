@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plan_conflict_help">This changed on another device. Choose the version to keep.</string>
+    <string name="plan_tap_to_preview">Tap to preview</string>
+    <string name="plan_view_grid">Show as grid</string>
+    <string name="plan_view_list">Show as list</string>
+    <string name="plan_delete_document_title">Remove this file?</string>
+    <string name="plan_delete_document_message">%1$s will be removed for you and anyone you shared it with. This can\'t be undone.</string>
+    <string name="plan_date_today">Today</string>
+    <string name="plan_date_yesterday">Yesterday</string>
+    <string name="plan_date_week">Previous 7 days</string>
+    <string name="plan_date_month">Previous 30 days</string>
+    <string name="plan_date_older">Older</string>
+    <string name="plan_trash_empty_help">Notes you delete will wait here for a while.</string>
+    <string name="plan_notes_empty_help">Tap the plus button to write your first one.</string>
+    <string name="plan_notes_search_help">Try other words or another filter.</string>
+</resources>

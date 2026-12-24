@@ -1,15 +1,14 @@
-// Voice calls and private contact note dialogs for safe app messaging.
+// Incoming, active and minimized calls, and the call bubbles shown in chat.
 package com.olive.app.ui.users.shared.messaging
 
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveFilledTonalButton as FilledTonalButton
-import com.olive.app.ui.shared.OliveFloatingActionButton as FloatingActionButton
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.CallMissed
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.*
@@ -19,30 +18,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.olive.app.R
 import com.olive.app.data.messaging.VoipCall
 import com.olive.app.data.messaging.VoipCallStatus
 import com.olive.app.data.messaging.VoipInvitation
+import com.olive.app.data.messaging.VoipMedia
 import com.olive.app.data.messaging.VoipSessionState
 import com.olive.app.data.messaging.otherPartyName
 import com.olive.app.ui.shared.*
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -71,9 +67,11 @@ internal fun formatCallDuration(totalSeconds: Long): String {
 /**
  * Displays the incoming call dialog overlay.
  *
- * @param onAccept Called when accept is triggered.
+ * @param invitation Call that is ringing. A video call offers both ways to answer.
+ * @param onAccept Called when accept is triggered. For a video call this answers with video.
  * @param onDecline Called when decline is triggered.
  * @param onQuickExit Called when the user quick-exits from the incoming call prompt.
+ * @param onAcceptAudioOnly Answers a video call with the camera off, or null to hide the choice.
  */
 @Composable
 internal fun IncomingCallDialog(
@@ -81,33 +79,89 @@ internal fun IncomingCallDialog(
     onAccept: () -> Unit,
     onDecline: () -> Unit,
     onQuickExit: (() -> Unit)?,
-) = FullScreenCallDialog(onBack = onDecline, onQuickExit = onQuickExit) {
-    Spacer(Modifier.height(20.dp))
-    CallIdentity(
-        name = invitation.name.ifBlank { stringResource(R.string.ui_voice_call) },
-        status = stringResource(R.string.ui_incoming_call),
-    )
-    Spacer(Modifier.weight(1f))
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    onAcceptAudioOnly: (() -> Unit)? = null,
+) = FullScreenCallDialog(onBack = onDecline, onQuickExit = onQuickExit, living = true) {
+    val video = invitation.media == VoipMedia.VIDEO
+    val audioOnly = onAcceptAudioOnly.takeIf { video }
+    val wide = isWideCallScreen()
+    // Quick Exit is in the top end corner, so the name starts below it.
+    val quickExitRoom = if (onQuickExit != null) CallQuickExitRoom else 0.dp
+    val decline: @Composable () -> Unit = {
         CallAction(
             label = stringResource(R.string.decline),
-            icon = { Icon(Icons.Outlined.CallEnd, null) },
+            icon = Icons.Outlined.CallEnd,
             color = CallRed,
             tag = "decline_voice_call",
+            size = CallMainButton,
+            minWidth = 112.dp,
             onClick = onDecline,
         )
+    }
+    val accept: @Composable () -> Unit = {
         CallAction(
-            label = stringResource(R.string.accept),
-            icon = { Icon(Icons.Outlined.Call, null) },
+            label = stringResource(if (video) R.string.calls2_accept_video else R.string.accept),
+            icon = if (video) Icons.Outlined.Videocam else Icons.Outlined.Call,
             color = CallGreen,
             tag = "accept_voice_call",
+            size = CallMainButton,
+            minWidth = 112.dp,
             onClick = onAccept,
         )
     }
+    CallColumn {
+        CallStage(Modifier.weight(1f).padding(top = quickExitRoom)) { avatar ->
+            CallIdentity(
+                name = invitation.name.ifBlank { stringResource(R.string.ui_voice_call) },
+                status = stringResource(if (video) R.string.call_incoming_video else R.string.calls2_incoming_voice),
+                avatar = avatar,
+                pulsing = true,
+            )
+        }
+        Spacer(Modifier.height(OliveSpace.md))
+        if (wide) Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            decline()
+            Box(Modifier.weight(1f).padding(horizontal = OliveSpace.lg), contentAlignment = Alignment.Center) {
+                if (audioOnly != null) AnswerWithoutVideo(audioOnly)
+            }
+            accept()
+        } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // Decline and Accept get their room first, so they stay on the screen with any text size.
+            if (audioOnly != null) Box(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = OliveSpace.xl),
+            ) { AnswerWithoutVideo(audioOnly) }
+            Row(
+                Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                decline()
+                accept()
+            }
+        }
+    }
+}
+
+/**
+ * Answers a video call with this phone's camera off.
+ *
+ * @param onClick Called when this answer is chosen.
+ */
+@Composable
+private fun AnswerWithoutVideo(onClick: () -> Unit) = Button(
+    onClick = onClick,
+    colors = ButtonDefaults.buttonColors(containerColor = CallControlBackground, contentColor = Color.White),
+    modifier = Modifier.heightIn(min = 56.dp).testTag("accept_audio_only_call"),
+) {
+    Icon(Icons.Outlined.VideocamOff, null, Modifier.size(22.dp))
+    Spacer(Modifier.width(OliveSpace.sm))
+    Text(
+        stringResource(R.string.calls2_answer_without_video),
+        style = MaterialTheme.typography.labelLarge,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.weight(1f, fill = false),
+    )
 }
 
 /**
@@ -119,6 +173,13 @@ internal fun IncomingCallDialog(
  * @param onFinish Called when finish is triggered.
  * @param onMinimize Called when minimize is triggered.
  * @param onQuickExit Called when the user quick-exits during an active call.
+ * @param onCamera Turns this phone's camera on or off, or null when video is not offered.
+ * @param onFlipCamera Changes between the front and back camera.
+ * @param cameraBusy Whether the camera is starting or switching.
+ * @param cameraNotice String resource explaining why the camera is off.
+ * @param onCameraNoticeShown Called after the explanation has been on screen long enough to read.
+ * @param participantName Finds the name of a person in the call room.
+ * @param latestCall Newest server record of this call, used to tell that everyone declined.
  */
 @Composable
 internal fun ActiveCallDialog(
@@ -129,31 +190,14 @@ internal fun ActiveCallDialog(
     onFinish: () -> Unit,
     onMinimize: () -> Unit,
     onQuickExit: (() -> Unit)?,
-) = FullScreenCallDialog(onBack = onMinimize, onQuickExit = onQuickExit) {
-    Row(
-        Modifier.fillMaxWidth().padding(end = if (onQuickExit == null) 0.dp else 64.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(R.string.olive_branch),
-            color = Color.White,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(Modifier.weight(1f))
-        Button(
-            onClick = onMinimize,
-            colors = ButtonDefaults.buttonColors(containerColor = CallControlBackground, contentColor = Color.White),
-            modifier = Modifier.size(48.dp).testTag("minimize_voice_call"),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-        ) {
-            Icon(
-                Icons.Outlined.KeyboardArrowDown,
-                stringResource(R.string.ui_minimize_call),
-            )
-        }
-    }
-    Spacer(Modifier.height(20.dp))
+    onCamera: ((Boolean) -> Unit)? = null,
+    onFlipCamera: () -> Unit = {},
+    cameraBusy: Boolean = false,
+    cameraNotice: Int? = null,
+    onCameraNoticeShown: () -> Unit = {},
+    participantName: (String) -> String? = { null },
+    latestCall: VoipCall? = null,
+) {
     val active = state as? VoipSessionState.Active
     val call = when (state) {
         is VoipSessionState.Connecting -> state.call
@@ -162,103 +206,317 @@ internal fun ActiveCallDialog(
         is VoipSessionState.Error -> state.call
         VoipSessionState.Idle -> null
     }
-    var nowElapsedRealtime by remember(call?.callId) { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
-    val remoteJoined = active != null &&
-        (active.call.callerId != currentUid || active.remoteParticipantCount > 0)
-    LaunchedEffect(active?.call?.callId, active?.connectedAtElapsedRealtime) {
-        if (active?.connectedAtElapsedRealtime == null) return@LaunchedEffect
-        while (true) {
-            nowElapsedRealtime = android.os.SystemClock.elapsedRealtime()
-            delay(1_000.milliseconds)
-        }
-    }
-    val elapsedSeconds = connectedCallSeconds(active?.connectedAtElapsedRealtime, nowElapsedRealtime)
+    val phase = callPhase(state, currentUid, latestCall)
+    val connected = phase == CallPhase.Connected
+    val failed = phase == CallPhase.Failed
     val isGroupCall = (call?.participants?.size ?: 0) > 2
-    val connectedPeople = if (active == null) 1 else active.remoteParticipantCount + 1
-    val status = when (state) {
-        is VoipSessionState.Connecting -> stringResource(R.string.ui_calling)
-        is VoipSessionState.Active -> if (remoteJoined) {
-            if (isGroupCall) stringResource(
-                R.string.ui_group_call_status,
-                connectedPeople,
-                formatCallDuration(elapsedSeconds),
-            ) else formatCallDuration(elapsedSeconds)
-        } else stringResource(R.string.ui_calling)
-        is VoipSessionState.Leaving -> stringResource(R.string.ui_end_call)
-        is VoipSessionState.Error -> state.message
-        VoipSessionState.Idle -> ""
+    val knownName = if (isGroupCall) call?.name.orEmpty() else call?.otherPartyName(currentUid).orEmpty()
+    val name = knownName.ifBlank {
+        stringResource(if (isGroupCall) R.string.ui_group_voice_call else R.string.ui_voice_call)
     }
-    CallIdentity(
-        name = if (isGroupCall) {
-            call?.name.orEmpty().ifBlank { stringResource(R.string.ui_group_voice_call) }
-        } else {
-            call?.otherPartyName(currentUid).orEmpty()
-                .ifBlank { stringResource(R.string.ui_voice_call) }
-        },
-        status = status,
-        isError = state is VoipSessionState.Error,
-        isGroup = isGroupCall,
-    )
-    if (active != null && isGroupCall) {
-        Spacer(Modifier.height(28.dp))
-        AudioWaveform()
+    val status = callPhaseText(phase)
+    val detail = callDetail(state, phase, knownName.takeIf { !isGroupCall && it.isNotBlank() }, isGroupCall)
+    val remote = active?.video?.remote.orEmpty()
+    val videoVisible = remote.any { it.video != null }
+    val personName: @Composable (String) -> String = { uid ->
+        participantName(uid) ?: if (isGroupCall) stringResource(R.string.call_participant) else name
     }
-    Spacer(Modifier.weight(1f))
-    if (active != null || state is VoipSessionState.Connecting || state is VoipSessionState.Error) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (active != null) {
-                CallAction(
-                    label = stringResource(if (active.microphoneMuted) R.string.ui_unmute else R.string.ui_mute),
-                    icon = {
-                        Icon(if (active.microphoneMuted) Icons.Outlined.MicOff else Icons.Outlined.Mic, null)
-                    },
-                    selected = active.microphoneMuted,
-                    tag = "mute_voice_call",
-                    onClick = { onMute(!active.microphoneMuted) },
+    val wide = isWideCallScreen()
+    val density = LocalDensity.current
+    var topBarHeight by remember { mutableIntStateOf(0) }
+    var bottomHeight by remember { mutableIntStateOf(0) }
+    // Quick Exit sits in the top end corner. The top bar, the self preview, and a group wide enough to
+    // reach the top all start below it when wide, and the top bar keeps clear of it beside it.
+    val quickExitRoom = if (onQuickExit != null) CallQuickExitRoom else 0.dp
+    val topBarRoom = Modifier.padding(end = quickExitRoom)
+    FullScreenCallDialog(onBack = onMinimize, onQuickExit = onQuickExit, living = phase.reaching) {
+        // Space between the name at the top and the controls at the bottom, however tall they are.
+        val between = Modifier.safeDrawingPadding().padding(
+            start = OliveSpace.lg,
+            top = if (wide) OliveSpace.lg + quickExitRoom else with(density) { topBarHeight.toDp() } + OliveSpace.xl,
+            end = OliveSpace.lg,
+            bottom = with(density) { bottomHeight.toDp() } + OliveSpace.xl,
+        )
+        if (videoVisible) CallVideoStage(
+            participants = remote,
+            name = personName,
+            // One person fills the screen. A group stays clear of the bars, so every name can be read.
+            modifier = when {
+                remote.size > 1 && !wide -> between
+                // A wide group starts below Quick Exit, and keeps the bars clear of the tiles.
+                remote.size > 1 -> Modifier.safeDrawingPadding().padding(top = OliveSpace.lg + quickExitRoom)
+                else -> Modifier
+            },
+        )
+        CallColumn {
+            val identity: @Composable ColumnScope.(Dp) -> Unit = { avatar ->
+                CallIdentity(
+                    name = name,
+                    status = status,
+                    avatar = avatar,
+                    detail = detail,
+                    isError = failed,
+                    isGroup = isGroupCall,
+                    connected = connected,
+                    pulsing = phase.reaching,
                 )
-                CallAction(
+                if (isGroupCall && connected && !wide) CallPeople(remote.map { personName(it.userId) })
+            }
+            if (wide && !videoVisible) Row(
+                Modifier.weight(1f).fillMaxWidth().padding(end = quickExitRoom),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            ) {
+                MinimizeCall(onMinimize)
+                CallStage(Modifier.weight(1f).fillMaxHeight(), identity)
+                // Balances the minimize button, so the name stays in the middle.
+                Spacer(Modifier.width(48.dp))
+            } else {
+                CallTopBar(
+                    title = name.takeIf { videoVisible },
+                    status = status,
+                    detail = detail,
+                    isError = failed,
+                    onMinimize = onMinimize,
+                    modifier = topBarRoom.onSizeChanged { topBarHeight = it.height },
+                )
+                if (videoVisible) Spacer(Modifier.weight(1f)) else CallStage(Modifier.weight(1f), identity)
+            }
+            val toggles: @Composable () -> Unit = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CameraNotice(cameraNotice, onCameraNoticeShown)
+                    if (active != null || state is VoipSessionState.Connecting) {
+                        CallControls(active, cameraBusy, onMute, onCamera, onFlipCamera, onSpeaker)
+                    }
+                }
+            }
+            val finish: @Composable () -> Unit = {
+                if (state !is VoipSessionState.Leaving && state != VoipSessionState.Idle) CallAction(
                     label = stringResource(
-                        if (active.speakerEnabled) R.string.ui_speaker_off else R.string.ui_speaker
+                        when {
+                            failed -> R.string.close
+                            isGroupCall && connected -> R.string.ui_leave_call
+                            call?.callerId == currentUid -> R.string.ui_end_call
+                            else -> R.string.ui_leave_call
+                        }
                     ),
-                    icon = {
-                        Icon(
-                            if (active.speakerEnabled) Icons.AutoMirrored.Outlined.VolumeUp
-                            else Icons.AutoMirrored.Outlined.VolumeOff,
-                            null,
-                        )
-                    },
-                    selected = active.speakerEnabled,
-                    tag = "speaker_voice_call",
-                    onClick = { onSpeaker(!active.speakerEnabled) },
+                    icon = if (failed) Icons.Outlined.Close else Icons.Outlined.CallEnd,
+                    color = if (failed) CallControlBackground else CallRed,
+                    tag = "finish_voice_call",
+                    size = CallMainButton,
+                    overVideo = videoVisible,
+                    onClick = onFinish,
                 )
             }
+            // The red button gets its room first. The other controls scroll if large text needs more.
+            if (wide) Row(
+                Modifier.fillMaxWidth().onSizeChanged { bottomHeight = it.height },
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Box(
+                    Modifier.weight(1f)
+                        .heightIn(max = (LocalConfiguration.current.screenHeightDp * .45f).dp)
+                        .verticalScroll(rememberScrollState()),
+                ) { toggles() }
+                finish()
+            } else Column(
+                Modifier.fillMaxWidth().onSizeChanged { bottomHeight = it.height },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { toggles() }
+                Spacer(Modifier.height(OliveSpace.lg))
+                finish()
+            }
+        }
+        val ownVideo = active?.video
+        val ownFeed = ownVideo?.local
+        if (ownVideo != null && ownFeed != null) CallSelfPreview(
+            ownFeed,
+            mirrored = ownVideo.frontCamera,
+            modifier = between,
+            small = wide,
+        )
+    }
+}
+
+/**
+ * Lists who else is on a group voice call.
+ *
+ * @param names Names of the other connected people.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CallPeople(names: List<String>) {
+    if (names.isEmpty()) return
+    FlowRow(
+        Modifier.padding(top = OliveSpace.lg).testTag("call_people"),
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+    ) {
+        names.forEach { name ->
+            Row(
+                Modifier.background(CallPalette.Scrim, OlivePill).border(1.dp, CallPalette.Hairline, OlivePill)
+                    .padding(start = OliveSpace.xs, top = OliveSpace.xs, end = OliveSpace.md, bottom = OliveSpace.xs),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OliveAvatar(name, size = 32.dp)
+                Text(
+                    name,
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Leaves the full screen call without ending it.
+ *
+ * @param onMinimize Called when minimize is triggered.
+ */
+@Composable
+private fun MinimizeCall(onMinimize: () -> Unit) = Button(
+    onClick = onMinimize,
+    shape = CircleShape,
+    colors = ButtonDefaults.buttonColors(containerColor = CallPalette.Scrim, contentColor = Color.White),
+    border = BorderStroke(1.dp, CallPalette.Hairline),
+    modifier = Modifier.size(48.dp).testTag("minimize_voice_call"),
+    contentPadding = PaddingValues(0.dp),
+) {
+    Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.ui_minimize_call))
+}
+
+/**
+ * Shows minimize, and the name and timer while video fills the screen.
+ *
+ * @param title Name shown here over video, or null when the page shows it large.
+ * @param status Call status shown under the name.
+ * @param detail Timer or explanation shown after the status.
+ * @param isError Whether the status reports a problem.
+ * @param onMinimize Called when minimize is triggered.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CallTopBar(
+    title: String?,
+    status: String,
+    detail: String?,
+    isError: Boolean,
+    onMinimize: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 56.dp),
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MinimizeCall(onMinimize)
+        if (title != null) CallPanel(Modifier.weight(1f, fill = false)) {
+            Column(Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                    CallStatusText(status, isError, MaterialTheme.typography.labelMedium)
+                    if (detail != null) Text(detail, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Shows microphone, camera, and sound controls on one glass dock.
+ *
+ * @param active Connected call, or null while connecting, when the controls wait but keep their place.
+ */
+@Composable
+private fun CallControls(
+    active: VoipSessionState.Active?,
+    cameraBusy: Boolean,
+    onMute: (Boolean) -> Unit,
+    onCamera: ((Boolean) -> Unit)?,
+    onFlipCamera: () -> Unit,
+    onSpeaker: (Boolean) -> Unit,
+) {
+    val muted = active?.microphoneMuted == true
+    val speakerOn = active?.speakerEnabled == true
+    val cameraOn = active?.video?.cameraEnabled == true
+    CallPanel(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
+        CallControlRow(Modifier.padding(horizontal = OliveSpace.sm, vertical = OliveSpace.md)) {
             CallAction(
-                label = stringResource(
-                    when {
-                        state is VoipSessionState.Error -> R.string.close
-                        isGroupCall && remoteJoined -> R.string.ui_leave_call
-                        call?.callerId == currentUid -> R.string.ui_end_call
-                        else -> R.string.ui_leave_call
-                    }
+                label = stringResource(if (muted) R.string.ui_unmute else R.string.ui_mute),
+                icon = if (muted) Icons.Outlined.MicOff else Icons.Outlined.Mic,
+                selected = muted,
+                enabled = active != null,
+                tag = "mute_voice_call",
+                onClick = { onMute(!muted) },
+            )
+            if (onCamera != null) CallAction(
+                label = stringResource(R.string.call_camera),
+                description = stringResource(
+                    if (cameraOn) R.string.call_camera_turn_off else R.string.call_camera_turn_on,
                 ),
-                icon = { Icon(Icons.Outlined.CallEnd, null) },
-                color = CallRed,
-                tag = "finish_voice_call",
-                onClick = onFinish,
+                icon = if (cameraOn) Icons.Outlined.Videocam else Icons.Outlined.VideocamOff,
+                selected = cameraOn,
+                // Turning the camera off always works, even while it is still starting.
+                enabled = active != null && (cameraOn || !cameraBusy),
+                tag = "camera_video_call",
+                onClick = { onCamera(!cameraOn) },
+            )
+            if (onCamera != null && cameraOn && active?.video?.canFlip == true) CallAction(
+                label = stringResource(R.string.call_flip),
+                description = stringResource(R.string.call_flip_camera),
+                icon = Icons.Outlined.Cameraswitch,
+                enabled = !cameraBusy,
+                tag = "flip_camera_video_call",
+                onClick = onFlipCamera,
+            )
+            CallAction(
+                label = stringResource(if (speakerOn) R.string.ui_speaker_off else R.string.ui_speaker),
+                icon = if (speakerOn) Icons.AutoMirrored.Outlined.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff,
+                selected = speakerOn,
+                enabled = active != null,
+                tag = "speaker_voice_call",
+                onClick = { onSpeaker(!speakerOn) },
             )
         }
     }
 }
 
 /**
- * Shows a small movable call button while the user works elsewhere inside Olive Branch.
+ * Explains for a while why this phone's camera is off, and reads it aloud with TalkBack.
+ *
+ * @param notice String resource to show, or null.
+ * @param onShown Called when the explanation can go away.
+ */
+@Composable
+private fun CameraNotice(notice: Int?, onShown: () -> Unit) {
+    if (notice == null) return
+    val shown by rememberUpdatedState(onShown)
+    LaunchedEffect(notice) {
+        delay(10_000.milliseconds)
+        shown()
+    }
+    Text(
+        stringResource(notice),
+        color = Color.White,
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(bottom = OliveSpace.md).fillMaxWidth()
+            .background(CallPalette.Scrim, RoundedCornerShape(16.dp))
+            .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .testTag("camera_notice_call"),
+    )
+}
+
+/**
+ * Shows a small movable call bar while the user works elsewhere inside Olive Branch.
  *
  * @param state Current state instance to read or render.
- * @param onOpen Called when the user taps the bubble to return to the call.
+ * @param onOpen Called when the user taps the bar to return to the call.
  */
 @Composable
 internal fun DraggableCallBubble(
@@ -266,120 +524,41 @@ internal fun DraggableCallBubble(
     onOpen: () -> Unit,
 ) {
     val label = stringResource(R.string.ui_return_to_call)
-    var parentSize by remember { mutableStateOf(IntSize.Zero) }
-    var bubbleSize by remember { mutableStateOf(IntSize.Zero) }
-    var position by remember { mutableStateOf(Offset.Zero) }
-    var positionReady by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().onSizeChanged { parentSize = it }) {
-        // Starts the bubble near the right edge, then keeps every drag inside the visible app window.
-        LaunchedEffect(parentSize, bubbleSize) {
-            if (!positionReady && parentSize.width > 0 && bubbleSize.width > 0) {
-                position = Offset(
-                    x = (parentSize.width - bubbleSize.width - 24).coerceAtLeast(0).toFloat(),
-                    y = ((parentSize.height - bubbleSize.height) / 2).coerceAtLeast(0).toFloat(),
-                )
-                positionReady = true
-            } else if (positionReady) {
-                position = position.coerceInside(parentSize, bubbleSize)
-            }
-        }
-
+    val active = state as? VoipSessionState.Active
+    val duration = if (active != null && active.remoteParticipantCount > 0) {
+        callDuration(active)
+    } else null
+    DraggableInside(
+        // Starts near the right edge, clear of the page title and the controls at the bottom.
+        start = { area, child ->
+            Offset((area.width - child.width - 24).toFloat(), (area.height - child.height) / 2f)
+        },
+    ) { drag ->
         Surface(
             onClick = onOpen,
-            modifier = Modifier
-                .offset { IntOffset(position.x.roundToInt(), position.y.roundToInt()) }
-                .size(72.dp)
-                .onSizeChanged { bubbleSize = it }
-                .pointerInput(parentSize, bubbleSize) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        position = (position + dragAmount).coerceInside(parentSize, bubbleSize)
-                    }
-                }
+            modifier = drag.widthIn(max = 240.dp).heightIn(min = 56.dp)
                 .semantics {
                     contentDescription = label
                     role = Role.Button
                 }
                 .testTag("minimized_voice_call"),
-            shape = CircleShape,
+            shape = OlivePill,
             color = CallBackground,
-            shadowElevation = 10.dp,
+            contentColor = Color.White,
+            border = BorderStroke(1.dp, Color.White.copy(alpha = .28f)),
+            shadowElevation = 6.dp,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Outlined.Call,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(32.dp),
-                )
-                if (state is VoipSessionState.Active) Box(
-                    Modifier.align(Alignment.BottomEnd)
-                        .padding(8.dp)
-                        .size(12.dp)
-                        .background(CallGreen, CircleShape),
-                )
-            }
-        }
-    }
-}
-
-/**
- * Prevents a dragged call bubble from covering the system edges or leaving the app window.
- *
- * @receiver The Compose offset to constrain or classify.
- */
-private fun Offset.coerceInside(parent: IntSize, child: IntSize): Offset = Offset(
-    x = x.coerceIn(0f, (parent.width - child.width).coerceAtLeast(0).toFloat()),
-    y = y.coerceIn(0f, (parent.height - child.height).coerceAtLeast(0).toFloat()),
-)
-
-/**
- * Displays the full screen call dialog overlay.
- *
- * @param onBack Callback invoked when the user navigates back.
- * @param onQuickExit Called when the user quick-exits from the full-screen call.
- * @param content Composable content lambda rendered inside this container.
- */
-@Composable
-private fun FullScreenCallDialog(
-    onBack: () -> Unit,
-    onQuickExit: (() -> Unit)?,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Dialog(
-        onDismissRequest = {},
-        properties = DialogProperties(
-            dismissOnBackPress = false,
-            dismissOnClickOutside = false,
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
-        BackHandler(enabled = true, onBack = onBack)
-        val view = LocalView.current
-        DisposableEffect(view) {
-            val previous = view.keepScreenOn
-            view.keepScreenOn = true
-            onDispose { view.keepScreenOn = previous }
-        }
-        Surface(Modifier.fillMaxSize(), color = CallBackground) {
-            Box(Modifier.fillMaxSize()) {
-                Column(
-                    Modifier.fillMaxSize()
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 28.dp, vertical = 36.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    content = content,
-                )
-                if (onQuickExit != null) FloatingActionButton(
-                    onClick = onQuickExit,
-                    containerColor = CallRed,
-                    contentColor = Color.White,
-                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding()
-                        .padding(top = 28.dp, end = 28.dp).testTag("call_quick_exit"),
-                ) {
-                    Icon(Icons.Outlined.Close, stringResource(R.string.a11y_quick_exit))
+            Row(
+                Modifier.padding(start = OliveSpace.sm, top = OliveSpace.sm, end = OliveSpace.lg, bottom = OliveSpace.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            ) {
+                Box(Modifier.size(40.dp).background(CallGreen, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Call, contentDescription = null, tint = Color.White)
+                }
+                Column(Modifier.weight(1f, fill = false)) {
+                    Text(label, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.labelLarge)
+                    if (duration != null) Text(duration, style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -387,101 +566,7 @@ private fun FullScreenCallDialog(
 }
 
 /**
- * Composes the call identity UI element.
- *
- * @param name Field, key, or display name.
- * @param isError Whether is error.
- * @param isGroup Whether is group.
- */
-@Composable
-private fun CallIdentity(
-    name: String,
-    status: String,
-    isError: Boolean = false,
-    isGroup: Boolean = false,
-) {
-    Box(
-        Modifier.size(132.dp)
-            .background(CallGreen.copy(alpha = .14f), CircleShape)
-            .border(3.dp, CallGreen, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            if (isGroup) Icons.Outlined.Group else Icons.Outlined.Headphones,
-            null,
-            tint = Color.White,
-            modifier = Modifier.size(62.dp),
-        )
-    }
-    Spacer(Modifier.height(28.dp))
-    Text(
-        name,
-        color = Color.White,
-        style = MaterialTheme.typography.headlineMedium,
-        textAlign = TextAlign.Center,
-        fontWeight = FontWeight.SemiBold,
-    )
-    Spacer(Modifier.height(10.dp))
-    Text(
-        status,
-        color = if (isError) OliveErrorContainer else Paper,
-        style = MaterialTheme.typography.bodyLarge,
-        textAlign = TextAlign.Center,
-    )
-}
-
-/**
- * Composes the audio waveform UI element.
- */
-@Composable
-private fun AudioWaveform() {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        listOf(18, 34, 25, 46, 30, 39, 20).forEach { height ->
-            Box(
-                Modifier.width(5.dp).height(height.dp)
-                    .background(CallGreen, CircleShape),
-            )
-        }
-    }
-}
-
-/**
- * Composes the call action UI element.
- *
- * @param label Accessible label or display caption.
- * @param icon Icon shown on the call action button.
- * @param onClick Callback invoked when the control is activated.
- */
-@Composable
-private fun CallAction(
-    label: String,
-    icon: @Composable () -> Unit,
-    onClick: () -> Unit,
-    color: Color = CallControlBackground,
-    selected: Boolean = false,
-    tag: String,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Button(
-            onClick = onClick,
-            modifier = Modifier.size(72.dp).testTag(tag).semantics { contentDescription = label },
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (selected) Color.White else color,
-                contentColor = if (selected) CallBackground else Color.White,
-            ),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-        ) { icon() }
-        Spacer(Modifier.height(8.dp))
-        Text(label, modifier = Modifier.clearAndSetSemantics { }, color = Color.White, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-/**
- * Shows one voice call status card in the conversation timeline.
+ * Shows one call bubble in the conversation timeline, coloured like the rest of the chat.
  *
  * @param canJoin Whether can join.
  * @param onJoin Called when join is triggered.
@@ -500,24 +585,49 @@ internal fun CallHistoryRow(
             VoipCallStatus.ACTIVE -> R.string.ui_call_in_progress
         }
     )
-    val activeColor = MaterialTheme.colorScheme.primaryContainer
+    val active = call.status == VoipCallStatus.ACTIVE
+    val unanswered = call.status == VoipCallStatus.MISSED || call.status == VoipCallStatus.DECLINED
+    val joinable = active && canJoin
+    val stacked = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val scheme = MaterialTheme.colorScheme
+    val join: @Composable () -> Unit = {
+        FilledTonalButton(
+            onClick = onJoin,
+            modifier = Modifier.testTag("join_call_${call.callId}"),
+        ) {
+            Text(stringResource(R.string.ui_join_call))
+        }
+    }
     Surface(
-        color = if (call.status == VoipCallStatus.ACTIVE) activeColor
-        else MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.large,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp)
+        color = ElevatedPaper,
+        contentColor = scheme.onSurface,
+        border = BorderStroke(if (active) 1.dp else 0.5.dp, if (active) scheme.primary else OliveHairline),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = OliveSpace.xl)
             .testTag("call_history_${call.callId}")
-            .then(if (call.status == VoipCallStatus.ACTIVE && canJoin) {
-                Modifier.clickable(onClick = onJoin)
-            } else Modifier),
+            .then(if (joinable) Modifier.clickable(onClick = onJoin) else Modifier),
     ) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LocalizedIcon(Icons.Outlined.Call, null, tint = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-            Column(Modifier.weight(1f)) {
+            Box(
+                Modifier.size(40.dp).background(scheme.surfaceVariant, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    when {
+                        call.status == VoipCallStatus.MISSED -> Icons.AutoMirrored.Outlined.CallMissed
+                        call.media == VoipMedia.VIDEO -> Icons.Outlined.Videocam
+                        else -> Icons.Outlined.Call
+                    },
+                    contentDescription = null,
+                    tint = if (unanswered) scheme.error else scheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                 Text(label, style = MaterialTheme.typography.titleSmall)
                 val timestamp = call.endedAt.takeIf { it > 0 } ?: call.createdAt
                 if (timestamp > 0) Text(
@@ -525,17 +635,11 @@ internal fun CallHistoryRow(
                         .withZone(ZoneId.systemDefault())
                         .format(Instant.ofEpochMilli(timestamp)),
                     style = MaterialTheme.typography.labelSmall,
-                    color = Muted,
+                    color = scheme.onSurfaceVariant,
                 )
+                if (joinable && stacked) join()
             }
-            if (call.status == VoipCallStatus.ACTIVE && canJoin) {
-                FilledTonalButton(
-                    onClick = onJoin,
-                    modifier = Modifier.testTag("join_call_${call.callId}"),
-                ) {
-                    Text(stringResource(R.string.ui_join_call))
-                }
-            }
+            if (joinable && !stacked) join()
         }
     }
 }

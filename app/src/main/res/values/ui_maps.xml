@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maps_not_sharing">Not sharing your live location</string>
+    <string name="maps_not_sharing_help">No one can follow you unless you start sharing.</string>
+    <string name="maps_sharing_live">Sharing your live location</string>
+    <string name="maps_sharing_with">Sharing with %1$s</string>
+    <string name="maps_name_separator">", "</string>
+    <string name="maps_topic_video_title">Video calls</string>
+    <string name="maps_topic_video_summary">See each other face to face from a friend or group chat.</string>
+    <string name="maps_topic_video_step_1">Open a friend or group chat in Messages.</string>
+    <string name="maps_topic_video_step_2">Tap the video button for video, or the phone button for voice only.</string>
+    <string name="maps_topic_video_step_3">Support chats with staff can\'t place calls.</string>
+    <string name="maps_step_video_title">Messages · Video and voice calls</string>
+    <string name="maps_step_video_body">Inside a friend or group chat, tap the video button to see each other, or the phone button for voice only.</string>
+    <string name="maps_topic_newstaff_title">Asking for new staff</string>
+    <string name="maps_topic_newstaff_summary">Keep your support chat going if your staff member has clocked out.</string>
+    <string name="maps_topic_newstaff_step_1">Open your support chat in Messages.</string>
+    <string name="maps_topic_newstaff_step_2">If your staff member has clocked out, you can wait or ask for someone new.</string>
+    <string name="maps_topic_newstaff_step_3">The chat and its history stay with you.</string>
+    <string name="maps_step_newstaff_title">Messages · Request a staff member</string>
+    <string name="maps_step_newstaff_body">In a support chat, you can request a staff member at any time. If yours has clocked out, you can wait or ask for someone new in the same chat.</string>
+    <string name="maps_topic_helper_title">Private helper</string>
+    <string name="maps_topic_helper_summary">Ask how to do something and get pointed to the right page.</string>
+    <string name="maps_topic_helper_step_1">Open the private helper from Home.</string>
+    <string name="maps_topic_helper_step_2">Ask your question in your own words.</string>
+    <string name="maps_topic_helper_step_3">Tap the page it suggests to go there. In danger, call emergency services.</string>
+    <string name="maps_step_helper_title">Home · Private helper</string>
+    <string name="maps_step_helper_body">Open the on-device helper from Home.</string>
+    <string name="maps_topic_security_title">Security check-up</string>
+    <string name="maps_topic_security_summary">See how protected your account is and what you could strengthen.</string>
+    <string name="maps_topic_security_step_1">Open My profile.</string>
+    <string name="maps_topic_security_step_2">Look through the security check-up.</string>
+    <string name="maps_topic_security_step_3">Choose anything you want to strengthen, when it feels safe.</string>
+    <string name="maps_step_security_title">My profile · Security check-up</string>
+    <string name="maps_step_security_body">Open My profile to check how your account is protected and what you could strengthen.</string>
+</resources>

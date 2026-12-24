@@ -172,7 +172,8 @@ internal class SessionSafetyPlans(
             ((runtime.state.accountRole in setOf(
                 AccountRole.USER,
                 AccountRole.SAFE_CONTACT
-            ) && runtime.state.screen == SessionScreen.Safe && runtime.state.page in setOf(SafePage.SafetyPlan, SafePage.StaffHelp)) ||
+            ) && runtime.state.screen == SessionScreen.Safe && (runtime.state.page in setOf(SafePage.SafetyPlan, SafePage.StaffHelp) ||
+                    (runtime.state.accountRole == AccountRole.USER && runtime.state.page == SafePage.Helper))) ||
                     (runtime.state.accountRole in setOf(AccountRole.STAFF, AccountRole.ADMIN) &&
                             runtime.state.screen == SessionScreen.Portal))
 

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Optional profile photo. -->
+<resources>
+    <string name="profile_photo_title">Tu foto (opcional)</string>
+    <string name="profile_photo_later">Opcional. Continúa sin foto y se mostrarán tus iniciales. Puedes añadirla más tarde en Perfil.</string>
+    <string name="profile_photo_choose">Elegir una foto</string>
+    <string name="profile_photo_change">Cambiar foto</string>
+    <string name="profile_photo_remove">Quitar foto</string>
+    <string name="profile_photo_working">Preparando tu foto</string>
+    <string name="profile_photo_failed">No se pudo guardar esa foto. Puedes intentarlo de nuevo aquí o más tarde en Perfil.</string>
+    <string name="profile_photo_private">Solo tú ves esta foto. Está cifrada, se queda en este teléfono y nunca se sube.</string>
+    <string name="profile_photo_description">Tu foto</string>
+</resources>

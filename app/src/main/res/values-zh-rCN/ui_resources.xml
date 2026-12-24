@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="resources_hotlines_subtitle">免费且保密的帮助。选择您想联系的服务。</string>
+    <string name="resources_region_heading">您所在地区</string>
+    <string name="resources_group_hotlines">电话热线</string>
+    <string name="resources_group_shelters">住宿场所</string>
+    <string name="resources_group_legal">法律帮助</string>
+    <string name="resources_group_counseling">心理咨询与支持</string>
+    <string name="resources_group_crisis">危机援助</string>
+    <string name="resources_no_results_title">未找到结果</string>
+    <string name="resources_more_directories">更多查找途径</string>
+    <string name="resources_yesterday">昨天</string>
+    <string name="resources_readiness_intro">完成几个简单步骤，可帮助救援人员找到您。请在您觉得安全时操作。</string>
+</resources>

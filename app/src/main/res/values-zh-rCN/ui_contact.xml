@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contact_home_subtitle">有人信任你，你在这里陪伴他们。</string>
+    <string name="contact_attention_title">需要你留意</string>
+    <string name="contact_attention_none">暂时没有新内容</string>
+    <string name="contact_attention_none_help">新消息以及分享给你的内容会显示在这里。</string>
+    <string name="contact_attention_messages">未读消息和请求</string>
+    <string name="contact_attention_plans">分享的安全计划</string>
+    <string name="contact_attention_entries">分享的笔记和事件记录</string>
+    <string name="contact_attention_files">分享给你的文件</string>
+    <string name="contact_emergency_title">如果有人正处于危险中</string>
+    <string name="contact_emergency_help">请拨打当地紧急电话。本应用不会替你拨打。</string>
+    <string name="contact_people_title">与你建立联系的人</string>
+    <string name="contact_people_empty">还没有联系人</string>
+    <string name="contact_people_empty_help">在“消息”中添加信任你的人。</string>
+    <string name="contact_people_add">添加联系人</string>
+    <string name="contact_people_all">在“消息”中查看全部</string>
+    <string name="contact_new_message">新消息</string>
+    <string name="contact_message_action">发消息</string>
+    <string name="contact_places_title">你的空间</string>
+    <string name="contact_location_help">当对方选择分享时，查看他们分享给你的地点。</string>
+    <string name="contact_visibility_title">你能看到什么</string>
+    <string name="contact_can_see">你能看到</string>
+    <string name="contact_can_see_help">发给你的消息，以及对方选择分享给你的笔记、文件、安全计划或地点。</string>
+    <string name="contact_cannot_see">你看不到</string>
+    <string name="contact_cannot_see_help">任何未分享的内容，包括对方的其他聊天。对方可以停止分享，这由他们决定。</string>
+    <string name="contact_help_title">如何安全地帮助</string>
+    <string name="contact_help_footer">你不必解决所有问题。沉稳并随时可联系，就很有帮助。</string>
+    <string name="contact_help_listen">倾听</string>
+    <string name="contact_help_listen_detail">让对方想说多少就说多少。</string>
+    <string name="contact_help_believe">相信对方</string>
+    <string name="contact_help_believe_detail">认真对待对方说的话。这不是他们的错。</string>
+    <string name="contact_help_no_confront">不要当面对质</string>
+    <string name="contact_help_no_confront_detail">去找另一方理论可能让情况更危险。</string>
+    <string name="contact_help_follow">尊重对方的节奏</string>
+    <string name="contact_help_follow_detail">问问怎样能帮上忙。下一步做什么、何时做，由对方决定。</string>
+</resources>

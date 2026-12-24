@@ -1,6 +1,7 @@
 // Shows live location sharing, directory map places, free use GPS routing, and compass view.
 package com.olive.app.ui.users.user.location
 
+import androidx.compose.ui.text.style.TextAlign
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
@@ -8,7 +9,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,8 +70,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -91,10 +89,15 @@ import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.LoadingSkeleton
 import com.olive.app.ui.shared.LocalWalkthroughDirective
 import com.olive.app.ui.shared.Muted
-import com.olive.app.ui.shared.OliveOutline
+import com.olive.app.ui.shared.OliveAvatar
+import com.olive.app.ui.shared.OliveHairline
+import com.olive.app.ui.shared.OliveLargeTitle
+import com.olive.app.ui.shared.OliveRow
+import com.olive.app.ui.shared.OliveSection
+import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.RaisedPaper
 import com.olive.app.ui.shared.SkeletonLayout
-import com.olive.app.ui.shared.SoftCardSurface
 import com.olive.app.ui.shared.oliveScrollbar
 import com.olive.app.ui.shared.walkthroughTarget
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
@@ -120,13 +123,8 @@ private fun PrivateRouteControls(
     onOpenFullScreen: () -> Unit,
 ) {
     if (!state.navigating) return
-    Surface(
-        Modifier.fillMaxWidth().testTag("active_route_card"),
-        shape = RoundedCornerShape(18.dp),
-        color = SoftCardSurface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    OliveSection(Modifier.fillMaxWidth().testTag("active_route_card")) {
+        Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val progress = state.route?.let { r -> displayedOwn?.let { r.progress(it.latitude, it.longitude) } }
             TripSummaryMetrics(
                 route = state.route,
@@ -149,20 +147,20 @@ private fun PrivateRouteControls(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
                     onClick = onOpenFullScreen,
-                    modifier = Modifier.weight(1f).height(44.dp).testTag("location_full_screen_navigation"),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("location_full_screen_navigation"),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                 ) {
                     Icon(Icons.Outlined.Fullscreen, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
                         stringResource(R.string.location_full_screen_navigation),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Button(
                     onClick = controller::stopNavigation,
-                    modifier = Modifier.weight(1f).height(44.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 ) {
@@ -170,7 +168,7 @@ private fun PrivateRouteControls(
                     Spacer(Modifier.width(6.dp))
                     Text(
                         stringResource(R.string.location_stop_navigation),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -354,6 +352,9 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         selectedResource = visibleDirectoryPlaces.firstOrNull { it.id == service.id }
     }
     val navigationTarget = state.privateDestination ?: liveUsers.firstOrNull { it.uid == state.navigationTargetUid }
+    val contactNames = profile.contacts.associate { it.linkedUid to it.name }
+    val sharingNames = session.messages.friends.filter { it.uid in state.selected }
+        .map { friend -> contactNames[friend.uid]?.takeIf(String::isNotBlank) ?: friend.username }
     if (fullScreenMap) {
         BackHandler { fullScreenMap = false }
         FullScreenLocationMap(
@@ -378,6 +379,9 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
             routeProfile = state.routeProfile,
             onUserGesture = { if (headingUp) headingUp = false },
             showFollowButton = profile.role != AccountRole.USER,
+            sharing = if (profile.role == AccountRole.USER && state.liveActive) {
+                FullScreenSharing(sharingNames, state.expiresAt, controller::stopSharing)
+            } else null,
         )
         return
     }
@@ -385,34 +389,30 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
     Column(
         Modifier.fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm)
             .padding(bottom = if (profile.role == AccountRole.USER) 88.dp else 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = session.navigation::back, modifier = Modifier.testTag("location_back")) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.ui_previous_safe_page))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.location_map),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    stringResource(if (profile.role == AccountRole.USER) R.string.location_map_user_help else R.string.location_map_contact_help),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Muted,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+        // The title has its own line so it stays whole with large text and long translations.
+        IconButton(onClick = session.navigation::back, modifier = Modifier.testTag("location_back")) {
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.ui_previous_safe_page))
         }
+        OliveLargeTitle(
+            title = stringResource(R.string.location_map),
+            subtitle = stringResource(
+                if (profile.role == AccountRole.USER) R.string.location_map_user_help else R.string.location_map_contact_help,
+            ),
+        )
+        if (profile.role == AccountRole.USER) LocationSharingStatus(
+            active = state.liveActive,
+            names = sharingNames,
+            expiresAt = state.expiresAt,
+            onStop = controller::stopSharing,
+        )
         if (foregroundDenied) Button(
             onClick = { permissionScope.launch { if (requestMapAccess(retry = true)) controller.open(configuration) { true } } },
             modifier = Modifier.fillMaxWidth().testTag("map_allow_location"),
-        ) { Text(stringResource(R.string.app_permissions_request, stringResource(R.string.app_permissions_location))) }
+        ) { Text(stringResource(R.string.app_permissions_request, stringResource(R.string.app_permissions_location)), textAlign = TextAlign.Center) }
         if (profile.role == AccountRole.USER && requestBackgroundPermission != null) BackgroundLocationButton(
             requestBackgroundPermission, explainBackground, { explainBackground = false },
         )
@@ -425,15 +425,14 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
             routeFailed = routeFailed,
         )
         Surface(
-            Modifier.fillMaxWidth().height(if (profile.role == AccountRole.USER) 360.dp else 250.dp).walkthroughTarget("location_map_card"),
-            shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            shadowElevation = 2.dp,
+            Modifier.fillMaxWidth().height(if (profile.role == AccountRole.USER) 390.dp else 260.dp).walkthroughTarget("location_map_card"),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(0.5.dp, OliveHairline),
         ) {
             Box(Modifier.fillMaxSize()) {
                 InteractiveLocationMap(
                     points = points,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)),
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)),
                     ownPointUid = displayedOwn?.uid,
                     showOwnPointInBlue = profile.role == AccountRole.SAFE_CONTACT,
                     route = state.route,
@@ -450,8 +449,7 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                 IconButton(
                     onClick = { fullScreenMap = true },
                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
-                        .shadow(4.dp, CircleShape)
-                        .border(BorderStroke(1.dp, OliveOutline), CircleShape)
+                        .size(48.dp).shadow(4.dp, CircleShape)
                         .testTag("location_expand_map"),
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = RaisedPaper,
@@ -478,50 +476,37 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                 displayedOwn = displayedOwn,
                 onOpenFullScreen = { fullScreenMap = true },
             )
-            Surface(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = SoftCardSurface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.share_live_location_with), style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                stringResource(R.string.location_contacts_selected, state.selected.size),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Muted,
-                            )
-                        }
-                    }
+            OliveSection(title = stringResource(R.string.share_live_location_with)) {
+                Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                    Text(
+                        stringResource(R.string.location_contacts_selected, state.selected.size),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Muted,
+                    )
                     if (session.messages.loadingIndex) LoadingSkeleton(SkeletonLayout.Contacts, rows = 1)
                     else LocationShareFriendPicker(
                         accountId = uid,
                         friends = session.messages.friends,
-                        contactNames = profile.contacts.associate { it.linkedUid to it.name },
+                        contactNames = contactNames,
                         selected = state.selected,
                         enabled = !state.liveActive && !state.working,
                         onSelectionChange = controller::selectContact,
                     )
-                    if (state.liveActive) Text(
-                        stringResource(R.string.location_sharing_until, formatShareTime(state.expiresAt)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                    )
-                    if (!state.liveActive) Button(
+                    // The status card at the top also stops sharing; this one stays in reach after scrolling.
+                    if (state.liveActive) OutlinedButton(
+                        onClick = controller::stopSharing,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) { Text(stringResource(R.string.stop_sharing_location)) }
+                    else Button(
                         onClick = { durationDialog = true },
                         enabled = state.selected.isNotEmpty() && !state.working && !session.localMode,
-                        modifier = Modifier.fillMaxWidth().testTag("start_location_sharing"),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("start_location_sharing"),
                     ) {
                         Icon(Icons.Outlined.LocationOn, null)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.start_sharing_location))
-                    } else Button(
-                        onClick = controller::stopSharing,
-                        modifier = Modifier.fillMaxWidth().testTag("stop_location_sharing"),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    ) { Text(stringResource(R.string.stop_sharing_location)) }
+                    }
                     if (session.localMode) Text(
                         stringResource(R.string.location_firebase_required),
                         style = MaterialTheme.typography.bodySmall,
@@ -530,13 +515,8 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                 }
             }
         } else {
-            Surface(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = SoftCardSurface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OliveSection {
+                Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -600,20 +580,20 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedButton(
                                 onClick = { fullScreenMap = true },
-                                modifier = Modifier.weight(1f).height(44.dp).testTag("location_full_screen_navigation"),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("location_full_screen_navigation"),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                             ) {
                                 Icon(Icons.Outlined.Fullscreen, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     stringResource(R.string.location_full_screen_navigation),
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             Button(
                                 onClick = controller::stopNavigation,
-                                modifier = Modifier.weight(1f).height(44.dp).testTag("location_navigate"),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("location_navigate"),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                             ) {
@@ -621,7 +601,7 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     stringResource(R.string.location_stop_navigation),
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -640,12 +620,22 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                     Text(stringResource(R.string.location_route_privacy), style = MaterialTheme.typography.bodySmall, color = Muted)
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.share_saved_location), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.share_saved_location_help), style = MaterialTheme.typography.bodySmall, color = Muted)
-                }
-                Switch(state.staticSharing, { controller.updateStaticSharing(configuration, it) }, enabled = !state.working && !session.localMode, modifier = Modifier.testTag("share_saved_location"))
+            OliveSection {
+                OliveRow(
+                    title = stringResource(R.string.share_saved_location),
+                    subtitle = stringResource(R.string.share_saved_location_help),
+                    icon = Icons.Outlined.LocationOn,
+                    iconTint = OliveTileColor.Teal,
+                    divider = false,
+                    trailing = {
+                        Switch(
+                            state.staticSharing,
+                            { controller.updateStaticSharing(configuration, it) },
+                            enabled = !state.working && !session.localMode,
+                            modifier = Modifier.testTag("share_saved_location"),
+                        )
+                    },
+                )
             }
         }
         state.error?.let { AccessibleMessage(it) }
@@ -738,6 +728,8 @@ internal fun LocationShareFriendPicker(
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
                 }
+                OliveAvatar(contactName ?: friend.username, size = 36.dp)
+                Spacer(Modifier.width(OliveSpace.md))
                 Column(Modifier.weight(1f)) {
                     Text(contactName ?: friend.username, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (contactName != null) Text(

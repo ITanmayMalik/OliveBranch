@@ -14,10 +14,13 @@ import com.olive.app.data.account.AccountRole
 import com.olive.app.data.messaging.ChatConversation
 import com.olive.app.data.messaging.Friend
 import com.olive.app.data.messaging.FriendRequest
+import com.olive.app.data.messaging.VoipSessionState
 import com.olive.app.support.OliveUiTestHost
 import com.olive.app.support.createUiTestSession
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
+import org.junit.Assume.assumeFalse
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -99,6 +102,68 @@ class MessagingAndFriendsInteractiveDeepUiTest {
             // Toggle loading/failed state branches
             session.runtime.state.conversationLoadFailed = true
             compose.waitForIdle()
+        }
+    }
+    // Call buttons stay visible in a personal chat, and explain instead of failing silently when calls are offline.
+    @Test
+    fun callButtonsShowInDirectChatAndExplainWhenCallingIsUnavailable() {
+        createUiTestSession(role = AccountRole.USER, screen = SessionScreen.Safe, page = SafePage.Messages, localMode = true).use { handle ->
+            val session = handle.session
+            assumeFalse("Calls are configured in this build", session.calls.available)
+            val selfUid = session.coverAccountId ?: "u1"
+            val conv = ChatConversation(
+                id = "conv-call-1",
+                friendshipId = "fs-call-1",
+                participantIds = listOf(selfUid, "friend-call-1"),
+                participantUsernames = mapOf(selfUid to "me", "friend-call-1" to "casey_f"),
+                lastMessage = "Hi",
+                updatedAt = 3000L,
+            )
+            session.runtime.state.conversations = listOf(conv)
+            session.runtime.state.activeConversation = conv
+            session.runtime.state.chatQuickExitHintVisible = false
+            compose.setContent {
+                OliveUiTestHost {
+                    MessagesScreen(session, exit = {})
+                }
+            }
+            compose.waitForIdle()
+            compose.onNodeWithTag("start_voice_call").assertExists().performClick()
+            compose.waitForIdle()
+            assertEquals(
+                context.getString(R.string.ui_calls_unavailable_right_now),
+                session.calls.message,
+            )
+            assertEquals(VoipSessionState.Idle, session.calls.state.value)
+        }
+    }
+
+    // Support chats never show call buttons, even for a User.
+    @Test
+    fun callButtonsAreAbsentInSupportChat() {
+        createUiTestSession(role = AccountRole.USER, screen = SessionScreen.Safe, page = SafePage.Messages, localMode = true).use { handle ->
+            val session = handle.session
+            val selfUid = session.coverAccountId ?: "u1"
+            val support = ChatConversation(
+                id = "conv-support-1",
+                friendshipId = "",
+                participantIds = listOf(selfUid, "staff-1"),
+                participantUsernames = mapOf(selfUid to "me", "staff-1" to "Support"),
+                lastMessage = "Hello",
+                updatedAt = 4000L,
+                type = "SUPPORT",
+            )
+            session.runtime.state.conversations = listOf(support)
+            session.runtime.state.activeConversation = support
+            session.runtime.state.chatQuickExitHintVisible = false
+            compose.setContent {
+                OliveUiTestHost {
+                    MessagesScreen(session, exit = {})
+                }
+            }
+            compose.waitForIdle()
+            compose.onNodeWithTag("start_voice_call").assertDoesNotExist()
+            compose.onNodeWithTag("start_video_call").assertDoesNotExist()
         }
     }
 }

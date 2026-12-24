@@ -11,11 +11,6 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.Surface as AndroidSurface
 import android.view.WindowManager
-import androidx.compose.animation.animateColor
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -48,6 +43,7 @@ import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -82,6 +78,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
+import com.olive.app.ui.shared.OliveHairline
+import com.olive.app.ui.shared.OliveIconBadge
+import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.data.location.DestinationAutocompleteClient
 import com.olive.app.data.location.DestinationSuggestion
 import com.olive.app.data.location.DestinationSuggestionKind
@@ -281,7 +280,7 @@ internal fun FreeUseGpsDestinationCard(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
             color = RaisedPaper,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            border = BorderStroke(0.5.dp, OliveHairline),
             shadowElevation = 2.dp,
         ) {
             TextField(
@@ -306,7 +305,7 @@ internal fun FreeUseGpsDestinationCard(
                         if (query.isNotEmpty()) {
                             IconButton(
                                 onClick = { editQuery("") },
-                                modifier = Modifier.size(36.dp),
+                                modifier = Modifier.size(48.dp),
                             ) {
                                 Icon(
                                     Icons.Outlined.Clear,
@@ -323,7 +322,7 @@ internal fun FreeUseGpsDestinationCard(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary,
                                 ),
-                                modifier = Modifier.size(36.dp).testTag("map_gps_start_route"),
+                                modifier = Modifier.size(48.dp).testTag("map_gps_start_route"),
                             ) {
                                 Icon(
                                     Icons.Outlined.Navigation,
@@ -353,12 +352,15 @@ internal fun FreeUseGpsDestinationCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val modeColors = com.olive.app.ui.shared.oliveFilterChipColors()
             FilterChip(
                 selected = state.routeProfile == RouteProfile.DRIVING,
                 onClick = { controller.setRouteProfile(RouteProfile.DRIVING) },
                 enabled = !state.navigating,
                 label = { Text(stringResource(R.string.location_route_driving), maxLines = 1) },
                 leadingIcon = { Icon(Icons.Outlined.DirectionsCar, null, Modifier.size(16.dp)) },
+                colors = modeColors,
+                border = com.olive.app.ui.shared.oliveFilterChipBorder(state.routeProfile == RouteProfile.DRIVING),
                 modifier = Modifier.testTag("map_route_profile_driving"),
             )
             FilterChip(
@@ -367,6 +369,8 @@ internal fun FreeUseGpsDestinationCard(
                 enabled = !state.navigating,
                 label = { Text(stringResource(R.string.location_route_walking), maxLines = 1) },
                 leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DirectionsWalk, null, Modifier.size(16.dp)) },
+                colors = modeColors,
+                border = com.olive.app.ui.shared.oliveFilterChipBorder(state.routeProfile == RouteProfile.WALKING),
                 modifier = Modifier.testTag("map_route_profile_walking"),
             )
             Spacer(Modifier.weight(1f))
@@ -378,7 +382,7 @@ internal fun FreeUseGpsDestinationCard(
                     },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                 ) {
-                    Text(stringResource(R.string.location_gps_clear_destination), maxLines = 1)
+                    Text(stringResource(R.string.location_gps_clear_destination), maxLines = 2)
                 }
             }
         }
@@ -394,14 +398,18 @@ internal fun FreeUseGpsDestinationCard(
 
         if (suggestions.isNotEmpty()) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = RaisedPaper,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                shadowElevation = 4.dp,
+                border = BorderStroke(0.5.dp, OliveHairline),
+                shadowElevation = 2.dp,
             ) {
                 Column {
                     suggestions.forEachIndexed { index, item ->
-                        if (index > 0) HorizontalDivider()
+                        if (index > 0) HorizontalDivider(
+                            Modifier.padding(start = 56.dp),
+                            thickness = 0.5.dp,
+                            color = OliveHairline,
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -412,26 +420,21 @@ internal fun FreeUseGpsDestinationCard(
                                 .padding(horizontal = 14.dp, vertical = 10.dp)
                                 .testTag("map_gps_suggestion_$index"),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Icon(
-                                imageVector = when (item.kind) {
-                                    DestinationSuggestionKind.Coordinates -> Icons.Outlined.MyLocation
-                                    DestinationSuggestionKind.DirectoryPlace -> Icons.Outlined.LocationOn
-                                    DestinationSuggestionKind.BusinessOrLandmark -> Icons.Outlined.Storefront
-                                    DestinationSuggestionKind.Address -> Icons.Outlined.Navigation
-                                },
-                                contentDescription = null,
-                                tint = if (item.kind == DestinationSuggestionKind.DirectoryPlace) androidx.compose.material3.MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
+                            val (sIcon, sTint) = when (item.kind) {
+                                DestinationSuggestionKind.Coordinates -> Icons.Outlined.MyLocation to OliveTileColor.Sky
+                                DestinationSuggestionKind.DirectoryPlace -> Icons.Outlined.LocationOn to OliveTileColor.Teal
+                                DestinationSuggestionKind.BusinessOrLandmark -> Icons.Outlined.Storefront to OliveTileColor.Honey
+                                DestinationSuggestionKind.Address -> Icons.Outlined.Navigation to OliveTileColor.Leaf
+                            }
+                            OliveIconBadge(sIcon, sTint, 32.dp)
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     item.title,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 if (item.subtitle.isNotBlank()) {
@@ -722,7 +725,7 @@ internal fun DirectoryPlacesListDialog(
                             )
                         }
                     }
-                    HorizontalDivider()
+                    HorizontalDivider(color = OliveHairline)
                 }
             }
         }
@@ -762,18 +765,12 @@ internal fun BackgroundLocationButton(
     val scope = rememberCoroutineScope()
     var explain by remember { mutableStateOf(false) }
     var requesting by remember { mutableStateOf(false) }
-    val pulse = rememberInfiniteTransition(label = "background_location_hint")
-    val border by pulse.animateColor(
-        initialValue = MaterialTheme.colorScheme.primary,
-        targetValue = MaterialTheme.colorScheme.primaryContainer,
-        animationSpec = infiniteRepeatable(tween(1200), RepeatMode.Reverse), label = "location_button_border",
-    )
     LaunchedEffect(autoExplain) {
         if (autoExplain) { explain = true; onExplained() }
     }
     val title = stringResource(R.string.location_background_access)
     OutlinedButton(onClick = { explain = true }, enabled = !requesting,
-        border = BorderStroke(3.dp, border),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         modifier = Modifier.fillMaxWidth().testTag("background_location")) { Text(title) }
     if (explain) BackgroundLocationPermissionDialog(

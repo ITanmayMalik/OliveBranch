@@ -158,4 +158,5 @@
     <string name="fitness_questionnaire_estimate_disclaimer">Estos objetivos son estimaciones iniciales de actividad física y no constituyen consejo médico.</string>
     <string name="fitness_questionnaire_save_goals">Guardar objetivos</string>
     <string name="fitness_questionnaire_customize_goals">Guardar y ajustar valores</string>
+    <string name="fitness_portion_macros">P %1$s g · C %2$s g · G %3$s g</string>
 </resources>

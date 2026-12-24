@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_start_video">Iniciar videollamada</string>
+    <string name="call_incoming_video">Videollamada entrante</string>
+    <string name="call_answer_video">Video</string>
+    <string name="call_answer_audio">Solo audio</string>
+    <string name="call_answer_hint">Tu cámara sigue apagada si eliges solo audio.</string>
+    <string name="call_camera_turn_on">Encender la cámara</string>
+    <string name="call_camera_turn_off">Apagar la cámara</string>
+    <string name="call_camera">Cámara</string>
+    <string name="call_flip">Girar</string>
+    <string name="call_flip_camera">Cambiar entre la cámara delantera y la trasera</string>
+    <string name="call_camera_denied">Tu cámara está apagada porque Olive no puede usarla. La llamada sigue con sonido. Puedes permitir la cámara en los ajustes del teléfono.</string>
+    <string name="call_camera_failed">No se pudo encender tu cámara. La llamada sigue con sonido.</string>
+    <string name="call_permissions_why">Olive necesita el micrófono para las llamadas. La cámara solo se usa si la permites y puedes apagarla cuando quieras.</string>
+    <string name="call_self_preview">Vista previa de tu cámara</string>
+    <string name="call_video_from">Video de %1$s</string>
+    <string name="call_participant">Persona en la llamada</string>
+</resources>

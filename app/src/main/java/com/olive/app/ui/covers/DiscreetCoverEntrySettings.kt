@@ -130,7 +130,7 @@ internal fun DiscreetCoverEntry(
 }
 
 /**
- * Fitness and Game use this page for cover-account settings and the discreet entry olive.
+ * Fitness and Zen use this page for cover-account settings and the discreet entry olive.
  *
  * @param session Shared session view model owning application state and actions.
  * @param onBack Callback invoked when the user navigates back.
@@ -245,13 +245,13 @@ internal fun CoverAccountPanel(session: SessionViewModel) {
             Text(stringResource(R.string.save_account_settings))
         }
         session.message?.let { AccessibleMessage(it) }
-        HorizontalDivider(Modifier.padding(top = 8.dp))
+        HorizontalDivider(Modifier.padding(top = OliveSpace.sm), thickness = 0.5.dp, color = OliveHairline)
         DiscreetCoverEntry(
             enabled = !session.busy,
             onOpen = session.account::beginDiscreetEntry,
             onEmergency = if (session.coverAccountId != null && session.accountRole == AccountRole.USER)
                 session::sendCoverEmergency else null,
-            modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 16.dp),
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = OliveSpace.lg),
         )
     }
 }
@@ -286,6 +286,7 @@ internal object CoverLauncher {
         val aliases = listOf(
             "NewsLauncher",
             "FitnessLauncher",
+            "ZenLauncher",
             "BranchLauncher",
             "TreeLauncher"
         )
@@ -295,6 +296,7 @@ internal object CoverLauncher {
             AccountRole.USER -> when (selected) {
                 CoverType.NEWS -> "NewsLauncher"
                 CoverType.FITNESS -> "FitnessLauncher"
+                CoverType.ZEN -> "ZenLauncher"
             }
         }
         val changes = aliases.map { name ->

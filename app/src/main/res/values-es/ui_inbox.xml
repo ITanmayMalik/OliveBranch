@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inbox_add_someone">Añadir a alguien</string>
+    <string name="inbox_people">Personas</string>
+    <string name="inbox_options">Opciones de mensajes</string>
+    <string name="inbox_close_search">Cerrar la búsqueda de chats</string>
+    <string name="inbox_show_all">Mostrar todos los chats</string>
+    <string name="inbox_offline">Los servicios de mensajería no están disponibles en esta versión.</string>
+    <string name="inbox_load_failed">No se pudieron cargar los chats. Comprueba tu conexión y vuelve a intentarlo.</string>
+    <string name="inbox_invite_prompt">Introduce un código de invitación</string>
+    <string name="inbox_invite_required">Introduce el código de invitación.</string>
+    <string name="inbox_invite_claim_failed">No se pudo añadir el contacto. Comprueba el código y vuelve a intentarlo.</string>
+    <string name="inbox_invite_create_failed">No se pudo abrir la invitación. Comprueba tu conexión y vuelve a intentarlo.</string>
+    <string name="inbox_close_ticket_description">Los participantes podrán seguir leyendo el chat, pero no podrán enviar mensajes.</string>
+    <plurals name="inbox_chat_count">
+        <item quantity="one">%1$d conversación</item>
+        <item quantity="other">%1$d conversaciones</item>
+    </plurals>
+    <plurals name="inbox_unread_chats">
+        <item quantity="one">%1$d chat sin leer</item>
+        <item quantity="other">%1$d chats sin leer</item>
+    </plurals>
+</resources>

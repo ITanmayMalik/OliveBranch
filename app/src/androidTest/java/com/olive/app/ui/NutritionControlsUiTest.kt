@@ -18,6 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.platform.app.InstrumentationRegistry
@@ -131,6 +134,8 @@ class NutritionControlsUiTest {
     @Test fun foodEntryModesShareOneRowAndBarcodeHasCamera() {
         compose.setContent { OliveTheme { FoodSearchPage(true, PaddingValues(0.dp), { _, _, _, _ -> }) } }
         compose.onNodeWithTag("nutrition_manual_entry").assertIsDisplayed()
+        // The only mode chips are name search and barcode, with name search chosen first.
+        compose.onNode(hasText(context.getString(R.string.search_foods)) and isSelectable()).assertIsSelected()
         compose.onNodeWithText(context.getString(R.string.nutrition_all_foods)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.nutrition_generic)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.nutrition_branded)).assertDoesNotExist()

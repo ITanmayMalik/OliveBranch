@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_good_morning">صباح الخير</string>
+    <string name="home_good_afternoon">مساء الخير</string>
+    <string name="home_good_evening">مساء الخير</string>
+    <string name="home_support_title">هل تحتاج إلى الدعم الآن؟</string>
+    <string name="home_support_body">يمكن لأحد أعضاء الفريق أو خط الأزمات مساعدتك.</string>
+    <string name="home_support_staff">التحدث إلى أحد أعضاء الفريق</string>
+    <string name="home_helper">المساعد</string>
+    <string name="home_breathing">تنفّس بهدوء</string>
+    <string name="home_breathing_intro">خذ لحظة لنفسك. لا يُحفظ أي شيء هنا.</string>
+    <string name="home_breathing_tab">التنفّس</string>
+    <string name="home_grounding_tab">5-4-3-2-1</string>
+    <string name="home_breathe_in">شهيق</string>
+    <string name="home_breathe_hold">احبس النفس</string>
+    <string name="home_breathe_out">زفير</string>
+    <string name="home_breathing_paused">متوقف مؤقتًا</string>
+    <string name="home_breathing_count">%1$d</string>
+    <string name="home_breathing_pace">ثلاثة أنفاس. شهيق 4 ثوانٍ، حبس النفس 4 ثوانٍ، زفير 6 ثوانٍ.</string>
+    <string name="home_breathing_pause">إيقاف مؤقت</string>
+    <string name="home_breathing_resume">متابعة</string>
+    <string name="home_breathing_complete">اكتملت الجولة</string>
+    <string name="home_breathing_restart">بدء جولة أخرى</string>
+    <string name="home_ground_see">سمِّ 5 أشياء تراها.</string>
+    <string name="home_ground_touch">لاحظ 4 أشياء يمكنك لمسها.</string>
+    <string name="home_ground_hear">أنصت إلى 3 أشياء تسمعها.</string>
+    <string name="home_ground_smell">لاحظ شيئين تشمّهما.</string>
+    <string name="home_ground_taste">لاحظ شيئًا واحدًا تتذوقه.</string>
+    <string name="home_ground_progress">الخطوة %1$d من %2$d</string>
+    <string name="home_ground_done">أنت هنا، في هذه اللحظة. خذ نفسًا بطيئًا آخر.</string>
+    <string name="home_ground_next">التالي</string>
+    <string name="home_ground_back">رجوع</string>
+    <string name="home_ground_again">البدء من جديد</string>
+</resources>

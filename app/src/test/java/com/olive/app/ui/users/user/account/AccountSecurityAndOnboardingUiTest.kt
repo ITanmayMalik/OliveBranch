@@ -2,6 +2,8 @@ package com.olive.app.ui.users.user.account
 
 import android.app.Application
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -134,6 +136,7 @@ class AccountSecurityAndOnboardingUiTest {
             stage = 2
             compose.waitForIdle()
             compose.onNodeWithText("Alex Rivera").assertExists()
+            compose.onNodeWithTag("profile_private_show").performScrollTo().performClick()
             compose.onNodeWithText("100 Main St, Edmonton, AB, T5J 1N3, Canada").assertExists()
         }
     }
@@ -141,7 +144,7 @@ class AccountSecurityAndOnboardingUiTest {
     @Test
     fun onboardingProfileSetupAndQuestionnaireFormWork() {
         createUiTestSession(role = AccountRole.USER, screen = SessionScreen.ProfileSetup, localMode = true).use { handle ->
-            var intake = SafetyPlanIntake()
+            var intake by androidx.compose.runtime.mutableStateOf(SafetyPlanIntake())
             var saved = false
             var stage by mutableIntStateOf(0)
 
@@ -149,7 +152,7 @@ class AccountSecurityAndOnboardingUiTest {
                 OliveUiTestHost {
                     when (stage) {
                         0 -> ProfileSetup(handle.session)
-                        1 -> Column {
+                        1 -> Column(androidx.compose.ui.Modifier.verticalScroll(rememberScrollState())) {
                             OnboardingProgress(1, 2, 0, 2, listOf(true, false))
                             RequirementBullet("At least 8 characters", met = true, active = true)
                             OnboardingNavigation(back = {}, next = {})
@@ -170,9 +173,11 @@ class AccountSecurityAndOnboardingUiTest {
 
             stage = 1
             compose.waitForIdle()
-            compose.onNodeWithTag("intake_abuse_PHYSICAL").performClick()
-            compose.onNodeWithTag("intake_immigration_CITIZEN").performClick()
-            assertTrue(intake.abuseTypes.isNotEmpty())
+            compose.onNodeWithTag("intake_abuse_PHYSICAL").performScrollTo().performClick()
+            compose.onNodeWithTag("intake_immigration_CITIZEN").performScrollTo().performClick()
+            compose.waitForIdle()
+            assertTrue(intake.abuseTypes.map { it.name } == listOf("PHYSICAL"))
+            assertTrue(intake.immigrationStatus?.name == "CITIZEN")
 
             stage = 2
             compose.waitForIdle()

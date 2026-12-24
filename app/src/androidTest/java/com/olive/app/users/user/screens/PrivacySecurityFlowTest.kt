@@ -28,7 +28,7 @@ class PrivacySecurityFlowTest : OliveUiTestBase() {
             val session = ViewModelProvider(activity)[SessionViewModel::class.java]
             ScreenCapturePreferences.setEnabled(activity, requireNotNull(session.coverAccountId), false)
         }
-        click("safe_settings")
+        click("home_settings_row")
         click("settings_tab_privacy")
         val protection = compose.onNodeWithTag("block_screen_captures")
         protection.performScrollTo().assertIsOff().performClick().assertIsOn()
@@ -51,7 +51,7 @@ class PrivacySecurityFlowTest : OliveUiTestBase() {
             removed
         }
         unlock()
-        click("safe_settings")
+        click("home_settings_row")
         click("settings_tab_privacy")
         protection.performScrollTo().assertIsOn().performClick().assertIsOff()
         scenario.onActivity { assertFalse(secure(it)) }
@@ -127,7 +127,7 @@ class PrivacySecurityFlowTest : OliveUiTestBase() {
             assertLocked()
             session.account.submitPin("739182")
         }
-        waitFor("safe_settings")
+        waitFor("safe_home_content")
         compose.runOnIdle { assertNotNull(session.profile) }
         compose.onNodeWithTag("quick_exit").performClick()
         waitCover()
@@ -169,6 +169,7 @@ class PrivacySecurityFlowTest : OliveUiTestBase() {
             enrollment.put("lockedUntil", System.currentTimeMillis() - 1)
         }
         unlock()
+        openUserHome()
         clickAccessibleAction("safe_activity")
         waitFor("activity_list")
         compose.onNodeWithTag("activity_list").performScrollToNode(hasTestTag("attempt_row"))
@@ -205,12 +206,16 @@ class PrivacySecurityFlowTest : OliveUiTestBase() {
     fun backgroundAndInFlightUnlockNeverReopenSafeArea() {
         register(username = "privacy_tester")
         unlock()
+        compose.onNodeWithTag("safe_home_content").assertExists()
+        openUserHome()
         clickAccessibleAction("safe_profile")
+        compose.onNodeWithTag("profile_private_show").scrollClear().performClick()
         compose.onNodeWithText("Test Person Causing Harm").assertExists()
         compose.activityRule.scenario.onActivity { it.onUserLeaveHint() }
         waitCover()
         compose.onNodeWithText("Test Person Causing Harm").assertDoesNotExist()
         unlock()
+        openUserHome()
         clickAccessibleAction("safe_profile")
         compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
         compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
@@ -222,8 +227,11 @@ class PrivacySecurityFlowTest : OliveUiTestBase() {
         waitCover()
         compose.waitUntil(30_000) { !androidx.lifecycle.ViewModelProvider(compose.activity)[com.olive.app.ui.users.shared.navigation.SessionViewModel::class.java].busy }
         compose.waitForIdle()
+        compose.onNodeWithTag("safe_home_content").assertDoesNotExist()
         compose.onNodeWithTag("safe_contacts").assertDoesNotExist()
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("safe_home_content").assertDoesNotExist()
         compose.onNodeWithText("Your safe space").assertDoesNotExist()
     }
 
@@ -232,7 +240,7 @@ class PrivacySecurityFlowTest : OliveUiTestBase() {
     fun passwordChangeRequiresTheCurrentPassword() {
         register(username = "password_tester")
         unlock()
-        click("safe_settings")
+        openUserSettings()
         click("settings_tab_password")
         fill("current_password", "wrong-password")
         fill(

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Optional profile photo. -->
+<resources>
+    <string name="profile_photo_title">Your picture (optional)</string>
+    <string name="profile_photo_later">Optional. Continue without one and your initials will show. You can add it later in Profile.</string>
+    <string name="profile_photo_choose">Choose a picture</string>
+    <string name="profile_photo_change">Change picture</string>
+    <string name="profile_photo_remove">Remove picture</string>
+    <string name="profile_photo_working">Preparing your picture</string>
+    <string name="profile_photo_failed">That picture could not be saved. You can try again here or later in Profile.</string>
+    <string name="profile_photo_private">Only you see this picture. It is encrypted, stays on this phone and is never uploaded.</string>
+    <string name="profile_photo_description">Your picture</string>
+</resources>

@@ -26,7 +26,7 @@ import com.olive.app.support.createUiTestSession
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
 import com.olive.app.ui.users.user.dashboard.SafeArea
-import com.olive.app.ui.users.user.dashboard.SafeSupportControls
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -119,31 +119,31 @@ class LocationActiveNavAndDashboardDeepUiTest {
                 address = DeliveryAddress(city = "Edmonton"),
                 role = AccountRole.USER,
             )
-            var expanded by mutableStateOf(true)
             compose.setContent {
                 OliveUiTestHost {
                     SafeArea(session, exit = {})
-                    SafeSupportControls(
-                        session = session,
-                        exit = {},
-                        showExit = true,
-                        showSupport = true,
-                        expanded = expanded,
-                        onExpanded = { expanded = it },
-                    )
+
                 }
             }
             compose.waitForIdle()
+            compose.onNodeWithTag("support_menu_toggle").performClick()
+            compose.waitForIdle()
             compose.onNodeWithTag("support_walkthrough").performClick()
             compose.waitForIdle()
-            expanded = true
+            compose.runOnIdle { assertEquals(SafePage.Walkthrough, session.page) }
+            compose.onNodeWithTag("support_menu_toggle").performClick()
             compose.waitForIdle()
             compose.onNodeWithTag("support_location").performClick()
             compose.waitForIdle()
-            expanded = true
+            compose.runOnIdle { assertEquals(SafePage.Location, session.page) }
+            compose.runOnIdle { session.navigation.back() }
             compose.waitForIdle()
-            compose.onNodeWithTag("support_staff_help").performClick()
+            compose.runOnIdle { session.navigation.openSafePage(SafePage.Home) }
             compose.waitForIdle()
+            compose.onNodeWithTag("safe_home_content").assertExists()
+            compose.onNodeWithTag("home_talk_to_staff").performClick()
+            compose.waitForIdle()
+            compose.runOnIdle { assertEquals(SafePage.StaffHelp, session.page) }
             compose.onNodeWithTag("staff_help_back").assertExists().performClick()
             compose.waitForIdle()
         }

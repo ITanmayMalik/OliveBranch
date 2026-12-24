@@ -439,6 +439,8 @@ internal fun ChatConversation.toCacheJson() = JSONObject().apply {
     put("supportTag", supportTag)
     put("ticketSequence", ticketSequence)
     put("closedAt", closedAt)
+    put("staffClockedOutAt", staffClockedOutAt)
+    put("staffHandoverChoice", staffHandoverChoice)
 }
 
 /**
@@ -470,6 +472,8 @@ internal fun conversationFromCacheJson(value: JSONObject): ChatConversation {
         supportTag = value.optString("supportTag"),
         ticketSequence = value.optLong("ticketSequence", -1L),
         closedAt = value.optLong("closedAt"),
+        staffClockedOutAt = value.optLong("staffClockedOutAt"),
+        staffHandoverChoice = value.optString("staffHandoverChoice"),
     )
 }
 
@@ -878,6 +882,7 @@ class OliveFirebaseMessagingService : FirebaseMessagingService() {
                 callId,
                 callerId,
                 data["callName"].orEmpty(),
+                video = VoipMedia.parse(data["media"]) == VoipMedia.VIDEO,
             )
         }.onFailure { error ->
             Log.e(VoipPushTokenRegistration.TAG, "Could not show the incoming call notification", error)

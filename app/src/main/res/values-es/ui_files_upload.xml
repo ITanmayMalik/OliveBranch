@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_upload_add_files">Añadir archivos</string>
+    <string name="files_upload_photos_videos">Fotos y videos</string>
+    <string name="files_upload_documents">Documentos y PDF</string>
+    <string name="files_upload_camera">Tomar una foto</string>
+    <string name="files_upload_summary">Archivos: %1$d, pruebas: %2$d, sin conexión: %3$d</string>
+    <string name="files_upload_sending">Subiendo</string>
+    <string name="files_upload_selected">%1$d de %2$d seleccionados</string>
+    <string name="files_upload_badge_photo">Foto</string>
+    <string name="files_upload_badge_video">Video</string>
+    <string name="files_upload_badge_pdf">PDF</string>
+    <string name="files_upload_badge_audio">Audio</string>
+    <string name="files_upload_badge_doc">Doc</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Optional profile photo. -->
+<resources>
+    <string name="profile_photo_title">صورتك (اختيارية)</string>
+    <string name="profile_photo_later">اختيارية. تابع بدون صورة وستظهر الأحرف الأولى من اسمك. يمكنك إضافتها لاحقًا من الملف الشخصي.</string>
+    <string name="profile_photo_choose">اختيار صورة</string>
+    <string name="profile_photo_change">تغيير الصورة</string>
+    <string name="profile_photo_remove">إزالة الصورة</string>
+    <string name="profile_photo_working">جارٍ تجهيز صورتك</string>
+    <string name="profile_photo_failed">تعذر حفظ هذه الصورة. يمكنك المحاولة مرة أخرى هنا أو لاحقًا من الملف الشخصي.</string>
+    <string name="profile_photo_private">أنت وحدك ترى هذه الصورة. إنها مشفرة وتبقى على هذا الهاتف ولا يتم رفعها أبدًا.</string>
+    <string name="profile_photo_description">صورتك</string>
+</resources>

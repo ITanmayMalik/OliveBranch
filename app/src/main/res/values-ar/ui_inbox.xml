@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inbox_add_someone">إضافة شخص</string>
+    <string name="inbox_people">الأشخاص</string>
+    <string name="inbox_options">خيارات الرسائل</string>
+    <string name="inbox_close_search">إغلاق البحث في المحادثات</string>
+    <string name="inbox_show_all">عرض كل المحادثات</string>
+    <string name="inbox_offline">خدمات المراسلة غير متاحة في هذا الإصدار.</string>
+    <string name="inbox_load_failed">تعذر تحميل المحادثات. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="inbox_invite_prompt">إدخال رمز دعوة</string>
+    <string name="inbox_invite_required">أدخل رمز الدعوة.</string>
+    <string name="inbox_invite_claim_failed">تعذرت إضافة جهة الاتصال. تحقق من الرمز وحاول مرة أخرى.</string>
+    <string name="inbox_invite_create_failed">تعذر فتح الدعوة. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="inbox_close_ticket_description">سيتمكن المشاركون من قراءة المحادثة، لكن لن يتمكنوا من إرسال رسائل.</string>
+    <plurals name="inbox_chat_count">
+        <item quantity="zero">لا توجد محادثات</item>
+        <item quantity="one">محادثة واحدة</item>
+        <item quantity="two">محادثتان</item>
+        <item quantity="few">%1$d محادثات</item>
+        <item quantity="many">%1$d محادثة</item>
+        <item quantity="other">%1$d محادثة</item>
+    </plurals>
+    <plurals name="inbox_unread_chats">
+        <item quantity="zero">لا توجد محادثات غير مقروءة</item>
+        <item quantity="one">محادثة واحدة غير مقروءة</item>
+        <item quantity="two">محادثتان غير مقروءتين</item>
+        <item quantity="few">%1$d محادثات غير مقروءة</item>
+        <item quantity="many">%1$d محادثة غير مقروءة</item>
+        <item quantity="other">%1$d محادثة غير مقروءة</item>
+    </plurals>
+</resources>

@@ -238,16 +238,18 @@ internal class SessionNotes(private val runtime: SessionRuntime) {
      * @param title Title of the private note.
      * @param body Text of the private note.
      * @param newEntryId Stable identity for a new note across repeated save attempts.
+     * @param onSaved Runs once the text is safely stored, so the editor never closes on a failed save.
      */
     fun savePrivateEntry(
         id: String?, kind: PrivateEntryKind, title: String, body: String,
         incidentDate: String, incidentTime: String, incidentLocation: String,
         incidentLatitude: Double?, incidentLongitude: Double?, attachmentIds: List<String>,
         newEntryId: String = UUID.randomUUID().toString(),
-    ) {
+        onSaved: () -> Unit = {},
+    ): Boolean {
         with(runtime) {
             with(state) {
-                if (screen != SessionScreen.Safe || page != SafePage.Notes || busy) return
+                if (screen != SessionScreen.Safe || page != SafePage.Notes || busy) return false
                 val cleanTitle = title.trim()
                 val cleanBody = body.trim()
                 val cleanDate = incidentDate.trim()
@@ -256,18 +258,21 @@ internal class SessionNotes(private val runtime: SessionRuntime) {
                 if (cleanBody.isBlank()) {
                     message =
                         runtime.application.getString(R.string.write_something_before_saving)
-                    return
+                    return false
                 }
                 if (cleanTitle.length > 120 || cleanBody.length > 10_000) {
                     message =
                         runtime.application.getString(R.string.use_up_to_120_title_characters_and_10_000_detail_characters)
-                    return
+                    return false
                 }
-                val uid = enrollment?.uid ?: return
+                val uid = enrollment?.uid ?: return false
                 val existing =
                     id?.let { wanted -> privateEntries.firstOrNull { it.id == wanted && it.deletedAt == null } }
-                if (id != null && existing == null) return
-                if (id == null && privateEntries.any { it.id == newEntryId }) return
+                // An entry removed elsewhere while it was being edited is saved again as a new one, so no text is lost.
+                if (existing == null && privateEntries.any { it.id == newEntryId }) {
+                    onSaved()
+                    return true
+                }
                 val changes = existing?.let { old ->
                     buildList {
                         /**
@@ -287,7 +292,8 @@ internal class SessionNotes(private val runtime: SessionRuntime) {
                 }.orEmpty()
                 if (existing != null && changes.isEmpty()) {
                     message = runtime.application.getString(R.string.no_changes_to_save)
-                    return
+                    onSaved()
+                    return true
                 }
                 val now = System.currentTimeMillis()
                 val entry = PrivateEntry(
@@ -312,6 +318,7 @@ internal class SessionNotes(private val runtime: SessionRuntime) {
                     withContext(Dispatchers.IO) { store.savePrivateEntry(uid, entry) }
                     // Update the note list only while the same Safe App notes page is open.
                     if (epoch == token && screen == SessionScreen.Safe && page == SafePage.Notes) {
+                        onSaved()
                         privateEntries = withContext(Dispatchers.IO) { store.privateEntries(uid) }
                         message =
                             if (localMode) runtime.application.getString(R.string.saved_privately_on_this_device) else runtime.application.getString(
@@ -321,6 +328,7 @@ internal class SessionNotes(private val runtime: SessionRuntime) {
                     history.queueHistorySync()
                     secureSharing.syncEditedSharedEntry(entry)
                 }
+                return true
             }
         }
     }
@@ -624,16 +632,20 @@ internal class EmergencyResponseController(private val context: Context) {
      *
      * @param onUpdate Runs with the latest alerts.
      * @param onError Runs when observing alerts fails.
+     * @param onStale Runs when only cached data is available, so earlier alerts may be out of date.
      * @return Handle that stops alert observation when closed.
      */
     fun observeAlerts(
         onUpdate: (List<EmergencyAlert>) -> Unit,
         onError: (String?) -> Unit,
+        onStale: () -> Unit = {},
     ): ChatSubscription {
         val listener = FirebaseFirestore.getInstance().collection("emergencyReports")
             .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, failure ->
                 if (failure != null) onError(failure.localizedMessage)
-                if (snapshot != null && !snapshot.metadata.isFromCache) {
+                if (snapshot != null && snapshot.metadata.isFromCache) {
+                    onStale()
+                } else if (snapshot != null) {
                     onUpdate(snapshot.documents.mapNotNull { doc ->
                         val owner = doc.getString("ownerUid") ?: return@mapNotNull null
                         EmergencyAlert(

@@ -6,9 +6,7 @@ import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.onboarding.*
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -73,7 +71,6 @@ internal fun Welcome(session: SessionViewModel) {
     val uiText = rememberResourceText()
     var roleOpen by remember { mutableStateOf(false) }
     val role = session.account.role
-    val dark = LocalOliveDark.current
     val isOrg = role in setOf(AccountRole.STAFF, AccountRole.ADMIN)
     val scrollState = rememberScrollState()
     val headingFocus = remember { FocusRequester() }
@@ -84,14 +81,14 @@ internal fun Welcome(session: SessionViewModel) {
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val hasBoundedHeight = constraints.hasBoundedHeight
-        val minContentHeight = (maxHeight - 80.dp).coerceAtLeast(0.dp)
+        val minContentHeight = (maxHeight - 120.dp).coerceAtLeast(0.dp)
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .oliveScrollbar(scrollState)
                 .verticalScroll(scrollState)
-                .padding(horizontal = 24.dp)
-                .padding(top = 56.dp, bottom = 24.dp),
+                .padding(horizontal = OliveSpace.lg)
+                .padding(top = OliveSpace.xxl, bottom = OlivePrivateLayout.FloatingActionClearance),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
@@ -100,42 +97,38 @@ internal fun Welcome(session: SessionViewModel) {
                     .fillMaxWidth()
                     .then(if (hasBoundedHeight) Modifier.heightIn(min = minContentHeight) else Modifier),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.lg, Alignment.CenterVertically),
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 ) {
                     Surface(
-                        shape = oliveCorners(22.dp),
-                        color = if (dark) MaterialTheme.colorScheme.surfaceContainerHigh else OliveLight.PaleOlive,
-                        border = BorderStroke(
-                            1.dp,
-                            if (dark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f) else OliveLight.SageGreen
-                        ),
-                        shadowElevation = if (dark) 0.dp else 2.dp,
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = if (LocalOliveDark.current) OliveDepth.slate else OliveDepth.pearl,
+                        modifier = Modifier.size(92.dp).oliveLayer(OliveLevel.Card, androidx.compose.foundation.shape.CircleShape),
                     ) {
-                        Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
+                        Box(contentAlignment = Alignment.Center) {
                             Image(
                                 painter = painterResource(R.drawable.welcome_olive_logo),
                                 contentDescription = null,
                                 contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(58.dp),
+                                modifier = Modifier.size(56.dp),
                             )
                         }
                     }
                     Text(
                         text = if (isOrg) uiText(R.string.olive_tree) else uiText(R.string.olive_branch),
                         fontFamily = FontFamily.Serif,
-                        fontSize = 30.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.primary,
                         textAlign = TextAlign.Center,
                     )
                     Text(
                         text = uiText(R.string.welcome),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
@@ -151,21 +144,10 @@ internal fun Welcome(session: SessionViewModel) {
                     )
                 }
                 ModeNotice(session)
-                OliveCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = oliveCorners(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (dark) MaterialTheme.colorScheme.surfaceContainer else ElevatedPaper,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    border = BorderStroke(
-                        1.dp,
-                        if (dark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f) else OliveLight.SoftGray
-                    ),
-                ) {
+                OliveSection {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(OliveSpace.lg),
+                        verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
                     ) {
                         ExposedDropdownMenuBox(
                             expanded = roleOpen,
@@ -238,37 +220,10 @@ internal fun Welcome(session: SessionViewModel) {
                                 }
                             }
                         }
-                        Surface(
-                            shape = oliveCorners(14.dp),
-                            color = if (dark) MaterialTheme.colorScheme.surfaceContainerHigh else OliveLight.WarmWhite,
-                            border = BorderStroke(
-                                1.dp,
-                                if (dark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f) else OliveLight.LightSage
-                            ),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    welcomeRoleIcon(role),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Text(
-                                    text = role.localizedDescription(uiText),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (dark) 0.35f else 0.45f)
+                        Text(
+                            text = role.localizedDescription(uiText),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Muted,
                         )
                         // Users and safe contacts can create accounts here. Organization accounts are created by an admin.
                         if (role == AccountRole.USER || role == AccountRole.SAFE_CONTACT) {
@@ -435,7 +390,7 @@ internal fun Credentials(session: SessionViewModel, create: Boolean) {
     val confirmError =
         if (create && submitted && !confirmationValid) uiText(R.string.ui_passwords_differ) else null
     FormColumn {
-        Heading(
+        OnboardingTitle(
             if (create) uiText(
                 R.string.ui_create_your_value_account,
                 session.account.role.localizedTitle(uiText)
@@ -456,105 +411,135 @@ internal fun Credentials(session: SessionViewModel, create: Boolean) {
         if (stages > 1) OnboardingProgress(
             completed, totalRequired, 0, stages,
             List(stages) { index -> index == 0 && usernameValid && passwordValid && confirmationValid })
-        Field(
-            if (organizationLogin) uiText(R.string.ui_username_or_email) else uiText(R.string.username),
-            username,
-            "username",
-            enabled = !session.account.busy,
-            error = usernameError,
-            shakeTrigger = combinedShakeTrigger
-        ) {
-            username = it.take(if (create) 24 else 254)
-            submitted =
-                false
-            session.account.clearCredentialError()
-        }
-        // Only do this when create.
-        if (create) {
-            // UI spacing, keep related validation bullets close together below their input field.
-            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        if (!create) {
+            OnboardingGroup {
+                Field(
+                    if (organizationLogin) uiText(R.string.ui_username_or_email) else uiText(R.string.username),
+                    username,
+                    "username",
+                    enabled = !session.account.busy,
+                    error = usernameError,
+                    shakeTrigger = combinedShakeTrigger
+                ) {
+                    username = it.take(254)
+                    submitted = false
+                    session.account.clearCredentialError()
+                }
+                HorizontalDivider(color = OliveHairline, thickness = 0.5.dp)
+                Field(
+                    uiText(R.string.password),
+                    password,
+                    "password",
+                    secret = true,
+                    showSecretToggle = true,
+                    enabled = !session.account.busy,
+                    error = passwordError,
+                    newPassword = false,
+                    shakeTrigger = combinedShakeTrigger
+                ) {
+                    password = it.take(128)
+                    submitted = false
+                    session.account.clearCredentialError()
+                }
+            }
+        } else {
+            OnboardingGroup {
+                Field(
+                    uiText(R.string.username),
+                    username,
+                    "username",
+                    enabled = !session.account.busy,
+                    error = usernameError,
+                    shakeTrigger = combinedShakeTrigger
+                ) {
+                    username = it.take(24)
+                    submitted = false
+                    session.account.clearCredentialError()
+                }
+                // UI spacing, keep related validation bullets close together below their input field.
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    RequirementBullet(
+                        uiText(R.string.ui_8_24_characters),
+                        username.length in 8..24,
+                        username.isNotEmpty()
+                    )
+                    RequirementBullet(
+                        uiText(R.string.ui_letters_numbers_or),
+                        username.matches(Regex("[A-Za-z0-9_]+")),
+                        username.isNotEmpty()
+                    )
+                    RequirementBullet(
+                        uiText(R.string.ui_at_least_1_letter),
+                        InputPolicy.usernameHasLetter(username),
+                        username.isNotEmpty()
+                    )
+                }
+            }
+            OnboardingGroup {
+                Field(
+                    uiText(R.string.password),
+                    password,
+                    "password",
+                    secret = true,
+                    showSecretToggle = true,
+                    enabled = !session.account.busy,
+                    error = passwordError,
+                    newPassword = true,
+                    shakeTrigger = combinedShakeTrigger
+                ) {
+                    password = it.take(24)
+                    submitted = false
+                    session.account.clearCredentialError()
+                }
+                // UI spacing, password requirements read as one compact list.
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    RequirementBullet(
+                        uiText(R.string.ui_8_24_characters),
+                        InputPolicy.passwordHasValidLength(password),
+                        password.isNotEmpty()
+                    )
+                    RequirementBullet(
+                        uiText(R.string.ui_at_least_1_letter),
+                        InputPolicy.passwordHasLetter(password),
+                        password.isNotEmpty()
+                    )
+                    RequirementBullet(
+                        uiText(R.string.ui_at_least_1_number),
+                        InputPolicy.passwordHasNumber(password),
+                        password.isNotEmpty()
+                    )
+                    RequirementBullet(
+                        uiText(R.string.ui_at_least_1_special_character),
+                        InputPolicy.passwordHasSpecialCharacter(password),
+                        password.isNotEmpty()
+                    )
+                    RequirementBullet(
+                        uiText(R.string.password_excludes_username),
+                        InputPolicy.passwordExcludesUsername(password, username),
+                        password.isNotEmpty()
+                    )
+                }
+                HorizontalDivider(color = OliveHairline, thickness = 0.5.dp)
+                Field(
+                    uiText(R.string.confirm_password),
+                    confirm,
+                    "confirm_password",
+                    secret = true,
+                    showSecretToggle = true,
+                    enabled = !session.account.busy,
+                    error = confirmError,
+                    shakeTrigger = combinedShakeTrigger
+                ) {
+                    confirm = it.take(24)
+                    submitted = false
+                    session.account.clearCredentialError()
+                }
                 RequirementBullet(
-                    uiText(R.string.ui_8_24_characters),
-                    username.length in 8..24,
-                    username.isNotEmpty()
-                )
-                RequirementBullet(
-                    uiText(R.string.ui_letters_numbers_or),
-                    username.matches(Regex("[A-Za-z0-9_]+")),
-                    username.isNotEmpty()
-                )
-                RequirementBullet(
-                    uiText(R.string.ui_at_least_1_letter),
-                    InputPolicy.usernameHasLetter(username),
-                    username.isNotEmpty()
+                    uiText(R.string.ui_passwords_match),
+                    confirmationValid,
+                    password.isNotEmpty() || confirm.isNotEmpty()
                 )
             }
-        }
-        Field(
-            uiText(R.string.password),
-            password,
-            "password",
-            secret = true,
-            showSecretToggle = true,
-            enabled = !session.account.busy,
-            error = passwordError,
-            newPassword = create,
-            shakeTrigger = combinedShakeTrigger
-        ) {
-            password = it.take(if (create) 24 else 128)
-            submitted =
-                false
-            session.account.clearCredentialError()
-        }
-        // Registration shows confirmation and role fields that sign in does not need.
-        if (create) {
-            // UI spacing, password requirements read as one compact list.
-            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                RequirementBullet(
-                    uiText(R.string.ui_8_24_characters),
-                    InputPolicy.passwordHasValidLength(password),
-                    password.isNotEmpty()
-                )
-                RequirementBullet(
-                    uiText(R.string.ui_at_least_1_letter),
-                    InputPolicy.passwordHasLetter(password),
-                    password.isNotEmpty()
-                )
-                RequirementBullet(
-                    uiText(R.string.ui_at_least_1_number),
-                    InputPolicy.passwordHasNumber(password),
-                    password.isNotEmpty()
-                )
-                RequirementBullet(
-                    uiText(R.string.ui_at_least_1_special_character),
-                    InputPolicy.passwordHasSpecialCharacter(password),
-                    password.isNotEmpty()
-                )
-                RequirementBullet(
-                    uiText(R.string.password_excludes_username),
-                    InputPolicy.passwordExcludesUsername(password, username),
-                    password.isNotEmpty()
-                )
-            }
-            Field(
-                uiText(R.string.confirm_password),
-                confirm,
-                "confirm_password",
-                secret = true,
-                showSecretToggle = true,
-                enabled = !session.account.busy,
-                error = confirmError,
-                shakeTrigger = combinedShakeTrigger
-            ) {
-                confirm = it.take(24)
-                submitted = false
-                session.account.clearCredentialError()
-            }
-            RequirementBullet(
-                uiText(R.string.ui_passwords_match),
-                confirmationValid,
-                password.isNotEmpty() || confirm.isNotEmpty()
-            )
         }
         Status(session, showMessage = session.account.credentialFieldError == null)
         OnboardingNavigation(

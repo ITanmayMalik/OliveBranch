@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="admin_needs_attention">Necesita atención</string>
+    <string name="admin_overview">Resumen</string>
+    <string name="admin_manage">Gestionar</string>
+    <string name="admin_no_open_emergencies">No hay emergencias abiertas</string>
+    <string name="admin_checking_emergencies">Buscando alertas…</string>
+    <string name="admin_review_now">Revisar ahora</string>
+    <string name="admin_all_roles">Todos los roles</string>
+    <string name="admin_next_step">Siguiente: mira su ubicación en vivo y luego abre el informe.</string>
+    <string name="admin_next_step_location">Siguiente: mira su ubicación en vivo.</string>
+    <plurals name="admin_open_emergencies">
+        <item quantity="one">%d emergencia abierta</item>
+        <item quantity="many">%d de emergencias abiertas</item>
+        <item quantity="other">%d emergencias abiertas</item>
+    </plurals>
+    <plurals name="admin_tickets_need_you">
+        <item quantity="one">%d solicitud te necesita</item>
+        <item quantity="many">%d de solicitudes te necesitan</item>
+        <item quantity="other">%d solicitudes te necesitan</item>
+    </plurals>
+    <plurals name="admin_open_chats">
+        <item quantity="one">%d chat abierto</item>
+        <item quantity="many">%d de chats abiertos</item>
+        <item quantity="other">%d chats abiertos</item>
+    </plurals>
+    <string name="admin_status_clocked_out">Fuera de turno</string>
+    <string name="admin_status_available">Disponible</string>
+    <string name="admin_status_unavailable">No acepta chats nuevos</string>
+</resources>

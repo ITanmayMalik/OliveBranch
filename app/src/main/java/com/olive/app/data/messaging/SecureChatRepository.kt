@@ -861,7 +861,9 @@ data class SocialSnapshot(
 
 enum class FriendRelationship { AddFriend, RequestSent, IncomingRequest, Friends }
 
-internal enum class ChatMembershipAction { ADDED, REMOVED, ADMIN_HELP_REQUESTED }
+internal enum class ChatMembershipAction {
+    ADDED, REMOVED, ADMIN_HELP_REQUESTED, STAFF_CLOCKED_OUT, STAFF_RETURNED, STAFF_REPLACED,
+}
 
 internal data class ChatMembershipEvent(
     val id: String,
@@ -871,6 +873,8 @@ internal data class ChatMembershipEvent(
     val participantUid: String,
     val participantName: String,
     val createdAt: Long,
+    // Set only when one staff member replaced another.
+    val previousUid: String = "",
 )
 
 data class ChatConversation(
@@ -890,6 +894,9 @@ data class ChatConversation(
     val supportTag: String = "",
     val ticketSequence: Long = -1L,
     val closedAt: Long = 0L,
+    // Written only by the server. Zero means the assigned staff member is on duty.
+    val staffClockedOutAt: Long = 0L,
+    val staffHandoverChoice: String = "",
 ) {
     /**
      * Gives support staff an anonymous, stable label without exposing the user's account name.
@@ -975,6 +982,7 @@ internal fun supportTicketNumber(conversationId: String): String {
     return "#${number.toString().padStart(6, '0')}"
 }
 
+internal const val STAFF_HANDOVER_WAIT = "WAIT"
 internal const val SUPPORT_TAG_PLAN_CONSULT = "PLAN_CONSULT"
 internal const val SUPPORT_TAG_SUPPORT = "SUPPORT"
 internal const val SUPPORT_TAG_NEEDS_ADMIN = "NEEDS_ADMIN"

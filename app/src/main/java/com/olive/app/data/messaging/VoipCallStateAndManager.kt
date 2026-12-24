@@ -53,6 +53,26 @@ enum class VoipParticipantStatus {
 }
 enum class VoipCallStatus { ACTIVE, ENDED, DECLINED, MISSED }
 
+/** What a call was started as. Either person can still turn their camera on or off during any call. */
+enum class VoipMedia {
+    AUDIO,
+    VIDEO;
+
+    companion object {
+        /**
+         * Reads the server's media name.
+         *
+         * @param value Server value, blank when the call server is older than video calls.
+         * @param fallback Media used when the server does not say.
+         */
+        fun parse(value: String?, fallback: VoipMedia = AUDIO): VoipMedia = when (value?.lowercase(Locale.ROOT)) {
+            "video" -> VIDEO
+            "audio" -> AUDIO
+            else -> fallback
+        }
+    }
+}
+
 data class VoipParticipant(
     val userId: String,
     val status: VoipParticipantStatus
@@ -72,6 +92,7 @@ data class VoipCall(
     val acceptedAt: Long = 0L,
     val endedAt: Long = 0L,
     val endReason: String = "",
+    val media: VoipMedia = VoipMedia.AUDIO,
 )
 
 /**
@@ -123,6 +144,7 @@ data class VoipInvitation(
     val name: String,
     val status: VoipParticipantStatus,
     val expiresAt: Long = 0L,
+    val media: VoipMedia = VoipMedia.AUDIO,
 )
 
 // An interface that measures the status of the voip call.
@@ -194,6 +216,7 @@ class VoipManager(
      * @param name Display name for the new call.
      * @param callerId Firebase UID of the caller initiating the call.
      * @param conversationId Conversation whose participants are invited to the call.
+     * @param media Whether the caller starts a voice or a video call.
      */
     suspend fun startCall(
         name: String,
@@ -201,6 +224,7 @@ class VoipManager(
         participantIds: List<String>,
         callerName: String = name,
         conversationId: String,
+        media: VoipMedia = VoipMedia.AUDIO,
     ): VoipCall {
         // Stops incomplete or conflicting call details from reaching the server.
         require(name.isNotBlank()) { "Call name must not be blank" }
@@ -219,7 +243,9 @@ class VoipManager(
             .put("callerName", callerName.trim())
             .put("conversationId", conversationId)
             .put("participantIds", JSONArray(participantIds))
-        return parseCall(request("POST", "/api/calls", body))
+            .put("media", media.name.lowercase(Locale.ROOT))
+        // An older call server does not return media, so the caller keeps what it asked for.
+        return parseCall(request("POST", "/api/calls", body), fallbackMedia = media)
     }
 
     /**
@@ -478,8 +504,9 @@ class VoipManager(
      * Converts one call JSON object into the model used by the app.
      *
      * @param json Call record JSON returned by the server.
+     * @param fallbackMedia Media used when an older server does not return one.
      */
-    private fun parseCall(json: JSONObject): VoipCall =
+    private fun parseCall(json: JSONObject, fallbackMedia: VoipMedia = VoipMedia.AUDIO): VoipCall =
         VoipCall(
             callId = json.getString("callId"),
             name = json.getString("name"),
@@ -496,6 +523,7 @@ class VoipManager(
             acceptedAt = json.optLong("acceptedAt"),
             endedAt = json.optLong("endedAt"),
             endReason = json.optString("endReason"),
+            media = VoipMedia.parse(json.optString("media"), fallbackMedia),
         )
 
     /**
@@ -520,6 +548,7 @@ class VoipManager(
                     name = it.getString("name"),
                     status = parseParticipantStatus(it.getString("status")),
                     expiresAt = it.optLong("expiresAt"),
+                    media = VoipMedia.parse(it.optString("media")),
                 )
             }
         }
@@ -604,10 +633,12 @@ class VoipCallForegroundService : Service() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         }
+        // A disguised notification uses neutral text and does not name Quick exit. Ending the call stays possible.
+        val disguised = com.olive.app.notification.CoverNotificationIdentity.isDisguised(this)
         val notification = NotificationCompat.Builder(this, OliveNotificationManager.CHANNEL_ACTIVE_CALLS)
             .setSmallIcon(R.drawable.ic_notification_olive_branch)
-            .setContentTitle(if (com.olive.app.notification.CoverNotificationIdentity.isDisguised(this)) com.olive.app.notification.CoverNotificationIdentity.title(this) else getString(R.string.ui_voice_call))
-            .setContentText(getString(R.string.ui_call_running_in_background))
+            .setContentTitle(if (disguised) com.olive.app.notification.CoverNotificationIdentity.title(this) else getString(R.string.ui_voice_call))
+            .setContentText(getString(if (disguised) R.string.notification_neutral_update else R.string.ui_call_running_in_background))
             .setContentIntent(pendingIntent)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .addAction(
@@ -618,7 +649,7 @@ class VoipCallForegroundService : Service() {
             .apply {
                 if (intent.getBooleanExtra(EXTRA_QUICK_EXIT, false)) addAction(
                     android.R.drawable.ic_menu_close_clear_cancel,
-                    getString(R.string.quick_exit),
+                    getString(if (disguised) R.string.close else R.string.quick_exit),
                     callAction(ACTION_QUICK_EXIT, callId),
                 )
             }

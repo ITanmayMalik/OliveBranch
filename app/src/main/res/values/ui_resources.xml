@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="resources_hotlines_subtitle">Free, private help. Choose who you would like to reach.</string>
+    <string name="resources_region_heading">Your area</string>
+    <string name="resources_group_hotlines">Phone lines</string>
+    <string name="resources_group_shelters">Places to stay</string>
+    <string name="resources_group_legal">Help with the law</string>
+    <string name="resources_group_counseling">Counselling and support</string>
+    <string name="resources_group_crisis">Crisis help</string>
+    <string name="resources_no_results_title">Nothing found</string>
+    <string name="resources_more_directories">More places to look</string>
+    <string name="resources_yesterday">Yesterday</string>
+    <string name="resources_readiness_intro">A few quick steps help responders find you. Do them when it feels safe.</string>
+</resources>

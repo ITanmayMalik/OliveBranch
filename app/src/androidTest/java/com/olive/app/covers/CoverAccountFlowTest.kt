@@ -34,12 +34,12 @@ class CoverAccountFlowTest : OliveUiTestBase() {
     fun coverChoiceSwitchesNewsAndFitnessAndBothReachSafeArea() {
         register(username = "cover_switch_tester")
         unlock()
-        click("safe_settings")
-        listOf("news", "fitness").forEach {
+        openUserSettings()
+        click("settings_tab_profile")
+        listOf("news", "fitness", "zen").forEach {
             compose.onNodeWithTag("cover_choice_icon_$it", useUnmergedTree = true).assertExists()
         }
         click("cover_choice_news")
-        click("settings_tab_profile")
         compose.onNodeWithTag("settings_full_name").assertExists()
         compose.onNodeWithTag("quick_exit").performClick()
         waitFor("news_cover")
@@ -51,8 +51,9 @@ class CoverAccountFlowTest : OliveUiTestBase() {
         fill("news_search", "moon garden")
         waitFor("unlock_pin")
         enterPin("123456")
-        waitFor("safe_settings")
-        click("safe_settings")
+        waitFor("safe_home_content")
+        openUserSettings()
+        click("settings_tab_profile")
         // This flow checks switching covers; the sensor permission flow is tested separately.
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
             androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
@@ -62,7 +63,6 @@ class CoverAccountFlowTest : OliveUiTestBase() {
                 )
         }
         click("cover_choice_fitness")
-        click("settings_tab_profile")
         compose.onNodeWithTag("settings_full_name").assertExists()
         compose.onNodeWithTag("quick_exit").performClick()
         waitFor("fitness_home")
@@ -76,7 +76,18 @@ class CoverAccountFlowTest : OliveUiTestBase() {
         }
         waitFor("unlock_pin")
         enterPin("123456")
-        waitFor("safe_settings")
+        waitFor("safe_home_content")
+        openUserSettings()
+        click("settings_tab_profile")
+        click("cover_choice_zen")
+        compose.onNodeWithTag("settings_full_name").assertExists()
+        compose.onNodeWithTag("quick_exit").performClick()
+        waitFor("zen_today")
+        compose.onNodeWithTag("zen_page_title").assertIsFocused()
+        fill("zen_search", "moon garden")
+        waitFor("unlock_pin")
+        enterPin("123456")
+        waitFor("safe_home_content")
         signOutAndOpenOnboarding()
         waitFor("returning_user")
     }
@@ -88,6 +99,7 @@ class CoverAccountFlowTest : OliveUiTestBase() {
         click("fitness_account_settings")
         compose.onNodeWithTag("cover_full_name").assertTextContains("Test Person")
         compose.onNodeWithText("@cover_account_tester").assertExists()
+        compose.onNodeWithTag("sign_out").assertDoesNotExist()
         compose.onNodeWithTag("cover_sign_out").assertDoesNotExist()
         compose.onNodeWithTag("address_city").assertTextContains("Edmonton")
         compose.onNodeWithText("2000-01-02").assertDoesNotExist()
@@ -121,7 +133,8 @@ class CoverAccountFlowTest : OliveUiTestBase() {
             )
         }
         unlock()
-        waitFor("safe_profile")
+        waitFor("safe_home_content")
+        openUserHome()
         assertEquals("Cover edit must survive private entry", "Delivery Customer", session.profile?.fullName)
         clickAccessibleAction("safe_profile")
         try {

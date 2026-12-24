@@ -2,30 +2,36 @@
 package com.olive.app.ui.users.admin
 
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveCard as Card
-import com.olive.app.ui.shared.OliveIconButton as IconButton
-import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import com.olive.app.ui.shared.OliveOutlinedCard as OutlinedCard
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.security.InputPolicy
@@ -60,6 +66,8 @@ internal fun AdminAccounts(
     var noteTarget by remember { mutableStateOf<DirectoryUser?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
     var status by rememberSaveable { mutableIntStateOf(0) }
+    // Saved by name so the choice survives recreation; null means every role.
+    var roleFilter by rememberSaveable { mutableStateOf<String?>(null) }
     val expandedRoles = remember {
         mutableStateMapOf<AccountRole, Boolean>().apply {
             AccountRole.entries.forEach { role -> put(role, true) }
@@ -73,95 +81,137 @@ internal fun AdminAccounts(
             listState.scrollToItem(0)
         }
     }
-    LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
-        state = listState,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item("account_header") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ArrowBack,
-                        uiText(R.string.ui_back)
-                    )
+    Column(Modifier.fillMaxSize()) {
+        AdminTopBar(
+            backDescription = uiText(R.string.ui_back),
+            onBack = onBack,
+            scrolled = listState.canScrollBackward,
+            actions = {
+                TextButton(onClick = session::refreshAdminAccounts, enabled = !session.busy) {
+                    Text(stringResource(R.string.refresh))
                 }
-                Text(
-                    stringResource(R.string.accounts),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.semantics { heading() })
+            },
+        )
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f).padding(horizontal = OliveSpace.lg),
+            state = listState,
+            contentPadding = PaddingValues(bottom = 96.dp),
+        ) {
+            item("account_header") {
+                OliveLargeTitle(title = stringResource(R.string.accounts))
             }
-        }
-        item("account_actions") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            item("account_actions") {
                 Button(
                     onClick = onCreate,
                     enabled = !session.busy,
-                    modifier = Modifier.weight(1f)
-                ) { Text(stringResource(R.string.create_account)) }
-                OutlinedButton(
-                    onClick = session::refreshAdminAccounts,
-                    enabled = !session.busy,
-                    modifier = Modifier.weight(1f)
-                ) { Text(stringResource(R.string.refresh)) }
+                    modifier = Modifier.fillMaxWidth().padding(top = OliveSpace.md).heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Outlined.PersonAdd, contentDescription = null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(OliveSpace.sm))
+                    Text(stringResource(R.string.create_account))
+                }
             }
-        }
-        item("account_filters") {
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                label = { Text(uiText(R.string.admin_search_accounts)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(R.string.admin_all_account_statuses, R.string.ui_setup_complete, R.string.ui_setup_required)
-                    .forEachIndexed { index, label ->
-                        FilterChip(selected = status == index, onClick = { status = index }, label = { Text(uiText(label)) })
+            item("account_filters") {
+                OliveSection(Modifier.padding(top = OliveSpace.md)) {
+                    Column(Modifier.fillMaxWidth().padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+                        OutlinedTextField(
+                            value = search,
+                            onValueChange = { search = it },
+                            label = { Text(uiText(R.string.admin_search_accounts)) },
+                            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                            singleLine = true,
+                            shape = OlivePill,
+                            colors = oliveTextFieldColors(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                            listOf(R.string.admin_all_account_statuses, R.string.ui_setup_complete, R.string.ui_setup_required)
+                                .forEachIndexed { index, label ->
+                                    val full = uiText(label)
+                                    FilterChip(
+                                        selected = status == index,
+                                        onClick = { status = index },
+                                        shape = OlivePill,
+                                        colors = com.olive.app.ui.shared.oliveFilterChipColors(),
+                                        border = com.olive.app.ui.shared.oliveFilterChipBorder(status == index),
+                                        // The setup labels carry a leading separator; hide it on screen only.
+                                        label = {
+                                            Text(
+                                                full.withoutSeparator(),
+                                                modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(full) },
+                                            )
+                                        },
+                                    )
+                                }
+                        }
+                        HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                            FilterChip(
+                                selected = roleFilter == null,
+                                onClick = { roleFilter = null },
+                                shape = OlivePill,
+                                colors = com.olive.app.ui.shared.oliveFilterChipColors(),
+                                border = com.olive.app.ui.shared.oliveFilterChipBorder(roleFilter == null),
+                                label = { Text(stringResource(R.string.admin_all_roles)) },
+                            )
+                            AccountRole.entries.forEach { role ->
+                                FilterChip(
+                                    selected = roleFilter == role.name,
+                                    onClick = { roleFilter = role.name },
+                                    shape = OlivePill,
+                                    colors = com.olive.app.ui.shared.oliveFilterChipColors(),
+                                    border = com.olive.app.ui.shared.oliveFilterChipBorder(roleFilter == role.name),
+                                    label = { Text(role.localizedTitle(uiText)) },
+                                )
+                            }
+                        }
                     }
+                }
             }
-        }
-        if (session.showAdminAccountsSkeleton) {
-            item("loading_accounts") { LoadingSkeleton(SkeletonLayout.Accounts, rows = 3) }
-            return@LazyColumn
-        }
-        if (session.adminAccounts.isEmpty() && session.adminAccountsError == null) item("no_accounts") {
-            Text(uiText(R.string.ui_no_accounts_found), color = Muted)
-        }
-        AccountRole.entries.forEach { role ->
-            val accounts = session.adminAccounts.filter {
-                it.role == role && (status == 0 || it.profileComplete == (status == 1)) &&
-                    listOf(it.username, it.fullName, it.email).any { value -> value.contains(search.trim(), ignoreCase = true) }
+            if (session.showAdminAccountsSkeleton) {
+                item("loading_accounts") { LoadingSkeleton(SkeletonLayout.Accounts, rows = 3) }
+                return@LazyColumn
             }
-            item("role_${role.name}") {
-                AccountRoleHeader(
-                    role = role,
-                    accountCount = accounts.size,
-                    expanded = expandedRoles[role] != false,
-                    onExpandedChange = { expandedRoles[role] = it },
-                )
+            if (session.adminAccounts.isEmpty() && session.adminAccountsError == null) item("no_accounts") {
+                Text(uiText(R.string.ui_no_accounts_found), Modifier.padding(top = OliveSpace.md), color = Muted)
             }
-            if (expandedRoles[role] != false && accounts.isEmpty()) item("empty_${role.name}") {
-                Text(
-                    stringResource(R.string.admin_no_accounts_in_category),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    color = Muted,
-                )
+            AccountRole.entries.filter { roleFilter == null || it.name == roleFilter }.forEach { role ->
+                val accounts = session.adminAccounts.filter {
+                    it.role == role && (status == 0 || it.profileComplete == (status == 1)) &&
+                        listOf(it.username, it.fullName, it.email).any { value -> value.contains(search.trim(), ignoreCase = true) }
+                }
+                item("role_${role.name}") {
+                    AccountRoleHeader(
+                        role = role,
+                        accountCount = accounts.size,
+                        expanded = expandedRoles[role] != false,
+                        onExpandedChange = { expandedRoles[role] = it },
+                    )
+                }
+                if (expandedRoles[role] != false && accounts.isEmpty()) item("empty_${role.name}") {
+                    Text(
+                        stringResource(R.string.admin_no_accounts_in_category),
+                        modifier = Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
+                        color = Muted,
+                    )
+                }
+                if (expandedRoles[role] != false) itemsIndexed(accounts, key = { _, account -> account.uid }) { index, account ->
+                    AccountRow(
+                        account = account,
+                        first = index == 0,
+                        last = index == accounts.lastIndex,
+                        enabled = !session.busy,
+                        onNote = if (role == AccountRole.USER) ({
+                            noteTarget = DirectoryUser(account.uid, account.username)
+                        }) else null,
+                        onDelete = { onDelete(account) },
+                    )
+                }
             }
-            if (expandedRoles[role] != false) items(accounts, key = { it.uid }) { account ->
-                AccountRow(
-                    account = account,
-                    enabled = !session.busy,
-                    onNote = if (role == AccountRole.USER) ({
-                        noteTarget = DirectoryUser(account.uid, account.username)
-                    }) else null,
-                    onDelete = { onDelete(account) },
-                )
+            item("account_status") {
+                session.adminAccountsError?.let { AccessibleMessage(stringResource(it)) }
+                Status(session)
             }
-        }
-        item("account_status") {
-            session.adminAccountsError?.let { AccessibleMessage(stringResource(it)) }
-            Status(session)
         }
     }
     noteTarget?.let { target ->
@@ -184,23 +234,22 @@ private fun AccountRoleHeader(
     onExpandedChange: (Boolean) -> Unit,
 ) {
     val uiText = rememberResourceText()
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        TextButton(
-            onClick = { onExpandedChange(!expanded) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                "${role.localizedTitle(uiText)} ($accountCount)",
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Icon(
-                if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                contentDescription = null,
-            )
-        }
+    TextButton(
+        onClick = { onExpandedChange(!expanded) },
+        modifier = Modifier.fillMaxWidth().padding(top = OliveSpace.sm).heightIn(min = 48.dp),
+    ) {
+        Text(
+            "${role.localizedTitle(uiText)} ($accountCount)",
+            modifier = Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Icon(
+            if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+            contentDescription = null,
+        )
     }
 }
+
 /**
  * Shows user, trusted contact, staff, and admin totals as accessible cards.
  */
@@ -213,46 +262,36 @@ internal fun AccountCountGrid(counts: AccountCounts) {
         uiText(R.string.staff) to counts.staff,
         uiText(R.string.ui_admins) to counts.admins
     )
-    values.chunked(2).forEach { row ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            row.forEach { (label, count) ->
-                Card(Modifier.weight(1f).clearAndSetSemantics {
-                    contentDescription = "$count $label"
-                }) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            count.toString(),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                        )
-                        Text(label, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+        values.chunked(2).forEach { AdminStatRow(it) }
     }
 }
+
+/** The setup labels start with a separator meant for one-line text; chips show them without it. */
+private fun String.withoutSeparator(): String = trim().removePrefix("\u00B7").trim()
+
 /**
- * Shows one managed account and the actions allowed for it.
+ * Shows one managed account and the actions allowed for it, as one row of its role's grouped card.
  *
+ * @param first Whether this row opens the group.
+ * @param last Whether this row closes the group.
  * @param enabled Whether this feature or control is currently enabled.
  * @param onNote Called when note is triggered.
  * @param onDelete Called with this account when the user asks to delete it.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AccountRow(
     account: AdminAccountSummary,
+    first: Boolean,
+    last: Boolean,
     enabled: Boolean,
     onNote: (() -> Unit)?,
     onDelete: () -> Unit,
 ) {
     val uiText = rememberResourceText()
-    val roleStatus = account.role.localizedTitle(uiText) +
-        if (account.profileComplete) uiText(R.string.ui_setup_complete) else uiText(R.string.ui_setup_required)
+    val setup = if (account.profileComplete) uiText(R.string.ui_setup_complete) else uiText(R.string.ui_setup_required)
+    val roleStatus = account.role.localizedTitle(uiText) + setup
     val accountSummary = listOfNotNull(
         account.username,
         roleStatus,
@@ -261,39 +300,103 @@ private fun AccountRow(
         account.email.takeIf { it.isNotBlank() },
         uiText(R.string.ui_protected).takeIf { account.protected },
     ).joinToString(", ")
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).clearAndSetSemantics {
-                    contentDescription = accountSummary
-                }) {
-                    Text(account.username, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        roleStatus, color = Muted
-                    )
-                    if (account.fullName.isNotBlank()) Text(account.fullName)
-                    if (account.role == AccountRole.STAFF) Text(
-                        uiText(R.string.assigned_users_count, account.assignedUsers),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted,
-                    )
-                    if (account.email.isNotBlank()) Text(
-                        account.email,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted
-                    )
+    val card = MaterialTheme.shapes.large
+    val flat = CornerSize(0.dp)
+    val shape = card.copy(
+        topStart = if (first) card.topStart else flat,
+        topEnd = if (first) card.topEnd else flat,
+        bottomEnd = if (last) card.bottomEnd else flat,
+        bottomStart = if (last) card.bottomStart else flat,
+    )
+    Surface(
+        Modifier.fillMaxWidth().groupedCardEdge(shape, OliveHairline, first, last),
+        shape = shape,
+        color = ElevatedPaper,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column {
+            Column(Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                ) {
+                    OliveAvatar(account.username)
+                    Column(
+                        Modifier.weight(1f).clearAndSetSemantics { contentDescription = accountSummary },
+                        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                    ) {
+                        Text(account.username, style = MaterialTheme.typography.titleMedium)
+                        if (account.fullName.isNotBlank()) Text(account.fullName, style = MaterialTheme.typography.bodyMedium)
+                        if (account.email.isNotBlank()) Text(
+                            account.email,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Muted
+                        )
+                        if (account.role == AccountRole.STAFF) Text(
+                            uiText(R.string.assigned_users_count, account.assignedUsers),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Muted,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                        ) {
+                            OliveChip(account.role.localizedTitle(uiText), tint = account.role.chipTint())
+                            OliveChip(
+                                setup.withoutSeparator(),
+                                icon = if (account.profileComplete) Icons.Outlined.CheckCircle else Icons.Outlined.Schedule,
+                                tint = if (account.profileComplete) OliveTileColor.Leaf else OliveTileColor.Honey,
+                            )
+                            if (account.protected) OliveChip(
+                                uiText(R.string.ui_protected),
+                                icon = Icons.Outlined.Lock,
+                                tint = OliveTileColor.Rose,
+                            )
+                        }
+                    }
                 }
-                if (onNote != null) TextButton(
-                    onClick = onNote,
-                    enabled = enabled,
-                ) { Text(stringResource(R.string.private_note)) }
-                if (!account.protected) TextButton(
-                    onClick = onDelete,
-                    enabled = enabled
-                ) { Text(uiText(R.string.ui_delete)) }
+                if (onNote != null || !account.protected) FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.End),
+                ) {
+                    if (onNote != null) TextButton(
+                        onClick = onNote,
+                        enabled = enabled,
+                    ) { Text(stringResource(R.string.private_note)) }
+                    if (!account.protected) TextButton(
+                        onClick = onDelete,
+                        enabled = enabled,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) { Text(uiText(R.string.ui_delete)) }
+                }
             }
+            if (!last) HorizontalDivider(Modifier.padding(start = OliveSpace.lg), thickness = 0.5.dp, color = OliveHairline)
         }
     }
+}
+
+/**
+ * The hairline around a grouped section, drawn one row at a time. Edges shared with a neighbouring row
+ * are pushed outside the row and clipped away.
+ */
+private fun Modifier.groupedCardEdge(shape: Shape, color: Color, first: Boolean, last: Boolean) = drawWithContent {
+    drawContent()
+    val stroke = 0.5.dp.toPx()
+    val overflow = 24.dp.toPx()
+    val top = if (first) stroke / 2 else -overflow
+    val bottom = if (last) size.height - stroke / 2 else size.height + overflow
+    val outline = shape.createOutline(Size(size.width - stroke, bottom - top), layoutDirection, this)
+    clipRect {
+        translate(stroke / 2, top) { drawOutline(outline, color, style = Stroke(stroke)) }
+    }
+}
+
+/** Same role, same chip colour. */
+private fun AccountRole.chipTint() = when (this) {
+    AccountRole.USER -> OliveTileColor.Leaf
+    AccountRole.SAFE_CONTACT -> OliveTileColor.Teal
+    AccountRole.STAFF -> OliveTileColor.Sky
+    AccountRole.ADMIN -> OliveTileColor.Plum
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -344,8 +447,9 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                 Column(
                     Modifier.fillMaxWidth().heightIn(max = 520.dp)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.lg)
                 ) {
+                    DialogGroup {
                     ExposedDropdownMenuBox(
                         expanded = roleOpen,
                         onExpandedChange = { roleOpen = !roleOpen }) {
@@ -397,11 +501,8 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                         password = it.take(24)
                         showErrors = false
                     }
-                    HorizontalDivider()
-                    Text(
-                        uiText(R.string.ui_optional_onboarding_details),
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    }
+                    DialogGroup(uiText(R.string.ui_optional_onboarding_details)) {
                     Field(uiText(R.string.full_name), fullName, "admin_full_name") {
                         fullName = it.take(120)
                     }
@@ -461,6 +562,7 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                             )
                         }
                     }
+                    }
                 }
             },
             confirmButton = {
@@ -494,5 +596,18 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                 }) { Text(stringResource(R.string.create)) }
             },
             dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
+    }
+}
+
+
+/** One set of related fields in the create account form. */
+@Composable
+private fun DialogGroup(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    OliveSection(title = title) {
+        Column(
+            Modifier.fillMaxWidth().padding(OliveSpace.md),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            content = content,
+        )
     }
 }

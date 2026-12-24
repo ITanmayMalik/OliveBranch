@@ -3,20 +3,17 @@ package com.olive.app.ui.shared
 import android.content.res.Resources
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,10 +23,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.CardColors
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CardElevation
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
@@ -42,10 +36,8 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
-import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -64,24 +56,26 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.olive.app.BuildConfig
 import com.olive.app.R
@@ -189,8 +183,47 @@ internal val FruitShadow = Color(0xFF2C3E14)
 
 private val materialType = Typography()
 
-// Keep metadata legible and allow the system font scale to apply to every style.
-internal val OliveTypography = materialType.copy(
+/**
+ * Builds one step of the type scale.
+ *
+ * @param tracking Letter spacing relative to the font size, so it scales with the text.
+ */
+private fun TextStyle.step(size: Int, line: Int, weight: FontWeight, tracking: Float, title: Boolean): TextStyle = copy(
+    fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, letterSpacing = tracking.em,
+    lineBreak = if (title) LineBreak.Heading else lineBreak, fontFeatureSettings = "tnum",
+)
+
+/**
+ * Builds the app type scale. Large titles are tight and bold, and nothing is smaller than 14sp.
+ *
+ * @param joinedScript Whether to drop letter spacing, which would pull joined Arabic letters apart.
+ */
+private fun oliveTypography(joinedScript: Boolean): Typography {
+    val tight = if (joinedScript) 0f else 1f
+    return materialType.copy(
+        displayLarge = materialType.displayLarge.step(48, 54, FontWeight.Bold, -0.02f * tight, title = true),
+        displayMedium = materialType.displayMedium.step(40, 46, FontWeight.Bold, -0.02f * tight, title = true),
+        displaySmall = materialType.displaySmall.step(34, 41, FontWeight.Bold, -0.018f * tight, title = true),
+        headlineLarge = materialType.headlineLarge.step(30, 37, FontWeight.Bold, -0.015f * tight, title = true),
+        headlineMedium = materialType.headlineMedium.step(26, 32, FontWeight.Bold, -0.012f * tight, title = true),
+        headlineSmall = materialType.headlineSmall.step(22, 28, FontWeight.SemiBold, -0.01f * tight, title = true),
+        titleLarge = materialType.titleLarge.step(20, 26, FontWeight.SemiBold, -0.008f * tight, title = true),
+        titleMedium = materialType.titleMedium.step(17, 22, FontWeight.SemiBold, -0.004f * tight, title = true),
+        titleSmall = materialType.titleSmall.step(15, 20, FontWeight.SemiBold, 0f, title = true),
+        bodyLarge = materialType.bodyLarge.step(16, 23, FontWeight.Normal, 0f, title = false),
+        bodyMedium = materialType.bodyMedium.step(15, 21, FontWeight.Normal, 0f, title = false),
+        bodySmall = materialType.bodySmall.step(14, 20, FontWeight.Normal, 0f, title = false),
+        labelLarge = materialType.labelLarge.step(15, 20, FontWeight.SemiBold, 0f, title = false),
+        labelMedium = materialType.labelMedium.step(14, 19, FontWeight.Medium, 0f, title = false),
+        labelSmall = materialType.labelSmall.step(14, 19, FontWeight.Medium, 0f, title = false),
+    )
+}
+
+internal val OliveTypography = oliveTypography(joinedScript = false)
+private val oliveJoinedTypography = oliveTypography(joinedScript = true)
+
+// Covers keep their own type and corners so the private design never shows through them.
+private val coverTypography = materialType.copy(
     displayLarge = materialType.displayLarge.copy(lineBreak = LineBreak.Heading, fontFeatureSettings = "tnum"),
     displayMedium = materialType.displayMedium.copy(lineBreak = LineBreak.Heading, fontFeatureSettings = "tnum"),
     displaySmall = materialType.displaySmall.copy(lineBreak = LineBreak.Heading, fontFeatureSettings = "tnum"),
@@ -207,6 +240,14 @@ internal val OliveTypography = materialType.copy(
 )
 
 private val oliveShapes = Shapes(
+    extraSmall = oliveCorners(12.dp),
+    small = oliveCorners(16.dp),
+    medium = oliveCorners(20.dp),
+    large = oliveCorners(26.dp),
+    extraLarge = oliveCorners(32.dp),
+)
+
+private val coverShapes = Shapes(
     small = oliveCorners(12.dp),
     medium = oliveCorners(16.dp),
     large = oliveCorners(22.dp),
@@ -215,32 +256,32 @@ private val oliveShapes = Shapes(
 
 internal object OliveLight {
 // Core Olive brand and surface palette used across covers and the private Safe App.
-    val OliveGreen = Color(0xFF354E2C)
-    val Ink = Color(0xFF253322)
-    val Cream = Color(0xFFFAF9F5)
-    val Muted = Color(0xFF39492D)
+    val OliveGreen = Color(0xFF385038)
+    val Ink = Color(0xFF1D2820)
+    val Cream = Color(0xFFF7F8F5)
+    val Muted = Color(0xFF37473B)
     val Paper = Color.White
-    val PaleOlive = Color(0xFFE3EEDB)
-    val WarmWhite = Color(0xFFEEF2E8)
-    val LightSage = Color(0xFFDBE8D4)
-    val SageGreen = Color(0xFFCDE0C3)
-    val SoftGray = Color(0xFFD6D9CD)
-    val OliveOutline = Color(0xFF5D6952)
-    val OliveDivider = Color(0xFF68745F)
+    val PaleOlive = Color(0xFFE7EFE5)
+    val WarmWhite = Color(0xFFF0F3ED)
+    val LightSage = Color(0xFFDDE8DA)
+    val SageGreen = Color(0xFFCDE0C8)
+    val SoftGray = Color(0xFFD5DBD2)
+    val OliveOutline = Color(0xFF5D6B5F)
+    val OliveDivider = Color(0xFF667468)
     val OliveDarkDivider = Color(0xFF869A7D)
     val OliveError = Color(0xFF7A221E)
     val OliveErrorContainer = Color(0xFFFFE8E5)
     val DarkOlive = Color(0xFF314B28)
     val DarkSageSurface = Color(0xFF40563A)
     val MossGreen = Color(0xFF55622C)
-    val OliveBrown = Color(0xFF7A5326)
+    val OliveBrown = Color(0xFF5B611F)
 
 // Scrollbar track and thumb colors for scrollable lists and grids.
     val ScrollTrack = Color(0x24354E2C)
     val ScrollThumb = Color(0xB3354E2C)
 
 // Olive Fitness cover and nutrition/activity chart palette.
-    val FitnessBackground = Cream
+    val FitnessBackground = Color(0xFFF6FAF1)
     val FitnessSurface = Paper
     val FitnessAccent = OliveGreen
     val FitnessText = Ink
@@ -250,24 +291,24 @@ internal object OliveLight {
     val FitnessDarkCard = Color(0xFF263722)
     val FitnessStopRed = Color(0xFF8A453E)
     val DistanceGreen = Color(0xFF426230)
-    val BurnedOrange = Color(0xFF8B421B)
-    val EatenBrown = Color(0xFF6B5134)
+    val BurnedOrange = Color(0xFF56640F)
+    val EatenBrown = Color(0xFF48633A)
     val ProteinGreen = Color(0xFF45613C)
     val ProteinLime = Color(0xFFA7CA65)
-    val CarbohydrateGold = Color(0xFF745611)
-    val CarbohydrateBlue = Color(0xFF53BBD8)
-    val FatPlum = Color(0xFF784F69)
-    val FatPlumLight = Color(0xFFDDA8C9)
+    val CarbohydrateGold = Color(0xFF5C6212)
+    val CarbohydrateBlue = Color(0xFF8FD0A8)
+    val FatPlum = Color(0xFF2C6650)
+    val FatPlumLight = Color(0xFFA6D9BF)
 
 // Messaging, friend list, and voice call screen palette.
-    val ChatPageBackground = Color(0xFFF8F7F1)
-    val ChatIncomingBubble = Color(0xFFF0F2E8)
-    val ChatSentBubble = Color(0xFF354E2C)
+    val ChatPageBackground = Color(0xFFF3F8EE)
+    val ChatIncomingBubble = Color(0xFFEEF1E8)
+    val ChatSentBubble = OliveLight.OliveGreen
     val ChatBorder = OliveDivider
     val ChatDangerRed = Color(0xFF92362F)
     val OnlineIndicatorGreen = Color(0xFF5FD68E)
     val SoftCardSurface = Color(0xFFF3F6F0)
-    val WarmBannerYellow = Color(0xFFFFF7E1)
+    val WarmBannerYellow = Color(0xFFF2F7DA)
     val CallBackground = Color(0xFF172219)
     val CallControlBackground = Color(0xFF2B382D)
     val CallGreen = Color(0xFF4C7B40)
@@ -279,61 +320,89 @@ internal object OliveLight {
     val CardSoftMint = Color(0xFFF0F4EC)
     val IconBadgeEnabled = Color(0xFFDDE7D6)
     val NotePaperCream = Color(0xFFFFFDF4)
-    val IncidentPaper = Color(0xFFF8E7CE)
-    val IncidentAccent = Color(0xFF68451F)
+    val IncidentPaper = Color(0xFFEBF1D3)
+    val IncidentAccent = Color(0xFF3F4C17)
     val NoteTagMint = Color(0xFFE7EDE2)
-    val NoteMutedSurface = Color(0xFFF5F3EC)
+    val NoteMutedSurface = Color(0xFFF0F5EB)
 
 }
 
 internal val LocalOliveDark = staticCompositionLocalOf { false }
 
+/** True while a cover app is drawn, so covers keep the look they had before the private redesign. */
+internal val LocalOliveCover = staticCompositionLocalOf { false }
+
+private val CoverCream = Color(0xFFF6FAF1)
+private val CoverCharcoal = Color(0xFF131713)
+
 internal val OliveGreen = OliveLight.OliveGreen
 internal val Ink: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFFECEDEE) else OliveLight.Ink
+    @Composable get() = if (LocalOliveDark.current) Color(0xFFEDF3ED) else OliveLight.Ink
 internal val Cream: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF17181A) else OliveLight.Cream
+    @Composable get() = when {
+        LocalOliveCover.current -> if (LocalOliveDark.current) CoverCharcoal else CoverCream
+        LocalOliveDark.current -> OliveDepth.charcoal
+        else -> OliveDepth.mist
+    }
 internal val Muted: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFFCDD0D4) else OliveLight.Muted
+    @Composable get() = if (LocalOliveDark.current) Color(0xFFC7D1C9) else OliveLight.Muted
 internal val Paper = OliveLight.Paper
 internal val ElevatedPaper: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF202225) else OliveLight.Paper
+    @Composable get() = when {
+        !LocalOliveDark.current -> OliveLight.Paper
+        LocalOliveCover.current -> Color(0xFF1C211C)
+        else -> OliveDepth.slate
+    }
 internal val RaisedPaper: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF272A2E) else OliveLight.Paper
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF232723) else OliveLight.Paper
 internal val PaleOlive: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF272A2E) else OliveLight.PaleOlive
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF222A21) else Color(0xFFE4EEDB)
 internal val WarmWhite: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF202225) else OliveLight.WarmWhite
+    @Composable get() = if (LocalOliveDark.current) OliveDepth.slate else Color(0xFFF6F9F2)
 internal val LightSage: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF303338) else OliveLight.LightSage
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF252D24) else Color(0xFFEBEFE2)
 internal val SageGreen: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF363A40) else OliveLight.SageGreen
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF283326) else Color(0xFFD9E6CF)
 internal val SoftGray: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF4A4E55) else OliveLight.SoftGray
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF3E443D) else Color(0xFFCBD8C4)
 internal val OliveOutline: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFFADB1B8) else OliveLight.OliveOutline
+    @Composable get() = if (LocalOliveDark.current) Color(0xFFA5B4A1) else OliveLight.OliveOutline
 internal val OliveDivider: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFFA0A5AE) else OliveLight.OliveDivider
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF8E9D8A) else OliveLight.OliveDivider
 internal val OliveDarkDivider = OliveLight.OliveDarkDivider
+// Decorative separators only. Control outlines need the stronger OliveOutline.
+internal val OliveHairline: Color
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF2C312B) else Color(0xFFD6E1CF)
+internal val OliveTrack: Color
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF191D19) else Color(0xFFDDE7D6)
+/** Unfilled part of rings and progress bars. */
+internal val OliveProgressTrack: Color
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF394238) else Color(0xFFD3E2C8)
+internal val OliveSegmentThumb: Color
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF283626) else OliveLight.Paper
+internal val OliveHeroStart: Color
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF1F271E) else Color(0xFFEAF0E2)
+internal val OliveHeroEnd: Color
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF1F271E) else Color(0xFFEAF0E2)
 internal val OliveError: Color
     @Composable get() = if (LocalOliveDark.current) Color(0xFFFFB4AB) else OliveLight.OliveError
 // Used as foreground on camera/call/sent-message dark surfaces. Material errorContainer has its own dark role.
 internal val OliveErrorContainer = OliveLight.OliveErrorContainer
 internal val DarkOlive: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFFB4D5A1) else OliveLight.DarkOlive
+    @Composable get() = if (LocalOliveDark.current) OliveDepth.mint else OliveLight.DarkOlive
 internal val DarkSageSurface = OliveLight.DarkSageSurface
 internal val MossGreen: Color
     @Composable get() = if (LocalOliveDark.current) Color(0xFFB0C876) else OliveLight.MossGreen
 internal val OliveBrown: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFFDCB88F) else OliveLight.OliveBrown
+    @Composable get() = if (LocalOliveDark.current) Color(0xFFCBD58F) else OliveLight.OliveBrown
 internal val ScrollTrack: Color
     @Composable get() = if (LocalOliveDark.current) Color(0x28EDF1EB) else OliveLight.ScrollTrack
 internal val ScrollThumb: Color
     @Composable get() = if (LocalOliveDark.current) Color(0x99ADD499) else OliveLight.ScrollThumb
 internal val FitnessBackground: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF17181A) else OliveLight.FitnessBackground
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF131713) else OliveLight.FitnessBackground
 internal val FitnessSurface: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF202225) else OliveLight.FitnessSurface
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF1C211C) else OliveLight.FitnessSurface
 internal val FitnessAccent: Color
     @Composable get() = if (LocalOliveDark.current) Color(0xFFB4D5A1) else OliveLight.FitnessAccent
 internal val FitnessText: Color
@@ -342,28 +411,28 @@ internal val FitnessSubtle: Color
     @Composable get() = if (LocalOliveDark.current) Color(0xFFCDD0D4) else OliveLight.FitnessSubtle
 internal val FitnessHeroEnd = OliveLight.FitnessHeroEnd
 internal val FitnessWarmCard: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF272A2E) else OliveLight.FitnessWarmCard
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF232A23) else OliveLight.FitnessWarmCard
 internal val FitnessDarkCard = OliveLight.FitnessDarkCard
 internal val FitnessStopRed = OliveLight.FitnessStopRed
 internal val DistanceGreen: Color
     @Composable get() = if (LocalOliveDark.current) Color(0xFFB4D5A1) else OliveLight.DistanceGreen
 internal val BurnedOrange: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFFFFB585) else OliveLight.BurnedOrange
+    @Composable get() = if (LocalOliveDark.current) Color(0xFFD3DC8C) else OliveLight.BurnedOrange
 internal val EatenBrown: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF93D5E8) else OliveLight.EatenBrown
+    @Composable get() = if (LocalOliveDark.current) Color(0xFFA5DCB8) else OliveLight.EatenBrown
 internal val ProteinGreen: Color
     @Composable get() = if (LocalOliveDark.current) Color(0xFFB4D5A1) else OliveLight.ProteinGreen
 internal val ProteinLime = OliveLight.ProteinLime
 internal val CarbohydrateGold: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFFEED88F) else OliveLight.CarbohydrateGold
+    @Composable get() = if (LocalOliveDark.current) Color(0xFFDDE59A) else OliveLight.CarbohydrateGold
 internal val CarbohydrateBlue = OliveLight.CarbohydrateBlue
 internal val FatPlum: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFFF0C0DC) else OliveLight.FatPlum
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF9FD8BE) else OliveLight.FatPlum
 internal val FatPlumLight = OliveLight.FatPlumLight
 internal val ChatPageBackground: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF17181A) else OliveLight.ChatPageBackground
+    @Composable get() = if (LocalOliveDark.current) OliveDepth.charcoal else OliveLight.ChatPageBackground
 internal val ChatIncomingBubble: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF272A2E) else OliveLight.ChatIncomingBubble
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF232A23) else OliveLight.ChatIncomingBubble
 internal val ChatSentBubble = OliveLight.ChatSentBubble
 internal val ChatBorder: Color
     @Composable get() = OliveDivider
@@ -371,67 +440,81 @@ internal val ChatDangerRed: Color
     @Composable get() = if (LocalOliveDark.current) Color(0xFFFFB4AB) else OliveLight.ChatDangerRed
 internal val OnlineIndicatorGreen = OliveLight.OnlineIndicatorGreen
 internal val SoftCardSurface: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF202225) else OliveLight.SoftCardSurface
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF1C211C) else OliveLight.SoftCardSurface
 internal val WarmBannerYellow: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF2B2D30) else OliveLight.WarmBannerYellow
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF272E26) else OliveLight.WarmBannerYellow
 internal val CallBackground = OliveLight.CallBackground
 internal val CallControlBackground = OliveLight.CallControlBackground
 internal val CallGreen = OliveLight.CallGreen
 internal val CallRed = OliveLight.CallRed
 internal val CameraControlScrim = OliveLight.CameraControlScrim
 internal val CardTintEnabled: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF272A2E) else OliveLight.CardTintEnabled
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF232A23) else OliveLight.CardTintEnabled
 internal val CardSoftMint: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF202225) else OliveLight.CardSoftMint
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF1C211C) else OliveLight.CardSoftMint
 internal val IconBadgeEnabled: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF363A40) else OliveLight.IconBadgeEnabled
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF2F3A2E) else OliveLight.IconBadgeEnabled
 internal val NotePaperCream: Color
     @Composable get() = if (LocalOliveDark.current) Color(0xFF1A2219) else OliveLight.NotePaperCream
 internal val IncidentPaper: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF2B2D30) else OliveLight.IncidentPaper
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF272E26) else OliveLight.IncidentPaper
 internal val IncidentAccent: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFFF2CA93) else OliveLight.IncidentAccent
+    @Composable get() = if (LocalOliveDark.current) Color(0xFFD6DF9E) else OliveLight.IncidentAccent
 internal val NoteTagMint: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF272A2E) else OliveLight.NoteTagMint
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF222622) else OliveLight.NoteTagMint
 internal val NoteMutedSurface: Color
-    @Composable get() = if (LocalOliveDark.current) Color(0xFF272A2E) else OliveLight.NoteMutedSurface
+    @Composable get() = if (LocalOliveDark.current) Color(0xFF222622) else OliveLight.NoteMutedSurface
 
 internal val oliveLightColors = lightColorScheme(
-    primary = OliveLight.OliveGreen, onPrimary = Paper,
-    primaryContainer = OliveLight.PaleOlive, onPrimaryContainer = OliveLight.Ink,
-    secondary = OliveLight.OliveGreen, onSecondary = Paper,
-    secondaryContainer = OliveLight.PaleOlive, onSecondaryContainer = OliveLight.Ink,
-    tertiary = OliveLight.DarkOlive, onTertiary = Paper,
-    tertiaryContainer = OliveLight.LightSage, onTertiaryContainer = OliveLight.Ink,
-    background = OliveLight.Cream, onBackground = OliveLight.Ink,
-    surface = OliveLight.Cream, onSurface = OliveLight.Ink,
-    surfaceVariant = OliveLight.WarmWhite, onSurfaceVariant = OliveLight.Muted,
-    surfaceContainerLowest = Paper, surfaceContainerLow = OliveLight.CardTintEnabled,
-    surfaceContainer = OliveLight.WarmWhite, surfaceContainerHigh = OliveLight.LightSage,
-    surfaceContainerHighest = OliveLight.PaleOlive, surfaceTint = OliveGreen,
-    outline = OliveLight.OliveOutline, outlineVariant = OliveLight.OliveDivider,
-    inverseSurface = OliveLight.Ink, inverseOnSurface = OliveLight.Cream, inversePrimary = OliveLight.SageGreen,
+    primary = OliveDepth.petrol, onPrimary = Paper,
+    primaryContainer = Color(0xFFE4EEDB), onPrimaryContainer = OliveLight.Ink,
+    secondary = OliveDepth.mulberry, onSecondary = Paper,
+    secondaryContainer = Color(0xFFE3EDC8), onSecondaryContainer = OliveLight.Ink,
+    tertiary = Color(0xFF2A6B50), onTertiary = Paper,
+    tertiaryContainer = Color(0xFFDCEFE3), onTertiaryContainer = OliveLight.Ink,
+    background = OliveDepth.mist, onBackground = OliveLight.Ink,
+    surface = OliveDepth.mist, onSurface = OliveLight.Ink,
+    surfaceVariant = Color(0xFFE3EBDC), onSurfaceVariant = OliveLight.Muted,
+    surfaceContainerLowest = Paper, surfaceContainerLow = Color(0xFFF6F9F2),
+    surfaceContainer = Paper, surfaceContainerHigh = Color(0xFFE6EEDF),
+    surfaceContainerHighest = Color(0xFFDDE7D6), surfaceTint = OliveDepth.petrol,
+    outline = OliveLight.OliveOutline, outlineVariant = Color(0xFF5B695D),
+    inverseSurface = Color(0xFF1B241A), inverseOnSurface = Color(0xFFF6F4EE), inversePrimary = Color(0xFFA8D68C),
     error = OliveLight.OliveError, onError = Paper,
     errorContainer = OliveLight.OliveErrorContainer, onErrorContainer = OliveLight.OliveError,
 )
 
 internal val oliveDarkColors = androidx.compose.material3.darkColorScheme(
-    primary = Color(0xFFB4D5A1), onPrimary = Color(0xFF15220E),
-    primaryContainer = Color(0xFF272A2E), onPrimaryContainer = Color(0xFFECEDEE),
-    secondary = Color(0xFFCDD0D4), onSecondary = Color(0xFF15220E),
-    secondaryContainer = Color(0xFF303338), onSecondaryContainer = Color(0xFFECEDEE),
-    tertiary = Color(0xFFB4D5A1), onTertiary = Color(0xFF15220E),
-    tertiaryContainer = Color(0xFF2B2D30), onTertiaryContainer = Color(0xFFECEDEE),
-    background = Color(0xFF17181A), onBackground = Color(0xFFECEDEE),
-    surface = Color(0xFF17181A), onSurface = Color(0xFFECEDEE),
-    surfaceVariant = Color(0xFF272A2E), onSurfaceVariant = Color(0xFFCDD0D4),
-    surfaceContainerLowest = Color(0xFF121315), surfaceContainerLow = Color(0xFF1C1E21),
-    surfaceContainer = Color(0xFF202225), surfaceContainerHigh = Color(0xFF272A2E),
-    surfaceContainerHighest = Color(0xFF303338), surfaceTint = Color(0xFFB4D5A1),
-    outline = Color(0xFFADB1B8), outlineVariant = Color(0xFFA0A5AE),
-    inverseSurface = Color(0xFFECEDEE), inverseOnSurface = Color(0xFF17181A), inversePrimary = OliveLight.OliveGreen,
+    primary = OliveDepth.mint, onPrimary = OliveDepth.charcoal,
+    primaryContainer = Color(0xFF202B1F), onPrimaryContainer = Color(0xFFEDF3ED),
+    secondary = Color(0xFFC5D99A), onSecondary = OliveDepth.charcoal,
+    secondaryContainer = Color(0xFF27321D), onSecondaryContainer = Color(0xFFEDF3ED),
+    tertiary = Color(0xFF9FD8BE), onTertiary = OliveDepth.charcoal,
+    tertiaryContainer = Color(0xFF1B2B24), onTertiaryContainer = Color(0xFFEDF3ED),
+    background = OliveDepth.charcoal, onBackground = Color(0xFFEDF3ED),
+    surface = OliveDepth.charcoal, onSurface = Color(0xFFEDF3ED),
+    surfaceVariant = Color(0xFF222622), onSurfaceVariant = Color(0xFFC7D1C9),
+    surfaceContainerLowest = Color(0xFF0C0E0C), surfaceContainerLow = Color(0xFF161916),
+    surfaceContainer = OliveDepth.slate, surfaceContainerHigh = Color(0xFF222622),
+    surfaceContainerHighest = Color(0xFF292C29), surfaceTint = OliveDepth.mint,
+    outline = Color(0xFFA5B4A1), outlineVariant = Color(0xFF8E9D8A),
+    inverseSurface = Color(0xFFEDF3ED), inverseOnSurface = OliveDepth.charcoal, inversePrimary = OliveDepth.petrol,
     error = Color(0xFFFFB4AB), onError = Color(0xFF3B0B07),
     errorContainer = Color(0xFF4C1F1C), onErrorContainer = Color(0xFFFFDAD5),
+)
+
+private val coverLightColors = oliveLightColors.copy(
+    primary = OliveLight.OliveGreen, secondary = OliveLight.OliveGreen,
+    background = CoverCream, surface = CoverCream, inverseOnSurface = CoverCream,
+    surfaceContainerLow = OliveLight.CardTintEnabled, surfaceContainer = OliveLight.WarmWhite,
+    surfaceContainerHigh = OliveLight.LightSage, surfaceContainerHighest = OliveLight.PaleOlive,
+)
+
+private val coverDarkColors = oliveDarkColors.copy(
+    background = CoverCharcoal, surface = CoverCharcoal,
+    surfaceContainerLowest = Color(0xFF121315), surfaceContainerLow = Color(0xFF191E19),
+    surfaceContainer = Color(0xFF1C211C), surfaceContainerHigh = Color(0xFF232A23),
+    surfaceContainerHighest = Color(0xFF2B332B),
 )
 
 /**
@@ -443,180 +526,32 @@ internal val oliveDarkColors = androidx.compose.material3.darkColorScheme(
 internal fun OliveTheme(content: @Composable () -> Unit) {
     val mode = rememberAppearanceMode()
     val dark = mode.isDark(androidx.compose.foundation.isSystemInDarkTheme())
-    val colors = if (dark) oliveDarkColors else oliveLightColors
+    val cover = LocalOliveCover.current
+    val colors = when {
+        cover -> if (dark) coverDarkColors else coverLightColors
+        dark -> oliveDarkColors
+        else -> oliveLightColors
+    }
+    val typography = when {
+        cover -> coverTypography
+        LocalLayoutDirection.current == LayoutDirection.Rtl -> oliveJoinedTypography
+        else -> OliveTypography
+    }
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 48.dp, LocalOliveDark provides dark) {
-        MaterialTheme(colorScheme = colors, typography = OliveTypography, shapes = oliveShapes) {
+        MaterialTheme(colorScheme = colors, typography = typography, shapes = if (cover) coverShapes else oliveShapes) {
             CompositionLocalProvider(LocalContentColor provides colors.onBackground, content = content)
         }
     }
 }
 
-private val OliveCardElevation: CardElevation
-    @Composable get() = CardDefaults.cardElevation(
-        defaultElevation = 2.dp, pressedElevation = 0.dp, focusedElevation = 2.dp, hoveredElevation = 3.dp,
-    )
-
-private val OliveOutlinedElevation: CardElevation
-    @Composable get() = CardDefaults.outlinedCardElevation(
-        defaultElevation = 1.dp, pressedElevation = 0.dp, focusedElevation = 1.dp, hoveredElevation = 2.dp,
-    )
-
 /**
- * Renders a static elevated card.
+ * Draws a cover app with its own colours, type, and corners instead of the private design.
  *
- * @param modifier The Compose modifier applied to the component.
- * @param shape The shape used to draw the component.
- * @param colors The colors for the control's visual states.
- * @param elevation The elevation used for the component's shadow or surface treatment.
- * @param border The optional stroke drawn around the component.
- * @param content The composable content to render inside the component.
+ * @param content The cover to render.
  */
 @Composable
-internal fun OliveCard(
-    modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.shapes.large,
-    colors: CardColors = CardDefaults.cardColors(),
-    elevation: CardElevation = OliveCardElevation,
-    border: BorderStroke? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val resolvedBorder = border ?: if (LocalOliveDark.current) BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.28f)) else null
-    androidx.compose.material3.Card(modifier, shape, colors.withOliveContrast(scheme), elevation, resolvedBorder, content)
-}
-
-/**
- * Renders a clickable elevated card with themed press animations.
- *
- * @param onClick Runs when the user activates the control.
- * @param modifier The Compose modifier applied to the component.
- * @param enabled Whether the control or feature is enabled.
- * @param shape The shape used to draw the component.
- * @param colors The colors for the control's visual states.
- * @param elevation The elevation used for the component's shadow or surface treatment.
- * @param border The optional stroke drawn around the component.
- * @param interactionSource The source that reports press and focus interactions.
- * @param content The composable content to render inside the component.
- */
-@Composable
-internal fun OliveCard(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    shape: Shape = MaterialTheme.shapes.large,
-    colors: CardColors = CardDefaults.cardColors(),
-    elevation: CardElevation = OliveCardElevation,
-    border: BorderStroke? = null,
-    interactionSource: MutableInteractionSource? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val source = rememberOliveInteraction(interactionSource)
-    val scheme = MaterialTheme.colorScheme
-    val resolvedBorder = border ?: if (LocalOliveDark.current) BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.28f)) else null
-    androidx.compose.material3.Card(
-        onClick, modifier.olivePress(source, enabled, depth = .018f), enabled, shape,
-        colors.withOliveContrast(scheme), elevation, resolvedBorder, source, content,
-    )
-}
-
-/**
- * Renders a static outlined card.
- *
- * @param modifier The Compose modifier applied to the component.
- * @param shape The shape used to draw the component.
- * @param colors The colors for the control's visual states.
- * @param elevation The elevation used for the component's shadow or surface treatment.
- * @param border The optional stroke drawn around the component.
- * @param content The composable content to render inside the component.
- */
-@Composable
-internal fun OliveOutlinedCard(
-    modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.shapes.large,
-    colors: CardColors = CardDefaults.outlinedCardColors(),
-    elevation: CardElevation = OliveOutlinedElevation,
-    border: BorderStroke = CardDefaults.outlinedCardBorder(),
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    androidx.compose.material3.OutlinedCard(modifier, shape, colors.withOliveContrast(MaterialTheme.colorScheme), elevation, border, content)
-}
-
-/**
- * Renders a clickable outlined card with themed press animations.
- *
- * @param onClick Runs when the user activates the control.
- * @param modifier The Compose modifier applied to the component.
- * @param enabled Whether the control or feature is enabled.
- * @param shape The shape used to draw the component.
- * @param colors The colors for the control's visual states.
- * @param elevation The elevation used for the component's shadow or surface treatment.
- * @param border The optional stroke drawn around the component.
- * @param interactionSource The source that reports press and focus interactions.
- * @param content The composable content to render inside the component.
- */
-@Composable
-internal fun OliveOutlinedCard(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    shape: Shape = MaterialTheme.shapes.large,
-    colors: CardColors = CardDefaults.outlinedCardColors(),
-    elevation: CardElevation = OliveOutlinedElevation,
-    border: BorderStroke = CardDefaults.outlinedCardBorder(enabled),
-    interactionSource: MutableInteractionSource? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val source = rememberOliveInteraction(interactionSource)
-    androidx.compose.material3.OutlinedCard(
-        onClick, modifier.olivePress(source, enabled, depth = .018f), enabled, shape,
-        colors.withOliveContrast(MaterialTheme.colorScheme), elevation, border, source, content,
-    )
-}
-
-/**
- * Adds the same press feedback to custom dashboard tiles.
- *
- * @param onClick Runs when the user activates the control.
- * @param modifier The Compose modifier applied to the component.
- * @param enabled Whether the control or feature is enabled.
- * @param shape The shape used to draw the component.
- * @param color The base color to draw.
- * @param contentColor The color inherited by text and icons in the content.
- * @param border The optional stroke drawn around the component.
- * @param tonalElevation The tonal elevation applied to the Material surface.
- * @param content The composable content to render inside the component.
- */
-@Composable
-internal fun OliveActionSurface(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    shape: Shape = MaterialTheme.shapes.extraLarge,
-    color: Color = MaterialTheme.colorScheme.surface,
-    contentColor: Color = contentColorFor(color),
-    border: BorderStroke? = null,
-    tonalElevation: Dp = 0.dp,
-    content: @Composable () -> Unit,
-) {
-    val source = rememberOliveInteraction()
-    val pressed by source.collectIsPressedAsState()
-    val shadow by animateDpAsState(
-        if (enabled && !pressed) 3.dp else 0.dp,
-        label = "Olive tile elevation",
-    )
-    Surface(
-        onClick = onClick,
-        modifier = modifier.olivePress(source, enabled, depth = .018f),
-        enabled = enabled,
-        shape = shape,
-        color = color,
-        contentColor = readableOliveContent(color, contentColor),
-        tonalElevation = tonalElevation,
-        shadowElevation = shadow,
-        border = border,
-        interactionSource = source,
-        content = content,
-    )
+internal fun OliveCoverDesign(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalOliveCover provides true) { OliveTheme(content) }
 }
 
 /**
@@ -634,7 +569,7 @@ internal fun Modifier.olivePress(
     enabled: Boolean = true,
     depth: Float = .035f,
 ): Modifier {
-    if (!enabled) return this
+    if (!enabled || !isMotionEnabled(androidx.compose.ui.platform.LocalContext.current)) return this
 
     val touchSource = remember { MutableInteractionSource() }
     val touchPressed = rememberOlivePressFeedback(touchSource)
@@ -642,7 +577,8 @@ internal fun Modifier.olivePress(
     val pressed = touchPressed.value || controlPressed.value
     val movement = animateFloatAsState(
         targetValue = if (pressed) 1f else 0f,
-        animationSpec = if (pressed) snap() else tween(120),
+        // Settles within a quarter second, with one small overshoot.
+        animationSpec = if (pressed) snap() else spring(dampingRatio = .6f, stiffness = 800f),
         label = "Olive press",
     )
 
@@ -805,50 +741,21 @@ internal fun OliveUndoOverlay(
 }
 
 internal object OlivePrivateLayout {
-    val ScreenPadding = 20.dp
-    val SectionSpacing = 24.dp
-    val GroupShape = oliveCorners(32.dp)
-    val HeaderActionSize = 50.dp
-    val FloatingActionClearance = 88.dp
+    val ScreenPadding = 16.dp
+    val SectionSpacing = 20.dp
+    val GroupShape = oliveCorners(16.dp)
+    val HeaderActionSize = 48.dp
+    val FloatingActionClearance = 84.dp
 }
 
-private val defaultTypography = OliveTypography
-private val privateTypography = defaultTypography.copy(
-    displaySmall = defaultTypography.displaySmall.copy(
-        fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold
-    ),
-    headlineSmall = defaultTypography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-    titleLarge = defaultTypography.titleLarge.copy(
-        fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold
-    ),
-    titleMedium = defaultTypography.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp),
-)
-
 /**
- * Opt in from private screens so covers and role portals retain their own appearance.
+ * Inherits the active feature palette and shared type scale.
  *
  * @param content Composable content lambda rendered inside this container.
  */
 @Composable
 internal fun OlivePrivateDesign(content: @Composable () -> Unit) {
-    val dark = LocalOliveDark.current
-    val inheritedColors = MaterialTheme.colorScheme
-    val colors = inheritedColors.copy(
-        tertiary = inheritedColors.secondary,
-        onTertiary = inheritedColors.onSecondary,
-        tertiaryContainer = inheritedColors.secondaryContainer,
-        onTertiaryContainer = inheritedColors.onSecondaryContainer,
-        surfaceContainer = if (dark) inheritedColors.surfaceContainer else inheritedColors.surfaceContainerLowest,
-        surfaceContainerHigh = if (dark) inheritedColors.surfaceContainerHigh else CardTintEnabled,
-        surfaceContainerHighest = if (dark) inheritedColors.surfaceContainerHighest else PaleOlive,
-        outlineVariant = OliveDivider,
-    )
-    MaterialTheme(
-        colorScheme = colors,
-        typography = privateTypography,
-        shapes = MaterialTheme.shapes.copy(extraLarge = OlivePrivateLayout.GroupShape),
-        content = content,
-    )
+    content()
 }
 
 /**
@@ -866,16 +773,16 @@ internal fun FloatingQuickExit(onClick: () -> Unit, modifier: Modifier = Modifie
     val dark = LocalOliveDark.current
     ExtendedFloatingActionButton(
         onClick = onClick,
-        modifier = modifier.olivePress(source).border(1.dp, if (dark) MaterialTheme.colorScheme.outline else SageGreen, shape)
+        modifier = modifier.olivePress(source).oliveGloss(shape).border(1.5.dp, OliveDepth.mint.copy(alpha = .6f), shape)
             .walkthroughTarget("quick_exit")
             .testTag("quick_exit").semantics { contentDescription = label },
         expanded = !compact,
         shape = shape,
         interactionSource = source,
-        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp, pressedElevation = 1.dp),
-        containerColor = if (dark) Color(0xFF2B4224) else OliveGreen,
+        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 10.dp, pressedElevation = 4.dp),
+        containerColor = if (dark) Color(0xFF2A422B) else OliveGreen,
         contentColor = Paper,
-        icon = { Icon(Icons.Outlined.Close, contentDescription = null) },
+        icon = { Icon(Icons.AutoMirrored.Outlined.ExitToApp, contentDescription = null) },
         text = { Text(stringResource(R.string.quick_exit), Modifier.clearAndSetSemantics {}) },
     )
 }
@@ -907,7 +814,10 @@ internal fun systemLocale(): Locale = remember(LocalConfiguration.current) {
 /** Disabled fields remain readable. The disabled state is conveyed by their surface and semantics. */
 @Composable
 internal fun oliveTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+    unfocusedBorderColor = if (LocalOliveCover.current) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
+    unfocusedContainerColor = if (LocalOliveCover.current) Color.Transparent else ElevatedPaper,
+    focusedContainerColor = if (LocalOliveCover.current) Color.Transparent else ElevatedPaper,
+    errorContainerColor = if (LocalOliveCover.current) Color.Transparent else ElevatedPaper,
     disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
     disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
     disabledBorderColor = MaterialTheme.colorScheme.outline,

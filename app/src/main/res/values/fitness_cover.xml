@@ -157,4 +157,5 @@
     <string name="fitness_questionnaire_estimate_disclaimer">These targets are starting fitness estimates and are not medical advice.</string>
     <string name="fitness_questionnaire_save_goals">Save goals</string>
     <string name="fitness_questionnaire_customize_goals">Save and fine-tune numbers</string>
+    <string name="fitness_portion_macros">P %1$s g · C %2$s g · F %3$s g</string>
 </resources>

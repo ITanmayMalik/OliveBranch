@@ -1,8 +1,8 @@
 // Shows conversation members and shared items away from the message timeline.
 package com.olive.app.ui.users.shared.messaging
 
+import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveCard as Card
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import androidx.activity.compose.BackHandler
@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -208,6 +207,8 @@ internal fun ChatInfoDialog(
                             Text(stringResource(R.string.cancel))
                         }
                     }
+                    // Top corner of the sheet, so it never covers the list or the bottom actions.
+                    if (quickExit != null) FloatingQuickExit(quickExit, Modifier.padding(start = 4.dp), compact = true)
                 }
                 if (!showAddPeople && canLeave) TextButton(
                     onClick = { confirmLeave = true }, enabled = session.staffSupport.saving == 0,
@@ -233,7 +234,7 @@ internal fun ChatInfoDialog(
                     )
                 }
                 val contentPadding = PaddingValues(
-                    start = 20.dp, top = 16.dp, end = 20.dp, bottom = if (quickExit != null) 92.dp else 24.dp,
+                    start = 20.dp, top = 16.dp, end = 20.dp, bottom = 24.dp,
                 )
                 if (showAddPeople) {
                     LazyColumn(
@@ -281,23 +282,11 @@ internal fun ChatInfoDialog(
                             Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Surface(
-                                modifier = Modifier.size(72.dp),
-                                shape = RoundedCornerShape(22.dp),
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                                shadowElevation = 5.dp,
-                            ) {
-                                Icon(
-                                    when {
-                                        conversation.type == "SUPPORT" -> Icons.Outlined.SupportAgent
-                                        conversation.type == "GROUP" || conversation.participantIds.size > 2 -> Icons.Outlined.Group
-                                        else -> Icons.Outlined.PersonOutline
-                                    },
-                                    null,
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(20.dp),
-                                )
-                            }
+                            OliveAvatar(
+                                conversation.displayName(currentUid, session.accountRole),
+                                size = 80.dp,
+                                symbol = conversationSymbol(conversation),
+                            )
                             Spacer(Modifier.height(12.dp))
                             Text(
                                 conversation.displayName(currentUid, session.accountRole),
@@ -311,86 +300,78 @@ internal fun ChatInfoDialog(
                         }
                     }
                     item {
-                        HorizontalDivider(color = ChatBorder)
                         Text(stringResource(R.string.chat_members).uppercase(),
                             style = MaterialTheme.typography.labelLarge,
                             color = Muted,
-                            modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+                            modifier = Modifier.padding(start = 16.dp, top = 12.dp).semantics { heading() })
                     }
-                    items(conversation.participantIds, key = { "member-$it" }) { uid ->
-                        val organizationMember = conversation.type == "SUPPORT" && personalViewer &&
-                            uid in setOf(conversation.staffUid, conversation.adminUid).filter(String::isNotBlank)
-                        val anonymousPersonalMember = conversation.type == "SUPPORT" &&
-                            session.accountRole in setOf(AccountRole.STAFF, AccountRole.ADMIN) &&
-                            uid !in setOf(conversation.staffUid, conversation.adminUid).filter(String::isNotBlank)
-                        val name = when {
-                            conversation.isChatAdmin(uid) -> stringResource(R.string.support_admin_chat_name)
-                            organizationMember -> stringResource(R.string.chat_organization_member)
-                            anonymousPersonalMember -> if (uid == conversation.ownerUid) {
-                                "Ticket ${conversation.ticketNumber()}"
-                            } else {
-                                "Friend"
+                    // One grouped card, so hairlines sit between people instead of around each of them.
+                    item("members") {
+                        Surface(
+                            shape = MaterialTheme.shapes.large,
+                            color = ElevatedPaper,
+                            border = BorderStroke(0.5.dp, OliveHairline),
+                        ) {
+                            Column {
+                                conversation.participantIds.forEachIndexed { index, uid ->
+                                    val organizationMember = conversation.type == "SUPPORT" && personalViewer &&
+                                        uid in setOf(conversation.staffUid, conversation.adminUid).filter(String::isNotBlank)
+                                    val anonymousPersonalMember = conversation.type == "SUPPORT" &&
+                                        session.accountRole in setOf(AccountRole.STAFF, AccountRole.ADMIN) &&
+                                        uid !in setOf(conversation.staffUid, conversation.adminUid).filter(String::isNotBlank)
+                                    val name = when {
+                                        conversation.isChatAdmin(uid) -> stringResource(R.string.support_admin_chat_name)
+                                        organizationMember -> stringResource(R.string.chat_organization_member)
+                                        anonymousPersonalMember -> if (uid == conversation.ownerUid) {
+                                            "Ticket ${conversation.ticketNumber()}"
+                                        } else {
+                                            "Friend"
+                                        }
+                                        else -> conversation.participantUsernames[uid].orEmpty().ifBlank { stringResource(R.string.account) }
+                                    }
+                                    if (index > 0) HorizontalDivider(Modifier.padding(start = 70.dp), color = OliveHairline)
+                                    ListItem(
+                                        modifier = Modifier.fillMaxWidth().testTag("chat_member_$uid"),
+                                        content = { Text(name) },
+                                        supportingContent = if (uid == currentUid) ({ Text(stringResource(R.string.you)) }) else null,
+                                        leadingContent = { OliveAvatar(name, size = 42.dp) },
+                                        trailingContent = if (uid != currentUid && when {
+                                            ownsOpenTicket -> uid in ticketFriends && uid != conversation.staffUid && uid != conversation.adminUid
+                                            else -> conversation.type == "GROUP" && conversation.closedAt == 0L &&
+                                                conversation.ownerUid == currentUid && conversation.participantIds.size > 2
+                                        }) ({
+                                            IconButton(
+                                                onClick = {
+                                                    session.messages.removeConversationParticipant(conversation.id, uid)
+                                                },
+                                                enabled = session.staffSupport.saving == 0,
+                                                modifier = Modifier.testTag("chat_remove_$uid"),
+                                            ) {
+                                                Icon(
+                                                    Icons.Outlined.PersonRemove,
+                                                    stringResource(R.string.chat_remove_person, name),
+                                                    tint = MaterialTheme.colorScheme.error,
+                                                )
+                                            }
+                                        }) else null,
+                                        colors = ListItemDefaults.colors(
+                                            containerColor = Color.Transparent,
+                                        ),
+                                    )
+                                }
                             }
-                            else -> conversation.participantUsernames[uid].orEmpty().ifBlank { stringResource(R.string.account) }
                         }
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = ElevatedPaper),
-                            border = BorderStroke(1.dp, ChatBorder),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth().testTag("chat_member_$uid"),
-                        ) { ListItem(
-                            content = { Text(name) },
-                            supportingContent = if (uid == currentUid) ({ Text(stringResource(R.string.you)) }) else null,
-                            leadingContent = {
-                                Box(
-                                    modifier = Modifier.size(42.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Surface(
-                                        modifier = Modifier.fillMaxSize(),
-                                        shape = CircleShape,
-                                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = .14f),
-                                    ) {}
-                                    Text(
-                                        name.firstOrNull()?.uppercase().orEmpty(),
-                                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                                        style = MaterialTheme.typography.titleMedium,
-                                    )
-                                }
-                            },
-                            trailingContent = if (uid != currentUid && when {
-                                ownsOpenTicket -> uid in ticketFriends && uid != conversation.staffUid && uid != conversation.adminUid
-                                else -> conversation.type == "GROUP" && conversation.closedAt == 0L &&
-                                    conversation.ownerUid == currentUid && conversation.participantIds.size > 2
-                            }) ({
-                                IconButton(
-                                    onClick = {
-                                        session.messages.removeConversationParticipant(conversation.id, uid)
-                                    },
-                                    enabled = session.staffSupport.saving == 0,
-                                    modifier = Modifier.testTag("chat_remove_$uid"),
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.PersonRemove,
-                                        stringResource(R.string.chat_remove_person, name),
-                                    )
-                                }
-                            }) else null,
-                            colors = ListItemDefaults.colors(
-                                containerColor = Color.Transparent,
-                            ),
-                        ) }
                     }
 
                     if (canAddPeople) {
                         item {
-                            HorizontalDivider()
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(4.dp))
                             OutlinedButton(
                                 onClick = { showAddPeople = true },
                                 enabled = session.staffSupport.saving == 0,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.fillMaxWidth().height(52.dp)
+                                shape = MaterialTheme.shapes.large,
+                                border = BorderStroke(0.5.dp, OliveHairline),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                                     .testTag("chat_add_people"),
                             ) {
                                 Row(
@@ -410,7 +391,6 @@ internal fun ChatInfoDialog(
 
                     if (canRequestStaff) {
                         item {
-                            HorizontalDivider()
                             Text(
                                 stringResource(R.string.chat_request_staff_title),
                                 style = MaterialTheme.typography.titleMedium,
@@ -429,12 +409,8 @@ internal fun ChatInfoDialog(
                                     }
                                 },
                                 enabled = session.staffSupport.saving == 0,
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = ChatDangerRed,
-                                ),
-                                border = BorderStroke(1.dp, ChatDangerRed),
                                 shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.fillMaxWidth().height(52.dp)
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                                     .testTag("chat_request_staff"),
                             ) {
                                 Icon(Icons.Outlined.SupportAgent, null)
@@ -447,7 +423,6 @@ internal fun ChatInfoDialog(
                     }
 
                     item {
-                        HorizontalDivider()
                         Text(
                             stringResource(R.string.chat_shared_items),
                             style = MaterialTheme.typography.titleMedium,
@@ -506,12 +481,6 @@ internal fun ChatInfoDialog(
                     }
                 }
             }
-            if (quickExit != null) {
-                FloatingQuickExit(
-                    onClick = quickExit,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
-                )
-            }
         }
     }
 }
@@ -541,7 +510,8 @@ private fun ChatInfoSheet(title: String, onClose: () -> Unit, content: @Composab
                 .heightIn(max = sheetHeight).testTag("chat_info_screen")
                 .semantics { paneTitle = title },
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            color = ChatPageBackground,
+            color = Cream,
+            border = BorderStroke(0.5.dp, OliveHairline),
             content = content,
         )
     }
@@ -564,41 +534,67 @@ internal fun FriendInviteDialog(
     onDismiss: () -> Unit,
     inWindow: Boolean = false,
 ) {
+    val inviteLabel = stringResource(R.string.friend_invite)
+    // Read here because the sheet opens its own window with a separate clipboard owner.
+    val clipboard = LocalClipboard.current
+    val body: @Composable () -> Unit = { FriendInviteContent(uid, createInvite, observeUnavailable, clipboard = clipboard) }
+    if (inWindow) {
+        WalkthroughInWindowDialog(
+            dialogTargetId = "friend_invite_dialog",
+            title = { Text(inviteLabel) },
+            onDismiss = onDismiss,
+            confirmButton = { OliveTextButton(onClick = onDismiss) { Text(stringResource(R.string.friend_invite_done)) } },
+            text = body,
+        )
+    } else InboxSheet(inviteLabel, onDismiss) {
+        FriendInviteContent(uid, createInvite, observeUnavailable, Modifier.weight(1f, fill = false), clipboard)
+        OliveTextButton(onClick = onDismiss) { Text(stringResource(R.string.friend_invite_done)) }
+    }
+}
+
+/** Invite generation and sharing for the sheet and the guided walkthrough. */
+@Composable
+internal fun FriendInviteContent(
+    uid: String,
+    createInvite: suspend (refresh: Boolean) -> FriendInvite,
+    observeUnavailable: (String, () -> Unit) -> ChatSubscription,
+    modifier: Modifier = Modifier,
+    clipboard: androidx.compose.ui.platform.Clipboard = LocalClipboard.current,
+) {
     val context = LocalContext.current
     val openSystem = LocalSafeSystemLauncher.current
-    val clipboard = LocalClipboard.current
     val inviteLabel = stringResource(R.string.friend_invite)
     val scope = rememberCoroutineScope()
     var invite by remember { mutableStateOf<FriendInvite?>(null) }
     var busy by remember { mutableStateOf(true) }
     var unavailable by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var failed by remember { mutableStateOf(false) }
     /**
      * Loads an invite and updates the dialog with the invite or an error.
      *
      * @param refresh Whether to replace the current invite.
      */
     suspend fun generate(refresh: Boolean) {
-        busy = true
-        error = null
-        invite = null
-        unavailable = false
-        try { invite = createInvite(refresh); unavailable = false }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (failure: Exception) { error = failure.localizedMessage }
-        finally { busy = false }
+    busy = true
+    failed = false
+    invite = null
+    unavailable = false
+    try { invite = createInvite(refresh); unavailable = false }
+    catch (cancelled: CancellationException) { throw cancelled }
+    catch (_: Exception) { failed = true }
+    finally { busy = false }
     }
     LaunchedEffect(uid) { generate(false) }
     LaunchedEffect(invite) {
-        invite?.let { delay((it.expiresAt - System.currentTimeMillis()).coerceAtLeast(0)); unavailable = true }
+    invite?.let { delay((it.expiresAt - System.currentTimeMillis()).coerceAtLeast(0)); unavailable = true }
     }
     DisposableEffect(uid, invite?.code) {
-        val subscription = invite?.let { current ->
-            observeUnavailable(current.code) {
-                if (invite?.code == current.code) unavailable = true
-            }
+    val subscription = invite?.let { current ->
+        observeUnavailable(current.code) {
+            if (invite?.code == current.code) unavailable = true
         }
-        onDispose { subscription?.close() }
+    }
+    onDispose { subscription?.close() }
     }
     /**
      * Copies invite information to the system clipboard.
@@ -606,119 +602,114 @@ internal fun FriendInviteDialog(
      * @param value The invite code or link to copy.
      */
     fun copy(value: String) {
-        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(inviteLabel, value))) }
+    scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(inviteLabel, value))) }
     }
-    val bodyContent: @Composable () -> Unit = {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            val message = if (unavailable) stringResource(R.string.friend_invite_unavailable) else error
-            message?.let {
-                Text(
-                    it,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
+    Column(
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (busy) LoadingSkeleton(SkeletonLayout.Action)
+        val message = when {
+            unavailable -> stringResource(R.string.friend_invite_unavailable)
+            failed -> stringResource(R.string.inbox_invite_create_failed)
+            else -> null
+        }
+        message?.let {
+            Text(
+                it,
+                color = if (failed) MaterialTheme.colorScheme.error else Muted,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        invite?.takeUnless { unavailable }?.let { value ->
+            val expiry = Date(value.expiresAt)
+            val expiresAt = remember(context, value.expiresAt) {
+                "${DateFormat.getMediumDateFormat(context).format(expiry)} · ${DateFormat.getTimeFormat(context).format(expiry)}"
             }
-            invite?.takeUnless { unavailable }?.let { value ->
-                val expiry = Date(value.expiresAt)
-                val expiresAt = remember(context, value.expiresAt) {
-                    "${DateFormat.getMediumDateFormat(context).format(expiry)} · ${DateFormat.getTimeFormat(context).format(expiry)}"
-                }
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            val scheme = MaterialTheme.colorScheme
+            // The padding leaves room for the panel's shadow inside the scrolling column.
+            Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().oliveGlass(RoundedCornerShape(26.dp)).padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Column(
-                        Modifier.padding(16.dp).fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(stringResource(R.string.friend_invite_code), style = MaterialTheme.typography.labelLarge)
-                        SelectionContainer {
-                            Text(
-                                value.code,
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.SemiBold,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
+                    Box(
+                        Modifier.size(56.dp).background(scheme.primary, RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Outlined.Link, null, Modifier.size(28.dp), tint = scheme.onPrimary) }
+                    Text(
+                        stringResource(R.string.friend_invite_code),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.onSurface,
+                    )
+                    SelectionContainer {
                         Text(
-                            stringResource(R.string.friend_invite_expires, expiresAt),
-                            style = MaterialTheme.typography.bodySmall,
+                            value.code,
+                            modifier = Modifier.fillMaxWidth()
+                                .background(scheme.primaryContainer, RoundedCornerShape(16.dp))
+                                .border(1.5.dp, scheme.primary, RoundedCornerShape(16.dp))
+                                .padding(horizontal = 12.dp, vertical = 14.dp),
+                            color = scheme.onPrimaryContainer,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center,
                         )
                     }
-                }
-                OliveButton(
-                    onClick = {
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, value.link)
-                        }
-                        openSystem(Intent.createChooser(intent, inviteLabel))
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Outlined.Share, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.friend_invite_share))
-                }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    OliveOutlinedButton(onClick = { copy(value.code) }) {
-                        Icon(Icons.Outlined.ContentCopy, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.friend_invite_copy_code))
-                    }
-                    OliveOutlinedButton(onClick = { copy(value.link) }) {
-                        Icon(Icons.Outlined.Link, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.friend_invite_copy_link))
-                    }
+                    Text(
+                        stringResource(R.string.friend_invite_expires, expiresAt),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
-            HorizontalDivider()
-            OliveTextButton(
-                onClick = { scope.launch { generate(true) } },
-                enabled = !busy,
+            OliveButton(
+                onClick = {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, value.link)
+                    }
+                    openSystem(Intent.createChooser(intent, inviteLabel))
+                },
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
+                Icon(Icons.Outlined.Share, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.friend_invite_refresh))
+                Text(stringResource(R.string.friend_invite_share))
             }
-            if (invite != null && !unavailable) {
-                Text(
-                    stringResource(R.string.friend_invite_once),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                OliveOutlinedButton(onClick = { copy(value.code) }) {
+                    Icon(Icons.Outlined.ContentCopy, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.friend_invite_copy_code))
+                }
+                OliveOutlinedButton(onClick = { copy(value.link) }) {
+                    Icon(Icons.Outlined.Link, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.friend_invite_copy_link))
+                }
             }
         }
-    }
-    if (inWindow) {
-        WalkthroughInWindowDialog(
-            dialogTargetId = "friend_invite_dialog",
-            title = { Text(inviteLabel) },
-            onDismiss = onDismiss,
-            confirmButton = { OliveTextButton(onClick = onDismiss) { Text(stringResource(R.string.friend_invite_done)) } },
-            text = bodyContent,
-        )
-    } else {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(inviteLabel) },
-            text = bodyContent,
-            confirmButton = {
-                OliveTextButton(onClick = onDismiss) { Text(stringResource(R.string.friend_invite_done)) }
-            },
-        )
+        HorizontalDivider(color = OliveHairline)
+        OliveTextButton(
+            onClick = { scope.launch { generate(true) } },
+            enabled = !busy,
+        ) {
+            Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.friend_invite_refresh))
+        }
+        if (invite != null && !unavailable) {
+            Text(
+                stringResource(R.string.friend_invite_once),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

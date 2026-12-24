@@ -12,6 +12,7 @@ import com.olive.app.data.network.hasValidatedInternetConnection
 import kotlinx.coroutines.delay
 import com.olive.app.security.EncryptionUtils
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.functions.FirebaseFunctionsException
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.messaging.ChatCacheException
@@ -38,13 +39,27 @@ import javax.crypto.SecretKey
 
 
 // Owns conversation selection, messages and read markers.
-internal class SessionConversations(private val runtime: SessionRuntime) {
-    private val pendingArchiveWrites = mutableSetOf<Pair<String, String>>()
+internal class SessionConversations(
+    private val runtime: SessionRuntime,
+    private val archiveWriter: suspend (uid: String, id: String, closed: Boolean, archived: Boolean) -> Unit =
+        { uid, id, closed, archived ->
+            if (closed) runtime.store.setClosedConversationRestored(uid, id, !archived)
+            else runtime.store.setConversationArchived(uid, id, archived)
+        },
+) {
+    private data class ArchivePreference(val uid: String, val id: String, val closed: Boolean)
+    private class ArchiveRequest(val archived: Boolean, val epoch: Long, val onSaved: () -> Unit)
+    private class ArchiveWrites(var latest: ArchiveRequest) {
+        val queued = ArrayDeque<ArchiveRequest>().apply { addLast(latest) }
+    }
+
+    private val pendingArchiveWrites = mutableMapOf<ArchivePreference, ArchiveWrites>()
     private var keySubscription: ChatSubscription? = null
     private val observedKeys = mutableMapOf<String, String>()
     private var keyParticipants = emptyMap<String, String>()
     private var keyVersion = 0
     private var openingChat: Job? = null
+    private val sharingKeys = mutableSetOf<String>()
     private var messageLoadTimeout: Job? = null
     var loadingConversation by mutableStateOf(false)
         private set
@@ -266,12 +281,14 @@ internal class SessionConversations(private val runtime: SessionRuntime) {
                     ?: error("Wrapped room key unavailable")
                 saveCachedAccess(uid, conversation, wrapped)
                 onlineKey
-            } ?: error("Online room key timed out")
+            } ?: run {
+                // The short cached-open limit can cut off sharing the key with a new member, so finish it separately.
+                if (hasCachedAccess) scope.launch { shareRoomKeyWithMembers(conversation.id) }
+                error("Online room key timed out")
+            }
         } catch (onlineFailure: Exception) {
             if (onlineFailure is CancellationException) throw onlineFailure
-            if (onlineFailure is FirebaseFirestoreException &&
-                onlineFailure.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
-            ) {
+            if (isAccessDenied(onlineFailure)) {
                 withContext(Dispatchers.IO) { chatCache.remove(uid, conversation.id) }
                 throw onlineFailure
             }
@@ -290,6 +307,65 @@ internal class SessionConversations(private val runtime: SessionRuntime) {
                 wrapped?.let { saveCachedAccess(uid, conversation, it) }
                 recoveredKey
             }
+        }
+    }
+
+    /**
+     * Checks whether the server refused this account. Ticket keys are prepared by a callable, so a removed
+     * member can be refused there before Firestore is read.
+     *
+     * @param failure The exception raised while requesting the room key.
+     * @return True when cached access must be removed instead of used.
+     */
+    private fun isAccessDenied(failure: Exception): Boolean =
+        (failure is FirebaseFirestoreException &&
+            failure.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) ||
+            (failure is FirebaseFunctionsException &&
+                failure.code == FirebaseFunctionsException.Code.PERMISSION_DENIED)
+
+    /**
+     * Wraps the existing room key for the chat's current members without needing the chat to be open.
+     *
+     * Retries briefly because a new member's directory entry can still be settling on the server.
+     *
+     * @param conversationId The chat whose membership changed on the server.
+     * @return True once the server holds a wrapped key for every current member.
+     */
+    suspend fun shareRoomKeyWithMembers(conversationId: String): Boolean {
+        val uid = runtime.enrollment?.uid ?: return false
+        val messaging = runtime.messagingRepository ?: return false
+        val secure = runtime.secureChatRepository ?: return false
+        val token = runtime.epoch
+        if (!sharingKeys.add(conversationId)) return false
+        try {
+            for (attempt in 1..KEY_SHARE_ATTEMPTS) {
+                if (runtime.epoch != token || runtime.enrollment?.uid != uid) return false
+                try {
+                    var member = true
+                    val shared = withTimeoutOrNull(30_000.milliseconds) {
+                        val latest = messaging.getConversation(conversationId)
+                        // The session or membership can end while the server read is in flight.
+                        if (latest == null || uid !in latest.participantIds || latest.participantIds.size < 2 ||
+                            runtime.epoch != token || runtime.enrollment?.uid != uid
+                        ) {
+                            member = false
+                            return@withTimeoutOrNull false
+                        }
+                        runtime.secureSharing.roomKey(latest)
+                        secure.readyRoomKey(latest, uid) != null
+                    }
+                    if (!member) return false
+                    if (shared == true) return true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    Log.w("OliveMessaging", "Room key sharing will be retried", failure)
+                }
+                if (attempt < KEY_SHARE_ATTEMPTS) delay((attempt * 2_000).milliseconds)
+            }
+            return false
+        } finally {
+            sharingKeys.remove(conversationId)
         }
     }
 
@@ -655,9 +731,9 @@ internal class SessionConversations(private val runtime: SessionRuntime) {
             val closed = conversation.closedAt > 0L
             val wasArchived = if (closed) id !in state.restoredClosedConversationIds
                 else id in state.archivedConversationIds
-            val operation = uid to id
-            if (wasArchived == archived || !pendingArchiveWrites.add(operation)) return
-            val archiveEpoch = epoch
+            if (wasArchived == archived) return
+            val operation = ArchivePreference(uid, id, closed)
+            val request = ArchiveRequest(archived, epoch, onSaved)
             /**
              * Updates local state to reflect archived visibility.
              *
@@ -673,24 +749,55 @@ internal class SessionConversations(private val runtime: SessionRuntime) {
                 }
             }
             showArchived(archived)
+            val running = pendingArchiveWrites[operation]
+            if (running != null) {
+                running.latest = request
+                running.queued.addLast(request)
+                return
+            }
+            val writes = ArchiveWrites(request)
+            pendingArchiveWrites[operation] = writes
+
+            fun isCurrent(write: ArchiveRequest): Boolean =
+                writes.latest === write && epoch == write.epoch && enrollment?.uid == uid
+
             scope.launch {
+                var confirmed: Boolean? = null
                 try {
-                    withContext(Dispatchers.IO) {
-                        if (closed) store.setClosedConversationRestored(uid, id, !archived)
-                        else store.setConversationArchived(uid, id, archived)
+                    while (true) {
+                        val write = writes.queued.removeFirstOrNull() ?: break
+                        val saved = try {
+                            withContext(Dispatchers.IO) { archiveWriter(uid, id, closed, write.archived) }
+                            confirmed = write.archived
+                            true
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            false
+                        }
+                        if (!isCurrent(write)) continue
+                        if (saved) {
+                            write.onSaved()
+                        } else {
+                            val durable = confirmed ?: try {
+                                withContext(Dispatchers.IO) {
+                                    if (closed) id !in store.restoredClosedConversationIds(uid)
+                                    else id in store.archivedConversationIds(uid)
+                                }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                wasArchived
+                            }
+                            if (isCurrent(write)) {
+                                showArchived(durable)
+                                state.message = application.getString(R.string.unable_to_update_archived_chat)
+                            }
+                        }
                     }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    if (epoch == archiveEpoch && enrollment?.uid == uid) {
-                        showArchived(wasArchived)
-                        state.message = application.getString(R.string.unable_to_update_archived_chat)
-                    }
-                    return@launch
                 } finally {
                     pendingArchiveWrites.remove(operation)
                 }
-                if (epoch == archiveEpoch && enrollment?.uid == uid) onSaved()
             }
         }
     }
@@ -761,5 +868,9 @@ internal class SessionConversations(private val runtime: SessionRuntime) {
                 readMessageVersion++
             }
         }
+    }
+
+    private companion object {
+        const val KEY_SHARE_ATTEMPTS = 4
     }
 }

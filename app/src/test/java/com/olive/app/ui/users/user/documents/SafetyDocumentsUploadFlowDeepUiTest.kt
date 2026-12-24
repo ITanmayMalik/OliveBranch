@@ -40,7 +40,8 @@ class SafetyDocumentsUploadFlowDeepUiTest {
             val session = handle.session
             var visible by mutableStateOf(true)
             var dismissedCount = 0
-            var uploadStarted = false
+            var cameraOpened = false
+            var queuedUploads = 0
             var selectedDoc: SafetyDocument? = null
 
             compose.setContent {
@@ -51,7 +52,8 @@ class SafetyDocumentsUploadFlowDeepUiTest {
                         inWindowSheet = true,
                         onDismiss = { dismissedCount++; visible = false },
                         onSelectExisting = { selectedDoc = it },
-                        onUploadStarted = { uploadStarted = true },
+                        onCameraOpened = { cameraOpened = true },
+                        onUploadQueued = { queuedUploads++ },
                     )
                 }
             }
@@ -64,10 +66,10 @@ class SafetyDocumentsUploadFlowDeepUiTest {
             compose.onNodeWithText(context.getString(R.string.back)).performClick()
             compose.waitForIdle()
 
-            // Click camera source -> triggers onUploadStarted and onDismiss
+            // Click camera source -> opens the camera and dismisses, but nothing is uploaded yet
             compose.onNodeWithTag("documents_choose_camera").performClick()
             compose.waitForIdle()
-            assertTrue(uploadStarted && dismissedCount == 1 && selectedDoc == null)
+            assertTrue(cameraOpened && queuedUploads == 0 && dismissedCount == 1 && selectedDoc == null)
         }
     }
 

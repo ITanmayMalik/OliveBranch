@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helperfacts_calls_title">视频和语音通话</string>
+    <string name="helperfacts_calls_summary">你可以和朋友或群聊进行视频或语音通话。</string>
+    <string name="helperfacts_calls_step_1">在“消息”中打开朋友聊天或群聊。</string>
+    <string name="helperfacts_calls_step_2">点视频按钮进行视频通话，点电话按钮仅语音通话。</string>
+    <string name="helperfacts_calls_step_3">与工作人员的支持聊天不能拨打通话。</string>
+    <string name="helperfacts_exit_title">快速退出</string>
+    <string name="helperfacts_exit_summary">快速退出会立即隐藏这个私密区域，回到伪装应用。</string>
+    <string name="helperfacts_exit_step_1">点“快速退出”按钮。正在进行的通话会结束。</string>
+    <string name="helperfacts_exit_step_2">要回来时，用你的 PIN 码解锁。</string>
+    <string name="helperfacts_breathing_title">呼吸练习</string>
+    <string name="helperfacts_breathing_summary">一个简短的呼吸练习，帮助你平静下来。</string>
+    <string name="helperfacts_breathing_step_1">从首页打开呼吸工具。</string>
+    <string name="helperfacts_breathing_step_2">跟着屏幕上的节奏，随时可以停下。</string>
+    <string name="helperfacts_privacy_title">这个助手是私密的吗？</string>
+    <string name="helperfacts_privacy_summary">你的问题只留在你的手机上。</string>
+    <string name="helperfacts_privacy_step_1">回答来自应用内的信息。</string>
+    <string name="helperfacts_privacy_step_2">你的问题不会发给任何人，也不会保存。</string>
+    <string name="helperfacts_away_title">如果你的工作人员已下班</string>
+    <string name="helperfacts_away_summary">你的支持聊天仍然保留，接下来由你决定。</string>
+    <string name="helperfacts_away_step_1">在“消息”中打开你的支持聊天。</string>
+    <string name="helperfacts_away_step_2">选择等待，或请求一位工作人员。</string>
+    <string name="helperfacts_away_step_3">聊天和记录都会保留。</string>
+    <string name="helperfacts_shift_title">班次与下班打卡</string>
+    <string name="helperfacts_shift_summary">工作人员首页的班次卡片可以开始、延长和结束班次。</string>
+    <string name="helperfacts_shift_step_1">选择工作时长，或设定结束时间。</string>
+    <string name="helperfacts_shift_step_2">班次结束前 10 分钟起可以下班打卡。</string>
+    <string name="helperfacts_shift_step_3">如需多留一会儿，请延长班次。</string>
+    <string name="helperfacts_handover_title">聊天交接</string>
+    <string name="helperfacts_handover_summary">你下班打卡时，有进行中聊天的人会收到通知。</string>
+    <string name="helperfacts_handover_step_1">每个人都可以等你，或在同一聊天中请求新的工作人员。</string>
+    <string name="helperfacts_handover_step_2">回来后重新开始班次。</string>
+    <string name="helperfacts_team_title">工作人员班次</string>
+    <string name="helperfacts_team_summary">工作人员自行开始和结束班次。</string>
+    <string name="helperfacts_team_step_1">工作人员下班后，接受支持的人可以等待或请求新的工作人员。</string>
+    <string name="helperfacts_team_step_2">聊天和记录仍在原处。</string>
+</resources>

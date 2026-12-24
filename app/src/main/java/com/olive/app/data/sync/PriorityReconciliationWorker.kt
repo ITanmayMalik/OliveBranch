@@ -26,6 +26,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Source
 import com.olive.app.BuildConfig
+import com.olive.app.data.account.ProfilePhotoStore
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.media.MediaRepository
 import com.olive.app.data.media.OfflineMediaCache
@@ -136,6 +137,7 @@ class PriorityReconciliationWorker(
         OfflineMediaCache(applicationContext).purge(uid)
         SafetyPlanStore(applicationContext, false).purge(uid)
         SafetyAccessIndexStore(applicationContext).purge(uid)
+        ProfilePhotoStore(applicationContext).remove(uid)
         checkpoints.purge(uid)
         DeviceStore(
             EncryptedVault(applicationContext, "firebase"),

@@ -302,7 +302,7 @@ internal fun ProfileSetup(session: SessionViewModel) {
         }
     }
     FormColumn(scrollResetKey = page) {
-        Heading(uiText(R.string.your_profile), pages[page], focusKey = page)
+        OnboardingTitle(pages[page], "", uiText(R.string.your_profile), focusKey = page)
         OnboardingProgress(progressCompleted, totalRequired, progressPage, stages, pageCompletion)
         AnimatedContent(targetState = pages[page], label = "onboarding page") { current ->
             // Continues setup after the profile saves, or shows the save error.
@@ -312,41 +312,45 @@ internal fun ProfileSetup(session: SessionViewModel) {
                         16.dp
                     )
                 ) {
-                    Field(
-                        uiText(R.string.full_name_required),
-                        fullName,
-                        "full_name",
-                        enabled = !session.account.busy,
-                        error = if (showErrors && fullName.isBlank()) uiText(R.string.ui_name_required) else null,
-                        shakeTrigger = shakeAttempt
-                    ) {
-                        fullName = it.take(120)
-                        showErrors = false
+                    // The account already exists here, so a chosen photo is saved at once under its id.
+                    val photoUid = session.runtime.pendingIdentity?.uid
+                    if (!safeContact && photoUid != null) ProfilePhotoSection(session, photoUid, fullName)
+                    OnboardingGroup {
+                        Field(
+                            uiText(R.string.full_name_required),
+                            fullName,
+                            "full_name",
+                            enabled = !session.account.busy,
+                            error = if (showErrors && fullName.isBlank()) uiText(R.string.ui_name_required) else null,
+                            shakeTrigger = shakeAttempt
+                        ) {
+                            fullName = it.take(120)
+                            showErrors = false
+                        }
+                        BirthdayPicker(
+                            birthday, "dob", !session.account.busy, showErrors, shakeTrigger = shakeAttempt,
+                        ) { birthday = it }
+                        EmailConsentSection(
+                            email = email,
+                            consent = emailConsent,
+                            enabled = !session.account.busy,
+                            showErrors = showErrors,
+                            requireConsentWhenEntered = true,
+                            emailTag = "setup_email",
+                            consentTag = "setup_email_consent",
+                            shakeTrigger = shakeAttempt,
+                            onEmailChange = {
+                                email = it
+                                if (it.isBlank()) emailConsent = false
+                                showErrors = false
+                            },
+                            onConsentChange = {
+                                emailConsent = it
+                                showErrors = false
+                            },
+                        )
                     }
-                    BirthdayPicker(
-                        birthday, "dob", !session.account.busy, showErrors, shakeTrigger = shakeAttempt,
-                    ) { birthday = it }
-                    EmailConsentSection(
-                        email = email,
-                        consent = emailConsent,
-                        enabled = !session.account.busy,
-                        showErrors = showErrors,
-                        requireConsentWhenEntered = true,
-                        emailTag = "setup_email",
-                        consentTag = "setup_email_consent",
-                        shakeTrigger = shakeAttempt,
-                        onEmailChange = {
-                            email = it
-                            if (it.isBlank()) emailConsent = false
-                            showErrors = false
-                        },
-                        onConsentChange = {
-                            emailConsent = it
-                            showErrors = false
-                        },
-                    )
-                    if (!safeContact) {
-                        HorizontalDivider()
+                    if (!safeContact) OnboardingGroup {
                         AffectedPeopleFields(affected, !session.account.busy) { affected = it }
                         Field(
                             uiText(R.string.abuser_s_name_optional),
@@ -366,19 +370,16 @@ internal fun ProfileSetup(session: SessionViewModel) {
                 }
 
                 uiText(R.string.location) -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        uiText(R.string.ui_only_your_city_is_required),
-                        color = Muted,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    AddressFields(
-                        address,
-                        cityOnlyRequired = true,
-                        cityError = if (showErrors && !address.locationValid) uiText(R.string.ui_city_required) else null,
-                        shakeTrigger = shakeAttempt
-                    ) {
-                        address = it
-                        showErrors = false
+                    OnboardingGroup(footer = uiText(R.string.ui_only_your_city_is_required)) {
+                        AddressFields(
+                            address,
+                            cityOnlyRequired = true,
+                            cityError = if (showErrors && !address.locationValid) uiText(R.string.ui_city_required) else null,
+                            shakeTrigger = shakeAttempt
+                        ) {
+                            address = it
+                            showErrors = false
+                        }
                     }
                 }
 
@@ -387,32 +388,32 @@ internal fun ProfileSetup(session: SessionViewModel) {
                         14.dp
                     )
                 ) {
-                    Field(
-                        uiText(R.string.trigger_word_or_phrase),
-                        trigger,
-                        "trigger",
-                        secret = true,
-                        showSecretToggle = true,
-                        enabled = !session.account.busy,
-                        error = if (showErrors && !InputPolicy.validTrigger(trigger)) uiText(R.string.ui_invalid_trigger) else null,
-                        shakeTrigger = shakeAttempt
-                    ) {
-                        trigger = it.take(64)
-                        showErrors = false
+                    OnboardingGroup {
+                        Field(
+                            uiText(R.string.trigger_word_or_phrase),
+                            trigger,
+                            "trigger",
+                            secret = true,
+                            showSecretToggle = true,
+                            enabled = !session.account.busy,
+                            error = if (showErrors && !InputPolicy.validTrigger(trigger)) uiText(R.string.ui_invalid_trigger) else null,
+                            shakeTrigger = shakeAttempt
+                        ) {
+                            trigger = it.take(64)
+                            showErrors = false
+                        }
+                        RequirementBullet(
+                            uiText(R.string.ui_3_64_characters),
+                            InputPolicy.validTrigger(trigger),
+                            trigger.isNotEmpty()
+                        )
                     }
-                    RequirementBullet(
-                        uiText(R.string.ui_3_64_characters),
-                        InputPolicy.validTrigger(trigger),
-                        trigger.isNotEmpty()
-                    )
-                    HorizontalDivider()
                     CoverPicker(coverType, !session.account.busy) { coverType = it }
                     Text(
                         uiText(R.string.ui_name_and_icon_update_after_leaving_the_app),
                         color = Muted,
                         style = MaterialTheme.typography.bodySmall
                     )
-                    HorizontalDivider()
                     Text(
                         uiText(R.string.ui_safe_contacts_optional),
                         style = MaterialTheme.typography.titleLarge,
@@ -424,94 +425,100 @@ internal fun ProfileSetup(session: SessionViewModel) {
                     )
                     contacts.forEach { contact ->
                         Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = MaterialTheme.shapes.medium
+                            color = ElevatedPaper,
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, OliveHairline),
+                            shape = MaterialTheme.shapes.large,
                         ) {
                             Row(
                                 Modifier.fillMaxWidth()
-                                    .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .padding(start = OliveSpace.md, top = OliveSpace.sm, bottom = OliveSpace.sm, end = OliveSpace.xs),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                             ) {
-                                Column(Modifier.weight(1f)) {
+                                OliveAvatar(contact.name, size = 36.dp)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
                                         contact.name,
-                                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                                        style = MaterialTheme.typography.titleSmall,
                                     )
                                     Text(
                                         listOf(contact.relationship, contact.details)
                                             .filter(String::isNotBlank).joinToString(" · "),
                                         color = Muted,
-                                        style = MaterialTheme.typography.bodySmall
+                                        style = MaterialTheme.typography.bodySmall,
                                     )
                                 }
                                 IconButton(
                                     onClick = { contacts.remove(contact) },
-                                    enabled = !session.account.busy
+                                    enabled = !session.account.busy,
                                 ) {
                                     Icon(
                                         Icons.Outlined.Close,
-                                        uiText(R.string.ui_remove_safe_contact)
+                                        uiText(R.string.ui_remove_safe_contact),
+                                        tint = Muted,
                                     )
                                 }
                             }
                         }
                     }
-                    Field(
-                        uiText(R.string.ui_contact_name_optional),
-                        contactName,
-                        "setup_contact_name",
-                        enabled = !session.account.busy && contacts.size < 100,
-                        error = if (showErrors && !supportValid) uiText(R.string.ui_complete_both_fields) else null,
-                        shakeTrigger = shakeAttempt
-                    ) {
-                        contactName = it.take(120)
-                        showErrors = false
-                    }
-                    Field(
-                        uiText(R.string.contact_relationship),
-                        contactRelationship,
-                        "setup_contact_relationship",
-                        enabled = !session.account.busy && contacts.size < 100,
-                    ) {
-                        contactRelationship = it.take(120)
-                    }
-                    Field(
-                        uiText(R.string.ui_phone_or_email_optional),
-                        contactDetails,
-                        "setup_contact_details",
-                        enabled = !session.account.busy && contacts.size < 100,
-                        error = if (showErrors && !supportValid) uiText(R.string.ui_complete_both_fields) else null,
-                        shakeTrigger = shakeAttempt
-                    ) {
-                        contactDetails = it.take(200)
-                        showErrors = false
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            if (contactName.isBlank() || contactDetails.isBlank()) {
-                                showErrors = true
-                                shakeAttempt += 1
-                            } else {
-                                contacts += SafeContact(
-                                    UUID.randomUUID().toString(),
-                                    contactName.trim(),
-                                    contactDetails.trim(),
-                                    relationship = contactRelationship.trim(),
-                                )
-                                contactName = ""
-                                contactDetails = ""
-                                contactRelationship = ""
-                                showErrors = false
-                            }
-                        },
-                        enabled = !session.account.busy && contacts.size < 100,
-                        modifier = Modifier.fillMaxWidth().testTag("add_onboarding_contact")
-                    ) {
-                        Icon(Icons.Outlined.Add, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            stringResource(R.string.add_another_contact)
-                        )
+                    OnboardingGroup {
+                        Field(
+                            uiText(R.string.ui_contact_name_optional),
+                            contactName,
+                            "setup_contact_name",
+                            enabled = !session.account.busy && contacts.size < 100,
+                            error = if (showErrors && !supportValid) uiText(R.string.ui_complete_both_fields) else null,
+                            shakeTrigger = shakeAttempt
+                        ) {
+                            contactName = it.take(120)
+                            showErrors = false
+                        }
+                        Field(
+                            uiText(R.string.contact_relationship),
+                            contactRelationship,
+                            "setup_contact_relationship",
+                            enabled = !session.account.busy && contacts.size < 100,
+                        ) {
+                            contactRelationship = it.take(120)
+                        }
+                        Field(
+                            uiText(R.string.ui_phone_or_email_optional),
+                            contactDetails,
+                            "setup_contact_details",
+                            enabled = !session.account.busy && contacts.size < 100,
+                            error = if (showErrors && !supportValid) uiText(R.string.ui_complete_both_fields) else null,
+                            shakeTrigger = shakeAttempt
+                        ) {
+                            contactDetails = it.take(200)
+                            showErrors = false
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                if (contactName.isBlank() || contactDetails.isBlank()) {
+                                    showErrors = true
+                                    shakeAttempt += 1
+                                } else {
+                                    contacts += SafeContact(
+                                        UUID.randomUUID().toString(),
+                                        contactName.trim(),
+                                        contactDetails.trim(),
+                                        relationship = contactRelationship.trim(),
+                                    )
+                                    contactName = ""
+                                    contactDetails = ""
+                                    contactRelationship = ""
+                                    showErrors = false
+                                }
+                            },
+                            enabled = !session.account.busy && contacts.size < 100,
+                            modifier = Modifier.fillMaxWidth().testTag("add_onboarding_contact")
+                        ) {
+                            Icon(Icons.Outlined.Add, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(R.string.add_another_contact)
+                            )
+                        }
                     }
                 }
 

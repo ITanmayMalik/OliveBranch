@@ -152,6 +152,7 @@ internal class SessionViewModel @JvmOverloads constructor(
     ) = runtime.secureSharing.shareWithFriends(entry, friends, onComplete)
     internal val safetyPlans get() = runtime.safety
     internal val staffSupport get() = runtime.staffSupport
+    internal val staffShift get() = runtime.staffShift
 
     // Cover, organization account, and sync state.
     val pendingSync get() = runtime.state.pendingSync
@@ -270,6 +271,11 @@ internal class SessionViewModel @JvmOverloads constructor(
     internal var pendingCameraUploadTags: Set<String> = emptySet()
 
     init {
+        // Set before loading, so every route to the cover can hang up.
+        runtime.endUserCall = {
+            calls.finish(coverAccountId.orEmpty())
+            pendingCameraUploadTags = emptySet()
+        }
         runtime.accountSession.load()
     }
 
@@ -333,7 +339,7 @@ internal class SessionViewModel @JvmOverloads constructor(
     fun quickExit(expectedCallId: String? = null): Job {
         val hangup = calls.finish(coverAccountId.orEmpty(), expectedCallId)
         pendingCameraUploadTags = emptySet()
-        navigation.quickExit()
+        runtime.navigation.quickExit(endCall = false)
         return hangup
     }
 
@@ -346,7 +352,8 @@ internal class SessionViewModel @JvmOverloads constructor(
         if (accountRole == AccountRole.USER) {
             if (screen == SessionScreen.Cover && kind.equals("Screenshot", ignoreCase = true)) return
             if (screen != SessionScreen.Cover) {
-                calls.finish(coverAccountId.orEmpty(), null)
+                // Otherwise the move to the cover below hangs up.
+                if (runtime.state.privacyBlackout) calls.finish(coverAccountId.orEmpty(), null)
                 pendingCameraUploadTags = emptySet()
             }
         }
@@ -357,6 +364,7 @@ internal class SessionViewModel @JvmOverloads constructor(
      * Closing this session also clears document and map data held by their screen controllers.
      */
     fun signOut() {
+        runtime.clearHelper?.invoke()
         pendingCameraUploadTags = emptySet()
         coverEmergencyConfirmation = null
         coverEmergencyInFlight = false
@@ -845,6 +853,7 @@ internal interface SessionCoverNotesActivityActions {
      * @param title Primary display title text.
      * @param body Body text content.
      * @param newEntryId The identifier assigned to the new private entry.
+     * @param onSaved Runs once the text is safely stored.
      */
     fun savePrivateEntry(
         id: String?, kind: PrivateEntryKind, title: String, body: String,
@@ -852,9 +861,10 @@ internal interface SessionCoverNotesActivityActions {
         incidentLatitude: Double? = null, incidentLongitude: Double? = null,
         attachmentIds: List<String> = emptyList(),
         newEntryId: String = java.util.UUID.randomUUID().toString(),
-    ) = runtime.notes.savePrivateEntry(
+        onSaved: () -> Unit = {},
+    ): Boolean = runtime.notes.savePrivateEntry(
         id, kind, title, body, incidentDate, incidentTime, incidentLocation,
-        incidentLatitude, incidentLongitude, attachmentIds, newEntryId,
+        incidentLatitude, incidentLongitude, attachmentIds, newEntryId, onSaved,
     )
 
     /**

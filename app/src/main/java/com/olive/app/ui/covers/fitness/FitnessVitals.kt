@@ -92,7 +92,7 @@ internal fun FitnessVitalsPage(
     LazyColumn(
         modifier = Modifier.fillMaxSize().oliveScrollbar(listState).testTag("fitness_vitals"),
         state = listState,
-        contentPadding = PaddingValues(18.dp),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
@@ -206,12 +206,13 @@ private fun HeartRateGraphCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = FitnessCardShape,
         colors = CardDefaults.cardColors(containerColor = FitnessSurface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = FitnessCardBorder,
+        elevation = FitnessCardElevation,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Column(
@@ -421,7 +422,7 @@ private fun WatchStatusCard(vitals: HeartRateVitals, watchConnected: Boolean) {
         DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(vitals.lastUpdatedAt)),
     )
     Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        modifier = Modifier.fillMaxWidth().clip(FitnessCardShape)
             .clearAndSetSemantics {
                 contentDescription = buildString {
                     append(connectionText)
@@ -525,12 +526,13 @@ private fun VitalsMetricCard(
         modifier = modifier.clearAndSetSemantics {
             contentDescription = "$label, $value $unit"
         },
-        shape = RoundedCornerShape(24.dp),
+        shape = FitnessCardShape,
         colors = CardDefaults.cardColors(containerColor = FitnessSurface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = FitnessCardBorder,
+        elevation = FitnessCardElevation,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(label, color = Muted, style = MaterialTheme.typography.labelLarge)
@@ -554,12 +556,14 @@ private fun VitalsMetricCard(
 private fun WatchMessageCard(message: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = FitnessCardShape,
         colors = CardDefaults.cardColors(containerColor = LightSage),
+        border = FitnessCardBorder,
+        elevation = FitnessCardElevation,
     ) {
         Text(
             text = message,
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.padding(16.dp),
             color = Ink,
         )
     }

@@ -592,6 +592,7 @@ class OliveActivity : FragmentActivity() {
             role == AccountRole.STAFF || role == AccountRole.ADMIN -> R.mipmap.ic_launcher_tree
             role == AccountRole.SAFE_CONTACT -> R.mipmap.ic_launcher_branch
             type == CoverType.NEWS -> R.mipmap.ic_launcher_news
+            type == CoverType.ZEN -> R.mipmap.ic_launcher_zen
             else -> R.mipmap.ic_launcher_fitness
         }
         val appTitle = when (role) {
@@ -602,6 +603,7 @@ class OliveActivity : FragmentActivity() {
                 when (type) {
                     CoverType.NEWS -> R.string.ui_daily_digest
                     CoverType.FITNESS -> R.string.olive_fitness
+                    CoverType.ZEN -> R.string.zen_app_name
                 }
             )
         }

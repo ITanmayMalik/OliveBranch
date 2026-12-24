@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_start_video">بدء مكالمة فيديو</string>
+    <string name="call_incoming_video">مكالمة فيديو واردة</string>
+    <string name="call_answer_video">فيديو</string>
+    <string name="call_answer_audio">صوت فقط</string>
+    <string name="call_answer_hint">تبقى الكاميرا مغلقة إذا اخترت الصوت فقط.</string>
+    <string name="call_camera_turn_on">تشغيل الكاميرا</string>
+    <string name="call_camera_turn_off">إيقاف الكاميرا</string>
+    <string name="call_camera">الكاميرا</string>
+    <string name="call_flip">تبديل</string>
+    <string name="call_flip_camera">التبديل بين الكاميرا الأمامية والخلفية</string>
+    <string name="call_camera_denied">الكاميرا مغلقة لأن Olive لا يمكنه استخدامها. تستمر المكالمة بالصوت. يمكنك السماح بالكاميرا من إعدادات الهاتف.</string>
+    <string name="call_camera_failed">تعذر تشغيل الكاميرا. تستمر المكالمة بالصوت.</string>
+    <string name="call_permissions_why">يحتاج Olive إلى الميكروفون لإجراء المكالمات. لا تُستخدم الكاميرا إلا إذا سمحت بذلك، ويمكنك إيقافها في أي وقت.</string>
+    <string name="call_self_preview">معاينة الكاميرا</string>
+    <string name="call_video_from">فيديو من %1$s</string>
+    <string name="call_participant">شخص في المكالمة</string>
+</resources>

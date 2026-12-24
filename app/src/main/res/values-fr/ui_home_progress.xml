@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_steps_title">Vos étapes de sécurité</string>
+    <string name="home_steps_count">%1$d sur %2$d en place</string>
+    <string name="home_steps_pace">Avancez à votre rythme. Chaque étape reste là quand vous le souhaitez.</string>
+    <string name="home_steps_all">Ces étapes sont en place. Vous pouvez les modifier à tout moment.</string>
+    <string name="home_step_done">Fait</string>
+    <string name="home_step_todo">Quand vous voulez</string>
+    <string name="home_step_unknown">Ouvrir pour vérifier</string>
+    <string name="home_step_plan">Cochez un élément de votre plan de sécurité</string>
+    <string name="home_step_contact">Ajoutez un contact sûr</string>
+    <string name="home_step_stay">Indiquez chez qui vous pouvez rester</string>
+    <string name="home_step_profile">Remplissez votre profil</string>
+    <string name="home_step_saved">Enregistrez une note ou un fichier</string>
+    <string name="hub_location">Lieux et partage de position</string>
+    <string name="hub_camera">Prenez une photo dans l\'application</string>
+    <string name="hub_camera_unavailable">Nécessite un compte en ligne</string>
+    <string name="hub_profile">Vos informations et votre photo</string>
+    <string name="hub_activity">Historique récent du compte</string>
+    <string name="hub_contacts">Les personnes de confiance</string>
+    <string name="hub_settings">Confidentialité, mot de passe et apparence</string>
+    <string name="hub_helper">Demandez de l\'aide pour trouver une fonction</string>
+    <string name="hub_breathing">Prenez un moment de calme</string>
+    <string name="hub_walkthrough">Une visite guidée de l\'application</string>
+    <string name="home_contact_open_messages">Ouvrir les messages</string>
+    <string name="home_staff_title">Dans votre file maintenant</string>
+    <string name="home_staff_waiting">En attente de votre réponse</string>
+    <string name="home_staff_unread">Demandes non lues</string>
+    <string name="home_staff_plans">Consultations de plan</string>
+    <string name="home_staff_answered">%1$d sur %2$d demandes ouvertes ne vous attendent pas</string>
+    <string name="home_staff_next">Répondre à la plus longue attente</string>
+    <string name="hub_vault_title">Votre espace privé</string>
+    <string name="hub_vault_help">Cette section est protégée par le verrouillage de l’app. Vous choisissez ce que vous partagez.</string>
+</resources>

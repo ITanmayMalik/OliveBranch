@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helperfacts_calls_title">مكالمات الفيديو والصوت</string>
+    <string name="helperfacts_calls_summary">يمكنك الاتصال بالأصدقاء ومحادثات المجموعات بالفيديو أو بالصوت.</string>
+    <string name="helperfacts_calls_step_1">افتح محادثة صديق أو مجموعة في الرسائل.</string>
+    <string name="helperfacts_calls_step_2">اضغط زر الفيديو للمكالمة المرئية، أو زر الهاتف للصوت فقط.</string>
+    <string name="helperfacts_calls_step_3">محادثات الدعم مع الموظفين لا تتيح المكالمات.</string>
+    <string name="helperfacts_exit_title">خروج سريع</string>
+    <string name="helperfacts_exit_summary">الخروج السريع يخفي هذه المساحة الخاصة فورًا ويعيدك إلى تطبيق التمويه.</string>
+    <string name="helperfacts_exit_step_1">اضغط زر الخروج السريع. تنتهي أي مكالمة.</string>
+    <string name="helperfacts_exit_step_2">للعودة، افتح القفل برمز PIN.</string>
+    <string name="helperfacts_breathing_title">تمرين التنفس</string>
+    <string name="helperfacts_breathing_summary">تمرين تنفس قصير يساعدك على الشعور بهدوء أكثر.</string>
+    <string name="helperfacts_breathing_step_1">افتح أداة التنفس من الصفحة الرئيسية.</string>
+    <string name="helperfacts_breathing_step_2">اتبع الإيقاع على الشاشة، وتوقف متى شئت.</string>
+    <string name="helperfacts_privacy_title">هل هذا المساعد خاص؟</string>
+    <string name="helperfacts_privacy_summary">أسئلتك تبقى على هاتفك.</string>
+    <string name="helperfacts_privacy_step_1">تأتي الإجابات من المعلومات الموجودة داخل التطبيق.</string>
+    <string name="helperfacts_privacy_step_2">لا تُرسل أسئلتك إلى أي أحد ولا تُحفظ.</string>
+    <string name="helperfacts_away_title">إذا أنهى الموظف مناوبته</string>
+    <string name="helperfacts_away_summary">تبقى محادثة الدعم مفتوحة، وأنت تختار ما يحدث بعد ذلك.</string>
+    <string name="helperfacts_away_step_1">افتح محادثة الدعم في الرسائل.</string>
+    <string name="helperfacts_away_step_2">اختر الانتظار، أو اطلب موظفًا.</string>
+    <string name="helperfacts_away_step_3">تبقى محادثتك وسجلها معك.</string>
+    <string name="helperfacts_shift_title">المناوبات وإنهاؤها</string>
+    <string name="helperfacts_shift_summary">بطاقة المناوبة في صفحة الموظفين تبدأ مناوبتك وتمددها وتنهيها.</string>
+    <string name="helperfacts_shift_step_1">اختر مدة عملك أو حدد وقت الانتهاء.</string>
+    <string name="helperfacts_shift_step_2">يتاح إنهاء المناوبة قبل 10 دقائق من نهايتها.</string>
+    <string name="helperfacts_shift_step_3">مدد مناوبتك إذا احتجت إلى البقاء مدة أطول.</string>
+    <string name="helperfacts_handover_title">تسليم المحادثات</string>
+    <string name="helperfacts_handover_summary">عند إنهاء مناوبتك، يتم إبلاغ الأشخاص الذين لديهم محادثات مفتوحة.</string>
+    <string name="helperfacts_handover_step_1">يمكن لكل شخص انتظارك أو طلب موظف جديد في المحادثة نفسها.</string>
+    <string name="helperfacts_handover_step_2">ابدأ مناوبة جديدة عند عودتك.</string>
+    <string name="helperfacts_team_title">مناوبات الموظفين</string>
+    <string name="helperfacts_team_summary">يبدأ الموظفون مناوباتهم وينهونها بأنفسهم.</string>
+    <string name="helperfacts_team_step_1">عندما ينهي موظف مناوبته، يمكن لمن يدعمهم الانتظار أو طلب موظف جديد.</string>
+    <string name="helperfacts_team_step_2">تبقى المحادثة وسجلها في المكان نفسه.</string>
+</resources>

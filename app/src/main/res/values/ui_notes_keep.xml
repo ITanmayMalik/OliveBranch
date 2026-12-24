@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notes_keep_take_note">Take a note…</string>
+    <string name="notes_keep_new_checklist">New checklist</string>
+    <string name="notes_keep_new_attachment">New note with a photo or file</string>
+    <string name="notes_keep_new_incident">New incident record</string>
+    <string name="notes_keep_others">Others</string>
+    <string name="notes_keep_all">All</string>
+    <string name="notes_keep_sort">Sort notes</string>
+    <string name="notes_keep_show">Show</string>
+    <string name="notes_keep_hide">Hide</string>
+    <string name="notes_keep_select">Select</string>
+    <string name="notes_keep_clear_selection">Clear selection</string>
+    <string name="notes_keep_edited_at">Edited %1$s</string>
+    <string name="notes_keep_add">Add to this entry</string>
+    <string name="notes_keep_add_file">Photo or file</string>
+    <string name="notes_keep_add_incident">Incident details</string>
+    <string name="notes_keep_show_boxes">Turn into a checklist</string>
+    <string name="notes_keep_hide_boxes">Hide checkboxes</string>
+    <string name="notes_keep_item">List item</string>
+    <string name="notes_keep_add_item">Add list item</string>
+    <string name="notes_keep_remove_item">Remove list item</string>
+    <string name="notes_keep_checked">Done</string>
+    <string name="notes_keep_unchecked">Not done</string>
+    <string name="notes_keep_more">More options</string>
+    <string name="notes_keep_empty_help">Use the bar at the bottom to write your first one.</string>
+    <string name="notes_keep_files">Photos and files</string>
+    <plurals name="notes_keep_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="notes_keep_trashed">
+        <item quantity="one">%d entry moved to Trash.</item>
+        <item quantity="other">%d entries moved to Trash.</item>
+    </plurals>
+    <plurals name="notes_keep_more_items">
+        <item quantity="one">+%d more line</item>
+        <item quantity="other">+%d more lines</item>
+    </plurals>
+</resources>

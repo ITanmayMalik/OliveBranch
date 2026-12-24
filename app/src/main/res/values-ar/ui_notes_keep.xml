@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notes_keep_take_note">اكتب ملاحظة…</string>
+    <string name="notes_keep_new_checklist">قائمة مهام جديدة</string>
+    <string name="notes_keep_new_attachment">ملاحظة جديدة مع صورة أو ملف</string>
+    <string name="notes_keep_new_incident">سجل حادثة جديد</string>
+    <string name="notes_keep_others">أخرى</string>
+    <string name="notes_keep_all">الكل</string>
+    <string name="notes_keep_sort">ترتيب الملاحظات</string>
+    <string name="notes_keep_show">إظهار</string>
+    <string name="notes_keep_hide">إخفاء</string>
+    <string name="notes_keep_select">تحديد</string>
+    <string name="notes_keep_clear_selection">إلغاء التحديد</string>
+    <string name="notes_keep_edited_at">آخر تعديل: %1$s</string>
+    <string name="notes_keep_add">إضافة إلى هذا الإدخال</string>
+    <string name="notes_keep_add_file">صورة أو ملف</string>
+    <string name="notes_keep_add_incident">تفاصيل الحادثة</string>
+    <string name="notes_keep_show_boxes">تحويل إلى قائمة مهام</string>
+    <string name="notes_keep_hide_boxes">إخفاء مربعات الاختيار</string>
+    <string name="notes_keep_item">عنصر في القائمة</string>
+    <string name="notes_keep_add_item">إضافة عنصر</string>
+    <string name="notes_keep_remove_item">إزالة العنصر</string>
+    <string name="notes_keep_checked">تم</string>
+    <string name="notes_keep_unchecked">لم يتم</string>
+    <string name="notes_keep_more">خيارات أخرى</string>
+    <string name="notes_keep_empty_help">استخدم الشريط في الأسفل لكتابة ملاحظتك الأولى.</string>
+    <string name="notes_keep_files">الصور والملفات</string>
+    <plurals name="notes_keep_selected">
+        <item quantity="zero">تم تحديد %d</item>
+        <item quantity="one">تم تحديد %d</item>
+        <item quantity="two">تم تحديد %d</item>
+        <item quantity="few">تم تحديد %d</item>
+        <item quantity="many">تم تحديد %d</item>
+        <item quantity="other">تم تحديد %d</item>
+    </plurals>
+    <plurals name="notes_keep_trashed">
+        <item quantity="zero">لم يُنقل أي إدخال (%d) إلى سلة المهملات.</item>
+        <item quantity="one">تم نقل إدخال واحد (%d) إلى سلة المهملات.</item>
+        <item quantity="two">تم نقل إدخالين (%d) إلى سلة المهملات.</item>
+        <item quantity="few">تم نقل %d إدخالات إلى سلة المهملات.</item>
+        <item quantity="many">تم نقل %d إدخالًا إلى سلة المهملات.</item>
+        <item quantity="other">تم نقل %d إدخال إلى سلة المهملات.</item>
+    </plurals>
+    <plurals name="notes_keep_more_items">
+        <item quantity="zero">لا أسطر أخرى (%d)</item>
+        <item quantity="one">سطر آخر (+%d)</item>
+        <item quantity="two">سطران آخران (+%d)</item>
+        <item quantity="few">+%d أسطر أخرى</item>
+        <item quantity="many">+%d سطرًا آخر</item>
+        <item quantity="other">+%d سطر آخر</item>
+    </plurals>
+</resources>

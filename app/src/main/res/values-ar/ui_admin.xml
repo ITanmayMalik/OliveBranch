@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="admin_needs_attention">يحتاج إلى انتباهك</string>
+    <string name="admin_overview">نظرة عامة</string>
+    <string name="admin_manage">الإدارة</string>
+    <string name="admin_no_open_emergencies">لا توجد حالات طوارئ مفتوحة</string>
+    <string name="admin_checking_emergencies">جارٍ التحقق من التنبيهات…</string>
+    <string name="admin_review_now">راجع الآن</string>
+    <string name="admin_all_roles">كل الأدوار</string>
+    <string name="admin_next_step">التالي: تحقق من الموقع المباشر، ثم افتح التقرير.</string>
+    <string name="admin_next_step_location">التالي: تحقق من الموقع المباشر.</string>
+    <plurals name="admin_open_emergencies">
+        <item quantity="zero">%d حالة طوارئ مفتوحة</item>
+        <item quantity="one">%d حالة طوارئ مفتوحة</item>
+        <item quantity="two">حالتا طوارئ مفتوحتان (%d)</item>
+        <item quantity="few">%d حالات طوارئ مفتوحة</item>
+        <item quantity="many">%d حالة طوارئ مفتوحة</item>
+        <item quantity="other">%d حالة طوارئ مفتوحة</item>
+    </plurals>
+    <plurals name="admin_tickets_need_you">
+        <item quantity="zero">%d تذكرة بحاجة إليك</item>
+        <item quantity="one">%d تذكرة بحاجة إليك</item>
+        <item quantity="two">تذكرتان بحاجة إليك (%d)</item>
+        <item quantity="few">%d تذاكر بحاجة إليك</item>
+        <item quantity="many">%d تذكرة بحاجة إليك</item>
+        <item quantity="other">%d تذكرة بحاجة إليك</item>
+    </plurals>
+    <plurals name="admin_open_chats">
+        <item quantity="zero">%d محادثة مفتوحة</item>
+        <item quantity="one">%d محادثة مفتوحة</item>
+        <item quantity="two">محادثتان مفتوحتان (%d)</item>
+        <item quantity="few">%d محادثات مفتوحة</item>
+        <item quantity="many">%d محادثة مفتوحة</item>
+        <item quantity="other">%d محادثة مفتوحة</item>
+    </plurals>
+    <string name="admin_status_clocked_out">أنهى المناوبة</string>
+    <string name="admin_status_available">متاح</string>
+    <string name="admin_status_unavailable">لا يستقبل محادثات جديدة</string>
+</resources>

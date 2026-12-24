@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="resources_hotlines_subtitle">Une aide gratuite et confidentielle. Choisissez qui contacter.</string>
+    <string name="resources_region_heading">Votre région</string>
+    <string name="resources_group_hotlines">Lignes téléphoniques</string>
+    <string name="resources_group_shelters">Lieux d\'hébergement</string>
+    <string name="resources_group_legal">Aide juridique</string>
+    <string name="resources_group_counseling">Écoute et soutien</string>
+    <string name="resources_group_crisis">Aide en cas de crise</string>
+    <string name="resources_no_results_title">Aucun résultat</string>
+    <string name="resources_more_directories">D\'autres endroits où chercher</string>
+    <string name="resources_yesterday">Hier</string>
+    <string name="resources_readiness_intro">Quelques étapes rapides aident les secours à vous trouver. Faites-les quand vous vous sentez en sécurité.</string>
+</resources>

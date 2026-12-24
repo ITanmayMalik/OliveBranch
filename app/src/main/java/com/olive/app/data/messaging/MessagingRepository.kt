@@ -362,6 +362,7 @@ class MessagingRepository(
                     row.getString("actorName").orEmpty(), row.getString("participantUid") ?: return@mapNotNull null,
                     row.getString("participantName").orEmpty(),
                     row.getTimestamp("createdAt")?.toDate()?.time ?: return@mapNotNull null,
+                    row.getString("previousUid").orEmpty(),
                 )
             })
         }.asSubscription()
@@ -438,6 +439,8 @@ class MessagingRepository(
             },
             row.getLong("ticketNumber") ?: -1L,
             row.getTimestamp("closedAt")?.toDate()?.time ?: 0L,
+            (row.get("staffClockedOutAt") as? Number)?.toLong() ?: 0L,
+            row.getString("staffHandoverChoice").orEmpty(),
         )
     }
 

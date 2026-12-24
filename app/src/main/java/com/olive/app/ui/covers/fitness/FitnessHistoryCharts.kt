@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -116,7 +115,7 @@ private fun FitnessHistoryHeader() {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = stringResource(R.string.fitness_history_title),
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
             color = Ink,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.semantics { heading() },
@@ -285,12 +284,13 @@ private fun HistoryLineChartCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = FitnessCardShape,
         colors = CardDefaults.cardColors(containerColor = FitnessSurface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = FitnessCardBorder,
+        elevation = FitnessCardElevation,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -301,7 +301,7 @@ private fun HistoryLineChartCard(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
                         stringResource(R.string.fitness_history_daily_total),
                         color = Muted,
@@ -582,8 +582,9 @@ internal fun FitnessActivityDashboard(snapshot: FitnessSnapshot) {
         modifier = Modifier.fillMaxWidth().clearAndSetSemantics {
             contentDescription = description
         },
-        shape = RoundedCornerShape(28.dp),
+        shape = FitnessCardShape,
         colors = CardDefaults.cardColors(containerColor = FitnessDarkCard),
+        elevation = FitnessCardElevation,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(20.dp),

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_yesterday">Yesterday</string>
+    <string name="chat_search_conversations">Search chats</string>
+    <string name="chat_no_search_results">No chats found</string>
+    <string name="chat_no_search_results_message">Try a different name.</string>
+    <string name="chat_no_message_results_message">Try a different word.</string>
+    <string name="chat_all_read">You\'re all caught up</string>
+    <string name="chat_all_read_message">No unread chats right now.</string>
+    <string name="chat_empty_dms_message">Invite a friend to start a private conversation.</string>
+    <string name="chat_empty_tickets_message">When you contact staff, the chat will appear here.</string>
+    <string name="chat_empty_staff_message">New support chats will appear here.</string>
+    <string name="chat_empty_archived_message">Chats you archive are kept here.</string>
+    <string name="chat_empty_timeline_message">Write when you\'re ready. There\'s no rush.</string>
+    <string name="chat_unread_state">Unread</string>
+    <string name="chat_conversation_options">Chat options</string>
+    <string name="chat_scroll_latest">Go to latest message</string>
+    <string name="chat_staff_clocked_out">The staff member finished their shift</string>
+    <string name="chat_staff_returned">The staff member is back</string>
+    <string name="chat_staff_replaced">A new staff member joined the chat</string>
+    <string name="chat_former_member">Former member</string>
+</resources>

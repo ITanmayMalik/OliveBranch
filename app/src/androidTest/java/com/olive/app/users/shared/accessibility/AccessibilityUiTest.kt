@@ -98,7 +98,7 @@ class AccessibilityUiTest : OliveUiTestBase() {
             )
             .assertTextContains("Incorrect PIN", substring = true)
         enterPin("123456")
-        waitFor("safe_settings")
+        waitFor("safe_home_content")
         compose.onNodeWithTag("quick_exit").performClick()
         waitCover()
         compose.onNodeWithContentDescription(
@@ -136,10 +136,13 @@ class AccessibilityUiTest : OliveUiTestBase() {
         compose.runOnIdle { session.navigation.openSafePage(SafePage.Messages) }
         waitFor("messages_dms_tab")
         compose.onNodeWithTag("messages_dms_tab").assertIsSelected()
+        click("messages_add_someone")
         compose.onNodeWithTag("friend_invite").assertExists()
+        compose.onNodeWithText(compose.activity.getString(R.string.friend_invite_done)).performClick()
         click("messages_tickets_tab")
         compose.onNodeWithTag("messages_tickets_tab").assertIsSelected()
         compose.onNodeWithTag("friend_invite").assertDoesNotExist()
+        compose.onNodeWithTag("messages_add_someone").assertDoesNotExist()
         click("messages_dms_tab")
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val uid = requireNotNull(session.coverAccountId)
@@ -153,6 +156,7 @@ class AccessibilityUiTest : OliveUiTestBase() {
             )
         }
         waitFor("chat_quick_exit_hint")
+        compose.onNodeWithTag("safe_home_content").assertDoesNotExist()
         compose.onNodeWithTag("support_menu_toggle").assertDoesNotExist()
         compose.onNodeWithTag("chat_hint_quick_exit").assertDoesNotExist()
         compose.onNodeWithTag("dismiss_chat_quick_exit_hint").performClick()
@@ -170,6 +174,12 @@ class AccessibilityUiTest : OliveUiTestBase() {
             )
         }
         compose.onNodeWithTag("chat_quick_exit_hint").assertDoesNotExist()
+        val exit = compose.onNodeWithTag("quick_exit").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val composer = compose.onNodeWithTag("message_body").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val search = compose.onNodeWithTag("chat_search_toggle").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue("Quick Exit sits in the top header, above the composer", exit.bottom <= composer.top)
+        assertTrue("Quick Exit is in the header row with the chat actions", exit.center.y <= search.center.y + 8)
+        assertTrue("Quick Exit stays on the end side of the header", exit.center.x > search.center.x)
         compose.onNodeWithTag("quick_exit").performClick()
         waitCover()
     }
@@ -228,7 +238,7 @@ class AccessibilityUiTest : OliveUiTestBase() {
             )
         )
         enterPin("123456")
-        waitFor("safe_settings")
+        waitFor("safe_home_content")
         compose.onNodeWithTag("quick_exit").performClick()
         waitCover()
         unlock()

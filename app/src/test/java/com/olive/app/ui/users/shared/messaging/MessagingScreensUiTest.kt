@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
@@ -182,11 +183,13 @@ class MessagingScreensUiTest {
             handle.session.runtime.state.activeConversation = directChat
 
             var stage by mutableIntStateOf(0)
+            var adding by mutableStateOf(false)
             var closed = 0
             compose.setContent {
                 OliveUiTestHost {
                     if (stage == 0) {
-                        FriendInviteControls(handle.session, unreadOnly = false, onUnreadOnlyChange = {})
+                        InboxContactRail(entries = emptyList(), enabled = true, onOpen = {}, onAdd = { adding = true })
+                        if (adding) AddSomeoneSheet(handle.session, onDismiss = { adding = false })
                     } else {
                         ChatInfoDialog(
                             session = handle.session,
@@ -198,7 +201,9 @@ class MessagingScreensUiTest {
                 }
             }
             compose.waitForIdle()
+            compose.onNodeWithTag("messages_add_someone").performClick()
             compose.onNodeWithTag("friend_invite").assertExists()
+            compose.onNodeWithTag("friend_invite_code").assertExists()
 
             stage = 1
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("chat_info_back").fetchSemanticsNodes().isNotEmpty() }

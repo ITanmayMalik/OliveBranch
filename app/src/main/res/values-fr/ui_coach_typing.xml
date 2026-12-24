@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="coach_typing_takeaway">À retenir</string>
+    <string name="coach_typing_chip_easier">Peux-tu rendre ça plus facile ?</string>
+    <string name="coach_typing_chip_next">Sur quoi me concentrer ensuite ?</string>
+    <string name="coach_typing_chip_snack">Propose une collation simple</string>
+    <string name="coach_typing_foods_today">Aliments saisis aujourd’hui : %1$d</string>
+    <string name="coach_typing_water_today">Eau aujourd’hui : %1$d sur %2$d ml</string>
+    <string name="coach_typing_steps_today">Pas aujourd’hui : %1$d sur %2$d</string>
+</resources>

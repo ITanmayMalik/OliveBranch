@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,8 +46,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -54,38 +57,38 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
 import com.olive.app.ui.shared.LocalWalkthroughTargets
 import com.olive.app.ui.shared.OliveButton
 import com.olive.app.ui.shared.OliveGreen
 import com.olive.app.ui.shared.OlivePrivateLayout
+import com.olive.app.ui.shared.OliveLargeTitle
+import com.olive.app.ui.shared.OliveRow
+import com.olive.app.ui.shared.OliveSection
+import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.isMotionEnabled
 import com.olive.app.ui.shared.OliveTextButton
 import kotlin.math.roundToInt
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.isTraversalGroup
 import com.olive.app.ui.shared.AccessibilityTraversalOrder
-import com.olive.app.ui.shared.DarkOlive
-import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveIconButton
-import com.olive.app.ui.shared.OliveOutlinedCard
-import com.olive.app.ui.shared.PaleOlive
-import com.olive.app.ui.shared.SageGreen
 import com.olive.app.ui.shared.accessibilityTraversal
 import com.olive.app.ui.shared.accessibilityTraversalGroup
 import kotlin.math.abs
 import com.olive.app.ui.users.shared.navigation.FormColumn
-import com.olive.app.ui.users.shared.navigation.Heading
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 
 internal val LocalWalkthroughTour = staticCompositionLocalOf<((String) -> Unit)?> { null }
 internal val LocalWalkthroughSettingsTab = staticCompositionLocalOf<String?> { null }
+
+/** Targets in the bottom corners. Their popup already sits above them, so it needs no extra room below. */
+private val cornerControlTargets = setOf("quick_exit", "support_menu_toggle")
 
 
 /**
@@ -210,7 +213,7 @@ internal fun WalkthroughCoachmarkOverlay(
     val gapPx = with(density) { 12.dp.toPx() }
     val safeTopPx = with(density) { 8.dp.toPx() }
     val bottomClearancePx = with(density) {
-        if (showBottomControls && step.targetId != "quick_exit") {
+        if (showBottomControls && step.targetId !in cornerControlTargets) {
             (OlivePrivateLayout.FloatingActionClearance + 8.dp).toPx()
         } else {
             16.dp.toPx()
@@ -236,13 +239,9 @@ internal fun WalkthroughCoachmarkOverlay(
         )
     } else null
 
-    val pulseTransition = rememberInfiniteTransition(label = "walkthrough highlight pulse")
-    val highlightAlpha by pulseTransition.animateFloat(
-        initialValue = 0.72f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(850), RepeatMode.Reverse),
-        label = "highlight alpha",
-    )
+    val context = LocalContext.current
+    val motion = remember(context) { isMotionEnabled(context) }
+    val highlightAlpha = if (motion) pulsingHighlightAlpha() else 1f
     val coachmarkColors = walkthroughCoachmarkColors(MaterialTheme.colorScheme, com.olive.app.ui.shared.LocalOliveDark.current)
     val titleText = stringResource(step.titleRes)
 
@@ -317,11 +316,11 @@ internal fun WalkthroughCoachmarkOverlay(
         val cardVisible = containerSize.width > 0 && cardSize.height > 0 && (localAvoid == null || placement != null)
 
         Surface(
-            shape = MaterialTheme.shapes.large,
+            shape = RoundedCornerShape(24.dp),
             color = coachmarkColors.container,
             contentColor = coachmarkColors.content,
-            shadowElevation = 14.dp,
-            border = BorderStroke(1.dp, coachmarkColors.outline),
+            shadowElevation = 12.dp,
+            border = BorderStroke(0.5.dp, coachmarkColors.outline),
             modifier = Modifier
                 .offset { resolvedOffset }
                 .widthIn(min = 276.dp, max = 356.dp)
@@ -355,15 +354,13 @@ internal fun WalkthroughCoachmarkOverlay(
                 }
                 Text(
                     titleText,
-                    fontSize = 20.sp,
-                    lineHeight = 25.sp,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = coachmarkColors.content,
                 )
                 Text(
                     stringResource(step.bodyRes),
-                    fontSize = 15.sp,
-                    lineHeight = 21.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = coachmarkColors.content,
                 )
                 FlowRow(
@@ -414,6 +411,19 @@ internal fun WalkthroughCoachmarkOverlay(
     }
 }
 
+/** Gently breathes the highlight frame; only composed when animations are allowed. */
+@Composable
+private fun pulsingHighlightAlpha(): Float {
+    val pulse = rememberInfiniteTransition(label = "walkthrough highlight pulse")
+    val alpha by pulse.animateFloat(
+        initialValue = 0.72f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
+        label = "highlight alpha",
+    )
+    return alpha
+}
+
 /**
  * Renders the Walkthrough Table of Contents screen. Selecting a feature or tapping Start full
  * walkthrough opens that live feature screen with its multi step floating [WalkthroughCoachmarkOverlay].
@@ -442,56 +452,37 @@ internal fun SafeWalkthroughScreen(
             ) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.ui_previous_safe_page))
             }
-            Text(
-                stringResource(R.string.support_walkthrough),
-                style = MaterialTheme.typography.titleLarge,
-                color = Ink,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
+            OliveLargeTitle(stringResource(R.string.support_walkthrough), Modifier.weight(1f))
         }
 
-        Heading(
-            stringResource(R.string.walkthrough_toc_title),
+        Text(
             stringResource(R.string.walkthrough_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Muted,
         )
 
-        OliveOutlinedCard(modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    stringResource(R.string.walkthrough_toc_subtitle, groups.size),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Ink,
-                )
-                OliveButton(
-                    onClick = { steps.firstOrNull()?.let { startTour?.invoke(it.id) } },
-                    modifier = Modifier.fillMaxWidth().testTag("walkthrough_start_tour"),
-                ) {
-                    Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.walkthrough_start_tour), modifier = Modifier.padding(start = 6.dp))
-                }
-            }
+        OliveButton(
+            onClick = { steps.firstOrNull()?.let { startTour?.invoke(it.id) } },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("walkthrough_start_tour"),
+        ) {
+            Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.walkthrough_start_tour), modifier = Modifier.padding(start = 6.dp))
         }
 
         Column(
             modifier = Modifier.fillMaxWidth().testTag("walkthrough_toc"),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.xxl),
         ) {
-            var displayNumber = 0
+            // Numbered up front so recomposing one section cannot shift the numbering.
+            val ordered = groups.flatMap { it.topics }
             groups.forEach { group ->
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        stringResource(group.category.labelRes),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    group.topics.forEach { topic ->
-                        displayNumber += 1
-                        WalkthroughTocCard(
-                            index = displayNumber,
+                OliveSection(title = stringResource(group.category.labelRes)) {
+                    group.topics.forEachIndexed { position, topic ->
+                        WalkthroughTocRow(
+                            index = ordered.indexOf(topic) + 1,
                             topic = topic,
                             stepCount = walkthroughStepCountForTopic(session.accountRole, topic.id),
+                            last = position == group.topics.lastIndex,
                             onSelect = { startTour?.invoke(topic.id) },
                         )
                     }
@@ -502,73 +493,30 @@ internal fun SafeWalkthroughScreen(
 }
 
 /**
- * Renders an individual clickable feature card in the Walkthrough Table of Contents.
+ * Renders an individual clickable feature row in the Walkthrough Table of Contents.
  *
  * @param index One-based display order index.
  * @param topic Feature metadata.
  * @param stepCount Number of live coachmark popups in [topic].
+ * @param last Whether this is the final row of its section, which drops the divider.
  * @param onSelect Callback launching the live guided walkthrough at [topic].
  */
 @Composable
-private fun WalkthroughTocCard(
+private fun WalkthroughTocRow(
     index: Int,
     topic: WalkthroughTopic,
     stepCount: Int,
+    last: Boolean,
     onSelect: () -> Unit,
 ) {
-    OliveOutlinedCard(
+    val summary = stringResource(topic.summaryRes)
+    val steps = if (stepCount > 0) pluralStringResource(R.plurals.walkthrough_toc_step_count, stepCount, stepCount) else null
+    OliveRow(
+        title = "$index. ${stringResource(topic.titleRes)}",
+        subtitle = listOfNotNull(summary, steps).joinToString("\n"),
+        icon = topic.icon,
+        divider = !last,
+        modifier = Modifier.testTag("walkthrough_toc_${topic.id}"),
         onClick = onSelect,
-        modifier = Modifier.fillMaxWidth().testTag("walkthrough_toc_${topic.id}"),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = SageGreen,
-                contentColor = DarkOlive,
-            ) {
-                Icon(
-                    topic.icon,
-                    contentDescription = null,
-                    modifier = Modifier.padding(10.dp).size(22.dp),
-                )
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    "$index. ${stringResource(topic.titleRes)}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Ink,
-                )
-                Text(
-                    stringResource(topic.summaryRes),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Muted,
-                )
-                if (stepCount > 0) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = PaleOlive,
-                        border = BorderStroke(1.dp, SageGreen),
-                    ) {
-                        Text(
-                            stringResource(R.string.walkthrough_toc_step_count, stepCount),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
-                }
-            }
-            Icon(
-                Icons.AutoMirrored.Outlined.ArrowForward,
-                contentDescription = null,
-                tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-    }
+    )
 }

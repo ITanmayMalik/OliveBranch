@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inbox_rail_add">添加</string>
+    <string name="inbox_rail_new_message">新消息</string>
+    <string name="inbox_rail_unread_description">%1$s，有新消息</string>
+    <string name="inbox_rail_requests">请求</string>
+    <string name="inbox_rail_recent">最近聊天</string>
+    <string name="inbox_rail_empty_title">从这里开始聊天</string>
+    <string name="inbox_rail_empty_message">使用邀请码添加您信任的人，准备好后再打个招呼。</string>
+    <string name="inbox_rail_empty_contacts">点按上方的联系人打个招呼。</string>
+    <string name="inbox_rail_requests_empty_title">目前没有请求</string>
+    <string name="inbox_rail_requests_empty_message">有人想与您建立联系时，会显示在这里。</string>
+    <string name="inbox_rail_request_caption">想与您建立联系</string>
+    <string name="inbox_rail_note_for">关于%1$s的私密备注</string>
+    <string name="inbox_rail_invite_prompt">分享邀请</string>
+    <string name="inbox_rail_add_title">建立您信任的圈子</string>
+    <string name="inbox_rail_add_message">由您决定添加谁，不必着急。</string>
+</resources>

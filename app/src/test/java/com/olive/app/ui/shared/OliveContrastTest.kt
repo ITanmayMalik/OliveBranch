@@ -12,6 +12,33 @@ import org.junit.Test
 
 class OliveContrastTest {
     @Test
+    fun privateFrameAccentsKeepTextReadable() {
+        for (surface in listOf(OliveDepth.petrol, OliveDepth.pine, OliveDepth.teal, OliveDepth.mulberry,
+            OliveTileColor.Leaf, OliveTileColor.Sky, OliveTileColor.Teal, OliveTileColor.Honey, OliveTileColor.Plum)) {
+            assertSimContrast(Color.White, surface, 4.5, "Private hero and feature icons")
+        }
+        for (surface in listOf(OliveDepth.mist, OliveDepth.pearl)) {
+            for (ink in listOf(OliveLight.Ink, OliveLight.Muted, OliveDepth.petrol))
+                assertSimContrast(ink, surface, 4.5, "Private grouped rows")
+        }
+        for (surface in listOf(OliveDepth.charcoal, OliveDepth.slate))
+            assertSimContrast(OliveDepth.mint, surface, 4.5, "Dark tab and Quick Exit")
+        assertSimContrast(OliveDepth.petrol, OliveLight.Paper, 4.5, "Light active segment label")
+        assertSimContrast(OliveLight.Muted, OliveDepth.segmentTrackLight, 4.5, "Light inactive segment label")
+        assertSimContrast(OliveDepth.mint, OliveDepth.segmentActiveDark, 4.5, "Dark active segment label")
+        assertSimContrast(Color(0xFFEDF3ED), OliveDepth.segmentActiveDark, 4.5, "Dark active segment primary text")
+        assertSimContrast(Color(0xFFC7D1C9), OliveDepth.segmentTrackDark, 4.5, "Dark inactive segment label")
+        assertSimContrast(OliveDepth.mint, OliveDepth.segmentTrackDark, 3.0, "Dark active segment border")
+        assertSimContrast(Color.White, OliveDepth.mulberry, 4.5, "Mulberry ticket hero text")
+        assertSimContrast(Color.White, OliveDepth.pine, 4.5, "Pine hero text")
+        assertSimContrast(Color.White, OliveDepth.chatSentDark, 4.5, "Dark sent chat bubble text")
+        assertSimContrast(Color.White, OliveDepth.emergencyStart, 4.5, "Emergency hero start text")
+        assertSimContrast(Color.White, OliveDepth.emergencyEnd, 4.5, "Emergency hero end text")
+        assertSimContrast(Color.White, OliveDepth.callTop, 4.5, "Call stage top text")
+        assertSimContrast(Color.White, OliveDepth.callBottom, 4.5, "Call stage bottom text")
+    }
+
+    @Test
     fun darkBackgroundAndSurfacesAreNeutralCharcoalWithGreenAccents() {
         for (color in listOf(oliveDarkColors.background, oliveDarkColors.surface, oliveDarkColors.surfaceContainer)) {
             val channels = listOf(color.red, color.green, color.blue)

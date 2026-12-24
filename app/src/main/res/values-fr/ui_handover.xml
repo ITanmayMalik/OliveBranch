@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="handover_title">La personne qui vous aide a terminé pour l\'instant</string>
+    <string name="handover_staff_title">Vous avez pointé votre départ</string>
+    <string name="handover_popup_body">Son service est terminé. Votre discussion et vos messages sont toujours là. Que souhaitez-vous faire ?</string>
+    <string name="handover_new_staff_can_read">Si vous acceptez quelqu\'un d\'autre, cette personne rejoindra la discussion et pourra en lire les messages.</string>
+    <string name="handover_wait">Attendre son retour</string>
+    <string name="handover_accept_new">Accepter quelqu\'un d\'autre</string>
+    <string name="handover_not_now">Pas maintenant</string>
+    <string name="handover_bar_undecided">Vous pouvez attendre son retour ou demander quelqu\'un d\'autre. Cette personne pourra lire cette discussion.</string>
+    <string name="handover_bar_waiting">Vous avez choisi d\'attendre. Vous pouvez toujours demander quelqu\'un d\'autre. Cette personne pourra lire cette discussion.</string>
+    <string name="handover_bar_staff">Cette discussion reste avec vous, sauf si la personne demande quelqu\'un d\'autre.</string>
+    <string name="handover_bar_member">La personne qui a ouvert cette discussion peut attendre ou demander quelqu\'un d\'autre.</string>
+    <string name="handover_request_staff">Demander un membre du personnel</string>
+    <string name="handover_saving">Un instant...</string>
+    <string name="handover_nobody_available">Personne d\'autre n\'est disponible pour le moment. Votre discussion n\'a pas changé. Réessayez dans un petit moment.</string>
+    <string name="handover_hotline_hint">Si vous souhaitez parler à quelqu\'un maintenant, la liste des lignes d\'aide peut vous être utile.</string>
+    <string name="handover_open_hotlines">Voir les lignes d\'aide</string>
+    <string name="handover_action_failed">Cela n\'a pas fonctionné. Vérifiez votre connexion et réessayez.</string>
+    <string name="handover_sign_in_required">Connectez-vous en ligne pour faire cela.</string>
+    <string name="handover_shift_load_failed">Impossible de charger votre service. Vérifiez votre connexion et réessayez.</string>
+    <string name="handover_shift_save_failed">Impossible de mettre à jour votre service. Vérifiez votre connexion et réessayez.</string>
+    <string name="handover_shift_invalid_end">Choisissez une heure de fin dans les 16 prochaines heures.</string>
+    <string name="handover_clock_out_early">Vous pouvez pointer votre départ à partir de 10 minutes avant la fin de votre service.</string>
+</resources>

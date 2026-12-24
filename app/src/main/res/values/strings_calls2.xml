@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls2_incoming_voice">Incoming voice call</string>
+    <string name="calls2_accept_video">Accept with video</string>
+    <string name="calls2_answer_without_video">Answer without video</string>
+    <string name="calls2_connecting">Connecting…</string>
+    <string name="calls2_connected">Connected</string>
+    <string name="calls2_waiting_answer">Waiting for %1$s to answer</string>
+    <string name="calls2_waiting_group">Waiting for someone to answer</string>
+    <string name="calls2_may_not_ring">Their phone may not have been alerted. They can still answer in Olive.</string>
+    <string name="calls2_alone">Waiting for others</string>
+    <string name="calls2_alone_detail">No one else is on the call right now.</string>
+    <string name="calls2_declined_detail">You can end the call and send a message instead.</string>
+    <string name="calls2_no_answer">No answer</string>
+    <string name="calls2_ending">Ending call…</string>
+    <string name="calls2_failed">Call failed</string>
+</resources>

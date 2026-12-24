@@ -1,26 +1,28 @@
-// All safe app roles, shows staff and admin account settings, workload cards, and live organization map.
+// All safe app roles, shows staff and admin account settings and the live organization map.
 package com.olive.app.ui.users.shared.organization
 
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
-import com.olive.app.ui.shared.OliveOutlinedCard as OutlinedCard
 import android.util.Patterns
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.security.InputPolicy
@@ -40,9 +42,14 @@ import com.olive.app.ui.users.user.account.accountSettingsTabs
  *
  * @param session Shared session view model owning application state and actions.
  * @param onBack Callback invoked when the user navigates back.
+ * @param initialTab Tab shown when the page opens.
  */
 @Composable
-internal fun OrganizationSettings(session: SessionViewModel, onBack: () -> Unit) {
+internal fun OrganizationSettings(
+    session: SessionViewModel,
+    onBack: () -> Unit,
+    initialTab: SettingsCategory = SettingsCategory.Profile,
+) {
     val uiText = rememberResourceText()
     val profile = session.profile ?: return
     var fullName by remember(profile) { mutableStateOf(profile.fullName) }
@@ -70,7 +77,7 @@ internal fun OrganizationSettings(session: SessionViewModel, onBack: () -> Unit)
             }
         }
     }
-    var selectedTab by rememberSaveable(session.coverAccountId) { mutableStateOf(SettingsCategory.Profile) }
+    var selectedTab by rememberSaveable(session.coverAccountId) { mutableStateOf(initialTab) }
     val emailValid = Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
     LaunchedEffect(session.coverAccountId, session.localMode) {
         if (!session.localMode && session.coverAccountId != null) {
@@ -80,78 +87,74 @@ internal fun OrganizationSettings(session: SessionViewModel, onBack: () -> Unit)
     OlivePrivateDesign {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, uiText(R.string.ui_back))
-                    }
-                    SettingsHeading(Modifier.weight(1f))
-                }
-                SecondaryScrollableTabRow(
-                    selectedTabIndex = accountSettingsTabs.indexOf(selectedTab),
-                    edgePadding = 8.dp,
-                ) {
-                    accountSettingsTabs.forEach { tab ->
-                        Tab(selected = selectedTab == tab, onClick = { selectedTab = tab },
-                            modifier = Modifier.testTag(tab.tag), text = { Text(uiText(tab.label)) })
-                    }
-                }
+                OliveTopBar(
+                    title = {},
+                    leading = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, uiText(R.string.ui_back))
+                        }
+                    },
+                )
+                // The appearance cord hangs over the end of the top bar and title, above the tabs.
+                SettingsHeading(
+                    Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg)
+                        .padding(top = OliveSpace.xs, bottom = OliveSpace.sm),
+                )
+                OrganizationSettingsTabs(selectedTab) { selectedTab = it }
                 FormColumn(scrollResetKey = selectedTab) {
                     when (selectedTab) {
                         SettingsCategory.Permissions -> SafePermissionsSettings()
-                        SettingsCategory.Profile -> SettingsSection(uiText(R.string.settings_category_profile)) {
-                            Field(
-                            uiText(R.string.full_name),
-                            fullName,
-                            "organization_settings_name",
-                            enabled = !session.account.busy,
-                            error = if (profileErrors && fullName.isBlank()) uiText(R.string.ui_name_required) else null,
-                            shakeTrigger = profileShake,
-                        ) {
-                            fullName = it.take(120)
-                            profileErrors = false
-                        }
-                        BirthdayPicker(
-                            birthday,
-                            "organization_settings_dob",
-                            !session.account.busy,
-                            profileErrors,
-                            shakeTrigger = profileShake,
-                        ) { birthday = it }
-                        Field(
-                            uiText(R.string.ui_email),
-                            email,
-                            "organization_settings_email",
-                            enabled = !session.account.busy,
-                            error = if (profileErrors && !emailValid) uiText(R.string.ui_invalid_email) else null,
-                            shakeTrigger = profileShake,
-                        ) {
-                            email = it.take(254)
-                            profileErrors = false
-                        }
-                        Field(
-                            uiText(R.string.ui_phone_optional),
-                            phone,
-                            "organization_settings_phone",
-                            enabled = !session.account.busy,
-                        ) { phone = it.take(40) }
-                        Button(
-                            onClick = {
-                                val validProfile = fullName.isNotBlank() && InputPolicy.validDob(birthday) && emailValid
-                                profileErrors = !validProfile
-                                if (!validProfile) {
-                                    profileShake += 1
-                                    session.updateOrganizationProfile(fullName, birthday, email, phone)
-                                } else {
-                                    session.updateOrganizationProfile(fullName, birthday, email, phone)
+                        SettingsCategory.Profile -> {
+                            SettingsSection(uiText(R.string.settings_category_profile)) {
+                                Field(
+                                    uiText(R.string.full_name),
+                                    fullName,
+                                    "organization_settings_name",
+                                    enabled = !session.account.busy,
+                                    error = if (profileErrors && fullName.isBlank()) uiText(R.string.ui_name_required) else null,
+                                    shakeTrigger = profileShake,
+                                ) {
+                                    fullName = it.take(120)
+                                    profileErrors = false
                                 }
-                            },
-                            enabled = !session.account.busy,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.save_profile)) }
-                    }
+                                BirthdayPicker(
+                                    birthday,
+                                    "organization_settings_dob",
+                                    !session.account.busy,
+                                    profileErrors,
+                                    shakeTrigger = profileShake,
+                                ) { birthday = it }
+                            }
+                            SettingsSection(uiText(R.string.ui_contact_details)) {
+                                Field(
+                                    uiText(R.string.ui_email),
+                                    email,
+                                    "organization_settings_email",
+                                    enabled = !session.account.busy,
+                                    error = if (profileErrors && !emailValid) uiText(R.string.ui_invalid_email) else null,
+                                    shakeTrigger = profileShake,
+                                ) {
+                                    email = it.take(254)
+                                    profileErrors = false
+                                }
+                                Field(
+                                    uiText(R.string.ui_phone_optional),
+                                    phone,
+                                    "organization_settings_phone",
+                                    enabled = !session.account.busy,
+                                ) { phone = it.take(40) }
+                            }
+                            Button(
+                                onClick = {
+                                    val validProfile = fullName.isNotBlank() && InputPolicy.validDob(birthday) && emailValid
+                                    profileErrors = !validProfile
+                                    if (!validProfile) profileShake += 1
+                                    session.updateOrganizationProfile(fullName, birthday, email, phone)
+                                },
+                                enabled = !session.account.busy,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            ) { Text(stringResource(R.string.save_profile)) }
+                        }
                     else -> SettingsSection(uiText(R.string.change_password)) {
                         val currentError = when {
                             currentPasswordRejected -> uiText(R.string.ui_incorrect_password)
@@ -227,12 +230,45 @@ internal fun OrganizationSettings(session: SessionViewModel, onBack: () -> Unit)
                 }
                 Status(session)
                 AppVersionFooter()
-            }
+                }
             }
             com.olive.app.ui.shared.AppearancePullChain(
                 modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp),
             )
         }
+    }
+}
+
+/**
+ * Equal-width tabs whose labels wrap. Enlarged text stacks them so every label stays in view.
+ *
+ * @param selected Tab currently shown.
+ * @param onSelect Called with the tab the user chooses.
+ */
+@Composable
+private fun OrganizationSettingsTabs(selected: SettingsCategory, onSelect: (SettingsCategory) -> Unit) {
+    val uiText = rememberResourceText()
+    val stacked = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val track = OliveTrack
+    val tabs: @Composable () -> Unit = {
+        accountSettingsTabs.forEach { tab ->
+            Tab(
+                selected = selected == tab,
+                onClick = { onSelect(tab) },
+                modifier = Modifier.testTag(tab.tag).then(
+                    if (stacked) {
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .background(if (selected == tab) track else Color.Transparent)
+                    } else Modifier,
+                ),
+                text = { Text(uiText(tab.label), textAlign = TextAlign.Center) },
+            )
+        }
+    }
+    if (stacked) {
+        Column(Modifier.fillMaxWidth().selectableGroup()) { tabs() }
+    } else {
+        SecondaryTabRow(selectedTabIndex = accountSettingsTabs.indexOf(selected).coerceAtLeast(0)) { tabs() }
     }
 }
 
@@ -400,51 +436,6 @@ internal fun OrganizationMap(session: SessionViewModel, onBack: () -> Unit, init
                     color = if (state.error != null) MaterialTheme.colorScheme.error else Muted,
                 )
             }
-        }
-    }
-}
-
-// Shows account and support totals on dashboard cards.
-
-/**
- * A large, readable portal action with enough context to explain where it goes.
- *
- * @param title Label shown on the dashboard card.
- * @param onClick Callback invoked when the control is activated.
- */
-@Composable
-internal fun OrganizationDashboardCard(
-    icon: ImageVector,
-    title: String,
-    description: String,
-    onClick: () -> Unit,
-    badgeCount: Int = 0,
-) {
-    OutlinedCard(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-    ) {
-        Row(
-            Modifier.padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            BadgedBox(badge = {
-                if (badgeCount > 0) Badge {
-                    Text(if (badgeCount > 99) "99+" else badgeCount.toString())
-                }
-            }) {
-                Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(description, style = MaterialTheme.typography.bodySmall, color = Muted)
-            }
-            Icon(Icons.AutoMirrored.Outlined.ArrowForward, null)
         }
     }
 }

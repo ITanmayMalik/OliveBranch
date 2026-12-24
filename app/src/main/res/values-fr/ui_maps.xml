@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maps_not_sharing">Vous ne partagez pas votre position en direct</string>
+    <string name="maps_not_sharing_help">Personne ne peut vous suivre tant que vous ne partagez pas.</string>
+    <string name="maps_sharing_live">Partage de votre position en direct</string>
+    <string name="maps_sharing_with">Partage avec %1$s</string>
+    <string name="maps_name_separator">", "</string>
+    <string name="maps_topic_video_title">Appels vidéo</string>
+    <string name="maps_topic_video_summary">Voyez-vous face à face depuis une discussion avec un ami ou un groupe.</string>
+    <string name="maps_topic_video_step_1">Ouvrez une discussion avec un ami ou un groupe dans Messages.</string>
+    <string name="maps_topic_video_step_2">Touchez le bouton vidéo pour un appel vidéo, ou le téléphone pour la voix seule.</string>
+    <string name="maps_topic_video_step_3">Les discussions de soutien avec le personnel ne permettent pas d\'appeler.</string>
+    <string name="maps_step_video_title">Messages · Appels vidéo et vocaux</string>
+    <string name="maps_step_video_body">Dans une discussion avec un ami ou un groupe, touchez le bouton vidéo pour vous voir, ou le téléphone pour la voix seule.</string>
+    <string name="maps_topic_newstaff_title">Demander une autre personne</string>
+    <string name="maps_topic_newstaff_summary">Continuez votre discussion de soutien si votre intervenant a terminé son service.</string>
+    <string name="maps_topic_newstaff_step_1">Ouvrez votre discussion de soutien dans Messages.</string>
+    <string name="maps_topic_newstaff_step_2">Si la personne a terminé son service, vous pouvez attendre ou en demander une autre.</string>
+    <string name="maps_topic_newstaff_step_3">La discussion et son historique restent avec vous.</string>
+    <string name="maps_step_newstaff_title">Messages · Demander un membre du personnel</string>
+    <string name="maps_step_newstaff_body">Dans une discussion de soutien, vous pouvez demander un membre du personnel à tout moment. Si le vôtre a terminé son service, attendez ou demandez quelqu\'un d\'autre dans la même discussion.</string>
+    <string name="maps_topic_helper_title">Assistant privé</string>
+    <string name="maps_topic_helper_summary">Demandez comment faire quelque chose et allez à la bonne page.</string>
+    <string name="maps_topic_helper_step_1">Ouvrez l’assistant privé depuis l’accueil.</string>
+    <string name="maps_topic_helper_step_2">Posez votre question avec vos mots.</string>
+    <string name="maps_topic_helper_step_3">Touchez la page proposée. En cas de danger, appelez les services d\'urgence.</string>
+    <string name="maps_step_helper_title">Accueil · Assistant privé</string>
+    <string name="maps_step_helper_body">Ouvrez l’assistant local depuis l’accueil.</string>
+    <string name="maps_topic_security_title">Bilan de sécurité</string>
+    <string name="maps_topic_security_summary">Voyez comment votre compte est protégé et ce que vous pouvez renforcer.</string>
+    <string name="maps_topic_security_step_1">Ouvrez Mon profil.</string>
+    <string name="maps_topic_security_step_2">Parcourez le bilan de sécurité.</string>
+    <string name="maps_topic_security_step_3">Choisissez ce que vous voulez renforcer, quand c\'est sûr pour vous.</string>
+    <string name="maps_step_security_title">Mon profil · Bilan de sécurité</string>
+    <string name="maps_step_security_body">Ouvrez Mon profil pour voir comment votre compte est protégé et ce que vous pouvez renforcer.</string>
+</resources>

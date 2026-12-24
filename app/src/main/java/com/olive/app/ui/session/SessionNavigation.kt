@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.CoverType
+import com.olive.app.data.account.ProfilePhotoStore
 import com.olive.app.data.messaging.DirectoryUser
 import com.olive.app.data.messaging.Friend
 import com.olive.app.data.messaging.FriendRelationship
@@ -45,9 +46,15 @@ internal class SessionNavigation(private val runtime: SessionRuntime) {
 
     /**
      * User exits also advance the cover-focus event so TalkBack leaves the old private screen.
+     *
+     * @param endCall Hangs up a User's call, whose controls the cover hides. By default this happens whenever a
+     * private screen is left. It is false for backgrounding, where the call continues with its notification,
+     * and for callers that have already hung up.
      */
-    fun quickExit() {
+    fun quickExit(endCall: Boolean = runtime.state.screen != SessionScreen.Cover) {
         with(runtime) {
+            clearHelper?.invoke()
+            if (endCall && state.accountRole == AccountRole.USER) endUserCall?.invoke()
             with(state) {
                 val enrolledRole = enrollment?.role
                 accountRole = enrolledRole ?: AccountRole.USER
@@ -94,6 +101,7 @@ internal class SessionNavigation(private val runtime: SessionRuntime) {
                     emptyList()
                 secureSharing.stopSharedEntriesObservation()
                 privateEntries = emptyList()
+                noteDraft = null
                 sharedPrivateEntries = emptyList()
                 sharedEntryRecipients = emptyMap()
                 messaging.stopMessaging()
@@ -126,6 +134,10 @@ internal class SessionNavigation(private val runtime: SessionRuntime) {
                     operationJob = null
                     busy =
                         false
+                    // A photo chosen during a setup that was left goes with the rest of the draft.
+                    pendingIdentity?.uid?.let { uid ->
+                        scope.launch(Dispatchers.IO) { runCatching { ProfilePhotoStore(application).remove(uid) } }
+                    }
                     pendingIdentity = null
                     pendingProfile = null
                     accountRole = AccountRole.USER
@@ -134,7 +146,7 @@ internal class SessionNavigation(private val runtime: SessionRuntime) {
                     screen = SessionScreen.Cover
                     message = null
                     EncryptedVault.purgeAll()
-                } else if (accountRole == AccountRole.USER) quickExit()
+                } else if (accountRole == AccountRole.USER) quickExit(endCall = false)
             }
         }
     }

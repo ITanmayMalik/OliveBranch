@@ -1,13 +1,22 @@
 // All safe app roles, lets chat participants choose a photo, video, or document.
 package com.olive.app.ui.users.shared.camera
 
+import com.olive.app.ui.shared.OliveEmptyState
+import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedCard as OutlinedCard
+import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.SkeletonLayout
+import com.olive.app.ui.shared.OliveRow
+import com.olive.app.ui.shared.OliveSection
+import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.requestFocusSafely
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -103,6 +112,7 @@ internal fun AttachmentPicker(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         sheetGesturesEnabled = true,
+        containerColor = MaterialTheme.colorScheme.background,
     ) {
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp).semantics { paneTitle = sheetTitle }) {
             Row(
@@ -119,45 +129,57 @@ internal fun AttachmentPicker(
                 }
                 Text(
                     text = sheetTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.focusRequester(titleFocus).focusable()
                         .semantics { heading() }.testTag("attachment_picker_title")
                 )
             }
-            HorizontalDivider()
-
             // STEP 1. Show Categories
             if (selectedCategory == null) {
-                ListItem(
-                    content = { Text(stringResource(R.string.private_notes)) },
-                    leadingContent = { Icon(Icons.Outlined.Edit, null) },
-                    modifier = Modifier.testTag("attachment_category_notes")
-                        .clickable { selectedCategory = AttachmentCategory.Notes }
-                )
-                ListItem(
-                    content = { Text(stringResource(R.string.incident_reports)) },
-                    leadingContent = { Icon(Icons.Outlined.Warning, null) },
-                    modifier = Modifier.clickable { selectedCategory = AttachmentCategory.Incidents }
-                )
-                ListItem(
-                    content = { Text(stringResource(R.string.saved_media)) },
-                    leadingContent = { Icon(Icons.Outlined.PhotoCamera, null) },
-                    modifier = Modifier.clickable { selectedCategory = AttachmentCategory.Media }
-                )
-                if (session.accountRole == AccountRole.USER &&
-                    session.messages.activeConversation?.type == "SUPPORT") ListItem(
-                    content = { Text(stringResource(R.string.shared_safety_plan)) },
-                    supportingContent = { Text(stringResource(R.string.share_safety_plan_support_chat)) },
-                    leadingContent = { Icon(Icons.Outlined.HealthAndSafety, null) },
-                    modifier = Modifier.clickable { session.messages.shareSafetyPlanInChat(); onDismiss() },
-                )
-                if (session.accountRole == AccountRole.USER) ListItem(
-                    content = { Text(stringResource(R.string.start_sharing_location)) },
-                    supportingContent = { Text(stringResource(R.string.location_share_in_chat_help)) },
-                    leadingContent = { Icon(Icons.Outlined.LocationOn, null) },
-                    modifier = Modifier.clickable { locationDuration = true }
-                )
+                val isUser = session.accountRole == AccountRole.USER
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = OliveSpace.lg)) {
+                    OliveSection {
+                        OliveRow(
+                            title = stringResource(R.string.private_notes),
+                            icon = Icons.Outlined.Edit,
+                            iconTint = OliveTileColor.Honey,
+                            modifier = Modifier.testTag("attachment_category_notes"),
+                            onClick = { selectedCategory = AttachmentCategory.Notes },
+                        )
+                        OliveRow(
+                            title = stringResource(R.string.incident_reports),
+                            icon = Icons.Outlined.Warning,
+                            iconTint = OliveTileColor.Rose,
+                            onClick = { selectedCategory = AttachmentCategory.Incidents },
+                        )
+                        OliveRow(
+                            title = stringResource(R.string.saved_media),
+                            icon = Icons.Outlined.PhotoCamera,
+                            iconTint = OliveTileColor.Sky,
+                            divider = isUser,
+                            onClick = { selectedCategory = AttachmentCategory.Media },
+                        )
+                        if (isUser && session.messages.activeConversation?.type == "SUPPORT") OliveRow(
+                            title = stringResource(R.string.shared_safety_plan),
+                            subtitle = stringResource(R.string.share_safety_plan_support_chat),
+                            icon = Icons.Outlined.HealthAndSafety,
+                            iconTint = OliveTileColor.Leaf,
+                            showChevron = false,
+                            onClick = { session.messages.shareSafetyPlanInChat(); onDismiss() },
+                        )
+                        if (isUser) OliveRow(
+                            title = stringResource(R.string.start_sharing_location),
+                            subtitle = stringResource(R.string.location_share_in_chat_help),
+                            icon = Icons.Outlined.LocationOn,
+                            iconTint = OliveTileColor.Teal,
+                            divider = false,
+                            showChevron = false,
+                            onClick = { locationDuration = true },
+                        )
+                    }
+                }
             } else if (selectedCategory == AttachmentCategory.Media) {
                 val media = (if (documentState.loading) emptyList() else documentState.files).filter {
                     isDurableChatAttachment(it, uid)
@@ -171,28 +193,30 @@ internal fun AttachmentPicker(
                         color = MaterialTheme.colorScheme.error,
                     )
                 } else if (media.isEmpty()) {
-                    Text(
-                        stringResource(if (session.localMode) R.string.documents_account_required else R.string.documents_empty),
-                        Modifier.padding(16.dp),
+                    OliveEmptyState(
+                        icon = Icons.Outlined.FolderOpen,
+                        title = stringResource(R.string.saved_media),
+                        message = stringResource(if (session.localMode) R.string.documents_account_required else R.string.documents_empty),
                     )
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
                         modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
-                        contentPadding = PaddingValues(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(OliveSpace.lg),
+                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                     ) {
                         gridItems(media, key = { it.id }) { document ->
                             LaunchedEffect(document.id, document.objectKey) {
                                 session.documents.requestPreview(document)
                             }
                             OutlinedCard(
-                                Modifier.fillMaxWidth().testTag("chat_picker_media_${document.id}")
+                                modifier = Modifier.fillMaxWidth().testTag("chat_picker_media_${document.id}")
                                     .clickable {
                                         session.messages.shareSafetyDocumentInChat(document)
                                         onDismiss()
                                     },
+                                border = BorderStroke(0.5.dp, OliveHairline),
                             ) {
                                 Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     BlurredDocumentPreviewSurface(
@@ -224,14 +248,19 @@ internal fun AttachmentPicker(
                         AttachmentCategory.Notes -> {
                             val notes = session.privateEntries.filter { it.deletedAt == null && it.kind == PrivateEntryKind.Note }
                             if (notes.isEmpty()) item {
-                                Text(stringResource(R.string.no_private_notes_found), Modifier.padding(8.dp))
+                                OliveEmptyState(
+                                    icon = Icons.Outlined.Edit,
+                                    title = stringResource(R.string.private_notes),
+                                    message = stringResource(R.string.no_private_notes_found),
+                                )
                             }
                             items(notes, key = { it.id }) { note ->
                                 OutlinedCard(
-                                    Modifier.fillMaxWidth().clickable {
+                                    modifier = Modifier.fillMaxWidth().clickable {
                                         session.messages.sharePrivateEntryInChat(note)
                                         onDismiss()
                                     },
+                                    border = BorderStroke(0.5.dp, OliveHairline),
                                 ) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(
@@ -262,14 +291,19 @@ internal fun AttachmentPicker(
                         AttachmentCategory.Incidents -> {
                             val incidents = session.privateEntries.filter { it.deletedAt == null && it.kind == PrivateEntryKind.Incident }
                             if (incidents.isEmpty()) item {
-                                Text(stringResource(R.string.no_incident_reports_found), Modifier.padding(8.dp))
+                                OliveEmptyState(
+                                    icon = Icons.Outlined.Warning,
+                                    title = stringResource(R.string.incident_reports),
+                                    message = stringResource(R.string.no_incident_reports_found),
+                                )
                             }
                             items(incidents, key = { it.id }) { incident ->
                                 OutlinedCard(
-                                    Modifier.fillMaxWidth().clickable {
+                                    modifier = Modifier.fillMaxWidth().clickable {
                                         session.messages.sharePrivateEntryInChat(incident)
                                         onDismiss()
                                     },
+                                    border = BorderStroke(0.5.dp, OliveHairline),
                                 ) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(
