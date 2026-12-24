@@ -121,6 +121,11 @@ async function saveSupportConversation(plan, safeContactUid = "", reopen = false
   if (plan.requestSource) value.requestSource = plan.requestSource;
   if (plan.sourceConversationId) value.sourceConversationId = plan.sourceConversationId;
   if (!current.exists) value.createdAt = FieldValue.serverTimestamp();
+  // A clock-out notice belongs to the staff member who left, never to their replacement.
+  if (current.data()?.staffClockedOutAt && current.data().staffUid !== value.staffUid) {
+    value.staffClockedOutAt = FieldValue.delete();
+    value.staffHandoverChoice = FieldValue.delete();
+  }
   // Existing active requests may safely retry. Closed records were rejected above.
   // Adding someone preserves the old room key so prior messages stay readable.
   // Removing someone clears it so they cannot read messages sent afterward.
@@ -162,26 +167,36 @@ exports.safetySupportContact = onCall({invoker: "public"}, async (request) => {
   if (caller.role !== "USER") throw new HttpsError("permission-denied", "Owner only.");
   const safeContactUid = typeof request.data?.safeContactUid === "string" ? request.data.safeContactUid : "";
   const reference = planReference(caller.uid);
-  const snapshot = await reference.get();
-  if (!snapshot.exists) throw new HttpsError("failed-precondition", "Open the safety plan first.");
-  const plan = snapshot.data();
-  if (!plan.staffUid || plan.consultationRequested !== true) {
-    throw new HttpsError("failed-precondition", "Request a plan consultation before creating the support chat.");
-  }
-  // Confirms that the requested participant is both approved and an accepted friend.
-  if (safeContactUid) {
-    if (!Array.isArray(plan.safeContactUids) || !plan.safeContactUids.includes(safeContactUid)) {
-      throw new HttpsError("permission-denied", "Share the safety plan with this safe contact first.");
+  return db.runTransaction(async transaction => {
+    const planSnapshot = await transaction.get(reference);
+    if (!planSnapshot.exists) throw new HttpsError("failed-precondition", "Open the safety plan first.");
+    const plan = planSnapshot.data();
+    if (!plan.staffUid || plan.consultationRequested !== true) {
+      throw new HttpsError("failed-precondition", "Request a plan consultation before creating the support chat.");
     }
-    const friends = await db.collection("friendLists").doc(caller.uid).collection("friends")
-        .where("friendUid", "==", safeContactUid).limit(1).get();
-    if (friends.empty) throw new HttpsError("permission-denied", "Only an accepted safe contact can join.");
-  }
-  const conversationId = plan.consultationConversationId;
-  if (!conversationId) throw new HttpsError("failed-precondition", "Request a new plan consultation first.");
-  await saveSupportConversation({...plan, conversationId, supportOrigin: PLAN_CONSULT}, safeContactUid);
-  await reference.set({supportSafeContactUid: safeContactUid, updatedAt: Date.now()}, {merge: true});
-  return {conversationId, safeContactUid};
+    // Recheck the approved contact and accepted friendship whenever Firestore retries the write.
+    if (safeContactUid) {
+      if (!Array.isArray(plan.safeContactUids) || !plan.safeContactUids.includes(safeContactUid)) {
+        throw new HttpsError("permission-denied", "Share the safety plan with this safe contact first.");
+      }
+      const friendship = db.collection("friendLists").doc(caller.uid).collection("friends")
+          .where("friendUid", "==", safeContactUid).limit(1);
+      if ((await transaction.get(friendship)).empty) {
+        throw new HttpsError("permission-denied", "Only an accepted safe contact can join.");
+      }
+    }
+    const conversationId = plan.consultationConversationId;
+    if (!conversationId) throw new HttpsError("failed-precondition", "Request a new plan consultation first.");
+    const conversation = db.collection("conversations").doc(conversationId);
+    const snapshot = await transaction.get(conversation);
+    if (snapshot.exists && snapshot.get("staffUid") !== plan.staffUid) {
+      throw new HttpsError("failed-precondition", "The consultation assignment changed. Refresh and try again.");
+    }
+    await saveSupportConversation({...plan, conversationId, supportOrigin: PLAN_CONSULT}, safeContactUid,
+        false, {transaction, snapshot});
+    transaction.set(reference, {supportSafeContactUid: safeContactUid, updatedAt: Date.now()}, {merge: true});
+    return {conversationId, safeContactUid};
+  });
 });
 
 /** Adds one administrator to an assigned staff member's existing support conversation. */
@@ -236,13 +251,14 @@ exports.safetySupportAdmin = onCall({invoker: "public"}, async (request) => {
 });
 
 // Writes a server-authored timeline entry alongside the membership change.
-function recordMembershipEvent(transaction, reference, action, actorUid, participantUid, names) {
+function recordMembershipEvent(transaction, reference, action, actorUid, participantUid, names, extra = {}) {
   transaction.create(reference.collection("membershipEvents").doc(), {
     action,
     actorUid,
     actorName: names[actorUid] || "",
     participantUid,
     participantName: names[participantUid] || "",
+    ...extra,
     createdAt: FieldValue.serverTimestamp(),
   });
 }
@@ -595,6 +611,7 @@ exports.staffSupportClose = onCall({invoker: "public"}, async (request) => {
 });
 
 module.exports.saveSupportConversation = saveSupportConversation;
+module.exports.recordMembershipEvent = recordMembershipEvent;
 module.exports.closeSupportConversation = closeSupportConversation;
 module.exports.supportConversationId = supportConversationId;
 module.exports.PLAN_CONSULT = PLAN_CONSULT;

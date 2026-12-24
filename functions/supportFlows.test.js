@@ -251,6 +251,55 @@ test("consultation contact requires owner, assigned staff, sharing and accepted 
   assert.equal(f.records.get("safetyPlans/owner").supportSafeContactUid, "");
 });
 
+test("consultation contact retries against the replacement when a handover commits first", async () => {
+  const f = prepared();
+  const planPath = "safetyPlans/owner";
+  const conversationPath = "conversations/chat";
+  const plan = {ownerUid: "owner", staffUid: "staff", adminUid: "admin", safeContactUids: ["friend"],
+    consultationRequested: true, consultationConversationId: "chat", supportSafeContactUid: ""};
+  f.records.set(planPath, plan);
+  const chat = f.records.get(conversationPath);
+  const originalRun = f.db.runTransaction;
+  const retry = new Error("A handover committed before the contact change");
+  f.db.runTransaction = async (action) => {
+    try {
+      return await originalRun(async transaction => {
+        await action(transaction);
+        assert.equal(f.records.get(planPath).supportSafeContactUid, "");
+        assert.ok(!f.records.get(conversationPath).participantIds.includes("friend"));
+        f.records.set(planPath, {...plan, staffUid: "replacement"});
+        f.records.set(conversationPath, {...chat, staffUid: "replacement", participantIds: ["owner", "replacement", "admin"],
+          roomKeys: {owner: "owner-key", replacement: "replacement-key", admin: "admin-key"}});
+        throw retry;
+      });
+    } catch (error) {
+      if (error !== retry) throw error;
+      return originalRun(action);
+    }
+  };
+
+  assert.deepEqual(await f.api.safetySupportContact({data: {safeContactUid: "friend"}}),
+      {conversationId: "chat", safeContactUid: "friend"});
+  const updated = f.records.get(conversationPath);
+  assert.deepEqual(new Set(updated.participantIds), new Set(["owner", "replacement", "friend", "admin"]));
+  assert.equal(updated.staffUid, "replacement");
+  assert.equal(updated.roomKeys.replacement, "replacement-key");
+  assert.equal(f.records.get(planPath).staffUid, "replacement");
+  assert.equal(f.records.get(planPath).supportSafeContactUid, "friend");
+});
+
+test("consultation contact refuses to restore staff when the plan and chat assignments disagree", async () => {
+  const f = prepared();
+  const plan = {ownerUid: "owner", staffUid: "previous_staff", adminUid: "admin", safeContactUids: ["friend"],
+    consultationRequested: true, consultationConversationId: "chat", supportSafeContactUid: ""};
+  f.records.set("safetyPlans/owner", plan);
+  const chat = f.records.get("conversations/chat");
+
+  await assert.rejects(f.api.safetySupportContact({data: {safeContactUid: "friend"}}), {code: "failed-precondition"});
+  assert.deepEqual(f.records.get("safetyPlans/owner"), plan);
+  assert.deepEqual(f.records.get("conversations/chat"), chat);
+});
+
 test("admin escalation leaves an assigned chat unchanged when no eligible admin exists", async () => {
   const f = prepared();
   f.setCaller({uid: "staff", role: "STAFF"});

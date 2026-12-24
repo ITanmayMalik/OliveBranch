@@ -69,6 +69,7 @@ exports.adminListAccounts = onCall(async (request) => {
   const accounts = rows.map(value => {
     const role = value.role;
     const workload = workloads.get(value.uid) || {};
+    const shift = settingsByUid.get(value.uid) || {};
     return {
       uid: value.uid,
       username: text(value.username, 24).toLowerCase(),
@@ -83,6 +84,11 @@ exports.adminListAccounts = onCall(async (request) => {
       completedSafetyPlans: role === "STAFF" ? (workload.completedSafetyPlans || 0) : 0,
       supportChats: role === "STAFF" ? (workload.supportChats || 0) : 0,
       closedSupportChats: role === "STAFF" ? (workload.closedSupportChats || 0) : 0,
+      ...(role === "STAFF" ? {
+        available: shift.available !== false,
+        shiftEndsAt: shift.shiftEndsAt || 0,
+        clockedOutAt: shift.clockedOutAt || 0,
+      } : {}),
     };
   });
   accounts.sort((a, b) => a.role.localeCompare(b.role) || a.username.localeCompare(b.username));
