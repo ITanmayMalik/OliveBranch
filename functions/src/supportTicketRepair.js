@@ -1,6 +1,6 @@
 // Repairs server-owned ticket metadata created before numbered consultation chats.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
-const {auth, db} = require("./firebaseAdminClient");
+const {auth, db, FieldValue} = require("./firebaseAdminClient");
 const {readProfile} = require("./accountStorage");
 const {chooseStaff} = require("./safetyPlanPolicy");
 const {safetyCaller, planReference} = require("./safetyPlanAccess");
@@ -188,6 +188,10 @@ async function repairConversation(id) {
       participantUsernames,
       lastMessage: snapshot.get("lastMessage") || "",
       lastMessageId: snapshot.get("lastMessageId") || "",
+      // The new staff member must not inherit the previous person's clock-out notice.
+      ...(reassignment && snapshot.get("staffClockedOutAt") ? {
+        staffClockedOutAt: FieldValue.delete(), staffHandoverChoice: FieldValue.delete(),
+      } : {}),
     };
     if (Object.entries(changes).some(([key, value]) => JSON.stringify(snapshot.get(key)) !== JSON.stringify(value))) {
       transaction.set(reference, changes, {merge: true});

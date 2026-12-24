@@ -84,9 +84,20 @@ function staffEligible(user, profile) {
   return !user.disabled && user.customClaims?.role === "STAFF" && Boolean(profile?.fullName && profile?.email && profile?.dob);
 }
 
-// Assigns the available staff member with the fewest users, breaking ties at random.
-function chooseStaff(candidates, random = Math.random) {
+// Staff may clock out during the last 10 minutes of a shift.
+const SHIFT_ENDING_WINDOW_MILLIS = 10 * 60 * 1000;
+
+// Prefers available staff whose shift is not about to end or over, but never leaves a request without staff for it.
+function assignableStaff(candidates, now) {
   const available = candidates.filter((staff) => staff.available !== false);
+  const staying = available.filter((staff) => !(staff.shiftEndsAt > 0) ||
+    staff.shiftEndsAt - now > SHIFT_ENDING_WINDOW_MILLIS);
+  return staying.length ? staying : available;
+}
+
+// Assigns the available staff member with the fewest users, breaking ties at random.
+function chooseStaff(candidates, random = Math.random, now = Date.now()) {
+  const available = assignableStaff(candidates, now);
   if (!available.length) return undefined;
   const leastAssignments = Math.min(...available.map((staff) => staff.activeCount || 0));
   const tied = available.filter((staff) => (staff.activeCount || 0) === leastAssignments);
@@ -94,8 +105,8 @@ function chooseStaff(candidates, random = Math.random) {
 }
 
 // Assigns the available staff member with the fewest active plan consultation tickets, breaking ties by total active workload and then at random.
-function chooseConsultStaff(candidates, random = Math.random) {
-  const available = candidates.filter((staff) => staff.available !== false);
+function chooseConsultStaff(candidates, random = Math.random, now = Date.now()) {
+  const available = assignableStaff(candidates, now);
   if (!available.length) return undefined;
   const leastConsults = Math.min(...available.map((staff) => staff.consultCount || 0));
   const consultTied = available.filter((staff) => (staff.consultCount || 0) === leastConsults);
@@ -103,4 +114,5 @@ function chooseConsultStaff(candidates, random = Math.random) {
   const tied = consultTied.filter((staff) => (staff.activeCount || 0) === leastAssignments);
   return tied[Math.floor(random() * tied.length)];
 }
-module.exports = {FIELD_KEYS, mergeFields, validFields, staffEligible, chooseStaff, chooseConsultStaff};
+module.exports = {FIELD_KEYS, mergeFields, validFields, staffEligible, chooseStaff, chooseConsultStaff,
+  SHIFT_ENDING_WINDOW_MILLIS};

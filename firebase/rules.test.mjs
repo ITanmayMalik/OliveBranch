@@ -2,7 +2,7 @@ import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebas
 
 import {
   doc, setDoc, getDoc, collection, getDocs, query, where,
-  serverTimestamp, writeBatch, updateDoc, deleteDoc, onSnapshot
+  serverTimestamp, writeBatch, updateDoc, deleteDoc, deleteField, onSnapshot
 } from 'firebase/firestore';
 import { ref, set, get, remove } from 'firebase/database';
 
@@ -751,6 +751,75 @@ test(`support conversations from ${requestSource} keep encrypted access when mor
   await assertSucceeds(getDoc(doc(contact,`conversations/${conversationId}/messages/staff-message`)));
 });
 }
+
+test('clocked-out tickets keep working while members cannot change the staff notice', async () => {
+  const conversationId='support-shift-owner-ticket';
+  const path=`conversations/${conversationId}`;
+  const members=[['shift-owner','shift_owner'],['shift-staff','shift_staff']];
+  const clients=members.map(([uid])=>env.authenticatedContext(uid,
+    {email:`${uid.replaceAll('-','_')}@users.olive.invalid`}).firestore());
+  const base={type:'SUPPORT',ownerUid:'shift-owner',staffUid:'shift-staff',adminUid:'',supportOrigin:'SUPPORT',
+    supportTag:'SUPPORT',ticketNumber:1,friendshipId:conversationId,participantIds:members.map(([uid])=>uid),
+    participantUsernames:Object.fromEntries(members),createdAt:serverTimestamp(),updatedAt:serverTimestamp(),
+    lastMessage:'',lastMessageId:'',lastSenderUid:''};
+  const seed=value=>env.withSecurityRulesDisabled(context=>setDoc(doc(context.firestore(),path),value));
+  const send=(index,messageId)=>{
+    const [uid,username]=members[index];
+    const batch=writeBatch(clients[index]);
+    batch.set(doc(clients[index],`${path}/messages/${messageId}`),{senderUid:uid,senderUsername:username,
+      ciphertext:'encrypted-message',deleted:false,sentAt:serverTimestamp(),clientSentAt:Date.now()});
+    batch.update(doc(clients[index],path),{lastMessage:'Secure message',lastMessageId:messageId,
+      lastSenderUid:uid,updatedAt:serverTimestamp()});
+    return batch.commit();
+  };
+  for (const [index,[uid,username]] of members.entries()) {
+    await assertSucceeds(setDoc(doc(clients[index],`messageDirectory/${username}`),
+      {uid,username,publicKey:`${uid}-key`,updatedAt:serverTimestamp()}));
+  }
+  const keys={roomKeys:Object.fromEntries(members.map(([uid])=>[uid,`${uid}-wrap`])),
+    participantPublicKeys:Object.fromEntries(members.map(([uid])=>[uid,`${uid}-key`]))};
+  for (const choice of ['','WAIT']) {
+    await seed({...base,staffClockedOutAt:Date.now(),staffHandoverChoice:choice});
+    for (const client of clients) {
+      for (const change of [{staffClockedOutAt:0},{staffClockedOutAt:deleteField()},
+        {staffHandoverChoice:choice?'':'WAIT'},{staffHandoverChoice:deleteField()}]) {
+        await assertFails(updateDoc(doc(client,path),{...change,updatedAt:serverTimestamp()}));
+        await assertFails(updateDoc(doc(client,path),{...change,lastMessage:'Secure message',
+          lastMessageId:'hidden',lastSenderUid:'shift-owner',updatedAt:serverTimestamp()}));
+        await assertFails(updateDoc(doc(client,path),{...change,...keys,updatedAt:serverTimestamp()}));
+        await assertFails(updateDoc(doc(client,path),{...change,accountRoomKeys:{},updatedAt:serverTimestamp()}));
+      }
+    }
+    await assertSucceeds(updateDoc(doc(clients[0],path),{...keys,updatedAt:serverTimestamp()}));
+    for (const index of [0,1]) await assertSucceeds(send(index,`message-${choice||'none'}-${index}`));
+  }
+  // A member of a ticket with staff on duty cannot invent a notice.
+  await seed(base);
+  await assertFails(updateDoc(doc(clients[0],path),{staffClockedOutAt:Date.now(),updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(doc(clients[0],path),{staffHandoverChoice:'WAIT',updatedAt:serverTimestamp()}));
+  // Unexpected stored values are rejected on the next client write.
+  for (const invalid of [{staffClockedOutAt:'now'},{staffClockedOutAt:-1},{staffHandoverChoice:'LEAVE'}]) {
+    await seed({...base,...invalid});
+    await assertFails(send(0,'invalid-notice'));
+  }
+  // Events are readable by members and written only by the server.
+  await assertFails(setDoc(doc(clients[0],`${path}/membershipEvents/forged`),{action:'STAFF_REPLACED'}));
+});
+
+test('direct chats cannot be created with a staff notice', async () => {
+  const friendshipId='notice-a--notice-b';
+  const participantIds=['notice-a','notice-b'];
+  const participantUsernames={'notice-a':'notice_a','notice-b':'notice_b'};
+  await env.withSecurityRulesDisabled(context=>setDoc(doc(context.firestore(),`friendships/${friendshipId}`),
+    {participantIds,participantUsernames,acceptedRequestId:'request',createdAt:serverTimestamp()}));
+  const client=env.authenticatedContext('notice-a',{email:'notice_a@users.olive.invalid'}).firestore();
+  const chat={friendshipId,participantIds,participantUsernames,createdAt:serverTimestamp(),
+    updatedAt:serverTimestamp(),lastMessage:'',lastMessageId:'',lastSenderUid:''};
+  for (const notice of [{staffClockedOutAt:1},{staffHandoverChoice:''}]) {
+    await assertFails(setDoc(doc(client,`conversations/${friendshipId}`),{...chat,...notice}));
+  }
+  await assertSucceeds(setDoc(doc(client,`conversations/${friendshipId}`),chat));
+});
 
 test('personal group members can initialize keys and exchange encrypted messages while outsiders remain blocked', async () => {
   const ids=['group-owner','group-friend','group-contact'];
