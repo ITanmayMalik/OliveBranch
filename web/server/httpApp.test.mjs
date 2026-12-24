@@ -87,6 +87,20 @@ it("serves the release manifest and redirects downloads only to a validated APK"
   expect((await get("/api/android/releases/latest")).status).toBe(503);
 });
 
+it("serves the guided tour at /tour with its own policy and keeps it out of search engines", async () => {
+  const page = await get("/tour/");
+  expect(page.status).toBe(200);
+  expect(page.headers.get("content-type")).toContain("text/html");
+  expect(page.headers.get("x-robots-tag")).toContain("noindex");
+  const policy = page.headers.get("content-security-policy");
+  expect(policy).toContain("script-src 'self'");
+  expect(policy).toContain("media-src 'self'");
+  expect(policy).not.toContain("unsafe-eval");
+  expect(policy).toContain("frame-ancestors 'none'");
+  expect((await get("/tour")).status).toBe(301);
+  expect((await get("/tour/missing.file")).status).toBe(404);
+});
+
 it("serves the developer guide at /dev with its own policy and keeps it out of search engines", async () => {
   const page = await get("/dev/");
   expect(page.status).toBe(200);

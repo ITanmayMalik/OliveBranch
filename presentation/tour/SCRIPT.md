@@ -33,7 +33,7 @@
 ## Part 3: Little Grove (Cover 3) (`?at=cweb`)
 
 - And on the web, Little Grove offers six casual games.
-- These aren’t just disguises. They’re fully functional everyday tools.
+- Each cover works like a real app of its own, giving Noor discreet, hidden ways into her private space.
 
 ## Part 4: Monday Morning — Trigger Word (`?at=monday`)
 
@@ -118,7 +118,7 @@
 
 - Through Support, she can find nearby shelters, crisis lines, and legal assistance.
 - She can also speak directly with an Olive staff member.
-- Priya, an advocate, joins her support ticket.
+- Priya, an advocate, joins her support ticket. For full privacy, staff only see a ticket number—never a username—and only what Noor chooses to share.
 
 ## Adding a Safe Contact to Consultation (`?at=consult`)
 
@@ -146,14 +146,14 @@
 
 ## Olive Tree — Admin Alert & Live Location Map (`?at=admin`)
 
-- Across town, Marcus receives the alert through Olive Tree.
-- He can review her emergency report and monitor her live location from a dedicated response dashboard.
+- Across town, Marcus, an administrator, receives the alert through Olive Tree.
+- He can review her emergency PDF report, send it to the appropriate emergency services when needed, and monitor her live location from a dedicated response dashboard.
 - Access to the organization’s location tools is restricted to authorized personnel.
 
 ## Staff Consultation & Admin Escalation (`?at=staff`)
 
 - Near midnight, Noor finally reaches Elise’s home.
-- The following morning, Priya continues reviewing her safety plan.
+- The following morning, Priya opens Consult Ticket #7, seeing only the ticket number and the safety plan shared with her—never Noor’s username.
 - When additional assistance is needed, she can escalate the consultation to an administrator, keeping everyone involved within the same conversation.
 - Together, they finalize Noor’s plan.
 
