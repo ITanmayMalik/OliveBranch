@@ -58,12 +58,14 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
         accountSyncSubscription = null
         prioritySync.stop()
         LocalNotificationEventHandler.cancel(application)
-        navigation.quickExit()
+        // A revoked account keeps no call, even one still running behind the cover.
+        navigation.quickExit(endCall = true)
         enrollment = null
         state.profile = null
         state.accountRole = AccountRole.USER
         secureSharing.stopSharedEntriesObservation()
         state.privateEntries = emptyList()
+        state.noteDraft = null
         state.sharedPrivateEntries = emptyList()
         state.sharedEntryRecipients = emptyMap()
         state.viewedSharedEntry = null
@@ -368,6 +370,8 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                     // Turn an unexpected sign out failure into a readable message.
                     try {
                         withContext(Dispatchers.IO) {
+                            // First, so a later step that fails can never leave the photo behind.
+                            runCatching { com.olive.app.data.account.ProfilePhotoStore(application).remove(uid) }
                             store.recordSettings(
                                 uid,
                                 SettingsEvent(

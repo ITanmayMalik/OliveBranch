@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_start_video">开始视频通话</string>
+    <string name="call_incoming_video">视频来电</string>
+    <string name="call_answer_video">视频</string>
+    <string name="call_answer_audio">仅语音</string>
+    <string name="call_answer_hint">如果选择仅语音，你的摄像头会保持关闭。</string>
+    <string name="call_camera_turn_on">打开摄像头</string>
+    <string name="call_camera_turn_off">关闭摄像头</string>
+    <string name="call_camera">摄像头</string>
+    <string name="call_flip">翻转</string>
+    <string name="call_flip_camera">切换前后摄像头</string>
+    <string name="call_camera_denied">Olive 无法使用摄像头，因此摄像头已关闭。通话会以语音继续。你可以在手机设置中允许使用摄像头。</string>
+    <string name="call_camera_failed">无法打开你的摄像头。通话会以语音继续。</string>
+    <string name="call_permissions_why">Olive 通话需要麦克风。只有在你允许后才会使用摄像头，你可以随时关闭。</string>
+    <string name="call_self_preview">你的摄像头预览</string>
+    <string name="call_video_from">来自 %1$s 的视频</string>
+    <string name="call_participant">通话成员</string>
+</resources>

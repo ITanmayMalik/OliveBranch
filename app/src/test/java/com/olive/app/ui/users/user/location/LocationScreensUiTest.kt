@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -138,6 +139,8 @@ class LocationScreensUiTest {
             }
             compose.onNodeWithText(albertaLabel).assertExists()
 
+            // The chips scroll sideways inside a page that scrolls down, so bring the row into view first.
+            compose.onNodeWithTag("map_filter_saved_only").onParent().performScrollTo()
             compose.onNodeWithTag("map_filter_saved_only").performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.support_saved_map_locations, 1)).assertExists()
             compose.onNodeWithTag("map_saved_empty_hint").assertDoesNotExist()

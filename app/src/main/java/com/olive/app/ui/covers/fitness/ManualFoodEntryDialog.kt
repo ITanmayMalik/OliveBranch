@@ -46,8 +46,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,7 +62,11 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.olive.app.R
+import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.LoadingSkeleton
+import com.olive.app.ui.shared.OliveHairline
+import com.olive.app.ui.shared.OliveNotice
+import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.RaisedPaper
@@ -73,6 +82,7 @@ import kotlinx.coroutines.CancellationException
  * @param onDismiss Runs when the dialog is dismissed.
  * @param onContinue Called to advance to the next step.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ManualFoodEntryDialog(onDismiss: () -> Unit, onContinue: (NutritionFood) -> Unit, initialFood: NutritionFood? = null) {
     val draftSaver = remember {
@@ -113,24 +123,24 @@ internal fun ManualFoodEntryDialog(onDismiss: () -> Unit, onContinue: (Nutrition
             scanMessage = if (reading.nutrients.isEmpty()) R.string.nutrition_scan_failed else R.string.nutrition_scan_review
         } finally { scanning = false }
     }, onError = { scanning = false; scanMessage = R.string.nutrition_scan_failed })
+    val large = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.padding(16.dp).widthIn(max = 560.dp).fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.9f).testTag("manual_food_dialog"),
             shape = MaterialTheme.shapes.extraLarge,
             color = RaisedPaper,
             border = if (LocalOliveDark.current) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)) else null) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(OliveSpace.xl), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.nutrition_manual_short), style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f))
+                        modifier = Modifier.weight(1f).semantics { heading() })
                     IconButton(onClick = camera, enabled = !scanning) {
                         Icon(Icons.Outlined.PhotoCamera, stringResource(R.string.nutrition_scan_label))
                     }
                 }
-                Text(stringResource(R.string.nutrition_label_short), style = MaterialTheme.typography.bodySmall)
                 var manualShake by remember { mutableIntStateOf(0) }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (scanning) LoadingSkeleton(SkeletonLayout.Form, rows = 2)
-                    scanMessage?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
+                    scanMessage?.let { OliveNotice(stringResource(it)) }
                     val nameShake = rememberFieldErrorShakeTrigger(if (draft.name.isBlank()) "name" else null, manualShake)
                     OutlinedTextField(draft.name, { draft = draft.copy(name = it.take(160)) },
                         label = { Text(stringResource(R.string.nutrition_food_name)) }, singleLine = true,
@@ -142,8 +152,12 @@ internal fun ManualFoodEntryDialog(onDismiss: () -> Unit, onContinue: (Nutrition
                         placeholder = { Text("1 bar (40 g)") }, singleLine = true,
                         colors = fieldColors, isError = draft.serving.isBlank(),
                         enabled = !scanning, modifier = Modifier.fillMaxWidth().testTag("manual_food_serving").oliveErrorShake(servingShake))
+                    HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
+                    Text(stringResource(R.string.nutrition_label_short), style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold)
+                    val columns = if (large) 1 else 2
                     val fields = LabelNutrient.entries.filter { it.required || extras }
-                    fields.chunked(2).forEach { pair ->
+                    fields.chunked(columns).forEach { pair ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             pair.forEach { field ->
                                 val value = draft.nutrients[field].orEmpty()
@@ -156,14 +170,14 @@ internal fun ManualFoodEntryDialog(onDismiss: () -> Unit, onContinue: (Nutrition
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     modifier = Modifier.weight(1f).testTag("manual_${field.name}").oliveErrorShake(fieldShake))
                             }
-                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            if (pair.size < columns) Spacer(Modifier.weight(1f))
                         }
                     }
                     TextButton(onClick = { extras = !extras }, enabled = !scanning) {
                         Text(stringResource(if (extras) R.string.nutrition_fewer_nutrients else R.string.nutrition_more_nutrients))
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.End)) {
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
                     Button(
                         onClick = {
@@ -410,7 +424,7 @@ internal fun AddFoodDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(food.name, modifier = Modifier.weight(1f))
+                Text(food.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 onToggleSaved?.let { toggle -> FoodBookmark(isSaved) { toggle(!isSaved) } }
                 onEditFood?.let { edit -> IconButton(onClick = edit) {
                     com.olive.app.ui.shared.LocalizedIcon(Icons.Outlined.Edit, stringResource(R.string.nutrition_edit_details))
@@ -445,18 +459,37 @@ internal fun AddFoodDialog(
                             label = { Text(if (unit == "serving") stringResource(R.string.servings) else unit) })
                     }
                 }
-                Text(
-                    "${(portion?.food ?: choice).servingDescription} · ${((portion?.food?.calories ?: 0f) * (portion?.servings ?: 0f)).displayAmount()} kcal · " +
-                            "P ${((portion?.food?.proteinGrams ?: 0f) * (portion?.servings ?: 0f)).displayAmount()} g · " +
-                            "C ${((portion?.food?.carbohydrateGrams ?: 0f) * (portion?.servings ?: 0f)).displayAmount()} g · F ${((portion?.food?.fatGrams ?: 0f) * (portion?.servings ?: 0f)).displayAmount()} g",
-                )
+                Surface(
+                    Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                ) {
+                    Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+                        val eaten = portion?.servings ?: 0f
+                        Text(
+                            "${(portion?.food ?: choice).servingDescription} · ${((portion?.food?.calories ?: 0f) * eaten).displayAmount()} kcal",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            stringResource(
+                                R.string.fitness_portion_macros,
+                                ((portion?.food?.proteinGrams ?: 0f) * eaten).displayAmount(),
+                                ((portion?.food?.carbohydrateGrams ?: 0f) * eaten).displayAmount(),
+                                ((portion?.food?.fatGrams ?: 0f) * eaten).displayAmount(),
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = servings,
                     onValueChange = { value -> servings = value.take(12) },
                     label = { Text(if (custom) stringResource(R.string.nutrition_amount) + " ($customUnit)" else stringResource(R.string.servings)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
                 )
+                HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
                 MealType.entries.forEach { option ->
                     FilterChip(
                         selected = meal == option,
@@ -465,7 +498,7 @@ internal fun AddFoodDialog(
                         leadingIcon = if (meal == option) {
                             { com.olive.app.ui.shared.LocalizedIcon(Icons.Outlined.Check, null) }
                         } else null,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     )
                 }
             }
@@ -531,14 +564,15 @@ internal fun LazyListScope.recentFoodItems(
     onSearch: (RecentFoodSearch) -> Unit,
 ) {
     if (searches.isNotEmpty()) item {
-        Text(stringResource(R.string.nutrition_recent_searches))
+        Text(stringResource(R.string.nutrition_recent_searches), style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.semantics { heading() })
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             searches.forEach { search ->
                 SuggestionChip(onClick = { onSearch(search) }, enabled = enabled, label = { Text(search.query) })
             }
         }
     }
-    if (foods.isEmpty()) item { Text(stringResource(R.string.nutrition_no_recent_foods)) }
+    if (foods.isEmpty()) item { OliveNotice(stringResource(R.string.nutrition_no_recent_foods)) }
     items(foods, key = { it.food.id }) { entry ->
         FoodLibraryRow(entry.food, enabled, onOpen = { onFood(entry) })
     }
@@ -559,7 +593,7 @@ internal fun LazyListScope.savedFoodItems(
     onFood: (NutritionFood) -> Unit,
     onRemove: (String) -> Unit,
 ) {
-    if (foods.isEmpty()) item { Text(stringResource(R.string.nutrition_no_saved_foods)) }
+    if (foods.isEmpty()) item { OliveNotice(stringResource(R.string.nutrition_no_saved_foods)) }
     items(foods, key = SavedFood::id) { saved ->
         SavedFoodRow(saved, repository, enabled, onFood, onRemove)
     }
@@ -600,13 +634,16 @@ private fun SavedFoodRow(
     when {
         loaded != null -> FoodLibraryRow(loaded, enabled, onOpen = { onFood(loaded) }, onRemove = { onRemove(saved.id) })
         result == null -> LoadingSkeleton(SkeletonLayout.FoodResults, Modifier.fillMaxWidth())
-        else -> ListItem(
-            content = { Text(stringResource(R.string.nutrition_saved_unavailable)) },
-            supportingContent = {
-                TextButton(onClick = { retry++ }, enabled = enabled) { Text(stringResource(R.string.retry)) }
-            },
-            trailingContent = { FoodBookmark(true, enabled) { onRemove(saved.id) } },
-        )
+        else -> FitnessFoodCard {
+            ListItem(
+                content = { Text(stringResource(R.string.nutrition_saved_unavailable)) },
+                supportingContent = {
+                    TextButton(onClick = { retry++ }, enabled = enabled) { Text(stringResource(R.string.retry)) }
+                },
+                trailingContent = { FoodBookmark(true, enabled) { onRemove(saved.id) } },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
+        }
     }
 }
 
@@ -619,13 +656,16 @@ private fun SavedFoodRow(
  */
 @Composable
 private fun FoodLibraryRow(food: NutritionFood, enabled: Boolean, onOpen: () -> Unit, onRemove: (() -> Unit)? = null) {
-    ListItem(
-        content = { Text(food.name) },
-        supportingContent = {
-            Text(listOf(food.brand, food.servingDescription, "${food.calories.displayAmount()} kcal")
-                .filter(String::isNotBlank).joinToString(" · "))
-        },
-        modifier = Modifier.clickable(enabled = enabled, onClickLabel = stringResource(R.string.add_to_diary), onClick = onOpen),
-        trailingContent = onRemove?.let { remove -> { FoodBookmark(true, enabled, remove) } },
-    )
+    FitnessFoodCard {
+        ListItem(
+            content = { Text(food.name) },
+            supportingContent = {
+                Text(listOf(food.brand, food.servingDescription, "${food.calories.displayAmount()} kcal")
+                    .filter(String::isNotBlank).joinToString(" · "))
+            },
+            modifier = Modifier.clickable(enabled = enabled, onClickLabel = stringResource(R.string.add_to_diary), onClick = onOpen),
+            trailingContent = onRemove?.let { remove -> { FoodBookmark(true, enabled, remove) } },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+    }
 }

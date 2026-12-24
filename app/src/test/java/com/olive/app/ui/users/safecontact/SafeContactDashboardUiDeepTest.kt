@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.DeliveryAddress
@@ -72,6 +73,46 @@ class SafeContactDashboardUiDeepTest {
             compose.mainClock.advanceTimeBy(350)
             assertTrue(session.page == SafePage.Settings)
             assertTrue(!exited)
+        }
+    }
+
+    @Test
+    fun hubTilesReplaceTheTabBarAndBackReturnsHome() {
+        compose.mainClock.autoAdvance = false
+        createUiTestSession(
+            role = AccountRole.SAFE_CONTACT,
+            screen = SessionScreen.Safe,
+            page = SafePage.Home,
+            localMode = true,
+        ).use { handle ->
+            val session = handle.session
+            session.runtime.state.profile = UserProfile(
+                username = "safe_contact_user",
+                fullName = "Sam Contact",
+                role = AccountRole.SAFE_CONTACT,
+            )
+            compose.setContent {
+                OliveUiTestHost(onQuickExit = {}) { SafeContactArea(session, exit = {}) }
+            }
+            compose.mainClock.advanceTimeBy(300)
+            compose.onNodeWithTag("sc_quick_menu_toggle").assertDoesNotExist()
+            compose.onNodeWithTag("sc_tab_home").assertDoesNotExist()
+            listOf(
+                "safe_contact_messages", "safe_contact_documents", "safe_contact_notes", "safe_contact_location",
+                "safe_contact_walkthrough", "safe_helper", "sign_out",
+            ).forEach { compose.onNodeWithTag(it).assertExists() }
+
+            compose.mainClock.autoAdvance = true
+            compose.onNodeWithTag("safe_contact_safety_plan").performScrollTo()
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithTag("safe_contact_safety_plan").performClick()
+            compose.mainClock.advanceTimeBy(450)
+            assertTrue(session.page == SafePage.SafetyPlan)
+            compose.onNodeWithTag("sc_quick_menu_toggle").assertExists()
+            compose.onNodeWithTag("safe_contact_safety_back").performClick()
+            compose.mainClock.advanceTimeBy(450)
+            assertTrue(session.page == SafePage.Home)
+            compose.onNodeWithTag("safe_contact_messages").assertExists()
         }
     }
 
@@ -164,6 +205,8 @@ class SafeContactDashboardUiDeepTest {
         }
         compose.mainClock.advanceTimeBy(200)
         compose.onNodeWithText("99+").assertExists()
-        compose.onNodeWithText("?").assertExists()
+        // A missing full name falls back to the username.
+        compose.onNodeWithText("sc_blank").assertExists()
+        compose.onNodeWithText("@sc_blank").assertExists()
     }
 }

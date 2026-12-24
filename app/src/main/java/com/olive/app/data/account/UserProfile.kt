@@ -173,13 +173,13 @@ enum class AccountRole(val title: String, val description: String) {
 // Pick the visible cover here. Add another option before wiring its screen and launcher icon.
 @Serializable(with = CoverTypeSerializer::class)
 enum class CoverType(val title: String) {
-    NEWS("Daily Digest"), FITNESS("Olive Fitness");
+    NEWS("Daily Digest"), FITNESS("Olive Fitness"), ZEN("Zen");
 
     companion object {
         /**
          * Rebuilds an account profile from its stored JSON fields.
          *
-         * @param value Stored cover type name, such as NEWS or FITNESS.
+         * @param value Stored cover type name, such as NEWS, FITNESS or ZEN. Unknown names use FITNESS.
          */
         fun fromStored(value: String) = entries.firstOrNull { it.name == value } ?: FITNESS
     }
@@ -352,6 +352,10 @@ data class AdminAccountSummary(
     val completedSafetyPlans: Int = 0,
     val supportChats: Int = 0,
     val closedSupportChats: Int = 0,
+    /** Null when the server is older and does not report staff availability. */
+    val available: Boolean? = null,
+    val shiftEndsAt: Long = 0L,
+    val clockedOutAt: Long = 0L,
 )
 
 data class AdminAccountDraft(
@@ -468,6 +472,9 @@ internal fun parseAdminAccounts(raw: Any?): Pair<AccountCounts, List<AdminAccoun
                 value.optionalInt("completedSafetyPlans").coerceAtLeast(0),
                 value.optionalInt("supportChats").coerceAtLeast(0),
                 value.optionalInt("closedSupportChats").coerceAtLeast(0),
+                value["available"] as? Boolean,
+                (value["shiftEndsAt"] as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L,
+                (value["clockedOutAt"] as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L,
             )
         }
     }

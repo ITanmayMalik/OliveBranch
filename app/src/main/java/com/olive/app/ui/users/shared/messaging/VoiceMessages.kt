@@ -8,8 +8,13 @@ import android.content.Context
 import android.media.MediaPlayer
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.olive.app.ui.shared.OliveHairline
+import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveTrack
 import com.olive.app.ui.shared.Paper
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Close
@@ -64,6 +69,7 @@ internal fun VoiceMessageUploadStatus(upload: MediaUploadPresentation? = null, o
             stringResource(if (failed) R.string.voice_send_failed else R.string.voice_sending),
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
+            color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (failed && onRetry != null) TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
     }
@@ -178,9 +184,10 @@ internal fun VoiceMessageComposer(
     Column {
         if (active || draft != null || feedback != 0) {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier.padding(horizontal = 10.dp).padding(top = 8.dp).fillMaxWidth(),
+                color = OliveTrack,
+                border = BorderStroke(0.5.dp, OliveHairline),
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.padding(horizontal = OliveSpace.sm).padding(top = OliveSpace.sm).fillMaxWidth(),
             ) {
                 Column(Modifier.padding(horizontal = 6.dp, vertical = 3.dp)) {
                     if (active) {

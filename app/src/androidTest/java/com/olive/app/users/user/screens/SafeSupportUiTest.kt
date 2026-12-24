@@ -91,10 +91,12 @@ class SafeSupportUiTest : OliveUiTestBase() {
     @Test
     fun idleLockSliderSavesRecommendedAndMaximumDelays() {
         val session = setup()
-        click("safe_settings")
+        click("home_settings_row")
+        click("settings_tab_profile")
         fill("settings_full_name", "Unsaved test name")
+        hideKeyboard()
+        androidx.test.espresso.Espresso.pressBack()
         click("settings_tab_privacy")
-        compose.onNodeWithTag("settings_tab_privacy").assertIsSelected()
         compose.onNodeWithTag("settings_full_name").assertDoesNotExist()
         val slider = compose.onNodeWithTag("idle_timeout").performScrollTo()
         slider.performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
@@ -104,11 +106,13 @@ class SafeSupportUiTest : OliveUiTestBase() {
             .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 300f) }
         slider.performTouchInput { swipe(centerLeft.copy(x = width / 7f), centerRight) }
         compose.runOnIdle { assertEquals(420, session.idleTimeoutSeconds()) }
+        androidx.test.espresso.Espresso.pressBack()
         click("settings_tab_profile")
         compose.onNodeWithTag("settings_full_name").assertTextContains("Unsaved test name")
-        compose.runOnIdle { session.navigation.back() }
-        waitFor("safe_settings")
-        click("safe_settings")
+        androidx.test.espresso.Espresso.pressBack()
+        androidx.test.espresso.Espresso.pressBack()
+        waitFor("home_settings_row")
+        click("home_settings_row")
         click("settings_tab_privacy")
         compose.onNodeWithTag("idle_timeout").assert(
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "7 min")
@@ -174,8 +178,7 @@ class SafeSupportUiTest : OliveUiTestBase() {
     @Test
     fun staffHelpShowsTheOfflineErrorAndCanReturnToTheSafeDashboard() {
         val session = setup()
-        click("support_menu_toggle")
-        click("support_staff_help")
+        click("home_talk_to_staff")
         waitFor("staff_help_back")
         compose.onNodeWithText(compose.activity.getString(R.string.safety_account_required)).assertExists()
         compose.onNodeWithTag("cancel_staff_help").assertDoesNotExist()
@@ -193,46 +196,184 @@ class SafeSupportUiTest : OliveUiTestBase() {
         compose.onNodeWithTag("safe_notes").assertIsDisplayed()
         home.performScrollToNode(hasTestTag("safe_documents"))
         compose.onNodeWithTag("safe_documents").assertIsDisplayed()
-        compose.onNodeWithTag("safe_settings").assertIsDisplayed().performClick()
+        click("home_settings_row")
         compose.runOnIdle { assertEquals(SafePage.Settings, session.page) }
-        compose.runOnIdle { session.navigation.back() }
-        waitFor("safe_settings")
-        home.performScrollToNode(hasTestTag("sign_out"))
-        compose.onNodeWithTag("sign_out").assertIsDisplayed()
+        home.assertDoesNotExist()
+        androidx.test.espresso.Espresso.pressBack()
+        waitFor("safe_home_content")
+        compose.runOnIdle { assertEquals(SafePage.Home, session.page) }
+        compose.onNodeWithTag("sign_out").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("quick_exit").assertIsDisplayed().performClick()
         waitCover()
         home.assertDoesNotExist()
+        compose.onNodeWithTag("support_menu_toggle").assertDoesNotExist()
     }
 
-    // Checks the support overlay uses the shared talk back traversal order step with the test's sample data.
     @Test
-    fun supportOverlayUsesTheSharedTalkBackTraversalOrder() {
+    fun cornerButtonsSitInTheirCornersAndNeverCoverTheLastRow() {
         setup()
+        assertCornerButtons(compose.onRoot().fetchSemanticsNode().boundsInRoot, checkInsets = true)
+        scrollHomeToEnd()
+        val buttonsTop = cornerButtonsTop()
+        val footer = compose.activity.getString(
+            R.string.leaving_the_app_locks_this_area_a_cover_app_does_not_make_olive_branch_impossible_to_discover,
+        )
+        listOf(compose.onNodeWithTag("sign_out"), compose.onNodeWithText(footer)).forEach {
+            val row = it.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue("The end of Home scrolls clear of the corner buttons", row.bottom <= buttonsTop)
+        }
+    }
+
+    @Test
+    fun quickExitIsAtTheTopEndOnMessagesAndTheBottomEndOnDocuments() {
+        val session = setup()
+        compose.runOnIdle { session.navigation.openSafePage(SafePage.Messages) }
+        compose.waitForIdle()
+        val frame = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val exit = compose.onNodeWithTag("quick_exit").assertIsDisplayed().assertHasClickAction()
+            .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).fetchSemanticsNode().boundsInRoot
+        val margin = 20 * compose.activity.resources.displayMetrics.density
+        assertTrue("Quick Exit is not at the top end of Messages: $exit in $frame", frame.right - exit.right in 0f..margin)
+        assertTrue("Quick Exit is not at the top of Messages: $exit in $frame", exit.top - frame.top < frame.height / 4)
+
+        compose.runOnIdle { session.navigation.openSafePage(SafePage.Documents) }
+        compose.waitForIdle()
+        assertCornerButtons(compose.onRoot().fetchSemanticsNode().boundsInRoot, checkInsets = true)
+    }
+
+    @Test
+    fun documentsTitleIsAboveTheStatusStrip() {
+        val session = setup()
+        compose.runOnIdle { session.navigation.openSafePage(SafePage.Documents) }
+        compose.waitForIdle()
+        val title = compose.onNode(
+            hasText(compose.activity.getString(R.string.support_documents)) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading),
+        ).fetchSemanticsNode().boundsInRoot
+        val back = compose.onNodeWithTag("documents_back").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue("The back button is not on the first line: $back", back.top <= title.bottom)
+        // The strip only shows offline or with changes waiting, so its order is checked when it is on screen.
+        listOf(R.string.nav_test, R.string.nav_sync).forEach { label ->
+            compose.onAllNodesWithText(compose.activity.getString(label)).fetchSemanticsNodes()
+                .firstOrNull()?.let { strip ->
+                    assertTrue("The status strip sits above the Documents title", strip.boundsInRoot.top > title.bottom)
+                }
+        }
+    }
+
+    private fun scrollHomeToEnd() {
+        val home = compose.onNodeWithTag("safe_home_content")
+        val range = home.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        val left = range.maxValue() - range.value()
+        home.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, left) }
+        compose.waitForIdle()
+        assertEquals(range.maxValue(), range.value(), 1f)
+    }
+
+    private fun cornerButtonsTop() = listOf("quick_exit", "support_menu_toggle")
+        .minOf { compose.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.top }
+
+    // Quick Exit belongs to the bottom end corner of a left-to-right screen and the menu button to the bottom start.
+    private fun assertCornerButtons(frame: androidx.compose.ui.geometry.Rect, checkInsets: Boolean) {
+        fun button(tag: String) = compose.onNodeWithTag(tag).assertIsDisplayed().assertHasClickAction()
+            .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).fetchSemanticsNode().boundsInRoot
+        val exit = button("quick_exit")
+        val toggle = button("support_menu_toggle")
+        assertTrue("The corner buttons overlap: $toggle and $exit", toggle.right <= exit.left)
+        assertTrue("The corner buttons share one line", toggle.top < exit.bottom && exit.top < toggle.bottom)
+        listOf(exit, toggle).forEach {
+            assertTrue(
+                "$it leaves $frame",
+                it.left >= frame.left && it.right <= frame.right && it.top >= frame.top && it.bottom <= frame.bottom,
+            )
+        }
+        if (!checkInsets) return
+        val insets = requireNotNull(
+            androidx.core.view.ViewCompat.getRootWindowInsets(compose.activity.window.decorView),
+        ).getInsets(
+            androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                androidx.core.view.WindowInsetsCompat.Type.displayCutout(),
+        )
+        // The design margin is 12 to 16dp. The rest allows for rounding.
+        val margin = 20 * compose.activity.resources.displayMetrics.density
+        assertTrue("Quick Exit is not at the end", frame.right - insets.right - exit.right in 0f..margin)
+        assertTrue("The menu button is not at the start", toggle.left - frame.left - insets.left in 0f..margin)
+        listOf(exit, toggle).forEach {
+            assertTrue("$it is not at the bottom", frame.bottom - insets.bottom - it.bottom in 0f..margin)
+        }
+    }
+
+    @Test
+    fun screenAndNavigationExposeTalkBackSemantics() {
+        val session = setup()
         compose.onNodeWithTag("session_screen_content").assert(
             SemanticsMatcher.expectValue(
                 SemanticsProperties.TraversalIndex,
                 AccessibilityTraversalOrder.ScreenContent.index
             )
         )
-        compose.onNodeWithTag("support_menu_toggle").performClick()
+        compose.onNodeWithTag("safe_home_content").assertIsDisplayed()
+        compose.onNodeWithTag("support_contacts").assertHasClickAction()
+        compose.onNodeWithTag("quick_exit").assertIsDisplayed().assertHasClickAction()
+        click("support_contacts")
+        waitFor("trusted_contacts_back")
+        compose.runOnIdle { assertEquals(SafePage.Contacts, session.page) }
+        compose.onNodeWithTag("safe_home_content").assertDoesNotExist()
+        assertCornerButtons(compose.onRoot().fetchSemanticsNode().boundsInRoot, checkInsets = true)
+        listOf("quick_exit", "support_menu_toggle").forEach {
+            compose.onNodeWithTag(it).assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.TraversalIndex,
+                    AccessibilityTraversalOrder.PersistentActions.index
+                )
+            )
+        }
+        click("support_menu_toggle")
         compose.onNodeWithTag("support_action_list").assert(
             SemanticsMatcher.expectValue(
                 SemanticsProperties.TraversalIndex,
                 AccessibilityTraversalOrder.OverlayContent.index
             )
         )
-        compose.onNodeWithTag("support_persistent_actions").assert(
-            SemanticsMatcher.expectValue(
-                SemanticsProperties.TraversalIndex,
-                AccessibilityTraversalOrder.PersistentActions.index
-            )
-        )
+        click("support_menu_toggle")
+        compose.onNodeWithTag("support_action_list").assertDoesNotExist()
+        click("trusted_contacts_back")
+        waitFor("safe_home_content")
+        compose.runOnIdle { assertEquals(SafePage.Home, session.page) }
+    }
+
+    @Test
+    fun oneTapOnQuickExitLeavesEvenWhenTheMenuIsOpen() {
+        setup()
+        click("support_menu_toggle")
+        val menu = compose.onNodeWithTag("support_action_list").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val exit = compose.onNodeWithTag("quick_exit").assertIsDisplayed().assertHasClickAction()
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("The menu never covers Quick Exit", menu.bottom <= exit.top)
+        // The page behind the open menu is hidden from screen readers.
+        compose.onNodeWithTag("safe_home_content").assertDoesNotExist()
+        // A real touch, so a layer drawn above the button would swallow it and fail this test.
+        compose.onNodeWithTag("quick_exit").performTouchInput { click() }
+        waitCover()
+        compose.onNodeWithTag("support_action_list").assertDoesNotExist()
+    }
+
+    @Test
+    fun backClosesTheOpenMenuBeforeLeavingThePage() {
+        val session = setup()
+        click("safe_notes")
+        click("support_menu_toggle")
+        compose.onNodeWithTag("support_action_list").assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithTag("support_action_list").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(SafePage.Notes, session.page) }
     }
 
     // Checks the setup step with the test's sample data.
     private fun setup(showInitialWalkthrough: Boolean = false): SessionViewModel {
         openOnboarding()
-        compose.onNodeWithTag("support_menu_toggle").assertDoesNotExist()
+        compose.onNodeWithTag("safe_home_content").assertDoesNotExist()
         val session = ViewModelProvider(compose.activity)[SessionViewModel::class.java]
         compose.runOnIdle {
             session.account.chooseNew()
@@ -268,13 +409,11 @@ class SafeSupportUiTest : OliveUiTestBase() {
         submitPinSetup()
         waitCover()
         if (!showInitialWalkthrough) markInitialWalkthroughSeen(session)
-        compose.onNodeWithTag("support_menu_toggle").assertDoesNotExist()
+        compose.onNodeWithTag("safe_home_content").assertDoesNotExist()
         unlock()
         return session
     }
 
-    // Checks the toggle step with the test's sample data.
-    private fun toggle() = compose.onNodeWithTag("support_menu_toggle").performClick()
     // Checks the capture step with the test's sample data.
     private fun capture(name: String) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -285,29 +424,37 @@ class SafeSupportUiTest : OliveUiTestBase() {
         }
     }
 
-    // Checks the available support actions and quick exit work with the menu open step with the test's sample data.
     @Test
-    fun availableSupportActionsAndQuickExitWorkWithTheMenuOpen() {
+    fun homeAndMenuKeepSupportActionsAndQuickExitAvailable() {
         setup()
-        toggle()
-        compose.onNodeWithTag("support_walkthrough").assertIsEnabled()
         compose.onNodeWithTag("support_emergency").assertIsEnabled()
-        compose.onNodeWithTag("support_staff_help").assertIsEnabled()
+        compose.onNodeWithTag("support_location").assertIsEnabled()
         compose.onNodeWithTag("support_hotlines").assertIsEnabled()
+        compose.onNodeWithTag("safe_safety_plan").assertIsEnabled()
+        compose.onNodeWithTag("support_walkthrough").assertIsEnabled()
         compose.onNodeWithTag("support_contacts").assertIsEnabled()
-        compose.onNodeWithTag("safe_settings").assertDoesNotExist()
-        capture("support-menu.png")
+        compose.onNodeWithTag("home_settings_row").assertIsEnabled()
+        capture("safety-hub.png")
+        click("support_menu_toggle")
+        compose.onNodeWithTag("support_action_list").assertIsDisplayed()
+        listOf(
+            "support_emergency", "support_location", "support_hotlines", "support_contacts",
+            "support_helper", "support_walkthrough",
+        ).forEach { compose.onNodeWithTag(it).assertIsEnabled().assertHasClickAction() }
+        // Home already offers staff help in its own button.
+        compose.onNodeWithTag("support_staff_help").assertDoesNotExist()
+        click("support_menu_toggle")
+        compose.onNodeWithTag("home_talk_to_staff").assertIsEnabled()
         compose.onNodeWithTag("quick_exit").performClick()
         waitCover()
         compose.onNodeWithTag("support_hotlines").assertDoesNotExist()
-        compose.onNodeWithTag("support_menu_toggle").assertDoesNotExist()
+        compose.onNodeWithTag("safe_home_content").assertDoesNotExist()
     }
 
     @Test
-    fun walkthroughOpensFromSupportMenuWithAutoExpandedSupportMenuAndAllSettingsTabs() {
+    fun walkthroughOpensFromHomeAndHighlightsStaffHelpAndAllSettingsGroups() {
         val session = setup()
-        toggle()
-        compose.onNodeWithTag("support_walkthrough").performClick()
+        click("support_walkthrough")
         waitFor("walkthrough_screen")
         assertEquals(SafePage.Walkthrough, session.page)
         compose.onNodeWithTag("walkthrough_toc").assertExists()
@@ -315,7 +462,7 @@ class SafeSupportUiTest : OliveUiTestBase() {
         compose.onNodeWithTag("walkthrough_toc_staff_help").performScrollTo().performClick()
         waitFor("walkthrough_active_feature")
         assertEquals(SafePage.Home, session.page)
-        compose.onNodeWithTag("support_action_list").assertIsDisplayed()
+        compose.onNodeWithTag("home_talk_to_staff").assertIsEnabled()
         compose.onNodeWithTag("walkthrough_target_highlight").assertExists()
         compose.onNodeWithTag("quick_exit").assertIsDisplayed().assertIsEnabled()
 
@@ -333,7 +480,9 @@ class SafeSupportUiTest : OliveUiTestBase() {
         settingsSteps.forEachIndexed { index, step ->
             if (index > 0) clickAccessibleAction("walkthrough_tour_next")
             compose.waitUntil(10_000) { session.runtime.state.walkthroughTourStepId == step.id }
-            compose.onNodeWithTag(requireNotNull(step.settingsTabTag)).assertIsSelected()
+            waitFor("walkthrough_target_highlight")
+            compose.onNodeWithTag("walkthrough_target_highlight").assertExists()
+            compose.onNodeWithTag(requireNotNull(step.settingsTabTag)).assertIsDisplayed()
         }
 
         compose.onNodeWithTag("walkthrough_tour_skip").performClick()
@@ -343,7 +492,7 @@ class SafeSupportUiTest : OliveUiTestBase() {
             assertTrue(session.runtime.safePageHistory.isEmpty())
             assertNull(session.runtime.state.walkthroughTourStepId)
         }
-        compose.onNodeWithTag("support_action_list").assertDoesNotExist()
+        compose.onNodeWithTag("safe_home_content").assertIsDisplayed()
     }
 
     @Test
@@ -368,18 +517,18 @@ class SafeSupportUiTest : OliveUiTestBase() {
         compose.onNodeWithTag("walkthrough_active_feature").assertDoesNotExist()
     }
 
-    // Checks the trusted contacts open from the support menu instead of settings step with the test's sample data.
     @Test
-    fun trustedContactsOpenFromTheSupportMenuInsteadOfSettings() {
+    fun trustedContactsAndSettingsOpenFromHome() {
         val session = setup()
-        toggle()
-        compose.onNodeWithTag("support_contacts").performClick()
+        click("support_contacts")
         waitFor("contact_name")
         assertEquals(SafePage.Contacts, session.page)
         compose.onNodeWithTag("safe_contacts").assertDoesNotExist()
         compose.onNodeWithTag("trusted_contacts_back").performClick()
+        waitFor("safe_home_content")
         assertEquals(SafePage.Home, session.page)
-        click("safe_settings")
+        click("home_settings_row")
+        compose.runOnIdle { assertEquals(SafePage.Settings, session.page) }
         compose.onNodeWithTag("safe_contacts").assertDoesNotExist()
     }
 
@@ -472,31 +621,32 @@ class SafeSupportUiTest : OliveUiTestBase() {
         compose.onNode(region).assertTextContains(compose.activity.getString(R.string.support_region_ab))
     }
 
-    // Checks the back dismisses support before leaving the current safe page step with the test's sample data.
     @Test
-    fun backDismissesSupportBeforeLeavingTheCurrentSafePage() {
+    fun backReturnsFromHotlinesThroughContactsToHome() {
         val session = setup()
-        toggle()
-        androidx.test.espresso.Espresso.pressBack()
-        compose.onNodeWithTag("support_hotlines").assertDoesNotExist()
-        assertEquals(SessionScreen.Safe, session.screen)
-        assertEquals(SafePage.Home, session.page)
-        toggle()
-        compose.onNodeWithTag("support_hotlines").performClick()
+        click("support_contacts")
+        waitFor("trusted_contacts_back")
+        click("support_menu_toggle")
+        click("support_hotlines")
         waitFor("hotline_page")
         androidx.test.espresso.Espresso.pressBack()
-        compose.onNodeWithTag("safe_settings").assertExists()
+        waitFor("trusted_contacts_back")
+        assertEquals(SafePage.Contacts, session.page)
+        androidx.test.espresso.Espresso.pressBack()
+        waitFor("safe_home_content")
+        assertEquals(SessionScreen.Safe, session.screen)
         assertEquals(SafePage.Home, session.page)
     }
 
-    // Checks the support menu fits compact screens with large french text step with the test's sample data.
     @Test
-    fun supportMenuFitsCompactScreensWithLargeFrenchText() {
+    fun navigationFitsCompactScreensWithLargeFrenchText() {
         val session = setup()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val config = android.content.res.Configuration(compose.activity.resources.configuration)
                 .apply { setLocale(java.util.Locale.FRENCH) }
-            val context = compose.activity.createConfigurationContext(config)
+            val context = android.view.ContextThemeWrapper(compose.activity, 0).apply {
+                applyOverrideConfiguration(config)
+            }
             compose.activity.setContent {
                 val density = LocalDensity.current.density
                 CompositionLocalProvider(
@@ -505,16 +655,23 @@ class SafeSupportUiTest : OliveUiTestBase() {
                 ) {
                     OliveTheme {
                         Box(Modifier.size(320.dp, 480.dp).testTag("support_compact")) {
-                            SafeSupportControls(session, {}, true, true, true, {})
+                            OliveRoot(session)
                         }
                     }
                 }
             }
         }
         compose.waitForIdle()
+        compose.runOnIdle { assertEquals(SafePage.Home, session.page) }
         val bounds = compose.onNodeWithTag("support_compact").fetchSemanticsNode().boundsInRoot
-        for (tag in listOf("support_menu_toggle", "quick_exit")) {
-            val action = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        assertCornerButtons(bounds, checkInsets = false)
+        for (tag in listOf(
+            "safe_profile", "home_settings_row", "support_emergency", "home_talk_to_staff",
+            "safe_safety_plan", "safe_messages", "safe_notes", "safe_documents", "quick_exit",
+        )) {
+            val node = compose.onNodeWithTag(tag)
+            if (runCatching { node.assertIsDisplayed() }.isFailure) node.performScrollTo()
+            val action = node.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             assertTrue(
                 "$tag extends outside compact screen",
                 action.left >= bounds.left && action.right <= bounds.right && action.bottom <= bounds.bottom
@@ -522,31 +679,40 @@ class SafeSupportUiTest : OliveUiTestBase() {
         }
         compose.onNodeWithTag("support_hotlines").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("support_contacts").performScrollTo().assertIsDisplayed()
-        capture("support-menu-large-text.png")
+        scrollHomeToEnd()
+        // The note under Sign out is taller than this screen, so at the very end the row may already be above it.
+        val signOut = compose.onNodeWithTag("sign_out")
+        val signOutBottom = signOut.fetchSemanticsNode().let { it.positionInRoot.y + it.size.height }
+        assertTrue("Sign out scrolls clear of the corner buttons", signOutBottom <= cornerButtonsTop())
+        signOut.performScrollTo().assertIsDisplayed().assertHasClickAction()
+        compose.onNodeWithTag("support_menu_toggle").performClick()
+        val menu = compose.onNodeWithTag("support_action_list").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "The menu extends outside compact screen or over the corner buttons",
+            menu.left >= bounds.left && menu.right <= bounds.right && menu.top >= bounds.top &&
+                menu.bottom <= cornerButtonsTop(),
+        )
+        compose.onNodeWithTag("support_walkthrough").performScrollTo().assertIsDisplayed()
+        capture("navigation-large-text.png")
     }
 
-    // Checks the talk back can open support and quick exit without reaching the underlying screen step with the test's sample data.
     @Test
-    fun talkBackCanOpenSupportAndQuickExitWithoutReachingTheUnderlyingScreen() {
+    fun talkBackCanOpenSupportMenuAndQuickExitWithoutReachingTheUnderlyingScreen() {
         val session = setup()
         TalkBackTestSession(compose.activity).use { talkBack ->
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             compose.waitUntil(10_000) { context.getSystemService(android.view.accessibility.AccessibilityManager::class.java).isTouchExplorationEnabled }
-            // Checks the activate step with the test's sample data.
             fun activate(tag: String) =
                 compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick) { it() }
             activate("support_menu_toggle")
-            compose.onNodeWithTag("support_menu_toggle").assert(
-                SemanticsMatcher.expectValue(
-                    SemanticsProperties.StateDescription,
-                    "Expanded"
-                )
-            )
-            compose.onNodeWithTag("safe_settings").assertDoesNotExist()
+            compose.onNodeWithTag("support_action_list").assertIsDisplayed()
+            compose.onNodeWithTag("safe_home_content").assertDoesNotExist()
+            compose.onNodeWithTag("quick_exit").assertIsDisplayed().assertHasClickAction()
             compose.onNodeWithTag("support_emergency").assertIsEnabled()
             activate("support_hotlines")
             waitFor("hotline_page")
-            activate("support_menu_toggle")
+            compose.runOnIdle { assertEquals(SafePage.Hotlines, session.page) }
+            compose.onNodeWithTag("safe_home_content").assertDoesNotExist()
             activate("quick_exit")
             waitCover()
             val returnedToCover = compose.activity.getString(

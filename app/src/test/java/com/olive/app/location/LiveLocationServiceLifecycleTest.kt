@@ -151,6 +151,15 @@ class LiveLocationServiceLifecycleTest {
                 )
             }
 
+            CoverNotificationIdentity.save(app, CoverType.ZEN, AccountRole.USER)
+            for (serviceNotification in listOf(liveService.notification(), adminService.notification())) {
+                assertEquals("Zen", serviceNotification.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+                assertEquals(
+                    app.getString(R.string.zen_background_notification),
+                    serviceNotification.extras.getCharSequence(Notification.EXTRA_TEXT).toString(),
+                )
+            }
+
             CoverNotificationIdentity.save(app, CoverType.NEWS, AccountRole.SAFE_CONTACT)
             for (serviceNotification in listOf(liveService.notification(), adminService.notification())) {
                 assertEquals(

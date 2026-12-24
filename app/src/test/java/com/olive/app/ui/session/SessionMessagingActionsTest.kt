@@ -10,7 +10,11 @@ import com.olive.app.ui.users.shared.navigation.SessionScreen
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,6 +23,15 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class SessionMessagingActionsTest {
+    // Session navigation and archive requests run on the UI dispatcher in the app.
+    private suspend fun onArchiveTestThread(block: suspend (SessionRuntimeFixture) -> Unit) {
+        Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { dispatcher ->
+            withContext(dispatcher) {
+                SessionRuntimeFixture(dispatcher = dispatcher).use { block(it) }
+            }
+        }
+    }
+
     @Test
     fun arrivingConversationCannotReopenMessagesAfterTheUserLeaves() = runBlocking<Unit> {
         SessionRuntimeFixture(dispatcher = Dispatchers.Default).use { fixture ->
@@ -95,6 +108,67 @@ class SessionMessagingActionsTest {
             runtime.friendActions.acceptFriendRequest(incoming)
             fixture.await { !runtime.state.messagingBusy }
             verify(fixture.messaging).acceptRequest(AccountIdentity("owner", "fixture_owner"), incoming)
+        }
+    }
+
+    @Test
+    fun rapidArchiveUndoAndRearchiveKeepTheLatestChoiceAndSuppressOldCallbacks() = runBlocking<Unit> {
+        onArchiveTestThread { fixture ->
+            val runtime = fixture.runtime
+            val chat = ChatConversation("rapid", "pair", listOf("owner", "trusted"), emptyMap())
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val writes = CopyOnWriteArrayList<Boolean>()
+            val actions = SessionConversations(runtime) { uid, id, closed, archived ->
+                check(!closed)
+                writes += archived
+                if (!archived && started.complete(Unit)) withTimeout(5_000) { release.await() }
+                runtime.store.setConversationArchived(uid, id, archived)
+            }
+            val callbacks = CopyOnWriteArrayList<String>()
+            try {
+                actions.setArchived(chat, true) { callbacks += "first" }
+                fixture.await { "first" in callbacks }
+                actions.setArchived(chat, false) { callbacks += "undo" }
+                withTimeout(5_000) { started.await() }
+                actions.setArchived(chat, true) { callbacks += "latest" }
+                assertEquals(setOf(chat.id), runtime.state.archivedConversationIds)
+                assertEquals(listOf("first"), callbacks.toList())
+            } finally {
+                release.complete(Unit)
+            }
+            fixture.await { "latest" in callbacks }
+            assertEquals(listOf("first", "latest"), callbacks.toList())
+            assertEquals(listOf(true, false, true), writes.toList())
+            assertEquals(setOf(chat.id), runtime.store.archivedConversationIds("owner"))
+            assertEquals(setOf(chat.id), runtime.state.archivedConversationIds)
+            assertTrue(runtime.store.archivedConversationIds("other").isEmpty())
+        }
+    }
+
+    @Test
+    fun failedArchiveRestoresTheLastConfirmedStateAndAllowsAnotherChat() = runBlocking<Unit> {
+        onArchiveTestThread { fixture ->
+            val runtime = fixture.runtime
+            val chat = ChatConversation("failure", "pair", listOf("owner", "trusted"), emptyMap())
+            val callbacks = CopyOnWriteArrayList<String>()
+            val actions = SessionConversations(runtime) { uid, id, closed, archived ->
+                check(!closed)
+                if (id == chat.id && !archived) throw IllegalStateException("Synthetic write failure")
+                runtime.store.setConversationArchived(uid, id, archived)
+            }
+            actions.setArchived(chat, true) { callbacks += "archived" }
+            fixture.await { "archived" in callbacks }
+            actions.setArchived(chat, false) { callbacks += "failed" }
+            fixture.await { runtime.state.message != null }
+            assertEquals(setOf(chat.id), runtime.state.archivedConversationIds)
+            assertEquals(listOf("archived"), callbacks.toList())
+            assertEquals(setOf(chat.id), runtime.store.archivedConversationIds("owner"))
+            val valid = chat.copy(id = "valid")
+            actions.setArchived(valid, true) { callbacks += "valid" }
+            fixture.await { "valid" in callbacks }
+            assertEquals(setOf(chat.id, "valid"), runtime.state.archivedConversationIds)
+            assertEquals(setOf(chat.id, "valid"), runtime.store.archivedConversationIds("owner"))
         }
     }
 

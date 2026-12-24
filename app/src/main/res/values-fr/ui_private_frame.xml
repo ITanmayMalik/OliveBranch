@@ -1,0 +1,30 @@
+<resources>
+    <string name="nav_safety">Sécurité</string>
+    <string name="nav_vault">Coffre</string>
+    <string name="nav_more">Plus</string>
+    <string name="nav_test">Test local · Hors ligne</string>
+    <string name="nav_sync">Modifications à synchroniser</string>
+    <string name="nav_recent">Activité récente</string>
+    <string name="nav_shortcuts">Actions rapides</string>
+    <string name="nav_support">Parler à quelqu’un</string>
+    <string name="nav_unread">Messages non lus</string>
+    <string name="nav_appearance">Apparence</string>
+    <string name="nav_groups">Compte et accès</string>
+    <string name="nav_device">Sur cet appareil</string>
+    <string name="nav_tools">Outils personnels</string>
+    <string name="nav_test_help">Utilisez des données fictives. La messagerie et le cloud sont indisponibles.</string>
+    <string name="nav_plan_continue">Poursuivre le plan</string>
+    <string name="nav_home_default_hint">Outils d’aide et de sécurité prêts</string>
+    <string name="nav_tile_plan_hint">Liste et étapes</string>
+    <string name="nav_tile_notes_hint">Privé et masqué</string>
+    <string name="nav_tile_docs_hint">Coffre chiffré</string>
+    <string name="nav_tile_hotlines_hint">Urgence et aide locale</string>
+    <string name="nav_appearance_cord_hint">Tirez le cordon pour changer</string>
+    <string name="nav_people">Personnes</string>
+    <string name="nav_queue">File</string>
+    <string name="nav_consultations">Plans</string>
+    <string name="nav_map">Carte</string>
+    <string name="nav_emergencies">Alertes</string>
+    <string name="nav_management">Gestion</string>
+    <string name="nav_resources">Ressources</string>
+</resources>

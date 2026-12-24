@@ -133,9 +133,10 @@ class SafeEntrySettingsUiTest : OliveUiTestBase() {
         assertFalse(model.account.hasAppPin)
         trigger(model)
         driver.confirmPhonePin()
-        waitFor("safe_settings")
+        waitFor("safe_home_content")
         settings(model)
         compose.onNodeWithTag("entry_use_pin").assertDoesNotExist()
+        click("safe_home")
         click("settings_tab_password")
         fill("new_device_pin", "123456")
         fill(
@@ -194,11 +195,12 @@ class SafeEntrySettingsUiTest : OliveUiTestBase() {
             finished(
                 model
             )
+            compose.onNodeWithTag("unlock_pin").assertDoesNotExist()
             compose.onNodeWithTag("pin_digit_1").assertDoesNotExist()
             activate("use_backup_pin")
             waitFor("unlock_pin")
             accessiblePin("654321")
-            waitFor("safe_settings")
+            waitFor("safe_home_content")
             assertEquals(SafeEntryMethod.DEVICE_LOCK, model.account.preferredEntryMethod)
             assertTrue(savedPinMatches(model, "654321"))
         }
@@ -224,7 +226,7 @@ class SafeEntrySettingsUiTest : OliveUiTestBase() {
             compose.runOnIdle { model.account.interceptSearch("moon garden") }
             waitFor("unlock_pin")
             enterPin("123456")
-            waitFor("safe_settings")
+            waitFor("safe_home_content")
             assertNull(model.deviceLockRequest)
             assertEquals(SafeEntryMethod.DEVICE_LOCK, model.account.preferredEntryMethod)
         } finally {
@@ -246,6 +248,7 @@ class SafeEntrySettingsUiTest : OliveUiTestBase() {
             waitCover()
             compose.runOnIdle { model.account.interceptSearch("moon garden") }
             compose.waitUntil(10_000) { model.screen == SessionScreen.Pin }
+            compose.onNodeWithTag("unlock_pin").assertDoesNotExist()
             compose.onNodeWithTag("pin_digit_1").assertDoesNotExist()
             compose.onNodeWithTag("device_lock_unlock").assertDoesNotExist()
             compose.onNodeWithTag("missing_backup_pin").assertExists()

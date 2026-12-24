@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_good_morning">Good morning</string>
+    <string name="home_good_afternoon">Good afternoon</string>
+    <string name="home_good_evening">Good evening</string>
+    <string name="home_support_title">Need support now?</string>
+    <string name="home_support_body">A staff member or a crisis line can help you.</string>
+    <string name="home_support_staff">Talk to a staff member</string>
+    <string name="home_helper">Helper</string>
+    <string name="home_breathing">Calm breathing</string>
+    <string name="home_breathing_intro">Take a moment. Nothing here is saved.</string>
+    <string name="home_breathing_tab">Breathing</string>
+    <string name="home_grounding_tab">5-4-3-2-1</string>
+    <string name="home_breathe_in">Breathe in</string>
+    <string name="home_breathe_hold">Hold</string>
+    <string name="home_breathe_out">Breathe out</string>
+    <string name="home_breathing_paused">Paused</string>
+    <string name="home_breathing_count">%1$d</string>
+    <string name="home_breathing_pace">Three breaths. In for 4, hold for 4, out for 6.</string>
+    <string name="home_breathing_pause">Pause</string>
+    <string name="home_breathing_resume">Resume</string>
+    <string name="home_breathing_complete">Round complete</string>
+    <string name="home_breathing_restart">Start another round</string>
+    <string name="home_ground_see">Name 5 things you can see.</string>
+    <string name="home_ground_touch">Notice 4 things you can touch.</string>
+    <string name="home_ground_hear">Listen for 3 things you can hear.</string>
+    <string name="home_ground_smell">Notice 2 things you can smell.</string>
+    <string name="home_ground_taste">Notice 1 thing you can taste.</string>
+    <string name="home_ground_progress">Step %1$d of %2$d</string>
+    <string name="home_ground_done">You are here, in this moment. Take one more slow breath.</string>
+    <string name="home_ground_next">Next</string>
+    <string name="home_ground_back">Back</string>
+    <string name="home_ground_again">Start again</string>
+</resources>

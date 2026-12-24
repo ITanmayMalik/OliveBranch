@@ -3,6 +3,7 @@ package com.olive.app.ui.users.admin
 import android.app.Application
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -28,6 +29,25 @@ class AdminDashboardAndWorkloadDeepUiTest {
     val compose = createComposeRule()
 
     private val context get() = RuntimeEnvironment.getApplication()
+
+    @Test
+    fun adminHubOpensAccountsFromItsTileAndReturnsWithBack() {
+        createUiTestSession(role = AccountRole.ADMIN, screen = SessionScreen.Portal, localMode = true).use { handle ->
+            compose.setContent { OliveUiTestHost { AdminPortal(handle.session) } }
+            compose.waitForIdle()
+            compose.onNodeWithTag("admin_quick_menu_toggle").assertDoesNotExist()
+            listOf("admin_tab_emergencies", "admin_tab_messages", "admin_tab_map", "safe_helper").forEach {
+                compose.onNodeWithTag(it).assertExists()
+            }
+            compose.onNodeWithTag("admin_tab_manage").performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithTag("admin_tab_messages").assertDoesNotExist()
+            compose.onNodeWithTag("admin_quick_menu_toggle").assertExists()
+            compose.onNodeWithContentDescription(context.getString(R.string.ui_back)).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithTag("admin_tab_manage").assertExists()
+        }
+    }
 
     @Test
     fun adminPortalNavigatesThroughDashboardAndStaffWorkloadCards() {

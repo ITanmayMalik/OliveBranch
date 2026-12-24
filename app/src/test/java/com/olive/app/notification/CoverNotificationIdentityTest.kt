@@ -25,6 +25,9 @@ class CoverNotificationIdentityTest {
             CoverNotificationIdentity.save(context, CoverType.FITNESS, AccountRole.USER)
             assertEquals("Olive Fitness", CoverNotificationIdentity.title(context))
             assertEquals(context.getString(R.string.location_notification_fitness_text), CoverNotificationIdentity.locationText(context))
+            CoverNotificationIdentity.save(context, CoverType.ZEN, AccountRole.USER)
+            assertEquals("Zen", CoverNotificationIdentity.title(context))
+            assertEquals(context.getString(R.string.zen_background_notification), CoverNotificationIdentity.locationText(context))
             for (role in listOf(AccountRole.SAFE_CONTACT, AccountRole.STAFF, AccountRole.ADMIN)) {
                 CoverNotificationIdentity.save(context, CoverType.NEWS, role)
                 assertFalse(CoverNotificationIdentity.isDisguised(context))

@@ -58,6 +58,9 @@ class SafetyDocumentControlsUiTest {
                 }
             }
         }
+        compose.onNodeWithTag("document_ocr_sample").assertDoesNotExist()
+        compose.onNodeWithText("Synthetic document text").assertDoesNotExist()
+        compose.onNodeWithTag("document_ocr_toggle_sample").performScrollTo().performClick()
         compose.onNodeWithTag("document_ocr_sample").assertTextEquals("Synthetic document text")
         val evidence = compose.onNodeWithTag("document_evidence_sample")
         evidence.assertIsOff().performClick()

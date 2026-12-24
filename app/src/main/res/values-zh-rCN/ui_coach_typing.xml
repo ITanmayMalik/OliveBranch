@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="coach_typing_takeaway">重点</string>
+    <string name="coach_typing_chip_easier">能调整得简单一点吗？</string>
+    <string name="coach_typing_chip_next">接下来我应该重点做什么？</string>
+    <string name="coach_typing_chip_snack">推荐一个简单的小零食</string>
+    <string name="coach_typing_foods_today">今天已记录食物：%1$d</string>
+    <string name="coach_typing_water_today">今日饮水：%1$d / %2$d 毫升</string>
+    <string name="coach_typing_steps_today">今日步数：%1$d / %2$d</string>
+</resources>

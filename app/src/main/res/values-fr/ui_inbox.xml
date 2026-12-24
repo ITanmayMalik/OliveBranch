@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inbox_add_someone">Ajouter une personne</string>
+    <string name="inbox_people">Contacts</string>
+    <string name="inbox_options">Options de messagerie</string>
+    <string name="inbox_close_search">Fermer la recherche de conversations</string>
+    <string name="inbox_show_all">Afficher toutes les conversations</string>
+    <string name="inbox_offline">La messagerie est indisponible dans cette version.</string>
+    <string name="inbox_load_failed">Impossible de charger les conversations. Vérifiez votre connexion et réessayez.</string>
+    <string name="inbox_invite_prompt">Saisir un code d’invitation</string>
+    <string name="inbox_invite_required">Saisissez le code d’invitation.</string>
+    <string name="inbox_invite_claim_failed">Impossible d’ajouter ce contact. Vérifiez le code et réessayez.</string>
+    <string name="inbox_invite_create_failed">Impossible d’ouvrir l’invitation. Vérifiez votre connexion et réessayez.</string>
+    <string name="inbox_close_ticket_description">Les participants pourront encore lire la conversation, mais ne pourront plus y envoyer de messages.</string>
+    <plurals name="inbox_chat_count">
+        <item quantity="one">%1$d conversation</item>
+        <item quantity="other">%1$d conversations</item>
+    </plurals>
+    <plurals name="inbox_unread_chats">
+        <item quantity="one">%1$d conversation non lue</item>
+        <item quantity="other">%1$d conversations non lues</item>
+    </plurals>
+</resources>

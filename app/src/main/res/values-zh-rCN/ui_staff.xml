@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="staff_greeting_morning">早上好</string>
+    <string name="staff_greeting_afternoon">下午好</string>
+    <string name="staff_greeting_evening">晚上好</string>
+    <string name="staff_greeting_name">%2$s，%1$s</string>
+    <string name="staff_status_on">值班中</string>
+    <string name="staff_status_off">未值班</string>
+    <string name="staff_status_clocked_out">已下班</string>
+    <string name="staff_status_overtime">已超过下班时间</string>
+    <string name="staff_duration_days">%1$d 天</string>
+    <string name="staff_duration_hours">%1$d 小时</string>
+    <string name="staff_duration_hours_minutes">%1$d 小时 %2$d 分钟</string>
+    <string name="staff_duration_minutes">%1$d 分钟</string>
+    <string name="staff_duration_under_minute">不到 1 分钟</string>
+    <string name="staff_shift_loading">正在查看您的值班状态...</string>
+    <string name="staff_shift_unavailable">无法加载您的值班状态</string>
+    <string name="staff_shift_start_title">开始值班</string>
+    <string name="staff_shift_start_help">选择您的值班时长。之后可以延长。</string>
+    <string name="staff_shift_start_until">开始 %1$s 的值班，到 %2$s 结束</string>
+    <string name="staff_shift_custom">其他时间</string>
+    <string name="staff_shift_custom_title">您的值班何时结束？</string>
+    <string name="staff_shift_custom_length">%1$s 结束，还有 %2$s</string>
+    <string name="staff_shift_custom_save">设置结束时间</string>
+    <string name="staff_shift_too_long">一次值班最长 16 小时。</string>
+    <string name="staff_shift_too_early">请选择 %1$s 之后的时间。</string>
+    <string name="staff_shift_time_left">还剩 %1$s</string>
+    <string name="staff_shift_clock_out_later">您的值班于 %1$s 结束。您可以从 %2$s 起打卡下班（还有 %3$s）。</string>
+    <string name="staff_shift_clock_out_ready">您的值班于 %1$s 结束。您现在可以打卡下班，也可以延长。</string>
+    <string name="staff_shift_overtime_title">您的值班时间已到</string>
+    <string name="staff_shift_overtime_help">原定 %1$s 结束。准备好后即可打卡下班；如需留下，请延长时间。</string>
+    <string name="staff_shift_welcome_back">欢迎回来</string>
+    <string name="staff_shift_clocked_out_help">您已于 %1$s 打卡下班。准备好后即可开始值班。</string>
+    <string name="staff_shift_clock_out">打卡下班</string>
+    <string name="staff_shift_extend">延长值班</string>
+    <string name="staff_shift_extend_by">延长 %1$s</string>
+    <string name="staff_shift_ends_at">%1$s 结束</string>
+    <string name="staff_shift_clock_out_explained">您打卡下班后，有进行中聊天的人会收到通知。他们可以等您回来，或请求新的工作人员。</string>
+    <string name="staff_clock_out_title">现在打卡下班吗？</string>
+    <string name="staff_clock_out_nobody">您没有进行中的聊天，因此不会通知任何人。</string>
+    <string name="staff_clock_out_stay">继续值班</string>
+    <string name="staff_queue_title">当前需要您处理</string>
+    <string name="staff_queue_waiting">等待您回复</string>
+    <string name="staff_queue_unread">新消息</string>
+    <string name="staff_queue_admin">需要管理员</string>
+    <string name="staff_queue_plans">待查看的安全计划</string>
+    <string name="staff_queue_group_count">%1$s（%2$d）</string>
+    <string name="staff_queue_first_contact">新工单。请发送第一条消息。</string>
+    <string name="staff_queue_waiting_detail">对方最后发言</string>
+    <string name="staff_queue_unread_detail">有一条您未读的消息</string>
+    <string name="staff_queue_admin_detail">管理员已加入此聊天</string>
+    <string name="staff_queue_plan_chat">打开咨询聊天</string>
+    <string name="staff_queue_last_activity">最近活动：%1$s前</string>
+    <string name="staff_queue_show_all">显示全部 %1$d 项</string>
+    <string name="staff_queue_show_less">收起</string>
+    <string name="staff_queue_empty_title">全部处理完毕</string>
+    <string name="staff_queue_empty_message">目前没有人在等您。新消息会显示在这里。</string>
+    <string name="staff_queue_disconnected">聊天未连接，可能有人在等待。请输入密码重新连接。</string>
+    <string name="staff_queue_reconnect">重新连接</string>
+    <string name="staff_resources_help">查找可分享的热线和庇护所。</string>
+    <string name="staff_account_title">您的账户</string>
+    <string name="staff_group_open">已展开</string>
+    <string name="staff_group_closed">已收起</string>
+    <plurals name="staff_shift_waiting_for_return">
+        <item quantity="other">有 %1$d 人选择等您回来。开始值班即可通知他们您已回来。</item>
+    </plurals>
+    <plurals name="staff_clock_out_people">
+        <item quantity="other">将通知 %1$d 位有进行中聊天的人您已下班。他们可以等您回来，或请求其他人员。</item>
+    </plurals>
+    <plurals name="staff_queue_summary">
+        <item quantity="other">有 %1$d 人在等您回复。等待最久的排在最前。</item>
+    </plurals>
+</resources>

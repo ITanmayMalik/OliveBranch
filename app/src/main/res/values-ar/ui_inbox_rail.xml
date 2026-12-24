@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inbox_rail_add">إضافة</string>
+    <string name="inbox_rail_new_message">رسالة جديدة</string>
+    <string name="inbox_rail_unread_description">%1$s، رسالة جديدة</string>
+    <string name="inbox_rail_requests">الطلبات</string>
+    <string name="inbox_rail_recent">المحادثات الأخيرة</string>
+    <string name="inbox_rail_empty_title">محادثاتك تبدأ هنا</string>
+    <string name="inbox_rail_empty_message">أضف شخصًا تثق به باستخدام رمز دعوة، ثم ألقِ التحية عندما تكون مستعدًا.</string>
+    <string name="inbox_rail_empty_contacts">اضغط على أحد الأشخاص في الأعلى لإلقاء التحية.</string>
+    <string name="inbox_rail_requests_empty_title">لا توجد طلبات الآن</string>
+    <string name="inbox_rail_requests_empty_message">عندما يطلب شخص ما التواصل معك، سيظهر هنا.</string>
+    <string name="inbox_rail_request_caption">يرغب في التواصل معك</string>
+    <string name="inbox_rail_note_for">ملاحظة خاصة عن %1$s</string>
+    <string name="inbox_rail_invite_prompt">مشاركة دعوة</string>
+    <string name="inbox_rail_add_title">كوّن دائرة من تثق بهم</string>
+    <string name="inbox_rail_add_message">أنت من يختار من تضيف. لا داعي للعجلة.</string>
+</resources>

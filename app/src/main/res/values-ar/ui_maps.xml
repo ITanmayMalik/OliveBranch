@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maps_not_sharing">أنت لا تشارك موقعك المباشر</string>
+    <string name="maps_not_sharing_help">لا يمكن لأحد متابعتك ما لم تبدأ المشاركة.</string>
+    <string name="maps_sharing_live">تتم مشاركة موقعك المباشر</string>
+    <string name="maps_sharing_with">تتم المشاركة مع %1$s</string>
+    <string name="maps_name_separator">"، "</string>
+    <string name="maps_topic_video_title">مكالمات الفيديو</string>
+    <string name="maps_topic_video_summary">تحدثا وجهًا لوجه من محادثة مع صديق أو مجموعة.</string>
+    <string name="maps_topic_video_step_1">افتح محادثة مع صديق أو مجموعة في الرسائل.</string>
+    <string name="maps_topic_video_step_2">اضغط زر الفيديو لمكالمة مرئية، أو زر الهاتف للصوت فقط.</string>
+    <string name="maps_topic_video_step_3">لا يمكن إجراء مكالمات في محادثات الدعم مع الموظفين.</string>
+    <string name="maps_step_video_title">الرسائل · مكالمات الفيديو والصوت</string>
+    <string name="maps_step_video_body">داخل محادثة مع صديق أو مجموعة، اضغط زر الفيديو لرؤية بعضكما، أو زر الهاتف للصوت فقط.</string>
+    <string name="maps_topic_newstaff_title">طلب موظف جديد</string>
+    <string name="maps_topic_newstaff_summary">واصل محادثة الدعم إذا أنهى الموظف مناوبته.</string>
+    <string name="maps_topic_newstaff_step_1">افتح محادثة الدعم في الرسائل.</string>
+    <string name="maps_topic_newstaff_step_2">إذا أنهى الموظف مناوبته، يمكنك الانتظار أو طلب شخص جديد.</string>
+    <string name="maps_topic_newstaff_step_3">تبقى المحادثة وسجلها معك.</string>
+    <string name="maps_step_newstaff_title">الرسائل · طلب موظف</string>
+    <string name="maps_step_newstaff_body">في محادثة الدعم يمكنك طلب موظف في أي وقت. وإذا أنهى موظفك مناوبته، يمكنك الانتظار أو طلب شخص جديد في المحادثة نفسها.</string>
+    <string name="maps_topic_helper_title">المساعد الخاص</string>
+    <string name="maps_topic_helper_summary">اسأل كيف تفعل شيئًا وسيوجهك إلى الصفحة المناسبة.</string>
+    <string name="maps_topic_helper_step_1">افتح المساعد الخاص من الرئيسية.</string>
+    <string name="maps_topic_helper_step_2">اطرح سؤالك بكلماتك.</string>
+    <string name="maps_topic_helper_step_3">اضغط الصفحة المقترحة للانتقال إليها. عند الخطر، اتصل بالطوارئ.</string>
+    <string name="maps_step_helper_title">الرئيسية · المساعد الخاص</string>
+    <string name="maps_step_helper_body">افتح المساعد على جهازك من الرئيسية.</string>
+    <string name="maps_topic_security_title">فحص الأمان</string>
+    <string name="maps_topic_security_summary">اطّلع على مدى حماية حسابك وما يمكنك تقويته.</string>
+    <string name="maps_topic_security_step_1">افتح ملفي الشخصي.</string>
+    <string name="maps_topic_security_step_2">راجع فحص الأمان.</string>
+    <string name="maps_topic_security_step_3">اختر ما تريد تقويته عندما يكون ذلك آمنًا لك.</string>
+    <string name="maps_step_security_title">ملفي الشخصي · فحص الأمان</string>
+    <string name="maps_step_security_body">افتح ملفي الشخصي لمعرفة كيف يُحمى حسابك وما يمكنك تقويته.</string>
+</resources>

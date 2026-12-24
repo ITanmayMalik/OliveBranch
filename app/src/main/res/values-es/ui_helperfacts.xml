@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helperfacts_calls_title">Videollamadas y llamadas de voz</string>
+    <string name="helperfacts_calls_summary">Puedes llamar a amistades y grupos con video o solo voz.</string>
+    <string name="helperfacts_calls_step_1">Abre un chat con una amistad o un grupo en Mensajes.</string>
+    <string name="helperfacts_calls_step_2">Toca el botón de video para videollamada, o el de teléfono para solo voz.</string>
+    <string name="helperfacts_calls_step_3">Los chats de apoyo con el personal no permiten llamadas.</string>
+    <string name="helperfacts_exit_title">Salida rápida</string>
+    <string name="helperfacts_exit_summary">La salida rápida oculta al instante esta zona privada y te devuelve a la aplicación de cobertura.</string>
+    <string name="helperfacts_exit_step_1">Toca el botón Salida rápida. Cualquier llamada termina.</string>
+    <string name="helperfacts_exit_step_2">Para volver, desbloquea con tu PIN.</string>
+    <string name="helperfacts_breathing_title">Ejercicio de respiración</string>
+    <string name="helperfacts_breathing_summary">Un ejercicio corto de respiración para ayudarte a sentir más calma.</string>
+    <string name="helperfacts_breathing_step_1">Abre la herramienta de respiración desde Inicio.</string>
+    <string name="helperfacts_breathing_step_2">Sigue el ritmo en la pantalla y para cuando quieras.</string>
+    <string name="helperfacts_privacy_title">¿Es privado este asistente?</string>
+    <string name="helperfacts_privacy_summary">Tus preguntas se quedan en tu teléfono.</string>
+    <string name="helperfacts_privacy_step_1">Las respuestas salen de la información que está dentro de la aplicación.</string>
+    <string name="helperfacts_privacy_step_2">Tus preguntas no se envían a nadie ni se guardan.</string>
+    <string name="helperfacts_away_title">Si tu persona de apoyo terminó su turno</string>
+    <string name="helperfacts_away_summary">Tu chat de apoyo sigue abierto y tú eliges qué pasa después.</string>
+    <string name="helperfacts_away_step_1">Abre tu chat de apoyo en Mensajes.</string>
+    <string name="helperfacts_away_step_2">Elige esperar o pide a alguien del personal.</string>
+    <string name="helperfacts_away_step_3">Tu chat y su historial siguen contigo.</string>
+    <string name="helperfacts_shift_title">Turnos y salida</string>
+    <string name="helperfacts_shift_summary">La tarjeta de turno en el inicio del personal sirve para empezar, alargar y terminar tu turno.</string>
+    <string name="helperfacts_shift_step_1">Elige cuánto vas a trabajar o una hora de fin.</string>
+    <string name="helperfacts_shift_step_2">Puedes fichar la salida desde 10 minutos antes del fin del turno.</string>
+    <string name="helperfacts_shift_step_3">Alarga tu turno si necesitas quedarte más tiempo.</string>
+    <string name="helperfacts_handover_title">Relevo de chats</string>
+    <string name="helperfacts_handover_summary">Cuando terminas tu turno, se avisa a las personas con chats abiertos.</string>
+    <string name="helperfacts_handover_step_1">Cada persona puede esperarte o pedir a alguien nuevo en el mismo chat.</string>
+    <string name="helperfacts_handover_step_2">Empieza un turno nuevo cuando vuelvas.</string>
+    <string name="helperfacts_team_title">Turnos del personal</string>
+    <string name="helperfacts_team_summary">El personal empieza y termina sus propios turnos.</string>
+    <string name="helperfacts_team_step_1">Cuando alguien termina su turno, las personas a quienes apoya pueden esperar o pedir a alguien nuevo.</string>
+    <string name="helperfacts_team_step_2">El chat y su historial siguen en el mismo lugar.</string>
+</resources>

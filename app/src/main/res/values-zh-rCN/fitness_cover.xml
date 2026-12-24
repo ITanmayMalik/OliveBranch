@@ -154,4 +154,5 @@
     <string name="fitness_questionnaire_estimate_disclaimer">这些目标为初始健身估算值，不构成医疗建议。</string>
     <string name="fitness_questionnaire_save_goals">保存目标</string>
     <string name="fitness_questionnaire_customize_goals">保存并微调数值</string>
+    <string name="fitness_portion_macros">蛋白质 %1$s 克 · 碳水 %2$s 克 · 脂肪 %3$s 克</string>
 </resources>

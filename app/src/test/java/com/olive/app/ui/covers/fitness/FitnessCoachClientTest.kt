@@ -98,6 +98,11 @@ class FitnessCoachClientTest {
         assertTrue(formatted.endsWith("\n\nRest 60-90s between sets."))
     }
 
+    @Test fun formatCoachReplyKeepsListItemsThatEndWithAMealOrDay() {
+        val raw = "Try this:\n\n- Walk after lunch\n- Rest on Sunday\n- Stretch"
+        assertEquals(raw, formatCoachReply(raw))
+    }
+
     @Test fun formatCoachReplyHandlesDayNumbersAndMeals() {
         val rawWorkout = "Day 1: 3 sets of 12 bodyweight squats, 3 sets of 10 push-ups, 3 sets of 15-second planks. Day 2: 3 sets of 10 alternating lunges, 3 sets of 10 dumbbell rows. Repeat this cycle."
         val formattedWorkout = formatCoachReply(rawWorkout)

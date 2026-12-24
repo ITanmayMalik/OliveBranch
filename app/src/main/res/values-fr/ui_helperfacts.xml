@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helperfacts_calls_title">Appels vidéo et vocaux</string>
+    <string name="helperfacts_calls_summary">Vous pouvez appeler vos amis et vos groupes en vidéo ou à la voix.</string>
+    <string name="helperfacts_calls_step_1">Ouvrez une discussion avec un ami ou un groupe dans Messages.</string>
+    <string name="helperfacts_calls_step_2">Touchez le bouton vidéo pour la vidéo, ou le bouton téléphone pour la voix seulement.</string>
+    <string name="helperfacts_calls_step_3">Les discussions de soutien avec le personnel ne permettent pas les appels.</string>
+    <string name="helperfacts_exit_title">Sortie rapide</string>
+    <string name="helperfacts_exit_summary">La sortie rapide masque aussitôt cet espace privé et vous ramène à l\'application de couverture.</string>
+    <string name="helperfacts_exit_step_1">Touchez le bouton Sortie rapide. Tout appel se termine.</string>
+    <string name="helperfacts_exit_step_2">Pour revenir, déverrouillez avec votre NIP.</string>
+    <string name="helperfacts_breathing_title">Exercice de respiration</string>
+    <string name="helperfacts_breathing_summary">Un court exercice de respiration pour vous aider à vous calmer.</string>
+    <string name="helperfacts_breathing_step_1">Ouvrez l\'outil de respiration depuis l\'accueil.</string>
+    <string name="helperfacts_breathing_step_2">Suivez le rythme à l\'écran et arrêtez quand vous voulez.</string>
+    <string name="helperfacts_privacy_title">Cet assistant est-il privé ?</string>
+    <string name="helperfacts_privacy_summary">Vos questions restent sur votre téléphone.</string>
+    <string name="helperfacts_privacy_step_1">Les réponses viennent des informations contenues dans l\'application.</string>
+    <string name="helperfacts_privacy_step_2">Vos questions ne sont envoyées à personne et ne sont pas enregistrées.</string>
+    <string name="helperfacts_away_title">Si votre intervenant a terminé son service</string>
+    <string name="helperfacts_away_summary">Votre discussion de soutien reste ouverte et vous choisissez la suite.</string>
+    <string name="helperfacts_away_step_1">Ouvrez votre discussion de soutien dans Messages.</string>
+    <string name="helperfacts_away_step_2">Choisissez d\'attendre ou demandez un intervenant.</string>
+    <string name="helperfacts_away_step_3">Votre discussion et son historique restent avec vous.</string>
+    <string name="helperfacts_shift_title">Quarts et fin de service</string>
+    <string name="helperfacts_shift_summary">La carte de quart sur l\'accueil du personnel permet de commencer, prolonger et terminer votre quart.</string>
+    <string name="helperfacts_shift_step_1">Choisissez la durée de votre quart ou une heure de fin.</string>
+    <string name="helperfacts_shift_step_2">La fin de service est possible 10 minutes avant la fin du quart.</string>
+    <string name="helperfacts_shift_step_3">Prolongez votre quart si vous devez rester plus longtemps.</string>
+    <string name="helperfacts_handover_title">Relais des discussions</string>
+    <string name="helperfacts_handover_summary">Quand vous terminez votre service, les personnes avec une discussion ouverte sont prévenues.</string>
+    <string name="helperfacts_handover_step_1">Chaque personne peut vous attendre ou demander quelqu\'un d\'autre dans la même discussion.</string>
+    <string name="helperfacts_handover_step_2">Commencez un nouveau quart à votre retour.</string>
+    <string name="helperfacts_team_title">Quarts du personnel</string>
+    <string name="helperfacts_team_summary">Les membres du personnel commencent et terminent eux-mêmes leurs quarts.</string>
+    <string name="helperfacts_team_step_1">Quand un membre termine son service, les personnes accompagnées peuvent attendre ou demander quelqu\'un d\'autre.</string>
+    <string name="helperfacts_team_step_2">La discussion et son historique restent au même endroit.</string>
+</resources>

@@ -1,6 +1,12 @@
 // Tracks meals, macros, calories, and daily steps.
 package com.olive.app.ui.covers.fitness
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import android.Manifest
 import android.content.pm.PackageManager
@@ -46,6 +52,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.repeatOnLifecycle
@@ -94,10 +101,6 @@ import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
-import android.content.Context
-import androidx.core.content.edit
-import com.google.android.gms.wearable.PutDataMapRequest
-import com.google.android.gms.wearable.Wearable
 import kotlin.time.Duration.Companion.milliseconds
 import java.time.LocalDate
 
@@ -314,6 +317,11 @@ internal fun FitnessCover(session: SessionViewModel, interactive: Boolean = true
                     onPage = { page = it },
                     onSettings = { page = FitnessPage.ACCOUNT },
                 )
+                HorizontalDivider(
+                    modifier = Modifier.padding(top = 8.dp),
+                    thickness = 0.5.dp,
+                    color = OliveHairline,
+                )
                 // Opens the selected fitness overview, activity, nutrition, or vitals page.
                 FitnessHealthConnection(accountId, interactive && sensorPermissionSettled)
                 if (cloudFailed) Text(stringResource(R.string.fitness_sync_pending), Modifier.padding(horizontal = 16.dp))
@@ -477,7 +485,7 @@ private fun FitnessHeader(
     onSettings: () -> Unit,
 ) {
     val appLabel = stringResource(R.string.olive_fitness)
-    Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -494,8 +502,8 @@ private fun FitnessHeader(
                 },
             )
             Box(
-                Modifier.size(44.dp).clip(CircleShape)
-                    .background(if (LocalOliveDark.current) IconBadgeEnabled else PaleOlive),
+                Modifier.size(48.dp).clip(CircleShape)
+                    .background(if (LocalOliveDark.current) MaterialTheme.colorScheme.surfaceContainerHighest else PaleOlive),
                 contentAlignment = Alignment.Center,
             ) {
                 IconButton(
@@ -506,46 +514,47 @@ private fun FitnessHeader(
             }
         }
         val dark = LocalOliveDark.current
+        // Five equal tabs cannot hold large words, so the bar scrolls sideways instead of splitting them.
+        val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
         Row(
             Modifier.fillMaxWidth().clip(FitnessTabBarShape)
-                .background(if (dark) MaterialTheme.colorScheme.surfaceContainerLow else LightSage)
-                .then(
-                    if (dark) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), FitnessTabBarShape)
-                    else Modifier
-                )
+                .background(if (dark) MaterialTheme.colorScheme.surfaceContainerLow else OliveTrack)
+                .border(0.6.dp, OliveHairline, FitnessTabBarShape)
+                .then(if (largeText) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
                 .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
+            val tab = if (largeText) Modifier.widthIn(min = 72.dp) else Modifier.weight(1f)
             FitnessTab(
-                Modifier.weight(1f),
+                tab,
                 stringResource(R.string.home),
                 page == FitnessPage.HOME,
                 enabled,
                 { onPage(FitnessPage.HOME) },
             ) { Icon(Icons.Outlined.Home, null) }
             FitnessTab(
-                Modifier.weight(1f),
+                tab,
                 stringResource(R.string.activity),
                 page == FitnessPage.ACTIVITY,
                 enabled,
                 { onPage(FitnessPage.ACTIVITY) },
             ) { Icon(Icons.AutoMirrored.Outlined.DirectionsWalk, null) }
             FitnessTab(
-                Modifier.weight(1f),
+                tab,
                 stringResource(R.string.fitness_vitals),
                 page == FitnessPage.VITALS,
                 enabled,
                 { onPage(FitnessPage.VITALS) },
             ) { Icon(Icons.Outlined.FavoriteBorder, null) }
             FitnessTab(
-                Modifier.weight(1f),
+                tab,
                 stringResource(R.string.nutrition),
                 page == FitnessPage.NUTRITION || page == FitnessPage.FOOD_SEARCH,
                 enabled,
                 { onPage(FitnessPage.NUTRITION) },
             ) { Icon(Icons.Outlined.Restaurant, null) }
             FitnessTab(
-                Modifier.weight(1f),
+                tab,
                 stringResource(R.string.fitness_coach_tab),
                 page == FitnessPage.COACH,
                 enabled,
@@ -574,8 +583,10 @@ private fun FitnessTab(
     icon: @Composable () -> Unit,
 ) {
     val source = rememberOliveInteraction()
+    val intoView = remember { BringIntoViewRequester() }
+    LaunchedEffect(selected) { if (selected) intoView.bringIntoView() }
     Column(
-        modifier
+        modifier.bringIntoViewRequester(intoView)
             .shadow(if (selected && enabled) 2.dp else 0.dp, FitnessTabShape)
             .clip(FitnessTabShape)
             .background(
@@ -598,7 +609,7 @@ private fun FitnessTab(
                     onClick()
                     true
                 }
-            }.padding(vertical = 8.dp),
+            }.padding(horizontal = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) 10.dp else 0.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -691,7 +702,7 @@ private fun FitnessActivityPage(
     LazyColumn(
         Modifier.fillMaxSize().oliveScrollbar(listState).testTag("fitness_activity"),
         state = listState,
-        contentPadding = PaddingValues(18.dp),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
@@ -712,82 +723,5 @@ private fun FitnessActivityPage(
         item { FitnessActivityDashboard(snapshot) }
         item { FitnessOutdoorWorkoutCard(accountId, enabled, workoutStore = workoutStore, initialState = initialWorkoutState) }
         fitnessHistoryCharts(history)
-    }
-}
-
-// Sends today's goals and nutrition totals to a paired Wear OS watch.
-
-internal object FitnessWatchSync {
-    private var lastPublished = ""
-    const val DAILY_DATA_PATH = "/olive/fitness/daily"
-    const val WATCH_ACTIVITY_PATH = "/olive/fitness/watch-activity"
-    const val ACCOUNT_SESSION_PATH = "/olive/account/session"
-    const val SYNC_PREFERENCES = "fitness_watch_sync"
-    const val ACTIVE_ACCOUNT_ID = "active_account_id"
-    const val SESSION_ID = "sessionId"
-
-    /**
-     * Tells the paired watch which phone account owns future fitness readings.
-     *
-     * @param context Context used to read and write the watch sync preferences.
-     */
-    fun bindAccount(context: Context, accountId: String?) {
-        val safeAccountId = accountId.orEmpty().trim()
-        val prefs = context.getSharedPreferences(SYNC_PREFERENCES, Context.MODE_PRIVATE)
-        if (prefs.getString(ACTIVE_ACCOUNT_ID, "") != safeAccountId || !prefs.contains(SESSION_ID)) {
-            prefs.edit(commit = true) {
-                if (safeAccountId.isBlank()) remove(ACTIVE_ACCOUNT_ID) else putString(ACTIVE_ACCOUNT_ID, safeAccountId)
-                putString(SESSION_ID, java.util.UUID.randomUUID().toString())
-                putLong("accountStartedAt", System.currentTimeMillis())
-            }
-        }
-        val request = PutDataMapRequest.create(ACCOUNT_SESSION_PATH).apply {
-            dataMap.putString(SESSION_ID, prefs.getString(SESSION_ID, "").orEmpty())
-            dataMap.putLong("sessionStartedAt", prefs.getLong("accountStartedAt", 0L))
-            dataMap.putBoolean("signedIn", safeAccountId.isNotBlank())
-            dataMap.putString("accountId", safeAccountId)
-            dataMap.putLong("updatedAt", System.currentTimeMillis())
-        }.asPutDataRequest().setUrgent()
-        Wearable.getDataClient(context).putDataItem(request)
-    }
-
-    /**
-     * Sends the latest phone fitness summary to the paired Wear OS app.
-     *
-     * @param context Context used to read sync preferences and reach the watch.
-     * @param snapshot Latest fitness snapshot to send to the watch.
-     */
-    @Synchronized fun publish(context: Context, accountId: String, snapshot: FitnessSnapshot) {
-        if (accountId.isBlank() || accountId == "guest") return
-        val prefs = context.getSharedPreferences(SYNC_PREFERENCES, Context.MODE_PRIVATE)
-        if (prefs.getString(ACTIVE_ACCOUNT_ID, null) != accountId ||
-            fitnessAuthenticatedUid() != accountId) return
-        val nutrition = snapshot.nutrition
-        val signature = "$accountId|${prefs.getString(SESSION_ID, "")}|${java.time.LocalDate.now()}|${snapshot.profile}|${snapshot.stepsToday}|$nutrition"
-        if (signature == lastPublished) return
-        lastPublished = signature
-        val request = PutDataMapRequest.create(DAILY_DATA_PATH).apply {
-            dataMap.putString("accountId", accountId)
-            dataMap.putString(SESSION_ID, prefs.getString(SESSION_ID, "").orEmpty())
-            dataMap.putString("date", java.time.LocalDate.now().toString())
-            dataMap.putLong("updatedAt", System.currentTimeMillis())
-            dataMap.putInt("phoneSteps", snapshot.stepsToday.coerceAtLeast(0))
-            dataMap.putInt("stepGoal", snapshot.profile.stepGoal)
-            dataMap.putInt("calorieGoal", snapshot.profile.calorieGoal)
-            dataMap.putInt("proteinGoal", snapshot.profile.proteinGoal)
-            dataMap.putInt("carbohydrateGoal", snapshot.profile.carbohydrateGoal)
-            dataMap.putInt("fatGoal", snapshot.profile.fatGoal)
-            dataMap.putFloat("calories", nutrition.calories.coerceAtLeast(0f))
-            dataMap.putFloat("protein", nutrition.proteinGrams.coerceAtLeast(0f))
-            dataMap.putFloat("carbohydrates", nutrition.carbohydrateGrams.coerceAtLeast(0f))
-            dataMap.putFloat("fat", nutrition.fatGrams.coerceAtLeast(0f))
-            dataMap.putFloat("fiber", nutrition.fiberGrams.coerceAtLeast(0f))
-            dataMap.putFloat("sugar", nutrition.sugarGrams.coerceAtLeast(0f))
-            dataMap.putFloat("sodium", nutrition.sodiumMilligrams.coerceAtLeast(0f))
-        }.asPutDataRequest().setUrgent()
-
-        Wearable.getDataClient(context).putDataItem(request).addOnFailureListener {
-            synchronized(this) { if (lastPublished == signature) lastPublished = "" }
-        }
     }
 }

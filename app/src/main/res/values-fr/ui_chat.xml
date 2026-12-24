@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_yesterday">Hier</string>
+    <string name="chat_search_conversations">Rechercher des discussions</string>
+    <string name="chat_no_search_results">Aucune discussion trouvée</string>
+    <string name="chat_no_search_results_message">Essayez un autre nom.</string>
+    <string name="chat_no_message_results_message">Essayez un autre mot.</string>
+    <string name="chat_all_read">Vous êtes à jour</string>
+    <string name="chat_all_read_message">Aucune discussion non lue.</string>
+    <string name="chat_empty_dms_message">Invitez un ami pour commencer une conversation privée.</string>
+    <string name="chat_empty_tickets_message">Quand vous contacterez l\'équipe, la discussion apparaîtra ici.</string>
+    <string name="chat_empty_staff_message">Les nouvelles discussions d\'assistance apparaîtront ici.</string>
+    <string name="chat_empty_archived_message">Les discussions archivées sont conservées ici.</string>
+    <string name="chat_empty_timeline_message">Écrivez quand vous voulez. Rien ne presse.</string>
+    <string name="chat_unread_state">Non lu</string>
+    <string name="chat_conversation_options">Options de la discussion</string>
+    <string name="chat_scroll_latest">Aller au dernier message</string>
+    <string name="chat_staff_clocked_out">Le membre de l\'équipe a terminé son service</string>
+    <string name="chat_staff_returned">Le membre de l\'équipe est de retour</string>
+    <string name="chat_staff_replaced">Un nouveau membre de l\'équipe a rejoint la discussion</string>
+    <string name="chat_former_member">Ancien membre</string>
+</resources>

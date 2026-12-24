@@ -4,8 +4,13 @@ package com.olive.app.ui.users.user.documents
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -48,16 +53,16 @@ import java.io.File
  *
  * @param mimeType Document MIME type string.
  * @param name Original filename used as an extension fallback when [mimeType] is generic.
- * @return Short human readable badge label (`"Photo"`, `"Video"`, `"PDF"`, `"Audio"`, or `"Doc"`).
+ * @return String resource for the badge label.
  */
-private fun previewBadgeLabel(mimeType: String, name: String): String {
+private fun previewBadgeLabel(mimeType: String, name: String): Int {
     val clean = mimeType.substringBefore(';').trim().lowercase()
     return when {
-        clean.startsWith("image/") -> "Photo"
-        clean.startsWith("video/") -> "Video"
-        clean == "application/pdf" || name.endsWith(".pdf", true) -> "PDF"
-        clean.startsWith("audio/") -> "Audio"
-        else -> "Doc"
+        clean.startsWith("image/") -> R.string.files_upload_badge_photo
+        clean.startsWith("video/") -> R.string.files_upload_badge_video
+        clean == "application/pdf" || name.endsWith(".pdf", true) -> R.string.files_upload_badge_pdf
+        clean.startsWith("audio/") -> R.string.files_upload_badge_audio
+        else -> R.string.files_upload_badge_doc
     }
 }
 
@@ -109,12 +114,12 @@ internal fun BlurredDocumentPreviewSurface(
     val mimeType = document?.mimeType ?: fallbackMimeType
     val name = document?.name ?: fallbackName
     val isVideo = mimeType.substringBefore(';').trim().lowercase().startsWith("video/")
-    val shape = RoundedCornerShape(12.dp)
+    val shape = MaterialTheme.shapes.medium
     Surface(
         modifier = modifier.clip(shape),
         shape = shape,
         color = LightSage,
-        border = BorderStroke(1.dp, OliveOutline),
+        border = BorderStroke(0.5.dp, OliveHairline),
     ) {
         Box(Modifier.fillMaxSize()) {
             val bitmap = preview?.bitmap
@@ -135,7 +140,15 @@ internal fun BlurredDocumentPreviewSurface(
                     ),
                 )
             } else {
-                Icon(
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.linearGradient(
+                            listOf(Color.Transparent, documentTypeTint(mimeType).copy(alpha = .28f)),
+                        ),
+                    ),
+                )
+                // The play button already marks a video.
+                if (!isVideo) Icon(
                     imageVector = previewFallbackIcon(mimeType, name),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
@@ -169,7 +182,7 @@ internal fun BlurredDocumentPreviewSurface(
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
                 ) {
                     Text(
-                        text = previewBadgeLabel(mimeType, name),
+                        text = stringResource(previewBadgeLabel(mimeType, name)),
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                     )
@@ -262,8 +275,9 @@ internal fun OliveStoragePreviewGrid(
                 controller.requestPreview(document)
             }
             OliveOutlinedCard(
-                Modifier.fillMaxWidth().testTag("olive_storage_${document.id}")
+                modifier = Modifier.fillMaxWidth().testTag("olive_storage_${document.id}")
                     .clickable { onSelect(document) },
+                border = BorderStroke(0.5.dp, OliveHairline),
             ) {
                 Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     BlurredDocumentPreviewSurface(
@@ -369,7 +383,8 @@ internal fun NoteEditorAttachmentsSection(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 rowDocs.forEach { document ->
                     OliveOutlinedCard(
-                        Modifier.weight(1f).testTag("note_attachment_card_${document.id}"),
+                        modifier = Modifier.weight(1f).testTag("note_attachment_card_${document.id}"),
+                        border = BorderStroke(0.5.dp, OliveHairline),
                     ) {
                         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             BlurredDocumentPreviewSurface(
@@ -454,7 +469,7 @@ internal fun SharedEntryAttachmentsSection(
                     val error = controller.state.attachmentErrors[docId]
                     val playable = document == null || pickerMediaKind(document.mimeType) != MediaKind.AUDIO
                     OliveOutlinedCard(
-                        Modifier.weight(1f).testTag("shared_entry_attachment_$docId")
+                        modifier = Modifier.weight(1f).testTag("shared_entry_attachment_$docId")
                             .then(
                                 if (playable && viewerUid != null && !opening) {
                                     Modifier.clickable {
@@ -462,6 +477,7 @@ internal fun SharedEntryAttachmentsSection(
                                     }
                                 } else Modifier,
                             ),
+                        border = BorderStroke(0.5.dp, OliveHairline),
                     ) {
                         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Box {
@@ -528,23 +544,51 @@ internal fun DocumentSharingDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.Share, null, tint = MaterialTheme.colorScheme.primary) },
         title = { Text(stringResource(R.string.documents_share_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    file.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(stringResource(R.string.documents_share_help), style = MaterialTheme.typography.bodySmall)
                 if (friends.isEmpty()) Text(stringResource(R.string.location_no_friends), color = Muted)
+                else OliveChip(stringResource(R.string.files_upload_selected, selected.size, 10))
                 friends.forEach { friend ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        val trusted = contacts.firstOrNull { it.linkedUid == friend.uid }
-                        Checkbox(
-                            friend.uid in selected,
-                            { checked -> selected = if (checked) selected + friend.uid else selected - friend.uid },
-                            enabled = friend.uid in selected || selected.size < 10,
-                        )
-                        Column {
-                            Text(trusted?.name ?: friend.username)
+                    val trusted = contacts.firstOrNull { it.linkedUid == friend.uid }
+                    val displayName = trusted?.name ?: friend.username
+                    val checked = friend.uid in selected
+                    val shape = MaterialTheme.shapes.medium
+                    Row(
+                        Modifier.fillMaxWidth().clip(shape)
+                            .background(if (checked) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                            .border(oliveFilterChipBorder(checked), shape)
+                            .toggleable(
+                                value = checked,
+                                enabled = checked || selected.size < 10,
+                                role = Role.Checkbox,
+                                onValueChange = { on ->
+                                    selected = if (on) selected + friend.uid else selected - friend.uid
+                                },
+                            )
+                            .heightIn(min = 56.dp)
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                    ) {
+                        val ink = if (checked) MaterialTheme.colorScheme.onPrimaryContainer else Color.Unspecified
+                        Checkbox(checked, onCheckedChange = null)
+                        OliveAvatar(displayName, size = 32.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(displayName, style = MaterialTheme.typography.bodyLarge, color = ink)
                             if (trusted != null) {
-                                Text("@${friend.username}", style = MaterialTheme.typography.bodySmall, color = Muted)
+                                Text("@${friend.username}", style = MaterialTheme.typography.bodySmall, color = ink)
                             }
                         }
                     }

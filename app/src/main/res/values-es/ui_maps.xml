@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maps_not_sharing">No compartes tu ubicación en vivo</string>
+    <string name="maps_not_sharing_help">Nadie puede seguirte a menos que empieces a compartir.</string>
+    <string name="maps_sharing_live">Compartiendo tu ubicación en vivo</string>
+    <string name="maps_sharing_with">Compartiendo con %1$s</string>
+    <string name="maps_name_separator">", "</string>
+    <string name="maps_topic_video_title">Videollamadas</string>
+    <string name="maps_topic_video_summary">Véanse cara a cara desde un chat con un amigo o un grupo.</string>
+    <string name="maps_topic_video_step_1">Abre un chat con un amigo o un grupo en Mensajes.</string>
+    <string name="maps_topic_video_step_2">Toca el botón de video para videollamada, o el del teléfono para solo voz.</string>
+    <string name="maps_topic_video_step_3">Los chats de apoyo con el personal no permiten llamadas.</string>
+    <string name="maps_step_video_title">Mensajes · Videollamadas y llamadas de voz</string>
+    <string name="maps_step_video_body">En un chat con un amigo o un grupo, toca el botón de video para verse, o el del teléfono para solo voz.</string>
+    <string name="maps_topic_newstaff_title">Pedir otra persona del equipo</string>
+    <string name="maps_topic_newstaff_summary">Sigue tu chat de apoyo si la persona que te atiende terminó su turno.</string>
+    <string name="maps_topic_newstaff_step_1">Abre tu chat de apoyo en Mensajes.</string>
+    <string name="maps_topic_newstaff_step_2">Si la persona terminó su turno, puedes esperar o pedir a otra.</string>
+    <string name="maps_topic_newstaff_step_3">El chat y su historial se quedan contigo.</string>
+    <string name="maps_step_newstaff_title">Mensajes · Solicitar personal</string>
+    <string name="maps_step_newstaff_body">En un chat de apoyo puedes solicitar personal cuando quieras. Si tu persona terminó su turno, puedes esperar o pedir a otra en el mismo chat.</string>
+    <string name="maps_topic_helper_title">Ayudante privado</string>
+    <string name="maps_topic_helper_summary">Pregunta cómo hacer algo y te lleva a la página correcta.</string>
+    <string name="maps_topic_helper_step_1">Abre el ayudante privado desde Inicio.</string>
+    <string name="maps_topic_helper_step_2">Haz tu pregunta con tus propias palabras.</string>
+    <string name="maps_topic_helper_step_3">Toca la página que sugiere. Si hay peligro, llama a emergencias.</string>
+    <string name="maps_step_helper_title">Inicio · Ayudante privado</string>
+    <string name="maps_step_helper_body">Abre el asistente local desde Inicio.</string>
+    <string name="maps_topic_security_title">Revisión de seguridad</string>
+    <string name="maps_topic_security_summary">Mira qué tan protegida está tu cuenta y qué puedes reforzar.</string>
+    <string name="maps_topic_security_step_1">Abre Mi perfil.</string>
+    <string name="maps_topic_security_step_2">Revisa la sección de seguridad.</string>
+    <string name="maps_topic_security_step_3">Elige lo que quieras reforzar, cuando sea seguro para ti.</string>
+    <string name="maps_step_security_title">Mi perfil · Revisión de seguridad</string>
+    <string name="maps_step_security_body">Abre Mi perfil para ver cómo está protegida tu cuenta y qué puedes reforzar.</string>
+</resources>

@@ -52,23 +52,30 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.security.InputPolicy
-import com.olive.app.ui.shared.Muted
+import com.olive.app.ui.shared.OliveIconBadge
+import com.olive.app.ui.shared.OliveNotice
+import com.olive.app.ui.shared.OliveSection
+import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.oliveErrorShake
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.requestFocusSafely
 import com.olive.app.ui.users.shared.navigation.Field
 import com.olive.app.ui.users.shared.navigation.FormColumn
-import com.olive.app.ui.users.shared.navigation.Heading
 import com.olive.app.ui.users.shared.navigation.SessionScreen
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.navigation.Status
+import com.olive.app.ui.users.shared.onboarding.OnboardingGroup
 import com.olive.app.ui.users.shared.onboarding.OnboardingNavigation
 import com.olive.app.ui.users.shared.onboarding.OnboardingProgress
+import com.olive.app.ui.users.shared.onboarding.OnboardingTitle
 import com.olive.app.ui.users.shared.onboarding.RequirementBullet
 import com.olive.app.ui.users.user.account.DeviceLockPrompt
 import com.olive.app.ui.users.user.account.SafeEntrySetup
@@ -103,47 +110,52 @@ internal fun AppPinSetup(session: SessionViewModel, onBack: () -> Unit) {
     val completedBeforePin = if (session.account.creatingAccount) 7 else 2
     val totalRequired = completedBeforePin + 2
     FormColumn {
-        Heading(uiText(R.string.entry_setup_title), uiText(R.string.entry_new_pin_description))
+        OnboardingTitle(
+            uiText(R.string.entry_setup_title), uiText(R.string.entry_new_pin_description),
+            stringResource(R.string.olive_branch),
+        )
         OnboardingProgress(
             completedBeforePin + listOf(pinValid, confirmationValid).count { it },
             totalRequired,
             page,
             stages,
             List(stages) { index -> index < page || (index == page && pinValid && confirmationValid) })
-        Field(
-            uiText(R.string.str_4_6_digit_pin),
-            pin,
-            "new_pin",
-            secret = true,
-            numeric = true,
-            showSecretToggle = true,
-            enabled = !session.account.busy,
-            error = if (showErrors && !pinValid) uiText(R.string.ui_invalid_pin) else null,
-            shakeTrigger = shakeAttempt
-        ) {
-            pin = it.filter(Char::isDigit).take(6)
-            showErrors = false
+        OnboardingGroup {
+            Field(
+                uiText(R.string.str_4_6_digit_pin),
+                pin,
+                "new_pin",
+                secret = true,
+                numeric = true,
+                showSecretToggle = true,
+                enabled = !session.account.busy,
+                error = if (showErrors && !pinValid) uiText(R.string.ui_invalid_pin) else null,
+                shakeTrigger = shakeAttempt
+            ) {
+                pin = it.filter(Char::isDigit).take(6)
+                showErrors = false
+            }
+            RequirementBullet(uiText(R.string.ui_4_6_digits), pinValid, pin.isNotEmpty())
+            Field(
+                uiText(R.string.confirm_pin),
+                confirm,
+                "confirm_pin",
+                secret = true,
+                numeric = true,
+                showSecretToggle = true,
+                enabled = !session.account.busy,
+                error = if (showErrors && !confirmationValid) uiText(R.string.ui_pins_differ) else null,
+                shakeTrigger = shakeAttempt
+            ) {
+                confirm = it.filter(Char::isDigit).take(6)
+                showErrors = false
+            }
+            RequirementBullet(
+                uiText(R.string.ui_pins_match),
+                confirmationValid,
+                pin.isNotEmpty() || confirm.isNotEmpty()
+            )
         }
-        RequirementBullet(uiText(R.string.ui_4_6_digits), pinValid, pin.isNotEmpty())
-        Field(
-            uiText(R.string.confirm_pin),
-            confirm,
-            "confirm_pin",
-            secret = true,
-            numeric = true,
-            showSecretToggle = true,
-            enabled = !session.account.busy,
-            error = if (showErrors && !confirmationValid) uiText(R.string.ui_pins_differ) else null,
-            shakeTrigger = shakeAttempt
-        ) {
-            confirm = it.filter(Char::isDigit).take(6)
-            showErrors = false
-        }
-        RequirementBullet(
-            uiText(R.string.ui_pins_match),
-            confirmationValid,
-            pin.isNotEmpty() || confirm.isNotEmpty()
-        )
         Status(session)
         OnboardingNavigation(
             onBack,
@@ -183,14 +195,15 @@ internal fun PinPrompt(session: SessionViewModel) {
     }
     if (!session.account.canUseAppPin) {
         FormColumn {
-            Heading(
+            OnboardingTitle(
                 stringResource(R.string.entry_device_lock),
-                stringResource(R.string.entry_restore_lock)
+                stringResource(R.string.entry_restore_lock),
+                stringResource(R.string.olive_branch),
             )
-            Text(
+            OliveNotice(
                 stringResource(R.string.entry_missing_backup_pin),
-                color = Muted,
                 modifier = Modifier.testTag("missing_backup_pin"),
+                icon = Icons.Outlined.Lock,
             )
             Status(session)
         }
@@ -267,54 +280,59 @@ internal fun SystemPinPrompt(session: SessionViewModel, challenge: Int) {
     }
     FormColumn {
         Column(
-            Modifier.align(Alignment.CenterHorizontally).widthIn(max = 320.dp)
-                .fillMaxWidth().padding(top = 20.dp),
+            Modifier.align(Alignment.CenterHorizontally).widthIn(max = 360.dp)
+                .fillMaxWidth().padding(top = OliveSpace.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         ) {
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
-                Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.Lock, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-            }
+            OliveIconBadge(Icons.Outlined.Lock, OliveTileColor.Leaf, 64.dp)
             Text(
                 stringResource(R.string.enter_pin),
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() },
             )
-            BasicSecureTextField(
-                state = pinField,
-                inputTransformation = InputTransformation {
-                    if (length > (expectedLength ?: 6) || asCharSequence().any { it !in '0'..'9' }) revertAllChanges()
-                },
-                enabled = !session.account.busy,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.Transparent),
-                cursorBrush = SolidColor(Color.Unspecified),
-                textObfuscationMode = TextObfuscationMode.Hidden,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done,
-                    autoCorrectEnabled = false, showKeyboardOnFocus = true),
-                onKeyboardAction = { submit() },
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("unlock_pin")
-                    .onGloballyPositioned { pinFieldPlaced = true }
-                    .oliveErrorShake(localShake)
-                    .semantics {
-                        contentDescription = pinLabel
-                        stateDescription = "$digitsEntered: " +
-                            if (expectedLength != null) "$enteredLength/$expectedLength" else enteredLength.toString()
-                    },
-                decorator = { innerField ->
-                    Box(
-                        Modifier.fillMaxWidth().heightIn(min = 64.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) { innerField() }
-                        PinDots(expectedLength, enteredLength, pinError)
-                    }
-                },
-            )
+            OliveSection {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    BasicSecureTextField(
+                        state = pinField,
+                        inputTransformation = InputTransformation {
+                            if (length > (expectedLength ?: 6) || asCharSequence().any { it !in '0'..'9' }) revertAllChanges()
+                        },
+                        enabled = !session.account.busy,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.Transparent),
+                        cursorBrush = SolidColor(Color.Unspecified),
+                        textObfuscationMode = TextObfuscationMode.Hidden,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done,
+                            autoCorrectEnabled = false, showKeyboardOnFocus = true),
+                        onKeyboardAction = { submit() },
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("unlock_pin")
+                            .onGloballyPositioned { pinFieldPlaced = true }
+                            .oliveErrorShake(localShake)
+                            .semantics {
+                                contentDescription = pinLabel
+                                stateDescription = "$digitsEntered: " +
+                                    if (expectedLength != null) "$enteredLength/$expectedLength" else enteredLength.toString()
+                            },
+                        decorator = { innerField ->
+                            Box(
+                                Modifier.fillMaxWidth().heightIn(min = 64.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) { innerField() }
+                                PinDots(expectedLength, enteredLength, pinError)
+                            }
+                        },
+                    )
+                }
+            }
             Status(session)
             Button(onClick = ::submit, enabled = !session.account.busy,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("unlock_submit")) {
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("unlock_submit")) {
                 Text(stringResource(R.string.a11y_unlock))
             }
         }
@@ -336,10 +354,10 @@ private fun PinDots(expectedLength: Int?, enteredLength: Int, isError: Boolean) 
     }
     val outline = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
     val fill = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         repeat(expectedLength ?: enteredLength) { index ->
             Box(
-                Modifier.size(18.dp)
+                Modifier.size(22.dp)
                     .testTag("unlock_pin_dot_$index")
                     .background(if (index < enteredLength) fill else Color.Transparent, CircleShape)
                     .border(1.5.dp, if (index < enteredLength) fill else outline, CircleShape),

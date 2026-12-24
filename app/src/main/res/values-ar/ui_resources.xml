@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="resources_hotlines_subtitle">مساعدة مجانية وخاصة. اختر من تريد التواصل معه.</string>
+    <string name="resources_region_heading">منطقتك</string>
+    <string name="resources_group_hotlines">خطوط الهاتف</string>
+    <string name="resources_group_shelters">أماكن للإقامة</string>
+    <string name="resources_group_legal">مساعدة قانونية</string>
+    <string name="resources_group_counseling">الإرشاد والدعم</string>
+    <string name="resources_group_crisis">المساعدة في الأزمات</string>
+    <string name="resources_no_results_title">لم يتم العثور على شيء</string>
+    <string name="resources_more_directories">أماكن أخرى للبحث</string>
+    <string name="resources_yesterday">أمس</string>
+    <string name="resources_readiness_intro">خطوات سريعة تساعد المسعفين على العثور عليك. قم بها عندما تشعر بالأمان.</string>
+</resources>

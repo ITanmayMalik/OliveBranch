@@ -1,5 +1,10 @@
 package com.olive.app.ui.shared
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -21,10 +26,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -36,14 +45,49 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 
 private val OliveButtonElevation: ButtonElevation
-    @Composable get() = ButtonDefaults.buttonElevation(
+    @Composable get() = if (LocalOliveCover.current) ButtonDefaults.buttonElevation(
         defaultElevation = 4.dp, pressedElevation = 1.dp, focusedElevation = 4.dp, hoveredElevation = 6.dp,
-    )
+    ) else ButtonDefaults.buttonElevation(6.dp, 1.dp, 4.dp, 7.dp, 0.dp)
 
 private val OliveTonalElevation: ButtonElevation
-    @Composable get() = ButtonDefaults.filledTonalButtonElevation(
+    @Composable get() = if (LocalOliveCover.current) ButtonDefaults.filledTonalButtonElevation(
         defaultElevation = 2.dp, pressedElevation = 0.dp, focusedElevation = 2.dp, hoveredElevation = 4.dp,
-    )
+    ) else ButtonDefaults.filledTonalButtonElevation(3.dp, 0.dp, 3.dp, 4.dp, 0.dp)
+
+/** Olive label on a soft olive fill, or the original colours inside a cover. */
+/** Bright glass edge that keeps filled buttons easy to find; null while disabled so it does not look pressable. */
+@Composable
+private fun oliveGlassEdge(enabled: Boolean): BorderStroke? = if (!enabled) null else BorderStroke(
+    1.5.dp,
+    Brush.verticalGradient(listOf(Color.White.copy(alpha = .62f), OliveDepth.mint.copy(alpha = .5f), OliveDepth.pine.copy(alpha = .55f))),
+)
+
+/** Solid green outline for the lighter buttons. */
+@Composable
+private fun oliveGreenEdge(enabled: Boolean): BorderStroke? =
+    if (!enabled) null else BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = .62f))
+
+@Composable
+private fun oliveTonalColors(): ButtonColors =
+    if (LocalOliveCover.current) ButtonDefaults.filledTonalButtonColors()
+    else ButtonDefaults.filledTonalButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+
+/** Olive label on a card-coloured fill, or the original colours inside a cover. */
+@Composable
+private fun oliveOutlinedColors(): ButtonColors =
+    if (LocalOliveCover.current) ButtonDefaults.outlinedButtonColors()
+    else ButtonDefaults.outlinedButtonColors(containerColor = ElevatedPaper, contentColor = MaterialTheme.colorScheme.primary)
+
+/** Quiet outline. The label identifies the button, so the line can stay soft. */
+@Composable
+private fun oliveOutlinedBorder(enabled: Boolean): BorderStroke =
+    if (enabled) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = .8f))
+    else ButtonDefaults.outlinedButtonBorder(false)
+
+/** Fills the whole 48dp touch target unless the caller already chose a height. */
+@Composable
+private fun Modifier.oliveButtonSize(): Modifier =
+    if (LocalOliveCover.current) this else defaultMinSize(minHeight = 48.dp)
 
 /**
  * Renders an elevated Olive button with themed press animations.
@@ -67,14 +111,14 @@ internal fun OliveButton(
     shape: Shape = OlivePill,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
     elevation: ButtonElevation? = OliveButtonElevation,
-    border: BorderStroke? = null,
+    border: BorderStroke? = oliveGlassEdge(enabled),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val source = rememberOliveInteraction(interactionSource)
     androidx.compose.material3.Button(
-        onClick, modifier.olivePress(source, enabled), enabled, shape, colors.withOliveContrast(MaterialTheme.colorScheme), elevation, border,
+        onClick, modifier.olivePress(source, enabled).oliveButtonSize().oliveGloss(shape, enabled), enabled, shape, colors.withOliveContrast(MaterialTheme.colorScheme), elevation, border,
         contentPadding, source, content,
     )
 }
@@ -99,16 +143,16 @@ internal fun OliveFilledTonalButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     shape: Shape = OlivePill,
-    colors: ButtonColors = ButtonDefaults.filledTonalButtonColors(),
+    colors: ButtonColors = oliveTonalColors(),
     elevation: ButtonElevation? = OliveTonalElevation,
-    border: BorderStroke? = null,
+    border: BorderStroke? = oliveGreenEdge(enabled),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val source = rememberOliveInteraction(interactionSource)
     androidx.compose.material3.FilledTonalButton(
-        onClick, modifier.olivePress(source, enabled), enabled, shape, colors.withOliveContrast(MaterialTheme.colorScheme), elevation, border,
+        onClick, modifier.olivePress(source, enabled).oliveButtonSize(), enabled, shape, colors.withOliveContrast(MaterialTheme.colorScheme), elevation, border,
         contentPadding, source, content,
     )
 }
@@ -133,16 +177,16 @@ internal fun OliveOutlinedButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     shape: Shape = OlivePill,
-    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
+    colors: ButtonColors = oliveOutlinedColors(),
     elevation: ButtonElevation? = null,
-    border: BorderStroke? = ButtonDefaults.outlinedButtonBorder(enabled),
+    border: BorderStroke? = oliveOutlinedBorder(enabled),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val source = rememberOliveInteraction(interactionSource)
     androidx.compose.material3.OutlinedButton(
-        onClick, modifier.olivePress(source, enabled), enabled, shape, colors.withOliveContrast(MaterialTheme.colorScheme), elevation, border,
+        onClick, modifier.olivePress(source, enabled).oliveButtonSize(), enabled, shape, colors.withOliveContrast(MaterialTheme.colorScheme), elevation, border,
         contentPadding, source, content,
     )
 }
@@ -166,7 +210,7 @@ internal fun OliveTextButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: Shape = OlivePill,
+    shape: Shape = if (LocalOliveCover.current) OlivePill else MaterialTheme.shapes.medium,
     colors: ButtonColors = ButtonDefaults.textButtonColors(),
     elevation: ButtonElevation? = null,
     border: BorderStroke? = null,
@@ -176,10 +220,34 @@ internal fun OliveTextButton(
 ) {
     val source = rememberOliveInteraction(interactionSource)
     androidx.compose.material3.TextButton(
-        onClick, modifier.olivePress(source, enabled), enabled, shape, colors.withOliveContrast(MaterialTheme.colorScheme), elevation, border,
+        onClick, modifier.olivePress(source, enabled).oliveButtonSize(), enabled, shape, colors.withOliveContrast(MaterialTheme.colorScheme), elevation, border,
         contentPadding, source, content,
     )
 }
+
+/**
+ * Renders a red button for destructive actions. Callers still confirm before anything is removed.
+ *
+ * @param onClick Runs when the user taps the button.
+ * @param modifier Modifier that sizes and positions the button.
+ * @param enabled Whether the button responds to input.
+ * @param content Content placed inside the button.
+ */
+@Composable
+internal fun OliveDestructiveButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) = OliveFilledTonalButton(
+    onClick, modifier, enabled,
+    colors = ButtonDefaults.filledTonalButtonColors(
+        containerColor = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+    ),
+    border = if (enabled) BorderStroke(1.5.dp, MaterialTheme.colorScheme.error.copy(alpha = .6f)) else null,
+    content = content,
+)
 
 /**
  * Renders a standard icon button with themed press animations.
@@ -311,11 +379,11 @@ internal fun OliveOutlinedIconButton(
 internal fun OliveFloatingActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = OlivePill,
+    shape: Shape = if (LocalOliveCover.current) OlivePill else MaterialTheme.shapes.medium,
     containerColor: Color = FloatingActionButtonDefaults.containerColor,
     contentColor: Color = contentColorFor(containerColor),
     elevation: FloatingActionButtonElevation =
-        FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp, pressedElevation = 1.dp),
+        FloatingActionButtonDefaults.elevation(defaultElevation = 3.dp, pressedElevation = 1.dp),
     interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
@@ -342,11 +410,11 @@ internal fun OliveFloatingActionButton(
 internal fun OliveSmallFloatingActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = OlivePill,
+    shape: Shape = if (LocalOliveCover.current) OlivePill else MaterialTheme.shapes.medium,
     containerColor: Color = FloatingActionButtonDefaults.containerColor,
     contentColor: Color = contentColorFor(containerColor),
     elevation: FloatingActionButtonElevation =
-        FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp, pressedElevation = 1.dp),
+        FloatingActionButtonDefaults.elevation(defaultElevation = 3.dp, pressedElevation = 1.dp),
     interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
@@ -378,7 +446,7 @@ internal fun LoadingSkeleton(
 ) {
     val label = stringResource(R.string.ui_loading)
     Column(
-        modifier.testTag("loading_skeleton").semantics { contentDescription = label },
+        modifier.testTag("loading_skeleton").semantics { contentDescription = label }.skeletonPulse(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         when (layout) {
@@ -555,7 +623,7 @@ internal fun LoadingSkeleton(
             SkeletonLayout.Action -> LinearProgressIndicator(
                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
                 color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.outline.copy(alpha = .22f),
+                trackColor = OliveProgressTrack,
             )
             SkeletonLayout.Image, SkeletonLayout.Video -> {
                 val image = layout == SkeletonLayout.Image
@@ -575,6 +643,18 @@ internal fun LoadingSkeleton(
             }
         }
     }
+}
+
+/** Fades placeholders slowly while loading, and keeps them still when the system turns animation off. */
+@Composable
+private fun Modifier.skeletonPulse(): Modifier {
+    val context = LocalContext.current
+    if (!remember(context) { isMotionEnabled(context) }) return this
+    val pulse = rememberInfiniteTransition(label = "Olive skeleton").animateFloat(
+        initialValue = 1f, targetValue = .6f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "Olive skeleton alpha",
+    )
+    return graphicsLayer { alpha = pulse.value }
 }
 
 /**
@@ -684,7 +764,7 @@ private fun FitnessChartPlaceholder() {
 internal fun SkeletonBlock(
     modifier: Modifier,
     shape: Shape = MaterialTheme.shapes.small,
-    color: Color = MaterialTheme.colorScheme.outline.copy(alpha = .22f),
+    color: Color = OliveProgressTrack,
 ) {
     Spacer(modifier.background(color, shape))
 }

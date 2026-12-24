@@ -105,7 +105,7 @@ internal fun NewsFeed(
     val languageTag = systemLocale().toLanguageTag()
     val shareTitle = uiText(R.string.news_share_article)
     with(feed) {
-        PullToRefreshBox(isRefreshing = loading, onRefresh = actions.refresh, modifier = modifier) {
+        PullToRefreshBox(isRefreshing = loading && articles.isNotEmpty(), onRefresh = actions.refresh, modifier = modifier) {
             key(tab) {
                 LazyColumn(
                     Modifier.fillMaxSize().oliveScrollbar(listState).testTag("news_cover"),
@@ -169,17 +169,17 @@ internal fun NewsFeed(
                                     leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(20.dp)) },
                                     trailingIcon = if (query.isNotBlank()) {
                                         {
-                                            IconButton(onClick = { actions.search("") }, modifier = Modifier.size(32.dp)) {
+                                            IconButton(onClick = { actions.search("") }, modifier = Modifier.size(48.dp)) {
                                                 Icon(
                                                     Icons.Outlined.Close,
                                                     uiText(R.string.clear_search),
-                                                    Modifier.size(16.dp)
+                                                    Modifier.size(18.dp),
                                                 )
                                             }
                                         }
                                     } else null,
                                     singleLine = true,
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = OlivePill,
                                     modifier = Modifier.fillMaxWidth().testTag("news_search")
                                         .keepVisibleWhileTyping(),
                                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
@@ -345,53 +345,53 @@ private fun NewsSavedToggle(
     ) {
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = WarmWhite,
-            border = BorderStroke(0.8.dp, SoftGray),
-            modifier = Modifier.weight(1f)
+            color = OliveTrack,
+            border = BorderStroke(0.6.dp, OliveHairline),
+            modifier = Modifier.weight(1f),
         ) {
             Row(
                 modifier = Modifier.padding(2.dp).fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
                     onClick = { onToggle(false) },
                     shape = RoundedCornerShape(14.dp),
-                    color = if (!showHistory) androidx.compose.material3.MaterialTheme.colorScheme.primary else Color.Transparent,
-                    contentColor = if (!showHistory) Cream else Ink,
-                    modifier = Modifier.weight(1f).height(34.dp).testTag("news_saved_bookmarks")
+                    color = if (!showHistory) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    contentColor = if (!showHistory) MaterialTheme.colorScheme.onPrimary else Ink,
+                    modifier = Modifier.weight(1f).heightIn(min = 40.dp).testTag("news_saved_bookmarks"),
                 ) {
                     Row(
-                        Modifier.fillMaxSize(),
+                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+                        horizontalArrangement = Arrangement.Center,
                     ) {
-                        Icon(Icons.Outlined.Bookmark, null, Modifier.size(14.dp))
+                        Icon(Icons.Outlined.Bookmark, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(
                             uiText(R.string.news_bookmarks),
                             fontSize = 13.sp,
-                            fontWeight = if (!showHistory) FontWeight.Bold else FontWeight.SemiBold
+                            fontWeight = if (!showHistory) FontWeight.Bold else FontWeight.SemiBold,
                         )
                     }
                 }
                 Surface(
                     onClick = { onToggle(true) },
                     shape = RoundedCornerShape(14.dp),
-                    color = if (showHistory) androidx.compose.material3.MaterialTheme.colorScheme.primary else Color.Transparent,
-                    contentColor = if (showHistory) Cream else Ink,
-                    modifier = Modifier.weight(1f).height(34.dp).testTag("news_saved_history")
+                    color = if (showHistory) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    contentColor = if (showHistory) MaterialTheme.colorScheme.onPrimary else Ink,
+                    modifier = Modifier.weight(1f).heightIn(min = 40.dp).testTag("news_saved_history"),
                 ) {
                     Row(
-                        Modifier.fillMaxSize(),
+                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+                        horizontalArrangement = Arrangement.Center,
                     ) {
-                        Icon(Icons.Outlined.History, null, Modifier.size(14.dp))
+                        Icon(Icons.Outlined.History, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(
                             uiText(R.string.news_history),
                             fontSize = 13.sp,
-                            fontWeight = if (showHistory) FontWeight.Bold else FontWeight.SemiBold
+                            fontWeight = if (showHistory) FontWeight.Bold else FontWeight.SemiBold,
                         )
                     }
                 }
@@ -399,9 +399,9 @@ private fun NewsSavedToggle(
         }
         if (showHistory && hasHistory) IconButton(
             onClick = onClear,
-            modifier = Modifier.size(28.dp).testTag("news_clear_history")
+            modifier = Modifier.size(48.dp).testTag("news_clear_history"),
         ) {
-            Icon(Icons.Outlined.DeleteOutline, uiText(R.string.news_clear_history), tint = Muted, modifier = Modifier.size(16.dp))
+            Icon(Icons.Outlined.DeleteOutline, uiText(R.string.news_clear_history), tint = Muted, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -475,20 +475,20 @@ internal fun NewsCategoryChips(
             val isSelected = selectedCategory == category
             Surface(
                 onClick = { onSelectCategory(category) },
-                shape = RoundedCornerShape(18.dp),
-                color = if (isSelected) MaterialTheme.colorScheme.primary else WarmWhite,
+                shape = OlivePill,
+                color = if (isSelected) MaterialTheme.colorScheme.primary else ElevatedPaper,
                 contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else Ink,
-                border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                modifier = Modifier.height(34.dp).testTag("news_category_$category")
+                border = BorderStroke(if (isSelected) 0.dp else 0.7.dp, if (isSelected) MaterialTheme.colorScheme.primary else OliveHairline),
+                modifier = Modifier.heightIn(min = 36.dp).testTag("news_category_$category"),
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.padding(horizontal = 13.dp)
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
                 ) {
                     Text(
                         text = newsTopicLabel(category),
                         fontSize = 13.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     )
                 }
             }

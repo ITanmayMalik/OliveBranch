@@ -1,0 +1,30 @@
+<resources>
+    <string name="nav_safety">Seguridad</string>
+    <string name="nav_vault">Bóveda</string>
+    <string name="nav_more">Más</string>
+    <string name="nav_test">Prueba local · Sin conexión</string>
+    <string name="nav_sync">Cambios por sincronizar</string>
+    <string name="nav_recent">Actividad reciente</string>
+    <string name="nav_shortcuts">Acciones rápidas</string>
+    <string name="nav_support">Habla con alguien</string>
+    <string name="nav_unread">Mensajes sin leer</string>
+    <string name="nav_appearance">Apariencia</string>
+    <string name="nav_groups">Cuenta y acceso</string>
+    <string name="nav_device">En este dispositivo</string>
+    <string name="nav_tools">Herramientas personales</string>
+    <string name="nav_test_help">Usa datos ficticios. Los mensajes y los servicios en la nube no están disponibles.</string>
+    <string name="nav_plan_continue">Continúa tu plan</string>
+    <string name="nav_home_default_hint">Apoyo y herramientas listos</string>
+    <string name="nav_tile_plan_hint">Lista y pasos</string>
+    <string name="nav_tile_notes_hint">Privado y oculto</string>
+    <string name="nav_tile_docs_hint">Bóveda cifrada</string>
+    <string name="nav_tile_hotlines_hint">Ayuda y líneas locales</string>
+    <string name="nav_appearance_cord_hint">Tira del cordón para cambiar</string>
+    <string name="nav_people">Personas</string>
+    <string name="nav_queue">Cola</string>
+    <string name="nav_consultations">Planes</string>
+    <string name="nav_map">Mapa</string>
+    <string name="nav_emergencies">Alertas</string>
+    <string name="nav_management">Gestión</string>
+    <string name="nav_resources">Recursos</string>
+</resources>

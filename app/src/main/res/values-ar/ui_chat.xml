@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_yesterday">أمس</string>
+    <string name="chat_search_conversations">البحث في المحادثات</string>
+    <string name="chat_no_search_results">لم يتم العثور على محادثات</string>
+    <string name="chat_no_search_results_message">جرّب اسمًا آخر.</string>
+    <string name="chat_no_message_results_message">جرّب كلمة أخرى.</string>
+    <string name="chat_all_read">لا جديد لديك</string>
+    <string name="chat_all_read_message">لا توجد محادثات غير مقروءة الآن.</string>
+    <string name="chat_empty_dms_message">ادعُ صديقًا لبدء محادثة خاصة.</string>
+    <string name="chat_empty_tickets_message">عندما تتواصل مع الموظفين ستظهر المحادثة هنا.</string>
+    <string name="chat_empty_staff_message">ستظهر محادثات الدعم الجديدة هنا.</string>
+    <string name="chat_empty_archived_message">تُحفظ المحادثات المؤرشفة هنا.</string>
+    <string name="chat_empty_timeline_message">اكتب عندما تكون مستعدًا. لا داعي للعجلة.</string>
+    <string name="chat_unread_state">غير مقروءة</string>
+    <string name="chat_conversation_options">خيارات المحادثة</string>
+    <string name="chat_scroll_latest">الانتقال إلى أحدث رسالة</string>
+    <string name="chat_staff_clocked_out">أنهى الموظف نوبته</string>
+    <string name="chat_staff_returned">عاد الموظف</string>
+    <string name="chat_staff_replaced">انضم موظف جديد إلى المحادثة</string>
+    <string name="chat_former_member">عضو سابق</string>
+</resources>

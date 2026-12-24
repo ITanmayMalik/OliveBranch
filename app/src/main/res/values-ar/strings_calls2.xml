@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls2_incoming_voice">مكالمة صوتية واردة</string>
+    <string name="calls2_accept_video">قبول مع الفيديو</string>
+    <string name="calls2_answer_without_video">الرد من دون فيديو</string>
+    <string name="calls2_connecting">جارٍ الربط…</string>
+    <string name="calls2_connected">متصل</string>
+    <string name="calls2_waiting_answer">في انتظار رد %1$s</string>
+    <string name="calls2_waiting_group">في انتظار أن يرد أحد</string>
+    <string name="calls2_may_not_ring">ربما لم يصل التنبيه إلى الهاتف الآخر. لا يزال الرد ممكنًا في Olive.</string>
+    <string name="calls2_alone">في انتظار الآخرين</string>
+    <string name="calls2_alone_detail">لا يوجد أحد آخر في المكالمة الآن.</string>
+    <string name="calls2_declined_detail">يمكنك إنهاء المكالمة وإرسال رسالة بدلًا من ذلك.</string>
+    <string name="calls2_no_answer">لا يوجد رد</string>
+    <string name="calls2_ending">جارٍ إنهاء المكالمة…</string>
+    <string name="calls2_failed">فشلت المكالمة</string>
+</resources>

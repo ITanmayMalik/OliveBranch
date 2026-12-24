@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inbox_rail_add">Add</string>
+    <string name="inbox_rail_new_message">New message</string>
+    <string name="inbox_rail_unread_description">%1$s, new message</string>
+    <string name="inbox_rail_requests">Requests</string>
+    <string name="inbox_rail_recent">Recent chats</string>
+    <string name="inbox_rail_empty_title">Your chats start here</string>
+    <string name="inbox_rail_empty_message">Add someone you trust with an invite code, then say hello when you’re ready.</string>
+    <string name="inbox_rail_empty_contacts">Tap someone at the top to say hello.</string>
+    <string name="inbox_rail_requests_empty_title">No requests right now</string>
+    <string name="inbox_rail_requests_empty_message">When someone asks to connect, you’ll see them here.</string>
+    <string name="inbox_rail_request_caption">Wants to connect with you</string>
+    <string name="inbox_rail_note_for">Private note about %1$s</string>
+    <string name="inbox_rail_invite_prompt">Share an invite</string>
+    <string name="inbox_rail_add_title">Build your trusted circle</string>
+    <string name="inbox_rail_add_message">You choose who to add. There’s no rush.</string>
+</resources>

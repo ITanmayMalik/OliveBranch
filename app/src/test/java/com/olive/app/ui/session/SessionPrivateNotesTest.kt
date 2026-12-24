@@ -49,6 +49,24 @@ class SessionPrivateNotesTest {
     }
 
     @Test
+    fun savingAnEntryRemovedElsewhereKeepsItsTextAndRefusedSavesSaySo() = runBlocking<Unit> {
+        SessionRuntimeFixture().use { f ->
+            f.runtime.state.page = SafePage.Notes
+            assertTrue(f.runtime.notes.savePrivateEntry(
+                "removed-id", PrivateEntryKind.Note, "Title", "Kept text", "", "", "",
+                null, null, emptyList(), newEntryId = "replacement-id",
+            ))
+            f.await { !f.runtime.state.busy }
+            assertEquals(listOf("replacement-id" to "Kept text"), f.runtime.store.privateEntries("owner").map { it.id to it.body })
+            f.runtime.state.busy = true
+            assertFalse(f.runtime.notes.savePrivateEntry(
+                null, PrivateEntryKind.Note, "Title", "Not saved yet", "", "", "", null, null, emptyList(),
+            ))
+            f.runtime.state.busy = false
+        }
+    }
+
+    @Test
     fun incidentEditsRecordChangedFieldsAndPinningDoesNotCreateContentRevisions() = runBlocking<Unit> {
         SessionRuntimeFixture().use { f ->
             f.runtime.state.page = SafePage.Notes

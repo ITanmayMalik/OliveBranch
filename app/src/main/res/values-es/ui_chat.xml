@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_yesterday">Ayer</string>
+    <string name="chat_search_conversations">Buscar chats</string>
+    <string name="chat_no_search_results">No se encontraron chats</string>
+    <string name="chat_no_search_results_message">Prueba con otro nombre.</string>
+    <string name="chat_no_message_results_message">Prueba con otra palabra.</string>
+    <string name="chat_all_read">Estás al día</string>
+    <string name="chat_all_read_message">No tienes chats sin leer.</string>
+    <string name="chat_empty_dms_message">Invita a un amigo para empezar una conversación privada.</string>
+    <string name="chat_empty_tickets_message">Cuando contactes con el personal, el chat aparecerá aquí.</string>
+    <string name="chat_empty_staff_message">Los nuevos chats de apoyo aparecerán aquí.</string>
+    <string name="chat_empty_archived_message">Los chats que archives se guardan aquí.</string>
+    <string name="chat_empty_timeline_message">Escribe cuando quieras. No hay prisa.</string>
+    <string name="chat_unread_state">Sin leer</string>
+    <string name="chat_conversation_options">Opciones del chat</string>
+    <string name="chat_scroll_latest">Ir al último mensaje</string>
+    <string name="chat_staff_clocked_out">El miembro del personal terminó su turno</string>
+    <string name="chat_staff_returned">El miembro del personal ha vuelto</string>
+    <string name="chat_staff_replaced">Un nuevo miembro del personal se unió al chat</string>
+    <string name="chat_former_member">Antiguo miembro</string>
+</resources>

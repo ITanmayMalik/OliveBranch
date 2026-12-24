@@ -15,7 +15,7 @@ class SafeWalkthroughTest {
         val userTopics = walkthroughTopicsForRole(AccountRole.USER)
         val contactTopics = walkthroughTopicsForRole(AccountRole.SAFE_CONTACT)
 
-        assertEquals(11, userTopics.size)
+        assertEquals(15, userTopics.size)
         assertTrue(userTopics.all { it.stepResIds.size == 3 })
         assertEquals(
             setOf(
@@ -29,14 +29,15 @@ class SafeWalkthroughTest {
                 SafePage.StaffHelp,
                 SafePage.Hotlines,
                 SafePage.Activity,
+                SafePage.Profile,
             ),
             userTopics.map { it.targetPage }.toSet(),
         )
 
-        assertEquals(6, contactTopics.size)
+        assertEquals(7, contactTopics.size)
         assertFalse(contactTopics.any { it.userOnly })
         assertEquals(
-            listOf("safety_plan", "notes_incidents", "documents_ocr", "messaging_calls", "location_map", "cover_entry"),
+            listOf("safety_plan", "notes_incidents", "documents_ocr", "messaging_calls", "video_calls", "location_map", "cover_entry"),
             contactTopics.map { it.id },
         )
     }
@@ -57,7 +58,7 @@ class SafeWalkthroughTest {
         )
         assertEquals(listOf(WalkthroughCategory.PRIVACY, WalkthroughCategory.TOOLS), contactGroups.map { it.category })
         assertEquals(1, contactGroups.first().topics.size)
-        assertEquals(5, contactGroups.last().topics.size)
+        assertEquals(6, contactGroups.last().topics.size)
     }
 
     @Test
@@ -65,10 +66,10 @@ class SafeWalkthroughTest {
         val userSteps = walkthroughTourStepsForRole(AccountRole.USER)
         val contactSteps = walkthroughTourStepsForRole(AccountRole.SAFE_CONTACT)
 
-        assertEquals(46, userSteps.size)
-        assertEquals(20, contactSteps.size)
+        assertEquals(50, userSteps.size)
+        assertEquals(21, contactSteps.size)
 
-        val supportMenuSteps = userSteps.filter { it.openSupportMenu }
+        val supportMenuSteps = userSteps.filter { it.id.startsWith("support_menu_") }
         assertEquals(
             listOf(
                 "support_menu_quick_links",
@@ -77,7 +78,9 @@ class SafeWalkthroughTest {
             ),
             supportMenuSteps.map { it.id },
         )
-        assertTrue(supportMenuSteps.all { it.tourPage == SafePage.Home && it.avoidId == "support_action_list" })
+        assertTrue(supportMenuSteps.none { it.openSupportMenu })
+        assertEquals(listOf(SafePage.Home, SafePage.Home, SafePage.Home), supportMenuSteps.map { it.tourPage })
+        assertEquals(listOf("support_menu_toggle", "support_staff_help", "support_emergency"), supportMenuSteps.map { it.targetId })
 
         val popupSteps = userSteps.filter { it.opensPopup }
         assertEquals(
@@ -87,6 +90,7 @@ class SafeWalkthroughTest {
                 "docs_upload_popup",
                 "docs_private_camera",
                 "chat_invite_popup",
+                "chat_enter_invite_code",
                 "loc_directory_places_popup",
                 "loc_live_sharing_duration",
             ),

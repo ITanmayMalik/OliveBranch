@@ -45,7 +45,7 @@ import com.olive.app.ui.users.shared.navigation.ActivityCategory
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
 import com.olive.app.ui.users.user.dashboard.ActivityHistory
-import com.olive.app.ui.users.user.dashboard.SafeSupportControls
+import com.olive.app.ui.users.user.dashboard.PrivateFrame
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -221,14 +221,7 @@ class CoversAndDashboardDeepUiTest {
                     if (stage == 0) {
                         ActivityHistory(handle.session)
                     } else {
-                        SafeSupportControls(
-                            session = handle.session,
-                            exit = {},
-                            showExit = true,
-                            showSupport = true,
-                            expanded = true,
-                            onExpanded = {},
-                        )
+                        PrivateFrame(handle.session, {}) {}
                     }
                 }
             }
@@ -247,6 +240,8 @@ class CoversAndDashboardDeepUiTest {
 
             stage = 1
             compose.waitForIdle()
+            compose.onNodeWithTag("quick_exit").assertExists()
+            compose.onNodeWithTag("support_menu_toggle").assertExists()
         }
     }
 }

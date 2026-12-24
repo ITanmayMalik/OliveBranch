@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_good_morning">Bonjour</string>
+    <string name="home_good_afternoon">Bon après-midi</string>
+    <string name="home_good_evening">Bonsoir</string>
+    <string name="home_support_title">Besoin de soutien maintenant ?</string>
+    <string name="home_support_body">Un membre de l\'équipe ou une ligne d\'écoute peut vous aider.</string>
+    <string name="home_support_staff">Parler à un membre de l\'équipe</string>
+    <string name="home_helper">Assistant</string>
+    <string name="home_breathing">Respiration calme</string>
+    <string name="home_breathing_intro">Prenez un instant. Rien n\'est enregistré ici.</string>
+    <string name="home_breathing_tab">Respiration</string>
+    <string name="home_grounding_tab">5-4-3-2-1</string>
+    <string name="home_breathe_in">Inspirez</string>
+    <string name="home_breathe_hold">Retenez</string>
+    <string name="home_breathe_out">Expirez</string>
+    <string name="home_breathing_paused">En pause</string>
+    <string name="home_breathing_count">%1$d</string>
+    <string name="home_breathing_pace">Trois respirations. Inspirez 4 secondes, retenez 4, expirez 6.</string>
+    <string name="home_breathing_pause">Pause</string>
+    <string name="home_breathing_resume">Reprendre</string>
+    <string name="home_breathing_complete">Série terminée</string>
+    <string name="home_breathing_restart">Commencer une autre série</string>
+    <string name="home_ground_see">Nommez 5 choses que vous voyez.</string>
+    <string name="home_ground_touch">Remarquez 4 choses que vous pouvez toucher.</string>
+    <string name="home_ground_hear">Écoutez 3 choses que vous entendez.</string>
+    <string name="home_ground_smell">Remarquez 2 choses que vous sentez.</string>
+    <string name="home_ground_taste">Remarquez 1 chose que vous goûtez.</string>
+    <string name="home_ground_progress">Étape %1$d sur %2$d</string>
+    <string name="home_ground_done">Vous êtes ici, maintenant. Prenez encore une lente respiration.</string>
+    <string name="home_ground_next">Suivant</string>
+    <string name="home_ground_back">Retour</string>
+    <string name="home_ground_again">Recommencer</string>
+</resources>

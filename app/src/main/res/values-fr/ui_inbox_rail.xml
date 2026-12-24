@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inbox_rail_add">Ajouter</string>
+    <string name="inbox_rail_new_message">Nouveau message</string>
+    <string name="inbox_rail_unread_description">%1$s, nouveau message</string>
+    <string name="inbox_rail_requests">Demandes</string>
+    <string name="inbox_rail_recent">Discussions récentes</string>
+    <string name="inbox_rail_empty_title">Vos discussions commencent ici</string>
+    <string name="inbox_rail_empty_message">Ajoutez une personne de confiance avec un code d’invitation, puis dites bonjour quand vous le souhaitez.</string>
+    <string name="inbox_rail_empty_contacts">Touchez une personne en haut pour lui dire bonjour.</string>
+    <string name="inbox_rail_requests_empty_title">Aucune demande pour le moment</string>
+    <string name="inbox_rail_requests_empty_message">Les personnes qui souhaitent vous contacter apparaîtront ici.</string>
+    <string name="inbox_rail_request_caption">Souhaite entrer en contact avec vous</string>
+    <string name="inbox_rail_note_for">Note privée sur %1$s</string>
+    <string name="inbox_rail_invite_prompt">Partager une invitation</string>
+    <string name="inbox_rail_add_title">Créez votre cercle de confiance</string>
+    <string name="inbox_rail_add_message">Vous choisissez qui ajouter. Rien ne presse.</string>
+</resources>

@@ -19,7 +19,6 @@ import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -42,23 +43,10 @@ import androidx.core.content.edit
 import com.olive.app.R
 import com.olive.app.data.location.CoverLocation
 import com.olive.app.data.news.*
-import com.olive.app.data.news.GoogleNewsRepository
-import com.olive.app.data.news.NewsArticle
-import com.olive.app.data.news.NewsFeedCacheStore
-import com.olive.app.data.news.NewsReadingHistoryStore
-import com.olive.app.data.news.NewsScope
-import com.olive.app.data.news.curatedOfflineArticles
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
-import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
-import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import com.olive.app.ui.shared.OliveTextButton as TextButton
-import com.olive.app.ui.shared.rememberResourceText
-import com.olive.app.ui.shared.systemLocale
 import com.olive.app.ui.users.shared.navigation.*
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -284,110 +272,68 @@ internal fun NewsCover(
         refresh++
     })
     val reading = selected != null
+    // Narrow screens and large text give the edition switch its own line so the masthead stays whole.
+    val scopeBelow = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE || LocalConfiguration.current.screenWidthDp < 400
     Box(Modifier.fillMaxSize().clipToBounds()) {
         Scaffold(
             modifier = if (reading) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier,
             containerColor = Cream,
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Outlined.Newspaper,
-                                    null,
-                                    Modifier.size(22.dp).testTag("cover_brand_news"),
-                                    tint = androidx.compose.material3.MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    uiText(R.string.ui_daily_digest),
-                                    fontFamily = FontFamily.Serif,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = androidx.compose.material3.MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            if (tab == "Today") Text(
-                                if (scope == NewsScope.LOCAL) uiText(
-                                    R.string.local_edition
-                                ) else uiText(R.string.global_edition),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Muted
-                            )
-                        }
-                    },
-                    actions = {
-                        if (tab == "Today") {
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = WarmWhite,
-                                border = BorderStroke(0.8.dp, SoftGray),
-                                modifier = Modifier.padding(end = 4.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Surface(
-                                        onClick = { scope = NewsScope.LOCAL },
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = if (scope == NewsScope.LOCAL) androidx.compose.material3.MaterialTheme.colorScheme.primary else Color.Transparent,
-                                        contentColor = if (scope == NewsScope.LOCAL) Cream else Ink,
-                                        modifier = Modifier.height(32.dp).testTag("news_scope_local")
-                                    ) {
-                                        Row(
-                                            Modifier.padding(horizontal = 9.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(Icons.Outlined.LocationOn, null, Modifier.size(14.dp))
-                                            Text(
-                                                uiText(R.string.local),
-                                                fontSize = 13.sp,
-                                                fontWeight = if (scope == NewsScope.LOCAL) FontWeight.Bold else FontWeight.SemiBold
-                                            )
-                                        }
-                                    }
-                                    Surface(
-                                        onClick = { scope = NewsScope.GLOBAL },
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = if (scope == NewsScope.GLOBAL) androidx.compose.material3.MaterialTheme.colorScheme.primary else Color.Transparent,
-                                        contentColor = if (scope == NewsScope.GLOBAL) Cream else Ink,
-                                        modifier = Modifier.height(32.dp).testTag("news_scope_global")
-                                    ) {
-                                        Row(
-                                            Modifier.padding(horizontal = 9.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(Icons.Outlined.Public, null, Modifier.size(14.dp))
-                                            Text(
-                                                uiText(R.string.global),
-                                                fontSize = 13.sp,
-                                                fontWeight = if (scope == NewsScope.GLOBAL) FontWeight.Bold else FontWeight.SemiBold
-                                            )
-                                        }
-                                    }
+                Column {
+                    TopAppBar(
+                        title = {
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.Outlined.Newspaper,
+                                        null,
+                                        Modifier.size(22.dp).testTag("cover_brand_news"),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        uiText(R.string.ui_daily_digest),
+                                        fontFamily = FontFamily.Serif,
+                                        fontSize = 21.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
                                 }
+                                if (tab == "Today") Text(
+                                    if (scope == NewsScope.LOCAL) uiText(R.string.local_edition)
+                                    else uiText(R.string.global_edition),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Muted,
+                                )
                             }
-                            IconButton(
-                                onClick = { refresh++ },
-                                enabled = !loading,
-                                modifier = Modifier.size(38.dp)
-                            ) { Icon(Icons.Outlined.Refresh, uiText(R.string.refresh), Modifier.size(20.dp)) }
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Cream),
-                )
+                        },
+                        actions = {
+                            if (tab == "Today") {
+                                if (!scopeBelow) NewsScopeToggle(scope, { scope = it }, Modifier.padding(end = 2.dp))
+                                IconButton(
+                                    onClick = { refresh++ },
+                                    enabled = !loading,
+                                    modifier = Modifier.size(48.dp),
+                                ) { Icon(Icons.Outlined.Refresh, uiText(R.string.refresh), Modifier.size(20.dp)) }
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Cream),
+                    )
+                    if (scopeBelow && tab == "Today") NewsScopeToggle(
+                        scope, { scope = it }, Modifier.padding(start = OliveSpace.lg, bottom = OliveSpace.sm),
+                    )
+                    HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
+                }
             },
             bottomBar = {
-                NavigationBar(
-                    modifier = Modifier.testTag("cover_navigation"),
-                    containerColor = Cream,
-                    tonalElevation = 0.dp
-                ) {
+                Column {
+                    HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
+                    NavigationBar(
+                        modifier = Modifier.testTag("cover_navigation"),
+                        containerColor = Cream,
+                        tonalElevation = 0.dp,
+                    ) {
                     listOf("Today", "Saved", "Account").forEach { choice ->
                         NavigationBarItem(
                             selected = tab == choice, onClick = {
@@ -430,6 +376,7 @@ internal fun NewsCover(
                                 )
                             })
                     }
+                }
                 }
             },
         ) { padding ->
@@ -516,225 +463,6 @@ internal fun NewsCover(
                 }
             } else {
                 Spacer(Modifier.fillMaxSize())
-            }
-        }
-    }
-}
-
-/**
- * News cover shows this news location dialog view so the user can view its details and use its actions.
- *
- * @param onValueChange Called when the input value changes.
- * @param onDismiss Runs when the location dialog is dismissed.
- * @param onSave Runs when the user saves the new news location.
- * @param onUseDeviceLocation Called when use device location is triggered.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun NewsLocationDialog(
-    value: String,
-    onValueChange: (String) -> Unit,
-    onDismiss: () -> Unit,
-    onSave: () -> Unit,
-    onUseDeviceLocation: () -> Unit
-) {
-    val uiText = rememberResourceText()
-    BasicAlertDialog(onDismissRequest = onDismiss) {
-        Surface(
-            Modifier.fillMaxWidth().imePadding(),
-            shape = RoundedCornerShape(28.dp),
-            color = RaisedPaper,
-            tonalElevation = 6.dp,
-            shadowElevation = 8.dp
-        ) {
-            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.primary
-                    ) {
-                        Box(
-                            Modifier.size(46.dp),
-                            contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Outlined.LocationOn, null) }
-                    }
-                    Text(
-                        stringResource(R.string.change_local_news_location),
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                var showLocationError by remember { mutableStateOf(false) }
-                var locationShake by remember { mutableIntStateOf(0) }
-                val locationErrorShake = rememberFieldErrorShakeTrigger(
-                    if (showLocationError && value.isBlank()) "location_required" else null,
-                    locationShake,
-                )
-                Text(
-                    uiText(R.string.ui_this_changes_the_local_news_search_on_this_device),
-                    color = Muted,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                OutlinedTextField(
-                    value,
-                    {
-                        onValueChange(it)
-                        showLocationError = false
-                    },
-                    label = { Text(stringResource(R.string.city_or_region)) },
-                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                    singleLine = true,
-                    isError = showLocationError && value.isBlank(),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth().testTag("news_location_input")
-                        .oliveErrorShake(locationErrorShake)
-                        .keepVisibleWhileTyping()
-                )
-                OutlinedButton(
-                    onClick = onUseDeviceLocation,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .testTag("news_location_device")
-                ) {
-                    Icon(Icons.Outlined.MyLocation, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        stringResource(R.string.use_device_location)
-                    )
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            .testTag("news_location_cancel")
-                    ) {
-                        Text(stringResource(R.string.cancel))
-                    }
-                    Button(
-                        onClick = {
-                            if (value.isBlank()) {
-                                showLocationError = true
-                                locationShake += 1
-                            } else {
-                                onSave()
-                            }
-                        },
-                        enabled = true,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            .testTag("news_location_save")
-                    ) {
-                        Text(stringResource(R.string.save))
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Editorial date and location strip above the feed showing today's date, the local edition/location,
- * location picker action, and an offline badge when stories come from the device cache.
- *
- * @param edition Edition label, such as the local city or "Global".
- * @param isOffline Whether stories are currently served from cache or offline fallback.
- * @param onEditLocation Callback invoked to open the location picker dialog, or null if editing is not applicable.
- * @param loading Whether the local place or news is currently loading.
- * @param scope News scope (Local or Global).
- * @param modifier Compose modifier applied to the strip.
- */
-@Composable
-internal fun NewsDateHeader(
-    edition: String,
-    isOffline: Boolean,
-    onEditLocation: (() -> Unit)? = null,
-    loading: Boolean = false,
-    scope: NewsScope = NewsScope.LOCAL,
-    modifier: Modifier = Modifier
-) {
-    val uiText = rememberResourceText()
-    val locale = systemLocale()
-    val dateFormat = remember(locale) {
-        val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEMMMMd")
-        DateTimeFormatter.ofPattern(pattern, locale)
-    }
-    val dateText = LocalDate.now().format(dateFormat)
-    Surface(
-        modifier = modifier.fillMaxWidth().testTag("news_date_header"),
-        color = Cream,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(0.6.dp, SoftGray)
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = PaleOlive,
-                modifier = Modifier.size(38.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        if (scope == NewsScope.LOCAL) Icons.Outlined.LocationOn else Icons.Outlined.Today,
-                        null,
-                        Modifier.size(20.dp),
-                        tint = androidx.compose.material3.MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    dateText,
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = Ink
-                )
-                if (loading) {
-                    SkeletonBlock(Modifier.width(110.dp).height(14.dp))
-                } else {
-                    Text(
-                        if (scope == NewsScope.LOCAL) uiText(R.string.news_near_location, edition)
-                        else uiText(R.string.news_daily_edition, edition),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted,
-                        maxLines = 1
-                    )
-                }
-            }
-            if (isOffline) Surface(color = PaleOlive, shape = RoundedCornerShape(10.dp)) {
-                Row(
-                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(Icons.Outlined.CloudOff, null, Modifier.size(13.dp), tint = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-                    Text(
-                        uiText(R.string.news_offline),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-            if (scope == NewsScope.LOCAL && onEditLocation != null) {
-                IconButton(
-                    onClick = onEditLocation,
-                    modifier = Modifier.size(38.dp).testTag("change_news_location")
-                ) {
-                    Icon(
-                        Icons.Outlined.Edit,
-                        uiText(R.string.change_local_news_location),
-                        tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
             }
         }
     }

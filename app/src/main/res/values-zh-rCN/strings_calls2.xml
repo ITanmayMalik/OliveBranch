@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls2_incoming_voice">语音来电</string>
+    <string name="calls2_accept_video">接听视频</string>
+    <string name="calls2_answer_without_video">不开视频接听</string>
+    <string name="calls2_connecting">正在连接…</string>
+    <string name="calls2_connected">已连接</string>
+    <string name="calls2_waiting_answer">正在等待 %1$s 接听</string>
+    <string name="calls2_waiting_group">正在等待有人接听</string>
+    <string name="calls2_may_not_ring">对方的手机可能没有收到提醒，但仍可在 Olive 中接听。</string>
+    <string name="calls2_alone">正在等待其他人</string>
+    <string name="calls2_alone_detail">现在通话中没有其他人。</string>
+    <string name="calls2_declined_detail">你可以结束通话，改为发送消息。</string>
+    <string name="calls2_no_answer">无人接听</string>
+    <string name="calls2_ending">正在结束通话…</string>
+    <string name="calls2_failed">通话失败</string>
+</resources>

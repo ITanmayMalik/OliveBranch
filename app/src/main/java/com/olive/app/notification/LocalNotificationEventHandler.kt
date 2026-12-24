@@ -437,8 +437,15 @@ object OliveNotificationManager {
      * @param context Context used to build and post the call notification.
      * @param callId ID of the incoming VoIP call, used for the notification and intent.
      * @param callerId Firebase UID of the caller, passed to the call screen.
+     * @param video Whether the caller started a video call. A disguised notification never says so.
      */
-    fun showIncomingCall(context: Context, callId: String, callerId: String, callName: String) {
+    fun showIncomingCall(
+        context: Context,
+        callId: String,
+        callerId: String,
+        callName: String,
+        video: Boolean = false,
+    ) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
                 context, Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED
@@ -455,7 +462,7 @@ object OliveNotificationManager {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_CALL_INVITES)
             .setSmallIcon(R.drawable.ic_notification_olive)
-            .setContentTitle(if (CoverNotificationIdentity.isDisguised(context)) CoverNotificationIdentity.title(context) else context.getString(R.string.ui_incoming_call))
+            .setContentTitle(if (CoverNotificationIdentity.isDisguised(context)) CoverNotificationIdentity.title(context) else context.getString(if (video) R.string.call_incoming_video else R.string.ui_incoming_call))
             .setContentText(context.getString(if (CoverNotificationIdentity.isDisguised(context)) R.string.notification_neutral_update else R.string.ui_open_olive_to_respond_to_this_call))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -563,7 +570,7 @@ internal object CoverNotificationIdentity {
      * Persists the active cover type and role so background location notifications stay disguised.
      *
      * @param context Android context used to access notification identity preferences.
-     * @param cover Selected cover experience ([CoverType.FITNESS] or [CoverType.NEWS]).
+     * @param cover Selected cover experience ([CoverType.FITNESS], [CoverType.NEWS] or [CoverType.ZEN]).
      * @param role Active account role controlling whether notifications use disguised copy.
      */
     fun save(context: Context, cover: CoverType, role: AccountRole) {
@@ -599,7 +606,11 @@ internal object CoverNotificationIdentity {
      * @return Localized cover app title for foreground notifications.
      */
     fun title(context: Context): String = context.getString(
-        if (selectedCover(context) == CoverType.NEWS.name) R.string.ui_daily_digest else R.string.olive_fitness,
+        when (selectedCover(context)) {
+            CoverType.NEWS.name -> R.string.ui_daily_digest
+            CoverType.ZEN.name -> R.string.zen_app_name
+            else -> R.string.olive_fitness
+        },
     )
 
     /**
@@ -611,10 +622,10 @@ internal object CoverNotificationIdentity {
     fun locationText(context: Context): String {
         if (!isDisguised(context)) return context.getString(R.string.location_notification_sharing_text)
         return context.getString(
-            if (selectedCover(context) == CoverType.NEWS.name) {
-                R.string.location_notification_news_text
-            } else {
-                R.string.location_notification_fitness_text
+            when (selectedCover(context)) {
+                CoverType.NEWS.name -> R.string.location_notification_news_text
+                CoverType.ZEN.name -> R.string.zen_background_notification
+                else -> R.string.location_notification_fitness_text
             },
         )
     }

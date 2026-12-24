@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plan_conflict_help">此内容在另一台设备上有改动。请选择要保留的版本。</string>
+    <string name="plan_tap_to_preview">轻触预览</string>
+    <string name="plan_view_grid">网格显示</string>
+    <string name="plan_view_list">列表显示</string>
+    <string name="plan_delete_document_title">移除此文件？</string>
+    <string name="plan_delete_document_message">%1$s 将从你和你分享过的人那里移除。此操作无法撤销。</string>
+    <string name="plan_date_today">今天</string>
+    <string name="plan_date_yesterday">昨天</string>
+    <string name="plan_date_week">过去 7 天</string>
+    <string name="plan_date_month">过去 30 天</string>
+    <string name="plan_date_older">更早</string>
+    <string name="plan_trash_empty_help">你删除的笔记会在这里保留一段时间。</string>
+    <string name="plan_notes_empty_help">轻触加号按钮，写下第一条。</string>
+    <string name="plan_notes_search_help">换个词或换个筛选条件试试。</string>
+</resources>

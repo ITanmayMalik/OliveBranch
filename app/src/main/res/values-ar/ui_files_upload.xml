@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_upload_add_files">إضافة ملفات</string>
+    <string name="files_upload_photos_videos">صور ومقاطع فيديو</string>
+    <string name="files_upload_documents">مستندات وملفات PDF</string>
+    <string name="files_upload_camera">التقاط صورة</string>
+    <string name="files_upload_summary">الملفات: %1$d، الأدلة: %2$d، دون اتصال: %3$d</string>
+    <string name="files_upload_sending">جارٍ الرفع</string>
+    <string name="files_upload_selected">تم تحديد %1$d من %2$d</string>
+    <string name="files_upload_badge_photo">صورة</string>
+    <string name="files_upload_badge_video">فيديو</string>
+    <string name="files_upload_badge_pdf">PDF</string>
+    <string name="files_upload_badge_audio">صوت</string>
+    <string name="files_upload_badge_doc">مستند</string>
+</resources>

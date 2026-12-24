@@ -9,17 +9,23 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
 import io.livekit.android.LiveKit
+import io.livekit.android.RoomOptions
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.events.collect
 import io.livekit.android.room.Room
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.net.URI
@@ -77,6 +83,28 @@ interface VoipAudioSession {
      * Disconnects the VoIP audio session.
      */
     suspend fun disconnect()
+    /**
+     * Reports whether sound can already go to a headset, so video should not switch to the loudspeaker.
+     */
+    fun hasHeadset(): Boolean = false
+    /**
+     * Sets on video changed.
+     *
+     * @param listener Callback invoked when any camera in the call changes.
+     */
+    fun setOnVideoChanged(listener: (VoipVideoState) -> Unit) {}
+    /**
+     * Turns this phone's camera on or off for the call.
+     */
+    suspend fun setCameraEnabled(enabled: Boolean) {}
+    /**
+     * Changes between the front and back camera while the camera is on.
+     */
+    suspend fun flipCamera() {}
+    /**
+     * Stops or resumes receiving other people's video while the call screen is hidden or shown.
+     */
+    fun setRemoteVideoVisible(visible: Boolean) {}
 }
 
 /** LiveKit-backed implementation of [VoipAudioSession]. */
@@ -84,13 +112,15 @@ class LiveKitAudioSession internal constructor(
     context: Context,
     private val roomFactory: (Context) -> Room,
 ) : VoipAudioSession {
-    constructor(context: Context) : this(context, { LiveKit.create(it) })
+    constructor(context: Context) : this(context, { LiveKit.create(it, RoomOptions(dynacast = true)) })
 
     private val appContext = context.applicationContext
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val mutex = Mutex()
     private val eventScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    @Volatile
     private var room: Room? = null
+    private val video = LiveKitCallVideo(appContext) { room }
     private var roomEventJob: Job? = null
     private var localDisconnect = false
     private var onDisconnected: (String?) -> Unit = {}
@@ -136,6 +166,8 @@ class LiveKitAudioSession internal constructor(
         }
         try {
             newRoom.connect(details.serverUrl, details.token)
+            // Someone who left while this was connecting must never have their microphone turned on.
+            currentCoroutineContext().ensureActive()
             check(newRoom.localParticipant.setMicrophoneEnabled(true)) {
                 "LiveKit could not publish microphone audio"
             }
@@ -143,19 +175,23 @@ class LiveKitAudioSession internal constructor(
             applySpeakerRoute(enabled = false)
             room = newRoom
             onParticipantCountChanged(newRoom.remoteParticipants.size)
+            video.publish(newRoom)
             roomEventJob = eventScope.launch {
                 newRoom.events.collect { event ->
                     if ((event is RoomEvent.ParticipantConnected ||
                             event is RoomEvent.ParticipantDisconnected) && room === newRoom) {
                         onParticipantCountChanged(newRoom.remoteParticipants.size)
                     }
+                    if (event.changesVideo() && room === newRoom) video.publish(newRoom)
                     if (event is RoomEvent.Disconnected && room === newRoom) {
                         room = null
+                        video.clear()
                         roomEventJob?.cancel()
                         roomEventJob = null
                         onParticipantCountChanged(0)
                         restoreAudioRoute()
                         if (!localDisconnect) {
+                            releaseLater(newRoom)
                             onDisconnected(event.error?.message)
                         }
                     }
@@ -168,9 +204,47 @@ class LiveKitAudioSession internal constructor(
                 error.addSuppressed(disconnectError)
             }
             restoreAudioRoute()
+            releaseLater(newRoom)
             throw error
         }
     }
+
+    /**
+     * Frees the closed room's video and audio engine once the call screen has let go of its pictures.
+     *
+     * @param closedRoom Room that has already disconnected and is not used again.
+     */
+    private fun releaseLater(closedRoom: Room) {
+        eventScope.launch {
+            delay(ROOM_RELEASE_DELAY_MILLIS)
+            runCatching { closedRoom.release() }
+        }
+    }
+
+    override fun setOnVideoChanged(listener: (VoipVideoState) -> Unit) {
+        video.listener = listener
+    }
+
+    override suspend fun setCameraEnabled(enabled: Boolean) = video.setCameraEnabled(enabled)
+
+    override suspend fun flipCamera() = video.flipCamera()
+
+    override fun setRemoteVideoVisible(visible: Boolean) = video.setRemoteVisible(visible)
+
+    override fun hasHeadset(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            audioManager.availableCommunicationDevices.any { it.isHeadset() }
+        } else {
+            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.isHeadset() }
+        }
+
+    /**
+     * Checks whether a sound device is worn, so only the person on the call hears it.
+     */
+    private fun AudioDeviceInfo.isHeadset(): Boolean = type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+        type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+        type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || type == AudioDeviceInfo.TYPE_HEARING_AID ||
+        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && type == AudioDeviceInfo.TYPE_BLE_HEADSET)
 
     /**
      * Sets microphone muted.
@@ -199,12 +273,17 @@ class LiveKitAudioSession internal constructor(
      */
     private fun applySpeakerRoute(enabled: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val devices = audioManager.availableCommunicationDevices
+            // A worn headset stays in use when the loudspeaker is off, before trying the earpiece.
+            if (!enabled && devices.firstOrNull { it.isHeadset() }?.let(audioManager::setCommunicationDevice) == true) {
+                return
+            }
             val type = if (enabled) {
                 AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
             } else {
                 AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
             }
-            val device = audioManager.availableCommunicationDevices.firstOrNull { it.type == type }
+            val device = devices.firstOrNull { it.type == type }
             if (device != null) {
                 check(audioManager.setCommunicationDevice(device)) {
                     "Could not change the call audio route"
@@ -228,8 +307,12 @@ class LiveKitAudioSession internal constructor(
         val connectedRoom = room ?: return@withLock
         try {
             localDisconnect = true
+            // The camera goes dark first, before any slower network goodbye.
+            video.stopCapture(connectedRoom)
+            video.clear()
             connectedRoom.disconnect()
             room = null
+            releaseLater(connectedRoom)
         } finally {
             roomEventJob?.cancel()
             roomEventJob = null
@@ -269,6 +352,10 @@ class LiveKitAudioSession internal constructor(
         audioFocusRequest?.let(audioManager::abandonAudioFocusRequest)
         audioFocusRequest = null
     }
+
+    private companion object {
+        const val ROOM_RELEASE_DELAY_MILLIS = 2_000L
+    }
 }
 
 /** Represents the current state of a VoIP session. */
@@ -281,6 +368,7 @@ sealed interface VoipSessionState {
         val speakerEnabled: Boolean = false,
         val remoteParticipantCount: Int = 0,
         val connectedAtElapsedRealtime: Long? = null,
+        val video: VoipVideoState = VoipVideoState(),
     ) : VoipSessionState
     data class Leaving(val call: VoipCall) : VoipSessionState
     data class Error(val call: VoipCall?, val message: String) : VoipSessionState
@@ -293,22 +381,28 @@ class VoipSessionController(
     private val elapsedRealtime: () -> Long = android.os.SystemClock::elapsedRealtime,
 ) {
     private val mutex = Mutex()
+    // Camera work can wait on the network, so it must never hold up muting or hanging up.
+    private val cameraMutex = Mutex()
     private val mutableState = MutableStateFlow<VoipSessionState>(VoipSessionState.Idle)
     private var remoteParticipantCount = 0
+    private var latestVideo = VoipVideoState()
 
     val state: StateFlow<VoipSessionState> = mutableState.asStateFlow()
 
     init {
         audioSession.setOnParticipantCountChanged { count ->
             remoteParticipantCount = count.coerceAtLeast(0)
-            val active = mutableState.value as? VoipSessionState.Active
-            if (active != null) {
-                mutableState.value = active.copy(
+            updateActive { active ->
+                active.copy(
                     remoteParticipantCount = remoteParticipantCount,
                     connectedAtElapsedRealtime = active.connectedAtElapsedRealtime
                         ?: if (remoteParticipantCount > 0) elapsedRealtime() else null,
                 )
             }
+        }
+        audioSession.setOnVideoChanged { video ->
+            latestVideo = video
+            updateActive { it.copy(video = video) }
         }
         audioSession.setOnDisconnected { message ->
             val call = when (val current = mutableState.value) {
@@ -334,11 +428,21 @@ class VoipSessionController(
     }
 
     /**
+     * Changes the connected call without overwriting people, video, or controls that changed meanwhile.
+     *
+     * @param change Builds the new state from the newest one. A call that has ended is left alone.
+     */
+    private fun updateActive(change: (VoipSessionState.Active) -> VoipSessionState) {
+        mutableState.update { current -> if (current is VoipSessionState.Active) change(current) else current }
+    }
+
+    /**
      * Starts and join.
      *
      * @param name Display name for the new call.
      * @param callerId Firebase UID of the caller initiating the call.
      * @param conversationId Conversation the call belongs to, or "direct" for a one-to-one call.
+     * @param media Voice or video call. Video uses the loudspeaker unless a headset is connected.
      */
     suspend fun startAndJoin(
         name: String,
@@ -346,24 +450,27 @@ class VoipSessionController(
         participantIds: List<String>,
         callerName: String = name,
         conversationId: String = "direct",
+        media: VoipMedia = VoipMedia.AUDIO,
     ): VoipCall = mutex.withLock {
         check(mutableState.value == VoipSessionState.Idle) { "A VoIP session is already in progress" }
-        val call = voipManager.startCall(name, callerId, participantIds, callerName, conversationId)
-        joinAudio(call)
+        val call = voipManager.startCall(name, callerId, participantIds, callerName, conversationId, media)
+        joinAudio(call, speaker = media == VoipMedia.VIDEO)
     }
 
     /**
      * Accepts and join.
      *
      * @param callId Incoming call to accept and join.
+     * @param video Whether this person chose to answer with video, not only what the caller started.
      */
     suspend fun acceptAndJoin(
         callId: String,
-        userId: String
+        userId: String,
+        video: Boolean = false,
     ): VoipCall = mutex.withLock {
         check(mutableState.value == VoipSessionState.Idle) { "A VoIP session is already in progress" }
         val call = voipManager.acceptCall(callId, userId)
-        joinAudio(call)
+        joinAudio(call, speaker = video)
     }
 
     /**
@@ -400,12 +507,11 @@ class VoipSessionController(
             ?: error("No active VoIP session")
         try {
             audioSession.setMicrophoneMuted(muted)
-            mutableState.value = active.copy(microphoneMuted = muted)
+            updateActive { it.copy(microphoneMuted = muted) }
         } catch (error: Exception) {
-            mutableState.value = VoipSessionState.Error(
-                active.call,
-                error.message ?: "Could not change microphone state"
-            )
+            updateActive {
+                VoipSessionState.Error(active.call, error.message ?: "Could not change microphone state")
+            }
             throw error
         }
     }
@@ -420,15 +526,34 @@ class VoipSessionController(
             ?: error("No active VoIP session")
         try {
             audioSession.setSpeakerEnabled(enabled)
-            mutableState.value = active.copy(speakerEnabled = enabled)
+            updateActive { it.copy(speakerEnabled = enabled) }
         } catch (error: Exception) {
-            mutableState.value = VoipSessionState.Error(
-                active.call,
-                error.message ?: "Could not change the call audio route"
-            )
+            updateActive {
+                VoipSessionState.Error(active.call, error.message ?: "Could not change the call audio route")
+            }
             throw error
         }
     }
+
+    /**
+     * Turns this phone's camera on or off. A camera problem is thrown but never ends the call.
+     */
+    suspend fun setCameraEnabled(enabled: Boolean) = cameraMutex.withLock {
+        if (mutableState.value is VoipSessionState.Active) audioSession.setCameraEnabled(enabled)
+        else check(!enabled) { "No active VoIP session" }
+    }
+
+    /**
+     * Changes between the front and back camera.
+     */
+    suspend fun flipCamera() = cameraMutex.withLock {
+        if (mutableState.value is VoipSessionState.Active) audioSession.flipCamera()
+    }
+
+    /**
+     * Pauses other people's video while the call screen is hidden.
+     */
+    fun setRemoteVideoVisible(visible: Boolean) = audioSession.setRemoteVideoVisible(visible)
 
     /**
      * Leaves call.
@@ -505,18 +630,24 @@ class VoipSessionController(
 
     /**
      * Joins audio.
+     *
+     * @param speaker Whether to start on the loudspeaker when no headset is connected.
      */
-    private suspend fun joinAudio(call: VoipCall): VoipCall {
+    private suspend fun joinAudio(call: VoipCall, speaker: Boolean = false): VoipCall {
         mutableState.value = VoipSessionState.Connecting(call)
         remoteParticipantCount = 0
+        latestVideo = VoipVideoState()
         try {
             val connection = voipManager.getLiveKitConnectionDetails(call.callId)
             audioSession.connect(connection)
+            val speakerEnabled = speaker && startSpeaker()
             mutableState.value = VoipSessionState.Active(
                 call,
                 microphoneMuted = false,
+                speakerEnabled = speakerEnabled,
                 remoteParticipantCount = remoteParticipantCount,
                 connectedAtElapsedRealtime = if (remoteParticipantCount > 0) elapsedRealtime() else null,
+                video = latestVideo,
             )
             return call
         } catch (error: Exception) {
@@ -525,6 +656,23 @@ class VoipSessionController(
                 error.message ?: "Could not connect to the LiveKit voice room"
             )
             throw error
+        }
+    }
+
+    /**
+     * Uses the loudspeaker for a video call. A phone that cannot switch keeps its private route.
+     *
+     * @return True when the loudspeaker is now in use.
+     */
+    private suspend fun startSpeaker(): Boolean {
+        if (audioSession.hasHeadset()) return false
+        return try {
+            audioSession.setSpeakerEnabled(true)
+            true
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            false
         }
     }
 }

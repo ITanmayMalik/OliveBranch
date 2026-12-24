@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_steps_title">خطوات سلامتك</string>
+    <string name="home_steps_count">%1$d من %2$d جاهزة</string>
+    <string name="home_steps_pace">تقدّم على مهلك. كل خطوة هنا متى أردت.</string>
+    <string name="home_steps_all">هذه الخطوات جاهزة. يمكنك تغييرها في أي وقت.</string>
+    <string name="home_step_done">تمّت</string>
+    <string name="home_step_todo">عندما تكون مستعدًا</string>
+    <string name="home_step_unknown">افتح للتحقق</string>
+    <string name="home_step_plan">حدّد بندًا واحدًا في خطة سلامتك</string>
+    <string name="home_step_contact">أضف جهة اتصال آمنة</string>
+    <string name="home_step_stay">حدّد شخصًا يمكنك البقاء عنده</string>
+    <string name="home_step_profile">أكمل ملفك الشخصي</string>
+    <string name="home_step_saved">احفظ ملاحظة أو ملفًا</string>
+    <string name="hub_location">الأماكن ومشاركة الموقع</string>
+    <string name="hub_camera">التقط صورة داخل التطبيق</string>
+    <string name="hub_camera_unavailable">يتطلب حسابًا عبر الإنترنت</string>
+    <string name="hub_profile">بياناتك وصورتك</string>
+    <string name="hub_activity">سجل الحساب الأخير</string>
+    <string name="hub_contacts">أشخاص تثق بهم</string>
+    <string name="hub_settings">الخصوصية وكلمة المرور والمظهر</string>
+    <string name="hub_helper">اطلب المساعدة في العثور على ما تريد</string>
+    <string name="hub_breathing">خذ لحظة هادئة</string>
+    <string name="hub_walkthrough">جولة إرشادية في التطبيق</string>
+    <string name="home_contact_open_messages">فتح الرسائل</string>
+    <string name="home_staff_title">في قائمتك الآن</string>
+    <string name="home_staff_waiting">بانتظار ردك</string>
+    <string name="home_staff_unread">تذاكر غير مقروءة</string>
+    <string name="home_staff_plans">استشارات الخطط</string>
+    <string name="home_staff_answered">%1$d من %2$d من التذاكر المفتوحة لا تنتظر ردك</string>
+    <string name="home_staff_next">الرد على الأطول انتظارًا</string>
+    <string name="hub_vault_title">مساحتك الخاصة</string>
+    <string name="hub_vault_help">هذا القسم محمي بقفل التطبيق. أنت من يقرر ما تتم مشاركته.</string>
+</resources>

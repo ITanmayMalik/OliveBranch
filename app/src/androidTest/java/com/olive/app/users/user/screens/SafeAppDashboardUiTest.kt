@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -50,6 +51,8 @@ class SafeAppDashboardUiTest : OliveUiTestBase() {
         register(username = "safe_home_polish")
         unlock()
         listOf("safe_notes", "safe_messages", "safe_safety_plan", "safe_documents").forEach {
+            val node = compose.onNodeWithTag(it)
+            if (runCatching { node.assertIsDisplayed() }.isFailure) node.performScrollTo()
             compose.onNodeWithTag(it).assertIsDisplayed().assertIsEnabled()
         }
         screenshot("safe-home-polish.png")

@@ -176,7 +176,11 @@ internal class SessionAccess(private val runtime: SessionRuntime) {
                 if (!match || accountRole != AccountRole.USER || enrollment != device) return false
                 if (screen == SessionScreen.Cover && !busy) {
                     val event =
-                        TriggerEvent(source = if (coverType == CoverType.NEWS) "Daily Digest search" else "Olive search")
+                        TriggerEvent(source = when (coverType) {
+                            CoverType.NEWS -> "Daily Digest search"
+                            CoverType.ZEN -> "Zen search"
+                            CoverType.FITNESS -> "Olive search"
+                        })
                     activeTriggerId = event.id
                     triggerJob = scope.launch(Dispatchers.IO) {
                         store.recordTrigger(device.uid, event)
@@ -459,7 +463,7 @@ internal class SessionRuntime(
     var enrollment: DeviceEnrollment?
         get() = activeEnrollment
         set(value) {
-            if (activeEnrollment?.uid != value?.uid) { messaging.stopMessaging(); adminPreloader.clear() }
+            if (activeEnrollment?.uid != value?.uid) { clearHelper?.invoke(); messaging.stopMessaging(); adminPreloader.clear(); staffShift.clear() }
             activeEnrollment = value
         }
     var pendingIdentity: AccountIdentity? = null
@@ -469,6 +473,10 @@ internal class SessionRuntime(
     var historySyncJob: Job? = null
     var idleJob: Job? = null
     var idlePausedForCall = false
+    /** Hangs up this phone's call and drops pending camera tags when a User is sent to the cover. */
+    var endUserCall: (() -> Unit)? = null
+    /** Empties the open helper's messages, typed words and waiting actions. Set only while that page is open. */
+    var clearHelper: (() -> Unit)? = null
     var socialSubscription: ChatSubscription? = null
     var accountSyncSubscription: ChatSubscription? = null
     var conversationSubscription: ChatSubscription? = null
@@ -505,6 +513,7 @@ internal class SessionRuntime(
     val notes = SessionNotes(this)
     val safety = SessionSafetyPlans(this)
     val staffSupport = StaffSupportController(this)
+    val staffShift = StaffShiftController(this)
     val settings = SessionSettings(this)
     val passwordRecovery = SessionPasswordRecovery(this)
     val operations = SessionOperations(this)

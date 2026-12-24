@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="handover_title">Your staff member has finished for now</string>
+    <string name="handover_staff_title">You are clocked out</string>
+    <string name="handover_popup_body">They have clocked out. Your chat and messages are still here. What would you like to do?</string>
+    <string name="handover_new_staff_can_read">If you accept someone new, they will join this chat and can read the messages in it.</string>
+    <string name="handover_wait">Wait for them to come back</string>
+    <string name="handover_accept_new">Accept someone new</string>
+    <string name="handover_not_now">Not now</string>
+    <string name="handover_bar_undecided">You can wait for them to come back or ask for someone new. Anyone new can read this chat.</string>
+    <string name="handover_bar_waiting">You chose to wait. You can still ask for someone new at any time. Anyone new can read this chat.</string>
+    <string name="handover_bar_staff">This chat stays with you unless the person asks for someone new.</string>
+    <string name="handover_bar_member">The person who opened this chat can wait or ask for someone new.</string>
+    <string name="handover_request_staff">Request a staff member</string>
+    <string name="handover_saving">One moment...</string>
+    <string name="handover_nobody_available">No one else is free right now. Your chat has not changed. Please try again in a little while.</string>
+    <string name="handover_hotline_hint">If you would like to talk to someone now, the hotline list can help.</string>
+    <string name="handover_open_hotlines">See hotlines</string>
+    <string name="handover_action_failed">That did not go through. Check your connection and try again.</string>
+    <string name="handover_sign_in_required">Sign in online to do this.</string>
+    <string name="handover_shift_load_failed">Could not load your shift. Check your connection and try again.</string>
+    <string name="handover_shift_save_failed">Could not update your shift. Check your connection and try again.</string>
+    <string name="handover_shift_invalid_end">Choose an end time within the next 16 hours.</string>
+    <string name="handover_clock_out_early">You can clock out from 10 minutes before your shift ends.</string>
+</resources>

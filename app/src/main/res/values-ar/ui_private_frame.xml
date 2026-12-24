@@ -1,0 +1,30 @@
+<resources>
+    <string name="nav_safety">الأمان</string>
+    <string name="nav_vault">الخزنة</string>
+    <string name="nav_more">المزيد</string>
+    <string name="nav_test">اختبار محلي · دون اتصال</string>
+    <string name="nav_sync">تغييرات بانتظار المزامنة</string>
+    <string name="nav_recent">النشاط الأخير</string>
+    <string name="nav_shortcuts">إجراءات سريعة</string>
+    <string name="nav_support">تحدّث مع شخص</string>
+    <string name="nav_unread">رسائل غير مقروءة</string>
+    <string name="nav_appearance">المظهر</string>
+    <string name="nav_groups">الحساب والوصول</string>
+    <string name="nav_device">على هذا الجهاز</string>
+    <string name="nav_tools">أدوات شخصية</string>
+    <string name="nav_test_help">استخدم بيانات وهمية. الرسائل والخدمات السحابية غير متاحة.</string>
+    <string name="nav_plan_continue">تابع خطتك</string>
+    <string name="nav_home_default_hint">أدوات الدعم والأمان جاهزة</string>
+    <string name="nav_tile_plan_hint">قائمة وخطوات</string>
+    <string name="nav_tile_notes_hint">خاصة ومخفية</string>
+    <string name="nav_tile_docs_hint">خزنة مشفّرة</string>
+    <string name="nav_tile_hotlines_hint">طوارئ ودعم محلي</string>
+    <string name="nav_appearance_cord_hint">اسحب السلسلة للتبديل</string>
+    <string name="nav_people">الأشخاص</string>
+    <string name="nav_queue">القائمة</string>
+    <string name="nav_consultations">الخطط</string>
+    <string name="nav_map">الخريطة</string>
+    <string name="nav_emergencies">الطوارئ</string>
+    <string name="nav_management">الإدارة</string>
+    <string name="nav_resources">الموارد</string>
+</resources>

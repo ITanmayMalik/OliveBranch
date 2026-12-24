@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="staff_greeting_morning">Good morning</string>
+    <string name="staff_greeting_afternoon">Good afternoon</string>
+    <string name="staff_greeting_evening">Good evening</string>
+    <string name="staff_greeting_name">%1$s, %2$s</string>
+    <string name="staff_status_on">On shift</string>
+    <string name="staff_status_off">Off shift</string>
+    <string name="staff_status_clocked_out">Clocked out</string>
+    <string name="staff_status_overtime">Past your end time</string>
+    <string name="staff_duration_days">%1$d d</string>
+    <string name="staff_duration_hours">%1$d h</string>
+    <string name="staff_duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="staff_duration_minutes">%1$d min</string>
+    <string name="staff_duration_under_minute">under 1 min</string>
+    <string name="staff_shift_loading">Checking your shift...</string>
+    <string name="staff_shift_unavailable">Your shift could not be loaded</string>
+    <string name="staff_shift_start_title">Start your shift</string>
+    <string name="staff_shift_start_help">Choose how long you will be here. You can add time later.</string>
+    <string name="staff_shift_start_until">Start a shift of %1$s, until %2$s</string>
+    <string name="staff_shift_custom">Other time</string>
+    <string name="staff_shift_custom_title">When does your shift end?</string>
+    <string name="staff_shift_custom_length">Ends at %1$s, in %2$s</string>
+    <string name="staff_shift_custom_save">Set end time</string>
+    <string name="staff_shift_too_long">A shift can last up to 16 hours.</string>
+    <string name="staff_shift_too_early">Choose a time after %1$s.</string>
+    <string name="staff_shift_time_left">%1$s left</string>
+    <string name="staff_shift_clock_out_later">Your shift ends at %1$s. You can clock out from %2$s, in %3$s.</string>
+    <string name="staff_shift_clock_out_ready">Your shift ends at %1$s. You can clock out now, or stay longer.</string>
+    <string name="staff_shift_overtime_title">Your shift has ended</string>
+    <string name="staff_shift_overtime_help">It was planned until %1$s. Clock out when you are ready, or add time if you are staying.</string>
+    <string name="staff_shift_welcome_back">Welcome back</string>
+    <string name="staff_shift_clocked_out_help">You clocked out at %1$s. Start a shift when you are ready.</string>
+    <string name="staff_shift_clock_out">Clock out</string>
+    <string name="staff_shift_extend">Extend shift</string>
+    <string name="staff_shift_extend_by">Add %1$s</string>
+    <string name="staff_shift_ends_at">Ends at %1$s</string>
+    <string name="staff_shift_clock_out_explained">When you clock out, people with open chats are told. They can wait for you or ask for someone new.</string>
+    <string name="staff_clock_out_title">Clock out now?</string>
+    <string name="staff_clock_out_nobody">You have no open chats, so nobody will be told.</string>
+    <string name="staff_clock_out_stay">Stay on shift</string>
+    <string name="staff_queue_title">What needs you now</string>
+    <string name="staff_queue_waiting">Waiting for your reply</string>
+    <string name="staff_queue_unread">New messages</string>
+    <string name="staff_queue_admin">Needs an administrator</string>
+    <string name="staff_queue_plans">Safety plans to review</string>
+    <string name="staff_queue_group_count">%1$s (%2$d)</string>
+    <string name="staff_queue_first_contact">New ticket. Send the first message.</string>
+    <string name="staff_queue_waiting_detail">They wrote last</string>
+    <string name="staff_queue_unread_detail">There is a message you have not read</string>
+    <string name="staff_queue_admin_detail">An administrator is part of this chat</string>
+    <string name="staff_queue_plan_chat">Open the consultation chat</string>
+    <string name="staff_queue_last_activity">Last activity %1$s ago</string>
+    <string name="staff_queue_show_all">Show all %1$d</string>
+    <string name="staff_queue_show_less">Show less</string>
+    <string name="staff_queue_empty_title">You are all caught up</string>
+    <string name="staff_queue_empty_message">Nobody is waiting for you right now. New messages will show here.</string>
+    <string name="staff_queue_disconnected">Chats are not connected, so people may be waiting. Enter your password to reconnect.</string>
+    <string name="staff_queue_reconnect">Reconnect</string>
+    <string name="staff_resources_help">Find hotlines and shelters to share.</string>
+    <string name="staff_account_title">Your account</string>
+    <string name="staff_group_open">Expanded</string>
+    <string name="staff_group_closed">Collapsed</string>
+    <plurals name="staff_shift_waiting_for_return">
+        <item quantity="one">%1$d person chose to wait for you. Start a shift to let them know you are back.</item>
+        <item quantity="other">%1$d people chose to wait for you. Start a shift to let them know you are back.</item>
+    </plurals>
+    <plurals name="staff_clock_out_people">
+        <item quantity="one">%1$d person with an open chat will be told that you finished your shift. They can wait for you or ask for someone else.</item>
+        <item quantity="other">%1$d people with open chats will be told that you finished your shift. They can wait for you or ask for someone else.</item>
+    </plurals>
+    <plurals name="staff_queue_summary">
+        <item quantity="one">%1$d person is waiting for your reply. The longest wait is first.</item>
+        <item quantity="other">%1$d people are waiting for your reply. The longest wait is first.</item>
+    </plurals>
+</resources>

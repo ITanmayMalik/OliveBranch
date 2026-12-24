@@ -89,7 +89,8 @@ internal fun rememberAppearanceMode(): AppearanceMode {
 }
 
 /**
- * Interactive lamp pull chain control hanging from the top-right corner to toggle light/dark mode.
+ * Interactive lamp pull chain control hanging from the top end corner to toggle light/dark mode.
+ * It is drawn over the page without reserving layout space, and the cord is short enough to stay beside the page title.
  * Only the dangling fob carries the interactive hitbox so touches over the upper cord pass through.
  *
  * @param modifier Modifier applied to the lamp control.
@@ -358,7 +359,7 @@ private fun DrawScope.drawPullChain(
 
     // Fixed ceiling fixture glow (warm sun aura in light mode, subtle cool sage aura in dark mode).
     val glowRadius = 22.dp.toPx()
-    val glowColor = lerp(Color(0x55F5C85B), Color(0x2EB4D5A1), darkness)
+    val glowColor = lerp(Color(0x55D3E57A), Color(0x2EB4D5A1), darkness)
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(glowColor, glowColor.copy(alpha = 0f)),
@@ -370,8 +371,8 @@ private fun DrawScope.drawPullChain(
     )
 
     // Ceiling mount collar.
-    val mountColor = lerp(Color(0xFF7B6334), Color(0xFF8C968E), darkness)
-    val mountHighlight = lerp(Color(0xFFD8B96A), Color(0xFFB4D5A1), darkness)
+    val mountColor = lerp(Color(0xFF566B2E), Color(0xFF8C968E), darkness)
+    val mountHighlight = lerp(Color(0xFFB5CC6A), Color(0xFFB4D5A1), darkness)
     drawRoundRect(
         color = mountColor,
         topLeft = Offset(centerX - 10.dp.toPx(), 0f),
@@ -387,9 +388,9 @@ private fun DrawScope.drawPullChain(
 
     val chainTopY = 8.dp.toPx()
     val fobTopY = chainLengthPx + pullOffsetPx + slackOffsetPx
-    val chainColor = lerp(Color(0xFFB28F46), Color(0xFF8E9B90), darkness)
-    val beadBase = lerp(Color(0xFFD4AC55), Color(0xFFA2B1A4), darkness)
-    val beadSpec = lerp(Color(0xFFFFF3C4), Color(0xFFD7EBD0), darkness)
+    val chainColor = lerp(Color(0xFF839B46), Color(0xFF8E9B90), darkness)
+    val beadBase = lerp(Color(0xFFA9C455), Color(0xFFA2B1A4), darkness)
+    val beadSpec = lerp(Color(0xFFF1F8D0), Color(0xFFD7EBD0), darkness)
 
     withTransform({
         rotate(degrees = swayDegrees, pivot = Offset(centerX, pivotY))
@@ -494,9 +495,9 @@ private fun DrawScope.drawPullChain(
                 drawPath(path = fobPath, color = Color.Black.copy(alpha = 0.18f))
             }
 
-            val fobTopColor = lerp(Color(0xFFFFE58F), Color(0xFF2B352D), darkness)
-            val fobBottomColor = lerp(Color(0xFFC88E2B), Color(0xFF1A221C), darkness)
-            val rimColor = lerp(Color(0xFF8C631C), Color(0xFFB4D5A1), darkness)
+            val fobTopColor = lerp(Color(0xFFE4F29A), Color(0xFF2B352D), darkness)
+            val fobBottomColor = lerp(Color(0xFF8FAE3A), Color(0xFF1A221C), darkness)
+            val rimColor = lerp(Color(0xFF5A6E1E), Color(0xFFB4D5A1), darkness)
 
             drawPath(
                 path = fobPath,

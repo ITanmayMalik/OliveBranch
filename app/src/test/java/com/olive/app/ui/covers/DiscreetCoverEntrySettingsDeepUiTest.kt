@@ -1,6 +1,8 @@
 package com.olive.app.ui.covers
 
 import android.app.Application
+import android.content.ComponentName
+import android.content.pm.PackageManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -72,6 +74,17 @@ class DiscreetCoverEntrySettingsDeepUiTest {
             CoverLauncher.ensureStudioLauncher(context)
             CoverLauncher.apply(context, CoverType.NEWS, AccountRole.USER)
             CoverLauncher.apply(context, CoverType.FITNESS, AccountRole.USER)
+            CoverLauncher.apply(context, CoverType.ZEN, AccountRole.USER)
+            for ((alias, expected) in mapOf(
+                "ZenLauncher" to PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                "NewsLauncher" to PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                "FitnessLauncher" to PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            )) assertEquals(
+                alias, expected,
+                context.packageManager.getComponentEnabledSetting(
+                    ComponentName(context.packageName, "${context.packageName}.$alias"),
+                ),
+            )
             CoverLauncher.apply(context, CoverType.NEWS, AccountRole.SAFE_CONTACT)
             CoverLauncher.apply(context, CoverType.NEWS, AccountRole.ADMIN)
             performEmergencyVibration(context)

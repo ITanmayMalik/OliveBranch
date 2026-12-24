@@ -1,359 +1,399 @@
-// Shows assigned users and support tickets.
+// Shows staff who needs them now, their shift, and the tools they use during it.
 package com.olive.app.ui.users.staff
 
-import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import com.olive.app.ui.shared.OliveOutlinedCard as OutlinedCard
-import com.olive.app.ui.shared.OliveTextButton as TextButton
-import com.olive.app.ui.shared.*
-import com.olive.app.ui.users.shared.navigation.*
-import com.olive.app.ui.users.shared.organization.OrganizationSettings
-import com.olive.app.ui.users.shared.organization.OrganizationDashboardCard
-import com.olive.app.ui.users.shared.organization.OrganizationMap
-import com.olive.app.ui.users.shared.messaging.MessagesScreen
-import com.olive.app.ui.users.safecontact.SharedEntryViewer
+import com.olive.app.ui.shared.LocalizedIcon as Icon
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.HealthAndSafety
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material3.*
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PauseCircle
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.PhoneInTalk
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.olive.app.R
-import com.olive.app.ui.shared.LocalizedIcon as Icon
-import com.olive.app.ui.users.shared.safetyplan.SafetyPlanScreen
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.stringResource
+import com.olive.app.R
 import com.olive.app.data.account.AccountRole
+import com.olive.app.data.messaging.ChatConversation
 import com.olive.app.data.safety.SafetyConsultation
+import com.olive.app.ui.shared.*
+import com.olive.app.ui.users.safecontact.SharedEntryViewer
+import com.olive.app.ui.users.shared.messaging.MessagesScreen
+import com.olive.app.ui.users.shared.navigation.*
+import com.olive.app.ui.users.shared.organization.OrganizationMap
+import com.olive.app.ui.users.shared.organization.OrganizationSettings
+import com.olive.app.ui.users.user.account.SettingsCategory
+import com.olive.app.ui.users.user.dashboard.SafeResourcesScreen
+import com.olive.app.ui.users.user.helper.OliveHelperScreen
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import java.time.Instant
+import java.time.ZoneId
 
-private enum class StaffPage { Dashboard, Settings, SafetyPlans, Messages, Map }
+private enum class StaffPage { Dashboard, Settings, SafetyPlans, Messages, Map, Resources, Helper }
 
 /**
- * Shows the staff workspace with assigned users, tickets, map, and settings.
+ * Shows the staff workspace with the queue, shift, consultations, chats, map, resources, and settings.
  *
  * @param session Shared session view model owning application state and actions.
  */
 @Composable
 internal fun StaffPortal(session: SessionViewModel) {
-    LaunchedEffect(session.coverAccountId) { session.messages.ensureMessagingObservation() }
+    val plans = session.safetyPlans
+    LaunchedEffect(session.coverAccountId) {
+        session.messages.ensureMessagingObservation()
+        session.staffShift.refresh()
+        plans.observeAccess()
+        plans.refreshConsultations(force = false)
+    }
+    // The portal keeps the consultation list between pages and clears it when staff leave.
+    DisposableEffect(session.coverAccountId) {
+        onDispose { plans.close(preserveAdminIndex = session.accountRole == AccountRole.ADMIN) }
+    }
     var page by remember { mutableStateOf(StaffPage.Dashboard) }
-    val back = rememberOliveBack(enabled = page != StaffPage.Dashboard) { page = StaffPage.Dashboard }
-    OliveRouteEntrance(page, back) {
-        // Opens the selected staff dashboard section.
-        when (page) {
-            StaffPage.Dashboard -> StaffDashboard(
-                session,
-                onSettings = { page = StaffPage.Settings },
-                onSafetyPlans = { page = StaffPage.SafetyPlans },
-                onMessages = { page = StaffPage.Messages },
-                onMap = { page = StaffPage.Map },
-            )
-            StaffPage.Settings -> OrganizationSettings(
-                session,
-                onBack = { page = StaffPage.Dashboard },
-            )
-            StaffPage.SafetyPlans -> SafetyConsultations(
-                session,
-                onBack = { page = StaffPage.Dashboard },
-            )
-            StaffPage.Messages -> {
-                LaunchedEffect(Unit) { session.messages.ensureMessagingObservation() }
-                MessagesScreen(session, exit = { page = StaffPage.Dashboard })
+    var queuedChat by remember { mutableStateOf<ChatConversation?>(null) }
+    var queuedPlanOwner by remember { mutableStateOf<String?>(null) }
+    var settingsTab by remember { mutableStateOf(SettingsCategory.Profile) }
+    val showDashboard = {
+        // A chat left open behind the dashboard would keep marking new messages as read.
+        if (session.messages.activeConversation != null) session.messages.closeConversation()
+        queuedChat = null
+        queuedPlanOwner = null
+        page = StaffPage.Dashboard
+    }
+    val back = rememberOliveBack(enabled = page != StaffPage.Dashboard, onBack = showDashboard)
+    val inActiveChat = page == StaffPage.Messages && session.messages.activeConversation != null
+    // The hub already shows everything, and settings, the map, and the helper use the whole page.
+    val showQuickMenu = page == StaffPage.SafetyPlans || page == StaffPage.Resources ||
+        (page == StaffPage.Messages && !inActiveChat)
+    var quickMenuOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(page) { quickMenuOpen = false }
+    val staffMenuItems = listOf(
+        OliveQuickMenuItem(R.string.helper_title, Icons.Outlined.AutoAwesome, "staff_menu_helper", OliveTileColor.Plum) {
+            page = StaffPage.Helper
+        },
+        OliveQuickMenuItem(R.string.account_settings, Icons.Outlined.Settings, "staff_menu_settings", OliveTileColor.Honey) {
+            settingsTab = SettingsCategory.Profile
+            page = StaffPage.Settings
+        },
+    )
+    CompositionLocalProvider(LocalPrivateFrame provides true) {
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().then(if (quickMenuOpen) Modifier.clearAndSetSemantics {} else Modifier)) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    OliveRouteEntrance(page, back) {
+                        // Opens the selected staff dashboard section.
+                        when (page) {
+                            StaffPage.Dashboard -> StaffDashboard(
+                                session,
+                                onSettings = { tab ->
+                                    settingsTab = tab
+                                    page = StaffPage.Settings
+                                },
+                                onSafetyPlans = { page = StaffPage.SafetyPlans },
+                                onPlan = { consultation ->
+                                    queuedPlanOwner = consultation.ownerUid
+                                    page = StaffPage.SafetyPlans
+                                },
+                                onMessages = { page = StaffPage.Messages },
+                                onChat = { conversation ->
+                                    queuedChat = conversation
+                                    session.messages.openConversation(conversation)
+                                    page = StaffPage.Messages
+                                },
+                                onMap = { page = StaffPage.Map },
+                                onResources = { page = StaffPage.Resources },
+                                onHelper = { page = StaffPage.Helper },
+                            )
+                            StaffPage.Settings -> Box(Modifier.fillMaxSize().roleSectionInsets()) {
+                                OrganizationSettings(session, onBack = showDashboard, initialTab = settingsTab)
+                            }
+                            StaffPage.SafetyPlans -> Box(Modifier.fillMaxSize().roleSectionInsets()) {
+                                SafetyConsultations(
+                                    session,
+                                    onBack = showDashboard,
+                                    initialOwnerUid = queuedPlanOwner,
+                                    keepListOnExit = true,
+                                )
+                            }
+                            StaffPage.Messages -> Box(Modifier.fillMaxSize().then(if (!inActiveChat) Modifier.roleSectionInsets() else Modifier)) {
+                                StaffMessages(session, queuedChat, onExit = showDashboard)
+                            }
+                            StaffPage.Map -> Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                                OrganizationMap(session, onBack = showDashboard)
+                            }
+                            StaffPage.Resources -> session.profile?.let { profile ->
+                                Box(Modifier.fillMaxSize().roleSectionInsets()) {
+                                    SafeResourcesScreen(session, profile, onBack = showDashboard)
+                                }
+                            }
+                            StaffPage.Helper -> Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                                OliveHelperScreen(session.accountRole, onOpenPage = {}, onBack = showDashboard)
+                            }
+                        }
+                    }
+                }
             }
-            StaffPage.Map -> OrganizationMap(session, onBack = { page = StaffPage.Dashboard })
+            if (showQuickMenu) {
+                OliveQuickMenuOverlay(
+                    expanded = quickMenuOpen,
+                    onExpanded = { quickMenuOpen = it },
+                    toggleTag = "staff_quick_menu_toggle",
+                    listTag = "staff_quick_menu_list",
+                    items = staffMenuItems,
+                )
+            }
         }
     }
     if (session.viewedSharedEntry != null) SharedEntryViewer(session)
 }
 
 /**
- * Draws the staff workspace navigation and selected section.
+ * Opens support chats. A chat opened from the queue returns to the queue when it closes.
  *
  * @param session Shared session view model owning application state and actions.
- * @param onSettings Called when the user opens staff settings.
- * @param onSafetyPlans Called when the user opens the safety plans section.
- * @param onMessages Called when the user opens the messages section.
- * @param onMap Called when the user opens the map section.
+ * @param queuedChat Chat chosen in the queue, or null when staff opened the full list.
+ * @param onExit Returns to the dashboard.
+ */
+@Composable
+private fun StaffMessages(session: SessionViewModel, queuedChat: ChatConversation?, onExit: () -> Unit) {
+    val active = session.messages.activeConversation
+    var chatWasOpen by remember { mutableStateOf(false) }
+    val returning = queuedChat != null && chatWasOpen && active == null
+    LaunchedEffect(active?.id) {
+        if (active != null) chatWasOpen = true else if (returning) onExit()
+    }
+    if (!returning) MessagesScreen(session, exit = onExit, initialSupportFilter = queuedChat?.supportTag)
+}
+
+/**
+ * Draws the hub: greeting, shift, and queue first, then a tile for each section, then account items.
+ *
+ * @param session Shared session view model owning application state and actions.
+ * @param onSettings Opens account settings on the given tab.
+ * @param onSafetyPlans Opens the consultation list.
+ * @param onPlan Opens one consultation.
+ * @param onMessages Opens all support chats.
+ * @param onChat Opens one chat.
+ * @param onMap Opens the live map.
+ * @param onResources Opens the hotline directory.
+ * @param onHelper Opens the on-phone helper.
  */
 @Composable
 private fun StaffDashboard(
     session: SessionViewModel,
-    onSettings: () -> Unit,
+    onSettings: (SettingsCategory) -> Unit,
     onSafetyPlans: () -> Unit,
+    onPlan: (SafetyConsultation) -> Unit,
     onMessages: () -> Unit,
+    onChat: (ChatConversation) -> Unit,
     onMap: () -> Unit,
-) {
-    val uiText = rememberResourceText()
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(end = if (LocalSafeUpdateReminder.current == null) 56.dp else 104.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    stringResource(R.string.olive_tree),
-                    fontFamily = FontFamily.Serif,
-                    fontSize = 30.sp,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    uiText(R.string.staff_panel),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(uiText(R.string.ui_signed_in_as_value, session.coverUsername), color = Muted)
-            }
-            Row(Modifier.align(Alignment.TopEnd)) {
+    onResources: () -> Unit,
+    onHelper: () -> Unit,
+) = OlivePrivateDesign {
+    val shift by session.staffShift.uiState.collectAsState()
+    val messaging by session.messages.state.collectAsState()
+    val plans = session.safetyPlans
+    val staffUid = session.coverAccountId.orEmpty()
+    val now = rememberShiftClock(shift.shiftEndsAt)
+    val phase = staffShiftPhase(shift.loaded, shift.shiftEndsAt, shift.clockedOutAt, now)
+    // Starting or ending a shift also changes availability on the server.
+    var seenShift by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    LaunchedEffect(shift.loaded, shift.shiftEndsAt, shift.clockedOutAt) {
+        if (!shift.loaded) return@LaunchedEffect
+        val current = shift.shiftEndsAt to shift.clockedOutAt
+        val changed = seenShift != null && seenShift != current
+        seenShift = current
+        if (changed) plans.refreshConsultations()
+    }
+    val queue = staffQueue(
+        conversations = messaging.conversations,
+        consultations = plans.consultations,
+        staffUid = staffUid,
+        archivedIds = messaging.archivedConversationIds,
+        isUnread = session.messages::isUnread,
+    )
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize()) {
+        OliveRoleTopBar(
+            title = stringResource(R.string.staff_panel),
+            actions = {
                 SafeAppUpdateReminder()
-                IconButton(onClick = onSettings) {
-                    Icon(Icons.Outlined.Settings, uiText(R.string.account_settings))
+                IconButton(onClick = { onSettings(SettingsCategory.Profile) }) {
+                    Icon(Icons.Outlined.Settings, stringResource(R.string.account_settings))
                 }
+            },
+        )
+        Column(
+            Modifier.weight(1f).fillMaxWidth().roleHubInsets().verticalScroll(scroll)
+                .padding(horizontal = OliveSpace.lg).padding(top = OliveSpace.sm, bottom = OliveSpace.xxl),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.xl),
+        ) {
+            StaffHeader(session, now, phase)
+            SafeAppUpdateError()
+            StaffShiftCard(
+                state = shift,
+                now = now,
+                waitingForReturn = peopleWaitingForReturn(messaging.conversations, staffUid),
+                onStart = session.staffShift::startShift,
+                onClockOut = session.staffShift::clockOut,
+                onRefresh = session.staffShift::refresh,
+                availability = { StaffAvailabilityRow(session) },
+            )
+            // Totals are shown only once the chats have loaded, so a zero is never a guess.
+            if (!session.messages.loadingIndex && !messaging.conversationLoadFailed && !session.messages.needsReconnect) {
+                val open = messaging.conversations.filter {
+                    it.type == "SUPPORT" && it.closedAt == 0L && staffUid in it.participantIds &&
+                        !(it.id in messaging.archivedConversationIds &&
+                            !(isWaitingForStaffReply(it, staffUid) && session.messages.isUnread(it)))
+                }
+                StaffHomeSummary(
+                    items = queue,
+                    openTickets = open.size,
+                    answered = open.count { !isWaitingForStaffReply(it, staffUid) },
+                    plansLoaded = !plans.loadingAccess,
+                    onChat = onChat,
+                )
             }
+            StaffQueueSection(
+                items = queue,
+                now = now,
+                loading = session.messages.loadingIndex,
+                loadFailed = messaging.conversationLoadFailed,
+                // A failed listener stays registered, so only a full restart loads the chats again.
+                onRetry = { session.runtime.messaging.startMessaging() },
+                disconnected = session.messages.needsReconnect,
+                onReconnect = onMessages,
+                onChat = onChat,
+                onPlan = onPlan,
+            )
+            plans.error?.let { AccessibleMessage(stringResource(it), color = MaterialTheme.colorScheme.error) }
+            OliveRoleTileGrid(
+                listOf(
+                    RoleHubTile(
+                        R.string.support_conversations, R.string.staff_conversations_assigned_help,
+                        Icons.Outlined.Forum, OliveTileColor.Sky, "staff_tab_messages",
+                        badge = session.messages.pendingActionCount, onClick = onMessages,
+                    ),
+                    RoleHubTile(
+                        R.string.safety_inbox, R.string.staff_safety_plans_description,
+                        Icons.Outlined.HealthAndSafety, OliveTileColor.Leaf, "staff_tab_plans", onClick = onSafetyPlans,
+                    ),
+                    RoleHubTile(
+                        R.string.support_hotlines, R.string.staff_resources_help,
+                        Icons.Outlined.PhoneInTalk, OliveTileColor.Rose, "staff_tab_resources",
+                        enabled = session.profile != null, onClick = onResources,
+                    ),
+                    RoleHubTile(
+                        R.string.organization_live_map, R.string.organization_live_map_staff_description,
+                        Icons.Outlined.LocationOn, OliveTileColor.Teal, "staff_tab_map", onClick = onMap,
+                    ),
+                ),
+            )
+            StaffAccountSection(session, onSettings, onHelper)
+            Status(session)
+            OutlinedButton(
+                onClick = session::signOut,
+                enabled = !session.busy,
+                modifier = Modifier.fillMaxWidth().testTag("sign_out"),
+            ) { Text(stringResource(R.string.sign_out)) }
         }
-        SafeAppUpdateError()
-        OrganizationDashboardCard(
-            Icons.Outlined.HealthAndSafety,
-            stringResource(R.string.safety_inbox),
-            stringResource(R.string.staff_safety_plans_description),
-            onSafetyPlans,
-        )
-        OrganizationDashboardCard(
-            Icons.Outlined.Forum,
-            stringResource(R.string.support_conversations),
-            stringResource(R.string.staff_conversations_assigned_help),
-            onMessages,
-            session.messages.pendingActionCount,
-        )
-        OrganizationDashboardCard(
-            Icons.Outlined.LocationOn,
-            stringResource(R.string.organization_live_map),
-            stringResource(R.string.organization_live_map_staff_description),
-            onMap,
-        )
-        Status(session)
-        OutlinedButton(
-            onClick = session::signOut,
-            enabled = !session.busy,
-            modifier = Modifier.fillMaxWidth().testTag("sign_out"),
-        ) { Text(stringResource(R.string.sign_out)) }
     }
 }
 
 /**
- * Shows safety plan consultation requests to staff. Lists the plan consult tickets assigned to this staff member.
+ * Greets the staff member and names their shift state.
  *
  * @param session Shared session view model owning application state and actions.
- * @param onBack Callback invoked when the user navigates back.
+ * @param now Current time in epoch millis.
+ * @param phase Current shift state.
  */
 @Composable
-internal fun SafetyConsultations(session: SessionViewModel, onBack: () -> Unit) {
-    var selected by remember { mutableStateOf<SafetyConsultation?>(null) }
-    var completionTarget by remember { mutableStateOf<SafetyConsultation?>(null) }
-    var assignedExpanded by rememberSaveable { mutableStateOf(true) }
-    var waitingExpanded by rememberSaveable { mutableStateOf(true) }
-    val controller = session.safetyPlans
-    DisposableEffect(session.coverAccountId) {
-        onDispose { controller.close(preserveAdminIndex = session.accountRole == AccountRole.ADMIN) }
-    }
-    val back = rememberOliveBack(enabled = selected != null) { selected = null }
-    val plan = selected
-    if (plan != null) {
-        val ticketLabel = if (plan.ticketNumber >= 0L) "Consult Ticket #${plan.ticketNumber}" else "Consult Ticket"
-        OliveRouteEntrance(plan.ownerUid, back) {
-            SafetyPlanScreen(
-                session = session,
-                ownerUid = plan.ownerUid,
-                ownerName = plan.ownerName,
-                displayOwnerName = ticketLabel,
-                onCompleteConsultation = if (
-                    session.accountRole == AccountRole.STAFF &&
-                    plan.conversationId.isNotBlank()
-                ) ({ completionTarget = plan }) else null,
-                onBack = { selected = null },
-            )
+private fun StaffHeader(session: SessionViewModel, now: Long, phase: StaffShiftPhase) {
+    val name = session.profile?.fullName.orEmpty().trim().substringBefore(' ').ifBlank { session.coverUsername }
+    val hour = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).hour
+    val greeting = stringResource(
+        when (hour) {
+            in 5..11 -> R.string.staff_greeting_morning
+            in 12..17 -> R.string.staff_greeting_afternoon
+            else -> R.string.staff_greeting_evening
         }
-        completionTarget?.let { target ->
-            AlertDialog(
-                onDismissRequest = { completionTarget = null },
-                title = { Text(stringResource(R.string.safety_complete_consultation_title)) },
-                text = { Text(stringResource(R.string.safety_complete_consultation_description)) },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            completionTarget = null
-                            session.messages.closeSupportChat(target.conversationId, planCompleted = true) {
-                                selected = null
-                                controller.close()
-                            }
-                        },
-                        enabled = session.staffSupport.saving == 0,
-                    ) { Text(stringResource(R.string.safety_mark_complete)) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { completionTarget = null }) {
-                        Text(stringResource(R.string.cancel))
-                    }
-                },
-            )
-        }
-        return
-    }
-    // Load once on entry. Account invalidations refresh the encrypted consultation index afterward.
-    LaunchedEffect(Unit) {
-        controller.observeAccess()
-        controller.refreshConsultations(force = false)
-    }
-    FormColumn {
-        TextButton(onClick = onBack) { Text(stringResource(R.string.safety_back)) }
-        Heading(
-            stringResource(R.string.safety_inbox),
-            stringResource(if (session.accountRole == AccountRole.ADMIN) R.string.safety_admin_intro else R.string.safety_staff_intro),
-            stringResource(R.string.olive_tree),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+        OliveLargeTitle(
+            title = if (name.isBlank()) greeting else stringResource(R.string.staff_greeting_name, greeting, name),
         )
-        if (controller.loadingAccess && !session.localMode) {
-            LoadingSkeleton(SkeletonLayout.SharedPlans)
-            return@FormColumn
-        }
-        if (session.accountRole == AccountRole.STAFF) {
-            val availabilityLabel = stringResource(R.string.safety_available)
-            Row(Modifier.fillMaxWidth().testTag("safety_staff_available")
-                .toggleable(
-                    value = controller.available,
-                    enabled = !controller.savingAvailability,
-                    role = Role.Switch,
-                    onValueChange = controller::changeAvailability,
-                )
-                .semantics(mergeDescendants = true) { contentDescription = availabilityLabel },
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(availabilityLabel, Modifier.weight(1f).clearAndSetSemantics { })
-                Switch(
-                    checked = controller.available,
-                    onCheckedChange = null,
-                    modifier = Modifier.clearAndSetSemantics { },
-                )
+        staffShiftStatus(phase)?.let {
+            val (icon, tint) = when (phase) {
+                StaffShiftPhase.OnShift, StaffShiftPhase.ClockOutOpen -> Icons.Outlined.CheckCircle to OliveTileColor.Leaf
+                StaffShiftPhase.Overtime -> Icons.Outlined.Schedule to OliveTileColor.Honey
+                StaffShiftPhase.ClockedOut -> Icons.Outlined.PauseCircle to OliveTileColor.Plum
+                else -> Icons.Outlined.Schedule to Muted
             }
-        }
-        controller.error?.let { AccessibleMessage(stringResource(it)) }
-        if (controller.consultations.isEmpty() && controller.error == null) Text(stringResource(R.string.safety_inbox_empty))
-        val assigned = controller.consultations.filter { it.staffUid.isNotBlank() }
-        val waiting = controller.consultations.filter { it.staffUid.isBlank() }
-        ConsultationGroup(
-            title = stringResource(
-                if (session.accountRole == AccountRole.ADMIN)
-                    R.string.safety_assigned_to_staff else R.string.safety_assigned_to_you
-            ),
-            consultations = assigned,
-            expanded = assignedExpanded,
-            onExpandedChange = { assignedExpanded = it },
-            showStaffName = session.accountRole == AccountRole.ADMIN,
-            onSelected = { selected = it },
-        )
-        if (session.accountRole == AccountRole.ADMIN) {
-            ConsultationGroup(
-                title = stringResource(R.string.safety_waiting_for_staff),
-                consultations = waiting,
-                expanded = waitingExpanded,
-                onExpandedChange = { waitingExpanded = it },
-                showStaffName = false,
-                onSelected = { selected = it },
+            OliveChip(
+                text = stringResource(it),
+                icon = icon,
+                tint = tint,
+                modifier = Modifier.testTag("staff_shift_status"),
             )
         }
     }
 }
 
 /**
- * Staff and admins use the same collapsible consultation list so shared plan work looks consistent.
+ * Opens the staff member's own profile, password, and permissions.
  *
- * @param title Heading shown above the consultation group.
- * @param expanded Whether the expandable section is currently open.
- * @param onExpandedChange Called with the new expanded state when the group is toggled.
- * @param showStaffName Whether to show staff name.
- * @param onSelected Called when a consultation in this group is selected.
+ * @param session Shared session view model owning application state and actions.
+ * @param onSettings Opens account settings on the given tab.
+ * @param onHelper Opens the on-phone helper.
  */
 @Composable
-private fun ConsultationGroup(
-    title: String,
-    consultations: List<SafetyConsultation>,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    showStaffName: Boolean,
-    onSelected: (SafetyConsultation) -> Unit,
+private fun StaffAccountSection(
+    session: SessionViewModel, onSettings: (SettingsCategory) -> Unit, onHelper: () -> Unit,
 ) {
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column {
-            TextButton(
-                onClick = { onExpandedChange(!expanded) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    "$title (${consultations.size})",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Icon(
-                    if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = null,
-                )
-            }
-            if (expanded) {
-                HorizontalDivider()
-                if (consultations.isEmpty()) {
-                    Text(
-                        stringResource(R.string.safety_no_plans_in_category),
-                        modifier = Modifier.padding(16.dp),
-                        color = Muted,
-                    )
-                }
-                consultations.forEach { consultation ->
-                    val ticketLabel = if (consultation.ticketNumber >= 0L) {
-                        "Consult Ticket #${consultation.ticketNumber}"
-                    } else {
-                        "Consult Ticket"
-                    }
-                    ElevatedCard(
-                        onClick = { onSelected(consultation) },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
-                            .testTag("safety_consultation_${consultation.ownerUid}"),
-                    ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(ticketLabel, style = MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.support_filter_plan_consults), color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-                            if (showStaffName && consultation.staffName.isNotBlank()) {
-                                Text(
-                                    stringResource(R.string.safety_assigned_staff_value, consultation.staffName),
-                                    color = Muted,
-                                )
-                            }
-                            Text(stringResource(R.string.safety_open_anonymous_plan), color = Muted)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-            }
-        }
+    OliveSection(title = stringResource(R.string.staff_account_title)) {
+        OliveRow(
+            title = stringResource(R.string.ui_profile),
+            subtitle = stringResource(R.string.ui_signed_in_as_value, session.coverUsername),
+            icon = Icons.Outlined.PersonOutline,
+            iconTint = OliveTileColor.Sky,
+            onClick = { onSettings(SettingsCategory.Profile) },
+            modifier = Modifier.testTag("staff_profile"),
+        )
+        OliveRow(
+            title = stringResource(R.string.password),
+            icon = Icons.Outlined.Lock,
+            iconTint = OliveTileColor.Plum,
+            onClick = { onSettings(SettingsCategory.Password) },
+        )
+        OliveRow(
+            title = stringResource(R.string.app_permissions_tab),
+            icon = Icons.Outlined.Tune,
+            iconTint = OliveTileColor.Teal,
+            onClick = { onSettings(SettingsCategory.Permissions) },
+        )
+        OliveRow(
+            title = stringResource(R.string.helper_title),
+            subtitle = stringResource(R.string.helper_greeting),
+            icon = Icons.AutoMirrored.Outlined.HelpOutline,
+            iconTint = OliveTileColor.Honey,
+            divider = false,
+            onClick = onHelper,
+            modifier = Modifier.testTag("safe_helper"),
+        )
     }
 }

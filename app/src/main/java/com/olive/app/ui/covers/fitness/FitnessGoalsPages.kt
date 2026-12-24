@@ -12,6 +12,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -64,18 +70,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
-import com.olive.app.ui.shared.DarkOlive
+import com.olive.app.ui.shared.ElevatedPaper
+import com.olive.app.ui.shared.LARGE_TEXT_SCALE
+import com.olive.app.ui.shared.OliveHairline
+import com.olive.app.ui.shared.OliveIconBadge
+import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.OliveProgressTrack
 import com.olive.app.ui.shared.FitnessAccent
 import com.olive.app.ui.shared.FitnessSubtle
-import com.olive.app.ui.shared.FitnessSurface
 import com.olive.app.ui.shared.FitnessText
-import com.olive.app.ui.shared.FitnessWarmCard
-import com.olive.app.ui.shared.Ink
-import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.LocalizedIcon as Icon
-import com.olive.app.ui.shared.OliveDivider
-import com.olive.app.ui.shared.OliveOutline
-import com.olive.app.ui.shared.PaleOlive
 import com.olive.app.ui.shared.oliveScrollbar
 import com.olive.app.ui.shared.oliveTextFieldColors
 import kotlin.math.roundToInt
@@ -114,13 +119,14 @@ internal fun FitnessGoalsPage(
     LazyColumn(
         Modifier.fillMaxSize().padding(padding).oliveScrollbar(listState),
         state = listState,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(OliveSpace.lg),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
     ) {
         item {
             Text(
                 stringResource(R.string.fitness_goals),
                 style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier.focusRequester(headingFocus).focusable().semantics { heading() },
             )
         }
@@ -128,16 +134,18 @@ internal fun FitnessGoalsPage(
             Card(
                 onClick = onOpenQuestionnaire,
                 enabled = enabled,
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = FitnessWarmCard, contentColor = FitnessText),
+                shape = FitnessCardShape,
+                colors = CardDefaults.cardColors(containerColor = ElevatedPaper, contentColor = FitnessText),
+                border = FitnessCardBorder,
+                elevation = FitnessCardElevation,
                 modifier = Modifier.fillMaxWidth().testTag("open_goal_questionnaire"),
             ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    Modifier.fillMaxWidth().padding(OliveSpace.lg),
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Outlined.AutoAwesome, null, tint = FitnessAccent)
+                    OliveIconBadge(Icons.Outlined.AutoAwesome, OliveTileColor.Leaf, 36.dp, filled = false)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             stringResource(R.string.fitness_questionnaire_recalculate_title),
@@ -152,22 +160,22 @@ internal fun FitnessGoalsPage(
                 }
             }
         }
-        item { GoalField(weight, { weight = it }, stringResource(R.string.weight_kg), enabled) }
-        item { GoalField(height, { height = it }, stringResource(R.string.height_cm), enabled) }
-        item { GoalField(steps, { steps = it }, stringResource(R.string.daily_step_goal), enabled) }
-        item { HorizontalDivider() }
-        item { GoalField(calories, { calories = it }, stringResource(R.string.calorie_goal), enabled) }
-        item { GoalField(protein, { protein = it }, stringResource(R.string.protein_goal), enabled) }
         item {
-            GoalField(
-                carbohydrates,
-                { carbohydrates = it },
-                stringResource(R.string.carbohydrate_goal),
-                enabled,
-            )
+            FitnessGoalGroup(R.string.fitness_questionnaire_fitness_section) {
+                GoalField(weight, { weight = it }, stringResource(R.string.weight_kg), enabled)
+                GoalField(height, { height = it }, stringResource(R.string.height_cm), enabled)
+                GoalField(steps, { steps = it }, stringResource(R.string.daily_step_goal), enabled)
+            }
         }
-        item { GoalField(fat, { fat = it }, stringResource(R.string.fat_goal), enabled) }
-        item { GoalField(waterGoal, { waterGoal = it }, stringResource(R.string.daily_water_goal_ml), enabled) }
+        item {
+            FitnessGoalGroup(R.string.fitness_questionnaire_nutrition_section) {
+                GoalField(calories, { calories = it }, stringResource(R.string.calorie_goal), enabled)
+                GoalField(protein, { protein = it }, stringResource(R.string.protein_goal), enabled)
+                GoalField(carbohydrates, { carbohydrates = it }, stringResource(R.string.carbohydrate_goal), enabled)
+                GoalField(fat, { fat = it }, stringResource(R.string.fat_goal), enabled)
+                GoalField(waterGoal, { waterGoal = it }, stringResource(R.string.daily_water_goal_ml), enabled)
+            }
+        }
         item {
             Button(
                 onClick = {
@@ -185,8 +193,24 @@ internal fun FitnessGoalsPage(
                     )
                 },
                 enabled = enabled,
-                modifier = Modifier.fillMaxWidth().testTag("save_fitness_goals"),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("save_fitness_goals"),
             ) { Text(stringResource(R.string.save)) }
+        }
+    }
+}
+
+/** A titled card holding related goal fields. */
+@Composable
+private fun FitnessGoalGroup(title: Int, content: @Composable ColumnScope.() -> Unit) {
+    FitnessFoodCard {
+        Column(Modifier.fillMaxWidth().padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+            Text(
+                stringResource(title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.semantics { heading() },
+            )
+            content()
         }
     }
 }
@@ -271,7 +295,9 @@ internal fun FitnessGoalQuestionnairePage(
                 )
                 LinearProgressIndicator(
                     progress = { (step + 1) / 4f },
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)),
+                    trackColor = OliveProgressTrack,
+                    drawStopIndicator = {},
                 )
             }
             IconButton(
@@ -348,7 +374,7 @@ internal fun FitnessGoalQuestionnairePage(
                                 )
                             }
                         }
-                        HorizontalDivider(color = OliveDivider)
+                        HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
                         Text(
                             stringResource(R.string.fitness_questionnaire_nutrition_label),
                             style = MaterialTheme.typography.titleMedium,
@@ -400,7 +426,7 @@ internal fun FitnessGoalQuestionnairePage(
                     OutlinedButton(
                         onClick = { if (step == 0) onCancel() else step-- },
                         enabled = enabled,
-                        modifier = Modifier.weight(1f).testTag("questionnaire_back"),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("questionnaire_back"),
                     ) { Text(stringResource(R.string.fitness_questionnaire_back)) }
                     Button(
                         onClick = {
@@ -408,7 +434,7 @@ internal fun FitnessGoalQuestionnairePage(
                             else step++
                         },
                         enabled = enabled,
-                        modifier = Modifier.weight(1f).testTag("questionnaire_next"),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("questionnaire_next"),
                     ) { Text(stringResource(R.string.fitness_questionnaire_next)) }
                 }
             } else {
@@ -419,17 +445,26 @@ internal fun FitnessGoalQuestionnairePage(
                         enabled = enabled,
                         modifier = Modifier.fillMaxWidth().testTag("questionnaire_save_goals"),
                     ) { Text(stringResource(R.string.fitness_questionnaire_save_goals)) }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val back: @Composable (Modifier) -> Unit = { modifier ->
                         OutlinedButton(
                             onClick = { step-- },
                             enabled = enabled,
-                            modifier = Modifier.weight(1f).testTag("questionnaire_back"),
+                            modifier = modifier.heightIn(min = 48.dp).testTag("questionnaire_back"),
                         ) { Text(stringResource(R.string.fitness_questionnaire_back)) }
+                    }
+                    val customize: @Composable (Modifier) -> Unit = { modifier ->
                         OutlinedButton(
                             onClick = { onCustomizeGoals(currentInput, recommendation.profile) },
                             enabled = enabled,
-                            modifier = Modifier.weight(2f).testTag("questionnaire_customize_goals"),
+                            modifier = modifier.heightIn(min = 48.dp).testTag("questionnaire_customize_goals"),
                         ) { Text(stringResource(R.string.fitness_questionnaire_customize_goals)) }
+                    }
+                    if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) {
+                        customize(Modifier.fillMaxWidth())
+                        back(Modifier.fillMaxWidth())
+                    } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                        back(Modifier.weight(1f))
+                        customize(Modifier.weight(2f))
                     }
                 }
             }
@@ -505,25 +540,28 @@ private fun BodyDetailsStep(
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold,
     )
-    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FitnessMetabolicBasis.entries.forEach { basis ->
-            val labelRes = when (basis) {
-                FitnessMetabolicBasis.FEMALE -> R.string.fitness_questionnaire_formula_female
-                FitnessMetabolicBasis.MALE -> R.string.fitness_questionnaire_formula_male
-                FitnessMetabolicBasis.NEUTRAL -> R.string.fitness_questionnaire_formula_neutral
-            }
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).selectable(
-                    selected = metabolicBasis == basis,
-                    enabled = enabled,
-                    role = Role.RadioButton,
-                    onClick = { onBasisSelect(basis) },
-                ).padding(horizontal = 8.dp, vertical = 6.dp).testTag("questionnaire_basis_${basis.name}"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                RadioButton(selected = metabolicBasis == basis, onClick = null, enabled = enabled)
-                Text(stringResource(labelRes), style = MaterialTheme.typography.bodyLarge)
+    FitnessFoodCard {
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FitnessMetabolicBasis.entries.forEach { basis ->
+                val labelRes = when (basis) {
+                    FitnessMetabolicBasis.FEMALE -> R.string.fitness_questionnaire_formula_female
+                    FitnessMetabolicBasis.MALE -> R.string.fitness_questionnaire_formula_male
+                    FitnessMetabolicBasis.NEUTRAL -> R.string.fitness_questionnaire_formula_neutral
+                }
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).selectable(
+                        selected = metabolicBasis == basis,
+                        enabled = enabled,
+                        role = Role.RadioButton,
+                        onClick = { onBasisSelect(basis) },
+                    ).heightIn(min = 48.dp).padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm)
+                        .testTag("questionnaire_basis_${basis.name}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    RadioButton(selected = metabolicBasis == basis, onClick = null, enabled = enabled)
+                    Text(stringResource(labelRes), style = MaterialTheme.typography.bodyLarge)
+                }
             }
         }
     }
@@ -542,12 +580,8 @@ private fun BodyDetailsStep(
 @Composable
 private fun RecommendationReviewStep(recommendation: FitnessGoalRecommendation) {
     val profile = recommendation.profile
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = PaleOlive, contentColor = Ink),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    FitnessFoodCard {
+        Column(Modifier.fillMaxWidth().padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 stringResource(R.string.fitness_questionnaire_fitness_section),
                 style = MaterialTheme.typography.titleMedium,
@@ -557,19 +591,15 @@ private fun RecommendationReviewStep(recommendation: FitnessGoalRecommendation) 
                 label = stringResource(R.string.daily_step_goal),
                 value = "${profile.stepGoal} ${stringResource(R.string.fitness_steps_unit)}",
             )
-            HorizontalDivider(color = OliveDivider)
+            HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
             ReviewMetricRow(
                 label = stringResource(R.string.daily_water_goal_ml),
                 value = stringResource(R.string.fitness_diary_volume, profile.waterGoalMl),
             )
         }
     }
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = FitnessSurface, contentColor = FitnessText),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    FitnessFoodCard {
+        Column(Modifier.fillMaxWidth().padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 stringResource(R.string.fitness_questionnaire_nutrition_section),
                 style = MaterialTheme.typography.titleMedium,
@@ -579,17 +609,17 @@ private fun RecommendationReviewStep(recommendation: FitnessGoalRecommendation) 
                 label = stringResource(R.string.calorie_goal),
                 value = "${profile.calorieGoal} ${stringResource(R.string.fitness_kilocalories_unit)}",
             )
-            HorizontalDivider(color = OliveDivider)
+            HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
             ReviewMetricRow(
                 label = stringResource(R.string.protein),
                 value = "${profile.proteinGoal} ${stringResource(R.string.fitness_grams_unit)}",
             )
-            HorizontalDivider(color = OliveDivider)
+            HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
             ReviewMetricRow(
                 label = stringResource(R.string.carbohydrates),
                 value = "${profile.carbohydrateGoal} ${stringResource(R.string.fitness_grams_unit)}",
             )
-            HorizontalDivider(color = OliveDivider)
+            HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
             ReviewMetricRow(
                 label = stringResource(R.string.fat),
                 value = "${profile.fatGoal} ${stringResource(R.string.fitness_grams_unit)}",
@@ -614,15 +644,15 @@ private fun RecommendationReviewStep(recommendation: FitnessGoalRecommendation) 
  * @param label Caption shown on the left side of the row.
  * @param value The formatted result to display beside the metric label.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReviewMetricRow(label: String, value: String) {
-    Row(
+    FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.titleMedium.tabularDigits, fontWeight = FontWeight.Bold, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(value, style = MaterialTheme.typography.titleMedium.tabularDigits, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -646,16 +676,16 @@ private fun QuestionnaireOptionCard(
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val dark = LocalOliveDark.current
     Card(
-        shape = RoundedCornerShape(18.dp),
+        shape = FitnessCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = if (selected) colors.primary else FitnessSurface,
-            contentColor = if (selected) colors.onPrimary else FitnessText,
+            containerColor = if (selected) colors.primaryContainer else ElevatedPaper,
+            contentColor = if (selected) colors.onPrimaryContainer else FitnessText,
         ),
         border = if (selected) BorderStroke(2.dp, colors.primary)
-        else BorderStroke(1.dp, if (dark) colors.outlineVariant.copy(alpha = 0.45f) else OliveOutline),
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).selectable(
+        else FitnessCardBorder,
+        elevation = FitnessCardElevation,
+        modifier = Modifier.fillMaxWidth().clip(FitnessCardShape).selectable(
             selected = selected,
             enabled = enabled,
             role = Role.RadioButton,
@@ -672,11 +702,11 @@ private fun QuestionnaireOptionCard(
                 Text(
                     description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (selected) colors.onPrimary.copy(alpha = 0.88f) else FitnessSubtle,
+                    color = if (selected) colors.onPrimaryContainer else FitnessSubtle,
                 )
             }
             if (selected) {
-                Icon(Icons.Filled.CheckCircle, null, tint = colors.onPrimary)
+                Icon(Icons.Filled.CheckCircle, null, tint = colors.primary)
             } else {
                 Icon(Icons.Outlined.RadioButtonUnchecked, null, tint = colors.outline)
             }

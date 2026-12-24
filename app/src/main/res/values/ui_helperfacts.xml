@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helperfacts_calls_title">Video and voice calls</string>
+    <string name="helperfacts_calls_summary">You can call friends and group chats by video or voice.</string>
+    <string name="helperfacts_calls_step_1">Open a friend or group chat in Messages.</string>
+    <string name="helperfacts_calls_step_2">Tap the video button for video, or the phone button for voice only.</string>
+    <string name="helperfacts_calls_step_3">Support chats with staff can\'t place calls.</string>
+    <string name="helperfacts_exit_title">Quick exit</string>
+    <string name="helperfacts_exit_summary">Quick exit hides this private area at once and takes you back to your cover app.</string>
+    <string name="helperfacts_exit_step_1">Tap the Quick exit button. Any call ends.</string>
+    <string name="helperfacts_exit_step_2">To come back, unlock with your PIN.</string>
+    <string name="helperfacts_breathing_title">Breathing exercise</string>
+    <string name="helperfacts_breathing_summary">A short breathing exercise to help you feel calmer.</string>
+    <string name="helperfacts_breathing_step_1">Open the breathing tool from Home.</string>
+    <string name="helperfacts_breathing_step_2">Follow the pace on screen, and stop whenever you like.</string>
+    <string name="helperfacts_privacy_title">Is this helper private?</string>
+    <string name="helperfacts_privacy_summary">Your questions stay on your phone.</string>
+    <string name="helperfacts_privacy_step_1">Answers come from information inside the app.</string>
+    <string name="helperfacts_privacy_step_2">Your questions are not sent to anyone or saved.</string>
+    <string name="helperfacts_away_title">If your staff member has clocked out</string>
+    <string name="helperfacts_away_summary">Your support chat stays open, and you choose what happens next.</string>
+    <string name="helperfacts_away_step_1">Open your support chat in Messages.</string>
+    <string name="helperfacts_away_step_2">Choose to wait, or ask for a staff member.</string>
+    <string name="helperfacts_away_step_3">Your chat and its history stay with you.</string>
+    <string name="helperfacts_shift_title">Shifts and clocking out</string>
+    <string name="helperfacts_shift_summary">Your shift card on the staff home screen starts, extends and ends your shift.</string>
+    <string name="helperfacts_shift_step_1">Choose how long you will work, or set an end time.</string>
+    <string name="helperfacts_shift_step_2">Clock out opens 10 minutes before your shift ends.</string>
+    <string name="helperfacts_shift_step_3">Choose to extend your shift if you need to stay longer.</string>
+    <string name="helperfacts_handover_title">Handing over chats</string>
+    <string name="helperfacts_handover_summary">When you clock out, people with open chats are told.</string>
+    <string name="helperfacts_handover_step_1">Each person can wait for you or ask for someone new in the same chat.</string>
+    <string name="helperfacts_handover_step_2">Start a shift again when you return.</string>
+    <string name="helperfacts_team_title">Staff shifts</string>
+    <string name="helperfacts_team_summary">Staff start and end their own shifts.</string>
+    <string name="helperfacts_team_step_1">When a staff member clocks out, the people they support can wait or ask for someone new.</string>
+    <string name="helperfacts_team_step_2">The chat and its history stay in the same place.</string>
+</resources>

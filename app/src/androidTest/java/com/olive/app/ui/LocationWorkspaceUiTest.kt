@@ -126,7 +126,7 @@ class LocationWorkspaceUiTest {
         compose.onNodeWithTag("full_screen_location_map").assertIsDisplayed()
         compose.onNodeWithTag("exit_full_screen_navigation").performClick()
         compose.onNodeWithTag("location_expand_map").assertIsDisplayed()
-        compose.onNodeWithTag("share_saved_location").assertIsOff().performClick()
+        compose.onNodeWithTag("share_saved_location").performScrollTo().assertIsOff().performClick()
         compose.onNodeWithTag("share_saved_location").assertIsOn()
         compose.runOnIdle { assertTrue(locations.savedEnabled) }
     }

@@ -387,6 +387,7 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                 busy = true
                 message = null
                 viewedSharedEntry = null
+                val wasListed = sharedPrivateEntries.any { it.entry.id == entryId }
                 scope.launch {
                     // Turn an unexpected open failure into a readable message.
                     try {
@@ -395,7 +396,9 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                             uid,
                             runtime.settings::unlockAccountKeysetForMedia,
                         )
-                        if (epoch == token) viewedSharedEntry = entry
+                        // Access may have been removed while the entry was being decrypted.
+                        val removed = wasListed && sharedPrivateEntries.none { it.entry.id == entryId }
+                        if (epoch == token && !removed) viewedSharedEntry = entry
                     } catch (error: CancellationException) {
                         throw error
                     } catch (_: Exception) { // Keep the encrypted entry closed and display a safe opening error.
@@ -460,6 +463,12 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                 currentUid = uid,
                 onUpdate = { snapshot ->
                     if (enrollment?.uid == uid && epoch == sessionKey.second && state.screen == SessionScreen.Safe) {
+                        // Close an open entry once it leaves the list, meaning access was removed. An entry
+                        // that was never listed (nothing loaded yet) stays open.
+                        val openId = state.viewedSharedEntry?.id
+                        if (openId != null && state.sharedPrivateEntries.any { it.entry.id == openId } &&
+                            snapshot.sharedWithMe.none { it.entry.id == openId }
+                        ) state.viewedSharedEntry = null
                         state.sharedPrivateEntries = snapshot.sharedWithMe
                         state.sharedEntryRecipients = snapshot.ownedSharedRecipients
                     }

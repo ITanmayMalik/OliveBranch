@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_start_video">Démarrer un appel vidéo</string>
+    <string name="call_incoming_video">Appel vidéo entrant</string>
+    <string name="call_answer_video">Vidéo</string>
+    <string name="call_answer_audio">Audio seulement</string>
+    <string name="call_answer_hint">Votre caméra reste éteinte si vous choisissez audio seulement.</string>
+    <string name="call_camera_turn_on">Activer la caméra</string>
+    <string name="call_camera_turn_off">Désactiver la caméra</string>
+    <string name="call_camera">Caméra</string>
+    <string name="call_flip">Changer</string>
+    <string name="call_flip_camera">Passer de la caméra avant à la caméra arrière</string>
+    <string name="call_camera_denied">Votre caméra est éteinte, car Olive ne peut pas l\'utiliser. L\'appel continue avec le son. Vous pouvez autoriser la caméra dans les réglages du téléphone.</string>
+    <string name="call_camera_failed">Votre caméra n\'a pas pu démarrer. L\'appel continue avec le son.</string>
+    <string name="call_permissions_why">Olive a besoin du micro pour les appels. La caméra n\'est utilisée que si vous l\'autorisez, et vous pouvez l\'éteindre à tout moment.</string>
+    <string name="call_self_preview">Aperçu de votre caméra</string>
+    <string name="call_video_from">Vidéo de %1$s</string>
+    <string name="call_participant">Personne dans l\'appel</string>
+</resources>

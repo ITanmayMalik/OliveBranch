@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="handover_title">协助您的工作人员暂时下班了</string>
+    <string name="handover_staff_title">您已打卡下班</string>
+    <string name="handover_popup_body">对方已下班。您的聊天和消息仍然保留。您想怎么做？</string>
+    <string name="handover_new_staff_can_read">如果您接受新的工作人员，对方将加入此聊天，并可以阅读其中的消息。</string>
+    <string name="handover_wait">等对方回来</string>
+    <string name="handover_accept_new">接受新的工作人员</string>
+    <string name="handover_not_now">暂时不要</string>
+    <string name="handover_bar_undecided">您可以等对方回来，也可以请求新的工作人员。新的工作人员可以阅读此聊天。</string>
+    <string name="handover_bar_waiting">您选择了等待。您仍可随时请求新的工作人员。新的工作人员可以阅读此聊天。</string>
+    <string name="handover_bar_staff">除非对方请求新的工作人员，否则此聊天仍由您负责。</string>
+    <string name="handover_bar_member">开启此聊天的人可以等待，也可以请求新的工作人员。</string>
+    <string name="handover_request_staff">请求工作人员</string>
+    <string name="handover_saving">请稍候...</string>
+    <string name="handover_nobody_available">目前没有其他工作人员有空。您的聊天没有变化。请稍后再试。</string>
+    <string name="handover_hotline_hint">如果您现在想找人谈谈，可以查看求助热线列表。</string>
+    <string name="handover_open_hotlines">查看求助热线</string>
+    <string name="handover_action_failed">操作未完成。请检查网络连接并重试。</string>
+    <string name="handover_sign_in_required">请联网登录后再执行此操作。</string>
+    <string name="handover_shift_load_failed">无法加载您的班次。请检查网络连接并重试。</string>
+    <string name="handover_shift_save_failed">无法更新您的班次。请检查网络连接并重试。</string>
+    <string name="handover_shift_invalid_end">请选择未来 16 小时内的结束时间。</string>
+    <string name="handover_clock_out_early">您可以在班次结束前 10 分钟内打卡下班。</string>
+</resources>

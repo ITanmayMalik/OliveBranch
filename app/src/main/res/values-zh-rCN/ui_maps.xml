@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maps_not_sharing">未在分享实时位置</string>
+    <string name="maps_not_sharing_help">只有您开始分享后，他人才能看到您的位置。</string>
+    <string name="maps_sharing_live">正在分享您的实时位置</string>
+    <string name="maps_sharing_with">正在与 %1$s 分享</string>
+    <string name="maps_name_separator">"、"</string>
+    <string name="maps_topic_video_title">视频通话</string>
+    <string name="maps_topic_video_summary">在好友或群聊中面对面交流。</string>
+    <string name="maps_topic_video_step_1">在“消息”中打开好友聊天或群聊。</string>
+    <string name="maps_topic_video_step_2">点按视频按钮进行视频通话，点按电话按钮仅语音通话。</string>
+    <string name="maps_topic_video_step_3">与工作人员的支持聊天无法拨打电话。</string>
+    <string name="maps_step_video_title">消息 · 视频和语音通话</string>
+    <string name="maps_step_video_body">在好友聊天或群聊中，点按视频按钮可看到彼此，点按电话按钮则仅语音。</string>
+    <string name="maps_topic_newstaff_title">请求新的工作人员</string>
+    <string name="maps_topic_newstaff_summary">如果您的工作人员已下班，支持聊天仍可继续。</string>
+    <string name="maps_topic_newstaff_step_1">在“消息”中打开您的支持聊天。</string>
+    <string name="maps_topic_newstaff_step_2">如果工作人员已下班，您可以等待或请求新的人员。</string>
+    <string name="maps_topic_newstaff_step_3">聊天和记录会一直保留。</string>
+    <string name="maps_step_newstaff_title">消息 · 请求工作人员</string>
+    <string name="maps_step_newstaff_body">在支持聊天中，您可以随时请求工作人员。如果您的工作人员已下班，可以等待，或在同一聊天中请求新的人员。</string>
+    <string name="maps_topic_helper_title">私密助手</string>
+    <string name="maps_topic_helper_summary">询问如何操作，并前往正确的页面。</string>
+    <string name="maps_topic_helper_step_1">从主页打开私密助手。</string>
+    <string name="maps_topic_helper_step_2">用自己的话提问。</string>
+    <string name="maps_topic_helper_step_3">点按建议的页面即可前往。如遇危险，请拨打紧急电话。</string>
+    <string name="maps_step_helper_title">主页 · 私密助手</string>
+    <string name="maps_step_helper_body">在主页打开本地助手。</string>
+    <string name="maps_topic_security_title">安全检查</string>
+    <string name="maps_topic_security_summary">查看账户的保护情况以及可以加强的地方。</string>
+    <string name="maps_topic_security_step_1">打开“我的资料”。</string>
+    <string name="maps_topic_security_step_2">查看安全检查。</string>
+    <string name="maps_topic_security_step_3">在您觉得安全时，选择想要加强的项目。</string>
+    <string name="maps_step_security_title">我的资料 · 安全检查</string>
+    <string name="maps_step_security_body">打开“我的资料”，查看账户受到的保护以及可以加强的地方。</string>
+</resources>

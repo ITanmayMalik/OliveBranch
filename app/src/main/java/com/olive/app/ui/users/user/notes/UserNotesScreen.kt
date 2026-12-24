@@ -1,40 +1,23 @@
-// Shows the user’s private notes.
+// Shows the user's private notes and incidents board with concealed previews, and owns their editor state.
 package com.olive.app.ui.users.user.notes
 
-import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveFilledTonalIconButton as FilledTonalIconButton
-import com.olive.app.ui.shared.OliveIconButton as IconButton
-import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import com.olive.app.ui.shared.OliveTextButton as TextButton
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.automirrored.outlined.Sort
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.olive.app.BuildConfig
 import com.olive.app.R
-import com.olive.app.ui.users.user.dashboard.LocalLocationPermissionRequest
 import com.olive.app.data.account.DeliveryAddress
 import com.olive.app.data.account.PrivateEntry
 import com.olive.app.data.account.PrivateEntryKind
@@ -43,38 +26,41 @@ import com.olive.app.data.location.DestinationAutocompleteClient
 import com.olive.app.data.location.DeviceLocation
 import com.olive.app.data.location.GeoapifyClient
 import com.olive.app.data.location.MapLocationPoint
-import com.olive.app.ui.shared.*
-import com.olive.app.ui.shared.LocalizedIcon as Icon
-import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.data.safety.SafetyDocument
-import com.olive.app.ui.users.user.documents.NoteEditorAttachmentsSection
+import com.olive.app.ui.shared.LocalWalkthroughDirective
+import com.olive.app.ui.shared.LocalOliveUndo
+import com.olive.app.ui.shared.rememberOliveBack
+import com.olive.app.ui.shared.rememberResourceText
+import com.olive.app.ui.shared.requestFocusSafely
+import com.olive.app.ui.users.shared.navigation.SessionViewModel
+import com.olive.app.ui.users.user.dashboard.LocalLocationPermissionRequest
 import com.olive.app.ui.users.user.documents.SafetyDocumentUploadFlow
 import com.olive.app.ui.users.user.documents.SafetyDocumentViewer
-import com.olive.app.ui.users.user.location.InteractiveLocationMap
 import java.io.File
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.LocalTime
 import java.util.Locale
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * Validates incident date.
- */
+/** Validates incident date. */
 private fun validIncidentDate(value: String) =
     value.isBlank() || com.olive.app.data.account.parseIncidentDate(value) != null
 
-/**
- * Validates incident time.
- */
+/** Validates incident time. */
 private fun validIncidentTime(value: String, saved: String?) =
     value.isBlank() || value == saved || (value.trim().matches(Regex("[0-9]{2}:[0-9]{2}")) &&
         runCatching { LocalTime.parse(value.trim()) }.isSuccess)
 
+private enum class NoteStepAction { Pin, Unpin, Trash, Restore }
+
+/** One change from a multi-select action. Only one can run at a time, so the rest wait in a queue. */
+private data class NoteStep(val id: String, val action: NoteStepAction)
+
 /**
- * Notes stay behind the PIN, with a searchable Keep style board and a full screen editor. UI sizing/color, note editing uses 24dp sides, a 300dp minimum body field, yellow pinned icons, and an adaptive 160dp grid.
+ * Notes stay behind the PIN, with a searchable Keep-style board and concealed body previews by default.
  *
  * @param session Session view model that supplies the notes actions and documents.
  */
@@ -83,27 +69,30 @@ internal fun PrivateNotes(session: SessionViewModel) {
     val uiText = rememberResourceText()
     val offerUndo = LocalOliveUndo.current
     val noteTrashed = stringResource(R.string.undo_note_trashed)
-    var editorOpen by remember { mutableStateOf(false) }
+    // A trip to the camera disposes this page, so its draft is picked up once on the way back.
+    val draft = remember { session.runtime.state.noteDraft?.takeIf { it.ownerUid == session.coverAccountId } }
+    LaunchedEffect(Unit) { session.runtime.state.noteDraft = null }
+    var editorOpen by remember { mutableStateOf(draft != null) }
     var editorVersion by remember { mutableIntStateOf(0) }
-    val newEntryId = remember(editorVersion) { java.util.UUID.randomUUID().toString() }
-    var editingId by remember { mutableStateOf<String?>(null) }
-    var kind by remember { mutableStateOf(PrivateEntryKind.Note) }
-    var title by remember { mutableStateOf("") }
-    var body by remember { mutableStateOf("") }
+    var newEntryId by remember { mutableStateOf(draft?.newEntryId ?: java.util.UUID.randomUUID().toString()) }
+    var editingId by remember { mutableStateOf(draft?.editingId) }
+    var kind by remember { mutableStateOf(draft?.kind ?: PrivateEntryKind.Note) }
+    var title by remember { mutableStateOf(draft?.title.orEmpty()) }
+    var body by remember { mutableStateOf(draft?.body.orEmpty()) }
     var noteShake by remember { mutableIntStateOf(0) }
-    var incidentDate by remember { mutableStateOf("") }
-    var incidentTime by remember { mutableStateOf("") }
-    var incidentLocation by remember { mutableStateOf("") }
-    var incidentLatitude by remember { mutableStateOf<Double?>(null) }
-    var incidentLongitude by remember { mutableStateOf<Double?>(null) }
+    var incidentDate by remember { mutableStateOf(draft?.incidentDate.orEmpty()) }
+    var incidentTime by remember { mutableStateOf(draft?.incidentTime.orEmpty()) }
+    var incidentLocation by remember { mutableStateOf(draft?.incidentLocation.orEmpty()) }
+    var incidentLatitude by remember { mutableStateOf(draft?.incidentLatitude) }
+    var incidentLongitude by remember { mutableStateOf(draft?.incidentLongitude) }
     var incidentMapOpen by remember { mutableStateOf(false) }
-    var selectedAttachments by remember { mutableStateOf(emptySet<String>()) }
+    var selectedAttachments by remember { mutableStateOf(draft?.selectedAttachments.orEmpty()) }
     var attachmentMenuOpen by rememberSaveable { mutableStateOf(false) }
     var locationSuggestions by remember { mutableStateOf(emptyList<AddressSuggestion>()) }
     var locationSearchRetry by remember { mutableIntStateOf(0) }
     var locationSearchFailed by remember { mutableStateOf(false) }
-    var attachAfterUpload by remember { mutableStateOf(false) }
-    var filesBeforeUpload by remember { mutableStateOf(emptySet<String>()) }
+    // Upload jobs started for this note. Only their own documents are ever attached to it.
+    var awaitedUploads by remember { mutableStateOf(setOfNotNull(draft?.cameraUpload)) }
     var currentLocationPoint by remember { mutableStateOf<MapLocationPoint?>(null) }
     var findingLocation by remember { mutableStateOf(false) }
     var locationLookupFailed by remember { mutableStateOf(false) }
@@ -112,17 +101,24 @@ internal fun PrivateNotes(session: SessionViewModel) {
     var search by rememberSaveable { mutableStateOf("") }
     var shownKind by rememberSaveable { mutableStateOf<PrivateEntryKind?>(null) }
     var newestFirst by rememberSaveable { mutableStateOf(true) }
+    var gridView by rememberSaveable { mutableStateOf(true) }
     var logEntryId by remember { mutableStateOf<String?>(null) }
     var trashOpen by remember { mutableStateOf(false) }
     var sharingEntry by remember { mutableStateOf<PrivateEntry?>(null) }
     var openedAttachment by remember { mutableStateOf<Pair<SafetyDocument, File>?>(null) }
-    val notesGridState = rememberLazyGridState()
+    var selectedIds by remember { mutableStateOf(emptySet<String>()) }
+    var steps by remember { mutableStateOf(emptyList<NoteStep>()) }
+    var trashedTogether by remember { mutableStateOf(emptyList<String>()) }
+    val resources = LocalResources.current
+    var undoVersion by remember { mutableIntStateOf(0) }
+    var undoShown by remember { mutableStateOf(false) }
+    val notesListState = rememberLazyStaggeredGridState()
     var lastBoardFilter by remember { mutableStateOf(shownKind to newestFirst) }
     LaunchedEffect(shownKind, newestFirst) {
         val current = shownKind to newestFirst
         if (current != lastBoardFilter) {
             lastBoardFilter = current
-            notesGridState.scrollToItem(0)
+            notesListState.scrollToItem(0)
         }
     }
     val editorTitleFocus = remember { FocusRequester() }
@@ -131,12 +127,14 @@ internal fun PrivateNotes(session: SessionViewModel) {
         DateTimeFormatter.ofPattern("MMM d, yyyy · HH:mm z", Locale.getDefault()).withZone(ZoneId.systemDefault())
     }
 
-    /**
-     * Opens a new or existing private note in the editor.
-     */
+    /** Opens a new or existing private note in the editor. */
     fun openEditor(entry: PrivateEntry?) {
         session.clearPrivateEntryStatus()
         editorVersion++
+        noteShake = 0
+        selectedIds = emptySet()
+        newEntryId = java.util.UUID.randomUUID().toString()
+        awaitedUploads = emptySet()
         editingId = entry?.id
         kind = entry?.kind ?: PrivateEntryKind.Note
         title = entry?.title.orEmpty()
@@ -152,11 +150,41 @@ internal fun PrivateNotes(session: SessionViewModel) {
         selectedAttachments = entry?.attachmentIds.orEmpty().toSet()
         editorOpen = true
     }
+    /** Offers Undo and lets the capture bar step out from under the message. */
+    fun showUndo(message: String, action: () -> Unit) {
+        undoVersion++
+        offerUndo(message, action)
+    }
+    LaunchedEffect(undoVersion) {
+        if (undoVersion == 0) return@LaunchedEffect
+        undoShown = true
+        // As long as the message itself stays up.
+        delay(10_000.milliseconds)
+        undoShown = false
+    }
+    // Each saved change marks the session busy, and a second one asked for meanwhile would be ignored.
+    LaunchedEffect(steps, session.busy) {
+        val step = steps.firstOrNull()
+        if (step == null || session.busy) return@LaunchedEffect
+        steps = steps.drop(1)
+        val entry = session.privateEntries.firstOrNull { it.id == step.id } ?: return@LaunchedEffect
+        when (step.action) {
+            NoteStepAction.Pin -> if (!entry.pinned) session.togglePrivateEntryPin(step.id)
+            NoteStepAction.Unpin -> if (entry.pinned) session.togglePrivateEntryPin(step.id)
+            NoteStepAction.Trash -> session.trashPrivateEntry(step.id) {
+                trashedTogether = trashedTogether + step.id
+                val ids = trashedTogether
+                showUndo(resources.getQuantityString(R.plurals.notes_keep_trashed, ids.size, ids.size)) {
+                    // Undo also stops whatever is still waiting to be deleted.
+                    steps = ids.map { NoteStep(it, NoteStepAction.Restore) }
+                }
+            }
+            NoteStepAction.Restore -> session.restorePrivateEntry(step.id)
+        }
+    }
     val uid = session.coverAccountId
     val requestLocationPermission = LocalLocationPermissionRequest.current
-    /**
-     * Displays current location.
-     */
+    /** Displays current location fix on the incident map picker. */
     fun showCurrentLocation() {
         scope.launch {
             if (findingLocation) return@launch
@@ -209,9 +237,7 @@ internal fun PrivateNotes(session: SessionViewModel) {
             } catch (_: Exception) {
                 emptyList()
             }
-        } else {
-            emptyList()
-        }
+        } else emptyList()
         val results = if (geoResults.isNotEmpty() || BuildConfig.MAPBOX_ACCESS_TOKEN.isBlank()) {
             geoResults
         } else {
@@ -227,15 +253,13 @@ internal fun PrivateNotes(session: SessionViewModel) {
         locationSuggestions = results
         locationSearchFailed = results.isEmpty()
     }
-    LaunchedEffect(session.documents.state.files, attachAfterUpload) {
-        if (!attachAfterUpload) return@LaunchedEffect
-        val added = session.documents.state.files.firstOrNull { it.id !in filesBeforeUpload }
-        if (added != null) {
-            selectedAttachments = selectedAttachments + added.id
-            attachAfterUpload = false
-        }
+    val listed = session.documents.state.files.mapTo(mutableSetOf()) { it.id }
+    val arrived = awaitedUploads.associateWith(session.documents::uploadedDocumentId).filterValues { it in listed }
+    LaunchedEffect(arrived) {
+        if (arrived.isEmpty()) return@LaunchedEffect
+        selectedAttachments = selectedAttachments + arrived.values.filterNotNull()
+        awaitedUploads = awaitedUploads - arrived.keys
     }
-    // Move TalkBack to the editor title so opening a note or incident is announced immediately.
     LaunchedEffect(editorOpen, editingId) {
         if (editorOpen) {
             withFrameNanos { }
@@ -261,7 +285,6 @@ internal fun PrivateNotes(session: SessionViewModel) {
             }
         }
     }
-    // Announce the map panel only after the user opens it from the location field.
     LaunchedEffect(incidentMapOpen, editorVersion) {
         if (incidentMapOpen) {
             withFrameNanos { }
@@ -272,12 +295,15 @@ internal fun PrivateNotes(session: SessionViewModel) {
             } while (editorOpen && incidentMapOpen && !locationLookupFailed)
         }
     }
-    val backProgress = rememberOliveBack(editorOpen || logEntryId != null || trashOpen, preview = editorOpen) {
+    val backProgress = rememberOliveBack(
+        editorOpen || logEntryId != null || trashOpen || selectedIds.isNotEmpty(), preview = editorOpen,
+    ) {
         when {
             logEntryId != null -> logEntryId = null
             incidentMapOpen -> incidentMapOpen = false
             editorOpen -> editorOpen = false
-            else -> trashOpen = false
+            trashOpen -> trashOpen = false
+            else -> selectedIds = emptySet()
         }
     }
     val logEntry = session.privateEntries.firstOrNull { it.id == logEntryId }
@@ -289,255 +315,7 @@ internal fun PrivateNotes(session: SessionViewModel) {
         SafetyDocumentViewer(doc, localFile) { localFile.delete(); openedAttachment = null }
         return
     }
-    // Show the note editor when the user is creating or changing a note.
-    if (editorOpen) {
-        val entry = session.privateEntries.firstOrNull { it.id == editingId }
-        val editorListState = rememberLazyListState()
-        LazyColumn(
-            Modifier.fillMaxSize().oliveBackPreview(backProgress).testTag("private_editor_list").oliveScrollbar(editorListState),
-            state = editorListState,
-            contentPadding = PaddingValues(
-                start = 24.dp,
-                end = 24.dp,
-                top = 12.dp,
-                bottom = 112.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { editorOpen = false }, modifier = Modifier.testTag("private_notes_back")) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, uiText(R.string.all_notes))
-                    }
-                    Text(
-                        if (editingId == null) uiText(R.string.new_private_entry) else uiText(R.string.edit_private_entry),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f).testTag("private_editor_title")
-                            .focusRequester(editorTitleFocus).focusable()
-                            .semantics {
-                                heading()
-                                paneTitle = if (editingId == null) uiText(R.string.new_private_entry)
-                                else uiText(R.string.edit_private_entry)
-                            })
-                    if (entry != null && !session.localMode) IconButton(
-                        onClick = { sharingEntry = entry },
-                        enabled = !session.busy,
-                        modifier = Modifier.size(48.dp).testTag("private_share_editor"),
-                    ) {
-                        val sharedCount = session.sharedEntryRecipients[entry.id].orEmpty().size
-                        Icon(Icons.Outlined.Share, uiText(R.string.notes_manage_sharing), tint = if (sharedCount > 0) androidx.compose.material3.MaterialTheme.colorScheme.primary else Muted)
-                    }
-                    if (entry != null) IconButton(
-                        onClick = { session.togglePrivateEntryPin(entry.id) },
-                        enabled = !session.busy,
-                        modifier = Modifier.size(48.dp).testTag("private_pin_editor"),
-                    ) {
-                        Icon(Icons.Outlined.PushPin, if (entry.pinned) uiText(R.string.ui_unpin_entry) else uiText(R.string.ui_pin_entry), tint = if (entry.pinned) androidx.compose.material3.MaterialTheme.colorScheme.primary else Muted)
-                    }
-                    if (entry != null) IconButton(
-                        onClick = {
-                            session.trashPrivateEntry(entry.id) { offerUndo(noteTrashed) { session.restorePrivateEntry(entry.id) } }
-                            editorOpen = false
-                        },
-                        enabled = !session.busy,
-                        modifier = Modifier.testTag("delete_private_entry"),
-                    ) { Icon(Icons.Outlined.DeleteOutline, uiText(R.string.ui_move_to_trash)) }
-                }
-            }
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    listOf(
-                        PrivateEntryKind.Note to uiText(R.string.note),
-                        PrivateEntryKind.Incident to uiText(R.string.incident)
-                    ).forEach { (value, label) ->
-                        FilterChip(
-                            selected = kind == value,
-                            onClick = { kind = value },
-                            label = { Text(label) },
-                            modifier = Modifier.weight(1f)
-                                .testTag("private_kind_${value.name.lowercase()}")
-                        )
-                    }
-                }
-            }
-            item {
-                Field(
-                    uiText(R.string.title_optional),
-                    title,
-                    "private_entry_title",
-                    enabled = !session.busy
-                ) { title = it.take(120) }
-            }
-            if (kind == PrivateEntryKind.Incident) {
-                item {
-                    Column(Modifier.fillMaxWidth().walkthroughTarget("private_incident_fields")) {
-                        Text(stringResource(R.string.incident_optional_fields), color = Muted)
-                        IncidentDateTimeFields(
-                            date = incidentDate,
-                            time = incidentTime,
-                            enabled = !session.busy,
-                            onDateChange = { incidentDate = it },
-                            onTimeChange = { incidentTime = it },
-                        )
-                    }
-                }
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(
-                            value = incidentLocation,
-                            onValueChange = {
-                                incidentLatitude = null
-                                incidentLongitude = null
-                                incidentLocation = it.take(240)
-                                val coordinates = it.split(',').map(String::trim)
-                                if (coordinates.size == 2) {
-                                    val lat = coordinates[0].toDoubleOrNull()?.takeIf { value -> value.isFinite() && value in -90.0..90.0 }
-                                    val lon = coordinates[1].toDoubleOrNull()?.takeIf { value -> value.isFinite() && value in -180.0..180.0 }
-                                    if (lat != null && lon != null) {
-                                        incidentLatitude = lat
-                                        incidentLongitude = lon
-                                    }
-                                }
-                            },
-                            label = { Text(stringResource(R.string.incident_location)) },
-                            supportingText = { Text(stringResource(R.string.incident_location_formats)) },
-                            enabled = !session.busy,
-                            singleLine = true,
-                            trailingIcon = {
-                                IconButton(
-                                    onClick = { incidentMapOpen = !incidentMapOpen },
-                                    enabled = !session.busy,
-                                    modifier = Modifier.testTag("incident_location_pin"),
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.PushPin,
-                                        stringResource(R.string.incident_pin_title),
-                                    )
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                                .testTag("incident_location")
-                                .keepVisibleWhileTyping(),
-                        )
-                        locationSuggestions.forEach { suggestion ->
-                            TextButton(
-                                onClick = {
-                                    incidentLocation = listOf(suggestion.primary, suggestion.secondary)
-                                        .filter(String::isNotBlank).joinToString(", ")
-                                    incidentLatitude = suggestion.address.latitude
-                                    incidentLongitude = suggestion.address.longitude
-                                    locationSuggestions = emptyList()
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(listOf(suggestion.primary, suggestion.secondary).filter(String::isNotBlank).joinToString(", "))
-                            }
-                        }
-                        if (locationSearchFailed) {
-                            AccessibleMessage(uiText(R.string.incident_no_address_suggestions))
-                            TextButton(onClick = { locationSearchRetry++ }) {
-                                Text(uiText(R.string.retry))
-                            }
-                        }
-                    }
-                }
-                if (incidentMapOpen) item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            stringResource(R.string.incident_pin_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.testTag("incident_map_title")
-                                .focusRequester(mapTitleFocus).focusable().semantics {
-                                heading()
-                                paneTitle = uiText(R.string.incident_pin_title)
-                            },
-                        )
-                        if (locationLookupFailed) AccessibleMessage(stringResource(R.string.incident_location_lookup_failed))
-                        InteractiveLocationMap(
-                            points = currentLocationPoint?.let(::listOf)
-                                ?: session.locationMap.state.displayedOwn(session.accountRole)?.let(::listOf).orEmpty(),
-                            selectedLocation = incidentLatitude?.let { latitude -> incidentLongitude?.let { latitude to it } },
-                            onSelectedLocationChange = { latitude, longitude ->
-                                incidentLatitude = latitude
-                                incidentLongitude = longitude
-                                incidentLocation = uiText(R.string.incident_dropped_pin, latitude, longitude)
-                                locationSuggestions = emptyList()
-                            },
-                            modifier = Modifier.fillMaxWidth().height(300.dp).testTag("incident_location_map"),
-                        )
-                    }
-                }
-            }
-            item {
-                val bodyMissing = noteShake > 0 && body.isBlank()
-                OutlinedTextField(
-                    value = body,
-                    onValueChange = { body = it.take(10_000) },
-                    label = { Text(stringResource(if (kind == PrivateEntryKind.Incident) R.string.incident_body_required else R.string.note_content_required)) },
-                    isError = bodyMissing,
-                    colors = oliveTextFieldColors(),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp).testTag("private_entry_body")
-                        .oliveErrorShake(if (bodyMissing) noteShake else 0).keepVisibleWhileTyping(),
-                    enabled = !session.busy
-                )
-            }
-            item {
-                Button(onClick = { attachmentMenuOpen = true }, enabled = uid != null && !session.busy,
-                    modifier = Modifier.fillMaxWidth().testTag("private_add_attachment")) {
-                    Icon(Icons.Outlined.Attachment, null)
-                    Text(stringResource(R.string.add_attachment), modifier = Modifier.padding(start = 8.dp))
-                }
-                if (kind == PrivateEntryKind.Incident) Text(stringResource(R.string.incident_attachments_help), color = Muted)
-                NoteEditorAttachmentsSection(
-                    selectedAttachments = selectedAttachments,
-                    documents = session.documents.state.files,
-                    controller = session.documents,
-                    onOpenDocument = { doc -> session.documents.download(doc) { resolved, local -> openedAttachment = resolved to local } },
-                    onRemoveAttachment = { selectedAttachments = selectedAttachments - it },
-                )
-            }
-            item {
-                Button(
-                    onClick = {
-                        val valid = body.isNotBlank() && (kind == PrivateEntryKind.Note ||
-                            (validIncidentDate(incidentDate) && validIncidentTime(incidentTime, entry?.incidentTime)))
-                        if (!valid) noteShake += 1
-                        if (valid && kind == PrivateEntryKind.Incident && uid != null) {
-                            session.documents.state.files.filter { it.id in selectedAttachments && !it.evidence }
-                                .forEach { session.documents.setEvidence(it, uid, true) }
-                        }
-                        session.savePrivateEntry(editingId, kind, title, body, incidentDate, incidentTime,
-                            incidentLocation, incidentLatitude, incidentLongitude, selectedAttachments.toList(), newEntryId = newEntryId)
-                        if (valid) editorOpen = false
-                    },
-                    enabled = !session.busy,
-                    modifier = Modifier.fillMaxWidth().testTag("save_private_entry")
-                ) { Text(if (editingId == null) uiText(R.string.save_private_entry) else uiText(R.string.update_private_entry)) }
-            }
-            // Save the note only after at least one field has changed.
-            if (entry?.edits?.isNotEmpty() == true) item {
-                TextButton(
-                    onClick = { logEntryId = entry.id },
-                    modifier = Modifier.fillMaxWidth().testTag("private_edit_log")
-                ) {
-                    Text("${stringResource(R.string.edit_log)} (${entry.edits.size})")
-                }
-            }
-            item { Status(session) }
-        }
-        SafetyDocumentUploadFlow(
-            session = session,
-            visible = attachmentMenuOpen,
-            inWindowSheet = wtOpenedAttach,
-            onDismiss = { attachmentMenuOpen = false; wtOpenedAttach = false },
-            onSelectExisting = { document ->
-                selectedAttachments = selectedAttachments + document.id
-            },
-            onUploadStarted = {
-                filesBeforeUpload = session.documents.state.files.mapTo(mutableSetOf()) { it.id }
-                attachAfterUpload = true
-            },
-        )
+    val sharingDialog: @Composable () -> Unit = {
         sharingEntry?.let { target ->
             NoteSharingDialog(
                 entry = target,
@@ -550,227 +328,177 @@ internal fun PrivateNotes(session: SessionViewModel) {
                 },
             )
         }
+    }
+    if (editorOpen) {
+        val entry = session.privateEntries.firstOrNull { it.id == editingId }
+        NoteEditorScreen(
+            session = session,
+            entry = entry,
+            editingId = editingId,
+            uid = uid,
+            formatter = formatter,
+            kind = kind,
+            title = title,
+            body = body,
+            noteShake = noteShake,
+            incidentDate = incidentDate,
+            incidentTime = incidentTime,
+            incidentLocation = incidentLocation,
+            incidentLatitude = incidentLatitude,
+            incidentLongitude = incidentLongitude,
+            incidentMapOpen = incidentMapOpen,
+            locationSuggestions = locationSuggestions,
+            locationSearchFailed = locationSearchFailed,
+            currentLocationPoint = currentLocationPoint,
+            locationLookupFailed = locationLookupFailed,
+            selectedAttachments = selectedAttachments,
+            backProgress = backProgress,
+            editorTitleFocus = editorTitleFocus,
+            mapTitleFocus = mapTitleFocus,
+            onBack = { editorOpen = false },
+            onShare = { sharingEntry = it },
+            onTrash = { target ->
+                session.trashPrivateEntry(target.id) { showUndo(noteTrashed) { session.restorePrivateEntry(target.id) } }
+                editorOpen = false
+            },
+            onKindChange = { kind = it },
+            onTitleChange = { title = it },
+            onBodyChange = { body = it },
+            onDateChange = { incidentDate = it },
+            onTimeChange = { incidentTime = it },
+            onLocationChange = {
+                incidentLatitude = null
+                incidentLongitude = null
+                incidentLocation = it.take(240)
+                val coordinates = it.split(',').map(String::trim)
+                if (coordinates.size == 2) {
+                    val lat = coordinates[0].toDoubleOrNull()?.takeIf { v -> v.isFinite() && v in -90.0..90.0 }
+                    val lon = coordinates[1].toDoubleOrNull()?.takeIf { v -> v.isFinite() && v in -180.0..180.0 }
+                    if (lat != null && lon != null) {
+                        incidentLatitude = lat
+                        incidentLongitude = lon
+                    }
+                }
+            },
+            onSelectSuggestion = { suggestion ->
+                incidentLocation = listOf(suggestion.primary, suggestion.secondary)
+                    .filter(String::isNotBlank).joinToString(", ")
+                incidentLatitude = suggestion.address.latitude
+                incidentLongitude = suggestion.address.longitude
+                locationSuggestions = emptyList()
+            },
+            onRetryLocationSearch = { locationSearchRetry++ },
+            onToggleMap = { incidentMapOpen = !incidentMapOpen },
+            onPickMapPoint = { lat, lon ->
+                incidentLatitude = lat
+                incidentLongitude = lon
+                incidentLocation = uiText(R.string.incident_dropped_pin, lat, lon)
+                locationSuggestions = emptyList()
+            },
+            onOpenAttachments = { attachmentMenuOpen = true },
+            onOpenDocument = { doc ->
+                session.documents.download(doc) { resolved, local -> openedAttachment = resolved to local }
+            },
+            onRemoveAttachment = { selectedAttachments = selectedAttachments - it },
+            onSave = {
+                // An untouched body is stored exactly as it was written.
+                val text = if (body == entry?.body) body else withoutTrailingBlankChecks(body)
+                val valid = withoutBlankChecks(body).isNotBlank() && (kind == PrivateEntryKind.Note ||
+                    (validIncidentDate(incidentDate) && validIncidentTime(incidentTime, entry?.incidentTime)))
+                if (!valid) noteShake += 1
+                if (valid && kind == PrivateEntryKind.Incident && uid != null) {
+                    session.documents.state.files.filter { it.id in selectedAttachments && !it.evidence }
+                        .forEach { session.documents.setEvidence(it, uid, true) }
+                }
+                val savedVersion = editorVersion
+                if (valid) session.savePrivateEntry(
+                    editingId, kind, title, text, incidentDate, incidentTime,
+                    incidentLocation, incidentLatitude, incidentLongitude, selectedAttachments.toList(),
+                    newEntryId = newEntryId,
+                    onSaved = { if (editorVersion == savedVersion) editorOpen = false },
+                )
+                // An empty note still goes through, so the person is told what is missing.
+                else if (withoutBlankChecks(body).isBlank()) session.savePrivateEntry(editingId, kind, title, "")
+            },
+            onOpenLog = { logEntryId = it },
+        )
+        SafetyDocumentUploadFlow(
+            session = session,
+            visible = attachmentMenuOpen,
+            inWindowSheet = wtOpenedAttach,
+            onDismiss = { attachmentMenuOpen = false; wtOpenedAttach = false },
+            onSelectExisting = { document -> selectedAttachments = selectedAttachments + document.id },
+            onUploadQueued = { awaitedUploads = awaitedUploads + it },
+            onCameraOpened = {
+                session.runtime.state.noteDraft = PrivateNoteDraft(
+                    uid, editingId, newEntryId, kind, title, body, incidentDate, incidentTime,
+                    incidentLocation, incidentLatitude, incidentLongitude, selectedAttachments,
+                )
+            },
+        )
+        sharingDialog()
         return
     }
-    val trashed =
-        session.privateEntries.filter { it.deletedAt != null }.sortedByDescending { it.deletedAt }
-    // Leave the editor before opening the deleted-note folder.
+    val trashed = session.privateEntries.filter { it.deletedAt != null }.sortedByDescending { it.deletedAt }
     if (trashOpen) {
-        Trash(trashed, formatter, { id ->
-            session.restorePrivateEntry(id)
-            trashOpen = false
-        }, { trashOpen = false }, viewerUid = uid, documentsController = session.documents)
+        Trash(
+            trashed,
+            formatter,
+            { id ->
+                session.restorePrivateEntry(id)
+                trashOpen = false
+            },
+            { trashOpen = false },
+            viewerUid = uid,
+            documentsController = session.documents,
+        )
         return
     }
-    val hasFilters = search.isNotBlank() || shownKind != null
-    val filtered = session.privateEntries.filter { entry ->
-        entry.deletedAt == null && (shownKind == null || entry.kind == shownKind) &&
-            (search.isBlank() || entry.title.contains(search, ignoreCase = true) ||
-                entry.body.contains(search, ignoreCase = true))
-    }
-    val sorted = if (newestFirst) filtered.sortedByDescending { it.updatedAt }
-        else filtered.sortedBy { it.updatedAt }
-    val (pinned, others) = sorted.partition { it.pinned }
-    val filteredShared = session.sharedPrivateEntries.filter { shared ->
-        val entry = shared.entry
-        entry.deletedAt == null && (shownKind == null || entry.kind == shownKind) &&
-            (search.isBlank() || entry.title.contains(search, ignoreCase = true) ||
-                entry.body.contains(search, ignoreCase = true))
-    }.let { list ->
-        if (newestFirst) list.sortedByDescending { it.entry.updatedAt }
-        else list.sortedBy { it.entry.updatedAt }
-    }
-    LazyVerticalGrid(
-        columns = if (LocalDensity.current.fontScale >= 1.3f) GridCells.Fixed(1) else GridCells.Adaptive(192.dp),
-        modifier = Modifier.fillMaxSize().oliveScrollbar(notesGridState),
-        state = notesGridState,
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 112.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = session.navigation::back, modifier = Modifier.testTag("safe_home")) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, uiText(R.string.ui_previous_safe_page))
-                }
-                Text(stringResource(R.string.notes_incidents), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).semantics { heading() })
-                IconButton(
-                    onClick = { trashOpen = true },
-                    enabled = !session.loadingHistory && !session.historyLoadFailed,
-                    modifier = Modifier.walkthroughTarget("open_scratchpad").testTag("open_scratchpad"),
-                ) {
-                    BadgedBox(badge = { if (!session.loadingHistory && !session.historyLoadFailed && trashed.isNotEmpty()) Badge { Text(trashed.size.toString()) } }) {
-                        Icon(Icons.Outlined.DeleteOutline, uiText(R.string.ui_trash))
-                    }
-                }
-                FilledTonalIconButton(
-                    onClick = { openEditor(null) },
-                    enabled = !session.busy,
-                    modifier = Modifier.walkthroughTarget("new_private_entry").testTag("new_private_entry"),
-                ) { Icon(Icons.Outlined.Add, uiText(R.string.ui_new_note)) }
-            }
-        }
-        if (session.loadingHistory) {
-            items(3, key = { "loading_note_$it" }) { LoadingSkeleton(SkeletonLayout.Notes, rows = 1) }
-            return@LazyVerticalGrid
-        }
-        if (session.historyLoadFailed) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                AccessibleMessage(stringResource(R.string.account_history_load_failed))
-            }
-            return@LazyVerticalGrid
-        }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            OutlinedTextField(
-                search,
-                { search = it.take(200) },
-                modifier = Modifier.fillMaxWidth().testTag("private_notes_search")
-                    .keepVisibleWhileTyping(),
-                placeholder = { Text(stringResource(R.string.search_notes)) },
-                leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                singleLine = true,
-                trailingIcon = if (search.isNotEmpty()) {
-                    {
-                        IconButton(onClick = { search = "" }) {
-                            Icon(
-                                Icons.Outlined.Close,
-                                uiText(R.string.clear_search)
-                            )
-                        }
-                    }
-                } else null
-            )
-        }
-        if (session.message != null || session.busy) item(span = { GridItemSpan(maxLineSpan) }) {
-            Status(session)
-        }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            NoteBoardControls(shownKind, newestFirst, { shownKind = it }, { newestFirst = it })
-        }
-        if (hasFilters) item(span = { GridItemSpan(maxLineSpan) }) {
-            val totalMatches = filtered.size + filteredShared.size
-            AccessibleMessage(
-                androidx.compose.ui.res.pluralStringResource(R.plurals.note_search_results_count, totalMatches, totalMatches),
-            )
-        }
-        // Let the empty-search message use the full grid width.
-        if (filtered.isEmpty() && filteredShared.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(
-                if (hasFilters) uiText(R.string.notes_board_no_matching_entries)
-                else uiText(R.string.no_private_entries_yet),
-                color = Muted
-            )
-        }
-        // Put the pinned heading across the full note grid.
-        if (pinned.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(stringResource(R.string.pinned), style = MaterialTheme.typography.titleMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-        }
-        gridItems(pinned, key = { it.id }) { entry ->
-            PrivateNoteCard(
-                entry, formatter, { openEditor(entry) },
-                { session.togglePrivateEntryPin(entry.id) }, { logEntryId = entry.id },
-                Modifier.animateItem(), uid, session.documents,
-            )
-        }
-        if (others.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(
-                if (pinned.isEmpty()) uiText(noteBoardKindLabel(shownKind)) else uiText(R.string.others),
-                style = MaterialTheme.typography.titleMedium
-            )
-        }
-        gridItems(others, key = { it.id }) { entry ->
-            PrivateNoteCard(
-                entry, formatter, { openEditor(entry) },
-                { session.togglePrivateEntryPin(entry.id) }, { logEntryId = entry.id },
-                Modifier.animateItem(), uid, session.documents,
-            )
-        }
-        if (filteredShared.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(
-                stringResource(R.string.notes_shared_with_you),
-                style = MaterialTheme.typography.titleMedium,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                modifier = Modifier.semantics { heading() }
-            )
-        }
-        gridItems(filteredShared, key = { "shared_${it.entry.id}" }) { shared ->
-            val ownerName = session.messages.friends.firstOrNull { it.uid == shared.ownerUid }?.username
-                ?: stringResource(R.string.account)
-            SharedPrivateNoteCard(
-                item = shared,
-                ownerDisplayName = ownerName,
-                formatter = formatter,
-                onOpen = { session.messages.openSharedPrivateEntry(shared.entry.id) },
-                modifier = Modifier.animateItem(),
-                viewerUid = uid,
-                documentsController = session.documents,
-            )
-        }
-    }
-}
-
-/**
- * Selects the label resource for the note or incident filter.
- */
-private fun noteBoardKindLabel(kind: PrivateEntryKind?): Int = when (kind) {
-    PrivateEntryKind.Note -> R.string.notes_board_notes
-    PrivateEntryKind.Incident -> R.string.notes_board_incidents
-    null -> R.string.notes_board_all
-}
-
-/**
- * Renders the note board controls composable.
- *
- * @param onKindChange Called when kind change is triggered.
- * @param onOrderChange Called when order change is triggered.
- */
-@Composable
-private fun NoteBoardControls(
-    kind: PrivateEntryKind?,
-    newestFirst: Boolean,
-    onKindChange: (PrivateEntryKind?) -> Unit,
-    onOrderChange: (Boolean) -> Unit,
-) {
-    var sortOpen by remember { mutableStateOf(false) }
-    FlowRow(
-        modifier = Modifier.fillMaxWidth().walkthroughTarget("notes_board_controls"),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        listOf(null, PrivateEntryKind.Note, PrivateEntryKind.Incident).forEach { option ->
-            FilterChip(
-                selected = kind == option,
-                onClick = { onKindChange(option) },
-                label = { Text(stringResource(noteBoardKindLabel(option))) },
-                modifier = Modifier
-                    .then(if (option == null) Modifier.walkthroughTarget("private_filter_all") else Modifier)
-                    .testTag("private_filter_${option?.name?.lowercase() ?: "all"}"),
-            )
-        }
-        Box {
-            val orderLabel = stringResource(if (newestFirst) R.string.notes_board_newest else R.string.notes_board_oldest)
-            OutlinedButton(
-                onClick = { sortOpen = true },
-                modifier = Modifier.testTag("private_sort"),
-            ) {
-                Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(orderLabel)
-            }
-            DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
-                listOf(true, false).forEach { newest ->
-                    val label = stringResource(if (newest) R.string.notes_board_newest else R.string.notes_board_oldest)
-                    DropdownMenuItem(
-                        text = { Text(label) },
-                        onClick = {
-                            onOrderChange(newest)
-                            sortOpen = false
-                        },
-                        modifier = Modifier.testTag(if (newest) "private_sort_newest" else "private_sort_oldest")
-                            .semantics { selected = newestFirst == newest },
-                    )
-                }
-            }
-        }
-    }
+    NoteBoard(
+        session = session,
+        gridState = notesListState,
+        formatter = formatter,
+        filter = NoteBoardFilter(search, shownKind, newestFirst, gridView),
+        selectedIds = selectedIds,
+        trashedCount = trashed.size,
+        captureLifted = undoShown,
+        actions = NoteBoardActions(
+            onFilter = {
+                search = it.search
+                shownKind = it.kind
+                newestFirst = it.newestFirst
+                gridView = it.gridView
+            },
+            onOpen = ::openEditor,
+            onOpenLog = { logEntryId = it },
+            onOpenTrash = { trashOpen = true },
+            onSelect = { id -> selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id },
+            onClearSelection = { selectedIds = emptySet() },
+            onPinSelected = { entries ->
+                val action = if (entries.all { it.pinned }) NoteStepAction.Unpin else NoteStepAction.Pin
+                steps = steps + entries.map { NoteStep(it.id, action) }
+                selectedIds = emptySet()
+            },
+            onTrashSelected = { entries ->
+                trashedTogether = emptyList()
+                steps = steps + entries.map { NoteStep(it.id, NoteStepAction.Trash) }
+                selectedIds = emptySet()
+            },
+            onShare = { sharingEntry = it },
+            onNewNote = { openEditor(null) },
+            onNewChecklist = {
+                openEditor(null)
+                body = toChecklist("")
+            },
+            onNewAttachment = {
+                openEditor(null)
+                attachmentMenuOpen = true
+            },
+            onNewIncident = {
+                openEditor(null)
+                kind = PrivateEntryKind.Incident
+            },
+        ),
+    )
+    sharingDialog()
 }

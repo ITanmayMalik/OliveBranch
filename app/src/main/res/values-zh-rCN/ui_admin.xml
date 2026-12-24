@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="admin_needs_attention">需要处理</string>
+    <string name="admin_overview">概览</string>
+    <string name="admin_manage">管理</string>
+    <string name="admin_no_open_emergencies">没有待处理的紧急情况</string>
+    <string name="admin_checking_emergencies">正在检查警报…</string>
+    <string name="admin_review_now">立即查看</string>
+    <string name="admin_all_roles">所有角色</string>
+    <string name="admin_next_step">下一步：查看对方的实时位置，然后打开报告。</string>
+    <string name="admin_next_step_location">下一步：查看对方的实时位置。</string>
+    <plurals name="admin_open_emergencies">
+        <item quantity="other">%d 个待处理的紧急情况</item>
+    </plurals>
+    <plurals name="admin_tickets_need_you">
+        <item quantity="other">%d 个工单需要你处理</item>
+    </plurals>
+    <plurals name="admin_open_chats">
+        <item quantity="other">%d 个进行中的聊天</item>
+    </plurals>
+    <string name="admin_status_clocked_out">已下班</string>
+    <string name="admin_status_available">可接待</string>
+    <string name="admin_status_unavailable">暂不接收新聊天</string>
+</resources>

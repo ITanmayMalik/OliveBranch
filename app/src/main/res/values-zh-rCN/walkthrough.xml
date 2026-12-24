@@ -3,7 +3,9 @@
     <string name="walkthrough_subtitle">从目录中选择任意功能，在 Olive Branch 真实界面中开启分步交互式引导。</string>
     <string name="walkthrough_toc_title">目录</string>
     <string name="walkthrough_toc_subtitle">选择想要学习的功能以实地浏览全部工具（共 %1$d 个分类）</string>
-    <string name="walkthrough_toc_step_count">%1$d 步</string>
+    <plurals name="walkthrough_toc_step_count">
+        <item quantity="other">%1$d 步</item>
+    </plurals>
     <string name="walkthrough_start_tour">开始完整引导</string>
     <string name="walkthrough_tour_step_counter">第 %1$d 步（共 %2$d 步）</string>
     <string name="walkthrough_tour_next">下一步</string>
@@ -18,13 +20,13 @@
 
     <string name="walkthrough_topic_cover_title">设置选项卡与秘密入口</string>
     <string name="walkthrough_topic_cover_summary">浏览设置各标签：个人资料与伪装应用、密码与触发短语、隐私及权限。</string>
-    <string name="walkthrough_topic_cover_step_1">在“设置”中选择“每日摘要”或“Olive Fitness”，桌面图标和应用名称会随之切换。</string>
-    <string name="walkthrough_topic_cover_step_2">在伪装页搜索栏输入秘密触发短语，或在伪装页“账户”页面双击小橄榄图标。</string>
+    <string name="walkthrough_topic_cover_step_1">在“设置”中选择“每日摘要”、“Olive Fitness”或“Zen”，桌面图标和应用名称会随之切换。</string>
+    <string name="walkthrough_topic_cover_step_2">在“每日摘要”或“Zen”的搜索栏输入秘密触发短语。在任何伪装应用中，也可以在其“账户”或“设置”页面双击小橄榄图标。</string>
     <string name="walkthrough_topic_cover_step_3">通过 4–6 位应用 PIN 码或 Android 设备锁验证，即可解锁您的安全空间。</string>
 
     <string name="walkthrough_topic_exit_title">首页快捷方式与快速退出</string>
     <string name="walkthrough_topic_exit_summary">了解快速退出、私密相机、我的资料、账户活动和更新提醒。</string>
-    <string name="walkthrough_topic_exit_step_1">在任意私密页面点击角落的“快速退出”悬浮按钮，立即返回伪装应用。</string>
+    <string name="walkthrough_topic_exit_step_1">点按底部角落的快速退出可锁定此区域并返回伪装应用。</string>
     <string name="walkthrough_topic_exit_step_2">切换应用或关闭屏幕时，安全空间会自动锁定。</string>
     <string name="walkthrough_topic_exit_step_3">在“设置 → 隐私”中调整闲置自动锁定时间及防截屏保护。</string>
 
@@ -48,7 +50,7 @@
 
     <string name="walkthrough_topic_chat_title">好友、消息、语音、媒体与通话</string>
     <string name="walkthrough_topic_chat_summary">添加好友或 48 小时邀请码、发送仅限聊天的语音、分享媒体/笔记/计划/定位、通话、搜索与撤回。</string>
-    <string name="walkthrough_topic_chat_step_1">通过用户名搜索添加信任的人，或生成 48 小时有效的一次性邀请码/链接。</string>
+    <string name="walkthrough_topic_chat_step_1">点按“添加联系人”输入邀请码，或生成 48 小时有效的一次性邀请码/链接。</string>
     <string name="walkthrough_topic_chat_step_2">在单聊或群聊中发送加密文字、仅在聊天中保存的语音消息、附件、笔记、安全计划或实时位置。</string>
     <string name="walkthrough_topic_chat_step_3">发起加密语音通话、搜索聊天记录、撤回消息，或打开“聊天信息”查看成员与共享内容。</string>
 
@@ -59,14 +61,14 @@
     <string name="walkthrough_topic_location_step_3">选择正在共享位置的联系人或搜索目的地，开启分段路线导航。</string>
 
     <string name="walkthrough_topic_staff_title">工作人员协助与支持工单</string>
-    <string name="walkthrough_topic_staff_summary">打开支持菜单（+）请求机构工作人员协助或将现有聊天升级为支持工单。</string>
-    <string name="walkthrough_topic_staff_step_1">打开底部支持菜单（+）并点击“请求工作人员协助”，或在现有对话中发起申请。</string>
+    <string name="walkthrough_topic_staff_summary">从主页或消息请求工作人员帮助。等待时可取消。</string>
+    <string name="walkthrough_topic_staff_step_1">从主页或消息请求工作人员帮助。等待时可取消。</string>
     <string name="walkthrough_topic_staff_step_2">等待系统分配在线工作人员（分配完成前可随时取消申请）。</string>
     <string name="walkthrough_topic_staff_step_3">与工作人员沟通、共享相关笔记或计划，并可按需将已接受的好友加入支持工单。</string>
 
     <string name="walkthrough_topic_emergency_title">紧急警报与报告 PDF</string>
-    <string name="walkthrough_topic_emergency_summary">打开支持菜单（+）生成含 GPS 位置的加密紧急 PDF 报告并向机构管理员发出警报。</string>
-    <string name="walkthrough_topic_emergency_step_1">在安全空间的支持菜单（+）中点击“紧急求助”，或在伪装页长按橄榄图标 2 秒。</string>
+    <string name="walkthrough_topic_emergency_summary">在主页或支持菜单中使用紧急按钮生成加密报告，联网时通知管理员。</string>
+    <string name="walkthrough_topic_emergency_step_1">在主页或支持菜单中使用紧急按钮生成加密报告，联网时通知管理员。</string>
     <string name="walkthrough_topic_emergency_step_2">Olive Branch 会将您的资料、事件记录与当前坐标打包为加密 PDF 并存入“文档”。</string>
     <string name="walkthrough_topic_emergency_step_3">联网状态下，机构管理员会收到紧急警报，并可查看报告 PDF 与实时地图位置。</string>
 
@@ -83,20 +85,20 @@
     <string name="walkthrough_topic_activity_step_3">在“设置 → 权限”中查看并授权相机、麦克风、位置、通知和健康数据权限。</string>
 
     <string name="wt_step_quick_exit_fab_title">快速退出与自动锁定</string>
-    <string name="wt_step_quick_exit_fab_body">随时点击右下角“快速退出”，立即锁定安全空间并返回伪装应用。</string>
-    <string name="wt_step_home_header_shortcuts_title">私密相机与顶部快捷方式</string>
-    <string name="wt_step_home_header_shortcuts_body">点击顶部相机可直接拍摄至加密存储，或点击齿轮图标进入设置。</string>
-    <string name="wt_step_home_profile_activity_title">我的资料与账户活动</string>
-    <string name="wt_step_home_profile_activity_body">查看个人资料、检查安全审计日志，或直接点击下方安全工具。</string>
+    <string name="wt_step_quick_exit_fab_body">点按底部角落的快速退出可锁定此区域并返回伪装应用。</string>
+    <string name="wt_step_home_header_shortcuts_title">个人资料与设置</string>
+    <string name="wt_step_home_header_shortcuts_body">点按头像打开我的资料，点按齿轮打开设置。</string>
+    <string name="wt_step_home_profile_activity_title">活动、导览与退出登录</string>
+    <string name="wt_step_home_profile_activity_body">查看账户活动、重新观看导览或退出登录。</string>
     <string name="wt_step_home_feature_grid_title">私密功能磁贴</string>
-    <string name="wt_step_home_feature_grid_body">从此处直接进入笔记与事件、消息、安全计划或加密文档保险库。</string>
+    <string name="wt_step_home_feature_grid_body">打开安全计划、消息、笔记或文档。</string>
 
-    <string name="wt_step_support_menu_staff_title">支持菜单（+）· 工作人员协助</string>
-    <string name="wt_step_support_menu_staff_body">已为您打开 + 菜单：联系机构工作人员，等待期间可随时取消，分配后可邀好友加入工单。</string>
-    <string name="wt_step_support_menu_emergency_title">支持菜单（+）· 紧急 PDF 与警报</string>
+    <string name="wt_step_support_menu_staff_title">工作人员帮助</string>
+    <string name="wt_step_support_menu_staff_body">从主页或消息请求工作人员帮助。等待时可取消。</string>
+    <string name="wt_step_support_menu_emergency_title">紧急报告</string>
     <string name="wt_step_support_menu_emergency_body">在此点击“紧急求助”（或在伪装页长按橄榄 2 秒），保存含 GPS 的加密 PDF 并在联网时警报管理员。</string>
-    <string name="wt_step_support_menu_quick_links_title">支持菜单（+）· 地图、热线与联系人</string>
-    <string name="wt_step_support_menu_quick_links_body">从任何界面展开的 + 菜单中，均可快速打开地图、导览、求助热线和信任联系人。</string>
+    <string name="wt_step_support_menu_quick_links_title">支持菜单</string>
+    <string name="wt_step_support_menu_quick_links_body">在大多数页面，此按钮可打开紧急求助、地图、热线、安全联系人和助手。</string>
 
     <string name="wt_step_plan_primary_tab_title">安全计划 · 首选标签页</string>
     <string name="wt_step_plan_primary_tab_body">查看并编辑主安全计划；修改立即本地保存并在联网后自动同步。</string>
@@ -155,14 +157,14 @@
     <string name="wt_step_contacts_directory_body">保存最多 100 位信任联系人，标记紧急时可安全借宿的人选，并关联您的聊天好友。</string>
 
     <string name="wt_step_profile_overview_title">我的资料 · 账户概览卡片</string>
-    <string name="wt_step_profile_overview_body">集中查看账户角色、用户名、邮箱通知授权、伪装样式及已保存的城市/邮寄地址。</string>
+    <string name="wt_step_profile_overview_body">查看您的角色、用户名和资料完整度，并进行安全检查。私密信息会一直隐藏，直到您选择显示。</string>
     <string name="wt_step_activity_date_filters_title">账户活动 · 日期范围筛选</string>
     <string name="wt_step_activity_date_filters_body">选择本地起始与结束日期时间，重点核查特定时段内的设置变更或登录尝试。</string>
     <string name="wt_step_activity_audit_title">账户活动 · 安全审计日志</string>
     <string name="wt_step_activity_audit_body">审查带时间戳的设置变更、伪装触发解锁、失败 PIN 尝试与截屏/录屏隐私事件。</string>
 
     <string name="wt_step_settings_profile_cover_title">设置（资料页）· 伪装与入口</string>
-    <string name="wt_step_settings_profile_cover_body">切换伪装应用（Daily Digest 或 Olive Fitness），并选择应用 PIN 或设备锁作为安全入口。</string>
+    <string name="wt_step_settings_profile_cover_body">切换伪装应用（Daily Digest、Olive Fitness 或 Zen），并选择应用 PIN 或设备锁作为安全入口。</string>
     <string name="wt_step_settings_profile_details_title">设置（资料页）· 个人身份与邮箱</string>
     <string name="wt_step_settings_profile_details_body">更新姓名、出生日期、邮箱通知同意状态、情况说明及城市/邮寄地址。</string>
     <string name="wt_step_settings_password_account_title">设置（密码页）· 账户密码</string>

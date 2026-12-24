@@ -70,6 +70,8 @@ class OliveActivityLifecycleDeepTest {
         assertTrue(shouldApplyTaskIdentity(null, CoverType.FITNESS, AccountRole.USER))
         assertFalse(shouldApplyTaskIdentity(CoverType.NEWS to AccountRole.USER, CoverType.NEWS, AccountRole.USER))
         assertTrue(shouldApplyTaskIdentity(CoverType.NEWS to AccountRole.USER, CoverType.FITNESS, AccountRole.USER))
+        assertTrue(shouldApplyTaskIdentity(CoverType.FITNESS to AccountRole.USER, CoverType.ZEN, AccountRole.USER))
+        assertFalse(shouldApplyTaskIdentity(CoverType.ZEN to AccountRole.USER, CoverType.ZEN, AccountRole.USER))
 
         assertTrue(shouldRequestNotifications(enabled = true, asked = false, granted = false))
         assertFalse(shouldRequestNotifications(enabled = true, asked = true, granted = false))
@@ -91,6 +93,7 @@ class OliveActivityLifecycleDeepTest {
         state.screen = SessionScreen.Cover
         val fitness = ComponentName(activity, "${activity.packageName}.FitnessLauncher")
         val news = ComponentName(activity, "${activity.packageName}.NewsLauncher")
+        val zen = ComponentName(activity, "${activity.packageName}.ZenLauncher")
         val manager = activity.packageManager
         controller.pause().stop()
         try {
@@ -101,6 +104,12 @@ class OliveActivityLifecycleDeepTest {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, manager.getComponentEnabledSetting(fitness))
             assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, manager.getComponentEnabledSetting(news))
+
+            state.coverType = CoverType.ZEN
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, manager.getComponentEnabledSetting(fitness))
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, manager.getComponentEnabledSetting(news))
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, manager.getComponentEnabledSetting(zen))
         } finally {
             controller.destroy()
         }

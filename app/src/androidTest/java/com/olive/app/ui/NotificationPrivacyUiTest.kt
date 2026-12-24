@@ -3,6 +3,7 @@ package com.olive.app.ui
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
+import android.os.SystemClock
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.olive.app.R
@@ -35,11 +36,32 @@ class NotificationPrivacyUiTest {
         CoverNotificationIdentity.save(context, CoverType.FITNESS, AccountRole.USER)
     }
 
+    /** NotificationManager posts asynchronously. Wait for the replacement before inspecting it. */
+    private fun awaitAlert(id: Int, tag: String? = null, title: Int? = null, body: Int? = null): Notification {
+        val deadline = SystemClock.elapsedRealtime() + 5_000L
+        val expectedTitle = title?.let(context::getString)
+        val expectedBody = body?.let(context::getString)
+        var last: Notification? = null
+        do {
+            last = manager.activeNotifications.firstOrNull { it.id == id && it.tag == tag }?.notification
+            if (last != null &&
+                (expectedTitle == null || last.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() == expectedTitle) &&
+                (expectedBody == null || last.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() == expectedBody)
+            ) return last
+            try {
+                instrumentation.uiAutomation.waitForIdle(50, 250)
+            } catch (_: java.util.concurrent.TimeoutException) {
+                // Retry until the notification service has delivered the replacement or the deadline expires.
+            }
+        } while (SystemClock.elapsedRealtime() < deadline)
+        throw AssertionError("Notification replacement was not delivered. Last title: ${last?.extras?.getCharSequence(Notification.EXTRA_TITLE)}")
+    }
+
     @Test
     fun incomingCallAlertDoesNotShowTheCallersName() {
         CoverNotificationIdentity.save(context, CoverType.FITNESS, AccountRole.USER)
         OliveNotificationManager.showIncomingCall(context, call, "test-caller", "Private caller")
-        val disguisedAlert = manager.activeNotifications.single { it.id == call.hashCode() }.notification
+        val disguisedAlert = awaitAlert(call.hashCode(), title = R.string.olive_fitness)
         assertEquals(OliveNotificationManager.CHANNEL_CALL_INVITES, disguisedAlert.channelId)
         assertEquals(Notification.CATEGORY_CALL, disguisedAlert.category)
         assertEquals(20_000L, disguisedAlert.timeoutAfter)
@@ -50,7 +72,7 @@ class NotificationPrivacyUiTest {
 
         CoverNotificationIdentity.save(context, CoverType.FITNESS, AccountRole.SAFE_CONTACT)
         OliveNotificationManager.showIncomingCall(context, call, "test-caller", "Private caller")
-        val alert = manager.activeNotifications.single { it.id == call.hashCode() }.notification
+        val alert = awaitAlert(call.hashCode(), title = R.string.ui_incoming_call)
         assertEquals(OliveNotificationManager.CHANNEL_CALL_INVITES, alert.channelId)
         assertEquals(Notification.CATEGORY_CALL, alert.category)
         assertEquals(20_000L, alert.timeoutAfter)
@@ -64,7 +86,7 @@ class NotificationPrivacyUiTest {
         CoverNotificationIdentity.save(context, CoverType.NEWS, AccountRole.USER)
         OliveNotificationManager.showSafeUpdate(context, tag = tag)
         OliveNotificationManager.showSafeUpdate(context, body = R.string.notification_new_app_update, tag = tag)
-        val disguisedAlert = manager.activeNotifications.single { it.tag == tag }.notification
+        val disguisedAlert = awaitAlert(0, tag, R.string.ui_daily_digest, R.string.notification_neutral_update)
         assertEquals(OliveNotificationManager.CHANNEL_SAFE_UPDATES, disguisedAlert.channelId)
         assertEquals(context.getString(R.string.ui_daily_digest), disguisedAlert.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
         assertEquals(context.getString(R.string.notification_neutral_update), disguisedAlert.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
@@ -72,7 +94,7 @@ class NotificationPrivacyUiTest {
         CoverNotificationIdentity.save(context, CoverType.NEWS, AccountRole.SAFE_CONTACT)
         OliveNotificationManager.showSafeUpdate(context, tag = tag)
         OliveNotificationManager.showSafeUpdate(context, body = R.string.notification_new_app_update, tag = tag)
-        val alert = manager.activeNotifications.single { it.tag == tag }.notification
+        val alert = awaitAlert(0, tag, body = R.string.notification_new_app_update)
         assertEquals(OliveNotificationManager.CHANNEL_SAFE_UPDATES, alert.channelId)
         assertEquals(context.getString(R.string.notification_new_app_update), alert.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
         assertEquals(context.packageName, alert.contentIntent.creatorPackage)

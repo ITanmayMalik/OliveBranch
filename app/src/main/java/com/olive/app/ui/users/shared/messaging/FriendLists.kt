@@ -3,7 +3,10 @@ package com.olive.app.ui.users.shared.messaging
 
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import com.olive.app.ui.shared.OliveOutlinedCard as OutlinedCard
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
@@ -11,8 +14,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -22,45 +23,27 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
-import com.olive.app.data.account.AccountRole
 import com.olive.app.data.messaging.DirectoryUser
 import com.olive.app.data.messaging.Friend
 import com.olive.app.data.messaging.FriendRequest
-import com.olive.app.data.safety.SafetyDocument
-import com.olive.app.data.media.MediaKind
-import com.olive.app.data.media.OfflineMediaAvailability
-import com.olive.app.data.media.pickerMediaKind
-import com.olive.app.data.messaging.ChatMessage
-import com.olive.app.ui.shared.Muted
-import com.olive.app.ui.shared.OliveGreen
-import com.olive.app.ui.shared.SecureFileOpeningIndicator
-import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
-import com.olive.app.ui.users.shared.navigation.*
-import com.olive.app.ui.users.user.documents.BlurredDocumentPreviewSurface
-import com.olive.app.ui.users.user.documents.NoteAttachmentPreviewStrip
-import java.io.File
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import com.olive.app.ui.users.shared.navigation.SessionMessages
+import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-
 
 /**
  * Keeps the four friend-related lists together while the parent screen handles chat lists.
@@ -85,32 +68,15 @@ internal fun LazyListScope.friendLists(
     // Show incoming requests only when someone is waiting for an answer.
     if (session.messages.incomingFriendRequests.isNotEmpty()) {
         item {
-            val description = stringResource(
-                if (pendingExpanded) R.string.support_expanded else R.string.support_collapsed
+            CollapsibleFriendHeader(
+                label = stringResource(R.string.incoming_friend_requests),
+                icon = Icons.Outlined.PersonAdd,
+                expanded = pendingExpanded,
+                count = session.messages.incomingFriendRequests.size,
+                announcePolite = true,
+                highlightCount = true,
+                onClick = { onPendingExpandedChange(!pendingExpanded) },
             )
-            Row(
-                Modifier.fillMaxWidth()
-                    .clickable { onPendingExpandedChange(!pendingExpanded) }
-                    .semantics {
-                        stateDescription = description
-                        liveRegion = LiveRegionMode.Polite
-                    }
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    if (pendingExpanded) Icons.Outlined.KeyboardArrowDown
-                    else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                    contentDescription = null,
-                )
-                Text(
-                    stringResource(R.string.incoming_friend_requests),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Badge(Modifier.padding(start = 8.dp)) {
-                    Text(session.messages.incomingFriendRequests.size.toString())
-                }
-            }
         }
         if (pendingExpanded) {
             items(session.messages.incomingFriendRequests, key = { "incoming-${it.id}" }) { request ->
@@ -120,31 +86,25 @@ internal fun LazyListScope.friendLists(
     }
 
     item {
-        val description = stringResource(
-            if (outgoingExpanded) R.string.support_expanded else R.string.support_collapsed
+        CollapsibleFriendHeader(
+            label = stringResource(R.string.outgoing_friend_requests),
+            icon = Icons.Outlined.Schedule,
+            expanded = outgoingExpanded,
+            count = session.messages.outgoingFriendRequests.size,
+            onClick = { onOutgoingExpandedChange(!outgoingExpanded) },
         )
-        Row(
-            Modifier.fillMaxWidth()
-                .clickable { onOutgoingExpandedChange(!outgoingExpanded) }
-                .semantics { stateDescription = description }
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                if (outgoingExpanded) Icons.Outlined.KeyboardArrowDown
-                else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                contentDescription = null,
-            )
-            Text(
-                stringResource(R.string.outgoing_friend_requests),
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
     }
     // Expand or collapse the list of sent friend requests.
     if (outgoingExpanded) {
         if (session.messages.outgoingFriendRequests.isEmpty()) {
-            item { Text(stringResource(R.string.no_outgoing_requests), color = Muted) }
+            item {
+                Text(
+                    stringResource(R.string.no_outgoing_requests),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
+                    modifier = Modifier.padding(start = OliveSpace.xl, bottom = OliveSpace.sm),
+                )
+            }
         }
         items(session.messages.outgoingFriendRequests, key = { "outgoing-${it.id}" }) { request ->
             OutgoingRequestRow(session, request)
@@ -152,48 +112,109 @@ internal fun LazyListScope.friendLists(
     }
 
     item {
-        val description = stringResource(
-            if (friendsExpanded) R.string.support_expanded else R.string.support_collapsed
+        CollapsibleFriendHeader(
+            label = stringResource(R.string.friends),
+            icon = Icons.Outlined.Group,
+            expanded = friendsExpanded,
+            count = session.messages.friends.size,
+            onClick = { onFriendsExpandedChange(!friendsExpanded) },
         )
-        Row(
-            Modifier.fillMaxWidth()
-                .clickable { onFriendsExpandedChange(!friendsExpanded) }
-                .semantics { stateDescription = description }
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                if (friendsExpanded) Icons.Outlined.KeyboardArrowDown
-                else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                contentDescription = null,
-            )
-            Text(stringResource(R.string.friends), style = MaterialTheme.typography.titleMedium)
-            if (session.messages.friends.isNotEmpty()) {
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = CircleShape,
-                    modifier = Modifier.padding(start = 8.dp),
-                ) {
-                    Text(
-                        session.messages.friends.size.toString(),
-                        Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-            }
-        }
     }
     // Expand or collapse the accepted-friends list.
     if (friendsExpanded) {
         if (session.messages.friends.isEmpty()) {
-            item { Text(stringResource(R.string.no_friends_yet), color = Muted) }
+            item {
+                Text(
+                    stringResource(R.string.no_friends_yet),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
+                    modifier = Modifier.padding(start = OliveSpace.xl, bottom = OliveSpace.sm),
+                )
+            }
         }
         items(session.messages.friends, key = { "friend-${it.friendshipId}" }) { friend ->
             FriendRow(session, friend, onNoteTargets)
         }
     }
 }
+
+/** The Requests view: people waiting for an answer first, then the requests this account sent. */
+internal fun LazyListScope.friendRequestLists(session: SessionViewModel) {
+    val incoming = session.messages.incomingFriendRequests
+    val outgoing = session.messages.outgoingFriendRequests
+    if (incoming.isEmpty() && outgoing.isEmpty()) {
+        item("requests_empty") {
+            OliveEmptyState(
+                Icons.Outlined.PersonAdd,
+                stringResource(R.string.inbox_rail_requests_empty_title),
+                stringResource(R.string.inbox_rail_requests_empty_message),
+            )
+        }
+        return
+    }
+    if (incoming.isNotEmpty()) {
+        item("requests_incoming_heading") { InboxHeading(stringResource(R.string.incoming_friend_requests)) }
+        items(incoming, key = { "incoming-${it.id}" }) { request -> IncomingRequestRow(session, request) }
+    }
+    if (outgoing.isNotEmpty()) {
+        item("requests_outgoing_heading") { InboxHeading(stringResource(R.string.outgoing_friend_requests)) }
+        items(outgoing, key = { "outgoing-${it.id}" }) { request -> OutgoingRequestRow(session, request) }
+    }
+}
+
+/** Compact section toggle row for incoming requests, outgoing requests, and accepted friends. */
+@Composable
+private fun CollapsibleFriendHeader(
+    label: String,
+    icon: ImageVector,
+    expanded: Boolean,
+    count: Int,
+    announcePolite: Boolean = false,
+    highlightCount: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val description = stringResource(if (expanded) R.string.support_expanded else R.string.support_collapsed)
+    val dark = LocalOliveDark.current
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = if (dark) ElevatedPaper else OliveDepth.pearl,
+        modifier = Modifier.fillMaxWidth()
+            .oliveLayer(OliveLevel.Group, MaterialTheme.shapes.medium)
+            .semantics {
+                stateDescription = description
+                if (announcePolite) liveRegion = LiveRegionMode.Polite
+            },
+    ) {
+        Row(
+            Modifier.fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OliveIconBadge(icon, OliveTileColor.Leaf, 32.dp, filled = highlightCount)
+            Spacer(Modifier.width(OliveSpace.md))
+            Text(
+                label,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            if (count > 0) {
+                Spacer(Modifier.width(OliveSpace.sm))
+                if (highlightCount) InboxCount(count) else OliveChip(count.toString())
+            }
+            Icon(
+                if (expanded) Icons.Outlined.KeyboardArrowDown
+                else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = Muted,
+                modifier = Modifier.padding(start = OliveSpace.sm).size(20.dp),
+            )
+        }
+    }
+}
+
 /**
  * Shows one username result and the friend action currently allowed.
  *
@@ -202,14 +223,16 @@ internal fun LazyListScope.friendLists(
  */
 @Composable
 private fun LazyItemScope.IncomingRequestRow(session: SessionViewModel, request: FriendRequest) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = WarmBannerYellow,
-        modifier = Modifier.animateItem().fillMaxWidth().animateContentSize(),
+    OliveCard(
+        modifier = Modifier.animateItem().fillMaxWidth().padding(bottom = OliveSpace.sm).animateContentSize(),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(request.senderUsername, style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+            FriendIdentity(
+                request.senderUsername,
+                caption = stringResource(R.string.inbox_rail_request_caption),
+                highlighted = true,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                 Button(
                     onClick = { session.messages.acceptFriendRequest(request) },
                     enabled = !session.messages.busy,
@@ -224,6 +247,28 @@ private fun LazyItemScope.IncomingRequestRow(session: SessionViewModel, request:
         }
     }
 }
+
+/** Avatar and username shown at the start of friend rows. */
+@Composable
+private fun FriendIdentity(
+    username: String,
+    modifier: Modifier = Modifier,
+    caption: String? = null,
+    highlighted: Boolean = false,
+) {
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+    ) {
+        InboxRingAvatar(username, size = 52.dp, highlighted = highlighted)
+        Column(Modifier.weight(1f, fill = false)) {
+            Text(username, style = MaterialTheme.typography.titleMedium)
+            if (caption != null) Text(caption, style = MaterialTheme.typography.bodyMedium, color = Muted)
+        }
+    }
+}
+
 /**
  * Shows a sent friend request and lets the user cancel it.
  *
@@ -232,21 +277,16 @@ private fun LazyItemScope.IncomingRequestRow(session: SessionViewModel, request:
  */
 @Composable
 private fun LazyItemScope.OutgoingRequestRow(session: SessionViewModel, request: FriendRequest) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = SoftCardSurface,
-        modifier = Modifier.animateItem().fillMaxWidth().animateContentSize(),
+    OliveCard(
+        modifier = Modifier.animateItem().fillMaxWidth().padding(bottom = OliveSpace.sm).animateContentSize(),
     ) {
-        Row(
-            Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // The button drops under the name when large text leaves no room beside it.
+        FlowRow(
+            Modifier.fillMaxWidth().padding(OliveSpace.md),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                request.recipientUsername,
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-            )
+            FriendIdentity(request.recipientUsername, Modifier.align(Alignment.CenterVertically))
             OutlinedButton(
                 onClick = { session.messages.cancelFriendRequest(request) },
                 enabled = !session.messages.busy,
@@ -270,468 +310,252 @@ private fun LazyItemScope.FriendRow(
     friend: Friend,
     onNoteTargets: (List<DirectoryUser>) -> Unit,
 ) {
-    Row(Modifier.animateItem().fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(
-            onClick = { session.messages.startConversation(friend) },
-            enabled = !session.messages.busy,
-            modifier = Modifier.weight(1f).testTag("friend_" + friend.uid),
-        ) {
-            Text(friend.username, Modifier.weight(1f), textAlign = TextAlign.Start)
-            Text(stringResource(R.string.message))
-        }
-        TextButton(onClick = {
-            onNoteTargets(listOf(DirectoryUser(friend.uid, friend.username)))
-        }) { Text(stringResource(R.string.private_note)) }
-    }
-}
-
-// All safe app roles, shows messages, attachments, and chat actions.
-
-
-/**
- * Shows text or the correct viewer button for one chat message.
- *
- * @param session Shared session view model owning application state and actions.
- * @param onOpenMedia Called when open media is triggered.
- */
-@Composable
-internal fun ChatMessageBody(
-    chat: ChatMessage, session: SessionViewModel, mine: Boolean,
-    sender: String,
-    onOpenMedia: (SafetyDocument, File) -> Unit
-) {
-    val parts = chat.body.split(":", limit = 3)
-    if (!chat.unsent && parts.firstOrNull() == "SHARED_VOICE" &&
-        parts.getOrNull(1)?.matches(Regex("[A-Za-z0-9_-]{1,64}")) == true
+    val messageLabel = stringResource(R.string.message)
+    Row(
+        Modifier.animateItem().fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!session.privacyBlackout) key(session.coverAccountId, chat.id) {
-            VoiceMessageBubble(parts[1], parts.getOrNull(2).orEmpty(), session, mine)
+        Row(
+            Modifier.weight(1f).clip(MaterialTheme.shapes.large)
+                .clickable(enabled = !session.messages.busy, onClickLabel = messageLabel, role = Role.Button) {
+                    session.messages.startConversation(friend)
+                }
+                .testTag("friend_" + friend.uid)
+                .heightIn(min = 64.dp).padding(OliveSpace.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        ) {
+            FriendIdentity(friend.username, Modifier.weight(1f))
+            // Enlarged names need this width, and the whole row already opens the chat.
+            if (LocalDensity.current.fontScale < LARGE_TEXT_SCALE) OliveChip(messageLabel)
         }
-        return
-    }
-    if (!chat.unsent && parts.firstOrNull() == "SHARED_MEDIA" && parts.size >= 2) {
-        SharedMediaMessage(parts[1], parts.getOrNull(2).orEmpty(), session, mine, onOpenMedia, sender)
-        return
-    }
-    val senderDescription = stringResource(R.string.chat_attachment_sender, sender)
-    // An unsent location card can still be removed before it reaches the chat.
-    if (!chat.unsent && parts.firstOrNull() == "SHARED_LOCATION") {
-        val expiresAt = parts.getOrNull(1)?.toLongOrNull() ?: 0L
-        val active = expiresAt > System.currentTimeMillis()
-        val status = if (active) {
-            stringResource(
-                R.string.shared_location_active_until,
-                DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
-                    .format(Instant.ofEpochMilli(expiresAt)),
+        OliveIconButton(onClick = { onNoteTargets(listOf(DirectoryUser(friend.uid, friend.username))) }) {
+            Icon(
+                Icons.Outlined.EditNote,
+                stringResource(R.string.inbox_rail_note_for, friend.username),
+                tint = MaterialTheme.colorScheme.primary,
             )
-        } else stringResource(R.string.shared_location_ended)
-        val dark = LocalOliveDark.current
-        Surface(
-            onClick = { session.navigation.openSafePage(SafePage.Location) }, shape = MaterialTheme.shapes.medium,
-            color = if (mine) Color.White.copy(alpha = .2f) else if (dark) Color.White.copy(alpha = .08f) else Color.Black.copy(alpha = .05f),
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                .testTag("shared_live_location")
-                .semantics { stateDescription = senderDescription }
-        ) {
-            Column {
-                Surface(
-                    color = if (mine) Color.Black.copy(alpha = .22f) else MaterialTheme.colorScheme.primary.copy(alpha = .16f),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(Icons.Outlined.LocationOn, null)
-                        Text(
-                            stringResource(R.string.shared_live_location),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                        )
-                    }
-                }
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        status,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Text(
-                        stringResource(R.string.open_location_map),
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                    )
-                }
-            }
-        }
-        return
-    }
-    // An unsent safety plan card can still be removed before it reaches the chat.
-    if (!chat.unsent && parts.firstOrNull() == "SHARED_SAFETY_PLAN") {
-        val dark = LocalOliveDark.current
-        Surface(
-            shape = MaterialTheme.shapes.medium,
-            color = if (mine) Color.White.copy(alpha = .2f) else if (dark) Color.White.copy(alpha = .08f) else Color.Black.copy(alpha = .05f),
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        ) {
-            Row(
-                Modifier.padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(Icons.Outlined.HealthAndSafety, stringResource(R.string.shared_safety_plan))
-                Text(stringResource(R.string.shared_safety_plan), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-            }
-        }
-        return
-    }
-    val shared = parts.firstOrNull() in setOf("SHARED_NOTE", "SHARED_INCIDENT") && parts.size >= 2
-    if (chat.unsent || !shared) {
-        Text(
-            when {
-                chat.unsent -> stringResource(R.string.message_unsent)
-                chat.body.isBlank() -> stringResource(R.string.encrypted_message_unavailable)
-                else -> chat.body
-            }, fontStyle = if (chat.unsent) androidx.compose.ui.text.font.FontStyle.Italic else null
-        )
-        return
-    }
-    val incident = parts[0] == "SHARED_INCIDENT"
-    val title = parts.getOrNull(2).orEmpty().ifBlank { stringResource(R.string.encrypted_document) }
-    val matchingEntry = session.privateEntries.firstOrNull { it.id == parts[1] }
-        ?: session.sharedPrivateEntries.firstOrNull { it.entry.id == parts[1] }?.entry
-    val dark = LocalOliveDark.current
-    Surface(
-        onClick = { session.messages.openSharedPrivateEntry(parts[1]) }, shape = MaterialTheme.shapes.medium,
-        color = if (mine) Color.White.copy(alpha = .2f) else if (dark) Color.White.copy(alpha = .08f) else Color.Black.copy(alpha = .05f),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-            .semantics { stateDescription = senderDescription }
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    if (incident) Icons.Outlined.Warning else Icons.Outlined.Lock,
-                    stringResource(if (incident) R.string.shared_incident_report else R.string.shared_private_note)
-                )
-                Column {
-                    Text(
-                        stringResource(if (incident) R.string.shared_incident_report else R.string.shared_private_note),
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                    Text(
-                        title, style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                    )
-                }
-            }
-            if (matchingEntry?.attachmentIds?.isNotEmpty() == true) {
-                NoteAttachmentPreviewStrip(
-                    attachmentIds = matchingEntry.attachmentIds,
-                    viewerUid = session.coverAccountId,
-                    controller = session.documents,
-                )
-            }
         }
     }
 }
 
-/**
- * Shared safe app conversation screen shows this shared media message view so the user can view its details and use its actions.
- *
- * @param name Display name of the shared media file.
- * @param session Shared session view model owning application state and actions.
- * @param onOpen Called when the user opens the shared media.
- * @param onLightSurface Whether to use styling intended for a light background.
- */
 @Composable
-internal fun SharedMediaMessage(
-    id: String, name: String, session: SessionViewModel, mine: Boolean,
-    onOpen: (SafetyDocument, File) -> Unit,
-    sender: String? = null,
-    onLightSurface: Boolean = false,
-) {
-    val opening = id in session.documents.state.openingDocumentIds
-    val document = session.documents.documentById(id)
-    val offline = session.media?.offlineCopies?.get(id) ?: OfflineMediaAvailability.NOT_CACHED
-    val error = session.documents.state.attachmentErrors[id]
-    val senderDescription = sender?.let { stringResource(R.string.chat_attachment_sender, it) }
-    LaunchedEffect(session.coverAccountId, id, document?.id) {
-        val uid = session.coverAccountId ?: return@LaunchedEffect
-        session.documents.requestPreviewById(uid, id)
-    }
-    val displayName = document?.name?.takeIf { it.isNotBlank() }
-        ?: name.ifBlank { stringResource(R.string.encrypted_document) }
-    val resolvedMime = document?.mimeType.orEmpty()
-    val isAudio = pickerMediaKind(resolvedMime) == MediaKind.AUDIO
-    val offlineCached = offline in setOf(
-        OfflineMediaAvailability.AVAILABLE,
-        OfflineMediaAvailability.REVALIDATION_REQUIRED,
-    )
-    val openMedia: () -> Unit = {
-        val uid = session.coverAccountId
-        if (uid != null && !opening) {
-            session.documents.openShared(uid, id) { doc, local -> onOpen(doc, local) }
-        }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val mediaContent: @Composable () -> Unit = {
-            if (!isAudio) {
-                BlurredDocumentPreviewSurface(
-                    document = document,
-                    preview = session.documents.previewFor(id),
-                    loading = session.documents.isPreviewLoading(id),
-                    fallbackMimeType = resolvedMime,
-                    fallbackName = displayName,
-                    offlineCached = offlineCached,
-                    opening = opening,
-                    modifier = Modifier.fillMaxWidth().height(148.dp),
-                )
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (opening && isAudio) SecureFileOpeningIndicator()
-                Text(
-                    text = displayName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (onLightSurface) {
-            Surface(
-                onClick = openMedia,
-                enabled = !opening,
-                shape = MaterialTheme.shapes.medium,
-                color = ElevatedPaper,
-                contentColor = Ink,
-                border = androidx.compose.foundation.BorderStroke(1.dp, ChatBorder),
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("shared_media_$id")
-                    .semantics { if (senderDescription != null) stateDescription = senderDescription },
-            ) {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    mediaContent()
-                }
-            }
+internal fun AddSomeoneSheet(session: SessionViewModel, onDismiss: () -> Unit) {
+    var sharing by remember { mutableStateOf(false) }
+    val uid = session.coverAccountId.orEmpty()
+    InboxSheet(
+        title = stringResource(if (sharing) R.string.friend_invite else R.string.inbox_add_someone),
+        onDismiss = onDismiss,
+    ) {
+        if (sharing) {
+            FriendInviteContent(
+                uid,
+                createInvite = { refresh -> session.messages.createFriendInvite(uid, refresh) },
+                observeUnavailable = { code, onUnavailable ->
+                    session.messages.observeFriendInviteUnavailable(uid, code, onUnavailable)
+                },
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            com.olive.app.ui.shared.OliveTextButton(onClick = { sharing = false }) { Text(stringResource(R.string.back)) }
         } else {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(enabled = !opening, onClick = openMedia)
-                    .testTag("shared_media_$id")
-                    .semantics { if (senderDescription != null) stateDescription = senderDescription },
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
-                mediaContent()
+                AddSomeoneIntro()
+                if (session.localMode) OliveNotice(stringResource(R.string.inbox_offline), icon = Icons.Outlined.CloudOff)
+                AddSomeonePanel {
+                    Text(stringResource(R.string.inbox_rail_invite_prompt), style = MaterialTheme.typography.titleSmall)
+                    Button(
+                        onClick = { sharing = true },
+                        enabled = !session.localMode,
+                        modifier = Modifier.fillMaxWidth().testTag("friend_invite").walkthroughTarget("friend_invite"),
+                    ) {
+                        Icon(Icons.Outlined.PersonAdd, null, Modifier.size(20.dp))
+                        Spacer(Modifier.width(OliveSpace.sm))
+                        Text(stringResource(R.string.friend_invite))
+                    }
+                }
+                AddSomeonePanel {
+                    InviteCodeEntry(
+                        messages = session.messages,
+                        enabled = !session.localMode,
+                        accountUid = session.coverAccountId,
+                        inSheet = true,
+                        onConnected = { session.messages.ensureMessagingObservation() },
+                    )
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.friend_invite_done)) }
             }
-        }
-        if (document?.objectKey?.isNotBlank() == true &&
-            canManageSharedMediaOfflineCopy(session.accountRole)
-        ) {
-            val cached = offline in setOf(
-                OfflineMediaAvailability.AVAILABLE,
-                OfflineMediaAvailability.REVALIDATION_REQUIRED,
-            )
-            TextButton(
-                onClick = {
-                    if (cached) session.documents.removeOfflineCopy(document)
-                    else session.documents.makeAvailableOffline(document)
-                },
-                enabled = offline != OfflineMediaAvailability.SAVING,
-                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp),
-                colors = if (mine && !onLightSurface) ButtonDefaults.textButtonColors(
-                    contentColor = Paper,
-                    disabledContentColor = OliveLight.PaleOlive,
-                ) else ButtonDefaults.textButtonColors(),
-                modifier = Modifier.defaultMinSize(minHeight = 32.dp).testTag("shared_media_offline_$id"),
-            ) {
-                Text(stringResource(when {
-                    offline == OfflineMediaAvailability.SAVING -> R.string.documents_saving_offline
-                    cached -> R.string.documents_remove_offline_copy
-                    else -> R.string.documents_make_available_offline
-                }))
-            }
-            if (offline == OfflineMediaAvailability.RECENT_AVAILABLE) Text(
-                stringResource(R.string.documents_recently_cached),
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        error?.let {
-            Text(
-                it,
-                color = if (mine && !onLightSurface) OliveErrorContainer else MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                    .testTag("shared_media_error_$id"),
-            )
         }
     }
 }
 
-/**
- * Checks whether the caller can manage shared media offline copy.
- *
- * @param role Account role determining workspace permissions.
- * @return True when can manage shared media offline copy.
- */
-internal fun canManageSharedMediaOfflineCopy(role: AccountRole) =
-    role == AccountRole.USER || role == AccountRole.SAFE_CONTACT
-
-/**
- * Shows the controls for sharing an invite and connecting with an existing code.
- *
- * @param session The signed in session that creates and claims invites.
- * @param unreadOnly Optional unread-only filter state to render alongside the invite button.
- * @param onUnreadOnlyChange Optional callback invoked when the unread-only filter is toggled.
- * @param modifier Compose modifier applied to the root layout.
- */
+/** Warm opening line. It stays short so both ways to connect fit on the first screen. */
 @Composable
-internal fun FriendInviteControls(
-    session: SessionViewModel,
-    unreadOnly: Boolean? = null,
-    onUnreadOnlyChange: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
-) {
-    var opened by remember(session.coverAccountId) { mutableStateOf(false) }
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (unreadOnly != null) Arrangement.SpaceBetween else Arrangement.End,
-        ) {
-            if (unreadOnly != null && onUnreadOnlyChange != null) {
-                FilterChip(
-                    selected = unreadOnly,
-                    onClick = onUnreadOnlyChange,
-                    label = { Text(stringResource(R.string.chat_unread_only)) },
+private fun AddSomeoneIntro() {
+    Row(
+        Modifier.fillMaxWidth().oliveGlass(oliveCorners(24.dp), elevation = 4.dp).padding(OliveSpace.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+    ) {
+        OliveIconBadge(Icons.Outlined.Groups, OliveTileColor.Leaf, 48.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                stringResource(R.string.inbox_rail_add_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(stringResource(R.string.inbox_rail_add_message), style = MaterialTheme.typography.bodyMedium, color = Muted)
+        }
+    }
+}
+
+@Composable
+private fun AddSomeonePanel(content: @Composable ColumnScope.() -> Unit) {
+    OliveCard(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().padding(OliveSpace.md),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            content = content,
+        )
+    }
+}
+
+@Composable
+internal fun WalkthroughInviteClaim(session: SessionViewModel, onDismiss: () -> Unit) {
+    WalkthroughInWindowDialog(
+        dialogTargetId = "friend_invite_code_popup",
+        title = { Text(stringResource(R.string.inbox_add_someone)) },
+        onDismiss = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.friend_invite_done)) } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                InviteCodeEntry(
+                    messages = session.messages,
+                    enabled = !session.localMode,
+                    accountUid = session.coverAccountId,
+                    inSheet = true,
+                    onConnected = { session.messages.ensureMessagingObservation() },
                 )
             }
-            Button(
-                onClick = { opened = true },
-                enabled = !session.localMode,
-                modifier = Modifier.walkthroughTarget("friend_invite").testTag("friend_invite")
-            ) {
-                Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.friend_invite))
-            }
-        }
-        InviteCodeEntry(
-            messages = session.messages,
-            enabled = !session.localMode,
-            accountUid = session.coverAccountId,
-            onConnected = { session.messages.ensureMessagingObservation() }
-        )
-    }
-    if (opened) {
-        val uid = session.coverAccountId.orEmpty()
-        FriendInviteDialog(
-            uid,
-            createInvite = { refresh -> session.messages.createFriendInvite(uid, refresh) },
-            observeUnavailable = { code, onUnavailable ->
-                session.messages.observeFriendInviteUnavailable(uid, code, onUnavailable)
-            },
-            onDismiss = { opened = false },
-        )
-    }
+        },
+    )
 }
 
-/**
- * Lets someone claim an invite code and displays the result in place.
- *
- * @param messages The messaging controller that claims the code.
- * @param enabled Whether the user can enter and submit a code.
- * @param accountUid The account claiming the invite, if already known to the caller.
- * @param onConnected Runs after the code is claimed successfully.
- */
+/** Lets the signed-in account claim an invite code. */
 @Composable
 internal fun InviteCodeEntry(
     messages: SessionMessages,
     enabled: Boolean = true,
     accountUid: String? = null,
+    inSheet: Boolean = false,
     onConnected: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
-    var code by remember { mutableStateOf("") }
+    val stacked = inSheet || LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val focus = remember { FocusRequester() }
+    var code by remember(accountUid) { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var fieldError by remember { mutableStateOf(false) }
+    var actionError by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf<String?>(null) }
     var shakeAttempt by remember { mutableIntStateOf(0) }
-    val effectiveShake = rememberFieldErrorShakeTrigger(error, shakeAttempt)
-    OutlinedCard(
-        modifier = Modifier.fillMaxWidth().walkthroughTarget("friend_invite_code_card"),
-        shape = MaterialTheme.shapes.medium,
-    ) {
+    val required = stringResource(R.string.inbox_invite_required)
+    val effectiveShake = rememberFieldErrorShakeTrigger(required.takeIf { fieldError }, shakeAttempt)
+
+    fun submit() {
+        if (code.isBlank()) {
+            fieldError = true
+            shakeAttempt += 1
+            focus.requestFocusSafely()
+            return
+        }
+        busy = true
+        actionError = false
+        connected = null
+        scope.launch {
+            try {
+                connected = messages.claimFriendInvite(accountUid, code)
+                code = ""
+                onConnected()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                actionError = true
+            } finally {
+                busy = false
+            }
+        }
+    }
+    val content: @Composable () -> Unit = {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            modifier = Modifier.fillMaxWidth().walkthroughTarget("friend_invite_code_card"),
         ) {
-            Text(stringResource(R.string.friend_invite_question), style = MaterialTheme.typography.titleSmall)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Text(
+                stringResource(if (inSheet) R.string.inbox_invite_prompt else R.string.friend_invite_question),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            val inputField: @Composable (Modifier) -> Unit = { fieldMod ->
                 OutlinedTextField(
                     value = code,
-                    onValueChange = { code = it.take(32); error = null },
+                    onValueChange = {
+                        code = it.take(32)
+                        fieldError = false
+                    },
                     label = { Text(stringResource(R.string.friend_invite_code)) },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
                     enabled = enabled && !busy,
-                    isError = error != null,
+                    isError = fieldError,
+                    supportingText = if (fieldError) {
+                        { AccessibleMessage(required, color = MaterialTheme.colorScheme.error) }
+                    } else null,
                     colors = oliveTextFieldColors(),
-                    modifier = Modifier.weight(1f).testTag("friend_invite_code").oliveErrorShake(effectiveShake)
+                    modifier = fieldMod.testTag("friend_invite_code")
+                        .focusRequester(focus).oliveErrorShake(effectiveShake).keepVisibleWhileTyping(),
                 )
-                val codeRequiredText = stringResource(R.string.friend_invite_code)
+            }
+            val actionButton: @Composable () -> Unit = {
                 Button(
-                    onClick = {
-                        if (code.isBlank()) {
-                            error = codeRequiredText
-                            shakeAttempt += 1
-                            return@Button
-                        }
-                        busy = true; error = null; connected = null
-                        scope.launch {
-                            try {
-                                connected = messages.claimFriendInvite(accountUid, code)
-                                code = ""
-                                onConnected()
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (failure: Exception) {
-                                error = failure.localizedMessage
-                                shakeAttempt += 1
-                            } finally {
-                                busy = false
-                            }
-                        }
-                    },
+                    onClick = ::submit,
                     enabled = enabled && !busy,
-                    modifier = Modifier.testTag("friend_invite_claim")
+                    modifier = Modifier.testTag("friend_invite_claim"),
                 ) {
+                    if (busy) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(OliveSpace.sm))
+                    }
                     Text(stringResource(if (busy) R.string.friend_invite_connecting else R.string.friend_invite_connect))
                 }
             }
+            if (stacked) {
+                inputField(Modifier.fillMaxWidth())
+                actionButton()
+            } else Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                inputField(Modifier.weight(1f))
+                actionButton()
+            }
             connected?.let {
-                Text(
+                AccessibleMessage(
                     stringResource(R.string.friend_invite_connected, it),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
-            error?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
+            if (actionError) InboxFailure(
+                stringResource(R.string.inbox_invite_claim_failed),
+                onDismiss = { actionError = false },
+            )
         }
+    }
+    if (inSheet) content()
+    else OliveCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(OliveSpace.md)) { content() }
     }
 }

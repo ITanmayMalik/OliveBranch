@@ -1,0 +1,30 @@
+<resources>
+    <string name="nav_safety">Safety</string>
+    <string name="nav_vault">Vault</string>
+    <string name="nav_more">More</string>
+    <string name="nav_test">Local test · Offline</string>
+    <string name="nav_sync">Changes waiting to sync</string>
+    <string name="nav_recent">Recent activity</string>
+    <string name="nav_shortcuts">Quick actions</string>
+    <string name="nav_support">Talk to someone</string>
+    <string name="nav_unread">Unread messages</string>
+    <string name="nav_appearance">Appearance</string>
+    <string name="nav_groups">Account and access</string>
+    <string name="nav_device">On this device</string>
+    <string name="nav_tools">Personal tools</string>
+    <string name="nav_test_help">Use fictional information. Messages and cloud services are unavailable.</string>
+    <string name="nav_plan_continue">Continue your plan</string>
+    <string name="nav_home_default_hint">Support and safety tools ready</string>
+    <string name="nav_tile_plan_hint">Checklist and steps</string>
+    <string name="nav_tile_notes_hint">Private and hidden</string>
+    <string name="nav_tile_docs_hint">Encrypted vault</string>
+    <string name="nav_tile_hotlines_hint">Crisis and local help</string>
+    <string name="nav_appearance_cord_hint">Pull cord to switch</string>
+    <string name="nav_people">People</string>
+    <string name="nav_queue">Queue</string>
+    <string name="nav_consultations">Plans</string>
+    <string name="nav_map">Map</string>
+    <string name="nav_emergencies">Alerts</string>
+    <string name="nav_management">Manage</string>
+    <string name="nav_resources">Resources</string>
+</resources>

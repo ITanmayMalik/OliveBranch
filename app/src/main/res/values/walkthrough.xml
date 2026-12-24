@@ -3,7 +3,10 @@
     <string name="walkthrough_subtitle">Pick any feature from the Table of Contents to start an interactive guided tour right inside the live Olive Branch screens.</string>
     <string name="walkthrough_toc_title">Table of contents</string>
     <string name="walkthrough_toc_subtitle">Choose any feature to tour all of its tools live (%1$d categories)</string>
-    <string name="walkthrough_toc_step_count">%1$d steps</string>
+    <plurals name="walkthrough_toc_step_count">
+        <item quantity="one">%1$d step</item>
+        <item quantity="other">%1$d steps</item>
+    </plurals>
     <string name="walkthrough_start_tour">Start full walkthrough</string>
     <string name="walkthrough_tour_step_counter">Step %1$d of %2$d</string>
     <string name="walkthrough_tour_next">Next</string>
@@ -18,13 +21,13 @@
 
     <string name="walkthrough_topic_cover_title">Settings tabs &amp; secret entry</string>
     <string name="walkthrough_topic_cover_summary">Tour every Settings tab: Profile &amp; Cover disguise, Password &amp; Trigger phrase, Privacy, and Permissions.</string>
-    <string name="walkthrough_topic_cover_step_1">Pick Daily Digest or Olive Fitness in Settings so the launcher icon and app name blend in on your phone.</string>
-    <string name="walkthrough_topic_cover_step_2">Type your secret trigger phrase into the cover search bar, or double-tap the tiny olive icon in the cover Account screen.</string>
+    <string name="walkthrough_topic_cover_step_1">Pick Daily Digest, Olive Fitness or Zen in Settings so the launcher icon and app name blend in on your phone.</string>
+    <string name="walkthrough_topic_cover_step_2">In Daily Digest or Zen, type your secret trigger phrase into the search bar. In any cover, you can double-tap the tiny olive icon on its Account or Settings page.</string>
     <string name="walkthrough_topic_cover_step_3">Pass your 4–6 digit app PIN or Android device lock check to unlock Your Safe Space.</string>
 
     <string name="walkthrough_topic_exit_title">Home shortcuts &amp; Quick Exit</string>
-    <string name="walkthrough_topic_exit_summary">Explore Quick Exit, the quick Camera capture button, My profile, Account activity, and update reminders.</string>
-    <string name="walkthrough_topic_exit_step_1">Tap the floating Quick Exit button in the corner of any private screen to immediately return to your cover app.</string>
+    <string name="walkthrough_topic_exit_summary">Explore Quick Exit, the private camera, My profile, Account activity, and update reminders.</string>
+    <string name="walkthrough_topic_exit_step_1">Use Quick exit in the bottom corner to lock this area and return to your cover app.</string>
     <string name="walkthrough_topic_exit_step_2">Switching apps or turning off your screen locks Your Safe Space automatically.</string>
     <string name="walkthrough_topic_exit_step_3">In Settings → Privacy, adjust the idle-lock timer (and optional screen-capture protection) to fit your routine.</string>
 
@@ -48,7 +51,7 @@
 
     <string name="walkthrough_topic_chat_title">Friends, messages, voice, media &amp; calls</string>
     <string name="walkthrough_topic_chat_summary">Add friends or 48h invites, send chat-only voice notes, share media/notes/plans/location, call, search, unsend, and check Chat Info.</string>
-    <string name="walkthrough_topic_chat_step_1">Add trusted people by username search or generate a 48-hour one-time invite code or link.</string>
+    <string name="walkthrough_topic_chat_step_1">Tap Add someone to enter a friend’s code or share a 48-hour one-time invite code or link.</string>
     <string name="walkthrough_topic_chat_step_2">Exchange encrypted text, chat-only voice messages, attachments, notes, safety plans, or live locations in direct or group chats.</string>
     <string name="walkthrough_topic_chat_step_3">Start an encrypted voice call, search messages, unsend your messages, or open Chat Info to review members and shared items.</string>
 
@@ -59,14 +62,14 @@
     <string name="walkthrough_topic_location_step_3">Select a contact sharing with you or search a destination to start turn-by-turn route navigation.</string>
 
     <string name="walkthrough_topic_staff_title">Staff help &amp; support chats</string>
-    <string name="walkthrough_topic_staff_summary">Open the Support menu (+) to request an organization staff advocate or escalate an existing conversation.</string>
-    <string name="walkthrough_topic_staff_step_1">Open the Support menu (+) and tap Request help from staff, or request staff support from an existing conversation.</string>
+    <string name="walkthrough_topic_staff_summary">Request staff help from Home or Messages. You can cancel while waiting.</string>
+    <string name="walkthrough_topic_staff_step_1">Request staff help from Home or Messages. You can cancel while waiting.</string>
     <string name="walkthrough_topic_staff_step_2">Wait while Olive Branch assigns an available staff member (you can cancel the request anytime before assignment).</string>
     <string name="walkthrough_topic_staff_step_3">Chat with assigned staff, share relevant notes or plans, and optionally add an accepted friend to the support ticket.</string>
 
     <string name="walkthrough_topic_emergency_title">Emergency alert &amp; PDF report</string>
-    <string name="walkthrough_topic_emergency_summary">Open the Support menu (+) to compile an encrypted emergency PDF with GPS and notify organization administrators.</string>
-    <string name="walkthrough_topic_emergency_step_1">Trigger Emergency from the Support menu (+) inside Your Safe Space, or press and hold the cover olive icon for 2 seconds.</string>
+    <string name="walkthrough_topic_emergency_summary">Use Emergency on Home or in the support menu to create an encrypted report and alert administrators when online.</string>
+    <string name="walkthrough_topic_emergency_step_1">Use Emergency on Home or in the support menu to create an encrypted report and alert administrators when online.</string>
     <string name="walkthrough_topic_emergency_step_2">Olive Branch compiles your profile details, incident records, and current coordinates into an encrypted PDF in Documents.</string>
     <string name="walkthrough_topic_emergency_step_3">When online, organization administrators receive an emergency alert with your report and live map tracking.</string>
 
@@ -84,20 +87,20 @@
 
     <!-- Multi-step tour titles and bodies -->
     <string name="wt_step_quick_exit_fab_title">Quick Exit &amp; auto-lock</string>
-    <string name="wt_step_quick_exit_fab_body">Tap Quick exit in the bottom-right corner anytime to lock Your Safe Space and jump back to your cover app.</string>
-    <string name="wt_step_home_header_shortcuts_title">Private camera &amp; header shortcuts</string>
-    <string name="wt_step_home_header_shortcuts_body">Use the top camera icon for private capture straight into encrypted storage, or the gear icon to open Settings.</string>
-    <string name="wt_step_home_profile_activity_title">My profile &amp; Account activity</string>
-    <string name="wt_step_home_profile_activity_body">Check My profile details, audit Account activity logs, or jump into your tools below.</string>
+    <string name="wt_step_quick_exit_fab_body">Use Quick exit in the bottom corner to lock this area and return to your cover app.</string>
+    <string name="wt_step_home_header_shortcuts_title">Profile and settings</string>
+    <string name="wt_step_home_header_shortcuts_body">Your picture opens My profile. The gear opens Settings.</string>
+    <string name="wt_step_home_profile_activity_title">Activity, tour and sign out</string>
+    <string name="wt_step_home_profile_activity_body">See your account activity, take this tour again or sign out.</string>
     <string name="wt_step_home_feature_grid_title">Private feature tiles</string>
-    <string name="wt_step_home_feature_grid_body">Open Notes &amp; incidents, Messages, Safety plan, or encrypted Documents directly from this dashboard grid.</string>
+    <string name="wt_step_home_feature_grid_body">Open your safety plan, messages, notes or documents.</string>
 
-    <string name="wt_step_support_menu_staff_title">Support menu (+) · Staff help</string>
-    <string name="wt_step_support_menu_staff_body">We opened the + menu for you: tap Request help from staff to match with an advocate, cancel anytime while waiting, or add a friend later.</string>
-    <string name="wt_step_support_menu_emergency_title">Support menu (+) · Emergency PDF &amp; alert</string>
+    <string name="wt_step_support_menu_staff_title">Staff help</string>
+    <string name="wt_step_support_menu_staff_body">Request staff help from Home or Messages. You can cancel while waiting.</string>
+    <string name="wt_step_support_menu_emergency_title">Emergency report</string>
     <string name="wt_step_support_menu_emergency_body">Tap Emergency here (or long-press the cover olive for 2s) to save an encrypted GPS PDF in Documents and alert admins when online.</string>
-    <string name="wt_step_support_menu_quick_links_title">Support menu (+) · Map, hotlines &amp; contacts</string>
-    <string name="wt_step_support_menu_quick_links_body">Open Map view, Walkthrough, Hotline resources, or Trusted contacts from the expanded + menu on any screen.</string>
+    <string name="wt_step_support_menu_quick_links_title">Support menu</string>
+    <string name="wt_step_support_menu_quick_links_body">This button opens Emergency, the map, hotlines, safe contacts and the helper from most pages.</string>
 
     <string name="wt_step_plan_primary_tab_title">Safety plan · Primary tab</string>
     <string name="wt_step_plan_primary_tab_body">View and edit your primary safety steps; changes save locally right away and sync automatically when online.</string>
@@ -156,14 +159,14 @@
     <string name="wt_step_contacts_directory_body">Add up to 100 trusted contacts, mark who is safe to stay with in an emergency, and link entries to chat friends.</string>
 
     <string name="wt_step_profile_overview_title">My profile · Account summary cards</string>
-    <string name="wt_step_profile_overview_body">Review your account role, username, email consent status, cover disguise, and saved delivery/city details in one view.</string>
+    <string name="wt_step_profile_overview_body">See your role, username and how complete your profile is, and run the security check-up. Private details stay hidden until you choose to show them.</string>
     <string name="wt_step_activity_date_filters_title">Account activity · Date range filter</string>
     <string name="wt_step_activity_date_filters_body">Pick optional local From and To dates/times to inspect suspicious sign-ins or settings edits in a specific window.</string>
     <string name="wt_step_activity_audit_title">Account activity · Security audit logs</string>
     <string name="wt_step_activity_audit_body">Inspect timestamped Settings edits, cover trigger unlocks, failed PIN attempts, and screen-capture privacy events.</string>
 
     <string name="wt_step_settings_profile_cover_title">Settings (Profile tab) · Cover &amp; entry</string>
-    <string name="wt_step_settings_profile_cover_body">Switch your cover disguise (Daily Digest or Olive Fitness) and choose between app PIN or Android device lock.</string>
+    <string name="wt_step_settings_profile_cover_body">Switch your cover disguise (Daily Digest, Olive Fitness or Zen) and choose between app PIN or Android device lock.</string>
     <string name="wt_step_settings_profile_details_title">Settings (Profile tab) · Identity &amp; email</string>
     <string name="wt_step_settings_profile_details_body">Update your name, affected contacts info, date of birth, email notification consent, situation notes, and city/address.</string>
     <string name="wt_step_settings_password_account_title">Settings (Password tab) · Account password</string>

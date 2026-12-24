@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="handover_title">أنهى الموظف الذي يساعدك عمله الآن</string>
+    <string name="handover_staff_title">لقد سجلت انصرافك</string>
+    <string name="handover_popup_body">لقد سجل انصرافه. محادثتك ورسائلك ما زالت هنا. ماذا تود أن تفعل؟</string>
+    <string name="handover_new_staff_can_read">إذا قبلت شخصًا جديدًا، فسينضم إلى هذه المحادثة ويمكنه قراءة الرسائل فيها.</string>
+    <string name="handover_wait">انتظار عودته</string>
+    <string name="handover_accept_new">قبول شخص جديد</string>
+    <string name="handover_not_now">ليس الآن</string>
+    <string name="handover_bar_undecided">يمكنك انتظار عودته أو طلب شخص جديد. يمكن لأي موظف جديد قراءة هذه المحادثة.</string>
+    <string name="handover_bar_waiting">اخترت الانتظار. ما زال بإمكانك طلب شخص جديد في أي وقت. يمكن لأي موظف جديد قراءة هذه المحادثة.</string>
+    <string name="handover_bar_staff">تبقى هذه المحادثة معك ما لم يطلب الشخص موظفًا جديدًا.</string>
+    <string name="handover_bar_member">يمكن للشخص الذي فتح هذه المحادثة الانتظار أو طلب موظف جديد.</string>
+    <string name="handover_request_staff">طلب موظف</string>
+    <string name="handover_saving">لحظة من فضلك...</string>
+    <string name="handover_nobody_available">لا يوجد شخص آخر متاح الآن. لم تتغير محادثتك. يرجى المحاولة مرة أخرى بعد قليل.</string>
+    <string name="handover_hotline_hint">إذا كنت تود التحدث إلى شخص ما الآن، فيمكن أن تساعدك قائمة خطوط المساعدة.</string>
+    <string name="handover_open_hotlines">عرض خطوط المساعدة</string>
+    <string name="handover_action_failed">لم يكتمل ذلك. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="handover_sign_in_required">سجل الدخول عبر الإنترنت للقيام بذلك.</string>
+    <string name="handover_shift_load_failed">تعذر تحميل مناوبتك. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="handover_shift_save_failed">تعذر تحديث مناوبتك. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="handover_shift_invalid_end">اختر وقت انتهاء خلال الساعات الـ 16 القادمة.</string>
+    <string name="handover_clock_out_early">يمكنك تسجيل الانصراف قبل 10 دقائق من انتهاء مناوبتك.</string>
+</resources>

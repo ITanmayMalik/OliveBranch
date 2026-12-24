@@ -62,7 +62,7 @@ class KeyboardVisibilityUiTest : OliveUiTestBase() {
         repeat(4) { compose.onNodeWithTag("unlock_pin_dot_$it", useUnmergedTree = true).assertIsDisplayed() }
         compose.onNodeWithTag("unlock_pin_dot_4", useUnmergedTree = true).assertDoesNotExist()
         enterPin("1234")
-        waitFor("safe_settings")
+        waitFor("safe_home_content")
     }
 
     // Checks the news navigation stays at the bottom while typing.
@@ -170,7 +170,7 @@ class KeyboardVisibilityUiTest : OliveUiTestBase() {
     fun settingsAndChatFieldsStayAboveTheKeyboard() {
         register(username = "keyboard_tester")
         unlock()
-        clickAccessibleAction("safe_settings")
+        openUserSettings()
         clickAccessibleAction("settings_tab_password")
         focus("current_password")
         focus("new_password")
@@ -180,6 +180,9 @@ class KeyboardVisibilityUiTest : OliveUiTestBase() {
         compose.waitUntil(10_000) {
             compose.activity.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == false
         }
+        // Back closes the Password page first, then Settings. Messages opens from Home.
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor("settings_tab_password")
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitFor("safe_messages")
         clickAccessibleAction("safe_messages")

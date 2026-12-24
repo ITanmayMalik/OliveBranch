@@ -79,6 +79,7 @@ import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveGreen
+import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveOutline
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OlivePill
@@ -349,6 +350,7 @@ internal fun InteractiveLocationMap(
     @Composable
     fun CompassFab() {
         SmallFloatingActionButton(
+            shape = OlivePill,
             onClick = {
                 if (!effectiveHeadingUp && abs(mapBearingState.floatValue) >= 2f) {
                     mapBearingState.floatValue = 0f
@@ -370,9 +372,10 @@ internal fun InteractiveLocationMap(
             contentColor = Ink,
             modifier = Modifier
                 .border(
-                    BorderStroke(1.dp, if (effectiveHeadingUp) MaterialTheme.colorScheme.primary else OliveOutline),
+                    BorderStroke(1.dp, if (effectiveHeadingUp) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                     OlivePill,
                 )
+                .size(48.dp)
                 .testTag("map_compass_mode"),
         ) {
             CompassNeedleIcon(
@@ -476,15 +479,16 @@ internal fun InteractiveLocationMap(
 
             loadState == MapLoadState.Ready -> if (showControls) {
                 val mapFabModifier = Modifier.border(
-                    BorderStroke(1.dp, OliveOutline),
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     OlivePill,
-                )
+                ).size(48.dp)
                 Column(
                     Modifier.align(Alignment.TopEnd).padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     val mapSurfaceColor = RaisedPaper
                     SmallFloatingActionButton(
+                        shape = OlivePill,
                         onClick = { webView[0]?.evaluateJavascript("window.oliveZoomIn();", null) },
                         containerColor = mapSurfaceColor,
                         contentColor = Ink,
@@ -493,6 +497,7 @@ internal fun InteractiveLocationMap(
                         Icon(Icons.Outlined.Add, stringResource(R.string.location_zoom_in))
                     }
                     SmallFloatingActionButton(
+                        shape = OlivePill,
                         onClick = { webView[0]?.evaluateJavascript("window.oliveZoomOut();", null) },
                         containerColor = mapSurfaceColor,
                         contentColor = Ink,
@@ -502,6 +507,7 @@ internal fun InteractiveLocationMap(
                     }
                     if (userSearchEnabled) {
                         SmallFloatingActionButton(
+                            shape = OlivePill,
                             onClick = { searchOpen = true },
                             containerColor = mapSurfaceColor,
                             contentColor = Ink,
@@ -522,6 +528,7 @@ internal fun InteractiveLocationMap(
                     @Composable
                     fun RecenterFab() {
                         SmallFloatingActionButton(
+                            shape = OlivePill,
                             onClick = {
                                 if (followTargetUid != null) following = true
                                 if (navigationActive) {
@@ -534,9 +541,10 @@ internal fun InteractiveLocationMap(
                             contentColor = if (needsRecenter) MaterialTheme.colorScheme.onPrimary else Ink,
                             modifier = Modifier
                                 .border(
-                                    BorderStroke(1.dp, if (needsRecenter) MaterialTheme.colorScheme.primary else OliveOutline),
+                                    BorderStroke(1.dp, if (needsRecenter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                                     OlivePill,
                                 )
+                                .size(48.dp)
                                 .testTag("recenter_map"),
                         ) {
                             Icon(Icons.Outlined.MyLocation, stringResource(R.string.recenter_map))
@@ -547,14 +555,16 @@ internal fun InteractiveLocationMap(
                     @Composable
                     fun FollowFab() {
                         SmallFloatingActionButton(
+                            shape = OlivePill,
                             onClick = { if (followTargetUid != null) following = !following },
                             containerColor = if (following) MaterialTheme.colorScheme.primary else fabSurfaceColor,
                             contentColor = if (following) MaterialTheme.colorScheme.onPrimary else Ink,
                             modifier = Modifier
                                 .border(
-                                    BorderStroke(1.dp, if (following) MaterialTheme.colorScheme.primary else OliveOutline),
+                                    BorderStroke(1.dp, if (following) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                                     OlivePill,
                                 )
+                                .size(48.dp)
                                 .testTag("follow_user_location"),
                         ) {
                             Icon(
@@ -594,8 +604,8 @@ internal fun InteractiveLocationMap(
                     shape = MaterialTheme.shapes.extraLarge,
                     color = RaisedPaper,
                     contentColor = Ink,
-                    border = BorderStroke(1.dp, OliveOutline),
-                    shadowElevation = 6.dp,
+                    border = BorderStroke(0.5.dp, OliveHairline),
+                    shadowElevation = 4.dp,
                 ) {
                     Column(
                         Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -610,8 +620,8 @@ internal fun InteractiveLocationMap(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .background(
-                                        if (point.live && !point.lastKnown) ComposeColor(0xFFE53935)
-                                        else ComposeColor(0xFFC52B25),
+                                        if (point.live && !point.lastKnown) MaterialTheme.colorScheme.error
+                                        else Muted,
                                         CircleShape,
                                     ),
                             )
@@ -772,7 +782,7 @@ internal fun DirectoryMapFilterRow(
                 label = {
                     Text(
                         stringResource(R.string.support_map_filter_saved_only, savedMappedCount),
-                        maxLines = 1,
+                        maxLines = 2,
                     )
                 },
                 leadingIcon = {
@@ -801,7 +811,7 @@ internal fun DirectoryMapFilterRow(
                                 else R.string.support_directory_map_locations,
                                 visibleCount,
                             ),
-                            maxLines = 1,
+                            maxLines = 2,
                         )
                     },
                     leadingIcon = {

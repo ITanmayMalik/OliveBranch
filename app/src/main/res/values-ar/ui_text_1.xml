@@ -40,7 +40,8 @@
     <string name="ui_exit">خروج</string>
     <string name="ui_mmm_d_hh_mm">ط ط ط د، سمو: مم</string>
     <string name="ui_quick_exit_moved_here">انتقل الخروج السريع هنا</string>
-    <string name="ui_while_you_are_in_a_chat_use_exit_in_the_top_right_corner">أثناء وجودك في الدردشة، استخدم EXIT في الزاوية العلوية اليمنى.</string>
+    <string name="ui_while_you_are_in_a_chat_use_exit_in_the_top_right_corner">أثناء الدردشة، تجد الخروج السريع في الزاوية العليا من الشاشة.</string>
+    <string name="ui_calls_unavailable_right_now">المكالمات غير متاحة الآن. تحقق من اتصالك وحاول مرة أخرى.</string>
     <string name="ui_okay">حسنا</string>
     <string name="ui_previous_safe_page">الصفحة الآمنة السابقة</string>
     <string name="ui_reconnect_your_account">أعد ربط حسابك</string>

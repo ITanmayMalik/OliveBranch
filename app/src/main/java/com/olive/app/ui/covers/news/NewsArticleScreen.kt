@@ -13,35 +13,25 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,205 +41,18 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import coil3.compose.AsyncImage
 import com.olive.app.R
-import com.olive.app.data.news.*
 import com.olive.app.data.news.NewsArticle
 import com.olive.app.data.news.NewsMetadataRepository
 import com.olive.app.data.news.NewsReadingHistoryStore
 import com.olive.app.data.news.estimateReadingMinutes
-import com.olive.app.data.news.fallbackNewsTopic
 import com.olive.app.data.news.isSecureNewsUrl
-import com.olive.app.data.news.localPublishedDate
 import com.olive.app.ui.shared.*
-import com.olive.app.ui.shared.Cream
 import com.olive.app.ui.shared.LocalizedIcon as Icon
-import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveCard as Card
-import com.olive.app.ui.shared.OliveGreen
 import com.olive.app.ui.shared.OliveIconButton as IconButton
-import com.olive.app.ui.shared.rememberResourceText
 import java.net.URI
-
-/**
- * Newspaper cards load cached/publisher metadata, show the section and article photo, and tag known paywalls without filtering. Story details form one TalkBack target. The bookmark remains a separate action.
- *
- * @param onOpen Runs when the user opens the article.
- * @param onBookmark Runs when the user toggles the bookmark.
- */
-@Composable
-internal fun NewsArticleCard(
-    article: NewsArticle,
-    language: String,
-    saved: Boolean,
-    onOpen: () -> Unit,
-    onBookmark: () -> Unit
-) {
-    val uiText = rememberResourceText()
-    val context = LocalContext.current
-    val metadata = remember(context) { NewsMetadataRepository(context.applicationContext) }
-    var displayed by remember(article) { mutableStateOf(article) }
-    LaunchedEffect(article.link) {
-        metadata.cached(article.link, allowStale = true)?.let { displayed = it.applyTo(article) }
-        displayed = metadata.load(article).applyTo(article)
-    }
-    val topic = displayed.topic.ifBlank { fallbackNewsTopic(displayed.title) }
-    val readingTime = uiText(
-        R.string.news_min_read,
-        remember(displayed.title, displayed.summary, displayed.wordCount) {
-            estimateReadingMinutes(displayed)
-        }
-    )
-    var imageFailed by remember(displayed.imageUrl) { mutableStateOf(false) }
-    val dark = LocalOliveDark.current
-    Card(
-        onClick = onOpen,
-        modifier = Modifier.animateContentSize().fillMaxWidth().testTag("news_article_card")
-            .semantics(mergeDescendants = true) {},
-        colors = CardDefaults.cardColors(containerColor = if (dark) MaterialTheme.colorScheme.surfaceContainer else Cream),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        border = BorderStroke(
-            if (dark) 1.dp else .7.dp,
-            if (dark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f) else SoftGray,
-        ),
-        shape = RoundedCornerShape(20.dp)
-    ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    displayed.source.ifBlank { uiText(R.string.ui_daily_digest) },
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = Ink,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 2
-                )
-                Text(
-                    "${displayed.localPublishedDate(language)} · $readingTime",
-                    color = Muted,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 2
-                )
-                IconButton(onClick = onBookmark) {
-                    Icon(
-                        if (saved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
-                        if (saved) uiText(R.string.a11y_remove_bookmark) else uiText(R.string.a11y_save_article),
-                        tint = Ink
-                    )
-                }
-            }
-            HorizontalDivider(thickness = 2.dp, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    color = PaleOlive,
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.weight(1f, fill = false).testTag("news_article_topic")
-                ) {
-                    Text(
-                        // Shows the article photo when available, otherwise a text-only card.
-                        when (topic) {
-                            "News" -> uiText(R.string.ui_news)
-                            "Politics" -> uiText(R.string.ui_politics)
-                            "Sports" -> uiText(
-                                R.string.ui_sports
-                            )
-
-                            "Business" -> uiText(R.string.ui_business)
-                            "Technology" -> uiText(R.string.ui_technology)
-                            "Health" -> uiText(
-                                R.string.ui_health
-                            )
-
-                            "Science" -> uiText(R.string.ui_science)
-                            "Environment" -> uiText(R.string.ui_environment)
-                            "Culture" -> uiText(
-                                R.string.culture
-                            )
-
-                            else -> topic
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                    )
-                }
-                if (displayed.isPaywalled == true) Surface(
-                    color = WarmWhite,
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(.7.dp, SoftGray),
-                    modifier = Modifier.testTag("news_article_paywall")
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Outlined.Lock, null, Modifier.size(14.dp), tint = Ink)
-                        Text(
-                            uiText(R.string.ui_paywall),
-                            color = Ink,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-            Text(
-                displayed.title.removeSuffix(" - ${displayed.source}"),
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.Bold,
-                fontSize = 24.sp,
-                lineHeight = 29.sp,
-                color = Ink,
-                maxLines = 4
-            )
-            if (isSecureNewsUrl(displayed.imageUrl) && !imageFailed) AsyncImage(
-                model = displayed.imageUrl,
-                contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(9.dp)).background(LightSage)
-                    .testTag("news_article_image")
-                    .semantics { hideFromAccessibility() },
-                onError = { imageFailed = true })
-            if (displayed.summary.isNotBlank()) Text(
-                displayed.summary,
-                color = Muted,
-                fontFamily = FontFamily.Serif,
-                fontSize = 15.sp,
-                lineHeight = 21.sp,
-                maxLines = 3,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-            )
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    stringResource(R.string.read_full_story),
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelMedium
-                )
-                Spacer(Modifier.width(6.dp))
-                Icon(
-                    Icons.AutoMirrored.Outlined.ArrowForward,
-                    null,
-                    Modifier.size(18.dp),
-                    tint = androidx.compose.material3.MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-    }
-}
 
 /**
  * Google News and publisher redirects stay inside the reader. Local files and app intents do not open.
@@ -397,7 +200,7 @@ internal fun NewsArticleReader(
                 trackColor = PaleOlive
             )
         } else {
-            HorizontalDivider()
+            HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             key(article.link) {
@@ -565,10 +368,7 @@ internal fun NewsArticleReader(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = ElevatedPaper),
-                        border = BorderStroke(
-                            1.dp,
-                            if (dark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f) else SoftGray,
-                        ),
+                        border = BorderStroke(if (dark) 1.dp else 0.7.dp, OliveHairline),
                         shape = RoundedCornerShape(18.dp)
                     ) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -619,205 +419,6 @@ internal fun NewsArticleReader(
                         enabled = isNewsReaderUrlAllowed(readerUrl),
                         modifier = Modifier.testTag("news_reader_retry")
                     ) { Text(stringResource(R.string.retry)) }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Renders the top headline in a featured hero layout with a high-visibility headline,
- * prominent thumbnail, topic badge, and reading time estimation.
- *
- * @param article The featured [NewsArticle] to render.
- * @param language User's current display language code.
- * @param saved Whether this article is currently bookmarked.
- * @param onOpen Callback invoked when the user taps the card to read the article.
- * @param onBookmark Callback invoked when the user toggles the bookmark status.
- * @param modifier Compose modifier applied to the card layout.
- */
-@Composable
-internal fun NewsHeroCard(
-    article: NewsArticle,
-    language: String,
-    saved: Boolean,
-    onOpen: () -> Unit,
-    onBookmark: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val uiText = rememberResourceText()
-    val context = LocalContext.current
-    val metadata = remember(context) { NewsMetadataRepository(context.applicationContext) }
-    var displayed by remember(article) { mutableStateOf(article) }
-    var imageFailed by remember(displayed.imageUrl) { mutableStateOf(false) }
-
-    LaunchedEffect(article.link) {
-        metadata.cached(article.link, allowStale = true)?.let { displayed = it.applyTo(article) }
-        displayed = metadata.load(article).applyTo(article)
-    }
-
-    val topic = newsTopicLabel(displayed.topic.ifBlank { fallbackNewsTopic(displayed.title) })
-    val readingTime = uiText(
-        R.string.news_min_read,
-        remember(displayed.title, displayed.summary, displayed.wordCount) {
-            estimateReadingMinutes(displayed)
-        }
-    )
-
-    val dark = LocalOliveDark.current
-    Card(
-        onClick = onOpen,
-        modifier = modifier
-            .animateContentSize()
-            .fillMaxWidth()
-            .testTag("news_hero_card")
-            .semantics(mergeDescendants = true) {},
-        colors = CardDefaults.cardColors(containerColor = if (dark) MaterialTheme.colorScheme.surfaceContainer else Cream),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        border = BorderStroke(1.dp, if (dark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f) else SoftGray),
-        shape = RoundedCornerShape(22.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Surface(
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            Icons.Outlined.Star,
-                            null,
-                            modifier = Modifier.size(13.dp),
-                            tint = Cream
-                        )
-                        Text(
-                            text = uiText(R.string.news_top_story),
-                            color = Cream,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp
-                        )
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = readingTime,
-                        color = Muted,
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                    IconButton(
-                        onClick = onBookmark,
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            if (saved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
-                            if (saved) uiText(R.string.a11y_remove_bookmark) else uiText(R.string.a11y_save_article),
-                            tint = Ink
-                        )
-                    }
-                }
-            }
-
-            Text(
-                text = displayed.title.removeSuffix(" - ${displayed.source}"),
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.Bold,
-                fontSize = 24.sp,
-                lineHeight = 30.sp,
-                color = Ink,
-                maxLines = 4,
-                modifier = Modifier.semantics { heading() }
-            )
-
-            if (isSecureNewsUrl(displayed.imageUrl) && !imageFailed) {
-                AsyncImage(
-                    model = displayed.imageUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(LightSage)
-                        .testTag("news_hero_image")
-                        .semantics { hideFromAccessibility() },
-                    onError = { imageFailed = true }
-                )
-            }
-
-            if (displayed.summary.isNotBlank()) {
-                Text(
-                    text = displayed.summary,
-                    color = Muted,
-                    fontFamily = FontFamily.Serif,
-                    fontSize = 15.sp,
-                    lineHeight = 22.sp,
-                    maxLines = 4
-                )
-            }
-
-            HorizontalDivider(thickness = 1.dp, color = PaleOlive)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        color = PaleOlive,
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = topic,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            color = Ink,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Text(
-                        text = displayed.source.ifBlank { uiText(R.string.ui_daily_digest) },
-                        color = Ink,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.read_full_story),
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ArrowForward,
-                        null,
-                        Modifier.size(16.dp),
-                        tint = androidx.compose.material3.MaterialTheme.colorScheme.primary
-                    )
                 }
             }
         }

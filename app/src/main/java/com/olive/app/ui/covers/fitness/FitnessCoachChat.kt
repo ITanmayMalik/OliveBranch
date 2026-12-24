@@ -3,23 +3,26 @@ package com.olive.app.ui.covers.fitness
 import com.olive.app.ui.shared.OliveFilledIconButton as FilledIconButton
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -33,8 +36,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.olive.app.R
+import com.olive.app.ui.shared.ElevatedPaper
+import com.olive.app.ui.shared.OliveAvatar
+import com.olive.app.ui.shared.OliveChip
+import com.olive.app.ui.shared.OliveHairline
+import com.olive.app.ui.shared.OliveNotice
+import com.olive.app.ui.shared.OliveReplyReveal
+import com.olive.app.ui.shared.OliveRichReply
+import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveTypingBubble
+import com.olive.app.ui.shared.oliveGlass
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
@@ -62,8 +74,8 @@ internal fun FitnessCoachFrame(
                 Text(
                     stringResource(R.string.fitness_coach_title),
                     modifier = Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge.balancedHeadline,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.headlineSmall.balancedHeadline,
+                    fontWeight = FontWeight.Bold,
                     color = colors.onSurface,
                 )
                 if (onSettings != null) {
@@ -76,6 +88,7 @@ internal fun FitnessCoachFrame(
                     }
                 }
             }
+            HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
             Box(Modifier.fillMaxWidth().weight(1f)) { content() }
         }
     }
@@ -94,6 +107,8 @@ internal fun FitnessCoachFrame(
  * @param appliedGoals Goals saved by the app.
  * @param proposed Goals awaiting approval.
  * @param onApplyGoals Saves the proposed goals.
+ * @param freshReplyIndex Position of the reply that just arrived, or -1.
+ * @param today Stored activity for today, used for progress notes.
  */
 @Composable
 internal fun FitnessCoachChat(
@@ -107,12 +122,15 @@ internal fun FitnessCoachChat(
     appliedGoals: Map<String, Int>,
     proposed: Map<String, Int>,
     onApplyGoals: () -> Unit,
+    freshReplyIndex: Int = -1,
+    today: FitnessSnapshot? = null,
 ) {
     val list = rememberLazyListState(initialFirstVisibleItemIndex = turns.lastIndex.coerceAtLeast(0))
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
-    val itemCount = turns.size + (if (pendingMessage != null) 2 else 0) +
+    val showFollowUps = pendingMessage == null && turns.lastOrNull()?.role == "model"
+    val itemCount = turns.size + (if (pendingMessage != null) 2 else 0) + (if (showFollowUps) 1 else 0) +
         (if (appliedGoals.isNotEmpty()) 1 else 0) + (if (proposed.isNotEmpty()) 1 else 0)
 
     LaunchedEffect(turns.size, pendingMessage, proposed, appliedGoals) {
@@ -136,8 +154,7 @@ internal fun FitnessCoachChat(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodySmall,
-            color = colors.error,
-            maxLines = 1,
+            color = colors.onSurfaceVariant,
         )
         LazyColumn(
             state = list,
@@ -148,14 +165,28 @@ internal fun FitnessCoachChat(
             if (turns.isEmpty() && pendingMessage == null) {
                 item { CoachConversationStarters(onDraftChange, enabled = !billingBusy && draft.isBlank()) }
             }
-            items(turns) { turn ->
+            itemsIndexed(turns) { index, turn ->
                 CoachBubble(turn.role == "user") {
-                    Text(if (turn.role == "user") turn.text else formatCoachReply(turn.text))
+                    if (turn.role == "user") {
+                        Text(turn.text)
+                    } else {
+                        val reply = remember(turn.text) { formatCoachReply(turn.text) }
+                        val takeaway = stringResource(R.string.coach_typing_takeaway)
+                        OliveReplyReveal(reply, animate = index == freshReplyIndex) { shown ->
+                            OliveRichReply(shown, highlightLabel = takeaway, finalText = reply)
+                        }
+                    }
                 }
             }
             if (pendingMessage != null) {
                 item { CoachBubble(fromUser = true) { Text(pendingMessage) } }
-                item { CoachBubble(fromUser = false) { CoachTypingIndicator() } }
+                item {
+                    OliveTypingBubble(stringResource(R.string.fitness_coach_thinking)) { CoachAvatar() }
+                }
+            }
+            // Goal cards stay last so the newest thing to act on is what the list scrolls to.
+            if (showFollowUps) {
+                item { CoachFollowUps(today, onDraftChange, enabled = !billingBusy && draft.isBlank()) }
             }
             if (appliedGoals.isNotEmpty()) {
                 item { CoachGoalsCard(R.string.fitness_coach_goals_saved, appliedGoals) }
@@ -176,11 +207,17 @@ internal fun FitnessCoachChat(
  */
 @Composable
 private fun CoachConversationStarters(onDraftChange: (String) -> Unit, enabled: Boolean) {
-    CoachBubble(fromUser = false) {
-        Text(stringResource(R.string.fitness_coach_question))
+    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+        CoachBubble(fromUser = false) {
+            Text(stringResource(R.string.fitness_coach_question))
+        }
         for (promptId in listOf(R.string.fitness_coach_prompt_workout, R.string.fitness_coach_prompt_meals)) {
             val prompt = stringResource(promptId)
-            OutlinedButton(onClick = { onDraftChange(prompt) }, enabled = enabled) {
+            OutlinedButton(
+                onClick = { onDraftChange(prompt) },
+                enabled = enabled,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
                 Text(prompt)
             }
         }
@@ -196,63 +233,99 @@ private fun CoachConversationStarters(onDraftChange: (String) -> Unit, enabled: 
 @Composable
 private fun CoachBubble(fromUser: Boolean, content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(
+        topStart = 18.dp, topEnd = 18.dp,
+        bottomStart = if (fromUser) 18.dp else 4.dp,
+        bottomEnd = if (fromUser) 4.dp else 18.dp,
+    )
     Row(
-        Modifier.fillMaxWidth().padding(start = if (fromUser) 36.dp else 0.dp, end = if (fromUser) 0.dp else 24.dp),
-        horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.Start,
+        Modifier.fillMaxWidth().padding(start = if (fromUser) 36.dp else 0.dp, end = if (fromUser) 0.dp else 12.dp),
+        horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.spacedBy(OliveSpace.sm),
+        verticalAlignment = Alignment.Bottom,
     ) {
+        if (!fromUser) CoachAvatar()
         Surface(
             modifier = Modifier.weight(1f, fill = false).widthIn(max = 470.dp)
-                .semantics(mergeDescendants = true) { },
-            shape = RoundedCornerShape(
-                topStart = 20.dp, topEnd = 20.dp,
-                bottomStart = if (fromUser) 20.dp else 5.dp,
-                bottomEnd = if (fromUser) 5.dp else 20.dp,
-            ),
-            color = if (fromUser) colors.primary else colors.surface,
+                .semantics(mergeDescendants = true) { }
+                .then(if (fromUser) Modifier else Modifier.oliveGlass(shape, 4.dp)),
+            shape = shape,
+            color = if (fromUser) colors.primary else Color.Transparent,
             contentColor = if (fromUser) colors.onPrimary else colors.onSurface,
-            border = if (fromUser) null else BorderStroke(1.dp, colors.outlineVariant),
+            shadowElevation = if (fromUser) 3.dp else 0.dp,
         ) {
             Column(
-                Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (!fromUser) {
-                    Row(
-                        Modifier.background(colors.primaryContainer, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 7.dp, vertical = 3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(14.dp), tint = colors.onPrimaryContainer)
-                        Text(
-                            stringResource(R.string.fitness_coach_tab),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.onPrimaryContainer,
-                        )
-                    }
+                    Text(
+                        stringResource(R.string.fitness_coach_tab),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.primary,
+                    )
                 }
-                ProvideTextStyle(MaterialTheme.typography.bodyMedium, content)
+                ProvideTextStyle(MaterialTheme.typography.bodyLarge, content)
             }
         }
     }
 }
 
-/** Displays the waiting state and announces it to accessibility services. */
+/** The coach's face beside its messages. */
 @Composable
-private fun CoachTypingIndicator() {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            repeat(3) { index ->
-                Spacer(Modifier.size(5.dp).background(colors.primary.copy(alpha = 0.5f + index * 0.25f), CircleShape))
+private fun CoachAvatar() {
+    OliveAvatar(stringResource(R.string.fitness_coach_tab), size = 32.dp, symbol = Icons.Outlined.FitnessCenter)
+}
+
+/** Progress notes from stored data only, then quick replies that fill the composer for review. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CoachFollowUps(today: FitnessSnapshot?, onDraftChange: (String) -> Unit, enabled: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+        if (today != null) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            ) {
+                if (today.foodsToday.isNotEmpty()) {
+                    CoachNod(stringResource(R.string.coach_typing_foods_today, today.foodsToday.size))
+                }
+                if (today.waterTodayMl > 0) {
+                    CoachNod(
+                        stringResource(
+                            R.string.coach_typing_water_today, today.waterTodayMl, today.profile.waterGoalMl,
+                        ),
+                    )
+                }
+                if (today.stepsToday > 0) {
+                    CoachNod(stringResource(R.string.coach_typing_steps_today, today.stepsToday, today.profile.stepGoal))
+                }
             }
         }
-        Text(stringResource(R.string.fitness_coach_thinking), style = MaterialTheme.typography.labelMedium)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+        ) {
+            for (chipId in listOf(
+                R.string.coach_typing_chip_easier,
+                R.string.coach_typing_chip_next,
+                R.string.coach_typing_chip_snack,
+            )) {
+                val chip = stringResource(chipId)
+                OutlinedButton(
+                    onClick = { onDraftChange(chip) },
+                    enabled = enabled,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(chip)
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun CoachNod(text: String) {
+    OliveChip(text, icon = Icons.Outlined.CheckCircle)
 }
 
 /**
@@ -286,21 +359,22 @@ private fun CoachComposer(
         }
     }
 
-    Surface(color = colors.surfaceContainerLow, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
+    CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxWidth().oliveGlass(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
         ) {
             error?.let {
-                Text(
+                OliveNotice(
                     stringResource(it),
-                    modifier = Modifier.padding(horizontal = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                    color = colors.error,
-                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(start = OliveSpace.md, end = OliveSpace.md, top = OliveSpace.sm)
+                        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                    icon = Icons.Outlined.ErrorOutline,
+                    tint = colors.error,
                 )
             }
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 OutlinedTextField(
@@ -308,10 +382,10 @@ private fun CoachComposer(
                     onValueChange = onDraftChange,
                     modifier = Modifier.weight(1f).semantics { contentDescription = messageLabel },
                     placeholder = { Text(messageLabel) },
-                    shape = RoundedCornerShape(26.dp),
+                    shape = RoundedCornerShape(24.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = colors.surfaceContainerLowest,
-                        unfocusedContainerColor = colors.surfaceContainerLowest,
+                        focusedContainerColor = ElevatedPaper,
+                        unfocusedContainerColor = ElevatedPaper,
                     ),
                     readOnly = awaitingReply,
                     maxLines = 4,
@@ -355,10 +429,11 @@ internal fun formatCoachReply(rawText: String): String {
     val restRegex = Regex("(?<!\\n)\\s*($restPattern)", RegexOption.IGNORE_CASE)
     text = restRegex.replace(text) { "\n\n${it.groupValues[1]}" }
 
-    val dayHeaderRegex = Regex("(?<!\\n)\\s*($dayWords\\s*[:·\\-])", RegexOption.IGNORE_CASE)
+    // A header needs its separator on the same line, so "after lunch" above a "- " list item is left alone.
+    val dayHeaderRegex = Regex("(?<!\\n)\\s*($dayWords[ \\t]*[:·\\-])", RegexOption.IGNORE_CASE)
     text = dayHeaderRegex.replace(text) { "\n\n${it.groupValues[1]}" }
 
-    val dayBlockRegex = Regex("($dayWords\\s*[:·\\-])\\s*([^\\n]+?)(?=(?:\\n\\n$dayWords|\\n\\n|$))", RegexOption.IGNORE_CASE)
+    val dayBlockRegex = Regex("($dayWords[ \\t]*[:·\\-])\\s*([^\\n]+?)(?=(?:\\n\\n$dayWords|\\n\\n|$))", RegexOption.IGNORE_CASE)
     text = dayBlockRegex.replace(text) { match ->
         val header = match.groupValues[1].trim().let { if (it.endsWith(":")) it else "$it:" }
         val exercises = match.groupValues[2].trim()
@@ -376,7 +451,7 @@ internal fun formatCoachReply(rawText: String): String {
         }
     }
 
-    val mealRegex = Regex("(?<!\\n)\\s*((?:Breakfast|Lunch|Dinner|Snack(?:s)?)\\s*[:·\\-])", RegexOption.IGNORE_CASE)
+    val mealRegex = Regex("(?<!\\n)\\s*((?:Breakfast|Lunch|Dinner|Snack(?:s)?)[ \\t]*[:·\\-])", RegexOption.IGNORE_CASE)
     text = mealRegex.replace(text) { "\n\n• ${it.groupValues[1]}" }
 
     return text.replace(Regex("\\n{3,}"), "\n\n").trim()

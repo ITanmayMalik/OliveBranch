@@ -4,11 +4,7 @@ package com.olive.app.ui.users.shared.navigation
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.*
-import android.Manifest
-import android.content.pm.PackageManager
 import android.view.View
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -37,6 +33,7 @@ import com.olive.app.data.account.AccountIdentity
 import com.olive.app.R
 import com.olive.app.ui.covers.fitness.FitnessCover
 import com.olive.app.ui.covers.news.NewsCover
+import com.olive.app.ui.covers.zen.ZenCover
 import com.olive.app.ui.users.admin.AdminPortal
 import com.olive.app.ui.users.safecontact.SafeContactArea
 import com.olive.app.ui.users.shared.auth.*
@@ -51,12 +48,16 @@ import com.olive.app.ui.users.shared.walkthrough.walkthroughTourStepsForRole
 import com.olive.app.ui.users.staff.StaffPortal
 import com.olive.app.ui.users.user.account.TriggerSetup
 import com.olive.app.ui.users.user.dashboard.SafeArea
-import com.olive.app.ui.users.user.dashboard.SafeSupportControls
 import com.olive.app.data.messaging.VoipSessionState
+import com.olive.app.data.messaging.VoipMedia
 import com.olive.app.ui.users.shared.messaging.ActiveCallDialog
+import com.olive.app.ui.users.shared.messaging.CallOutcomeDialog
+import com.olive.app.ui.users.shared.messaging.CallScreenVisibility
 import com.olive.app.ui.users.shared.messaging.DraggableCallBubble
 import com.olive.app.ui.users.shared.messaging.IncomingCallDialog
-import androidx.core.content.ContextCompat
+import com.olive.app.ui.users.shared.messaging.callParticipantName
+import com.olive.app.ui.users.shared.messaging.rememberCallPermissions
+import com.olive.app.ui.users.shared.messaging.StaffClockedOutPopup
 import java.security.MessageDigest
 import java.util.Base64
 import com.olive.app.data.account.AccountRole
@@ -99,47 +100,16 @@ internal fun OliveRoot(
     val callOverlayVisible = shouldShowCallOverlay(navigation.screen, session.accountRole) &&
         (incomingCall != null || shouldShowActiveCall(callState))
     val context = LocalContext.current
-    var pendingCallPermissionAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val microphonePermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        session.endCallPermissionRequest()
-        val action = pendingCallPermissionAction
-        pendingCallPermissionAction = null
-        if (action != null && session.screen == SessionScreen.Safe) {
-            if (granted) action()
-            else session.calls.report(uiText(R.string.ui_microphone_permission_required))
-        }
-    }
-    val withMicrophonePermission: (() -> Unit) -> Unit = { action ->
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
-        ) action() else {
-            pendingCallPermissionAction = action
-        }
-    }
-    if (pendingCallPermissionAction != null && !session.callPermissionRequestOpen) {
-        AlertDialog(
-            onDismissRequest = { pendingCallPermissionAction = null },
-            text = { Text(uiText(R.string.ui_microphone_permission_required)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    session.beginCallPermissionRequest()
-                    microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
-                }) { Text(uiText(R.string.next)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingCallPermissionAction = null }) { Text(uiText(R.string.cancel)) }
-            },
-        )
-    }
+    val callPermissions = rememberCallPermissions(session)
     LaunchedEffect(callAccountId, session.accountRole) {
         if (callAccountId.isNotBlank()) {
             session.calls.observeInvitations(callAccountId, session.accountRole)
         }
     }
-    LaunchedEffect(callOverlayVisible) {
-        if (callOverlayVisible) session.pauseIdleTimerForCall()
+    val fullActiveCallVisible = shouldShowCallOverlay(navigation.screen, session.accountRole) &&
+        shouldShowActiveCall(callState) && !callMinimized
+    LaunchedEffect(fullActiveCallVisible) {
+        if (fullActiveCallVisible) session.pauseIdleTimerForCall()
         else session.resumeIdleTimerAfterCall()
     }
     LaunchedEffect(callState) {
@@ -248,7 +218,7 @@ internal fun OliveRoot(
             else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
     val exit: () -> Unit = {
-        pendingCallPermissionAction = null
+        callPermissions.cancel()
         keyboard?.hide()
         focus.clearFocus(force = true)
         if (session.screen in setOf(SessionScreen.Loading, SessionScreen.StorageError)) {
@@ -272,15 +242,15 @@ internal fun OliveRoot(
     }
     val inActiveChat = navigation.page == SafePage.Messages && session.messages.activeConversation != null
     val safeUser = navigation.screen == SessionScreen.Safe && session.accountRole == AccountRole.USER
-    val showSupport = safeUser && !inActiveChat && navigation.page != SafePage.Camera && !showPinAnimation
     val chatHasQuickExit = navigation.screen == SessionScreen.Safe && inActiveChat
     val userQuickExit = session.accountRole == AccountRole.USER
-    val showQuickExit = userQuickExit && !isCover && !chatHasQuickExit
-    var supportExpanded by remember(
-        navigation.screen,
-        navigation.page,
-        session.coverAccountId
-    ) { mutableStateOf(false) }
+    val showQuickExit = userQuickExit && !isCover && !chatHasQuickExit &&
+        (!safeUser || showPinAnimation || navigation.page == SafePage.Camera || session.profile == null)
+    // Setup and PIN pages give Quick Exit its own strip above the keyboard, so it never covers the edited field.
+    val keyboardInsets = WindowInsets.ime
+    val density = LocalDensity.current
+    val typing by remember(keyboardInsets, density) { derivedStateOf { keyboardInsets.getBottom(density) > 0 } }
+    val quickExitStrip = if (showQuickExit && typing && navigation.screen != SessionScreen.Safe) 72.dp else 0.dp
     val activeTourStep = remember(session.accountRole, navigation.walkthroughTourStepId) {
         walkthroughTourStepsForRole(session.accountRole).firstOrNull { it.id == navigation.walkthroughTourStepId }
     }
@@ -289,6 +259,10 @@ internal fun OliveRoot(
         val step = steps.firstOrNull { it.id == targetId }
             ?: firstWalkthroughStepForTopic(session.accountRole, targetId)
         if (step != null) session.runtime.navigation.startWalkthroughTour(step.id, step.tourPage)
+    }
+    // Tells the ticket owner that their staff member finished, but never over the cover, PIN, call or tour.
+    if (privateArea && !privacyHidden && !showPinAnimation && !callOverlayVisible && activeTourStep == null) {
+        StaffClockedOutPopup(session)
     }
     LaunchedEffect(callAccountId, navigation.screen, showPinAnimation) {
         if (navigation.screen == SessionScreen.Safe && !showPinAnimation && callAccountId.isNotBlank()) {
@@ -301,11 +275,6 @@ internal fun OliveRoot(
             }
         }
     }
-    LaunchedEffect(activeTourStep?.id, activeTourStep?.openSupportMenu, navigation.screen, navigation.page) {
-        if (navigation.screen == SessionScreen.Safe) {
-            supportExpanded = activeTourStep?.openSupportMenu == true
-        }
-    }
     Box(Modifier.fillMaxSize().then(if (isCover) Modifier else Modifier.imePadding())) {
         // User accounts keep their cover loaded underneath. The other roles never create a cover screen.
         Box(
@@ -316,14 +285,19 @@ internal fun OliveRoot(
                 if (shouldComposeCover(session.usesCover)) {
                     // Keep the user's selected cover alive underneath private screens.
                     key(session.coverAccountId ?: "guest") {
-                        when (session.coverType) {
-                            CoverType.NEWS -> NewsCover(
-                                session,
-                                locationPermissionVersion,
-                                isCover && !navigation.privacyBlackout
-                            )
+                        // Covers keep their own look so nothing hints at the private design.
+                        OliveCoverDesign {
+                            when (session.coverType) {
+                                CoverType.NEWS -> NewsCover(
+                                    session,
+                                    locationPermissionVersion,
+                                    isCover && !navigation.privacyBlackout
+                                )
 
-                            CoverType.FITNESS -> FitnessCover(session, isCover)
+                                CoverType.FITNESS -> FitnessCover(session, isCover)
+
+                                CoverType.ZEN -> ZenCover(session, isCover && !navigation.privacyBlackout)
+                            }
                         }
                     }
                 }
@@ -340,7 +314,7 @@ internal fun OliveRoot(
         }
         if (!isCover) {
             val backProgress = rememberOliveBack(
-                preview = privateArea && !privacyHidden && !showPinAnimation && !supportExpanded &&
+                preview = privateArea && !privacyHidden && !showPinAnimation &&
                     navigation.page != SafePage.Camera,
             ) {
                 keyboard?.hide()
@@ -351,8 +325,13 @@ internal fun OliveRoot(
             Surface(Modifier.fillMaxSize(), color = screenBackground) {
                 OliveUndoOverlay(
                     scopeKey = Triple(callAccountId, navigation.screen, navigation.page),
-                    enabled = privateArea && !privacyHidden && !showPinAnimation && !supportExpanded,
-                    bottomClearance = if (showQuickExit || showSupport) OlivePrivateLayout.FloatingActionClearance else 12.dp,
+                    enabled = privateArea && !privacyHidden && !showPinAnimation,
+                    // An open chat keeps Quick Exit in its header, so an undo message only has to clear the composer.
+                    bottomClearance = when {
+                        chatHasQuickExit && userQuickExit -> 72.dp
+                        showQuickExit || safeUser -> OlivePrivateLayout.FloatingActionClearance
+                        else -> 12.dp
+                    },
                 ) {
                     val walkthroughTargets = remember { WalkthroughTargetRegistry() }
                     CompositionLocalProvider(LocalWalkthroughTargets provides walkthroughTargets) {
@@ -363,11 +342,13 @@ internal fun OliveRoot(
                             modifier = Modifier.testTag("session_screen_content")
                                 .accessibilityTraversal(AccessibilityTraversalOrder.ScreenContent)
                                 .oliveBackPreview(backProgress)
-                                .then(if (supportExpanded || showPinAnimation) Modifier.clearAndSetSemantics {} else Modifier),
-                            contentWindowInsets = if (navigation.screen == SessionScreen.Safe && navigation.page == SafePage.Camera)
-                                WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,
+                                .then(if (showPinAnimation) Modifier.clearAndSetSemantics {} else Modifier),
+                            contentWindowInsets = if (
+                                navigation.screen == SessionScreen.Safe ||
+                                navigation.screen == SessionScreen.Portal
+                            ) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,
                         ) { padding ->
-                            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+                            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).padding(bottom = quickExitStrip)) {
                                 AnimatedContent(
                                     targetState = navigation.screen, label = "session screen",
                                     transitionSpec = {
@@ -390,7 +371,8 @@ internal fun OliveRoot(
                                     val pane = when (targetScreen) {
                                         SessionScreen.Pin -> uiText(if (session.account.usesDeviceLock || !session.account.canUseAppPin) R.string.entry_device_lock else R.string.enter_pin)
                                         SessionScreen.Safe -> when (navigation.page) {
-                                            SafePage.Home -> uiText(R.string.home)
+                                            SafePage.Home, SafePage.Safety, SafePage.Vault, SafePage.More ->
+                                                uiText(R.string.home)
                                             SafePage.Notes -> uiText(
                                                 R.string.ui_notes
                                             )
@@ -418,6 +400,7 @@ internal fun OliveRoot(
                                                 R.string.location_map
                                             )
                                             SafePage.Walkthrough -> uiText(R.string.support_walkthrough)
+                                            SafePage.Helper -> uiText(R.string.helper_title)
                                         }
 
                                         SessionScreen.Loading -> uiText(R.string.ui_loading)
@@ -435,7 +418,7 @@ internal fun OliveRoot(
                                         SessionScreen.Cover -> session.coverType.localizedTitle(uiText)
                                     }
                                     CompositionLocalProvider(
-                                        LocalAccessibilityMessagesVisible provides (targetScreen == navigation.screen && !supportExpanded),
+                                        LocalAccessibilityMessagesVisible provides (targetScreen == navigation.screen),
                                         LocalQuickExit provides if (userQuickExit) exit else null,
                                         LocalWalkthroughTour provides startTour,
                                         LocalWalkthroughSettingsTab provides activeTourStep?.settingsTabTag,
@@ -517,29 +500,25 @@ internal fun OliveRoot(
                                 onAnimationEnd = { completedUnlockAnimation = navigation.unlockAnimationVersion },
                             )
                         }
-                        SafeSupportControls(
-                            session,
-                            exit,
-                            showQuickExit,
-                            showSupport,
-                            supportExpanded
-                        ) { nextExpanded ->
-                            supportExpanded = nextExpanded
-                            if ((nextExpanded && activeTourStep?.openSupportMenu != true) ||
-                                (!nextExpanded && activeTourStep?.openSupportMenu == true)
-                            ) {
-                                session.runtime.navigation.dismissWalkthroughTour()
-                            }
+                        if (showQuickExit) Box(Modifier.fillMaxSize()) {
+                            FloatingQuickExit(
+                                exit,
+                                Modifier.align(Alignment.BottomEnd)
+                                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                                    .padding(horizontal = OliveSpace.lg, vertical = 12.dp),
+                                // The label would reach the camera shutter on a narrow phone.
+                                compact = navigation.screen == SessionScreen.Safe && navigation.page == SafePage.Camera,
+                            )
                         }
                         if (navigation.screen == SessionScreen.Safe && session.profile != null &&
                             activeTourStep != null && !privacyHidden && !showPinAnimation &&
                             !callOverlayVisible && navigation.idleCountdownSeconds == null &&
-                            (!supportExpanded || activeTourStep.openSupportMenu)
+                            (!activeTourStep.openSupportMenu)
                         ) {
                             WalkthroughCoachmarkOverlay(
                                 role = session.accountRole,
                                 activeStepId = activeTourStep.id,
-                                showBottomControls = showQuickExit || showSupport,
+                                showBottomControls = showQuickExit || safeUser,
                                 onAdvance = { nextId ->
                                     if (nextId == null) session.runtime.navigation.completeWalkthroughTour()
                                     else startTour(nextId)
@@ -549,7 +528,6 @@ internal fun OliveRoot(
                                     session.navigation.openSafePage(SafePage.Walkthrough)
                                 },
                                 onSkip = {
-                                    supportExpanded = false
                                     session.runtime.navigation.completeWalkthroughTour()
                                 },
                                 modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
@@ -597,14 +575,17 @@ internal fun OliveRoot(
                 .testTag("privacy_blackout"))
         if (shouldShowCallOverlay(navigation.screen, session.accountRole)) {
             incomingCall?.takeIf { callState == VoipSessionState.Idle }?.let { invitation ->
+                val answer: (Boolean) -> Unit = { video ->
+                    session.calls.hide(invitation)
+                    callPermissions.request(video) { cameraAllowed ->
+                        session.calls.accept(invitation, callAccountId, session.accountRole, video = cameraAllowed)
+                        if (video && !cameraAllowed) session.calls.reportCameraDenied()
+                    }
+                }
                 IncomingCallDialog(
                     invitation = invitation,
-                    onAccept = {
-                        session.calls.hide(invitation)
-                        withMicrophonePermission {
-                            session.calls.accept(invitation, callAccountId, session.accountRole)
-                        }
-                    },
+                    onAccept = { answer(invitation.media == VoipMedia.VIDEO) },
+                    onAcceptAudioOnly = { answer(false) },
                     onDecline = {
                         session.calls.decline(invitation, callAccountId, session.accountRole)
                     },
@@ -614,7 +595,9 @@ internal fun OliveRoot(
                     }) else null,
                 )
             }
-            if (shouldShowActiveCall(callState) && !callMinimized) ActiveCallDialog(
+            val showFullCall = shouldShowActiveCall(callState) && !callMinimized
+            CallScreenVisibility(showFullCall, session.calls::setCallScreenVisible)
+            if (showFullCall) ActiveCallDialog(
                 state = callState,
                 currentUid = callAccountId,
                 onMute = session.calls::setMuted,
@@ -622,10 +605,30 @@ internal fun OliveRoot(
                 onFinish = { session.calls.finish(callAccountId) },
                 onMinimize = { callMinimized = true },
                 onQuickExit = if (userQuickExit) exit else null,
+                onCamera = { enabled ->
+                    if (enabled) callPermissions.request(video = true) { cameraAllowed ->
+                        if (cameraAllowed) session.calls.setCameraEnabled(true)
+                        else session.calls.reportCameraDenied()
+                    } else session.calls.setCameraEnabled(false)
+                },
+                onFlipCamera = session.calls::flipCamera,
+                cameraBusy = session.calls.cameraBusy,
+                cameraNotice = session.calls.cameraNotice,
+                onCameraNoticeShown = session.calls::clearCameraNotice,
+                participantName = { uid -> callParticipantName(uid, callState, session.messages.conversations) },
+                latestCall = (callState as? VoipSessionState.Active)?.call?.callId
+                    ?.let { id -> session.calls.callHistory.firstOrNull { it.callId == id } },
             )
             if (shouldShowActiveCall(callState) && callMinimized) DraggableCallBubble(
                 state = callState,
                 onOpen = { callMinimized = false },
+            )
+            CallOutcomeDialog(
+                state = callState,
+                calls = session.calls.callHistory,
+                currentUid = callAccountId,
+                minimized = callMinimized,
+                onQuickExit = if (userQuickExit) exit else null,
             )
         }
     }
@@ -646,7 +649,7 @@ internal fun shouldShowPinSafeAnimation(
 ): Boolean = screen == SessionScreen.Safe && unlockAnimationVersion > completedUnlockAnimation
 
 internal enum class SessionScreen { Loading, Welcome, NewCredentials, ReturningCredentials, ProfileSetup, TriggerSetup, OrganizationProfileSetup, DevicePin, Cover, Pin, Safe, Portal, StorageError }
-internal enum class SafePage { Home, Notes, Messages, Profile, Contacts, Settings, Activity, Hotlines, SafetyPlan, StaffHelp, Documents, Camera, Location, Walkthrough }
+internal enum class SafePage { Home, Safety, Vault, More, Notes, Messages, Profile, Contacts, Settings, Activity, Hotlines, SafetyPlan, StaffHelp, Documents, Camera, Location, Walkthrough, Helper }
 internal enum class ActivityCategory { Settings, Triggers, PinAttempts, Privacy }
 internal enum class CredentialFieldError { InvalidUsername, InvalidPassword, UsernameTaken, IncorrectPassword }
 

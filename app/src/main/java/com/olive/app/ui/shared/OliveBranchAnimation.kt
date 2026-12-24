@@ -502,6 +502,7 @@ internal fun CoverType.localizedTitle(text: ResourceText) = text(
     when (this) {
         CoverType.NEWS -> R.string.ui_daily_digest
         CoverType.FITNESS -> R.string.olive_fitness
+        CoverType.ZEN -> R.string.zen_app_name
     }
 )
 

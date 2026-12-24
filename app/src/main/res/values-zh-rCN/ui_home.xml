@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_good_morning">早上好</string>
+    <string name="home_good_afternoon">下午好</string>
+    <string name="home_good_evening">晚上好</string>
+    <string name="home_support_title">现在需要帮助吗？</string>
+    <string name="home_support_body">工作人员或危机热线可以帮助你。</string>
+    <string name="home_support_staff">联系工作人员</string>
+    <string name="home_helper">小助手</string>
+    <string name="home_breathing">平静呼吸</string>
+    <string name="home_breathing_intro">给自己一点时间。这里不会保存任何内容。</string>
+    <string name="home_breathing_tab">呼吸</string>
+    <string name="home_grounding_tab">5-4-3-2-1</string>
+    <string name="home_breathe_in">吸气</string>
+    <string name="home_breathe_hold">屏住</string>
+    <string name="home_breathe_out">呼气</string>
+    <string name="home_breathing_paused">已暂停</string>
+    <string name="home_breathing_count">%1$d</string>
+    <string name="home_breathing_pace">共三次呼吸。吸气 4 秒，屏息 4 秒，呼气 6 秒。</string>
+    <string name="home_breathing_pause">暂停</string>
+    <string name="home_breathing_resume">继续</string>
+    <string name="home_breathing_complete">本轮已完成</string>
+    <string name="home_breathing_restart">开始新一轮</string>
+    <string name="home_ground_see">说出你能看到的 5 样东西。</string>
+    <string name="home_ground_touch">留意你能触摸到的 4 样东西。</string>
+    <string name="home_ground_hear">听一听你能听到的 3 种声音。</string>
+    <string name="home_ground_smell">留意你能闻到的 2 种气味。</string>
+    <string name="home_ground_taste">留意你能尝到的 1 种味道。</string>
+    <string name="home_ground_progress">第 %1$d 步，共 %2$d 步</string>
+    <string name="home_ground_done">你就在这里，就在此刻。再慢慢呼吸一次。</string>
+    <string name="home_ground_next">下一步</string>
+    <string name="home_ground_back">返回</string>
+    <string name="home_ground_again">重新开始</string>
+</resources>

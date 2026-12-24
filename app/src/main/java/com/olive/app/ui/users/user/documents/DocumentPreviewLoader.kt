@@ -578,6 +578,9 @@ internal fun preparationFailureMessage(
 }
 
 internal interface MediaTransferOperations {
+    /** Document id the server gave each upload, by queued job id. */
+    val uploadedIds: Map<String, String> get() = emptyMap()
+
     /**
      * Watches pending uploads for this account and reports progress to the screen.
      *

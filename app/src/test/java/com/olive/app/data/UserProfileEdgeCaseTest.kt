@@ -20,6 +20,17 @@ class UserProfileEdgeCaseTest {
         assertEquals(CoverType.FITNESS, CoverType.fromStored("REMOVED_COVER"))
     }
 
+    @Test
+    fun everyCoverSurvivesSavingAndLoadingTheProfile() {
+        assertEquals(CoverType.ZEN, CoverType.fromStored("ZEN"))
+        CoverType.entries.forEach { cover ->
+            val profile = UserProfile.fromJson(JSONObject().put("username", "owner").put("coverType", cover.name))
+            assertEquals(cover, profile.coverType)
+            assertEquals(cover, UserProfile.fromJson(profile.toJson()).coverType)
+            assertEquals(cover.name, profile.toMap()["coverType"])
+        }
+    }
+
     // Inputs: the values shown below. Expected: incomplete and overlong addresses are not accepted.
     @Test
     fun incompleteAndOverlongAddressesAreNotAccepted() {

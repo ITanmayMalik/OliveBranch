@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="handover_title">La persona que te atiende ha terminado por ahora</string>
+    <string name="handover_staff_title">Has fichado tu salida</string>
+    <string name="handover_popup_body">Ha terminado su turno. Tu chat y tus mensajes siguen aquí. ¿Qué te gustaría hacer?</string>
+    <string name="handover_new_staff_can_read">Si aceptas a otra persona, se unirá a este chat y podrá leer sus mensajes.</string>
+    <string name="handover_wait">Esperar a que vuelva</string>
+    <string name="handover_accept_new">Aceptar a otra persona</string>
+    <string name="handover_not_now">Ahora no</string>
+    <string name="handover_bar_undecided">Puedes esperar a que vuelva o pedir a otra persona. Quien se una podrá leer este chat.</string>
+    <string name="handover_bar_waiting">Elegiste esperar. Aún puedes pedir a otra persona cuando quieras. Quien se una podrá leer este chat.</string>
+    <string name="handover_bar_staff">Este chat sigue contigo a menos que la persona pida a alguien más.</string>
+    <string name="handover_bar_member">La persona que abrió este chat puede esperar o pedir a alguien más.</string>
+    <string name="handover_request_staff">Pedir un miembro del personal</string>
+    <string name="handover_saving">Un momento...</string>
+    <string name="handover_nobody_available">No hay nadie más disponible ahora mismo. Tu chat no ha cambiado. Inténtalo de nuevo en un rato.</string>
+    <string name="handover_hotline_hint">Si quieres hablar con alguien ahora, la lista de líneas de ayuda puede servirte.</string>
+    <string name="handover_open_hotlines">Ver líneas de ayuda</string>
+    <string name="handover_action_failed">No se pudo completar. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="handover_sign_in_required">Inicia sesión en línea para hacer esto.</string>
+    <string name="handover_shift_load_failed">No se pudo cargar tu turno. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="handover_shift_save_failed">No se pudo actualizar tu turno. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="handover_shift_invalid_end">Elige una hora de fin dentro de las próximas 16 horas.</string>
+    <string name="handover_clock_out_early">Puedes fichar la salida desde 10 minutos antes de que termine tu turno.</string>
+</resources>

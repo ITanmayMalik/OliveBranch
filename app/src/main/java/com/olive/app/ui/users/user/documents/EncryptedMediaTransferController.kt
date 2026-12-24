@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.work.WorkInfo
@@ -75,6 +76,7 @@ internal class MediaTransferController(
     private val accessRecovery = EncryptedMediaAccessRecovery(repository)
     private var observedOwnerUid:String?=null
     private var publishedMediaIds:Set<String> = emptySet()
+    override val uploadedIds=mutableStateMapOf<String,String>()
     private val observationJobs=mutableMapOf<String,Job>()
     private val workProgress=mutableMapOf<String,Pair<Long,Long>>()
     private val downloadGate=DocumentDownloadGate()
@@ -118,6 +120,7 @@ internal class MediaTransferController(
             observationJobs.values.forEach(Job::cancel)
             observationJobs.clear()
             workProgress.clear()
+            uploadedIds.clear()
             observedOwnerUid = ownerUid
             publishedMediaIds = emptySet()
             uploads = emptyList()
@@ -155,6 +158,7 @@ internal class MediaTransferController(
             }
             withContext(Dispatchers.IO) { completed.forEach { store.remove(it.id) } }
             completed.forEach {
+                uploadedIds[it.id] = it.mediaId
                 observationJobs.remove(it.id)?.cancel()
                 workProgress.remove(it.id)
             }
@@ -584,11 +588,13 @@ internal class MediaTransferController(
     private suspend fun refreshUploads(ownerUid:String):List<MediaUploadPresentation> {
         val progressSnapshot=workProgress.toMap()
         val publishedSnapshot=publishedMediaIds
+        val known=mutableMapOf<String,String>()
         val jobs=withContext(Dispatchers.IO) {
             val owned=store.all().filter { it.ownerUid==ownerUid }
             val result=mutableListOf<MediaUploadPresentation>()
             // Refresh each pending upload card with its newest background-worker state and retire completed ones.
             for (job in owned.sortedByDescending { it.createdAt }) {
+                if (job.mediaId.isNotBlank()) known[job.id]=job.mediaId
                 val metadata=runCatching {
                     val wrapped=job.source.wrappedKeys[ownerUid] ?: error("Encryption key is unavailable")
                     JSONObject(EncryptionUtils.decryptText(job.source.encryptedMetadata,
@@ -616,7 +622,10 @@ internal class MediaTransferController(
             }
             result
         }
-        if(observedOwnerUid==ownerUid) uploads=jobs
+        if(observedOwnerUid==ownerUid) {
+            uploadedIds.putAll(known)
+            uploads=jobs
+        }
         return jobs
     }
 

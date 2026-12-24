@@ -45,6 +45,8 @@ class FriendInvitesUiTest {
             session.runtime.state.screen = SessionScreen.Safe
         }
         compose.setContent { OliveTheme { MessagesScreen(session) } }
+        compose.onNodeWithTag("friend_invite_code").assertDoesNotExist()
+        compose.onNodeWithTag("messages_add_someone").assertIsDisplayed().performClick()
         compose.onNodeWithTag("friend_invite").assertIsDisplayed().assertIsNotEnabled()
         compose.onNodeWithTag("friend_invite_code").assertIsNotEnabled()
         compose.onNodeWithTag("friend_invite_claim").assertIsNotEnabled()
@@ -106,7 +108,8 @@ class FriendInvitesUiTest {
         compose.onNodeWithText(first.code).assertDoesNotExist()
         val refresh = compose.onNodeWithText(label(R.string.friend_invite_refresh))
         refresh.performScrollTo().performClick()
-        compose.onNodeWithText("Synthetic offline error").assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.inbox_invite_create_failed)).assertIsDisplayed()
+        compose.onNodeWithText("Synthetic offline error").assertDoesNotExist()
         refresh.performClick()
         compose.onNodeWithText(renewed.code).assertIsDisplayed()
         compose.runOnIdle {

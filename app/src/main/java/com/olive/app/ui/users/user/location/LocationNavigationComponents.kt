@@ -1,18 +1,19 @@
 // Provides full screen route guidance and location-sharing dialogs.
 package com.olive.app.ui.users.user.location
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,7 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flag
@@ -42,7 +42,6 @@ import androidx.compose.material.icons.outlined.TurnSlightLeft
 import androidx.compose.material.icons.outlined.TurnSlightRight
 import androidx.compose.material.icons.outlined.UTurnLeft
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -63,7 +62,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -82,15 +80,18 @@ import com.olive.app.data.location.RouteDirection
 import com.olive.app.data.location.RouteProfile
 import com.olive.app.data.location.supportDistanceMeters
 import com.olive.app.data.safety.HotlineResource
+import com.olive.app.ui.shared.OliveProgressTrack
 import com.olive.app.ui.shared.Ink
+import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.Muted
-import com.olive.app.ui.shared.OliveButton as Button
+import com.olive.app.ui.shared.OliveChip
 import com.olive.app.ui.shared.OliveGreen
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutline
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OlivePrivateLayout
 import com.olive.app.ui.shared.OliveTextButton as TextButton
+import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.PaleOlive
 import com.olive.app.ui.shared.Paper
 import com.olive.app.ui.shared.RaisedPaper
@@ -120,6 +121,7 @@ import kotlin.math.ceil
  * @param onToggleSavedOnly Runs when the user changes the saved-only filter.
  * @param routeProfile The travel mode used to request directions.
  * @param onUserGesture Runs when the user manually interacts with the map.
+ * @param sharing Who can see the live location, until when, and how to stop it; null when not sharing.
  */
 @Composable
 internal fun FullScreenLocationMap(
@@ -148,6 +150,7 @@ internal fun FullScreenLocationMap(
     routeProfile: RouteProfile = RouteProfile.DRIVING,
     onUserGesture: (() -> Unit)? = null,
     showFollowButton: Boolean = false,
+    sharing: FullScreenSharing? = null,
 ) {
     val direction = ownPoint?.let { route?.nextDirection(it.latitude, it.longitude) }
     val upcoming = route?.let { upcomingRouteDirection(it, direction) }
@@ -159,19 +162,25 @@ internal fun FullScreenLocationMap(
     val density = LocalDensity.current
     val hasFloatingChrome = LocalQuickExit.current != null
     val bottomCardClearance = if (hasFloatingChrome) OlivePrivateLayout.FloatingActionClearance else 14.dp
-    val showBottomCard = navigating || loadingMoreSupport || onLoadMoreSupport != null || routeError != null
+    val showBottomCard = navigating || loadingMoreSupport || onLoadMoreSupport != null || routeError != null ||
+        sharing != null
+    val largeText = density.fontScale >= LARGE_TEXT_SCALE
     var bottomOverlayHeight by remember { mutableStateOf(0.dp) }
     DisposableEffect(view, navigating) {
         val previous = view.keepScreenOn
         if (navigating) view.keepScreenOn = true
         onDispose { view.keepScreenOn = previous }
     }
-    Box(
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .testTag(if (navigating) "full_screen_navigation" else "full_screen_location_map")
     ) {
+        // Landscape puts the panel and the instruction side by side so the map stays visible between them.
+        val wide = maxWidth > maxHeight
+        val short = maxHeight < 560.dp
+        val panelMaxHeight = maxHeight * PANEL_HEIGHT_FRACTION
         InteractiveLocationMap(
             points = points,
             modifier = Modifier.fillMaxSize(),
@@ -187,7 +196,7 @@ internal fun FullScreenLocationMap(
             headingState = headingState,
             onToggleHeadingUp = onToggleHeadingUp,
             fitSupportServices = (onLoadMoreSupport == null && ownPoint == null) || (showSavedOnly && savedCount > 0),
-            bottomControlsPadding = if (showBottomCard) (bottomOverlayHeight + 8.dp)
+            bottomControlsPadding = if (showBottomCard && !wide) (bottomOverlayHeight + 8.dp)
             else if (hasFloatingChrome) OlivePrivateLayout.FloatingActionClearance else 28.dp,
             onUserGesture = onUserGesture,
             showFollowButton = showFollowButton,
@@ -196,7 +205,6 @@ internal fun FullScreenLocationMap(
             onClick = onExitFullScreen,
             modifier = Modifier.statusBarsPadding().padding(12.dp).align(Alignment.TopStart)
                 .shadow(4.dp, CircleShape)
-                .border(BorderStroke(1.dp, OliveOutline), CircleShape)
                 .testTag("exit_full_screen_navigation"),
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = RaisedPaper,
@@ -244,7 +252,9 @@ internal fun FullScreenLocationMap(
             )
         }
         if (navigating) Surface(
-            modifier = Modifier.statusBarsPadding().padding(start = 64.dp, end = 64.dp, top = 10.dp)
+            modifier = if (wide) Modifier.align(Alignment.TopEnd).statusBarsPadding()
+                .fillMaxWidth(0.5f).padding(start = 8.dp, end = 64.dp, top = 10.dp)
+            else Modifier.statusBarsPadding().padding(start = 64.dp, end = 64.dp, top = 10.dp)
                 .fillMaxWidth().align(Alignment.TopCenter),
             shape = RoundedCornerShape(20.dp),
             color = OliveGreen,
@@ -280,15 +290,15 @@ internal fun FullScreenLocationMap(
                                 direction?.text ?: stringResource(R.string.location_finding_route),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                maxLines = 2,
+                                maxLines = if (largeText) 4 else 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                 }
-                if (!routeWorking && upcoming != null) {
+                if (!routeWorking && upcoming != null && !wide && !short) {
                     Row(
-                        Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.18f))
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.18f))
                             .padding(horizontal = 14.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -303,7 +313,7 @@ internal fun FullScreenLocationMap(
                             stringResource(R.string.location_next_direction, upcoming.text),
                             style = MaterialTheme.typography.bodySmall,
                             color = Paper,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -311,78 +321,35 @@ internal fun FullScreenLocationMap(
             }
         }
         if (showBottomCard) Box(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            modifier = (if (wide) Modifier.align(Alignment.BottomStart).statusBarsPadding()
+                // Leaves the exit and saved filter controls at the top uncovered.
+                .padding(top = 68.dp).fillMaxWidth(0.5f)
+            else Modifier.align(Alignment.BottomCenter).fillMaxWidth())
                 .onSizeChanged { bottomOverlayHeight = with(density) { it.height.toDp() } }
                 .navigationBarsPadding()
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = bottomCardClearance),
         ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                color = RaisedPaper,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                shadowElevation = 10.dp,
-            ) {
-                Column(
-                    Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Box(
-                        Modifier.align(Alignment.CenterHorizontally)
-                            .width(36.dp).height(4.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.outlineVariant),
-                    )
-                    if (navigating) TripSummaryMetrics(
-                        route = route,
-                        progress = progress,
-                        destinationName = destinationName,
-                        routeProfile = routeProfile,
-                    )
-                    routeError?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (loadingMoreSupport) com.olive.app.ui.shared.LoadingSkeleton(SkeletonLayout.NearbySupport)
-                    else if (onLoadMoreSupport != null) OutlinedButton(
-                        onClick = onLoadMoreSupport,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.load_more_hotline_locations))
-                    }
-                    if (navigating) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = onExitFullScreen,
-                            modifier = Modifier.weight(1f).height(44.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                        ) {
-                            Icon(Icons.Outlined.FullscreenExit, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                stringResource(R.string.location_map_view),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Button(
-                            onClick = onStopNavigation,
-                            modifier = Modifier.weight(1f).height(44.dp).testTag("full_screen_stop_navigation"),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        ) {
-                            Icon(Icons.Outlined.Close, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                stringResource(R.string.location_stop_navigation),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
+            LocationNavigationPanel(
+                modifier = if (wide) Modifier else Modifier.heightIn(max = panelMaxHeight),
+                sharing = sharing,
+                navigating = navigating,
+                sideBySideActions = wide || short,
+                route = route,
+                progress = progress,
+                destinationName = destinationName,
+                routeProfile = routeProfile,
+                routeError = routeError,
+                loadingMoreSupport = loadingMoreSupport,
+                onLoadMoreSupport = onLoadMoreSupport,
+                onExitFullScreen = onExitFullScreen,
+                onStopNavigation = onStopNavigation,
+            )
         }
     }
 }
+
+/** The most of the portrait screen height that the full screen bottom panel may cover. */
+private const val PANEL_HEIGHT_FRACTION = 0.45f
 
 /**
  * Shared trip summary metrics showing ETA duration, remaining distance, arrival clock badge,
@@ -393,6 +360,7 @@ internal fun FullScreenLocationMap(
  * @param destinationName The name of the selected route destination.
  * @param routeProfile The travel mode used to request directions.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TripSummaryMetrics(
     route: LocationRoute?,
@@ -403,9 +371,12 @@ internal fun TripSummaryMetrics(
     val remainingMeters = progress?.distanceMeters ?: route?.distanceMeters
     val remainingSeconds = progress?.durationSeconds ?: route?.durationSeconds
     if (route != null && remainingMeters != null && remainingSeconds != null) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Row(
-                Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -413,7 +384,7 @@ internal fun TripSummaryMetrics(
                     formatRouteDuration(remainingSeconds),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                 )
                 Text(
@@ -462,8 +433,6 @@ internal fun TripSummaryMetrics(
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
     if (route != null && remainingMeters != null) {
@@ -471,7 +440,7 @@ internal fun TripSummaryMetrics(
             progress = { routeCompletionProgress(route.distanceMeters, remainingMeters) },
             modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
             color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.24f),
+            trackColor = OliveProgressTrack,
         )
     }
 }
@@ -609,7 +578,11 @@ internal fun ShareDurationDialog(onDismiss: () -> Unit, inWindow: Boolean, onSel
     var custom by remember { mutableStateOf("") }
     val customDuration = ShareDurationPolicy.customDurationMilliseconds(custom)
     val bodyContent: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The walkthrough dialog handles its own layout, so only the alert dialog scrolls here.
+        Column(
+            if (inWindow) Modifier else Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             OutlinedButton(
                 onClick = { onSelected(ShareDurationPolicy.TEST_DURATION_MILLISECONDS) },
                 modifier = Modifier.fillMaxWidth().testTag("location_duration_10_seconds"),
@@ -681,8 +654,12 @@ internal fun ShareDurationDialog(onDismiss: () -> Unit, inWindow: Boolean, onSel
 @Composable
 internal fun formatShareTime(timestamp: Long): String {
     if (timestamp <= 0L) return ""
-    val formatter = remember { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT) }
-    return formatter.format(java.util.Date(timestamp))
+    val expiry = java.util.Date(timestamp)
+    // A time alone is ambiguous when sharing runs into another day, so the date is added then.
+    val sameDay = java.text.DateFormat.getDateInstance().let { it.format(expiry) == it.format(java.util.Date()) }
+    val formatter = if (sameDay) java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
+    else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+    return formatter.format(expiry)
 }
 
 /**
@@ -730,29 +707,13 @@ internal fun DirectoryPlaceDetailDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = PaleOlive,
-                    ) {
-                        Text(
-                            hotlineKindLabel(resource.kind),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Ink,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        )
-                    }
+                    OliveChip(hotlineKindLabel(resource.kind), tint = OliveTileColor.Teal)
                     if (resource.is247) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                        ) {
-                            Text(
-                                stringResource(R.string.support_badge_247),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            )
-                        }
+                        OliveChip(
+                            stringResource(R.string.support_badge_247),
+                            icon = Icons.Outlined.Schedule,
+                            tint = OliveTileColor.Leaf,
+                        )
                     }
                 }
                 Text(

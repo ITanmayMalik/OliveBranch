@@ -6,7 +6,6 @@ import com.olive.app.ui.shared.OliveCard as Card
 import com.olive.app.ui.shared.OliveFilledTonalButton as FilledTonalButton
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import com.olive.app.ui.shared.OliveTextButton as TextButton
 import kotlin.time.Duration.Companion.milliseconds
 
 import androidx.compose.foundation.clickable
@@ -18,15 +17,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -34,18 +30,20 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.BakeryDining
 import androidx.compose.material.icons.outlined.FreeBreakfast
 import androidx.compose.material.icons.outlined.LunchDining
 import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -59,7 +57,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
@@ -117,8 +114,8 @@ internal fun TodayPage(
         modifier = Modifier.fillMaxSize().padding(padding).oliveScrollbar(listState)
             .testTag("fitness_today"),
         state = listState,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(OliveSpace.lg),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -131,36 +128,39 @@ internal fun TodayPage(
                 Text(stringResource(R.string.today), color = FitnessSubtle)
             }
         }
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onAddFood, enabled = enabled) {
-                    Icon(Icons.Outlined.Add, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.add_food))
-                }
-                WaterTracker(snapshot.waterTodayMl, snapshot.profile.waterGoalMl, enabled, onAddWater)
-            }
-        }
-        if (library != null) item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(FoodLibrarySection.Recent, FoodLibrarySection.Saved).forEach { section ->
-                    OutlinedButton(onClick = { onOpenLibrary(section) }, enabled = enabled) {
-                        Text(stringResource(section.label))
-                    }
-                }
-            }
-        }
+        item { FitnessFoodActions(snapshot, enabled, onAddFood, onAddWater) }
         item { DailyNutritionCard(snapshot) }
         item { Text(stringResource(R.string.meals), style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.semantics { heading() }) }
         MealType.entries.forEach { meal ->
             val entries = snapshot.foodsToday.filter { it.meal == meal }
             item {
-                MealHeader(meal, entries, enabled) { onLogMeal(meal) }
+                FitnessFoodCard {
+                    MealHeader(meal, entries, enabled) { onLogMeal(meal) }
+                    entries.forEach { entry ->
+                        key(entry.logId) {
+                            HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
+                            LoggedFoodRow(entry, enabled, onEdit = { editingEntry = entry; editDetails = false },
+                                onRemove = { onRemoveFood(entry.logId) })
+                        }
+                    }
+                }
             }
-            items(entries, key = FoodLogEntry::logId) { entry ->
-                LoggedFoodRow(entry, enabled, onEdit = { editingEntry = entry; editDetails = false }, onRemove = { onRemoveFood(entry.logId) })
+        }
+        if (library != null) item {
+            FitnessFoodCard {
+                listOf(
+                    FoodLibrarySection.Recent to Icons.Outlined.History,
+                    FoodLibrarySection.Saved to Icons.Outlined.Bookmark,
+                ).forEach { (section, icon) ->
+                    OliveRow(
+                        stringResource(section.label),
+                        icon = icon,
+                        enabled = enabled,
+                        divider = section == FoodLibrarySection.Recent,
+                        onClick = { onOpenLibrary(section) },
+                    )
+                }
             }
         }
         item { OtherNutrients(snapshot.nutrition) }
@@ -196,29 +196,86 @@ private fun MealHeader(meal: MealType, entries: List<FoodLogEntry>, enabled: Boo
         MealType.DINNER -> Icons.Outlined.Restaurant
         MealType.SNACK -> Icons.Outlined.BakeryDining
     }
+    val tint = when (meal) {
+        MealType.BREAKFAST -> OliveTileColor.Honey
+        MealType.LUNCH -> OliveTileColor.Leaf
+        MealType.DINNER -> OliveTileColor.Plum
+        MealType.SNACK -> OliveTileColor.Rose
+    }
     val calories = entries.sumOf { (it.food.calories * it.servings).toDouble() }.toFloat()
-    Card(colors = CardDefaults.cardColors(containerColor = FitnessSurface), shape = RoundedCornerShape(18.dp)) {
+    val large = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val action = stringResource(R.string.fitness_diary_log_meal, label)
+    val log: @Composable (Modifier) -> Unit = { modifier ->
+        FilledTonalButton(onClick = onLog, enabled = enabled, modifier = modifier
+            .heightIn(min = 48.dp).testTag("fitness_log_${meal.name}")
+            .semantics { contentDescription = action }) {
+            Text(stringResource(R.string.fitness_diary_log), Modifier.clearAndSetSemantics { })
+        }
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+    ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                Icon(icon, null, Modifier.padding(10.dp), tint = MaterialTheme.colorScheme.primary)
-            }
+            OliveIconBadge(icon, tint, 36.dp, filled = false)
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 if (entries.isNotEmpty()) Text(
                     stringResource(R.string.fitness_diary_energy, calories.displayAmount()),
-                    style = MaterialTheme.typography.bodySmall, color = FitnessSubtle,
+                    style = MaterialTheme.typography.bodySmall.tabularDigits, color = FitnessSubtle,
                 )
             }
-            val action = stringResource(R.string.fitness_diary_log_meal, label)
-            FilledTonalButton(onClick = onLog, enabled = enabled, modifier = Modifier
-                .testTag("fitness_log_${meal.name}").semantics { contentDescription = action }) {
-                Text(stringResource(R.string.fitness_diary_log), Modifier.clearAndSetSemantics { })
-            }
+            if (!large) log(Modifier)
         }
+        if (large) log(Modifier.fillMaxWidth())
+    }
+}
+
+/** A cover card surface matching the other fitness pages. */
+@Composable
+internal fun FitnessFoodCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = FitnessCardShape,
+        colors = CardDefaults.cardColors(containerColor = ElevatedPaper, contentColor = Ink),
+        border = FitnessCardBorder,
+        elevation = FitnessCardElevation,
+    ) { Column(Modifier.fillMaxWidth(), content = content) }
+}
+
+/** Keeps the add food action and water glass together, stacking them for large text. */
+@Composable
+private fun FitnessFoodActions(
+    snapshot: FitnessSnapshot,
+    enabled: Boolean,
+    onAddFood: () -> Unit,
+    onAddWater: (Int, Int) -> Unit,
+) {
+    val large = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val add: @Composable (Modifier) -> Unit = { modifier ->
+        Button(onClick = onAddFood, enabled = enabled, modifier = modifier.heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.Add, null)
+            Spacer(Modifier.width(OliveSpace.sm))
+            Text(stringResource(R.string.add_food))
+        }
+    }
+    val water: @Composable () -> Unit = {
+        WaterTracker(snapshot.waterTodayMl, snapshot.profile.waterGoalMl, enabled, onAddWater)
+    }
+    if (large) Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+        add(Modifier.fillMaxWidth())
+        water()
+    } else Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        add(Modifier)
+        water()
     }
 }
 
@@ -236,170 +293,6 @@ internal fun MealType.localizedName(): String = stringResource(when (this) {
 })
 
 /**
- * Renders the daily nutrition card composable.
- *
- * @param snapshot Fitness snapshot supplying the nutrition totals.
- */
-@Composable
-private fun DailyNutritionCard(snapshot: FitnessSnapshot) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        CaloriesOverview(snapshot)
-        MacroOverview(snapshot)
-    }
-}
-
-/**
- * Shows calories logged and progress toward the daily calorie goal.
- *
- * @param snapshot Fitness snapshot supplying the calorie totals.
- */
-@Composable
-private fun CaloriesOverview(snapshot: FitnessSnapshot) {
-    val totals = snapshot.nutrition
-    val profile = snapshot.profile
-    val caloriesLabel = stringResource(R.string.calories)
-    val remaining = (profile.calorieGoal - totals.calories).coerceAtLeast(0f)
-    val remainingLabel = stringResource(R.string.fitness_diary_remaining, remaining.displayAmount())
-    Card(
-        shape = FitnessContinuousCorners,
-        colors = CardDefaults.cardColors(containerColor = FitnessWarmCard),
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(
-                Modifier.fillMaxWidth().clearAndSetSemantics {
-                    contentDescription = "$caloriesLabel, " +
-                        "${totals.calories.displayAmount()} / ${profile.calorieGoal} kcal, $remainingLabel"
-                },
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.calories), color = FitnessSubtle)
-                    Text(totals.calories.displayAmount(), style = MaterialTheme.typography.headlineMedium.tabularDigits, fontWeight = FontWeight.Bold)
-                    Text(
-                        stringResource(R.string.calorie_goal) + " · " +
-                            stringResource(R.string.fitness_diary_energy, profile.calorieGoal.toString()),
-                        style = MaterialTheme.typography.bodySmall.tabularDigits,
-                        color = FitnessSubtle,
-                    )
-                }
-                Text(
-                    remainingLabel, Modifier.weight(1f).padding(start = 8.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelLarge.tabularDigits,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                )
-            }
-            val calorieProgress = (totals.calories / profile.calorieGoal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-            LinearProgressIndicator(
-                progress = { calorieProgress },
-                modifier = Modifier.fillMaxWidth().height(9.dp).clip(CircleShape)
-                    .clearAndSetSemantics { },
-            )
-        }
-    }
-}
-
-/**
- * Shows carbohydrates, fat, and protein against their daily goals.
- *
- * @param snapshot Fitness snapshot supplying the macro totals.
- */
-@Composable
-private fun MacroOverview(snapshot: FitnessSnapshot) {
-    val totals = snapshot.nutrition
-    val profile = snapshot.profile
-    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = FitnessSurface)) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(16.dp)) {
-            val stacked = maxWidth < 280.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f
-            val metrics = listOf(
-                Triple(R.string.carbohydrates, totals.carbohydrateGrams, profile.carbohydrateGoal),
-                Triple(R.string.fat, totals.fatGrams, profile.fatGoal),
-                Triple(R.string.protein, totals.proteinGrams, profile.proteinGoal),
-            )
-            if (stacked) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                metrics.forEach { (label, total, goal) -> NutritionProgress(stringResource(label), total, goal) }
-            } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                metrics.forEach { (label, total, goal) ->
-                    NutritionProgress(stringResource(label), total, goal, Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-/**
- * Shows the expandable breakdown of additional nutrients.
- */
-@Composable
-private fun OtherNutrients(totals: NutritionTotals) {
-    var nutrientsExpanded by rememberSaveable { mutableStateOf(false) }
-    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = FitnessSurface)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { nutrientsExpanded = !nutrientsExpanded }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.nutrition_other_nutrients), modifier = Modifier.weight(1f))
-                Icon(if (nutrientsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
-            }
-            if (nutrientsExpanded) {
-            HorizontalDivider()
-                NutritionAmountRow(stringResource(R.string.saturated_fat), totals.saturatedFatGrams, "g")
-                NutritionAmountRow(stringResource(R.string.trans_fat), totals.transFatGrams, "g")
-                NutritionAmountRow(stringResource(R.string.fiber), totals.fiberGrams, "g")
-                NutritionAmountRow(stringResource(R.string.sugar), totals.sugarGrams, "g")
-                NutritionAmountRow(stringResource(R.string.sodium), totals.sodiumMilligrams, "mg")
-                NutritionAmountRow(stringResource(R.string.cholesterol), totals.cholesterolMilligrams, "mg")
-                NutritionAmountRow(stringResource(R.string.potassium), totals.potassiumMilligrams, "mg")
-                Spacer(Modifier.height(4.dp))
-            }
-        }
-    }
-}
-
-/**
- * Shows eaten, target, and remaining calories in one row.
- *
- * @param label Caption for the calorie figure shown in the row.
- */
-@Composable
-private fun NutritionAmountRow(label: String, value: Float, unit: String) {
-    Row(
-        Modifier.fillMaxWidth().clearAndSetSemantics {
-            contentDescription = "$label, ${value.displayAmount()} $unit"
-        },
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(label)
-        Text("${value.displayAmount()} $unit", style = MaterialTheme.typography.bodyMedium.tabularDigits)
-    }
-}
-/**
- * Draws progress toward one calorie or macro goal.
- *
- * @param label Caption naming the goal being tracked.
- * @param modifier Modifier applied to the progress indicator.
- */
-@Composable
-private fun NutritionProgress(label: String, value: Float, goal: Int, modifier: Modifier = Modifier) {
-    val progress = (value / goal.coerceAtLeast(1)).coerceIn(0f, 1f)
-    Column(
-        modifier = modifier.clearAndSetSemantics {
-            contentDescription = "$label, ${value.displayAmount()} / $goal g"
-        },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
-        Text("${value.displayAmount()} / $goal g", style = MaterialTheme.typography.bodySmall.tabularDigits, color = FitnessSubtle)
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
-        )
-    }
-}
-
-/**
  * Shows one diary food with nutrients and a remove action.
  *
  * @param enabled Whether the remove action accepts input.
@@ -408,32 +301,27 @@ private fun NutritionProgress(label: String, value: Float, goal: Int, modifier: 
  */
 @Composable
 private fun LoggedFoodRow(entry: FoodLogEntry, enabled: Boolean, onEdit: () -> Unit, onRemove: () -> Unit) {
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = FitnessSurface),
+    Row(
+        Modifier.fillMaxWidth().padding(start = OliveSpace.lg, top = OliveSpace.sm, end = OliveSpace.xs, bottom = OliveSpace.sm),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f).clearAndSetSemantics {
-                contentDescription = "${entry.food.name}. ${entry.servings.displayAmount()} × " +
-                    "${entry.food.servingDescription}. " +
-                    "${(entry.food.calories * entry.servings).displayAmount()} kcal"
-            }) {
-                Text(entry.food.name, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "${entry.servings.displayAmount()} × ${entry.food.servingDescription} · " +
-                            "${(entry.food.calories * entry.servings).displayAmount()} kcal",
-                    color = FitnessSubtle,
-                )
-            }
-            IconButton(onClick = onEdit, enabled = enabled, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
-                Icon(Icons.Outlined.Edit, stringResource(R.string.nutrition_edit_food))
-            }
-            IconButton(onClick = onRemove, enabled = enabled, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
-                Icon(Icons.Outlined.Delete, stringResource(R.string.remove))
-            }
+        Column(Modifier.weight(1f).clearAndSetSemantics {
+            contentDescription = "${entry.food.name}. ${entry.servings.displayAmount()} × " +
+                "${entry.food.servingDescription}. " +
+                "${(entry.food.calories * entry.servings).displayAmount()} kcal"
+        }) {
+            Text(entry.food.name, fontWeight = FontWeight.SemiBold)
+            Text(
+                "${entry.servings.displayAmount()} × ${entry.food.servingDescription} · " +
+                        "${(entry.food.calories * entry.servings).displayAmount()} kcal",
+                color = FitnessSubtle,
+            )
+        }
+        IconButton(onClick = onEdit, enabled = enabled, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
+            Icon(Icons.Outlined.Edit, stringResource(R.string.nutrition_edit_food))
+        }
+        IconButton(onClick = onRemove, enabled = enabled, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
+            Icon(Icons.Outlined.Delete, stringResource(R.string.remove))
         }
     }
 }
@@ -531,13 +419,14 @@ internal fun FoodSearchPage(
     val headingFocus = rememberEntryFocus(Unit)
 
     Column(
-        Modifier.fillMaxSize().padding(padding).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxSize().padding(padding).padding(OliveSpace.lg),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
         Text(
             initialMeal?.let { stringResource(R.string.fitness_diary_log_meal, it.localizedName()) }
                 ?: stringResource(R.string.find_food),
             style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
             modifier = Modifier.semantics { heading() },
         )
         if (library != null) Row(Modifier.horizontalScroll(rememberScrollState()),
@@ -550,83 +439,86 @@ internal fun FoodSearchPage(
                     enabled = enabled && !loading && !scanning, label = { Text(stringResource(option.label)) })
             }
         }
-        if (section == FoodLibrarySection.Search) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(false to R.string.search_foods, true to R.string.nutrition_barcode).forEach { (mode, label) ->
-                    FilterChip(selected = barcodeMode == mode, enabled = enabled && !loading && !scanning,
-                        modifier = if (library == null && !mode) Modifier.focusProperties { canFocus = true }.focusRequester(headingFocus) else Modifier,
-                        onClick = { scanFailed = false; barcodeMode = mode; query = ""; searched = false; result = FoodSearchResult() },
-                        label = { Text(stringResource(label)) })
-                }
-                IconButton(onClick = { manualEntry = true }, enabled = enabled && !loading && !scanning,
-                    modifier = Modifier.testTag("nutrition_manual_entry")) {
-                    Icon(Icons.Outlined.Edit, stringResource(R.string.nutrition_manual))
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = {
-                        query = if (barcodeMode) it.filter(Char::isDigit).take(14) else it.take(80)
-                        searched = false
-                        result = FoodSearchResult()
-                    },
-                    label = { Text(stringResource(if (barcodeMode) R.string.nutrition_barcode else R.string.search_foods)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = if (barcodeMode) KeyboardType.Number else KeyboardType.Text),
-                    trailingIcon = if (barcodeMode) { {
-                        IconButton(onClick = camera, enabled = enabled && !loading && !scanning) {
-                            Icon(Icons.Outlined.PhotoCamera, stringResource(R.string.nutrition_scan_barcode))
-                        }
-                    } } else null,
-                    singleLine = true,
-                    enabled = enabled && !loading && !scanning,
-                    colors = oliveTextFieldColors(),
-                    modifier = Modifier.weight(1f).testTag("fitness_food_search"),
-                )
-                Spacer(Modifier.width(8.dp))
-                IconButton(
-                    onClick = { search() },
-                    enabled = enabled && !loading && !scanning && if (barcodeMode) query.length in listOf(8, 12, 13)
-                        else query.trim().length >= 2,
-                ) { Icon(Icons.Outlined.Search, stringResource(R.string.search)) }
-            }
-            if (suggestions.isNotEmpty() && !loading) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    suggestions.forEach { suggestion ->
-                        SuggestionChip(
-                            onClick = { query = suggestion; search() }, label = { Text(suggestion) })
-                    }
-                }
-            }
-            if (scanFailed) Text(stringResource(R.string.nutrition_barcode_failed), color = MaterialTheme.colorScheme.error)
-            if (loading || scanning) {
-                LoadingSkeleton(SkeletonLayout.FoodResults)
-            } else if (searched && result.foods.isEmpty()) {
-                val message = when {
-                    result.needsSignIn -> R.string.nutrition_sign_in_required
-                    result.providerFailures >= 2 -> R.string.food_search_unavailable
-                    else -> R.string.no_food_results
-                }
-                Text(stringResource(message))
-            }
-            if (!loading && result.needsSignIn && result.foods.isNotEmpty()) {
-                Text(stringResource(R.string.nutrition_sign_in_required), color = FitnessSubtle)
-            }
-            if (!loading && result.needsIpApproval) {
-                Text(stringResource(R.string.nutrition_ip_approval), color = MaterialTheme.colorScheme.error)
-            }
-            if (!loading && result.providerFailures == 1) {
-                Text(stringResource(R.string.some_food_sources_unavailable), color = FitnessSubtle)
-            }
-        }
         val listState = key(section) {
             androidx.compose.foundation.lazy.rememberLazyListState()
         }
         LazyColumn(
             modifier = Modifier.weight(1f).oliveScrollbar(listState),
             state = listState,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
+            // The search controls scroll with the results so large text never squeezes the list away.
+            if (section == FoodLibrarySection.Search) item(key = "fitness_food_controls") {
+                Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(false to R.string.search_foods, true to R.string.nutrition_barcode).forEach { (mode, label) ->
+                            FilterChip(selected = barcodeMode == mode, enabled = enabled && !loading && !scanning,
+                                modifier = if (library == null && !mode) Modifier.focusProperties { canFocus = true }.focusRequester(headingFocus) else Modifier,
+                                onClick = { scanFailed = false; barcodeMode = mode; query = ""; searched = false; result = FoodSearchResult() },
+                                label = { Text(stringResource(label)) })
+                        }
+                        IconButton(onClick = { manualEntry = true }, enabled = enabled && !loading && !scanning,
+                            modifier = Modifier.testTag("nutrition_manual_entry")) {
+                            Icon(Icons.Outlined.Edit, stringResource(R.string.nutrition_manual))
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = {
+                                query = if (barcodeMode) it.filter(Char::isDigit).take(14) else it.take(80)
+                                searched = false
+                                result = FoodSearchResult()
+                            },
+                            label = { Text(stringResource(if (barcodeMode) R.string.nutrition_barcode else R.string.search_foods)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = if (barcodeMode) KeyboardType.Number else KeyboardType.Text),
+                            trailingIcon = if (barcodeMode) { {
+                                IconButton(onClick = camera, enabled = enabled && !loading && !scanning) {
+                                    Icon(Icons.Outlined.PhotoCamera, stringResource(R.string.nutrition_scan_barcode))
+                                }
+                            } } else null,
+                            singleLine = true,
+                            enabled = enabled && !loading && !scanning,
+                            colors = oliveTextFieldColors(),
+                            modifier = Modifier.weight(1f).testTag("fitness_food_search"),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        IconButton(
+                            onClick = { search() },
+                            enabled = enabled && !loading && !scanning && if (barcodeMode) query.length in listOf(8, 12, 13)
+                                else query.trim().length >= 2,
+                        ) { Icon(Icons.Outlined.Search, stringResource(R.string.search)) }
+                    }
+                    if (suggestions.isNotEmpty() && !loading) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            suggestions.forEach { suggestion ->
+                                SuggestionChip(
+                                    onClick = { query = suggestion; search() }, label = { Text(suggestion) })
+                            }
+                        }
+                    }
+                    if (scanFailed) FitnessFoodNotice(R.string.nutrition_barcode_failed, problem = true)
+                    if (loading || scanning) {
+                        LoadingSkeleton(SkeletonLayout.FoodResults)
+                    } else if (searched && result.foods.isEmpty()) {
+                        val message = when {
+                            result.needsSignIn -> R.string.nutrition_sign_in_required
+                            result.providerFailures >= 2 -> R.string.food_search_unavailable
+                            else -> R.string.no_food_results
+                        }
+                        FitnessFoodNotice(message, problem = result.providerFailures >= 2 && !result.needsSignIn)
+                    }
+                    if (!loading && result.needsSignIn && result.foods.isNotEmpty()) {
+                        FitnessFoodNotice(R.string.nutrition_sign_in_required)
+                    }
+                    if (!loading && result.needsIpApproval) {
+                        FitnessFoodNotice(R.string.nutrition_ip_approval, problem = true)
+                    }
+                    if (!loading && result.providerFailures == 1) {
+                        FitnessFoodNotice(R.string.some_food_sources_unavailable)
+                    }
+                }
+            }
             if (section == FoodLibrarySection.Recent) {
                 recentFoodItems(recentFoods, searches, enabled, onFood = { entry ->
                     previousEntry = entry
@@ -697,6 +589,8 @@ private fun FoodSearchResultCard(food: NutritionFood, enabled: Boolean, onAdd: (
         append(stringResource(R.string.add_to_diary))
     }
     Card(
+        border = FitnessCardBorder,
+        elevation = FitnessCardElevation,
         modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onAdd)
             .clearAndSetSemantics {
                 contentDescription = description
@@ -706,15 +600,15 @@ private fun FoodSearchResultCard(food: NutritionFood, enabled: Boolean, onAdd: (
                     true
                 }
             },
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = FitnessSurface),
+        shape = FitnessCardShape,
+        colors = CardDefaults.cardColors(containerColor = ElevatedPaper, contentColor = Ink),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+            Modifier.fillMaxWidth().padding(OliveSpace.lg),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
             Column(Modifier.semantics(mergeDescendants = true) { }) {
-                Text(food.name, fontWeight = FontWeight.SemiBold)
+                Text(food.name, style = MaterialTheme.typography.titleMedium)
                 if (food.brand.isNotBlank()) Text(food.brand, color = FitnessSubtle)
                 Text(
                     "${food.servingDescription} · ${food.calories.displayAmount()} kcal · " +
@@ -741,7 +635,7 @@ private fun FoodSearchResultCard(food: NutritionFood, enabled: Boolean, onAdd: (
                 }
                 Text(sourceLabel, style = MaterialTheme.typography.labelSmall, color = FitnessSubtle)
             }
-            OutlinedButton(
+            FilledTonalButton(
                 onClick = onAdd,
                 enabled = enabled,
                 modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
@@ -750,6 +644,16 @@ private fun FoodSearchResultCard(food: NutritionFood, enabled: Boolean, onAdd: (
             }
         }
     }
+}
+
+/** A short search message; real failures use the error colour. */
+@Composable
+private fun FitnessFoodNotice(message: Int, problem: Boolean = false) {
+    OliveNotice(
+        stringResource(message),
+        icon = if (problem) Icons.Outlined.ErrorOutline else Icons.Outlined.Info,
+        tint = if (problem) MaterialTheme.colorScheme.error else OliveTileColor.Leaf,
+    )
 }
 
 /**

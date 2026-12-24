@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notes_keep_take_note">Escribe una nota…</string>
+    <string name="notes_keep_new_checklist">Nueva lista</string>
+    <string name="notes_keep_new_attachment">Nueva nota con foto o archivo</string>
+    <string name="notes_keep_new_incident">Nuevo registro de incidente</string>
+    <string name="notes_keep_others">Otras</string>
+    <string name="notes_keep_all">Todas</string>
+    <string name="notes_keep_sort">Ordenar notas</string>
+    <string name="notes_keep_show">Mostrar</string>
+    <string name="notes_keep_hide">Ocultar</string>
+    <string name="notes_keep_select">Seleccionar</string>
+    <string name="notes_keep_clear_selection">Borrar selección</string>
+    <string name="notes_keep_edited_at">Editado: %1$s</string>
+    <string name="notes_keep_add">Añadir a esta entrada</string>
+    <string name="notes_keep_add_file">Foto o archivo</string>
+    <string name="notes_keep_add_incident">Detalles del incidente</string>
+    <string name="notes_keep_show_boxes">Convertir en lista</string>
+    <string name="notes_keep_hide_boxes">Ocultar casillas</string>
+    <string name="notes_keep_item">Elemento de la lista</string>
+    <string name="notes_keep_add_item">Añadir elemento</string>
+    <string name="notes_keep_remove_item">Quitar elemento</string>
+    <string name="notes_keep_checked">Hecho</string>
+    <string name="notes_keep_unchecked">Sin hacer</string>
+    <string name="notes_keep_more">Más opciones</string>
+    <string name="notes_keep_empty_help">Usa la barra de abajo para escribir la primera.</string>
+    <string name="notes_keep_files">Fotos y archivos</string>
+    <plurals name="notes_keep_selected">
+        <item quantity="one">%d seleccionada</item>
+        <item quantity="many">%d seleccionadas</item>
+        <item quantity="other">%d seleccionadas</item>
+    </plurals>
+    <plurals name="notes_keep_trashed">
+        <item quantity="one">%d entrada movida a la papelera.</item>
+        <item quantity="many">%d entradas movidas a la papelera.</item>
+        <item quantity="other">%d entradas movidas a la papelera.</item>
+    </plurals>
+    <plurals name="notes_keep_more_items">
+        <item quantity="one">+%d línea más</item>
+        <item quantity="many">+%d líneas más</item>
+        <item quantity="other">+%d líneas más</item>
+    </plurals>
+</resources>

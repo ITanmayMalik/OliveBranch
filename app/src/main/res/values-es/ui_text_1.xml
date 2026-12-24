@@ -40,7 +40,8 @@
     <string name="ui_exit">SALIR</string>
     <string name="ui_mmm_d_hh_mm">MMM d,HH:mm</string>
     <string name="ui_quick_exit_moved_here">Salida rápida movida aquí</string>
-    <string name="ui_while_you_are_in_a_chat_use_exit_in_the_top_right_corner">Mientras estás en un chat, usa SALIR en la esquina superior derecha.</string>
+    <string name="ui_while_you_are_in_a_chat_use_exit_in_the_top_right_corner">Mientras estás en un chat, Salida rápida está en la esquina superior de la pantalla.</string>
+    <string name="ui_calls_unavailable_right_now">Las llamadas no están disponibles ahora. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="ui_okay">Está bien</string>
     <string name="ui_previous_safe_page">Página segura anterior</string>
     <string name="ui_reconnect_your_account">Vuelva a conectar su cuenta</string>

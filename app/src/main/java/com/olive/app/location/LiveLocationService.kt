@@ -119,6 +119,8 @@ class LiveLocationService : Service() {
         sessionKey =
             ownerUid.takeIf(String::isNotBlank)?.let { LiveLocationKeyStore(this).load(it) }
         if (ownerUid.isBlank() || sessionKey == null || expiresAt <= System.currentTimeMillis()) {
+            // A stop can win the race with this start. Android still requires the notification before the service ends.
+            runCatching { startForeground(NOTIFICATION_ID, notification()) }
             stopSharing()
             return START_NOT_STICKY
         }

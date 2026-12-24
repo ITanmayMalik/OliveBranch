@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- User role, the single Home page that replaced the bottom tabs. -->
+<resources>
+    <string name="nav2_messages_hint">تحدث مع من تثق بهم</string>
+    <string name="nav2_tools">الأدوات والدعم</string>
+    <string name="nav2_account">حسابك</string>
+    <plurals name="nav2_saved_count">
+        <item quantity="zero">لا عناصر محفوظة</item>
+        <item quantity="one">عنصر محفوظ واحد (%1$d)</item>
+        <item quantity="two">عنصران محفوظان (%1$d)</item>
+        <item quantity="few">%1$d عناصر محفوظة</item>
+        <item quantity="many">%1$d عنصرًا محفوظًا</item>
+        <item quantity="other">%1$d عنصر محفوظ</item>
+    </plurals>
+</resources>

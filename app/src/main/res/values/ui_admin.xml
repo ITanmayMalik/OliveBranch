@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="admin_needs_attention">Needs attention</string>
+    <string name="admin_overview">Overview</string>
+    <string name="admin_manage">Manage</string>
+    <string name="admin_no_open_emergencies">No open emergencies</string>
+    <string name="admin_checking_emergencies">Checking for alerts…</string>
+    <string name="admin_review_now">Review now</string>
+    <string name="admin_all_roles">All roles</string>
+    <string name="admin_next_step">Next: check their live location, then open the report.</string>
+    <string name="admin_next_step_location">Next: check their live location.</string>
+    <plurals name="admin_open_emergencies">
+        <item quantity="one">%d open emergency</item>
+        <item quantity="other">%d open emergencies</item>
+    </plurals>
+    <plurals name="admin_tickets_need_you">
+        <item quantity="one">%d ticket needs you</item>
+        <item quantity="other">%d tickets need you</item>
+    </plurals>
+    <plurals name="admin_open_chats">
+        <item quantity="one">%d open chat</item>
+        <item quantity="other">%d open chats</item>
+    </plurals>
+    <string name="admin_status_clocked_out">Clocked out</string>
+    <string name="admin_status_available">Available</string>
+    <string name="admin_status_unavailable">Not taking new chats</string>
+</resources>

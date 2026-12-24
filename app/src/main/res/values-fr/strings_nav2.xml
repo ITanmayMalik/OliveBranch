@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- User role, the single Home page that replaced the bottom tabs. -->
+<resources>
+    <string name="nav2_messages_hint">Discutez avec vos proches de confiance</string>
+    <string name="nav2_tools">Outils et soutien</string>
+    <string name="nav2_account">Votre compte</string>
+    <plurals name="nav2_saved_count">
+        <item quantity="one">%1$d enregistré</item>
+        <item quantity="many">%1$d enregistrés</item>
+        <item quantity="other">%1$d enregistrés</item>
+    </plurals>
+</resources>

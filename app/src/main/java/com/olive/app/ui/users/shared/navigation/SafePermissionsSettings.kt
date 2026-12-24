@@ -22,7 +22,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.*
@@ -39,13 +50,16 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -80,6 +94,7 @@ import com.olive.app.ui.shared.oliveErrorShake
 import com.olive.app.ui.shared.rememberFieldErrorShakeTrigger
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.requestFocusSafely
+import com.olive.app.ui.users.user.account.SettingsDivider
 import com.olive.app.ui.users.user.account.SettingsSection
 import com.olive.app.ui.users.user.dashboard.LocalBackgroundLocationPermissionRequest
 import com.olive.app.ui.users.user.location.BackgroundLocationPermissionDialog
@@ -90,17 +105,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class PermissionFeature(val title: Int, val reason: Int, val runtime: List<String> = emptyList()) {
-    Camera(R.string.app_permissions_camera, R.string.app_permissions_camera_why, listOf(Manifest.permission.CAMERA)),
-    Microphone(R.string.app_permissions_microphone, R.string.app_permissions_microphone_why, listOf(Manifest.permission.RECORD_AUDIO)),
-    Location(R.string.app_permissions_location, R.string.app_permissions_location_why,
+private enum class PermissionFeature(
+    val title: Int, val reason: Int, val icon: ImageVector, val runtime: List<String> = emptyList(),
+) {
+    Camera(R.string.app_permissions_camera, R.string.app_permissions_camera_why, Icons.Outlined.PhotoCamera, listOf(Manifest.permission.CAMERA)),
+    Microphone(R.string.app_permissions_microphone, R.string.app_permissions_microphone_why, Icons.Outlined.Mic, listOf(Manifest.permission.RECORD_AUDIO)),
+    Location(R.string.app_permissions_location, R.string.app_permissions_location_why, Icons.Outlined.LocationOn,
         listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
-    BackgroundLocation(R.string.app_permissions_background_location, R.string.app_permissions_background_location_why),
-    Notifications(R.string.app_permissions_notifications, R.string.app_permissions_notifications_why,
+    BackgroundLocation(R.string.app_permissions_background_location, R.string.app_permissions_background_location_why, Icons.Outlined.MyLocation),
+    Notifications(R.string.app_permissions_notifications, R.string.app_permissions_notifications_why, Icons.Outlined.Notifications,
         if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()),
-    IncomingCalls(R.string.app_permissions_incoming_calls, R.string.app_permissions_incoming_calls_why),
-    Activity(R.string.app_permissions_activity, R.string.app_permissions_activity_why, if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACTIVITY_RECOGNITION) else emptyList()),
-    Health(R.string.app_permissions_health, R.string.app_permissions_health_why),
+    IncomingCalls(R.string.app_permissions_incoming_calls, R.string.app_permissions_incoming_calls_why, Icons.Outlined.Call),
+    Activity(R.string.app_permissions_activity, R.string.app_permissions_activity_why, Icons.AutoMirrored.Outlined.DirectionsWalk, if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACTIVITY_RECOGNITION) else emptyList()),
+    Health(R.string.app_permissions_health, R.string.app_permissions_health_why, Icons.Outlined.MonitorHeart),
 }
 
 private data class PermissionAction(val label: Int, val description: Int, val run: () -> Unit)
@@ -129,10 +146,10 @@ private data class HealthAccess(val requested: Set<String>, val missing: Set<Str
 }
 
 private val automaticPermissions = listOf(
-    R.string.app_permissions_internet to R.string.app_permissions_internet_why,
-    R.string.app_permissions_services to R.string.app_permissions_services_why,
-    R.string.app_permissions_capture to R.string.app_permissions_capture_why,
-    R.string.app_permissions_system to R.string.app_permissions_system_why,
+    Triple(R.string.app_permissions_internet, R.string.app_permissions_internet_why, Icons.Outlined.Public),
+    Triple(R.string.app_permissions_services, R.string.app_permissions_services_why, Icons.Outlined.Sync),
+    Triple(R.string.app_permissions_capture, R.string.app_permissions_capture_why, Icons.Outlined.Visibility),
+    Triple(R.string.app_permissions_system, R.string.app_permissions_system_why, Icons.Outlined.Tune),
 )
 
 /**
@@ -237,9 +254,10 @@ internal fun SafePermissionsSettings() {
         }
     }
     SettingsSection(stringResource(R.string.app_permissions_install), targetId = "settings_perm_install_card") {
-        Text(stringResource(R.string.app_permissions_install_why))
+        Text(stringResource(R.string.app_permissions_install_why), color = Muted)
         Text(stringResource(permissionStatus(canInstall).label),
-            style = MaterialTheme.typography.labelLarge)
+            style = MaterialTheme.typography.labelLarge,
+            color = permissionStatusColor(permissionStatus(canInstall)))
         Button(
             onClick = { open(installUpdatesPermissionIntent(context)) },
             modifier = Modifier.fillMaxWidth().testTag("settings_install_permission"),
@@ -259,9 +277,9 @@ internal fun SafePermissionsSettings() {
                 else -> true
             }
         }.forEachIndexed { index, entry ->
-            if (index > 0) HorizontalDivider()
+            if (index > 0) SettingsDivider(Modifier.padding(start = 40.dp))
             val status = remember(entry, resumed, actions.revision, health) { status(entry) }
-            PermissionExplanation(entry.title, entry.reason, status, permissionAction(entry, status), id = entry.name)
+            PermissionExplanation(entry.title, entry.reason, entry.icon, status, permissionAction(entry, status), id = entry.name)
         }
         OutlinedButton(
             onClick = {
@@ -272,10 +290,34 @@ internal fun SafePermissionsSettings() {
     }
     SettingsSection(stringResource(R.string.app_permissions_automatic), targetId = "settings_perm_automatic_card") {
         automaticPermissions.forEachIndexed { index, entry ->
-            if (index > 0) HorizontalDivider()
-            PermissionExplanation(entry.first, entry.second, PermissionStatus.Automatic)
+            if (index > 0) SettingsDivider(Modifier.padding(start = 40.dp))
+            PermissionExplanation(entry.first, entry.second, entry.third, PermissionStatus.Automatic)
         }
     }
+}
+
+/**
+ * Picks the status colour. The word beside it always carries the same meaning.
+ *
+ * @param status Status shown next to a permission.
+ */
+@Composable
+private fun permissionStatusColor(status: PermissionStatus) = when (status) {
+    PermissionStatus.Allowed -> oliveReadableTint(OliveTileColor.Leaf, ElevatedPaper)
+    PermissionStatus.Denied -> MaterialTheme.colorScheme.error
+    PermissionStatus.Limited -> oliveReadableTint(OliveTileColor.Honey, ElevatedPaper)
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+/**
+ * Picks the icon badge tint for a permission status.
+ */
+@Composable
+private fun permissionBadgeTint(status: PermissionStatus) = when (status) {
+    PermissionStatus.Allowed -> OliveTileColor.Leaf
+    PermissionStatus.Denied -> MaterialTheme.colorScheme.error
+    PermissionStatus.Limited -> OliveTileColor.Honey
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 /**
@@ -285,27 +327,41 @@ internal fun SafePermissionsSettings() {
  */
 @Composable
 private fun PermissionExplanation(
-    title: Int, reason: Int, status: PermissionStatus, action: PermissionAction? = null, id: String? = null,
+    title: Int, reason: Int, icon: ImageVector, status: PermissionStatus, action: PermissionAction? = null, id: String? = null,
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
-            Text(stringResource(reason), style = MaterialTheme.typography.bodySmall)
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(stringResource(status.label), style = MaterialTheme.typography.labelMedium,
-                color = if (status == PermissionStatus.Denied) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = if (id == null) Modifier else Modifier.testTag("settings_permission_status_$id"))
+    // Enlarged text puts the status and action under the explanation so neither gets squeezed.
+    val stacked = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val statusAndAction: @Composable (Alignment.Horizontal) -> Unit = { alignment ->
+        Column(horizontalAlignment = alignment) {
+            Text(
+                stringResource(status.label),
+                style = MaterialTheme.typography.labelMedium,
+                color = permissionStatusColor(status),
+                modifier = if (id == null) Modifier else Modifier.testTag("settings_permission_status_$id"),
+            )
             action?.let {
                 val description = stringResource(it.description, stringResource(title))
-                TextButton(onClick = it.run,
-                    modifier = Modifier.testTag("settings_permission_$id").semantics { contentDescription = description }) {
+                TextButton(
+                    onClick = it.run,
+                    modifier = Modifier.testTag("settings_permission_$id").semantics { contentDescription = description },
+                ) {
                     Text(stringResource(it.label))
                 }
             }
         }
+    }
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+    ) {
+        OliveIconBadge(icon, permissionBadgeTint(status), 32.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(reason), style = MaterialTheme.typography.bodySmall, color = Muted)
+            if (stacked) statusAndAction(Alignment.Start)
+        }
+        if (!stacked) statusAndAction(Alignment.End)
     }
 }
 
@@ -475,7 +531,7 @@ internal fun FormColumn(
     }
     Column(
         Modifier.fillMaxSize().oliveScrollbar(scrollState).verticalScroll(scrollState)
-            .padding(horizontal = 24.dp).padding(top = 24.dp, bottom = 112.dp),
+            .padding(horizontal = OlivePrivateLayout.ScreenPadding).padding(top = 16.dp, bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp), content = content
     )
 }
@@ -501,11 +557,12 @@ internal fun Heading(
             focusRequester.requestFocusSafely()
         }
     }
-    Text(appName, fontFamily = FontFamily.Serif, fontSize = 30.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
+    Text(appName, fontFamily = FontFamily.Serif, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
     Text(
         title,
         modifier = Modifier.focusRequester(focusRequester).focusable().semantics { heading() },
-        style = MaterialTheme.typography.headlineMedium
+        style = MaterialTheme.typography.headlineMedium,
+        fontWeight = FontWeight.Bold,
     )
     if (subtitle.isNotBlank()) Text(subtitle, color = Muted)
 }

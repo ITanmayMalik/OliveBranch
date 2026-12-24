@@ -1,50 +1,51 @@
 // All safe app roles, shows safety plan content to permitted roles.
 package com.olive.app.ui.users.shared.safetyplan
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.CloudQueue
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.SupportAgent
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.*
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
@@ -88,27 +89,147 @@ private data class ChecklistCompletion(val prepared: Int, val total: Int) {
     val complete get() = total > 0 && prepared == total
 }
 
+/** Segmented Primary / Backup plan switcher matching Olive Design Kit rhythm. */
+@Composable
+private fun SafetyPlanSegmentedTabs(
+    backup: Boolean,
+    primaryComplete: Boolean,
+    backupComplete: Boolean,
+    onSelect: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val motion = remember(context) { isMotionEnabled(context) }
+    val dark = LocalOliveDark.current
+    val trackColor = if (dark) OliveDepth.segmentTrackDark else OliveDepth.segmentTrackLight
+    val thumbColor = if (dark) OliveDepth.segmentActiveDark else OliveLight.Paper
+    val borderColor = if (dark) OliveDepth.mint else OliveDepth.petrol.copy(alpha = .24f)
+    val thumbShape = OlivePill
+    val position by animateFloatAsState(
+        targetValue = if (backup) 1f else 0f,
+        animationSpec = if (motion) spring(dampingRatio = .82f, stiffness = Spring.StiffnessMediumLow) else snap(),
+        label = "Safety plan segment",
+    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(OlivePill)
+            .then(if (dark) Modifier.border(1.dp, OliveHairline, OlivePill) else Modifier)
+            .background(trackColor)
+            .padding(4.dp)
+            .selectableGroup()
+            .height(IntrinsicSize.Min)
+            .drawBehind {
+                val width = size.width / 2f
+                val x = if (layoutDirection == LayoutDirection.Ltr) position * width else size.width - (position + 1f) * width
+                val outline = thumbShape.createOutline(Size(width, size.height), layoutDirection, this)
+                translate(left = x) {
+                    drawOutline(outline, thumbColor)
+                    drawOutline(
+                        outline,
+                        borderColor,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = (if (dark) 1.5f else 1f).dp.toPx()),
+                    )
+                }
+            },
+    ) {
+        listOf(
+            Triple(false, R.string.safety_primary, primaryComplete to "safety_primary"),
+            Triple(true, R.string.safety_backup, backupComplete to "safety_backup"),
+        ).forEach { (isBackup, labelRes, meta) ->
+            val (complete, tag) = meta
+            val selected = backup == isBackup
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(thumbShape)
+                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(isBackup) })
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = OliveSpace.sm, vertical = OliveSpace.xs)
+                    .walkthroughTarget(tag)
+                    .testTag(tag),
+                contentAlignment = Alignment.Center,
+            ) {
+                SafetyPlanTabLabel(
+                    label = stringResource(labelRes),
+                    complete = complete,
+                    selected = selected,
+                )
+            }
+        }
+    }
+}
+
 /**
  * Composes the safety plan tab label UI element.
  *
  * @param label Accessible label or display caption.
  * @param complete Whether the plan checklist is fully complete.
+ * @param selected Whether this segment is currently active.
  */
 @Composable
-private fun SafetyPlanTabLabel(label: String, complete: Boolean) {
+private fun SafetyPlanTabLabel(label: String, complete: Boolean, selected: Boolean) {
     val completeLabel = stringResource(R.string.safety_conflict_complete)
+    val scheme = MaterialTheme.colorScheme
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = if (complete) Modifier.semantics { stateDescription = completeLabel } else Modifier,
     ) {
-        Text(label)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
         if (complete) {
             Icon(
                 Icons.Outlined.Check,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.primary,
+                tint = scheme.primary,
+            )
+        }
+    }
+}
+
+/** Shows where the latest edit is: being saved, syncing, waiting for a connection, or done. */
+@Composable
+private fun SafetySyncStatus(saving: Boolean, syncing: Boolean, waiting: Boolean, hasConflicts: Boolean) {
+    val (label, icon, tint) = when {
+        saving -> Triple(R.string.safety_saving, Icons.Outlined.Sync, OliveTileColor.Sky)
+        syncing -> Triple(R.string.safety_syncing, Icons.Outlined.Sync, OliveTileColor.Sky)
+        waiting -> Triple(R.string.safety_saved_waiting, Icons.Outlined.CloudQueue, OliveTileColor.Honey)
+        else -> Triple(R.string.safety_saved, Icons.Outlined.CloudDone, OliveTileColor.Leaf)
+    }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        val wash = oliveTintWash(tint, ElevatedPaper, .14f)
+        val content = oliveReadableTint(tint, wash)
+        Row(
+            modifier = Modifier.clip(OlivePill).background(wash)
+                .padding(horizontal = 10.dp, vertical = OliveSpace.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = content)
+            Text(
+                stringResource(label),
+                style = MaterialTheme.typography.labelMedium,
+                color = content,
+                modifier = Modifier.testTag("safety_save_status"),
+            )
+        }
+        if (hasConflicts) {
+            OliveChip(
+                text = stringResource(R.string.safety_conflicts_title),
+                icon = Icons.Outlined.WarningAmber,
+                tint = MaterialTheme.colorScheme.error,
             )
         }
     }
@@ -278,131 +399,223 @@ internal fun SafetyPlanScreen(
         }
         return
     }
+    val headerScrolled by remember {
+        derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val headerMaxHeight = maxHeight * .4f
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-            // Allow the tabs to scroll vertically in compact windows while the progress stays fixed.
-            Column(
-                Modifier.fillMaxWidth().heightIn(max = headerMaxHeight)
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = 8.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    SafetyBackButton(onClick = { leaveEditor(); onBack() }, tag = "safety_back")
-                    Text(
-                        stringResource(R.string.support_safety_plan),
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.weight(1f).semantics { heading() }
-                    )
-                    if (!organizationEditor && !safeContact) IconButton(
-                        onClick = {
-                            leaveEditor()
-                            scope.launch {
-                                val index = 1 + SAFETY_CHECKLIST_SECTIONS.size +
-                                    (if (older.isNotEmpty()) 1 else 0) + (if (olderOpen) older.size else 0)
-                                state.animateScrollToItem(index)
-                            }
-                        },
-                        enabled = plan != null,
-                        modifier = Modifier.testTag("safety_jump_consultation")
-                    ) { Icon(Icons.Outlined.SupportAgent, stringResource(R.string.safety_consult)) }
-                }
-                if (organizationEditor || safeContact) Text(displayOwnerName, style = MaterialTheme.typography.labelLarge)
-                PrimaryTabRow(
-                    selectedTabIndex = if (backup) 1 else 0,
-                    modifier = Modifier.fillMaxWidth().walkthroughTarget("safety_plan_tabs").testTag("safety_plan_tabs"),
-                ) {
-                    Tab(
-                        selected = !backup,
-                        onClick = { leaveEditor(); backup = false },
-                        text = {
-                            SafetyPlanTabLabel(
-                                stringResource(R.string.safety_primary),
-                                completionByPlan.getValue("primary").complete
+        val headerMaxHeight = maxHeight * .42f
+        Column(Modifier.fillMaxSize()) {
+            OliveTopBar(
+                title = {
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            stringResource(R.string.support_safety_plan),
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        if (organizationEditor || safeContact) {
+                            Text(
+                                displayOwnerName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Muted,
                             )
-                        },
-                        modifier = Modifier.walkthroughTarget("safety_primary").testTag("safety_primary"),
-                    )
-                    Tab(
-                        selected = backup,
-                        onClick = { leaveEditor(); backup = true },
-                        text = {
-                            SafetyPlanTabLabel(
-                                stringResource(R.string.safety_backup),
-                                completionByPlan.getValue("backup").complete
-                            )
-                        },
-                        modifier = Modifier.walkthroughTarget("safety_backup").testTag("safety_backup"),
-                    )
-                }
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).walkthroughTarget("safety_section_jumps"),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SAFETY_CHECKLIST_SECTIONS.forEachIndexed { index, section ->
-                        val complete = sectionsByPlan.getValue(prefix)[section]?.complete == true
-                        val label = when (section) {
-                            "documents" -> R.string.safety_documents_jump
-                            "grab" -> R.string.safety_grab_jump
-                            else -> safetySectionLabel(section)
                         }
-                        OutlinedButton(
-                            onClick = { leaveEditor(); scope.launch { state.animateScrollToItem(index + 1) } },
+                    }
+                },
+                scrolled = headerScrolled,
+                leading = {
+                    SafetyBackButton(onClick = { leaveEditor(); onBack() }, tag = "safety_back")
+                },
+                actions = if (!organizationEditor && !safeContact) {
+                    {
+                        IconButton(
+                            onClick = {
+                                leaveEditor()
+                                scope.launch {
+                                    val index = 1 + SAFETY_CHECKLIST_SECTIONS.size +
+                                        (if (older.isNotEmpty()) 1 else 0) + (if (olderOpen) older.size else 0)
+                                    state.animateScrollToItem(index)
+                                }
+                            },
                             enabled = plan != null,
-                            colors = if (complete) ButtonDefaults.outlinedButtonColors(
-                                containerColor = SageGreen, contentColor = Ink
-                            ) else ButtonDefaults.outlinedButtonColors(),
-                            modifier = Modifier.testTag("safety_jump_$section")
-                                .semantics { if (complete) stateDescription = completeLabel }
-                        ) {
-                            if (complete) {
-                                Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
+                            modifier = Modifier.testTag("safety_jump_consultation"),
+                        ) { Icon(Icons.Outlined.SupportAgent, stringResource(R.string.safety_consult)) }
+                    }
+                } else null,
+            )
+            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = OliveSpace.lg)) {
+                // Allow the controls to scroll vertically in compact windows while the list remains dominant.
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = headerMaxHeight)
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = OliveSpace.xs, bottom = OliveSpace.sm),
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                ) {
+                    SafetyPlanSegmentedTabs(
+                        backup = backup,
+                        primaryComplete = completionByPlan.getValue("primary").complete,
+                        backupComplete = completionByPlan.getValue("backup").complete,
+                        onSelect = { next ->
+                            leaveEditor()
+                            backup = next
+                        },
+                        modifier = Modifier.walkthroughTarget("safety_plan_tabs").testTag("safety_plan_tabs"),
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                            .walkthroughTarget("safety_section_jumps"),
+                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SAFETY_CHECKLIST_SECTIONS.forEachIndexed { index, section ->
+                            val complete = sectionsByPlan.getValue(prefix)[section]?.complete == true
+                            val label = when (section) {
+                                "documents" -> R.string.safety_documents_jump
+                                "grab" -> R.string.safety_grab_jump
+                                else -> safetySectionLabel(section)
                             }
-                            Text(stringResource(label))
+                            val darkChip = LocalOliveDark.current
+                            Surface(
+                                onClick = { leaveEditor(); scope.launch { state.scrollToItem(index + 1) } },
+                                enabled = plan != null,
+                                shape = OlivePill,
+                                color = when {
+                                    complete && darkChip -> OliveDepth.segmentActiveDark
+                                    complete -> SageGreen
+                                    darkChip -> OliveDepth.slate
+                                    else -> OliveDepth.pearl
+                                },
+                                contentColor = if (complete && darkChip) OliveDepth.mint else MaterialTheme.colorScheme.onSurface,
+                                border = if (complete) BorderStroke(1.dp, if (darkChip) OliveDepth.mint else OliveDepth.petrol) else null,
+                                modifier = Modifier.heightIn(min = 48.dp)
+                                    .testTag("safety_jump_$section")
+                                    .semantics { if (complete) stateDescription = completeLabel },
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    if (complete) {
+                                        Icon(
+                                            Icons.Outlined.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                    Text(
+                                        stringResource(label),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
-            if (controller.loadingPlan) LoadingSkeleton(SkeletonLayout.Checklist)
-            if (plan != null) {
-                SafetyChecklistProgress(
-                    prepared = selectedCompletion.prepared,
-                    total = selectedCompletion.total,
-                    summary = true,
-                )
-                Spacer(Modifier.height(8.dp))
-            }
-            Surface(
-                Modifier.weight(1f).fillMaxWidth().testTag("safety_checklist_note"),
-                shape = MaterialTheme.shapes.medium,
-                color = WarmWhite,
-                contentColor = Ink,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
+                if (controller.loadingPlan) LoadingSkeleton(SkeletonLayout.Checklist)
+                // At large text the card scrolls with the list so the checklist keeps enough height.
+                val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+                val progressCard: @Composable () -> Unit = {
+                    if (plan != null) {
+                        val ratio = if (selectedCompletion.total > 0) {
+                            selectedCompletion.prepared.toFloat() / selectedCompletion.total.toFloat()
+                        } else 0f
+                        val progressLabel = stringResource(
+                            R.string.a11y_safety_progress,
+                            selectedCompletion.prepared,
+                            selectedCompletion.total,
+                        )
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .testTag("safety_checklist_progress")
+                                .semantics {
+                                    contentDescription = progressLabel
+                                    stateDescription = "${(ratio * 100).toInt()}%"
+                                    progressBarRangeInfo = ProgressBarRangeInfo(ratio, 0f..1f)
+                                },
+                        ) {
+                            OliveHero(accent = OliveTileColor.Leaf) {
+                                FlowRow(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    itemVerticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        stringResource(R.string.safety_checklist_progress),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.semantics { heading() },
+                                    )
+                                    Text(
+                                        stringResource(R.string.safety_prepared_count, selectedCompletion.prepared, selectedCompletion.total),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { ratio.coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(OlivePill),
+                                    color = androidx.compose.ui.graphics.Color.White,
+                                    trackColor = androidx.compose.ui.graphics.Color.White.copy(alpha = .24f), drawStopIndicator = {},
+                                )
+                                // A storage failure replaces the status with an error and a retry below.
+                                if (controller.error != R.string.safety_storage_error) {
+                                    val syncLabel = stringResource(
+                                        when {
+                                            controller.saving > 0 -> R.string.safety_saving
+                                            controller.syncing -> R.string.safety_syncing
+                                            plan.hasConflicts -> R.string.safety_conflicts_title
+                                            plan.pending -> R.string.safety_saved_waiting
+                                            else -> R.string.safety_saved
+                                        },
+                                    )
+                                    Row(
+                                        Modifier.clip(OlivePill)
+                                            .background(androidx.compose.ui.graphics.Color.White.copy(alpha = .16f))
+                                            .padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            when {
+                                                plan.hasConflicts -> Icons.Outlined.WarningAmber
+                                                plan.pending || controller.saving > 0 -> Icons.Outlined.CloudQueue
+                                                else -> Icons.Outlined.CloudDone
+                                            },
+                                            null,
+                                            Modifier.size(16.dp),
+                                            tint = androidx.compose.ui.graphics.Color.White,
+                                        )
+                                        Text(
+                                            syncLabel,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = androidx.compose.ui.graphics.Color.White,
+                                            modifier = Modifier.testTag("safety_save_status"),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (plan != null && !largeText) {
+                    progressCard()
+                    Spacer(Modifier.height(OliveSpace.md))
+                }
+                Box(Modifier.weight(1f).fillMaxWidth().testTag("safety_checklist_note")) {
                 LazyColumn(
                     Modifier.fillMaxSize().oliveScrollbar(state).testTag("safety_plan_page"),
                     state = state,
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    // Extra bottom room keeps the last controls clear of Quick Exit.
+                    contentPadding = PaddingValues(bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    // Always present so walkthrough and section jump indices stay stable.
                     item {
-                        Column(
-                            Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            val status = when {
-                                controller.saving > 0 -> R.string.safety_saving
-                                controller.syncing -> R.string.safety_syncing
-                                plan?.pending == true -> R.string.safety_saved_waiting
-                                else -> R.string.safety_saved
-                            }
-                            if (plan != null && controller.error != R.string.safety_storage_error) Text(
-                                stringResource(status),
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.testTag("safety_save_status")
-                            )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (largeText) progressCard()
                             controller.error?.let { error ->
                                 AccessibleMessage(
                                     stringResource(error),
@@ -419,7 +632,7 @@ internal fun SafetyPlanScreen(
                     if (plan != null) {
                         SAFETY_CHECKLIST_SECTIONS.forEach { section ->
                             item(key = "${prefix}_$section") {
-                                SafetyChecklistSection(
+                                OliveSection { SafetyChecklistSection(
                                     plan, "${prefix}_$section",
                                     onEdit = { key, value ->
                                         if (!safeContact && controller.plan?.ownerUid == ownerUid) controller.edit(
@@ -452,11 +665,7 @@ internal fun SafetyPlanScreen(
                                             )
                                         }
                                     } else null,
-                                )
-                                HorizontalDivider(
-                                    Modifier.padding(horizontal = 16.dp),
-                                    color = LightSage
-                                )
+                                ) }
                             }
                         }
                         if (older.isNotEmpty()) item {
@@ -472,7 +681,7 @@ internal fun SafetyPlanScreen(
                         }
                         if (olderOpen) older.keys.forEach { key ->
                             item(key = key) {
-                                SafetyChecklistSection(
+                                OliveSection { SafetyChecklistSection(
                                     plan, key,
                                     onEdit = { key, value ->
                                         if (controller.plan?.ownerUid == ownerUid) controller.edit(
@@ -482,31 +691,47 @@ internal fun SafetyPlanScreen(
                                     },
                                     onSyncNow = controller::flushEdits,
                                     editable = !safeContact
-                                )
+                                ) }
                             }
                         }
                         // Personal users can edit consultation and sharing. Safe contacts only read.
                         if (!organizationEditor && !safeContact) {
-                            item { Box(Modifier.padding(16.dp).walkthroughTarget("safety_consultation_section")) { SafetyConsultationControls(session, plan) } }
-                            item { Box(Modifier.padding(horizontal = 16.dp).walkthroughTarget("safety_share_section")) { SafetyContactSharingControls(session, plan) } }
+                            item {
+                                OliveSection(Modifier.walkthroughTarget("safety_consultation_section")) {
+                                    Box(Modifier.padding(16.dp)) { SafetyConsultationControls(session, plan) }
+                                }
+                            }
+                            item {
+                                OliveSection(Modifier.walkthroughTarget("safety_share_section")) {
+                                    Box(Modifier.padding(16.dp)) { SafetyContactSharingControls(session, plan) }
+                                }
+                            }
                         }
                     }
                     item {
-                        Column(
-                            Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (!organizationEditor) OutlinedButton(
-                                onClick = { session.navigation.openSafePage(SafePage.Documents) },
-                                modifier = Modifier.fillMaxWidth().testTag("safety_documents")
-                            ) { Text(stringResource(R.string.support_documents)) }
-                            if (!organizationEditor && !safeContact && ownerUid == viewerUid) OutlinedButton(
-                                onClick = { questionnaireOpen = true },
-                                enabled = plan != null && !session.busy,
-                                modifier = Modifier.fillMaxWidth().testTag("safety_tailor_questionnaire"),
-                            ) { Text(stringResource(R.string.safety_intake_update_plan)) }
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            val questionnaire = !organizationEditor && !safeContact && ownerUid == viewerUid
+                            if (!organizationEditor) OliveSection {
+                                OliveRow(
+                                    title = stringResource(R.string.support_documents),
+                                    icon = Icons.Outlined.Folder,
+                                    iconTint = OliveTileColor.Honey,
+                                    divider = questionnaire,
+                                    modifier = Modifier.testTag("safety_documents"),
+                                    onClick = { session.navigation.openSafePage(SafePage.Documents) },
+                                )
+                                if (questionnaire) OliveRow(
+                                    title = stringResource(R.string.safety_intake_update_plan),
+                                    icon = Icons.Outlined.Tune,
+                                    iconTint = OliveTileColor.Plum,
+                                    enabled = plan != null && !session.busy,
+                                    divider = false,
+                                    modifier = Modifier.testTag("safety_tailor_questionnaire"),
+                                    onClick = { questionnaireOpen = true },
+                                )
+                            }
                             if (session.accountRole == AccountRole.STAFF && onCompleteConsultation != null) {
-                                OutlinedButton(
+                                Button(
                                     onClick = onCompleteConsultation,
                                     enabled = controller.saving == 0 && session.staffSupport.saving == 0,
                                     modifier = Modifier.fillMaxWidth().testTag("complete_safety_consultation"),
@@ -515,11 +740,13 @@ internal fun SafetyPlanScreen(
                             Text(
                                 stringResource(R.string.safety_source),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Muted
+                                color = Muted,
+                                modifier = Modifier.padding(horizontal = 16.dp),
                             )
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -554,233 +781,6 @@ internal fun SafetyPlanScreen(
         )
     }
 }
-
-/**
- * Lets a trusted contact view the safety plans shared with them.
- *
- * @param session Shared session view model owning application state and actions.
- */
-@Composable
-internal fun SafeContactSafetyPlansScreen(session: SessionViewModel) {
-    val controller = session.safetyPlans
-    var selected by rememberSaveable { mutableStateOf<SharedSafetyPlan?>(null) }
-    LaunchedEffect(session.coverAccountId) {
-        controller.observeAccess()
-        controller.refreshSharedPlans()
-    }
-    if (selected != null) SafetyPlanScreen(
-        session,
-        checkNotNull(selected).ownerUid,
-        checkNotNull(selected).ownerName,
-        onBack = {
-            controller.close()
-            selected = null
-            controller.refreshSharedPlans()
-        },
-    ) else SharedSafetyPlanList(
-        controller.sharedPlans, controller.loadingAccess, session.localMode, controller.error,
-        onBack = session.navigation::back, onOpen = { selected = it },
-    )
-}
-
-/**
- * Composes the shared safety plan list UI element.
- *
- * @param loading Whether an asynchronous operation is currently in progress.
- * @param error Throwable or error message describing a failure, or null when not provided.
- * @param onBack Callback invoked when the user navigates back.
- * @param onOpen Called when the user opens a shared safety plan.
- */
-@Composable
-internal fun SharedSafetyPlanList(
-    plans: List<SharedSafetyPlan>,
-    loading: Boolean,
-    localMode: Boolean,
-    error: Int?,
-    onBack: () -> Unit,
-    onOpen: (SharedSafetyPlan) -> Unit,
-) {
-    FormColumn {
-        SafetyBackButton(onClick = onBack, tag = "safe_contact_safety_back")
-        Heading(
-            stringResource(R.string.support_safety_plan),
-            stringResource(R.string.safe_contact_shared_plans_intro),
-        )
-        if (localMode) Text(stringResource(R.string.safety_account_required), color = Muted)
-        if (loading && !localMode) LoadingSkeleton(SkeletonLayout.SharedPlans)
-        error?.let { AccessibleMessage(stringResource(it)) }
-        val visiblePlans = if (loading) emptyList() else plans
-        if (visiblePlans.isEmpty() && (!loading || localMode) && error == null) Surface(
-            Modifier.fillMaxWidth().walkthroughTarget("safety_primary"),
-            shape = MaterialTheme.shapes.large,
-            color = LightSage,
-        ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    stringResource(R.string.safe_contact_no_shared_plans),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    stringResource(R.string.safe_contact_no_shared_plans_help),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Muted,
-                )
-            }
-        }
-        visiblePlans.forEachIndexed { index, shared ->
-            OutlinedCard(
-                onClick = { onOpen(shared) },
-                modifier = Modifier.fillMaxWidth()
-                    .then(if (index == 0) Modifier.walkthroughTarget("safety_primary") else Modifier)
-                    .testTag("shared_plan_${shared.ownerUid}"),
-            ) {
-                Row(
-                    Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Outlined.HealthAndSafety, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            shared.ownerName.ifBlank { stringResource(R.string.safe_contact_shared_user) },
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            stringResource(R.string.safe_contact_view_shared_plan),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Muted,
-                        )
-                    }
-                }
-            }
-        }
-        error?.let { AccessibleMessage(stringResource(it)) }
-    }
-}
-
-/**
- * Draws the safety contact sharing controls for the safety plan.
- *
- * @param session Shared session view model owning application state and actions.
- * @param plan Safety plan data model.
- */
-@Composable
-internal fun SafetyContactSharingControls(session: SessionViewModel, plan: SafetyPlan) {
-    var selected by remember(plan.safeContactUids) { mutableStateOf(plan.safeContactUids.toSet()) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            stringResource(R.string.safety_share_safe_contacts),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            stringResource(R.string.safety_share_safe_contacts_help),
-            style = MaterialTheme.typography.bodySmall,
-            color = Muted,
-        )
-        if (session.messages.friends.isEmpty()) Text(
-            stringResource(R.string.location_no_friends),
-            color = Muted,
-        )
-        session.messages.friends.forEach { friend ->
-            val trusted = session.profile?.contacts?.firstOrNull { it.linkedUid == friend.uid }
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(
-                    friend.uid in selected,
-                    { checked ->
-                        selected = if (checked) selected + friend.uid else selected - friend.uid
-                    },
-                    enabled = friend.uid in selected || selected.size < 10,
-                    modifier = Modifier.testTag("safety_share_contact_${friend.uid}"),
-                )
-                Column(Modifier.weight(1f)) {
-                    Text(trusted?.name ?: friend.username)
-                    if (trusted != null) Text(
-                        "@${friend.username}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted,
-                    )
-                }
-            }
-        }
-        val controller = session.safetyPlans
-        val uiState by controller.uiState.collectAsState()
-        val inlineError = uiState.sharingError ?: controller.error?.let { stringResource(it) }
-        if (inlineError != null) {
-            AccessibleMessage(inlineError)
-        } else if (uiState.sharingSaved && selected == plan.safeContactUids.toSet()) {
-            Text(stringResource(R.string.safety_sharing_saved), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-        }
-        Button(
-            onClick = { controller.shareWithContacts(session.messages.friends.filter { it.uid in selected }) },
-            enabled = !session.localMode && controller.saving == 0 && selected != plan.safeContactUids.toSet(),
-            modifier = Modifier.fillMaxWidth().testTag("share_safety_plan"),
-        ) {
-            Text(stringResource(if (controller.saving > 0) R.string.safety_saving else R.string.safety_save_sharing))
-        }
-    }
-}
-
-/**
- * Lets a user request or cancel a separate plan consult ticket.
- *
- * @param session Shared session view model owning application state and actions.
- * @param plan Safety plan data model.
- */
-@Composable
-internal fun SafetyConsultationControls(session: SessionViewModel, plan: SafetyPlan) {
-    val controller = session.safetyPlans
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val message = when {
-            plan.shareAction == "stop" -> stringResource(R.string.safety_share_queued)
-            plan.consultationRequested && plan.staffUid.isNotBlank() -> stringResource(R.string.safety_staff_assigned)
-            plan.shareAction == "request" && !plan.consultationRequested -> stringResource(R.string.safety_share_queued)
-            plan.consultationRequested -> stringResource(R.string.safety_waiting)
-            plan.plansCompletedAt > 0 -> stringResource(R.string.safety_plans_completed)
-            else -> null
-        }
-        if (message != null) Text(
-            message,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.testTag("safety_sharing_status").semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        if (plan.consultationRequested && plan.consultationConversationId.isNotBlank()) {
-            OutlinedButton(onClick = { controller.openConsultation(plan.consultationConversationId) }) {
-                Text(stringResource(R.string.safety_open_consultation))
-            }
-        }
-        if (plan.shareAction != "request" && !plan.consultationRequested) {
-            OutlinedButton(
-                onClick = { controller.consult() },
-                enabled = !plan.hasConflicts && controller.saving == 0,
-                modifier = Modifier.testTag("safety_request_consultation"),
-            ) { Text(stringResource(R.string.safety_request)) }
-        } else OutlinedButton(
-            onClick = { controller.consult(stop = true) },
-            enabled = plan.shareAction != "stop" && controller.saving == 0,
-            modifier = Modifier.testTag("safety_stop_sharing"),
-        ) { Text(stringResource(R.string.safety_stop)) }
-        // Show sharing choices only when the plan is not already shared with staff or a safe contact.
-        if (plan.staffUid.isNotBlank() && plan.safeContactUids.isNotEmpty()) {
-            Text(stringResource(R.string.support_chat_contact), style = MaterialTheme.typography.titleSmall)
-            plan.safeContactUids.forEach { uid ->
-                val selected = plan.supportSafeContactUid == uid
-                FilterChip(
-                    selected = selected,
-                    onClick = { controller.setSupportContact(if (selected) "" else uid) },
-                    label = { Text(plan.safeContactNames[uid] ?: stringResource(R.string.safe_contact)) },
-                    enabled = controller.saving == 0,
-                )
-            }
-            Text(stringResource(R.string.support_chat_contact_help), style = MaterialTheme.typography.bodySmall, color = Muted)
-        }
-        Text(stringResource(R.string.safety_consult_description), style = MaterialTheme.typography.bodySmall, color = Muted)
-    }
-}
-
 /**
  * Composes the safety conflict property label UI element.
  *

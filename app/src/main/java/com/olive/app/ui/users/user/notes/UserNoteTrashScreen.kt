@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.filled.PushPin as FilledPushPin
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -62,25 +61,6 @@ import com.olive.app.data.safety.SharedPrivateEntry
 import com.olive.app.ui.users.user.documents.NoteAttachmentPreviewStrip
 import com.olive.app.ui.users.user.documents.SafetyDocumentsController
 
-private data class EntryCardPalette(val container: Color, val accent: Color, val border: Color)
-
-private val notePalette: EntryCardPalette
-    @Composable get() = EntryCardPalette(
-        container = PaleOlive,
-        accent = DarkOlive,
-        border = if (LocalOliveDark.current) DarkOlive.copy(alpha = 0.42f) else DarkOlive,
-    )
-private val incidentPalette: EntryCardPalette
-    @Composable get() = EntryCardPalette(
-        container = IncidentPaper,
-        accent = IncidentAccent,
-        border = if (LocalOliveDark.current) IncidentAccent.copy(alpha = 0.42f) else IncidentAccent,
-    )
-private val PrivateEntryKind.cardPalette: EntryCardPalette
-    @Composable get() = if (this == PrivateEntryKind.Incident) incidentPalette else notePalette
-
-
-
 /**
  * Shows trashed notes with restore and permanent-delete actions.
  *
@@ -104,106 +84,109 @@ internal fun Trash(
         }
     }
     val listState = rememberLazyListState()
-    LazyColumn(
-        Modifier.fillMaxSize().oliveScrollbar(listState),
-        state = listState,
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 112.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val scrolled by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
+    }
+    Column(Modifier.fillMaxSize()) {
+        OliveTopBar(
+            title = {},
+            scrolled = scrolled,
+            leading = {
                 IconButton(onClick = close, modifier = Modifier.testTag("close_scratchpad")) {
                     Icon(
                         Icons.AutoMirrored.Outlined.ArrowBack,
-                        uiText(R.string.all_notes)
+                        uiText(R.string.all_notes),
                     )
                 }
-                Text(
+            },
+        )
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth().oliveScrollbar(listState),
+            state = listState,
+            contentPadding = PaddingValues(start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.xs, bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        ) {
+            item {
+                OliveLargeTitle(
                     uiText(R.string.ui_trash),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.semantics { heading() })
+                    subtitle = if (PRIVATE_ENTRY_TRASH_RETENTION_MS < 60_000L)
+                        uiText(R.string.ui_for_testing_deleted_notes_stay_here_for_10_seconds_before_their_p)
+                    else uiText(R.string.deleted_notes_stay_here_for_30_days_then_their_private_contents_are_permanently_erased),
+                )
             }
-            Text(
-                if (PRIVATE_ENTRY_TRASH_RETENTION_MS < 60_000L)
-                    uiText(R.string.ui_for_testing_deleted_notes_stay_here_for_10_seconds_before_their_p)
-                else uiText(R.string.deleted_notes_stay_here_for_30_days_then_their_private_contents_are_permanently_erased),
-                color = Muted
-            )
-        }
-        // Tell the user when there are no deleted notes to restore.
-        if (entries.isEmpty()) item { Text(uiText(R.string.ui_trash_is_empty), color = Muted) }
-        items(entries, key = { it.id }) { entry ->
-            val palette = entry.kind.cardPalette
-            Card(
-                Modifier.animateItem().fillMaxWidth().testTag("scratchpad_entry"),
-                border = BorderStroke(1.dp, palette.border),
-                colors = CardDefaults.cardColors(containerColor = palette.container, contentColor = Ink)
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            // Tell the user when there are no deleted notes to restore.
+            if (entries.isEmpty()) item {
+                OliveEmptyState(
+                    icon = Icons.Outlined.DeleteOutline,
+                    title = uiText(R.string.ui_trash_is_empty),
+                    message = uiText(R.string.plan_trash_empty_help),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            items(entries, key = { it.id }) { entry ->
+                var bodyRevealed by remember(entry.id) { mutableStateOf(false) }
+                Card(
+                    Modifier.animateItem().fillMaxWidth().testTag("scratchpad_entry"),
+                    colors = CardDefaults.cardColors(containerColor = noteShade(entry.id, entry.kind), contentColor = Ink),
+                    border = BorderStroke(0.5.dp, OliveHairline),
+                ) {
+                    Column(
+                        Modifier.padding(start = OliveSpace.lg, end = OliveSpace.xs, top = OliveSpace.md, bottom = OliveSpace.sm),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        NoteKindLine(entry.kind, entry.attachmentIds.size, "trash_entry_attachment_icon")
                         Text(
-                            if (entry.kind == PrivateEntryKind.Incident) uiText(R.string.incident) else uiText(
-                                R.string.note
-                            ),
-                            color = palette.accent,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold
+                            entry.title.ifBlank { uiText(R.string.untitled_entry) },
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(end = OliveSpace.md),
                         )
-                        if (entry.attachmentIds.isNotEmpty()) {
-                            Icon(
-                                Icons.Outlined.AttachFile,
-                                contentDescription = uiText(R.string.note_attachment_count, entry.attachmentIds.size),
-                                tint = palette.accent,
-                                modifier = Modifier.size(16.dp).testTag("trash_entry_attachment_icon"),
+                        ConcealedNotePreviewRow(
+                            body = entry.body,
+                            revealed = bodyRevealed,
+                            toggleTag = "trash_preview_toggle",
+                            onToggle = { bodyRevealed = !bodyRevealed },
+                            maxLines = 3,
+                        )
+                        if (bodyRevealed && entry.attachmentIds.isNotEmpty() && documentsController != null) {
+                            NoteAttachmentPreviewStrip(
+                                attachmentIds = entry.attachmentIds,
+                                viewerUid = viewerUid,
+                                controller = documentsController,
                             )
                         }
-                    }
-                    if (entry.title.isNotBlank()) Text(
-                        entry.title,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        entry.body,
-                        maxLines = 5,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                    )
-                    if (entry.attachmentIds.isNotEmpty() && documentsController != null) {
-                        NoteAttachmentPreviewStrip(
-                            attachmentIds = entry.attachmentIds,
-                            viewerUid = viewerUid,
-                            controller = documentsController,
-                        )
-                    }
-                    Text(
-                        if (PRIVATE_ENTRY_TRASH_RETENTION_MS < 60_000L)
-                            uiText(
-                                R.string.ui_value_seconds_remaining,
-                                entry.trashSecondsRemaining(now)
-                            )
-                        else uiText(
-                            R.string.ui_value_days_remaining,
-                            entry.trashDaysRemaining(now)
-                        ),
-                        style = MaterialTheme.typography.bodySmall, color = Muted
-                    )
-                    Text(
-                        formatter.format(Instant.ofEpochMilli(entry.deletedAt ?: entry.updatedAt)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted
-                    )
-                    OutlinedButton(
-                        onClick = { restore(entry.id) },
-                        modifier = Modifier.fillMaxWidth().testTag("restore_private_entry")
-                    ) {
-                        Icon(
-                            Icons.Outlined.RestoreFromTrash,
-                            null
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.restore))
+                        FlowRow(
+                            Modifier.fillMaxWidth().padding(end = OliveSpace.sm),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                OliveChip(
+                                    text = if (PRIVATE_ENTRY_TRASH_RETENTION_MS < 60_000L)
+                                        uiText(
+                                            R.string.ui_value_seconds_remaining,
+                                            entry.trashSecondsRemaining(now),
+                                        )
+                                    else uiText(
+                                        R.string.ui_value_days_remaining,
+                                        entry.trashDaysRemaining(now),
+                                    ),
+                                    tint = OliveTileColor.Honey,
+                                )
+                                Text(
+                                    formatter.format(Instant.ofEpochMilli(entry.deletedAt ?: entry.updatedAt)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Muted,
+                                )
+                            }
+                            TextButton(
+                                onClick = { restore(entry.id) },
+                                modifier = Modifier.testTag("restore_private_entry"),
+                            ) {
+                                Icon(Icons.Outlined.RestoreFromTrash, null)
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.restore))
+                            }
+                        }
                     }
                 }
             }
@@ -227,8 +210,8 @@ internal fun PrivateEntryEditLog(
     LazyColumn(
         Modifier.fillMaxSize().oliveScrollbar(listState),
         state = listState,
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 112.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             TextButton(onClick = close, modifier = Modifier.testTag("close_private_edit_log")) {
@@ -238,14 +221,9 @@ internal fun PrivateEntryEditLog(
                 )
                 Text(stringResource(R.string.close))
             }
-            Text(
+            OliveLargeTitle(
                 stringResource(R.string.edit_log),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.semantics { heading() })
-            Text(
-                entry.title.ifBlank { stringResource(R.string.untitled_entry) },
-                style = MaterialTheme.typography.titleMedium,
-                color = Muted
+                subtitle = entry.title.ifBlank { stringResource(R.string.untitled_entry) },
             )
             Text(
                 "${entry.edits.size} ${stringResource(R.string.revisions)}",
@@ -257,7 +235,6 @@ internal fun PrivateEntryEditLog(
             val revision = entry.edits.indexOf(edit) + 1
             Card(
                 Modifier.animateItem().fillMaxWidth(),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 colors = CardDefaults.cardColors(containerColor = ElevatedPaper)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -304,7 +281,7 @@ internal fun PrivateEntryEditLog(
                                     color = Muted
                                 )
                                 Text(change.before.ifBlank { uiText(R.string.empty) })
-                                HorizontalDivider(Modifier.padding(vertical = 3.dp))
+                                HorizontalDivider(Modifier.padding(vertical = 3.dp), color = OliveHairline)
                                 Text(
                                     stringResource(R.string.after),
                                     style = MaterialTheme.typography.labelSmall,
@@ -315,108 +292,6 @@ internal fun PrivateEntryEditLog(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-// UI sizing/color, note cards use a 1dp outline, warm paper fill, 14dp padding, and up to three title lines.
-
-// Shows the user’s private notes.
-
-
-/**
- * UI sizing/color. Trash cards use a 1dp black outline, warm paper fill, 16dp padding, and Material text sizes.
- *
- * @param open Action or callback executed for open.
- * @param pin Called when the user pins or unpins the note.
- * @param openLog Action or callback executed for open log.
- * @param modifier Modifier applied to the note card.
- */
-@Composable
-internal fun PrivateNoteCard(
-    entry: PrivateEntry, formatter: DateTimeFormatter,
-    open: () -> Unit, pin: () -> Unit, openLog: () -> Unit, modifier: Modifier = Modifier,
-    viewerUid: String? = null,
-    documentsController: SafetyDocumentsController? = null,
-) {
-    val uiText = rememberResourceText()
-    val palette = entry.kind.cardPalette
-    val entryDetails = listOfNotNull(
-        uiText(R.string.pinned).takeIf { entry.pinned },
-        formatter.format(Instant.ofEpochMilli(entry.timestamp)),
-        uiText(R.string.note_attachment_count, entry.attachmentIds.size),
-    ).joinToString(", ")
-    Card(
-        onClick = open,
-        modifier = modifier.fillMaxWidth().testTag("private_entry_row")
-            .semantics { stateDescription = entryDetails },
-        border = BorderStroke(1.dp, palette.border),
-        colors = CardDefaults.cardColors(containerColor = palette.container, contentColor = Ink)
-    ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        if (entry.kind == PrivateEntryKind.Incident) uiText(R.string.incident) else uiText(
-                            R.string.note
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = palette.accent,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    if (entry.attachmentIds.isNotEmpty()) {
-                        Icon(
-                            Icons.Outlined.AttachFile,
-                            contentDescription = null,
-                            tint = palette.accent,
-                            modifier = Modifier.size(16.dp).testTag("private_entry_attachment_icon"),
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = pin,
-                    modifier = Modifier.size(48.dp).testTag("private_pin")
-                ) {
-                    Icon(
-                        if (entry.pinned) Icons.Filled.FilledPushPin else Icons.Outlined.PushPin,
-                        if (entry.pinned) uiText(R.string.ui_unpin_entry) else uiText(R.string.ui_pin_entry),
-                        tint = if (entry.pinned) palette.accent else Muted,
-                    )
-                }
-            }
-            if (entry.title.isNotBlank()) Text(
-                entry.title,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 3,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-            )
-            Text(
-                entry.body,
-                maxLines = 8,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-            )
-            if (entry.attachmentIds.isNotEmpty() && documentsController != null) {
-                NoteAttachmentPreviewStrip(
-                    attachmentIds = entry.attachmentIds,
-                    viewerUid = viewerUid,
-                    controller = documentsController,
-                )
-            }
-            Text(
-                (if (entry.edits.isNotEmpty()) "${stringResource(R.string.edited)} · " else "") + formatter.format(
-                    Instant.ofEpochMilli(entry.updatedAt)
-                ), style = MaterialTheme.typography.bodyMedium, color = Muted
-            )
-            if (entry.edits.isNotEmpty()) OutlinedButton(
-                onClick = openLog,
-                modifier = Modifier.testTag("private_edit_log"),
-            ) {
-                Text("${stringResource(R.string.edit_log)} (${entry.edits.size})")
             }
         }
     }
@@ -630,98 +505,6 @@ private fun IncidentPickerField(
 }
 
 /**
- * Displays a read only private note or incident report that another account shared with this user or safe contact.
- *
- * @param item The resource or record being processed.
- * @param ownerDisplayName The display name associated with the item's owner.
- * @param formatter The formatter used to display dates or values.
- * @param onOpen Called when the user taps the shared note to read it.
- * @param modifier Modifier applied to the shared note card.
- */
-@Composable
-internal fun SharedPrivateNoteCard(
-    item: SharedPrivateEntry,
-    ownerDisplayName: String,
-    formatter: DateTimeFormatter,
-    onOpen: () -> Unit,
-    modifier: Modifier = Modifier,
-    viewerUid: String? = null,
-    documentsController: SafetyDocumentsController? = null,
-) {
-    val entry = item.entry
-    val isIncident = entry.kind == PrivateEntryKind.Incident
-    val palette = entry.kind.cardPalette
-    val container = palette.container
-    val accent = palette.accent
-    val sharedByLabel = stringResource(R.string.notes_shared_by, ownerDisplayName)
-    val timestampLabel = formatter.format(Instant.ofEpochMilli(entry.updatedAt))
-    Card(
-        onClick = onOpen,
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("shared_private_entry_${entry.id}")
-            .semantics { stateDescription = "$sharedByLabel, $timestampLabel" },
-        border = BorderStroke(1.dp, palette.border),
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = Ink),
-    ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(Icons.Outlined.FolderShared, null, tint = accent, modifier = Modifier.size(18.dp))
-                Text(
-                    stringResource(if (isIncident) R.string.incident else R.string.note),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = accent,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                if (entry.attachmentIds.isNotEmpty()) {
-                    Icon(
-                        Icons.Outlined.AttachFile,
-                        contentDescription = stringResource(R.string.note_attachment_count, entry.attachmentIds.size),
-                        tint = accent,
-                        modifier = Modifier.size(16.dp).testTag("shared_private_entry_attachment_icon"),
-                    )
-                }
-            }
-            if (entry.title.isNotBlank()) {
-                Text(
-                    entry.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Text(
-                entry.body,
-                maxLines = 8,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (entry.attachmentIds.isNotEmpty() && documentsController != null) {
-                NoteAttachmentPreviewStrip(
-                    attachmentIds = entry.attachmentIds,
-                    viewerUid = viewerUid,
-                    controller = documentsController,
-                )
-            }
-            Text(
-                sharedByLabel,
-                style = MaterialTheme.typography.labelMedium,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                timestampLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = Muted,
-            )
-        }
-    }
-}
-
-/**
  * Lets a note owner grant or revoke access to a private note or incident for accepted friends and safe contacts.
  *
  * @param entry Note or incident whose sharing list is being edited.
@@ -747,7 +530,10 @@ internal fun NoteSharingDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.notes_share_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Text(
                     stringResource(R.string.notes_share_help),
                     style = MaterialTheme.typography.bodySmall,

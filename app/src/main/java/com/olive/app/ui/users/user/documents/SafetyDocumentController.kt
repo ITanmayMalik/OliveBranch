@@ -254,11 +254,15 @@ internal class SafetyDocumentsController(
         })
     }
 
+    /** Document created by the upload [jobId], or null until the server has registered it. */
+    fun uploadedDocumentId(jobId: String): String? = media?.uploadedIds?.get(jobId)
+
     /**
      * Queues a file selected from Android storage for encrypted upload.
      *
      * @param uri URI of the file the user picked.
      * @param identity Authenticated account identity containing UID and username.
+     * @param onQueued Receives the upload's job id, which [uploadedDocumentId] later turns into its document.
      */
     fun upload(
         uri: Uri,
@@ -266,10 +270,12 @@ internal class SafetyDocumentsController(
         fallbackError: String,
         ocrReview: OcrReview = OcrReview.NOT_RUN,
         tags: Set<String> = emptySet(),
+        onQueued: (String) -> Unit = {},
     ) {
         val transfers = media ?: return reportError(fallbackError)
         state = state.copy(error = null)
-        transfers.queueDocument(uri, identity, ocrReview, tags, onQueued = {
+        transfers.queueDocument(uri, identity, ocrReview, tags, onQueued = { jobId ->
+            onQueued(jobId)
             state = state.copy(loading = false, error = null)
             if (subscription == null) load(identity.uid, identity.username, false)
         }, onFailure = { state = state.copy(loading = false, error = it.ifBlank { fallbackError }) })
@@ -293,6 +299,7 @@ internal class SafetyDocumentsController(
         kind: MediaKind,
         ocr: DocumentOcrMetadata? = null,
         tags: Set<String> = emptySet(),
+        onQueued: (String) -> Unit = {},
         onComplete: () -> Unit
     ) {
         val transfers = media ?: return reportError(fallbackError)
@@ -304,7 +311,8 @@ internal class SafetyDocumentsController(
             else -> OcrReview.RETAKE_DECLINED
         }
         transfers.queueFile(file, name, mimeType, identity, kind, review, ocr, tags,
-            onQueued = {
+            onQueued = { jobId ->
+                onQueued(jobId)
                 file.delete()
                 state = state.copy(loading = false, error = null)
                 if (subscription == null) load(identity.uid, identity.username, false)

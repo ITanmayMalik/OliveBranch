@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plan_conflict_help">تغيّر هذا على جهاز آخر. اختر النسخة التي تريد الاحتفاظ بها.</string>
+    <string name="plan_tap_to_preview">اضغط للمعاينة</string>
+    <string name="plan_view_grid">عرض كشبكة</string>
+    <string name="plan_view_list">عرض كقائمة</string>
+    <string name="plan_delete_document_title">هل تريد إزالة هذا الملف؟</string>
+    <string name="plan_delete_document_message">ستتم إزالة %1$s لديك ولدى من شاركته معهم. لا يمكن التراجع عن ذلك.</string>
+    <string name="plan_date_today">اليوم</string>
+    <string name="plan_date_yesterday">أمس</string>
+    <string name="plan_date_week">آخر 7 أيام</string>
+    <string name="plan_date_month">آخر 30 يومًا</string>
+    <string name="plan_date_older">أقدم</string>
+    <string name="plan_trash_empty_help">ستبقى الملاحظات المحذوفة هنا لفترة.</string>
+    <string name="plan_notes_empty_help">اضغط على زر الإضافة لكتابة أول ملاحظة.</string>
+    <string name="plan_notes_search_help">جرّب كلمات أخرى أو عامل تصفية آخر.</string>
+</resources>

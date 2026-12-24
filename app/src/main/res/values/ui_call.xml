@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_start_video">Start video call</string>
+    <string name="call_incoming_video">Incoming video call</string>
+    <string name="call_answer_video">Video</string>
+    <string name="call_answer_audio">Audio only</string>
+    <string name="call_answer_hint">Your camera stays off if you choose audio only.</string>
+    <string name="call_camera_turn_on">Turn camera on</string>
+    <string name="call_camera_turn_off">Turn camera off</string>
+    <string name="call_camera">Camera</string>
+    <string name="call_flip">Flip</string>
+    <string name="call_flip_camera">Switch between front and back camera</string>
+    <string name="call_camera_denied">Your camera is off because Olive cannot use it. The call goes on with sound. You can allow the camera in phone settings.</string>
+    <string name="call_camera_failed">Your camera could not start. The call goes on with sound.</string>
+    <string name="call_permissions_why">Olive needs the microphone for calls. The camera is used only if you allow it, and you can turn it off at any time.</string>
+    <string name="call_self_preview">Your camera preview</string>
+    <string name="call_video_from">Video from %1$s</string>
+    <string name="call_participant">Person on the call</string>
+</resources>

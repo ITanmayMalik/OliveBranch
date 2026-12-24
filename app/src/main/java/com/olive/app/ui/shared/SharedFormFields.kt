@@ -176,6 +176,7 @@ private fun AddressTextField(
         modifier = Modifier.fillMaxWidth().testTag(tag)
             .onFocusChanged { if (it.isFocused) onFocus?.invoke() }.keepVisibleWhileTyping(),
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Text),
+        colors = oliveTextFieldColors(),
     )
 }
 
@@ -338,6 +339,7 @@ internal fun BirthdayPicker(
                 .oliveErrorShake(effectiveShake)
                 .semantics { message?.let { error(it) } },
             enabled = enabled,
+            shape = MaterialTheme.shapes.small,
             border = if (message != null) BorderStroke(1.5.dp, MaterialTheme.colorScheme.error)
                 else ButtonDefaults.outlinedButtonBorder(enabled),
         ) { Text(dateText ?: uiText(R.string.dob_picker_title)) }
@@ -657,7 +659,7 @@ internal fun Modifier.oliveScrollbar(state: ScrollState): Modifier {
         val thumbHeight = max(28.dp.toPx(), trackHeight * viewportShare).coerceAtMost(trackHeight)
         val progress = state.value.toFloat() / state.maxValue.toFloat()
         val thumbTop = edge + (trackHeight - thumbHeight) * progress
-        val x = size.width - width - edge
+        val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) edge else size.width - width - edge
 
         drawRoundRect(track, Offset(x, edge), Size(width, trackHeight), CornerRadius(width))
         drawRoundRect(thumb, Offset(x, thumbTop), Size(width, thumbHeight), CornerRadius(width))
@@ -762,7 +764,7 @@ private fun DrawScope.drawLazyScrollbar(
         !canForward -> 1f
         else -> (start / range).coerceIn(0f, 1f)
     }
-    val x = size.width - width - edge
+    val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) edge else size.width - width - edge
     drawRoundRect(track, Offset(x, edge), Size(width, trackHeight), CornerRadius(width))
     drawRoundRect(
         thumb,
