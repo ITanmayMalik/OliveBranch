@@ -25,6 +25,14 @@ function ticketAssignmentForUpdate(before, after, conversationId) {
   return {recipients, data: {type: "safe_update", conversationId, eventId: "ticket-assigned"}};
 }
 
+// Tells the ticket owner once when their staff member clocks out, without naming anyone.
+function staffClockOutForUpdate(before, after, conversationId) {
+  if (after?.type !== "SUPPORT" || after.closedAt || !(after.staffClockedOutAt > 0) ||
+      before?.staffClockedOutAt === after.staffClockedOutAt || !after.ownerUid ||
+      !after.participantIds?.includes(after.ownerUid)) return null;
+  return {recipients: [after.ownerUid], data: {type: "safe_update", conversationId, eventId: "staff-clocked-out"}};
+}
+
 // Determines which conversation participants should receive a message or completion push.
 function fcmTargetsForConversationUpdate(before, after, conversationId) {
   if (after?.plansCompleted === true && before?.plansCompleted !== true && after.ownerUid) {
@@ -132,7 +140,7 @@ exports.staffSupportRequest = onCall({invoker: "public"}, async request => {
   return {ticket};
 });
 
-// Sends data-only FCM notifications for assignments, messages, and completed plans.
+// Sends data-only FCM notifications for assignments, clock-outs, messages, and completed plans.
 exports.notifyConversationUpdate = onDocumentWritten(
     "conversations/{conversationId}",
     async event => {
@@ -144,6 +152,8 @@ exports.notifyConversationUpdate = onDocumentWritten(
       const deliveries = new Map(update.recipients.map(uid => [uid, update.data]));
       // A single assignment alert is sufficient when the same write adds a message.
       for (const uid of assignment?.recipients || []) deliveries.set(uid, assignment.data);
+      const clockOut = staffClockOutForUpdate(before, after, conversationId);
+      for (const uid of clockOut?.recipients || []) deliveries.set(uid, clockOut.data);
       await Promise.all([...deliveries].map(async ([recipientId, data]) => {
         const snapshot = await db.collection("notificationTokens")
             .doc(recipientId)
@@ -172,6 +182,6 @@ exports.notifyConversationUpdate = onDocumentWritten(
 );
 
 Object.defineProperty(exports, "_test", {
-  value: {fcmTargetsForConversationUpdate, ticketAssignmentForUpdate},
+  value: {fcmTargetsForConversationUpdate, ticketAssignmentForUpdate, staffClockOutForUpdate},
   enumerable: false,
 });

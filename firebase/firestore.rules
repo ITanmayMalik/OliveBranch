@@ -773,8 +773,19 @@ service cloud.firestore {
             || (data.adminUid != '' && data.adminUid in data.participantIds)));
     }
 
+    // Cloud Functions write these fields when staff clock out. No client update may change them,
+    // but they must be accepted here or messages could not be sent in a clocked-out ticket.
+    function validStaffShiftFields(data) {
+      return !data.keys().hasAny(['staffClockedOutAt','staffHandoverChoice'])
+        || (data.type == 'SUPPORT'
+          && (!data.keys().hasAny(['staffClockedOutAt'])
+            || (data.staffClockedOutAt is int && data.staffClockedOutAt >= 0))
+          && (!data.keys().hasAny(['staffHandoverChoice']) || data.staffHandoverChoice in ['','WAIT']));
+    }
+
     function validConversation(data, conversationId) {
-      return data.keys().hasOnly(['type','ownerUid','staffUid','adminUid','supportOrigin','supportTag','ticketNumber','ticketStatus','closedAt','completedAt','friendshipId','participantIds','participantUsernames','createdAt','updatedAt','lastMessage','lastMessageId','lastSenderUid','roomKeys','participantPublicKeys','accountRoomKeys','requestSource','sourceConversationId','supportConversationId'])
+      return data.keys().hasOnly(['type','ownerUid','staffUid','adminUid','supportOrigin','supportTag','ticketNumber','ticketStatus','closedAt','completedAt','friendshipId','participantIds','participantUsernames','createdAt','updatedAt','lastMessage','lastMessageId','lastSenderUid','roomKeys','participantPublicKeys','accountRoomKeys','requestSource','sourceConversationId','supportConversationId','staffClockedOutAt','staffHandoverChoice'])
+        && validStaffShiftFields(data)
         && data.friendshipId == conversationId
         && (!data.keys().hasAny(['requestSource']) || data.requestSource in ['GROUP_CHAT', 'SUPPORT_BUTTON'])
         && (!data.keys().hasAny(['sourceConversationId']) || data.sourceConversationId is string)
@@ -863,7 +874,7 @@ service cloud.firestore {
       allow list: if signedIn()
         && request.auth.uid in resource.data.participantIds;
       allow create: if conversationParticipant(request.resource.data)
-        && !request.resource.data.keys().hasAny(['type','accountRoomKeys'])
+        && !request.resource.data.keys().hasAny(['type','accountRoomKeys','staffClockedOutAt','staffHandoverChoice'])
         && validConversation(request.resource.data,conversationId);
       allow update: if conversationParticipant(resource.data)
         && validConversation(request.resource.data,conversationId)

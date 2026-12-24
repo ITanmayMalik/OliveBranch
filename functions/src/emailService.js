@@ -98,6 +98,11 @@ function buildEmail({ subject, heading, paragraphs = [], footerNote = "", brand 
   return { subject: safeSubject, text: textBody, html };
 }
 
+// Fitness is the default cover, so it also brands missing or unknown cover types.
+const DEFAULT_COVER_BRAND = "Olive Fitness";
+const COVER_BRAND_BY_TYPE = new Map([["NEWS", "Daily Digest"], ["FITNESS", DEFAULT_COVER_BRAND], ["ZEN", "Zen"]]);
+const COVER_BRANDS = new Set(COVER_BRAND_BY_TYPE.values());
+
 async function sendEmail({ to, subject, text: textBody, html, coverBrand }) {
   const recipient = text(to, 254).toLowerCase();
   if (!validEmail(recipient)) {
@@ -109,7 +114,7 @@ async function sendEmail({ to, subject, text: textBody, html, coverBrand }) {
     return { sent: false, reason: "not_configured" };
   }
   const transport = getTransport(config);
-  const approvedCoverBrand = ["Daily Digest", "Olive Fitness"].includes(coverBrand) ? coverBrand : null;
+  const approvedCoverBrand = COVER_BRANDS.has(coverBrand) ? coverBrand : null;
   const senderAddress = config.from.match(/<([^>]+)>/)?.[1] || (validEmail(config.from) ? config.from : config.user);
   const info = await transport.sendMail({
     from: approvedCoverBrand ? {name: approvedCoverBrand, address: senderAddress} : config.from,
@@ -200,7 +205,7 @@ async function sendEmailOnce(dedupKey, meta, mail) {
 }
 
 function buildCoverEmail(coverType, eventType, originalText = "") {
-  const brand = coverType === "NEWS" ? "Daily Digest" : "Olive Fitness";
+  const brand = COVER_BRAND_BY_TYPE.get(coverType) || DEFAULT_COVER_BRAND;
   const security = eventType === "cross_device_signin";
   const update = eventType === "app_update";
   const deviceType = /Device type: (App \(Android\)|Web)/.exec(originalText)?.[1];
