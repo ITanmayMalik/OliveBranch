@@ -440,13 +440,13 @@ test("legacy USER account without role custom claim still triggers live location
 
 test("cover emails use selected branding without exposing private topics", async () => {
   const f = createEmailFixture();
-  for (const cover of ["NEWS", "FITNESS"]) {
+  const brands = { NEWS: "Daily Digest", FITNESS: "Olive Fitness", ZEN: "Zen", UNKNOWN: "Olive Fitness" };
+  for (const [cover, brand] of Object.entries(brands)) {
     seedAccount(f, "owner", "USER", { email: "owner@example.com", consent: true });
     f.profiles.get("owner").coverType = cover;
     const original = f.emailService.buildEmail({subject: "Olive Branch: Safety plan", paragraphs: ["Private chat, emergency and support ticket details"]});
     await f.emailService.sendEmailOnce(`cover-${cover}`, {uid: "owner", eventType: "safety_plan_staff_updated"}, {to: "owner@example.com", ...original});
     const mail = f.sent.at(-1).mail;
-    const brand = cover === "NEWS" ? "Daily Digest" : "Olive Fitness";
     assert.equal(mail.from.name, brand);
     assert.ok(mail.subject.startsWith(brand));
     assert.match(mail.html, new RegExp(brand));

@@ -7,6 +7,7 @@ const {mergeFields} = require("./safetyPlanPolicy");
 const {mergeChecklist} = require("./safetyChecklistMerge");
 const {safetyCaller, planReference, canEdit, canRead} = require("./safetyPlanAccess");
 const {repairPlanTicket} = require("./supportTicketRepair");
+const {setStaffAvailability} = require("./staffShifts");
 exports.safetyPlanSync = onCall({invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   const ownerUid = request.data?.ownerUid;
@@ -182,6 +183,6 @@ exports.safetyPlanConsultations = onCall({invoker: "public"}, async (request) =>
 exports.safetyPlanAvailability = onCall({invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   if (caller.role !== "STAFF" || typeof request.data?.available !== "boolean") throw new HttpsError("permission-denied", "Staff only.");
-  await db.collection("safetyStaff").doc(caller.uid).set({available: request.data.available}, {merge: true});
+  await setStaffAvailability(caller.uid, request.data.available);
   return {available: request.data.available};
 });

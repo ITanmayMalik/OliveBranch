@@ -65,7 +65,14 @@ test("admin summaries and workloads count active and completed tickets without d
   assert.equal(summary.counts.USER, 1); assert.deepEqual(summary.tickets, {open: 1, closed: 1});
   const rows = (await api.adminListAccounts({auth: {uid: "admin"}, data: {view: "STAFF"}})).accounts;
   assert.equal(rows.length, 1); assert.equal(rows[0].assignedUsers, 1); assert.equal(rows[0].supportChats, 1); assert.equal(rows[0].completedSafetyPlans, 1);
+  assert.deepEqual([rows[0].available, rows[0].shiftEndsAt, rows[0].clockedOutAt], [true, 0, 0]);
+  f.records.set("safetyStaff/staff", {activeCount: 1, available: false, shiftEndsAt: 200, clockedOutAt: 100});
+  const [offDuty] = (await api.adminListAccounts({auth: {uid: "admin"}, data: {view: "STAFF"}})).accounts;
+  assert.deepEqual([offDuty.available, offDuty.shiftEndsAt, offDuty.clockedOutAt], [false, 200, 100]);
   const accounts = (await api.adminListAccounts({auth: {uid: "admin"}, data: {}})).accounts;
+  for (const row of accounts.filter(row => row.role !== "STAFF")) {
+    for (const field of ["available", "shiftEndsAt", "clockedOutAt"]) assert.equal(Object.hasOwn(row, field), false);
+  }
   assert.equal(accounts.find(row => row.uid === "admin").protected, true);
 });
 test("organization setup preserves protected login aliases while updating contact information", async () => {
