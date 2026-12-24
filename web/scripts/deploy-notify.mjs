@@ -241,6 +241,7 @@ async function runBuild() {
     { name: "tsc -b", command: "npx", args: ["tsc", "-b"] },
     { name: "vite build", command: "npx", args: ["vite", "build"] },
     { name: "copy dev guide", command: process.execPath, args: ["scripts/copy-dev-guide.mjs"] },
+    { name: "copy guided tour", command: process.execPath, args: ["scripts/copy-tour.mjs"] },
   ];
 
   for (const step of steps) {

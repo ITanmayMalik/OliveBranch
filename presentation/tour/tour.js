@@ -24,14 +24,39 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const params = new URLSearchParams(location.search);
 const SPEED = params.has('fast') ? 0.2 : 1;
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const pendingSleeps = new Set();
-const sleep = (ms) => new Promise((r) => {
+class BeatAbort extends Error {}
+let runId = 0, currentBeat = 'reach';
+const pendingSleeps = new Set(), pendingAborts = new Set(), beatCleanups = new Set();
+const sleep = (ms) => new Promise((r, rej) => {
   const t = setTimeout(fin, ms * SPEED);
-  function fin() { clearTimeout(t); pendingSleeps.delete(fin); r(); }
-  pendingSleeps.add(fin);
+  function fin() { clearTimeout(t); pendingSleeps.delete(fin); pendingAborts.delete(ab); r(); }
+  function ab() { clearTimeout(t); pendingSleeps.delete(fin); pendingAborts.delete(ab); rej(new BeatAbort()); }
+  pendingSleeps.add(fin); pendingAborts.add(ab);
 });
 /** Any key press that has nothing to tap cuts the current pauses short, so a quiet stretch can always be skipped. */
 const flushSleeps = () => Array.from(pendingSleeps).forEach((f) => f());
+/** Cancelable smooth scroll scaled by SPEED; flushSleeps() snaps to targetTop immediately. */
+function smoothScrollTo(el, targetTop, durationMs = 900) {
+  const maxTop = Math.max(0, el.scrollHeight - el.clientHeight);
+  const to = Math.max(0, Math.min(targetTop, maxTop));
+  if (REDUCED || durationMs <= 0) { el.scrollTop = to; return Promise.resolve(); }
+  const from = el.scrollTop, dur = durationMs * SPEED, t0 = performance.now();
+  let rafId = 0;
+  return new Promise((resolve, reject) => {
+    function fin() { cancelAnimationFrame(rafId); el.scrollTop = to; pendingSleeps.delete(fin); pendingAborts.delete(ab); resolve(); }
+    function ab() { cancelAnimationFrame(rafId); pendingSleeps.delete(fin); pendingAborts.delete(ab); reject(new BeatAbort()); }
+    pendingSleeps.add(fin); pendingAborts.add(ab);
+    const tick = (now) => {
+      if (!pendingSleeps.has(fin)) return;
+      const t = Math.min(1, (now - t0) / dur);
+      const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      el.scrollTop = from + (to - from) * ease;
+      if (t < 1) rafId = requestAnimationFrame(tick);
+      else fin();
+    };
+    rafId = requestAnimationFrame(tick);
+  });
+}
 const setBeat = (b) => { document.body.dataset.beat = b; setScene(b); };
 
 // ---------- Icons: Material-style line glyphs for UI chrome only (never brand marks) ----------
@@ -73,6 +98,7 @@ const P = {
   fullx: '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>',
   car: '<path d="M5 16V11l2-5h10l2 5v5M5 16h14M5 16v2.5M19 16v2.5M4 11h16"/><circle cx="8" cy="13.5" r=".9" fill="currentColor"/><circle cx="16" cy="13.5" r=".9" fill="currentColor"/>',
   turnl: '<path d="M16 20v-8a3 3 0 0 0-3-3H6M10 5 6 9l4 4"/>',
+  turnr: '<path d="M8 20v-8a3 3 0 0 1 3-3h7M14 5l4 4-4 4"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   invite: '<circle cx="10" cy="8.5" r="3.3"/><path d="M3.5 19.5c.5-3.4 3.2-5.5 6.5-5.5s6 2.1 6.5 5.5M18.5 8v6M15.5 11h6"/>',
   phone: '<path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2Z"/>',
@@ -168,7 +194,7 @@ function fit() {
   const duoNow = wantDuo && innerWidth >= 900 && innerHeight >= 560 && devKind === 'phone';
   document.body.classList.toggle('duo', duoNow);
   if (duoNow) {
-    k = Math.min(1.1, (innerHeight - 240) / (h + 22), (innerWidth - 60) / (2 * w + 110));
+    k = Math.min(1.1, (innerHeight - 255) / (h + 22), (innerWidth - 60) / (2 * w + 110));
     document.body.classList.remove('subs-dock'); document.body.classList.remove('subs-inside');
     document.documentElement.style.setProperty('--fit', k.toFixed(4));
     document.documentElement.style.setProperty('--duox', `${((w + 60) / 2 * k).toFixed(1)}px`);
@@ -400,11 +426,12 @@ function show(id, how = 'auto') {
   }
   if (two) current2 = next; else current = next;
   $('#screen').scrollTop = 0; $('#device').scrollTop = 0;
-  const sc = next.querySelector('.scroll'); if (sc && how !== 'keep') sc.scrollTop = 0;
+  const sc = next.querySelector('.scroll, .sp-sheet'); if (sc && how !== 'keep') sc.scrollTop = 0;
 }
 async function flashTo(id, after) {
-  const f = $('#flash');
+  const myRun = runId, f = $('#flash');
   await f.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240 * SPEED, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }).finished;
+  if (myRun !== runId) { f.getAnimations().forEach((a) => a.cancel()); f.style.opacity = '0'; throw new BeatAbort(); }
   show(id, 'fade'); after?.();
   await sleep(70);
   f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520 * SPEED, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
@@ -429,7 +456,13 @@ async function dayCard(day, time, title, mood, spoken = '') {
 // ---------- Words: subtitles beside the device, or inside it, never over the thing to tap ----------
 const cap = $('#caption'), capText = $('#caption-text'), subs = $('#subs'), subsT = $('#subs-t');
 let capToken = 0, speechPending = false, speechReady = Promise.resolve();
-const finishSpeech = async () => { await speechReady; if (N.current) await N.current; };
+const finishSpeech = async () => {
+  const myRun = runId;
+  await speechReady;
+  if (myRun !== runId) throw new BeatAbort();
+  if (N.current) await N.current;
+  if (myRun !== runId) throw new BeatAbort();
+};
 async function say(html, pos = 'bottom', target = null) {
   const token = ++capToken;
   speechPending = true;
@@ -471,13 +504,15 @@ function unsay() { capToken++; speechPending = false; clearHl(); cap.classList.r
  */
 const mkHost = (id, where) => { const d = document.createElement('div'); d.id = id; d.className = 'hl-layer'; where.appendChild(d); return d; };
 const hlHost = mkHost('hl-layer', $('#screen')), hlHost2 = mkHost('hl-layer2', $('#screen2'));
-let hlToken = 0, hlEntries = [], hlPlaceFn = null;
+let hlToken = 0, hlEntries = [], hlPlaceFn = null, hlCleanups = [];
 addEventListener('resize', () => { hlPlaceFn?.(false); });
 function clearHl() {
   hlToken++; hlEntries = []; hlPlaceFn = null;
+  for (const fn of hlCleanups) fn();
+  hlCleanups = [];
   for (const b of [...Array.from(hlHost.children), ...Array.from(hlHost2.children)]) { b.classList.remove('on'); setTimeout(() => { if (b.parentNode) b.parentNode.removeChild(b); }, 350); }
 }
-function hl(target, pad = 5) {
+function hl(target, pad = 4) {
   clearHl(); const tk = hlToken;
   const list = (Array.isArray(target) ? target : [target]).flatMap((t) => {
     const v = typeof t === 'function' ? t() : typeof t === 'string' ? $$(t) : t;
@@ -522,6 +557,12 @@ function hl(target, pad = 5) {
       else b.style.borderRadius = `${Math.min(28, (Number.isFinite(brNum) ? brNum : 10) + pad)}px`;
     });
   };
+  const scParents = new Set(list.map((el) => el.closest?.('.scroll, .sp-sheet')).filter(Boolean));
+  for (const sc of scParents) {
+    const onScroll = () => place(false);
+    sc.addEventListener('scroll', onScroll, { passive: true });
+    hlCleanups.push(() => sc.removeEventListener('scroll', onScroll));
+  }
   hlPlaceFn = place;
   place(true);
   requestAnimationFrame(() => boxes.forEach((b) => b.classList.add('on')));
@@ -580,7 +621,7 @@ function setAuto(on) {
 // ---------- Cues: the one thing to tap (or hold) ----------
 let activeCue = null;
 function cue(el, strong) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     // Avoid double outline (hl-box + cue::after) colliding on the exact same control
     hlEntries = hlEntries.filter((h) => { if (h.el === el) { h.box?.remove(); return false; } return true; });
     activeCue = { el, tap: true, fire: () => done() };
@@ -594,15 +635,23 @@ function cue(el, strong) {
     const done = (e) => {
       e?.preventDefault(); e?.stopPropagation();
       el.removeEventListener('click', done); el.classList.remove('cue', 'cue-strong');
+      pendingAborts.delete(ab);
       markTap(el, e); N.stop(); activeCue = null; resolve();
     };
+    function ab() {
+      el.removeEventListener('click', done); el.classList.remove('cue', 'cue-strong');
+      pendingAborts.delete(ab);
+      if (activeCue?.el === el) activeCue = null;
+      reject(new BeatAbort());
+    }
+    pendingAborts.add(ab);
     el.addEventListener('click', done);
     autoFire(el);
   });
 }
 /** Tap-highlight that advances live while narration continues (never waits for or stops N.speak). */
 function stepTap(el, delayMs = 360, strong = false) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     if (!el) return resolve();
     hlEntries = hlEntries.filter((h) => { if (h.el === el) { h.box?.remove(); return false; } return true; });
     el.disabled = false; el.classList.add('cue'); el.classList.toggle('cue-strong', !!strong);
@@ -619,17 +668,32 @@ function stepTap(el, delayMs = 360, strong = false) {
       e?.preventDefault(); e?.stopPropagation();
       el.removeEventListener('click', finish);
       el.classList.remove('cue', 'cue-strong');
+      pendingAborts.delete(ab);
       markTap(el, e);
       if (activeCue?.el === el) activeCue = null;
       resolve();
     };
+    function ab() {
+      if (finished) return;
+      finished = true;
+      el.removeEventListener('click', finish);
+      el.classList.remove('cue', 'cue-strong');
+      pendingAborts.delete(ab);
+      if (activeCue?.el === el) activeCue = null;
+      reject(new BeatAbort());
+    }
+    pendingAborts.add(ab);
     activeCue = { el, tap: true, fire: () => finish() };
     el.addEventListener('click', finish);
     if (AUTO.on) {
       const mine = activeCue;
       (async () => {
-        await sleep(delayMs);
-        if (!finished && activeCue === mine && AUTO.on) finish();
+        try {
+          await sleep(delayMs);
+          if (!finished && activeCue === mine && AUTO.on) finish();
+        } catch (err) {
+          if (!(err instanceof BeatAbort)) throw err;
+        }
       })();
     }
   });
@@ -655,23 +719,43 @@ async function sayNext(html, label = 'Next', target = null) {
 }
 /** Press-and-hold cue: 2 s, like the app's emergency hold. Letting go early cancels. */
 function holdCue(el, ms = 2000) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     hlEntries = hlEntries.filter((h) => { if (h.el === el) { h.box?.remove(); return false; } return true; });
     el.classList.add('cue', 'cue-strong');
+    const sc = el.closest?.('.scroll, .sp-sheet');
+    let scrollReady = Promise.resolve();
+    if (sc) {
+      const r = el.getBoundingClientRect(), s = sc.getBoundingClientRect();
+      if (r.top < s.top + 40 || r.bottom > s.bottom - 90) {
+        scrollReady = smoothScrollTo(sc, sc.scrollTop + (r.top - s.top) - (s.height - r.height) / 2, 700);
+      }
+    }
     requestAnimationFrame(placeCaption);
+    scrollReady.then(() => { requestAnimationFrame(placeCaption); }).catch(() => {});
     let t = null;
     const start = (e) => { e?.preventDefault(); if (t) return; el.classList.add('holding'); t = setTimeout(finish, ms * Math.max(SPEED, 0.5)); };
     const cancel = () => { if (!t) return; clearTimeout(t); t = null; el.classList.remove('holding'); toast('Hold for 2 seconds', 1300); };
     const finish = () => {
       t = null; el.classList.remove('cue', 'cue-strong');
       el.removeEventListener('pointerdown', start); removeEventListener('pointerup', cancel); el.removeEventListener('pointerleave', cancel);
+      pendingAborts.delete(ab);
       N.stop(); activeCue = null; resolve();
     };
+    function ab() {
+      clearTimeout(t); t = null;
+      el.classList.remove('cue', 'cue-strong', 'holding');
+      el.removeEventListener('pointerdown', start); removeEventListener('pointerup', cancel); el.removeEventListener('pointerleave', cancel);
+      pendingAborts.delete(ab);
+      if (activeCue?.el === el) activeCue = null;
+      reject(new BeatAbort());
+    }
+    pendingAborts.add(ab);
     el.addEventListener('pointerdown', start); addEventListener('pointerup', cancel); el.addEventListener('pointerleave', cancel);
     activeCue = { el, fire: () => { removeEventListener('pointerup', cancel); el.removeEventListener('pointerleave', cancel); start(); } };
     // Autoplay holds it too: after the narration finishes, the olive is held for the full two seconds on screen (nothing real is sent).
     const mine = activeCue;
     if (AUTO.on && !(SPEED < 1 && !params.has('auto'))) (async () => {
+      try { await scrollReady; } catch { return; }
       await realWait(SPEED < 1 ? 60 : 140);
       await speechReady;
       while ((speechPending || N.busy) && activeCue === mine && AUTO.on) {
@@ -826,14 +910,12 @@ function drawMap(svg, opts = {}) {
     [W * .11, H * .62, 11], [W * .19, H * .68, 13], [W * .24, H * .61, 9], [W * .14, H * .72, 10],
   ];
   h += trees.map(([tx, ty, tr]) => `<ellipse cx="${(tx + 3).toFixed(1)}" cy="${(ty + 4).toFixed(1)}" rx="${tr}" ry="${(tr * .78).toFixed(1)}" fill="rgba(37,51,34,.12)"/><circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="${tr}" fill="#b7d29d" stroke="#99b97d" stroke-width="1"/>`).join('');
-  // 3D extruded building tiles (painted back-to-front by base y, matching Mapbox pitch styling).
-  const dxK = -0.36, dyK = opts.pitch3d ? -1.05 : -0.68;
+  // Soft flat urban block footprints (calm Mapbox Light style, avoiding clutter over markers).
   const avoid = [...(opts.markers || []).map((m) => [m.x, m.y]), ...[[0.06, 0.26], [0.62, 0.47], [0.08, 0.08]].map(([fx, fy]) => [W * fx + 28, H * fy - 4])];
-  const bldgs = [];
   for (let row = 0; row < Math.floor(H / 46); row++) {
     for (let col = 0; col < 9; col++) {
       const i = row * 11 + col;
-      if (rnd(i + 17) < 0.34) continue;
+      if (rnd(i + 17) < 0.42) continue;
       const cx = 32 + col * 42 + (rnd(i + 1) - 0.5) * 8;
       const cy = 38 + row * 46 + (rnd(i + 2) - 0.5) * 8;
       if (cy > H * 0.78) continue;
@@ -841,40 +923,18 @@ function drawMap(svg, opts = {}) {
       if (cx > W * 0.03 && cx < W * 0.34 && cy > H * 0.53 && cy < H * 0.79) continue;
       if (avoid.some(([ax, ay]) => Math.hypot(cx - ax, cy - ay) < 34)) continue;
       const bw = 18 + rnd(i + 3) * 14, bd = 13 + rnd(i + 4) * 11;
-      const tall = rnd(i + 5) > 0.72;
-      const bh = (tall ? 18 + rnd(i + 6) * 16 : 7 + rnd(i + 6) * 9) * (opts.pitch3d ? 1.18 : 1);
-      bldgs.push({ x: cx - bw / 2, y: cy - bd / 2, w: bw, d: bd, h: bh, tall });
-    }
-  }
-  bldgs.sort((a, b) => (a.y + a.d) - (b.y + b.d));
-  for (const b of bldgs) {
-    const dx = b.h * dxK, dy = b.h * dyK;
-    const x1 = b.x, y1 = b.y, x2 = b.x + b.w, y2 = b.y + b.d;
-    const rx1 = x1 + dx, ry1 = y1 + dy, rx2 = x2 + dx, ry2 = y2 + dy;
-    const f = (n) => n.toFixed(1);
-    const sx = b.h * 0.28, sy = b.h * 0.16;
-    h += `<polygon points="${f(x2)},${f(y1)} ${f(x2 + sx)},${f(y1 + sy)} ${f(x2 + sx)},${f(y2 + sy)} ${f(x1 + sx)},${f(y2 + sy)} ${f(x1)},${f(y2)} ${f(x2)},${f(y2)}" fill="rgba(37,51,34,.11)"/>`;
-    h += `<polygon points="${f(x1)},${f(y2)} ${f(x2)},${f(y2)} ${f(rx2)},${f(ry2)} ${f(rx1)},${f(ry2)}" fill="${opts.pitch3d ? '#cbc3b1' : '#d6cfbf'}" stroke="#b9b09c" stroke-width=".6" stroke-linejoin="round"/>`;
-    h += `<polygon points="${f(x2)},${f(y1)} ${f(x2)},${f(y2)} ${f(rx2)},${f(ry2)} ${f(rx2)},${f(ry1)}" fill="${opts.pitch3d ? '#dbd4c4' : '#e5dfd1'}" stroke="#bfb6a3" stroke-width=".6" stroke-linejoin="round"/>`;
-    h += `<polygon points="${f(rx1)},${f(ry1)} ${f(rx2)},${f(ry1)} ${f(rx2)},${f(ry2)} ${f(rx1)},${f(ry2)}" fill="${b.tall ? '#faf7f0' : '#f4f0e6'}" stroke="#c4bca8" stroke-width=".8" stroke-linejoin="round"/>`;
-    if (b.tall) {
-      const pw = b.w * 0.46, pd = b.d * 0.44, ph = 5;
-      const px = rx1 + (b.w - pw) * 0.45, py = ry1 + (b.d - pd) * 0.45;
-      const prx = px + ph * dxK, pry = py + ph * dyK;
-      h += `<polygon points="${f(px)},${f(py + pd)} ${f(px + pw)},${f(py + pd)} ${f(prx + pw)},${f(pry + pd)} ${f(prx)},${f(pry + pd)}" fill="#ccc4b2"/>`;
-      h += `<rect x="${f(prx)}" y="${f(pry)}" width="${f(pw)}" height="${f(pd)}" fill="#fcfaf5" stroke="#c8c0ac" stroke-width=".6"/>`;
+      h += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${(cy - bd / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bd.toFixed(1)}" rx="2" fill="#ebe7dc" stroke="#ddd7c8" stroke-width="0.7"/>`;
     }
   }
   if (opts.trail) h += `<polyline points="${pl(opts.trail)}" fill="none" stroke="#c52b25" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" opacity=".78"/>`;
-  if (opts.route) h += `<polyline class="rt" points="${pl(opts.route)}" fill="none" stroke="#7DD3FC" stroke-width="12" stroke-linejoin="round" stroke-linecap="round" opacity=".45"/>
-    <polyline class="rt" points="${pl(opts.route)}" fill="none" stroke="#0d47a1" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
-    <polyline class="rt" points="${pl(opts.route)}" fill="none" stroke="#1a73e8" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>`;
+  if (opts.route) h += `<polyline class="rt" points="${pl(opts.route)}" fill="none" stroke="#1d4ed8" stroke-width="7.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <polyline class="rt" points="${pl(opts.route)}" fill="none" stroke="#2563eb" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>`;
   if (opts.acc) h += `<circle cx="${opts.acc.x}" cy="${opts.acc.y}" r="${opts.acc.r}" fill="#e53935" opacity=".1" stroke="#e53935" stroke-opacity=".35"/>`;
   const lab = (m) => m.label ? `<text x="${m.x}" y="${m.y - 16}" text-anchor="middle" font-size="12.5" font-weight="600" fill="#253322" stroke="#fff" stroke-width="3" paint-order="stroke" font-family="Roboto, system-ui">${m.label}</text>` : '';
   for (const m of opts.markers || []) {
     const { x, y } = m;
     if (m.t === 'live' || m.t === 'last') h += `${m.t === 'live' ? `<circle class="pulse" cx="${x}" cy="${y}" r="14" fill="#e53935" opacity=".25"/>` : ''}<circle cx="${x}" cy="${y}" r="7.5" fill="${m.t === 'live' ? '#e53935' : '#c52b25'}" stroke="#fff" stroke-width="2"/>`;
-    else if (m.t === 'me') h += `${m.cone != null ? `<path d="M${x} ${y} L${x - 15} ${y - 34} Q${x} ${y - 40} ${x + 15} ${y - 34} Z" fill="#1a73e8" opacity=".22" transform="rotate(${m.cone} ${x} ${y})"/>` : ''}<circle class="bpulse" cx="${x}" cy="${y}" r="12" fill="#1a73e8" opacity=".18"/><circle cx="${x}" cy="${y}" r="7.5" fill="#1a73e8" stroke="#fff" stroke-width="2.5"/>`;
+    else if (m.t === 'me') h += `${m.cone != null ? `<path d="M${x} ${y} L${x - 15} ${y - 34} Q${x} ${y - 40} ${x + 15} ${y - 34} Z" fill="#1a73e8" opacity=".18" transform="rotate(${m.cone} ${x} ${y})"/>` : ''}<circle class="bpulse" cx="${x}" cy="${y}" r="12" fill="#1a73e8" opacity=".16"/><circle cx="${x}" cy="${y}" r="7.5" fill="#1a73e8" stroke="#fff" stroke-width="2.5"/>`;
     else if (m.t === 'addr') h += `<rect x="${x - 8}" y="${y - 8}" width="16" height="16" rx="4.5" fill="#314b28" stroke="#fff" stroke-width="2"/>`;
     else if (m.t === 'place') h += `<circle class="breath" cx="${x}" cy="${y}" r="7" fill="#258142" stroke="#fff" stroke-width="2"/><circle cx="${x}" cy="${y}" r="9" fill="none" stroke="#175c2c" stroke-width="2"/>`;
     else if (m.t === 'saved') h += `<circle cx="${x}" cy="${y}" r="12" fill="#ffd54f" stroke="rgba(0,0,0,.25)" stroke-width="1"/><circle cx="${x}" cy="${y}" r="8" fill="#c62828" stroke="#fff" stroke-width="2"/>`;
@@ -883,9 +943,9 @@ function drawMap(svg, opts = {}) {
   }
   svg.innerHTML = h;
   if (!REDUCED) {
-    $$('.pulse', svg).forEach((c) => c.animate([{ r: 8, opacity: .45 }, { r: 26, opacity: 0 }], { duration: 2400, iterations: Infinity, easing: 'ease-out' }));
-    $$('.bpulse', svg).forEach((c) => c.animate([{ r: 8, opacity: .35 }, { r: 20, opacity: 0 }], { duration: 2400, iterations: Infinity, easing: 'ease-out' }));
-    $$('.breath', svg).forEach((c) => c.animate([{ opacity: .78 }, { opacity: 1 }, { opacity: .78 }], { duration: 3600, iterations: Infinity }));
+    $$('.pulse', svg).forEach((c) => c.animate([{ r: 8, opacity: .28 }, { r: 18, opacity: 0 }], { duration: 3000, iterations: Infinity, easing: 'ease-out' }));
+    $$('.bpulse', svg).forEach((c) => c.animate([{ r: 7, opacity: .22 }, { r: 13, opacity: 0 }], { duration: 3400, iterations: Infinity, easing: 'ease-out' }));
+    if (!opts.noBreath) $$('.breath', svg).forEach((c) => c.animate([{ opacity: .78 }, { opacity: 1 }, { opacity: .78 }], { duration: 3600, iterations: Infinity }));
   }
   if (opts.route && opts.drawRoute) $$('.rt', svg).forEach((r) => { r.setAttribute('pathLength', '1'); r.style.strokeDasharray = '1'; r.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 1300 * Math.max(SPEED, .3), fill: 'forwards', easing: 'cubic-bezier(.65,0,.35,1)' }); });
 }
@@ -971,7 +1031,8 @@ function resetPlan(staff = false) {
   $('#consult-st').textContent = ''; $('#consult-btn').textContent = 'Request consultation'; $('#consult-open').hidden = true;
   $('#consult-sc-wrap').hidden = true; $('#consult-add-elise').classList.remove('on');
   $('#share-elise').classList.remove('on');
-  $('#plan-title').textContent = staff ? 'Consult Ticket #7' : 'Safety plan';
+  $('#plan-title').textContent = 'Safety plan';
+  $('#plan-sub').textContent = 'Consult Ticket #7';
   $('#plan-sub').hidden = !staff;
   $('#consult-card').hidden = staff; $('#share-card').hidden = staff; $('#mark-bar').hidden = !staff;
   $('#mc-dlg').classList.remove('show'); $('#mc-scrim').classList.remove('show');
@@ -997,23 +1058,68 @@ function setStatus(id, text) { $(id).textContent = text; }
 // ---------- Onboarding pages (AccountSignInAndRegistration.kt, AccountProfileSetup.kt, AppPinSetup) ----------
 const fld = (i, label, extra = '') => `<div class="a-field ${extra}"><label>${label}</label><span class="val" id="ob-f${i}"></span></div>`;
 const reqB = (...items) => `<div class="req-list">${items.map((t) => `<div class="req"><i>•</i><span>${t}</span></div>`).join('')}</div>`;
+const OB_SPRIGS = [
+  [{ start: 0.21, reach: 0.46, rise: -21, leafCount: 3, lean: 0.04 }, { start: 0.52, reach: 0.34, rise: 20, leafCount: 2, lean: -0.05 }],
+  [{ start: 0.23, reach: 0.44, rise: 22, leafCount: 2, lean: -0.03 }, { start: 0.50, reach: 0.36, rise: -19, leafCount: 3, lean: 0.06 }],
+  [{ start: 0.19, reach: 0.48, rise: -20, leafCount: 3, lean: 0.02 }, { start: 0.54, reach: 0.32, rise: 23, leafCount: 2, lean: -0.04 }],
+  [{ start: 0.24, reach: 0.45, rise: 19, leafCount: 3, lean: -0.06 }, { start: 0.49, reach: 0.37, rise: -22, leafCount: 2, lean: 0.05 }],
+  [{ start: 0.20, reach: 0.47, rise: -23, leafCount: 2, lean: 0.03 }, { start: 0.53, reach: 0.33, rise: 21, leafCount: 3, lean: -0.02 }],
+  [{ start: 0.22, reach: 0.43, rise: 20, leafCount: 3, lean: -0.05 }, { start: 0.51, reach: 0.35, rise: -21, leafCount: 2, lean: 0.04 }],
+];
+function obLeaf(bx, by, tx, ty, color, vein) {
+  const dx = tx - bx, dy = ty - by, dist = Math.hypot(dx, dy) || 1;
+  const sx = (-dy / dist) * 4, sy = (dx / dist) * 4;
+  const f = (v) => v.toFixed(1);
+  const d = `M ${f(bx)} ${f(by)} C ${f(bx + dx * 0.35 + sx)} ${f(by + dy * 0.35 + sy)} ${f(bx + dx * 0.75 + sx)} ${f(by + dy * 0.75 + sy)} ${f(tx)} ${f(ty)} C ${f(bx + dx * 0.75 - sx)} ${f(by + dy * 0.75 - sy)} ${f(bx + dx * 0.35 - sx)} ${f(by + dy * 0.35 - sy)} ${f(bx)} ${f(by)} Z`;
+  return `<path d="${d}" fill="${color}"/><line x1="${f(bx)}" y1="${f(by)}" x2="${f(bx + dx * 0.8)}" y2="${f(by + dy * 0.8)}" stroke="${vein}" stroke-width="0.6" stroke-linecap="round"/>`;
+}
+function obSprig(bx, by, sp, stemColor, leafColor, vein) {
+  const reach = 78 * sp.reach, rise = sp.rise;
+  const pt = (x, y) => [bx + reach * x, by + rise * y];
+  const f = (v) => v.toFixed(1);
+  const [c1x, c1y] = pt(0.38, 0.08), [c2x, c2y] = pt(0.55, 1.05), [tx, ty] = pt(1, 1);
+  let out = `<path d="M ${f(bx)} ${f(by)} C ${f(c1x)} ${f(c1y)} ${f(c2x)} ${f(c2y)} ${f(tx)} ${f(ty)}" stroke="${stemColor}" stroke-width="1" stroke-linecap="round" fill="none"/>`;
+  out += obLeaf(...pt(0.3, 0.42), ...pt(0.55 + sp.lean, 1.3), leafColor, vein);
+  out += obLeaf(...pt(0.58, 0.83), ...pt(1.03, 0.96 + sp.lean), leafColor, vein);
+  if (sp.leafCount === 3) out += obLeaf(...pt(0.74, 0.95), ...pt(0.94 + sp.lean, 0.35), leafColor, vein);
+  return out;
+}
 function obBranch(n) {
-  const pts = [[32, 62], [78, 49], [124, 38], [170, 32], [216, 30], [262, 34], [308, 41]];
-  const leaves = pts.slice(0, -1).map(([x, y], i) => {
-    const dir = i % 2 ? 1 : -1;
-    return `<ellipse cx="${x + 22}" cy="${y + dir * 13}" rx="9" ry="4.5" transform="rotate(${dir * 28} ${x + 22} ${y + dir * 13})" fill="${i < n - 1 ? '#55622C' : '#CDE0C3'}"/>`;
-  }).join('');
-  const olives = pts.map(([x, y], i) => {
-    const st = i < n - 1 ? 'done' : i === n - 1 ? 'act' : 'pend';
-    const dy = i % 2 ? -15 : 15;
-    const fill = st === 'done' ? '#354E2C' : st === 'act' ? '#CDE0C3' : '#F3F6EE';
-    const stroke = st === 'done' ? '#354E2C' : st === 'act' ? '#354E2C' : '#9EB095';
-    const sw = st === 'act' ? 2.4 : 1.5;
-    const tc = st === 'done' ? '#FFFFFF' : st === 'act' ? '#253322' : '#39492D';
-    const rx = st === 'act' ? 14 : 12, ry = st === 'act' ? 18 : 15.5;
-    return `<g transform="translate(${x} ${y + dy}) rotate(${i % 2 ? -14 : 14})"><ellipse cx="0" cy="0" rx="${rx}" ry="${ry}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/><text x="0" y="4.5" text-anchor="middle" font-size="12" font-weight="700" fill="${tc}" transform="rotate(${i % 2 ? 14 : -14})">${i + 1}</text></g>`;
-  }).join('');
-  return `<svg class="ob-branch" viewBox="0 0 340 94" aria-hidden="true"><path d="M16 70 Q 150 20 326 42" stroke="#7A5326" stroke-width="3" stroke-linecap="round" fill="none"/>${leaves}${olives}</svg>`;
+  const pages = 7, page = n - 1, W = 350, inset = 24, middle = 52, availableSpan = W - 72;
+  const stepOffsets = Array.from({ length: pages }, (_, i) => (i / (pages - 1)) * availableSpan);
+  const veinColor = 'rgba(53,78,44,0.35)';
+  const f = (v) => v.toFixed(1);
+  let stems = `<line x1="5" y1="${middle}" x2="${inset}" y2="${middle}" stroke="rgba(122,83,38,0.7)" stroke-width="2" stroke-linecap="round"/>`;
+  for (let i = 0; i < pages - 1; i++) {
+    const start = inset + stepOffsets[i], spacing = stepOffsets[i + 1] - stepOffsets[i], end = start + spacing;
+    const grown = i < page;
+    const stemColor = grown ? '#7A5326' : 'rgba(122,83,38,0.7)';
+    const leafColor = grown ? '#55622C' : '#CDE0C3';
+    stems += `<path d="M ${f(start)} ${middle} C ${f(start + spacing * 0.3)} ${middle - 7} ${f(start + spacing * 0.7)} ${middle + 7} ${f(end)} ${middle}" stroke="${stemColor}" stroke-width="2" stroke-linecap="round" fill="none"/>`;
+    for (const sp of OB_SPRIGS[i]) {
+      const fr = sp.start, bend = 3 * fr * (1 - fr) * (1 - 2 * fr) * (-7);
+      stems += obSprig(start + spacing * fr, middle + bend, sp, stemColor, leafColor, veinColor);
+    }
+  }
+  const tipStart = inset + stepOffsets[pages - 1];
+  stems += `<path d="M ${f(tipStart)} ${middle} C ${f(tipStart + 12)} ${middle + 2} ${W - 12} ${middle - 6} ${W - 3} ${middle - 12}" stroke="rgba(122,83,38,0.7)" stroke-width="1.3" stroke-linecap="round" fill="none"/>`;
+  stems += obLeaf(W - 20, middle - 4, W - 5, middle - 26, '#CDE0C3', veinColor);
+  let stalks = '';
+  let olives = '';
+  for (let i = 0; i < pages; i++) {
+    const cx = inset + stepOffsets[i], side = i % 2 === 0 ? 1 : -1;
+    stalks += `<path d="M ${f(cx + 10)} ${middle} C ${f(cx + 4)} ${f(middle + side * 5)} ${f(cx - 6)} ${f(middle + side * 10)} ${f(cx - 6)} ${f(middle + side * 16)}" stroke="#7A5326" stroke-width="1.5" stroke-linecap="round" fill="none"/>`;
+    const cy = middle + side * 24, angle = i % 2 === 0 ? -18 : 18;
+    const done = i < page, active = i === page;
+    const ow = active ? 34 : 30, oh = active ? 44 : 40;
+    const fill = done ? '#354E2C' : active ? '#CDE0C3' : '#F3F6EE';
+    const stroke = (done || active) ? '#354E2C' : '#9EB095';
+    const sw = active ? 2.5 : done ? 1.5 : 1;
+    const tc = done ? '#FFFFFF' : active ? '#253322' : '#39492D';
+    const fw = (done || active) ? '700' : '500';
+    olives += `<g transform="translate(${f(cx)} ${f(cy)}) rotate(${angle})"><rect x="${f(-ow / 2)}" y="${f(-oh / 2)}" width="${ow}" height="${oh}" rx="${f(ow / 2)}" ry="${f(ow / 2)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/><text x="0" y="5" text-anchor="middle" font-size="14" font-weight="${fw}" font-family="Roboto, system-ui, sans-serif" fill="${tc}" transform="rotate(${-angle})">${i + 1}</text></g>`;
+  }
+  return `<svg class="ob-branch" viewBox="0 0 350 104" aria-hidden="true">${stems}${stalks}${olives}</svg>`;
 }
 const OBP = {
   1: { h: 'Create your User account', sub: 'Use these credentials when setting up another device.', req: 0, next: 'Create account',
@@ -1041,6 +1147,7 @@ function obRender(n) {
   $('#ob-scrim').classList.remove('show'); $('#ob-cover').classList.remove('show');
 }
 const obFill = (i, text, per = 15) => typeInto($(`#ob-f${i}`), text, per);
+const obMet = () => $$('#ob-body .req').forEach((r) => r.classList.add('met'));
 
 const B = {
   // ===== Monday morning: the cover, the trigger word, the door, the room =====
@@ -1049,16 +1156,12 @@ const B = {
     setBeat('reach'); await device('phone'); await role('branch'); setClock('9:05');
     await dayCard('Part one', '', 'Reaching out', 'night');
     await device('laptop');
-    $('#s-getapp').classList.remove('qr');
+    $('#s-getapp').classList.add('qr');
     show('s-getapp', 'fade');
     await sleep(200);
     await line('Home is supposed to feel safe. For Noor, it doesn’t.', 'top');
-    say('After experiencing violence at home, she reaches out to a support organization, where an advocate introduces her to Olive Branch.', 'top', '#ga-android');
-    await sleep(3600);
-    $('#s-getapp').classList.add('qr');
-    await finishSpeech();
-    await line('A simple QR code is all she needs to get started.', 'top', '#ga-android');
-    return B.onboard();
+    await line('After experiencing violence at home, she reaches out to a support organization, where an advocate introduces her to Olive Branch.', 'top', '#ga-android');
+    await line('A simple QR code is all she needs to get started.', 'top', '#ga-android .ga-qrbox');
   },
   // ===== Part three: the cover apps (a glance, to show each works as a real app on its own) =====
   async cnews() {
@@ -1074,7 +1177,6 @@ const B = {
     await finishSpeech();
     await sleep(180);
     resetDigest();
-    return B.cfit();
   },
   async cfit() {
     setBeat('cfit'); await device('phone'); await role('fitness'); setClock('7:30');
@@ -1093,7 +1195,6 @@ const B = {
     await stepTap($('#fit-vitals-tab'), 240);
     show('s-fitvitals'); drawHr();
     await sleep(140);
-    return B.food();
   },
   async cweb() {
     setBeat('cweb'); await role('grove');
@@ -1101,9 +1202,8 @@ const B = {
     show('s-grove', 'fade');
     await device('laptop');
     await sleep(180);
-    await line('And on the web, Little Grove offers six casual games.', 'top');
-    await line('These aren’t just disguises. They’re fully functional everyday tools.', 'top');
-    return B.monday();
+    await line('And on the web, Little Grove offers six casual games.', 'top', '.grove-shot');
+    await line('Each cover works like a real app of its own, giving Noor discreet, hidden ways into her private space.', 'top');
   },
   // ===== Part two: onboarding =====
   async onboard() {
@@ -1112,7 +1212,7 @@ const B = {
     obRender(1); show('s-ob', 'fade');
     await sleep(160);
     say('Together, they create her account, enter a few personal details, and choose a private trigger word.', undefined, '#ob-body');
-    await obFill(0, 'noor', 10); await obFill(1, '••••••••••', 7); await obFill(2, '••••••••••', 7);
+    await obFill(0, 'noor', 10); await obFill(1, '••••••••••', 7); await obFill(2, '••••••••••', 7); obMet();
     await stepTap($('#ob-next'), 260, true);
     obRender(2);
     await obFill(0, 'Noor', 10); await obFill(1, 'March 14, 1996', 9);
@@ -1121,7 +1221,7 @@ const B = {
     await obFill(0, 'Toronto', 10);
     await stepTap($('#ob-next'), 260, true);
     obRender(4);
-    await obFill(0, 'bluebird', 12);
+    await obFill(0, 'bluebird', 12); obMet();
     await finishSpeech();
     say('Available in five languages, Olive adapts to her device and lets her choose how the app appears.', undefined, '#ob-c-fit');
     await stepTap($('#ob-c-fit'), 1500, true);
@@ -1151,11 +1251,10 @@ const B = {
     obRender(7); show('s-ob', 'push');
     await sleep(160);
     say('Finally, she creates a separate PIN. Her private space is ready.', undefined, '#ob-f0');
-    await obFill(0, '••••••', 12); await obFill(1, '••••••', 12);
+    await obFill(0, '••••••', 12); await obFill(1, '••••••', 12); obMet();
     await stepTap($('#ob-next'), 360, true);
     await finishSpeech();
     await sleep(140);
-    return B.cnews();
   },
   // ===== Part four: getting in =====
   async monday() {
@@ -1171,7 +1270,6 @@ const B = {
     await finishSpeech();
     await sleep(140);
     resetDigest();
-    return B.pin();
   },
   async pin() {
     setBeat('pin'); await device('phone'); await role('branch');
@@ -1189,10 +1287,9 @@ const B = {
     $('#dots').classList.add('ok');
     await sleep(220);
     await flashTo('s-home');
-    return B.home();
   },
   async home() {
-    setBeat('home'); await role('branch'); closeSupport();
+    setBeat('home'); await device('phone'); await role('branch'); closeSupport();
     if (current?.id !== 's-home') show('s-home', 'fade');
     await sleep(160);
     await line('Behind the headlines is Olive Branch.', undefined, ['#t-notes', '#t-msgs', '#t-plan', '#t-docs']);
@@ -1205,7 +1302,6 @@ const B = {
     await finishSpeech();
     unsay();
     await sleep(120);
-    return B.evening();
   },
   // ===== Monday evening: the olive, account activity, the disguise changes =====
   async evening() {
@@ -1246,7 +1342,6 @@ const B = {
     await role('fitness');
     await flashTo('s-fit');
     await sleep(140);
-    return B.recoveryset();
   },
   async recoveryset() {
     setBeat('recoveryset'); await device('phone'); await role('branch'); setClock('7:41');
@@ -1255,7 +1350,6 @@ const B = {
     show('s-recset');
     await sleep(200);
     await line('Even if something happens to her phone, her encrypted conversations and documents can be recovered using her account password.', undefined, '#rc-card');
-    return B.broken();
   },
   async broken() {
     setBeat('broken'); await device('phone'); await role('branch'); setClock('10:20');
@@ -1264,7 +1358,6 @@ const B = {
     await sleep(600);
     await line('Later that night, an argument leaves her phone shattered.');
     await line('But losing her phone doesn’t mean losing everything she’s trusted Olive with.');
-    return B.recovery();
   },
   // ===== Tuesday: the web, on a public computer =====
   async recovery() {
@@ -1297,7 +1390,6 @@ const B = {
     $$('#s-webhome .wb-tile').slice(0, 2).forEach((x) => x.classList.add('pop'));
     await line('Her safety tools, conversations, and documents are available again, right from the browser.', 'top', '#wh-msgs');
     $$('#s-webhome .wb-tile').forEach((x) => x.classList.remove('pop'));
-    return B.wednesday();
   },
   // ===== Tuesday night: writing it down, sharing it safely, keeping papers =====
   async wednesday() {
@@ -1311,7 +1403,9 @@ const B = {
     $('#veil').classList.remove('on'); $('#veil-text').innerHTML = '';
     show('s-fitset');
     await sleep(160);
-    await stepTap($('#olive2'), 340, true);
+    const wFitSc = $('#s-fitset .scroll');
+    if (wFitSc) await smoothScrollTo(wFitSc, wFitSc.scrollHeight - wFitSc.clientHeight, 550);
+    await stepTap($('#olive2'), 480, true);
     await quietUnlock();
     await finishSpeech();
     say('Noor begins documenting what happened, recording the time, location, details, and supporting evidence.');
@@ -1335,7 +1429,6 @@ const B = {
     await stepTap($('#inc-save'), 240, true);
     unsay();
     toast('Saved');
-    return B.docs();
   },
   async docs() {
     setBeat('docs'); await device('phone'); await role('branch');
@@ -1369,7 +1462,6 @@ const B = {
     await finishSpeech();
     await sleep(160);
     unsay();
-    return B.setup();
   },
   async setup() {
     setBeat('setup'); await device('phone'); await role('branch'); setClock('9:10');
@@ -1392,7 +1484,6 @@ const B = {
     await finishSpeech();
     unsay();
     $('#wk-coach').classList.remove('show');
-    return B.chat();
   },
   // ===== Part three continued: nutrition & food logging (only the Nutrition Facts label shown while mentioning both) =====
   async food() {
@@ -1434,7 +1525,6 @@ const B = {
     await finishSpeech();
     await sleep(200 * SPEED);
     unsay();
-    return B.cweb();
   },
   // ===== Wednesday evening: asking for help =====
   async chat() {
@@ -1475,9 +1565,11 @@ const B = {
     $('#vm-rec').classList.add('show');
     let sec = 0;
     const tick = setInterval(() => { sec++; $('#vm-t').textContent = `0:0${Math.min(sec, 9)} / 5:00`; }, 520 * SPEED + 40);
+    const stopTick = () => clearInterval(tick);
+    beatCleanups.add(stopTick);
     await sleep(900 * SPEED + 120);
     await stepTap($('#vm-stop'), 320, true);
-    clearInterval(tick);
+    stopTick(); beatCleanups.delete(stopTick);
     $('#vm-stop').hidden = true; $('#msg-mic').hidden = false;
     $('#vm-rec').classList.remove('show'); $('#vm-rev').classList.add('show');
     await stepTap($('#vm-pl'), 380, true);
@@ -1503,9 +1595,10 @@ const B = {
     show('s-call', 'zoom'); stageCue('call_start');
     await who('safe'); show('s2-call', 'fade');
     const stopRing = amb.ring();
+    beatCleanups.add(stopRing);
     await sleep(SPEED < 1 ? 350 : 850);
     await stepTap($('#call2-ans'), 350, true);
-    stopRing();
+    stopRing(); beatCleanups.delete(stopRing);
     setCallActive(true, false);
     let secs = 0;
     const syncCallTime = (s) => {
@@ -1517,6 +1610,8 @@ const B = {
     };
     syncCallTime(0);
     const timer = setInterval(() => { secs++; syncCallTime(secs); }, 1000 * SPEED);
+    const stopTimer = () => clearInterval(timer);
+    beatCleanups.add(stopTimer);
     await who('branch'); show('s-call');
     await finishSpeech();
     await sleep(220);
@@ -1538,7 +1633,7 @@ const B = {
     await finishSpeech();
     await stepTap($('#call-end'), 350, true);
     unsay();
-    clearInterval(timer); stageCue('call_end');
+    stopTimer(); beatCleanups.delete(stopTimer); stageCue('call_end');
     setCallActive(false, false);
     setStatus('#call-st', 'End call');
     callRow('20:09');
@@ -1547,7 +1642,6 @@ const B = {
     await duo(false);
     await who('branch');
     await sleep(220);
-    return B.group();
   },
   async group() {
     setBeat('group'); await device('phone'); await role('branch');
@@ -1596,7 +1690,6 @@ const B = {
     document.body.classList.remove('ci-owner');
     show('s-chat', 'fade');
     await sleep(220);
-    return B.plan();
   },
   async plan() {
     setBeat('plan'); await device('phone'); await role('branch');
@@ -1618,12 +1711,23 @@ const B = {
     await sleep(180);
     await stepTap($('#ck-pass'), 1100, true);
     $('#ck-pass').classList.add('on', 'pop'); setProgress(12);
+    await sleep(320);
+    const psc = $('#plan-scroll');
+    if (psc) {
+      const maxScroll = Math.max(0, psc.scrollHeight - psc.clientHeight);
+      await smoothScrollTo(psc, maxScroll * 0.38, 1700);
+      await sleep(350);
+      await smoothScrollTo(psc, maxScroll * 0.72, 1700);
+      await sleep(350);
+      await smoothScrollTo(psc, maxScroll, 1500);
+    }
     await finishSpeech();
     await sleep(160);
-    return B.share();
   },
   async share() {
     setBeat('share'); await device('phone'); setClock('8:20');
+    if (current?.id !== 's-plan') resetPlan(false);
+    $('#share-elise').classList.remove('on');
     await duo(true, 'Noor', 'Elise');
     await who('branch');
     show('s-plan');
@@ -1649,7 +1753,6 @@ const B = {
     setStatus('#consult-st', 'Waiting for the next available staff member.');
     $('#consult-btn').textContent = 'Stop sharing'; $('#consult-open').hidden = false; $('#consult-sc-wrap').hidden = false;
     await sleep(180);
-    return B.support();
   },
   async support() {
     setBeat('support'); await device('phone'); await role('branch');
@@ -1676,15 +1779,14 @@ const B = {
     await sleep(350);
     const t = document.createElement('div'); t.className = 'typing'; t.innerHTML = '<i></i><i></i><i></i>'; $('#tk-msgs').appendChild(t);
     await sleep(700); t.remove();
-    ticketBubble('Hi Noor, I’m Priya from the Olive support team. I’m here with you. What would help most tonight?', '20:32');
-    await line('Priya, an advocate, joins her support ticket.', undefined, '#tk-msgs');
+    ticketBubble('Hello, I’m Priya from the Olive support team. I’m here with you. What would help most tonight?', '20:32');
+    await line('Priya, an advocate, joins her support ticket. For full privacy, staff only see a ticket number—never a username—and only what Noor chooses to share.', undefined, ['#s-ticket .cv-bar', '#tk-msgs']);
     showMsgsTab('dms'); $('#tix-badge').hidden = false;
     show('s-msgs', 'sink');
     await sleep(180);
     await stepTap($('#tab-tix'), 280);
     showMsgsTab('tix');
     await sleep(220);
-    return B.consult();
   },
   async consult() {
     setBeat('consult'); await device('phone'); await role('branch'); setClock('8:40');
@@ -1694,7 +1796,7 @@ const B = {
     $('#tk-staff-bar').hidden = true; $('#tk-attach').hidden = false;
     $('#tk-qx').hidden = false; $('#s-ticket').classList.remove('no-qx');
     $('#tk-title').textContent = 'Consult Ticket #7'; $('#tk-sub').textContent = 'Support conversation'; $('#tk-msgs').innerHTML = '';
-    ticketBubble('Hi Noor, I’ve read your plan. Shall we go through the transport part together?', '20:41');
+    ticketBubble('Hello, I’ve read the safety plan you shared. Shall we go through the transport part together?', '20:41');
     show('s-plan', 'push');
     await sleep(160);
     $('#plan-scroll').scrollTo({ top: $('#plan-scroll').scrollHeight, behavior: REDUCED ? 'auto' : 'smooth' });
@@ -1708,13 +1810,12 @@ const B = {
     await who('branch');
     const sy = document.createElement('div'); sy.className = 'sysrow'; sy.textContent = 'Noor added Elise'; $('#tk-msgs').appendChild(sy);
     show('s-ticket', 'push');
-    $('#tk2-msgs').innerHTML = '<div class="bubble them"><b>Olive Staff</b>Hi Noor, I’ve read your plan. Shall we go through the transport part together?<small>20:41</small></div><div class="sysrow">Noor added Elise</div>';
+    $('#tk2-msgs').innerHTML = '<div class="bubble them"><b>Olive Staff</b>Hello, I’ve read the safety plan you shared. Shall we go through the transport part together?<small>20:41</small></div><div class="sysrow">Noor added Elise</div>';
     await who('safe'); show('s2-tk', 'fade'); await who('branch');
     await finishSpeech();
     unsay();
     await duo(false);
     await who('branch');
-    return B.map();
   },
   // ===== Thursday 8:15 PM: the walk to Elise's =====
   async map() {
@@ -1748,12 +1849,12 @@ const B = {
     drawMap($('#loc-svg'), { markers: [...base, { t: 'me', ...Y, cone: 20 }], route: [[Y.x, Y.y], [Y.x, 262], [262, 258], [EL.x, EL.y + 10]], drawRoute: true });
     $('#lc-routecard').classList.add('show');
     await stepTap($('#lc-full'), 420, true);
-    drawMap($('#nav-svg'), { pitch3d: true, markers: [{ t: 'me', x: 195, y: 560, cone: 0 }, { t: 'addr', x: 180, y: 235, label: 'Elise' }, { t: 'place', x: 300, y: 330 }],
-      route: [[195, 560], [195, 432], [108, 426], [104, 252], [172, 240]], drawRoute: true });
-    show('s-nav', 'zoom');
-    await sleep(220);
+    drawMap($('#nav-svg'), { noBreath: true, markers: [{ t: 'me', x: 195, y: 560, cone: 0 }, { t: 'addr', x: 180, y: 235, label: 'Elise' }, { t: 'place', x: 300, y: 330 }],
+      route: [[195, 560], [195, 432], [108, 426], [104, 252], [172, 240]] });
+    show('s-nav', 'fade');
+    await sleep(1800);
     await stepTap($('#nv-mapview'), 450, true);
-    show('s-loc', 'sink');
+    show('s-loc', 'fade');
     await finishSpeech();
     say('Before leaving, she shares her live location with Elise for one hour.', undefined, '#loc-card');
     await stepTap($('#loc-start'), 650, true);
@@ -1775,7 +1876,6 @@ const B = {
     unsay();
     await sleep(180);
     await duo(false);
-    return B.friday();
   },
   // ===== Thursday night: when she can't speak =====
   async friday() {
@@ -1792,8 +1892,12 @@ const B = {
     await finishSpeech();
     say('She opens Olive Fitness and holds the small olive for two seconds.', 'top');
     const olive = $('#olive2');
-    await holdCue(olive); stageCue('emergency_hold');
+    olive.classList.remove('holding', 'buzz');
+    const fitSc = $('#s-fitset .scroll');
+    if (fitSc) await smoothScrollTo(fitSc, fitSc.scrollHeight - fitSc.clientHeight, 950);
+    await holdCue(olive, 2000); stageCue('emergency_hold');
     olive.classList.remove('holding'); olive.classList.add('buzz'); setTimeout(() => olive.classList.remove('buzz'), 800);
+    await sleep(450);
     await finishSpeech();
     unsay();
     const vt = $('#veil-text');
@@ -1803,7 +1907,6 @@ const B = {
     await sleep(320);
     $$('p', vt).forEach((p) => p.classList.add('in'));
     await line('A discreet vibration confirms her emergency alert. Visually, nothing changes.');
-    return B.report();
   },
   async report() {
     setBeat('report'); await device('phone'); await role('branch'); setClock('11:11');
@@ -1811,12 +1914,11 @@ const B = {
     await sleep(200);
     await line('Behind the scenes, Olive prepares an emergency report containing her available profile information, emergency contacts, documented incidents, evidence, and current location.', undefined, '#rp-user');
     await line('Administrators receive the information without Noor having to explain everything again.', undefined, '#rp-inc');
-    return B.admin();
   },
   async admin() {
     setBeat('admin'); await device('phone'); setClock('11:11');
     $('#veil').classList.remove('on'); $('#veil-text').innerHTML = '';
-    await duo(true, 'Noor', 'Marcus');
+    await duo(true, 'Noor', 'Marcus · Admin');
     show('s-fitset', 'fade');
     await who('admin');
     $('#emg-pop').classList.remove('show'); $('#pop-scrim').classList.remove('show');
@@ -1824,8 +1926,8 @@ const B = {
     await sleep(160);
     drawMap($('#pop-svg'), 'noor');
     $('#pop-scrim').classList.add('show'); $('#emg-pop').classList.add('show'); stageCue('alert_arrived');
-    await line('Across town, Marcus receives the alert through Olive Tree.');
-    say('He can review her emergency report and monitor her live location from a dedicated response dashboard.', 'mid');
+    await line('Across town, Marcus, an administrator, receives the alert through Olive Tree.', undefined, '#emg-pop');
+    say('He can review her emergency PDF report, send it to the appropriate emergency services when needed, and monitor her live location from a dedicated response dashboard.', 'mid');
     await stepTap($('#pop-track'), 900, true);
     $('#emg-pop').classList.remove('show'); $('#pop-scrim').classList.remove('show');
     drawMap($('#map-svg'), { markers: [{ t: 'live', x: 196, y: 400, label: 'noor' }], acc: { x: 196, y: 400, r: 26 }, trail: [[120, 600], [150, 540], [178, 470], [190, 430], [196, 400]] }); $('#sheet').classList.remove('show');
@@ -1834,6 +1936,7 @@ const B = {
     await stepTap($('#map-back'), 1400);
     resetAlert();
     show('s-resp');
+    hl('#alert');
     await finishSpeech();
     show('s-admin', 'fade');
     await sleep(180);
@@ -1846,7 +1949,6 @@ const B = {
     await finishSpeech();
     unsay();
     await duo(false);
-    return B.staff();
   },
   async staff() {
     setBeat('saturday'); await device('phone'); setClock('9:31');
@@ -1855,7 +1957,7 @@ const B = {
     setBeat('staff'); await role('staff'); setClock('9:40');
     show('s-staff', 'zoom');
     await sleep(180);
-    say('The following morning, Priya continues reviewing her safety plan.');
+    say('The following morning, Priya opens Consult Ticket #7, seeing only the ticket number and the safety plan shared with her—never Noor’s username.');
     await stepTap($('#st-plans'), 650, true);
     show('s-consult');
     await sleep(180);
@@ -1863,7 +1965,7 @@ const B = {
     $('#tk-title').textContent = 'Consult Ticket #7'; $('#tk-sub').textContent = 'Plan Consults'; $('#tk-msgs').innerHTML = '';
     $('#tk-staff-bar').hidden = false; $('#tk-admbtn').hidden = false; $('#tk-attach').hidden = true;
     $('#tk-qx').hidden = true; $('#s-ticket').classList.add('no-qx');
-    ticketBubble('Noor, I’d like a colleague to look at the housing part with us.', '09:44');
+    ticketBubble('I’d like a colleague to look at the housing part of the plan with us.', '09:44');
     show('s-ticket', 'push');
     await finishSpeech();
     say('When additional assistance is needed, she can escalate the consultation to an administrator, keeping everyone involved within the same conversation.', undefined, '#tk-admbtn');
@@ -1883,7 +1985,6 @@ const B = {
     await finishSpeech();
     unsay();
     await sleep(180);
-    return B.resolve();
   },
   async resolve() {
     setBeat('resolve'); await device('phone'); await role('admin');
@@ -1898,7 +1999,6 @@ const B = {
     $('#seg-active').classList.remove('on'); $('#seg-res').classList.add('on');
     await finishSpeech();
     unsay();
-    return B.end();
   },
   async end() {
     setBeat('end'); await device('phone'); document.title = 'Olive · Four days with Noor'; setMood('dawn');
@@ -1915,7 +2015,6 @@ const B = {
     unsay();
     await cue($('#replay'));
     $('.end').classList.remove('in'); $('#chapter').classList.remove('swap'); $('#role').classList.remove('swap');
-    return B.reach();
   },
 };
 function showSettingsTab(t) {
@@ -1935,23 +2034,183 @@ async function callerSays(text) {
   $('#nar-who').textContent = 'Narrator';
 }
 
-// ---------- Presenter keys: a clicker presses the current cue, or moves past a line ----------
+const BEAT_ORDER = [
+  'reach', 'onboard', 'cnews', 'cfit', 'food', 'cweb',
+  'monday', 'pin', 'home', 'evening', 'recoveryset', 'broken', 'recovery',
+  'wednesday', 'docs', 'setup', 'chat', 'group', 'plan', 'share',
+  'support', 'consult', 'map', 'friday', 'report', 'admin', 'staff', 'resolve', 'end',
+];
+const TOUR_SECTIONS = [
+  { group: 'Setup & Cover Apps', items: [
+    ['reach', 'App Download & QR Code'],
+    ['onboard', 'Onboarding & Safety Questionnaire'],
+    ['cnews', 'Cover: Daily Digest (News)'],
+    ['cfit', 'Cover: Olive Fitness & Smartwatch'],
+    ['food', 'Cover: Nutrition & Label Scanner'],
+    ['cweb', 'Web Cover: Little Grove (Games)'],
+  ]},
+  { group: 'Discreet Access & Recovery', items: [
+    ['monday', 'Hidden Entry: Trigger Word Search'],
+    ['pin', 'Private PIN & Lockout Protection'],
+    ['home', 'Safe Space Home & Quick Exit'],
+    ['evening', 'Double-Tap Entry, Activity & Cover Switch'],
+    ['recoveryset', 'Encrypted Account Recovery Setup'],
+    ['broken', 'Lost / Broken Phone Scenario'],
+    ['recovery', 'Web Browser Recovery (Little Grove)'],
+  ]},
+  { group: 'Evidence, Tools & Messaging', items: [
+    ['wednesday', 'Incident Log & Evidence Sharing'],
+    ['docs', 'Private Camera & On-Device OCR'],
+    ['setup', 'Dark Mode Pull-Chain & Walkthrough'],
+    ['chat', 'Encrypted Chat, Voice Notes & Calls'],
+    ['group', 'Encrypted Group Chat & Calls'],
+  ]},
+  { group: 'Safety Plan, Support & Map', items: [
+    ['plan', 'Safe Contacts & Safety Plan'],
+    ['share', 'Safety Plan Sharing & Revocation'],
+    ['support', 'Hotlines & Anonymous Staff Support'],
+    ['consult', '3-Way Staff Consultation Ticket'],
+    ['map', 'Map, Navigation & Live Location'],
+  ]},
+  { group: 'Emergency Response & Olive Tree', items: [
+    ['friday', '2-Second Silent Emergency Hold'],
+    ['report', 'Auto-Generated Emergency PDF Report'],
+    ['admin', 'Admin Alert, PDF Dispatch & Org Map'],
+    ['staff', 'Staff Consult & Admin Escalation'],
+    ['resolve', 'Resolving & Reopening Alerts'],
+    ['end', 'Privacy Recap & Closing'],
+  ]},
+];
+let sidebarOpen = false;
+const tnList = $('#tn-list'), tnBtnMap = new Map();
+{
+  let num = 0;
+  for (const sec of TOUR_SECTIONS) {
+    const g = document.createElement('div');
+    g.className = 'tn-grp';
+    g.textContent = sec.group;
+    tnList.appendChild(g);
+    for (const [id, label] of sec.items) {
+      num++;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tn-item';
+      btn.dataset.beat = id;
+      btn.innerHTML = `<span class="tn-num">${String(num).padStart(2, '0')}</span><span>${label}</span>`;
+      btn.addEventListener('click', () => {
+        btn.blur();
+        if (started) jumpToBeat(id);
+        if (innerWidth <= 1180 || devKind === 'laptop') setSidebarOpen(false);
+      });
+      tnList.appendChild(btn);
+      tnBtnMap.set(id, btn);
+    }
+  }
+}
+function syncSidebar(beatName) {
+  for (const [id, btn] of tnBtnMap) {
+    const on = id === beatName;
+    btn.classList.toggle('active', on);
+    if (on) {
+      btn.setAttribute('aria-current', 'step');
+      if (sidebarOpen) btn.scrollIntoView({ block: 'nearest' });
+    } else {
+      btn.removeAttribute('aria-current');
+    }
+  }
+}
+function setSidebarOpen(open) {
+  sidebarOpen = !!open;
+  document.body.classList.toggle('nav-open', sidebarOpen);
+  $('#nav-open')?.setAttribute('aria-expanded', sidebarOpen ? 'true' : 'false');
+  $('#tour-nav')?.setAttribute('aria-hidden', sidebarOpen ? 'false' : 'true');
+  if (sidebarOpen) tnBtnMap.get(currentBeat)?.scrollIntoView({ block: 'nearest' });
+}
+$('#nav-open')?.addEventListener('click', (e) => { e.currentTarget.blur(); setSidebarOpen(true); });
+$('#nav-close')?.addEventListener('click', (e) => { e.currentTarget.blur(); setSidebarOpen(false); });
+$('#nav-scrim')?.addEventListener('click', () => setSidebarOpen(false));
+function abortCurrentRun() {
+  runId++;
+  N.stop();
+  unsay();
+  activeCue = null;
+  for (const ab of Array.from(pendingAborts)) ab();
+  for (const fn of Array.from(beatCleanups)) { try { fn(); } catch { /* ignore */ } }
+  beatCleanups.clear();
+  $('#day').classList.remove('show');
+  document.body.classList.remove('stepback', 'ci-owner');
+  $('#chapter').classList.remove('swap');
+  $('#role').classList.remove('swap');
+  closeSupport();
+  for (const id of ['#veil', '#pop-scrim', '#emg-pop', '#dur-scrim', '#dur-dlg', '#pl-dlg', '#mc-scrim', '#mc-dlg', '#ns-scrim', '#ns-sheet', '#doc-scrim', '#up-sheet', '#ff-scrim', '#md', '#pd', '#ws-scrim', '#ws-modal', '#ci-scrim', '#ci-leavedlg', '#wk-coach', '#vm-rec', '#vm-rev', '#lc-sugg', '#grove-panel']) {
+    $(id)?.classList.remove('show', 'on');
+  }
+  $('#call-bubble').hidden = true;
+  const f = $('#flash'); f.getAnimations().forEach((a) => a.cancel()); f.style.opacity = '0';
+  wantDuo = false;
+  for (const s of $$('#screen2 .scr')) s.classList.remove('on');
+  current2 = null;
+  fit();
+}
+async function runFrom(beatName) {
+  const myRun = ++runId;
+  let idx = BEAT_ORDER.indexOf(beatName);
+  if (idx < 0) idx = 0;
+  while (myRun === runId) {
+    const name = BEAT_ORDER[idx];
+    currentBeat = name;
+    syncSidebar(name);
+    try {
+      await B[name]();
+    } catch (err) {
+      if (err instanceof BeatAbort || myRun !== runId) return;
+      throw err;
+    }
+    if (myRun !== runId) return;
+    idx = (idx + 1) % BEAT_ORDER.length;
+  }
+}
+function jumpToBeat(beatName) {
+  abortCurrentRun();
+  try {
+    const u = new URL(location.href);
+    u.searchParams.set('at', beatName);
+    history.replaceState(null, '', u);
+  } catch { /* ignore */ }
+  runFrom(beatName);
+}
+function stepBeat(delta) {
+  if (!started) return;
+  const idx = Math.max(0, BEAT_ORDER.indexOf(currentBeat));
+  const next = idx + delta;
+  if (next < 0) { toast('Start of tour', 1100); return; }
+  if (next >= BEAT_ORDER.length) { toast('End of tour', 1100); return; }
+  jumpToBeat(BEAT_ORDER[next]);
+}
+
+// ---------- Presenter keys: arrows step between sections; Space/Enter skips or triggers the current cue ----------
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || !started) return;
-  if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); if (activeCue) activeCue.fire(); else { N.stop(); flushSleeps(); } }
+  if (e.key === 'Escape' && sidebarOpen) { e.preventDefault(); setSidebarOpen(false); }
+  else if (e.key === 's' || e.key === 'S') { e.preventDefault(); setSidebarOpen(!sidebarOpen); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); stepBeat(-1); }
+  else if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); stepBeat(1); }
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (activeCue) activeCue.fire(); else { N.stop(); flushSleeps(); } }
   else if (e.key === 'm' || e.key === 'M') N.toggle();
   else if (e.key === 'a' || e.key === 'A') setAuto(!AUTO.on);
   else if (e.key === 'r' || e.key === 'R') location.href = location.pathname + location.search.replace(/[?&]at=[^&]*/, '');
   else if (e.key === 'f' || e.key === 'F') (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
 });
 
-// ---------- Touch controls: Skip and Mute for phones (no keyboard) ----------
+// ---------- Touch & top-bar controls ----------
 const skipNow = () => { if (!started) return; if (activeCue) activeCue.fire(); else { N.stop(); flushSleeps(); } };
+$('#tb-prev').addEventListener('click', () => stepBeat(-1));
+$('#tb-next').addEventListener('click', () => stepBeat(1));
 $('#tb-skip').addEventListener('click', skipNow);
 $('#tb-mute').addEventListener('click', () => N.toggle());
 $('#tb-auto').addEventListener('click', () => setAuto(!AUTO.on));
 document.body.classList.toggle('auto-on', AUTO.on); $('#tb-auto b').textContent = AUTO.on ? 'Auto' : 'Manual';
-if (matchMedia('(pointer: coarse)').matches) $('#begin small').textContent = 'Tap Begin and it plays by itself. Skip moves on, the speaker mutes, Auto pauses autoplay.';
+if (matchMedia('(pointer: coarse)').matches) $('#begin small').textContent = 'Tap Begin and it plays by itself. Arrows move between sections, Skip advances a line, Auto pauses autoplay.';
 
 // ---------- Begin: one gesture unlocks sound, then the story starts ----------
 let started = false;
@@ -1974,5 +2233,7 @@ const AT = { reach: B.reach, onboard: B.onboard, cnews: B.cnews, cfit: B.cfit, f
   recoveryset: B.recoveryset, broken: B.broken, recovery: B.recovery, wednesday: B.wednesday, docs: B.docs, setup: B.setup, chat: B.chat, group: B.group, plan: B.plan, share: B.share,
   support: B.support, consult: B.consult, map: B.map, friday: B.friday, report: B.report, admin: B.admin, staff: B.staff, resolve: B.resolve, end: B.end };
 setMood('morning');
-begin().then(() => (AT[params.get('at')] || B.reach)());
-window.__tour = { B, N, said };
+const initBeat = AT[params.get('at')] ? params.get('at') : 'reach';
+syncSidebar(initBeat);
+begin().then(() => runFrom(initBeat));
+window.__tour = { B, N, said, jumpToBeat, stepBeat, setSidebarOpen };
