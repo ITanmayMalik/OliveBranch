@@ -56,6 +56,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.olive.app.R
 import com.olive.app.data.location.applyMagneticDeclination
 import com.olive.app.data.location.computeTiltInvariantAzimuthDegrees
@@ -98,6 +101,25 @@ internal fun rememberDeviceHeadingState(
 ): State<Float?> {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var resumed by remember(lifecycle) {
+        mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> resumed = true
+                Lifecycle.Event.ON_PAUSE,
+                Lifecycle.Event.ON_STOP,
+                Lifecycle.Event.ON_DESTROY -> resumed = false
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    val sensorActive = enabled && resumed
     val headingState = remember { mutableStateOf<Float?>(null) }
     val compassAzimuth = remember { arrayOfNulls<Float>(1) }
     val latestGpsBearing by rememberUpdatedState(gpsBearing)
@@ -133,15 +155,15 @@ internal fun rememberDeviceHeadingState(
     val latestDeclination by rememberUpdatedState(declinationDegrees)
 
     /**
-     * Smooths incoming GPS or compass azimuth readings and updates heading state above 1.5 degrees.
+     * Smooths incoming GPS or compass azimuth readings and updates heading state above 0.8 degrees.
      *
      * @param rawCompass The latest compass heading before smoothing or fallback.
      */
     fun publishIfChanged(rawCompass: Float?) {
         val candidate = selectPreferredHeading(latestGpsBearing, latestGpsSpeed, rawCompass) ?: return
         val current = headingState.value
-        val next = smoothHeading(current, candidate, alpha = 0.28f)
-        if (current == null || abs(shortestAngleDelta(current, next)) >= 1.5f) {
+        val next = smoothHeading(current, candidate, alpha = 0.24f)
+        if (current == null || abs(shortestAngleDelta(current, next)) >= 0.8f) {
             headingState.value = next
         }
     }
@@ -155,8 +177,8 @@ internal fun rememberDeviceHeadingState(
         }
     }
 
-    DisposableEffect(context, enabled) {
-        if (!enabled) {
+    DisposableEffect(context, sensorActive) {
+        if (!sensorActive) {
             onDispose {}
         } else {
             val sensorManager = context.getSystemService(SensorManager::class.java)
@@ -226,7 +248,7 @@ internal fun rememberDeviceHeadingState(
                             }
                             else -> return
                         }
-                        if (now - lastEmitElapsedMs < 50L) return
+                        if (now - lastEmitElapsedMs < 40L) return
                         lastEmitElapsedMs = now
                         val matrix = remapForDisplay(rawRotationMatrix)
                         val magneticAzimuth = computeTiltInvariantAzimuthDegrees(matrix) ?: return

@@ -49,11 +49,12 @@ internal fun SettingsGroups(session: SessionViewModel, profile: UserProfile, cho
     val entryMethod = text(
         if (session.account.usesDeviceLock) R.string.entry_device_lock else R.string.profile_pin_title,
     )
+    val scroll = rememberScrollState()
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().oliveScrollbar(scroll).verticalScroll(scroll)
             .padding(horizontal = OliveSpace.lg)
-            .padding(top = OliveSpace.sm, bottom = com.olive.app.ui.shared.LocalPrivateBottomClearance.current),
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.xl),
+            .padding(top = OliveSpace.xs, bottom = com.olive.app.ui.shared.LocalPrivateBottomClearance.current),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
         @Composable
         fun group(tab: SettingsCategory, info: String, divider: Boolean) {
@@ -69,15 +70,24 @@ internal fun SettingsGroups(session: SessionViewModel, profile: UserProfile, cho
             )
         }
         SettingsProfileCard(session, profile)
+        UpdateAppSection()
         OliveSection(title = text(R.string.nav_groups)) {
             group(SettingsCategory.Profile, session.coverType.localizedTitle(text) + " · " + entryMethod, divider = true)
             group(SettingsCategory.Password, text(R.string.settings_password_info), divider = false)
         }
         OliveSection(title = text(R.string.nav_device)) {
             group(SettingsCategory.Privacy, text(R.string.settings_lock_after, duration), divider = true)
-            group(SettingsCategory.Permissions, text(R.string.settings_permissions_info), divider = false)
+            group(SettingsCategory.Permissions, text(R.string.settings_permissions_info), divider = true)
+            OliveRow(
+                text(R.string.camera_title),
+                Modifier.testTag("settings_camera"),
+                icon = Icons.Outlined.PhotoCamera,
+                iconTint = OliveTileColor.Leaf,
+                subtitle = text(R.string.list_account_camera_info),
+                divider = false,
+                onClick = { session.navigation.openSafePage(SafePage.Camera) },
+            )
         }
-        UpdateAppSection()
         AppVersionFooter()
     }
 }

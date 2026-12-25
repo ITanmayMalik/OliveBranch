@@ -78,7 +78,7 @@ internal data class LocationMapState(
     val locating: Boolean = false,
     val ownBearing: Float? = null,
     val ownSpeedMps: Float? = null,
-    val routeProfile: RouteProfile = RouteProfile.DRIVING,
+    val routeProfile: RouteProfile = RouteProfile.WALKING,
 ) {
     /**
      * Chooses the user's own map marker from live or saved location data.
@@ -452,7 +452,7 @@ internal class LocationMapController(
                         origin.longitude,
                         target.latitude,
                         target.longitude,
-                        state.routeProfile,
+                        RouteProfile.WALKING,
                     )
                 }
             } else null

@@ -48,6 +48,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -81,57 +82,123 @@ import kotlin.math.roundToInt
  *
  * @param document Document being displayed.
  * @param file Decrypted local copy of the document to display.
+ * @param actions Optional owner/viewer actions (Evidence toggle and overflow menu with Details).
  * @param onBack Callback invoked when the user navigates back.
  */
 @Composable
-internal fun SafetyDocumentViewer(document: SafetyDocument, file: File, onBack: () -> Unit) {
+internal fun SafetyDocumentViewer(
+    document: SafetyDocument,
+    file: File,
+    actions: DocumentViewerActions? = null,
+    onBack: () -> Unit,
+) {
     val back = rememberOliveBack(preview = !document.mimeType.startsWith("video/"), onBack = onBack)
+    var showDetails by remember(document.id) { mutableStateOf(false) }
+    val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     // Reload the preview when the selected encrypted file changes.
     DisposableEffect(file) { onDispose { file.delete() } }
     if (document.mimeType.startsWith("image/")) {
-        ImageViewer(file, document.name, back, onBack)
-        return
-    }
-    Column(Modifier.fillMaxSize().oliveBackPreview(back)) {
-        OliveTopBar(
-            title = {
-                Text(
-                    document.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() },
-                )
-            },
-            scrolled = true,
-            leading = {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ArrowBack,
-                        stringResource(R.string.back),
+        ImageViewer(
+            document = document,
+            file = file,
+            back = back,
+            actions = actions,
+            largeText = largeText,
+            onShowDetails = { showDetails = true },
+            onBack = onBack,
+        )
+    } else {
+        Column(Modifier.fillMaxSize().oliveBackPreview(back)) {
+            OliveTopBar(
+                title = {
+                    Text(
+                        if (actions != null) stringResource(previewBadgeLabel(document.mimeType, document.name))
+                        else document.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                },
+                scrolled = true,
+                leading = {
+                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            stringResource(R.string.back),
+                        )
+                    }
+                },
+                actions = if (actions != null) {
+                    {
+                        if (!largeText && actions.own && actions.onEvidenceChange != null) {
+                            ViewerEvidencePill(
+                                checked = document.evidence,
+                                updating = actions.evidenceUpdating,
+                                onDarkPhoto = false,
+                                onCheckedChange = actions.onEvidenceChange,
+                                modifier = Modifier.testTag("viewer_evidence_${document.id}"),
+                            )
+                        }
+                        DocumentOverflowMenu(
+                            file = document,
+                            own = actions.own,
+                            offline = actions.offline,
+                            onDetails = { showDetails = true },
+                            onShare = actions.onShare,
+                            onSave = actions.onSave,
+                            onMakeOffline = actions.onMakeOffline,
+                            onRemoveOffline = actions.onRemoveOffline,
+                            onDelete = actions.onDelete,
+                            buttonTag = "viewer_menu_${document.id}",
+                        )
+                    }
+                } else null,
+            )
+            if (largeText && actions != null && actions.own && actions.onEvidenceChange != null) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ViewerEvidencePill(
+                        checked = document.evidence,
+                        updating = actions.evidenceUpdating,
+                        onDarkPhoto = false,
+                        onCheckedChange = actions.onEvidenceChange,
+                        modifier = Modifier.testTag("viewer_evidence_${document.id}"),
                     )
                 }
-            },
-        )
-        // Opens the correct in app viewer for an image, video, PDF, or text document.
-        when {
-            pickerMediaKind(document.mimeType) == MediaKind.AUDIO -> UnsupportedViewer()
-            document.mimeType.startsWith("video/") -> key(file) { VideoViewer(file) }
-            document.mimeType == "application/pdf" || file.extension.equals(
-                "pdf",
-                true
-            ) -> PdfViewer(file)
+            }
+            // Opens the correct in app viewer for an image, video, PDF, or text document.
+            when {
+                pickerMediaKind(document.mimeType) == MediaKind.AUDIO -> UnsupportedViewer()
+                document.mimeType.startsWith("video/") -> key(file) { VideoViewer(file) }
+                document.mimeType == "application/pdf" || file.extension.equals(
+                    "pdf",
+                    true
+                ) -> PdfViewer(file)
 
-            document.mimeType == "text/plain" || file.extension.equals("txt", true) -> TextViewer(
-                file,
-                false
-            )
+                document.mimeType == "text/plain" || file.extension.equals("txt", true) -> TextViewer(
+                    file,
+                    false
+                )
 
-            document.mimeType == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
-                    file.extension.equals("docx", true) -> TextViewer(file, true)
+                document.mimeType == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+                        file.extension.equals("docx", true) -> TextViewer(file, true)
 
-            else -> UnsupportedViewer()
+                else -> UnsupportedViewer()
+            }
         }
+    }
+    if (showDetails && actions != null) {
+        DocumentDetailsSheet(
+            file = document,
+            own = actions.own,
+            ownerName = actions.ownerName,
+            sharedWithCount = actions.sharedWithCount,
+            offline = actions.offline,
+            onDismiss = { showDetails = false },
+        )
     }
 }
 
@@ -157,15 +224,27 @@ private fun Modifier.fillWindow(): Modifier {
 }
 
 /**
- * Shows an image edge to edge on black, with the back, name and zoom controls laid over it.
+ * Shows an image edge to edge on black, with the back, optional actions and zoom controls laid over it.
  *
+ * @param document Metadata record of the image being viewed.
  * @param file Decrypted image file to display.
- * @param name Display name of the image.
  * @param back Progress of the system back gesture.
+ * @param actions Optional owner/viewer actions for the overlay bar.
+ * @param largeText Whether large font scaling requires stacking the Evidence control.
+ * @param onShowDetails Opens the details sheet from the overflow menu.
  * @param onBack Closes the viewer.
  */
 @Composable
-private fun ImageViewer(file: File, name: String, back: State<Float>, onBack: () -> Unit) {
+private fun ImageViewer(
+    document: SafetyDocument,
+    file: File,
+    back: State<Float>,
+    actions: DocumentViewerActions?,
+    largeText: Boolean,
+    onShowDetails: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val name = document.name
     var scale by remember { mutableFloatStateOf(1f) }
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
@@ -232,32 +311,74 @@ private fun ImageViewer(file: File, name: String, back: State<Float>, onBack: ()
                 )
             )
         }
-        Row(
+        val overlayButtonColors = IconButtonDefaults.iconButtonColors(
+            containerColor = Color.Black.copy(alpha = .76f),
+            contentColor = Color.White,
+        )
+        Column(
             Modifier.align(Alignment.TopStart).fillMaxWidth().padding(safeArea)
                 .padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs)
                 .padding(end = LocalTopEndReserve.current),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.size(48.dp),
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = Color.Black.copy(alpha = .76f), contentColor = Color.White,
-                ),
-            ) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
-            Surface(
-                Modifier.weight(1f, fill = false),
-                shape = OlivePill,
-                color = Color.Black.copy(alpha = .76f),
-                contentColor = Color.White,
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
-                Text(
-                    name,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = OliveSpace.sm).semantics { heading() },
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.size(48.dp),
+                    colors = overlayButtonColors,
+                ) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
+                if (actions == null) {
+                    Surface(
+                        Modifier.weight(1f, fill = false),
+                        shape = OlivePill,
+                        color = Color.Black.copy(alpha = .76f),
+                        contentColor = Color.White,
+                    ) {
+                        Text(
+                            name,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = OliveSpace.sm).semantics { heading() },
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.weight(1f))
+                    if (!largeText && actions.own && actions.onEvidenceChange != null) {
+                        ViewerEvidencePill(
+                            checked = document.evidence,
+                            updating = actions.evidenceUpdating,
+                            onDarkPhoto = true,
+                            onCheckedChange = actions.onEvidenceChange,
+                            modifier = Modifier.testTag("viewer_evidence_${document.id}"),
+                        )
+                    }
+                    DocumentOverflowMenu(
+                        file = document,
+                        own = actions.own,
+                        offline = actions.offline,
+                        onDetails = onShowDetails,
+                        onShare = actions.onShare,
+                        onSave = actions.onSave,
+                        onMakeOffline = actions.onMakeOffline,
+                        onRemoveOffline = actions.onRemoveOffline,
+                        onDelete = actions.onDelete,
+                        buttonTag = "viewer_menu_${document.id}",
+                        buttonColors = overlayButtonColors,
+                    )
+                }
+            }
+            if (largeText && actions != null && actions.own && actions.onEvidenceChange != null) {
+                ViewerEvidencePill(
+                    checked = document.evidence,
+                    updating = actions.evidenceUpdating,
+                    onDarkPhoto = true,
+                    onCheckedChange = actions.onEvidenceChange,
+                    modifier = Modifier.testTag("viewer_evidence_${document.id}"),
                 )
             }
         }
@@ -530,7 +651,12 @@ private fun TextViewer(file: File, docx: Boolean) {
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth().oliveScrollbar(listState),
             state = listState,
-            contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = ViewerQuickExitClearance),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                top = 20.dp,
+                end = 20.dp,
+                bottom = maxOf(ViewerQuickExitClearance, LocalPrivateBottomClearance.current),
+            ),
         ) {
             item {
                 Text(content?.getOrNull().orEmpty(), fontSize = (16f * scale).sp)

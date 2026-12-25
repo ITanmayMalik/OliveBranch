@@ -5,7 +5,9 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -15,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckBox
@@ -60,12 +63,15 @@ import com.olive.app.data.account.SafetyCircumstance
 import com.olive.app.data.account.SafetyPlanIntake
 import com.olive.app.data.account.TransportSituation
 import com.olive.app.ui.shared.ElevatedPaper
+import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveButton as Button
+import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.WalkthroughInWindowDialog
 import com.olive.app.ui.users.shared.safetyplan.SafetyHelpLine
 import com.olive.app.ui.users.shared.safetyplan.SafetyQuestionSheet
@@ -154,9 +160,10 @@ private fun IntakeAnswers(
         text = stringResource(if (question.multiple) R.string.plan4_pick_any else R.string.plan4_pick_one),
         detail = stringResource(question.detail),
     )
-    Column(
-        if (question.multiple) Modifier else Modifier.selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().then(if (question.multiple) Modifier else Modifier.selectableGroup()),
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         when (question) {
             IntakeQuestion.ABUSE -> AbuseType.entries.forEach { option ->
@@ -293,7 +300,7 @@ internal fun SafetyPlanQuestionnaireDialog(
 }
 
 /**
- * One answer card. The chosen one has a strong green edge and a filled check.
+ * One compact answer pill inside a 48dp touch area. Selected pills use the mint tint and a crisp border.
  *
  * @param label Text resource of the answer.
  * @param multiple Whether several answers of the question can be chosen together.
@@ -307,37 +314,46 @@ private fun IntakeOption(
     tag: String,
     onClick: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val shape = MaterialTheme.shapes.medium
+    val pillShape = RoundedCornerShape(16.dp)
+    val fill = if (selected) OliveTint.Mint.soft else ElevatedPaper
+    val stroke = if (selected) OliveTint.Mint.solid else OliveHairline
+    val contentInk = if (selected) OliveTint.Mint.solid else Ink
     val choice = if (multiple) Modifier.toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onClick() })
     else Modifier.selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-    Row(
-        Modifier.fillMaxWidth().clip(shape).background(ElevatedPaper)
-            .then(if (selected) Modifier.border(2.dp, scheme.primary, shape) else Modifier)
+    Box(
+        Modifier
+            .heightIn(min = 48.dp)
             .then(choice)
-            .testTag(tag)
-            .heightIn(min = 52.dp)
-            .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            .testTag(tag),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Icon(
-            when {
-                multiple && selected -> Icons.Filled.CheckBox
-                multiple -> Icons.Outlined.CheckBoxOutlineBlank
-                selected -> Icons.Filled.CheckCircle
-                else -> Icons.Outlined.RadioButtonUnchecked
-            },
-            contentDescription = null,
-            modifier = Modifier.size(26.dp),
-            tint = if (selected) scheme.primary else Muted,
-        )
-        Text(
-            stringResource(label),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else null,
-            modifier = Modifier.weight(1f),
-        )
+        Row(
+            Modifier
+                .clip(pillShape)
+                .background(fill)
+                .border(if (selected) 1.5.dp else 1.dp, stroke, pillShape)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                when {
+                    multiple && selected -> Icons.Filled.CheckBox
+                    multiple -> Icons.Outlined.CheckBoxOutlineBlank
+                    selected -> Icons.Filled.CheckCircle
+                    else -> Icons.Outlined.RadioButtonUnchecked
+                },
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = if (selected) OliveTint.Mint.solid else Muted,
+            )
+            Text(
+                stringResource(label),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = contentInk,
+            )
+        }
     }
 }
 

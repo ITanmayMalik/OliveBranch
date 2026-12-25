@@ -125,8 +125,7 @@ private fun HomeStepRow(step: HomeStep) {
     val badge = if (done) scheme.primary else OliveTrack
     Row(
         Modifier.fillMaxWidth().testTag("home_step_${step.id}")
-            .then(if (done) Modifier.semantics(mergeDescendants = true) {}
-                else Modifier.clickable(role = Role.Button, onClick = step.onClick))
+            .clickable(role = Role.Button, onClick = step.onClick)
             .heightIn(min = 56.dp).padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
@@ -145,7 +144,7 @@ private fun HomeStepRow(step: HomeStep) {
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
             )
         }
-        if (!done) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
     }
 }
 
@@ -185,7 +184,16 @@ private fun HomeStatTile(stat: HomeStat, modifier: Modifier) {
             Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(OliveSpace.lg).clearAndSetSemantics {},
             verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
-            OliveIconBadge(stat.icon, OliveTileColor.Sky, 42.dp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                OliveIconBadge(stat.icon, OliveTileColor.Sky, 42.dp)
+                Spacer(Modifier.weight(1f))
+                if (click != null) Icon(
+                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    null,
+                    Modifier.padding(top = OliveSpace.xs).size(18.dp),
+                    tint = MaterialTheme.colorScheme.outline,
+                )
+            }
             Text(stat.value, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(stat.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

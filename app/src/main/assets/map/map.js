@@ -47,12 +47,14 @@ let pendingServicesCall = null;
 let pendingRouteCall = null;
 let pendingSelectionCall = null;
 let pendingFollowCall = null;
+let pendingHeadingCall = null;
 let activeRouteCoords = [];
 let routeInitialBearing = null;
 let chromeTop = 0;
 let chromeBottom = 0;
 let paddingFromHost = false;
 let pendingMove = null;
+let cameraEaseUntil = 0;
 
 // Follows the phone's reduced motion setting: the camera and markers then jump instead of gliding.
 const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion:reduce)') : null;
@@ -132,6 +134,7 @@ function applyCameraPadding() {
 // Starts a camera move and remembers it, so it can carry on if the sheet changes height meanwhile.
 function moveCameraTo(move, duration) {
   pendingMove = { run: move, until: performance.now() + duration };
+  cameraEaseUntil = performance.now() + duration + 40;
   move();
 }
 
@@ -182,7 +185,7 @@ function updateOwnHeadingCones() {
 function updateHeadingCameraLoop() {
   cameraLoopFrame = 0;
   if (!mbMap || !headingUp) return;
-  if (mbMap.isZooming && mbMap.isZooming()) {
+  if ((mbMap.isZooming && mbMap.isZooming()) || performance.now() < cameraEaseUntil) {
     cameraLoopFrame = requestAnimationFrame(updateHeadingCameraLoop);
     return;
   }
@@ -415,6 +418,7 @@ window.oliveReportMapCenter = function () {
 };
 
 window.oliveSetHeading = function (degrees, enabled, navigating) {
+  pendingHeadingCall = [degrees, enabled, navigating];
   const nextHeadingUp = !!enabled;
   const guidanceChanged = navigatingActive !== !!navigating;
   navigatingActive = !!navigating;
@@ -434,6 +438,7 @@ window.oliveSetHeading = function (degrees, enabled, navigating) {
     stopHeadingCameraLoop();
     // Guidance can end after the map was moved by hand, which has already switched heading-up off.
     if (modeChanged || (guidanceChanged && !navigatingActive)) {
+      cameraEaseUntil = performance.now() + 390;
       mbMap.easeTo({ bearing: 0, pitch: 0, duration: 350 });
       lastReportedBearing = 0;
       window.OliveMapCamera?.onBearingChanged(0);
@@ -443,8 +448,10 @@ window.oliveSetHeading = function (degrees, enabled, navigating) {
 
 window.oliveResetNorth = function () {
   headingUp = false;
+  pendingHeadingCall = [userHeadingDeg, false, navigatingActive];
   stopHeadingCameraLoop();
   if (mbMap) {
+    cameraEaseUntil = performance.now() + 390;
     mbMap.easeTo({ bearing: 0, pitch: 0, duration: 350 });
     lastReportedBearing = 0;
     window.OliveMapCamera?.onBearingChanged(0);
@@ -459,7 +466,7 @@ window.oliveZoomOut = function () {
   if (mbMap) mbMap.zoomOut({ duration: 220 });
 };
 
-window.oliveRecenter = function (resumeNavigation) {
+window.oliveRecenter = function (resumeNavigation, resumeHeading) {
   if (!mbMap) return;
   const ownPoint = points.find(point => point.own) ||
     (followUid && points.find(point => (point.uid || point.name) === followUid)) ||
@@ -467,15 +474,17 @@ window.oliveRecenter = function (resumeNavigation) {
     (activeRouteCoords.length
       ? { latitude: activeRouteCoords[0][0], longitude: activeRouteCoords[0][1] }
       : null);
-  if (!ownPoint) return;
   if (resumeNavigation || navigatingActive) {
+    if (!ownPoint) return;
     followEnabled = true;
     headingUp = true;
+    pendingHeadingCall = [userHeadingDeg, true, true];
     followFocusPending = true;
     applyCameraPadding();
     const targetBearing = (userHeadingDeg !== null && Number.isFinite(userHeadingDeg))
       ? userHeadingDeg
       : (routeInitialBearing !== null ? routeInitialBearing : mbMap.getBearing());
+    cameraEaseUntil = performance.now() + 490;
     mbMap.easeTo({
       center: [ownPoint.longitude, ownPoint.latitude],
       zoom: Math.max(mbMap.getZoom(), 16.5),
@@ -485,11 +494,26 @@ window.oliveRecenter = function (resumeNavigation) {
     });
     startHeadingCameraLoop();
   } else {
-    mbMap.easeTo({
-      center: [ownPoint.longitude, ownPoint.latitude],
-      zoom: Math.max(mbMap.getZoom(), 15),
-      duration: 450
-    });
+    const wantHeading = !!resumeHeading || headingUp;
+    if (ownPoint) followEnabled = true;
+    if (wantHeading) {
+      headingUp = true;
+      pendingHeadingCall = [userHeadingDeg, true, false];
+    }
+    const opts = { duration: 450 };
+    if (ownPoint) {
+      opts.center = [ownPoint.longitude, ownPoint.latitude];
+      opts.zoom = Math.max(mbMap.getZoom(), 15);
+    }
+    if (wantHeading && userHeadingDeg !== null && Number.isFinite(userHeadingDeg)) {
+      opts.bearing = userHeadingDeg;
+      opts.pitch = 0;
+    }
+    if (opts.center || opts.bearing !== undefined) {
+      cameraEaseUntil = performance.now() + 490;
+      mbMap.easeTo(opts);
+    }
+    if (wantHeading) startHeadingCameraLoop();
   }
 };
 
@@ -829,11 +853,13 @@ function startMap() {
   function onUserCameraGesture(ev) {
     if (!ev || !ev.originalEvent) return;
     pendingMove = null;
+    cameraEaseUntil = 0;
     if (followEnabled || headingUp) {
       followEnabled = false;
       followCloseMode = false;
       followFocusPending = false;
       headingUp = false;
+      pendingHeadingCall = [userHeadingDeg, false, navigatingActive];
       stopHeadingCameraLoop();
       window.OliveMapCamera?.onUserGesture();
     }
@@ -961,6 +987,7 @@ function startMap() {
     if (pendingRouteCall) window.oliveSetRoute(...pendingRouteCall);
     if (pendingSelectionCall) window.oliveSetSelection(...pendingSelectionCall);
     if (pendingFollowCall) window.oliveSetFollow(pendingFollowCall.enabled, pendingFollowCall.uid, pendingFollowCall.focusClose);
+    if (pendingHeadingCall) window.oliveSetHeading(...pendingHeadingCall);
     revealMap();
   });
 

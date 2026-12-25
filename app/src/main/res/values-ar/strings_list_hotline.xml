@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="list_hotline_more_types">المزيد</string>
+    <string name="list_hotline_fewer_types">أقل</string>
+    <string name="list_hotline_more_types_desc">أنواع دعم إضافية</string>
+</resources>
