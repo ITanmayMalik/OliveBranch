@@ -183,7 +183,8 @@ class DocumentWorkspaceUiTest {
         compose.onNodeWithTag("document_share_save").performClick()
         compose.waitUntil(10000) {source.shared}
         compose.waitUntil(10000) {compose.onAllNodesWithText(text(R.string.docs_v4_shared)).fetchSemanticsNodes().isNotEmpty()}
-        compose.onNodeWithContentDescription(text(R.string.remove)).performClick()
+        compose.onNodeWithTag("document_menu_pdf").performScrollTo().performClick()
+        compose.onNodeWithTag("document_delete_pdf").performClick()
         compose.onNodeWithTag("document_delete_confirm").performClick()
         compose.waitUntil(10000) {source.rows.none {it.id=="pdf"}}
         compose.onNodeWithText(text(R.string.documents_empty)).assertExists()

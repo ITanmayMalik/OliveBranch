@@ -1,6 +1,9 @@
 // Tests PIN and device-lock entry into the user safe app.
 package com.olive.app
 
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithTag
 import android.app.KeyguardManager
 import android.app.ActivityManager
 import androidx.compose.ui.test.*
@@ -61,10 +64,19 @@ class SafeEntryUiTest : OliveUiTestBase() {
         trigger()
         val session = ViewModelProvider(compose.activity)[SessionViewModel::class.java]
         val unlockVersion = session.unlockAnimationVersion
+        compose.onNodeWithTag("unlock_pin").performTextReplacement("123456")
+        hideKeyboard()
+        // Quick Exit moves back down as the keyboard closes; let the page settle before freezing the clock.
+        var settled = compose.onNodeWithTag("unlock_submit").fetchSemanticsNode().boundsInRoot
+        compose.waitUntil(10_000) {
+            Thread.sleep(300)
+            val now = compose.onNodeWithTag("unlock_submit").fetchSemanticsNode().boundsInRoot
+            (now == settled).also { settled = now }
+        }
         compose.mainClock.autoAdvance = false
         // Use the fallback when correct pin runs olive animation before safe area becomes interactive is unavailable.
         try {
-            enterPin("123456")
+            compose.onNodeWithTag("unlock_submit").performClick()
             compose.waitUntil(30_000) { session.unlockAnimationVersion > unlockVersion }
             compose.runOnIdle {
                 assertEquals(SessionScreen.Safe, session.screen)
