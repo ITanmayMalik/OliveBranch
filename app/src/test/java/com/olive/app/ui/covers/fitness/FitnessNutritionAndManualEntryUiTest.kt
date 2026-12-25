@@ -158,6 +158,66 @@ class FitnessNutritionAndManualEntryUiTest {
         assertEquals(190f, created?.calories)
     }
 
+    /** Every online source refuses, as when nobody is signed in and the public source is down. */
+    private class SignedOutFoodSource : FoodNutritionDataSource {
+        override suspend fun search(query: String, page: Int) = FoodSearchResult(providerFailures = 2, needsSignIn = true)
+        override suspend fun suggestions(query: String): List<String> = emptyList()
+        override suspend fun lookupBarcode(barcode: String) = FoodSearchResult(providerFailures = 2)
+    }
+
+    private fun assertNoSourceMessages(context: Context) {
+        for (message in listOf(
+            R.string.nutrition_sign_in_required, R.string.some_food_sources_unavailable, R.string.food_search_unavailable,
+        )) assertTrue(compose.onAllNodesWithText(context.getString(message)).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun signedOutPizzaSearchShowsBuiltInFoodWithoutErrors() {
+        val context = appContext()
+        var added: NutritionFood? = null
+        compose.setContent {
+            OliveUiTestHost(privateDesign = false) {
+                FoodSearchPage(
+                    enabled = true,
+                    padding = PaddingValues(0.dp),
+                    onFoodAdded = { food, _, _, _ -> added = food },
+                    foodSource = SignedOutFoodSource(),
+                )
+            }
+        }
+        compose.onNodeWithTag("fitness_food_search").performTextInput("pizza")
+        compose.onNodeWithContentDescription(context.getString(R.string.search)).performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithContentDescription("Pizza, cheese", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertNoSourceMessages(context)
+        assertTrue(compose.onAllNodesWithText(context.getString(R.string.fitness_v4_search_down)).fetchSemanticsNodes().isEmpty())
+        compose.onAllNodesWithContentDescription("Pizza, cheese", substring = true)[0].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(R.string.add_food)).performClick()
+        compose.waitForIdle()
+        assertEquals("Pizza, cheese", added?.name)
+        assertEquals("107 g", added?.servingDescription)
+    }
+
+    @Test
+    fun emptySearchOffersManualEntryInOnePlainSentence() {
+        val context = appContext()
+        compose.setContent {
+            OliveUiTestHost(privateDesign = false) {
+                FoodSearchPage(true, PaddingValues(0.dp), { _, _, _, _ -> }, SignedOutFoodSource())
+            }
+        }
+        compose.onNodeWithTag("fitness_food_search").performTextInput("zzqx")
+        compose.onNodeWithContentDescription(context.getString(R.string.search)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(R.string.fitness_v4_search_down)).assertExists()
+        assertNoSourceMessages(context)
+        compose.onNodeWithTag("fitness_add_yourself").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("manual_food_dialog").assertExists()
+    }
+
     @Test
     fun foodSearchPageSearchesResultsAndSwitchesRecentSavedTabs() {
         val context = appContext()

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitness_v4_no_match">No encontramos ese alimento.</string>
+    <string name="fitness_v4_search_down">La búsqueda de alimentos no funciona en este momento.</string>
+    <string name="fitness_v4_add_yourself">Añádelo tú</string>
+    <!-- Same order as commonFoodFacts. The first part is the name; the rest are extra search words. -->
+    <string-array name="fitness_v4_common_foods">
+        <item>Pizza de queso</item>
+        <item>Hamburguesa</item>
+        <item>Patatas fritas|papas fritas</item>
+        <item>Pechuga de pollo cocida</item>
+        <item>Carne de res molida cocida|carne picada de ternera</item>
+        <item>Salmón cocido</item>
+        <item>Atún en agua</item>
+        <item>Huevo cocido</item>
+        <item>Arroz blanco cocido</item>
+        <item>Arroz integral cocido</item>
+        <item>Pasta cocida|espaguetis|fideos</item>
+        <item>Pan blanco|tostada</item>
+        <item>Pan integral|tostada</item>
+        <item>Avena cocida|gachas</item>
+        <item>Patata cocida|papa</item>
+        <item>Plátano|banana</item>
+        <item>Manzana</item>
+        <item>Naranja</item>
+        <item>Fresas|frutillas</item>
+        <item>Uvas</item>
+        <item>Aguacate|palta</item>
+        <item>Tomate</item>
+        <item>Zanahoria</item>
+        <item>Brócoli cocido</item>
+        <item>Pepino</item>
+        <item>Lechuga|ensalada verde</item>
+        <item>Leche semidesnatada</item>
+        <item>Yogur natural</item>
+        <item>Queso cheddar</item>
+        <item>Mantequilla con sal</item>
+        <item>Mantequilla de cacahuete|crema de maní</item>
+        <item>Almendras|frutos secos</item>
+        <item>Lentejas cocidas</item>
+        <item>Frijoles rojos cocidos|alubias</item>
+        <item>Garbanzos cocidos</item>
+        <item>Tofu firme</item>
+        <item>Café solo|café negro</item>
+        <item>Zumo de naranja|jugo de naranja</item>
+        <item>Refresco de cola|gaseosa</item>
+        <item>Chocolate con leche</item>
+        <item>Helado de vainilla</item>
+        <item>Cruasán|croissant</item>
+    </string-array>
+</resources>

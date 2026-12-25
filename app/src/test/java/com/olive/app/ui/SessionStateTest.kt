@@ -320,7 +320,6 @@ class SessionStateTest {
                     assertTrue(messages.restoredClosedConversationIds.isEmpty())
                     assertTrue(messages.privateContactNotes.isEmpty())
                     assertNull(messages.activeConversation)
-                    assertFalse(messages.chatQuickExitHintVisible)
                     assertTrue(messages.chatMessages.isEmpty())
                     assertFalse(messages.loadingIndex)
                     assertFalse(messages.loadingConversation)
@@ -362,7 +361,6 @@ class SessionStateTest {
                     messages.retryMessage(chatMsg)
                     messages.discardFailedMessage(chatMsg)
                     messages.unsendMessage(chatMsg)
-                    messages.dismissChatQuickExitHint()
                     val entry = PrivateEntry(id = "e1", title = "Note", body = "Body")
                     messages.sharePrivateEntryInChat(entry)
                     messages.shareSafetyDocumentInChat(

@@ -3,8 +3,6 @@
     <string name="location_last_known">Dernière position connue</string>
     <string name="powered_by_geoapify">Fourni par Geoapify</string>
     <string name="location_map">Carte de localisation</string>
-    <string name="location_map_user_help">Voyez votre position actuelle et les emplacements enregistrés partagés par vos contacts sûrs. Le partage en direct commence seulement après avoir choisi les contacts ci-dessous.</string>
-    <string name="location_map_contact_help">Voyez les positions en direct que vos amis ont partagées avec vous. Votre repère utilise l’emplacement enregistré lors de la création du compte.</string>
     <string name="location_map_accessibility">Carte interactive. Faites glisser pour vous déplacer, pincez pour zoomer ou sélectionnez un repère pour connaître son nom.</string>
     <string name="location_map_unavailable">La carte n’a pas pu être chargée. Vérifiez votre connexion et réessayez.</string>
     <string name="location_zoom_in">Agrandir</string>
@@ -15,7 +13,6 @@
     <string name="you">Vous</string>
     <string name="your_saved_location">Votre emplacement enregistré</string>
     <string name="share_live_location_with">Partager la position en direct avec</string>
-    <string name="location_contacts_selected">Amis sélectionnés : %1$d</string>
     <string name="location_search_friends">Rechercher des amis</string>
     <string name="location_no_matching_friends">Aucun ami ne correspond à votre recherche.</string>
     <string name="location_no_friends">Ajoutez et acceptez un ami avant de partager votre position.</string>
@@ -40,18 +37,13 @@
     <string name="location_custom_hours">Durée personnalisée en heures</string>
     <string name="location_custom_range">Entrez de 1 à 72 heures.</string>
     <string name="location_share_for_custom">Partager</string>
-    <string name="location_sharing_until">Partage jusqu’à %1$s</string>
     <string name="location_ten_seconds_testing">10 secondes (test)</string>
     <string name="location_notification_sharing_text">Le partage de votre position en direct est actif.</string>
     <string name="location_notification_fitness_text">Suivi de vos pas en cours.</string>
     <string name="location_notification_news_text">Recherche d’actualités locales près de vous.</string>
     <string name="location_gps_destination_title">Destination GPS libre</string>
-    <string name="location_gps_destination_hint">Rechercher un lieu, une adresse ou des coordonnées</string>
-    <string name="location_gps_start_route">Démarrer l’itinéraire</string>
-    <string name="location_gps_clear_destination">Effacer la destination</string>
     <string name="location_gps_coordinates_label">Coordonnées : %1$s</string>
     <string name="location_gps_coordinates_hint">Naviguer directement vers ces coordonnées</string>
-    <string name="location_gps_no_match">Aucune destination trouvée. Essayez un nom de lieu, une adresse ou des coordonnées.</string>
     <string name="location_gps_searching">Recherche de lieux…</string>
     <string name="location_route_driving">En voiture</string>
     <string name="location_route_walking">À pied</string>

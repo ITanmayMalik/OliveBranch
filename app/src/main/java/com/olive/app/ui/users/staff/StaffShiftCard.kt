@@ -232,8 +232,8 @@ private fun ShiftSummary(phase: StaffShiftPhase, state: StaffShiftUiState, now: 
                 StaffShiftPhase.ClockedOut -> Icons.Outlined.PauseCircle
                 else -> Icons.Outlined.Schedule
             },
-            OliveTileColor.Leaf,
-            32.dp,
+            OliveTileColor.Sky,
+            42.dp,
         )
         // Time left is the one number to read at a glance.
         Text(

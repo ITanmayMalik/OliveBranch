@@ -9,14 +9,12 @@ import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
@@ -94,10 +92,10 @@ internal fun AdminPortal(session: SessionViewModel) {
     var quickMenuOpen by remember { mutableStateOf(false) }
     LaunchedEffect(page) { quickMenuOpen = false }
     val adminMenuItems = listOf(
-        OliveQuickMenuItem(R.string.helper_title, Icons.AutoMirrored.Outlined.HelpOutline, "admin_menu_helper", OliveTileColor.Leaf) {
+        OliveQuickMenuItem(R.string.helper_title, Icons.AutoMirrored.Outlined.HelpOutline, "admin_menu_helper", OliveTileColor.Honey) {
             page = AdminPage.Helper
         },
-        OliveQuickMenuItem(R.string.account_settings, Icons.Outlined.Settings, "admin_menu_settings", OliveTileColor.Sky) {
+        OliveQuickMenuItem(R.string.account_settings, Icons.Outlined.Settings, "admin_menu_settings", OliveTileColor.Plum) {
             page = AdminPage.Settings
         },
     )
@@ -282,20 +280,20 @@ private fun AdminDashboard(
             OliveRoleTileGrid(
                 listOf(
                     RoleHubTile(
-                        R.string.accounts, R.string.admin_accounts_description,
-                        Icons.Outlined.ManageAccounts, OliveTileColor.Sky, "admin_tab_manage", onClick = onAccounts,
+                        R.string.accounts,
+                        Icons.Outlined.ManageAccounts, OliveTileColor.Plum, "admin_tab_manage", onClick = onAccounts,
                     ),
                     RoleHubTile(
-                        R.string.admin_staff_management, R.string.admin_staff_management_description,
-                        Icons.Outlined.Badge, OliveTileColor.Plum, "admin_menu_staff", onClick = onStaffManagement,
+                        R.string.admin_staff_management,
+                        Icons.Outlined.Badge, OliveTileColor.Sky, "admin_menu_staff", onClick = onStaffManagement,
                     ),
                     RoleHubTile(
-                        R.string.safety_inbox, R.string.admin_safety_plans_description,
-                        Icons.Outlined.HealthAndSafety, OliveTileColor.Teal, "admin_menu_plans", onClick = onSafetyPlans,
+                        R.string.safety_inbox,
+                        Icons.Outlined.HealthAndSafety, OliveTileColor.Leaf, "admin_menu_plans", onClick = onSafetyPlans,
                     ),
                     RoleHubTile(
-                        R.string.organization_live_map, R.string.organization_live_map_admin_description,
-                        Icons.Outlined.LocationOn, OliveTileColor.Rose, "admin_tab_map", onClick = onMap,
+                        R.string.organization_live_map,
+                        Icons.Outlined.LocationOn, OliveTileColor.Teal, "admin_tab_map", onClick = onMap,
                     ),
                 ),
                 title = stringResource(R.string.admin_manage),
@@ -303,9 +301,8 @@ private fun AdminDashboard(
             OliveSection(title = stringResource(R.string.staff_account_title)) {
                 OliveRow(
                     title = stringResource(R.string.helper_title),
-                    subtitle = stringResource(R.string.helper_greeting),
                     icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                    iconTint = OliveTileColor.Leaf,
+                    iconTint = OliveTileColor.Honey,
                     divider = false,
                     onClick = onHelper,
                     modifier = Modifier.testTag("safe_helper"),
@@ -346,8 +343,6 @@ private fun AdminAttention(
         else -> stringResource(R.string.admin_no_open_emergencies)
     }
     val emergencyDescription = uiText(R.string.admin_emergency_response) + ". " + uiText(R.string.admin_emergency_response_help)
-    val colors = MaterialTheme.colorScheme
-    val content = if (urgent) colors.onErrorContainer else colors.onSurface
     val tickets = session.messages.conversations.count {
         it.type == "SUPPORT" && it.supportTag == SUPPORT_TAG_NEEDS_ADMIN && it.closedAt == 0L
     }
@@ -358,70 +353,54 @@ private fun AdminAttention(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { heading() },
         )
-        val heroStart = if (urgent) OliveDepth.emergencyStart else OliveDepth.pine
-        val heroMid = if (urgent) androidx.compose.ui.graphics.lerp(OliveDepth.emergencyStart, OliveDepth.emergencyEnd, .45f) else OliveDepth.petrol
-        val heroEnd = if (urgent) OliveDepth.emergencyEnd else OliveDepth.teal
-        val heroShape = oliveCorners(30.dp)
+        val colors = MaterialTheme.colorScheme
+        val heroShape = oliveCorners(20.dp)
+        val content = if (urgent) androidx.compose.ui.graphics.Color.White else colors.onSurface
         Surface(
             onClick = onEmergencies,
-            modifier = Modifier.fillMaxWidth().testTag("admin_tab_emergencies").oliveLayer(OliveLevel.Hero, heroShape).semantics {
+            modifier = Modifier.fillMaxWidth().testTag("admin_tab_emergencies").oliveLayer(OliveLevel.Card, heroShape).semantics {
                 contentDescription = emergencyDescription
                 stateDescription = status
             },
             shape = heroShape,
-            color = androidx.compose.ui.graphics.Color.Transparent,
-            contentColor = androidx.compose.ui.graphics.Color.White,
+            // Only an open request turns the card solid red; otherwise it is a quiet white card.
+            color = if (urgent) OliveDepth.emergencyStart else ElevatedPaper,
+            contentColor = content,
+            border = if (urgent) null else BorderStroke(1.dp, OliveHairline),
         ) {
             Column(
-                Modifier.fillMaxWidth()
-                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(heroStart, heroMid, heroEnd)))
-                    .drawBehind {
-                        val ltr = layoutDirection == LayoutDirection.Ltr
-                        drawCircle(
-                            androidx.compose.ui.graphics.Color.White.copy(alpha = .11f),
-                            radius = size.minDimension * .85f,
-                            center = Offset(if (ltr) size.width * .92f else size.width * .08f, size.height * .08f),
-                        )
-                        drawCircle(
-                            androidx.compose.ui.graphics.Color(0xFFDCEBA8).copy(alpha = .11f),
-                            radius = size.minDimension * .46f,
-                            center = Offset(if (ltr) size.width * .78f else size.width * .22f, size.height * .95f),
-                        )
-                    }
-                    .padding(OliveSpace.xl)
-                    .clearAndSetSemantics { },
+                Modifier.fillMaxWidth().padding(OliveSpace.lg).clearAndSetSemantics { },
                 verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                 ) {
-                    Box(
-                        Modifier.size(48.dp)
-                            .background(androidx.compose.ui.graphics.Color.White.copy(alpha = .18f), CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            when {
-                                urgent -> Icons.Outlined.WarningAmber
-                                emergencyError != null -> Icons.Outlined.CloudOff
-                                emergencies == null -> Icons.Outlined.HourglassEmpty
-                                else -> Icons.Outlined.Emergency
-                            },
-                            null,
-                            Modifier.size(26.dp),
-                            tint = androidx.compose.ui.graphics.Color.White,
-                        )
+                    val icon = when {
+                        urgent -> Icons.Outlined.WarningAmber
+                        emergencyError != null -> Icons.Outlined.CloudOff
+                        emergencies == null -> Icons.Outlined.HourglassEmpty
+                        else -> Icons.Outlined.Emergency
                     }
+                    if (urgent) Icon(icon, null, Modifier.size(32.dp), tint = content)
+                    else OliveIconBadge(
+                        icon,
+                        if (emergencyError != null || emergencies == null) OliveTileColor.Honey else OliveTileColor.Rose,
+                        48.dp,
+                    )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(uiText(R.string.admin_emergency_response), style = MaterialTheme.typography.titleLarge, color = androidx.compose.ui.graphics.Color.White)
-                        Text(status, style = MaterialTheme.typography.bodyMedium, color = androidx.compose.ui.graphics.Color.White.copy(alpha = .92f))
+                        Text(uiText(R.string.admin_emergency_response), style = MaterialTheme.typography.titleLarge, color = content)
+                        Text(
+                            status,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (urgent) content else colors.onSurfaceVariant,
+                        )
                     }
                     if (!urgent) Icon(
                         Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                         null,
-                        Modifier.size(22.dp),
-                        tint = androidx.compose.ui.graphics.Color.White.copy(alpha = .85f),
+                        Modifier.size(24.dp),
+                        tint = colors.onSurfaceVariant,
                     )
                 }
                 if (urgent) Button(
@@ -465,19 +444,34 @@ private fun TicketCountGrid(counts: AccountCounts) {
             stringResource(R.string.admin_open_tickets) to counts.openTickets,
             stringResource(R.string.admin_closed_tickets) to counts.closedTickets,
         ),
+        listOf(
+            Icons.Outlined.Forum to OliveTileColor.Honey,
+            Icons.Outlined.CheckCircle to OliveTileColor.Leaf,
+        ),
     )
 }
 
-/** Totals side by side, or stacked when enlarged text needs the full width. */
+/**
+ * Totals side by side, or stacked when enlarged text needs the full width.
+ *
+ * @param styles Icon and accent for each total, in the same order.
+ */
 @Composable
-internal fun AdminStatRow(totals: List<Pair<String, Int>>) {
+internal fun AdminStatRow(totals: List<Pair<String, Int>>, styles: List<Pair<ImageVector, Color>> = emptyList()) {
     if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-            totals.forEach { (label, count) -> AdminStatTile(count, label, Modifier.fillMaxWidth()) }
+            totals.forEachIndexed { index, (label, count) ->
+                AdminStatTile(count, label, Modifier.fillMaxWidth(), styles.getOrNull(index))
+            }
         }
     } else {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-            totals.forEach { (label, count) -> AdminStatTile(count, label, Modifier.weight(1f)) }
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        ) {
+            totals.forEachIndexed { index, (label, count) ->
+                AdminStatTile(count, label, Modifier.weight(1f).fillMaxHeight(), styles.getOrNull(index))
+            }
         }
     }
 }
@@ -486,16 +480,20 @@ internal fun AdminStatRow(totals: List<Pair<String, Int>>) {
  * One total reads as a single TalkBack item instead of separate count and label items.
  */
 @Composable
-internal fun AdminStatTile(count: Int, label: String, modifier: Modifier = Modifier) {
-    Box(
-        modifier.oliveGlass(oliveCorners(24.dp), 8.dp)
-            .clearAndSetSemantics { contentDescription = "$count $label" },
+internal fun AdminStatTile(count: Int, label: String, modifier: Modifier = Modifier, style: Pair<ImageVector, Color>? = null) {
+    Surface(
+        modifier = modifier.clearAndSetSemantics { contentDescription = "$count $label" },
+        shape = oliveCorners(20.dp),
+        color = ElevatedPaper,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, OliveHairline),
     ) {
         Column(
             Modifier.fillMaxWidth().padding(OliveSpace.lg),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
-            Text(count.toString(), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+            if (style != null) OliveIconBadge(style.first, style.second, 42.dp)
+            Text(count.toString(), style = MaterialTheme.typography.headlineMedium)
             Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

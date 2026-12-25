@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notes_v4_new_note">ملاحظة جديدة</string>
+    <string name="notes_v4_new_incident">حادثة جديدة</string>
+    <string name="notes_v4_photos">صور</string>
+    <string name="notes_v4_checklist">قائمة</string>
+    <string name="notes_v4_upload">رفع</string>
+    <string name="notes_v4_pin">تثبيت</string>
+    <string name="notes_v4_unpin">إلغاء التثبيت</string>
+    <string name="notes_v4_when">وقت الحدوث</string>
+    <string name="notes_v4_more">المزيد</string>
+</resources>

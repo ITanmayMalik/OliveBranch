@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitness_v4_no_match">We couldn’t find that food.</string>
+    <string name="fitness_v4_search_down">Food search isn’t working right now.</string>
+    <string name="fitness_v4_add_yourself">Add it yourself</string>
+    <!-- Same order as commonFoodFacts. The first part is the name; the rest are extra search words. -->
+    <string-array name="fitness_v4_common_foods">
+        <item>Pizza, cheese</item>
+        <item>Hamburger|burger</item>
+        <item>French fries|chips</item>
+        <item>Chicken breast, cooked</item>
+        <item>Ground beef, cooked|minced beef|mince</item>
+        <item>Salmon, cooked</item>
+        <item>Tuna, canned in water</item>
+        <item>Egg, boiled</item>
+        <item>White rice, cooked</item>
+        <item>Brown rice, cooked</item>
+        <item>Pasta, cooked|spaghetti|noodles</item>
+        <item>White bread|toast</item>
+        <item>Whole wheat bread|toast</item>
+        <item>Oatmeal, cooked|porridge|oats</item>
+        <item>Potato, boiled</item>
+        <item>Banana</item>
+        <item>Apple</item>
+        <item>Orange</item>
+        <item>Strawberries|strawberry</item>
+        <item>Grapes</item>
+        <item>Avocado</item>
+        <item>Tomato|tomatoes</item>
+        <item>Carrot</item>
+        <item>Broccoli, cooked</item>
+        <item>Cucumber</item>
+        <item>Lettuce|green salad</item>
+        <item>Milk, reduced fat</item>
+        <item>Yogurt, plain|yoghurt</item>
+        <item>Cheddar cheese</item>
+        <item>Butter, salted</item>
+        <item>Peanut butter</item>
+        <item>Almonds|nuts</item>
+        <item>Lentils, cooked</item>
+        <item>Kidney beans, cooked</item>
+        <item>Chickpeas, cooked|garbanzo</item>
+        <item>Tofu, firm</item>
+        <item>Coffee, black</item>
+        <item>Orange juice</item>
+        <item>Cola|soda|pop</item>
+        <item>Milk chocolate</item>
+        <item>Vanilla ice cream</item>
+        <item>Croissant</item>
+    </string-array>
+</resources>

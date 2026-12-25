@@ -16,6 +16,7 @@ import android.widget.MediaController
 import android.widget.VideoView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -23,6 +24,7 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.NavigateBefore
@@ -36,13 +38,18 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
 import androidx.core.graphics.createBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -52,6 +59,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -66,6 +74,7 @@ import org.xmlpull.v1.XmlPullParserFactory
 import java.io.File
 import java.util.zip.ZipFile
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 
 /**
@@ -80,23 +89,20 @@ internal fun SafetyDocumentViewer(document: SafetyDocument, file: File, onBack: 
     val back = rememberOliveBack(preview = !document.mimeType.startsWith("video/"), onBack = onBack)
     // Reload the preview when the selected encrypted file changes.
     DisposableEffect(file) { onDispose { file.delete() } }
+    if (document.mimeType.startsWith("image/")) {
+        ImageViewer(file, document.name, back, onBack)
+        return
+    }
     Column(Modifier.fillMaxSize().oliveBackPreview(back)) {
         OliveTopBar(
             title = {
-                Column {
-                    Text(
-                        document.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Text(
-                        stringResource(R.string.documents_private_viewer),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Muted,
-                    )
-                }
+                Text(
+                    document.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
+                )
             },
             scrolled = true,
             leading = {
@@ -111,7 +117,6 @@ internal fun SafetyDocumentViewer(document: SafetyDocument, file: File, onBack: 
         // Opens the correct in app viewer for an image, video, PDF, or text document.
         when {
             pickerMediaKind(document.mimeType) == MediaKind.AUDIO -> UnsupportedViewer()
-            document.mimeType.startsWith("image/") -> ImageViewer(file, document.name)
             document.mimeType.startsWith("video/") -> key(file) { VideoViewer(file) }
             document.mimeType == "application/pdf" || file.extension.equals(
                 "pdf",
@@ -130,14 +135,38 @@ internal fun SafetyDocumentViewer(document: SafetyDocument, file: File, onBack: 
         }
     }
 }
+
 /**
- * Fits an image inside the document viewer with zoom controls.
+ * Lets a page fill the whole window even when its parent keeps space free for system bars.
+ * It stays in the page's own layer, so the frame's Quick Exit is still drawn above it and idle locking still works.
+ */
+@Composable
+private fun Modifier.fillWindow(): Modifier {
+    val window = LocalWindowInfo.current.containerSize
+    return layout { measurable, constraints ->
+        val width = if (window.width > 0) window.width else constraints.maxWidth
+        val height = if (window.height > 0) window.height else constraints.maxHeight
+        val placeable = measurable.measure(Constraints.fixed(width, height))
+        layout(
+            if (constraints.hasBoundedWidth) constraints.maxWidth else width,
+            if (constraints.hasBoundedHeight) constraints.maxHeight else height,
+        ) {
+            val origin = coordinates?.positionInWindow() ?: Offset.Zero
+            placeable.place(-origin.x.roundToInt(), -origin.y.roundToInt())
+        }
+    }
+}
+
+/**
+ * Shows an image edge to edge on black, with the back, name and zoom controls laid over it.
  *
  * @param file Decrypted image file to display.
  * @param name Display name of the image.
+ * @param back Progress of the system back gesture.
+ * @param onBack Closes the viewer.
  */
 @Composable
-private fun ImageViewer(file: File, name: String) {
+private fun ImageViewer(file: File, name: String, back: State<Float>, onBack: () -> Unit) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
@@ -181,20 +210,58 @@ private fun ImageViewer(file: File, name: String) {
             }
         }
     }
-    Box(imageModifier, contentAlignment = Alignment.Center) {
-        val bitmap = image?.getOrNull()
-        if (image == null) LoadingSkeleton(SkeletonLayout.Image, Modifier.fillMaxWidth().padding(16.dp))
-        else if (bitmap == null) AccessibleMessage(stringResource(R.string.documents_preview_unavailable))
-        else Image(
-            bitmap.asImageBitmap(), contentDescription = name, contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().graphicsLayer(
-                scaleX = scale,
-                scaleY = scale,
-                translationX = offsetX,
-                translationY = offsetY,
-                rotationZ = rotation.toFloat(),
+    // The page around the viewer may already have used up these insets, so they are read directly.
+    val safeArea = WindowInsets.safeDrawing.asPaddingValues()
+    Box(
+        Modifier.fillWindow().background(Color.Black).testTag("image_viewer_full_screen").oliveBackPreview(back),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(imageModifier, contentAlignment = Alignment.Center) {
+            val bitmap = image?.getOrNull()
+            if (image == null) LoadingSkeleton(SkeletonLayout.Image, Modifier.fillMaxWidth().padding(16.dp))
+            else if (bitmap == null) AccessibleMessage(
+                stringResource(R.string.documents_preview_unavailable), color = Color.White,
             )
-        )
+            else Image(
+                bitmap.asImageBitmap(), contentDescription = name, contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().graphicsLayer(
+                    scaleX = scale,
+                    scaleY = scale,
+                    translationX = offsetX,
+                    translationY = offsetY,
+                    rotationZ = rotation.toFloat(),
+                )
+            )
+        }
+        Row(
+            Modifier.align(Alignment.TopStart).fillMaxWidth().padding(safeArea)
+                .padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs)
+                .padding(end = LocalTopEndReserve.current),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        ) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(48.dp),
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = Color.Black.copy(alpha = .76f), contentColor = Color.White,
+                ),
+            ) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
+            Surface(
+                Modifier.weight(1f, fill = false),
+                shape = OlivePill,
+                color = Color.Black.copy(alpha = .76f),
+                contentColor = Color.White,
+            ) {
+                Text(
+                    name,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = OliveSpace.sm).semantics { heading() },
+                )
+            }
+        }
         ZoomControls(
             scale = scale,
             onZoomOut = {
@@ -204,7 +271,9 @@ private fun ImageViewer(file: File, name: String) {
             onReset = { scale = 1f; offsetX = 0f; offsetY = 0f },
             onZoomIn = { scale = (scale * 1.25f).coerceAtMost(5f) },
             onRotate = { rotation = (rotation + 90) % 360 },
-            modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+            // High enough to stay clear of buttons that other pages keep in the bottom corners.
+            modifier = Modifier.align(Alignment.BottomCenter).padding(safeArea)
+                .padding(start = OliveSpace.md, end = OliveSpace.md, bottom = 88.dp),
         )
     }
 }
@@ -451,7 +520,12 @@ private fun TextViewer(file: File, docx: Boolean) {
             onZoomIn = { scale = (scale * 1.2f).coerceAtMost(3f) },
             modifier = Modifier.align(Alignment.End).padding(8.dp),
         )
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(20.dp)) {
+        val listState = rememberLazyListState()
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth().oliveScrollbar(listState),
+            state = listState,
+            contentPadding = PaddingValues(20.dp),
+        ) {
             item {
                 Text(content?.getOrNull().orEmpty(), fontSize = (16f * scale).sp)
             }

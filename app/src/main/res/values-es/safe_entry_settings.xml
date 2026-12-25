@@ -4,7 +4,6 @@
     <string name="entry_set_pin_first">Configura un PIN abajo antes de elegirlo como método de acceso.</string>
     <string name="entry_settings_saved">Ajustes de acceso seguro guardados.</string>
     <string name="entry_current_method">Método preferido: %1$s</string>
-    <string name="entry_backup_description">Puedes configurar ambos métodos. El bloqueo del dispositivo sigue siendo el método preferido y el PIN de respaldo ofrece otra forma de entrar.</string>
     <string name="entry_use_device">Configurar y usar el bloqueo del dispositivo</string>
     <string name="entry_use_pin">Usar el PIN guardado</string>
     <string name="entry_pin_setup">Configurar o cambiar el PIN</string>

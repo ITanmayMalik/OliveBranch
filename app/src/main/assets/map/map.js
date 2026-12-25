@@ -8,6 +8,11 @@ let darkTheme = hashParams.get('theme') === 'dark';
 document.documentElement.dataset.theme = darkTheme ? 'dark' : 'light';
 function currentStyleUrl() { return darkTheme ? DARK_STYLE : LIGHT_STYLE; }
 const EARTH_RADIUS_M = 6371000;
+// The app passes the first position in the local page address, so the map opens there straight away.
+const startLat = parseFloat(hashParams.get('lat'));
+const startLng = parseFloat(hashParams.get('lng'));
+const hasStart = Number.isFinite(startLat) && Number.isFinite(startLng) &&
+  Math.abs(startLat) <= 90 && Math.abs(startLng) <= 180;
 
 let mbMap = null;
 let mapReady = false;
@@ -44,6 +49,14 @@ let pendingSelectionCall = null;
 let pendingFollowCall = null;
 let activeRouteCoords = [];
 let routeInitialBearing = null;
+let chromeTop = 0;
+let chromeBottom = 0;
+let paddingFromHost = false;
+let pendingMove = null;
+
+// Follows the phone's reduced motion setting: the camera and markers then jump instead of gliding.
+const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion:reduce)') : null;
+function cameraStep(share) { return motionQuery && motionQuery.matches ? 1 : share; }
 
 function computeBearingDegrees(fromLat, fromLng, toLat, toLng) {
   const rad = Math.PI / 180;
@@ -100,6 +113,47 @@ const map = {
   }
 };
 
+// Keeps the camera centre inside the part of the map that the search bar and bottom sheet leave free.
+// While driving, the position sits lower so more of the road ahead is visible.
+// Returns whether the padding changed, which also stops a camera move that is under way.
+function applyCameraPadding() {
+  if (!mbMap || !paddingFromHost) return false;
+  const height = mapEl.clientHeight || 0;
+  const bottom = Math.min(chromeBottom, Math.round(height * 0.6));
+  const room = Math.max(0, height - bottom);
+  let top = Math.min(chromeTop, Math.max(0, room - 120));
+  if (navigatingActive && headingUp) top = Math.max(top, Math.round(room * 0.5));
+  const current = mbMap.getPadding();
+  if (Math.abs((current.top || 0) - top) < 1 && Math.abs((current.bottom || 0) - bottom) < 1) return false;
+  mbMap.setPadding({ top: top, bottom: bottom, left: 0, right: 0 });
+  return true;
+}
+
+// Starts a camera move and remembers it, so it can carry on if the sheet changes height meanwhile.
+function moveCameraTo(move, duration) {
+  pendingMove = { run: move, until: performance.now() + duration };
+  move();
+}
+
+window.oliveSetChrome = function (top, bottom) {
+  chromeTop = Math.max(0, Number(top) || 0);
+  chromeBottom = Math.max(0, Number(bottom) || 0);
+  paddingFromHost = true;
+  mapEl.querySelectorAll('.mapboxgl-ctrl-bottom-left,.mapboxgl-ctrl-bottom-right').forEach(corner => {
+    corner.style.bottom = chromeBottom + 'px';
+  });
+  // A map the user has moved by hand during guidance must not shift under their finger.
+  if ((!navigatingActive || headingUp) && applyCameraPadding() &&
+    pendingMove && performance.now() < pendingMove.until) pendingMove.run();
+};
+
+window.oliveShowPlace = function (latitude, longitude) {
+  if (!mbMap || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+  applyCameraPadding();
+  const zoom = Math.max(mbMap.getZoom(), 15);
+  moveCameraTo(() => mbMap.easeTo({ center: [longitude, latitude], zoom: zoom, duration: 450 }), 450);
+};
+
 function closeFollowZoom() {
   if (!mbMap) return 16;
   return Math.max(mbMap.getMinZoom(), mbMap.getMaxZoom() - 3);
@@ -138,12 +192,12 @@ function updateHeadingCameraLoop() {
     : ((navigatingActive && routeInitialBearing !== null) ? routeInitialBearing : curBearing);
   const bDelta = shortestDelta(curBearing, targetBearing);
   const bearingMoving = Math.abs(bDelta) >= 0.15;
-  const nextBearing = bearingMoving ? curBearing + bDelta * 0.2 : targetBearing;
+  const nextBearing = bearingMoving ? curBearing + bDelta * cameraStep(0.2) : targetBearing;
 
   const curPitch = mbMap.getPitch();
-  const targetPitch = navigatingActive ? 42 : 0;
+  const targetPitch = navigatingActive ? 50 : 0;
   const pitchMoving = Math.abs(targetPitch - curPitch) >= 0.25;
-  const nextPitch = pitchMoving ? curPitch + (targetPitch - curPitch) * 0.16 : targetPitch;
+  const nextPitch = pitchMoving ? curPitch + (targetPitch - curPitch) * cameraStep(0.16) : targetPitch;
 
   let centerMoved = false;
   let nextCenter = null;
@@ -169,7 +223,7 @@ function updateHeadingCameraLoop() {
     if (Math.abs(targetZ - z) < 0.05) {
       followFocusPending = false;
     } else {
-      nextZoom = z + (targetZ - z) * 0.18;
+      nextZoom = z + (targetZ - z) * cameraStep(0.18);
     }
   }
 
@@ -278,6 +332,7 @@ function animateMarkerTo(uid, marker, targetLat, targetLng, duration) {
   if (markerAnimations[uid]) cancelAnimationFrame(markerAnimations[uid]);
   const start = marker.getLngLat();
   const began = performance.now();
+  if (cameraStep(0) === 1) duration = 1;
   function frame(now) {
     const progress = Math.min(1, (now - began) / duration);
     const eased = 1 - Math.pow(1 - progress, 3);
@@ -301,12 +356,27 @@ function animateMarkerTo(uid, marker, targetLat, targetLng, duration) {
 function fitLngLatPoints(lngLatList, maxZoom, padding) {
   if (!mbMap || !lngLatList.length) return;
   if (lngLatList.length === 1) {
-    mbMap.easeTo({ center: lngLatList[0], zoom: maxZoom || 14, duration: 450 });
+    moveCameraTo(() => mbMap.easeTo({ center: lngLatList[0], zoom: maxZoom || 14, duration: 450 }), 450);
     return;
   }
   const bounds = new mapboxgl.LngLatBounds(lngLatList[0], lngLatList[0]);
   for (let i = 1; i < lngLatList.length; i++) bounds.extend(lngLatList[i]);
-  mbMap.fitBounds(bounds, { padding: padding || 44, maxZoom: maxZoom || 14, duration: 500 });
+  const edge = padding || 44;
+  moveCameraTo(() => {
+    if (!paddingFromHost) {
+      mbMap.fitBounds(bounds, { padding: edge, maxZoom: maxZoom || 14, duration: 500 });
+      return;
+    }
+    const height = mapEl.clientHeight || 0;
+    const edges = {
+      top: edge + Math.min(chromeTop, Math.round(height * 0.2)),
+      bottom: edge + Math.min(chromeBottom, Math.round(height * 0.5)),
+      left: edge,
+      right: edge
+    };
+    // The padding set by the host stays in charge once the fit is done.
+    mbMap.fitBounds(bounds, { padding: edges, maxZoom: maxZoom || 14, duration: 500, retainPadding: false });
+  }, 500);
 }
 
 function createServiceDotElement(saved) {
@@ -346,21 +416,24 @@ window.oliveReportMapCenter = function () {
 
 window.oliveSetHeading = function (degrees, enabled, navigating) {
   const nextHeadingUp = !!enabled;
+  const guidanceChanged = navigatingActive !== !!navigating;
   navigatingActive = !!navigating;
   userHeadingDeg = Number.isFinite(degrees) ? normalizeDeg(degrees) : null;
   updateOwnHeadingCones();
   if (!mbMap || !styleLoaded) return;
   const modeChanged = headingUp !== nextHeadingUp;
   headingUp = nextHeadingUp;
+  if (modeChanged || guidanceChanged) applyCameraPadding();
   if (nextHeadingUp) {
-    if (navigatingActive && modeChanged) {
+    if (navigatingActive && (modeChanged || guidanceChanged)) {
       followEnabled = true;
       followFocusPending = true;
     }
     if (modeChanged || !cameraLoopFrame) startHeadingCameraLoop();
   } else {
     stopHeadingCameraLoop();
-    if (modeChanged) {
+    // Guidance can end after the map was moved by hand, which has already switched heading-up off.
+    if (modeChanged || (guidanceChanged && !navigatingActive)) {
       mbMap.easeTo({ bearing: 0, pitch: 0, duration: 350 });
       lastReportedBearing = 0;
       window.OliveMapCamera?.onBearingChanged(0);
@@ -399,13 +472,14 @@ window.oliveRecenter = function (resumeNavigation) {
     followEnabled = true;
     headingUp = true;
     followFocusPending = true;
+    applyCameraPadding();
     const targetBearing = (userHeadingDeg !== null && Number.isFinite(userHeadingDeg))
       ? userHeadingDeg
       : (routeInitialBearing !== null ? routeInitialBearing : mbMap.getBearing());
     mbMap.easeTo({
       center: [ownPoint.longitude, ownPoint.latitude],
       zoom: Math.max(mbMap.getZoom(), 16.5),
-      pitch: 42,
+      pitch: 50,
       bearing: targetBearing,
       duration: 450
     });
@@ -719,8 +793,8 @@ function startMap() {
       container: 'map',
       accessToken: token,
       style: currentStyleUrl(),
-      center: [-113.4938, 53.5461],
-      zoom: 12,
+      center: hasStart ? [startLng, startLat] : [-113.4938, 53.5461],
+      zoom: hasStart ? 14 : 12,
       minZoom: 1,
       maxZoom: 19,
       projection: 'mercator',
@@ -740,9 +814,21 @@ function startMap() {
 
   const timeout = setTimeout(reportError, 14000);
   let viewportReportTimer = 0;
+  let revealed = false;
+
+  // Shows the map as soon as its style can draw, without waiting for every tile.
+  function revealMap() {
+    if (revealed) return;
+    revealed = true;
+    clearTimeout(timeout);
+    mapReady = true;
+    mapEl.style.visibility = 'visible';
+    document.title = 'olive-map-ready';
+  }
 
   function onUserCameraGesture(ev) {
     if (!ev || !ev.originalEvent) return;
+    pendingMove = null;
     if (followEnabled || headingUp) {
       followEnabled = false;
       followCloseMode = false;
@@ -755,6 +841,7 @@ function startMap() {
 
   mbMap.on('dragstart', onUserCameraGesture);
   mbMap.on('rotatestart', onUserCameraGesture);
+  mbMap.on('pitchstart', onUserCameraGesture);
   mbMap.on('rotate', function () {
     updateOwnHeadingCones();
     const b = mbMap.getBearing();
@@ -874,14 +961,10 @@ function startMap() {
     if (pendingRouteCall) window.oliveSetRoute(...pendingRouteCall);
     if (pendingSelectionCall) window.oliveSetSelection(...pendingSelectionCall);
     if (pendingFollowCall) window.oliveSetFollow(pendingFollowCall.enabled, pendingFollowCall.uid, pendingFollowCall.focusClose);
+    revealMap();
   });
 
-  mbMap.once('idle', function () {
-    clearTimeout(timeout);
-    mapReady = true;
-    mapEl.style.visibility = 'visible';
-    document.title = 'olive-map-ready';
-  });
+  mbMap.once('idle', revealMap);
 }
 
 startMap();

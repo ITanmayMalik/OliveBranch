@@ -1,13 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 <string name="safe_contact_home_help">Manténgase en contacto y responda cuando alguien de confianza se comunique.</string>
-<string name="safe_contact_messages_help">Encuentre contactos de confianza y mantenga sus conversaciones organizadas.</string>
-<string name="safe_contact_notes_help">Guarde sus propias notas privadas y registros de incidentes.</string>
 <string name="safe_contact_changes_waiting">Los cambios se guardaron en este dispositivo y esperan sincronizarse.</string>
-    <string name="safe_contact_profile_intro">Revise la información vinculada a su cuenta de contacto seguro.</string>
     <string name="safe_contact_edit_profile">Editar perfil y configuración</string>
-    <string name="safe_contact_safety_plan_help">Vea los planes de seguridad que los usuarios compartieron con usted.</string>
-    <string name="safe_contact_documents_help">Guarde sus archivos y abra documentos compartidos con usted.</string>
     <string name="safe_contact_shared_plans_intro">Abra los planes que los usuarios compartieron explícitamente con su cuenta.</string>
     <string name="safe_contact_no_shared_plans">No hay planes de seguridad compartidos</string>
     <string name="safe_contact_no_shared_plans_help">Un plan aparecerá aquí cuando un usuario conectado decida compartirlo.</string>
@@ -18,7 +13,6 @@
     <string name="safety_save_sharing">Guardar acceso compartido</string>
     <string name="documents_storage_help">Guarde fotos, videos y documentos importantes juntos.</string>
     <string name="documents_add">Subir un archivo</string>
-    <string name="documents_camera">Cámara</string>
     <string name="camera_title">Cámara privada</string>
     <string name="camera_photo">Foto</string>
     <string name="camera_video">Video</string>
@@ -40,8 +34,6 @@
     <string name="documents_upload_failed">No se pudo subir el archivo.</string>
     <string name="documents_video_memory_failed">Este video requiere más memoria de la que el dispositivo puede usar de forma segura. Grábalo en 1080p/30 FPS o elige un video más corto.</string>
     <string name="documents_media_memory_failed">Este archivo requiere más memoria de la que el dispositivo puede usar de forma segura. Elige un archivo más pequeño e inténtalo de nuevo.</string>
-    <string name="documents_preparing_upload">Preparando la carga cifrada</string>
-    <string name="documents_preparing_upload_help">El archivo seleccionado se está procesando y cifrando en este dispositivo.</string>
     <string name="documents_upload_queued">Esperando una conexión</string>
     <string name="documents_upload_waiting_retry">Carga en pausa — se volverá a intentar automáticamente</string>
     <string name="documents_upload_starting">Iniciando la carga segura</string>
@@ -63,23 +55,16 @@
     <string name="documents_account_required">El almacenamiento de archivos requiere una cuenta en línea conectada.</string>
     <string name="documents_all">Todo</string>
     <string name="documents_empty">Todavía no hay archivos</string>
-    <string name="documents_empty_help">Suba un archivo o pida a un usuario conectado que comparta uno.</string>
-    <string name="documents_yours">Su archivo</string>
     <string name="documents_shared_by">Compartido por %1$s</string>
-<string name="documents_private_viewer">Visor privado dentro de la aplicación</string>
     <string name="documents_pdf_page">Página %1$d de %2$d</string>
     <string name="documents_preview_unavailable">Vista previa no disponible</string>
     <string name="documents_preview_supported">Las imágenes, videos, PDF, archivos de texto y documentos Word .docx se abren de forma privada dentro de Olive Branch.</string>
-    <string name="documents_choose_source">Elige qué subir</string>
-    <string name="documents_choose_source_help">Abre la cámara privada para tomar una foto, grabar un video o escanear un documento, o selecciona un archivo existente de tu dispositivo.</string>
     <string name="documents_choose_media">Foto o video</string>
     <string name="documents_choose_document">Explorar archivos (PNG, MP4, PDF, docs)</string>
     <string name="camera_flip">Cambiar entre cámara frontal y trasera</string>
-    <string name="location_share_in_chat_help">Comparte tu ubicación en vivo cifrada con este contacto.</string>
     <string name="shared_live_location">Ubicación en vivo compartida</string>
     <string name="open_location_map">Abrir mapa de ubicación</string>
     <string name="documents_share_title">Compartir este archivo</string>
-    <string name="documents_share_help">Elija hasta 10 amistades aceptadas. Solo las cuentas seleccionadas pueden abrir este archivo.</string>
     <string name="open">Abrir</string>
     <string name="share">Compartir</string>
     <string name="documents_offline_index">Mostrando tu índice cifrado sin conexión. Los cambios se sincronizarán al conectarte.</string>
@@ -90,7 +75,6 @@
     <string name="documents_available_offline">Disponible sin conexión</string>
     <string name="documents_recently_cached">Guardado recientemente; puede eliminarse automáticamente</string>
     <string name="documents_recent_cache_title">Caché de archivos recientes</string>
-    <string name="documents_recent_cache_help">Conserva automáticamente sin conexión los archivos cifrados abiertos recientemente. Las copias automáticas comparten un límite de 250 MB y esta opción está desactivada de forma predeterminada.</string>
     <string name="documents_offline_revalidation_required">Vuelve a conectarte para confirmar el acceso antes de abrir este archivo compartido.</string>
     <string name="documents_network_required">Conéctate a Internet para acceder a este archivo.</string>
     <string name="documents_access_revoked">Ya no tienes acceso a este archivo. Se eliminó su copia sin conexión.</string>
@@ -103,8 +87,6 @@
     <string name="documents_ciphertext_authentication_failed">No se pudo autenticar el archivo cifrado. Puede estar dañado o usar una clave de recuperación diferente.</string>
     <string name="documents_account_mismatch">Esta copia sin conexión pertenece a otra cuenta.</string>
     <string name="documents_storage_full">No hay suficiente espacio para esta copia sin conexión.</string>
-    <string name="documents_download_failed">No se pudo descargar el archivo cifrado. Inténtalo de nuevo.</string>
     <string name="documents_device_verification_failed">No se pudo verificar esta instalación. Vuelve a abrir la aplicación e inténtalo de nuevo.</string>
-    <string name="documents_open_failed">No se pudo abrir el archivo cifrado.</string>
     <string name="documents_opening_securely">Abriendo de forma segura…</string>
 </resources>

@@ -126,7 +126,7 @@ internal fun OnboardingNavigation(
         OutlinedButton(
             onClick = back,
             enabled = enabled,
-            modifier = Modifier.weight(1f).testTag("onboarding_back")
+            modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("onboarding_back")
         ) {
             Icon(Icons.AutoMirrored.Outlined.ArrowBack, null)
             Spacer(Modifier.width(8.dp))
@@ -134,7 +134,7 @@ internal fun OnboardingNavigation(
                 stringResource(R.string.back)
             )
         }
-        Button(onClick = next, enabled = enabled, modifier = Modifier.weight(1f).testTag(nextTag)) {
+        Button(onClick = next, enabled = enabled, modifier = Modifier.weight(1.5f).heightIn(min = 56.dp).testTag(nextTag)) {
             Text(
                 nextLabel ?: if (last) uiText(R.string.ui_finish) else uiText(R.string.next)
             )
@@ -176,17 +176,17 @@ internal fun OnboardingProgress(
             val stepOffsets =
                 naturalStepOffsets.map { it / naturalStepOffsets.last() * availableSpan }
             Box(Modifier.fillMaxWidth().height(88.dp)) {
-                val dark = LocalOliveDark.current
-                val drawSageGreen = if (dark) Color(0xFF394A34) else SageGreen
-                val drawOliveBrown = OliveBrown
-                val drawMossGreen = MossGreen
-                val drawLeafVein = MaterialTheme.colorScheme.primary.copy(alpha = .35f)
+                // One accent: grown parts are primary, everything ahead stays neutral.
+                val accent = MaterialTheme.colorScheme.primary
+                val neutralStem = MaterialTheme.colorScheme.outline
+                val neutralLeaf = MaterialTheme.colorScheme.outlineVariant
+                val drawLeafVein = MaterialTheme.colorScheme.surface.copy(alpha = .6f)
                 val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
                 Canvas(Modifier.fillMaxSize().graphicsLayer { scaleX = if (rtl) -1f else 1f }) {
                     val inset = 24.dp.toPx()
                     val middle = size.height / 2
                     drawLine(
-                        drawOliveBrown.copy(alpha = .7f), Offset(5.dp.toPx(), middle),
+                        neutralStem, Offset(5.dp.toPx(), middle),
                         Offset(inset, middle), 2.dp.toPx(), StrokeCap.Round
                     )
                     repeat(pages - 1) { index ->
@@ -194,8 +194,8 @@ internal fun OnboardingProgress(
                         val spacing = (stepOffsets[index + 1] - stepOffsets[index]).dp.toPx()
                         val end = start + spacing
                         val grown = index < page
-                        val stemColor = if (grown) drawOliveBrown else drawOliveBrown.copy(alpha = .7f)
-                        val leafColor = if (grown) drawMossGreen else drawSageGreen
+                        val stemColor = if (grown) accent else neutralStem
+                        val leafColor = if (grown) accent else neutralLeaf
                         val stem = Path().apply {
                             moveTo(start, middle)
                             cubicTo(
@@ -236,13 +236,13 @@ internal fun OnboardingProgress(
                     }
                     drawPath(
                         tip,
-                        drawOliveBrown.copy(alpha = .7f),
+                        neutralStem,
                         style = Stroke(1.3.dp.toPx(), cap = StrokeCap.Round)
                     )
                     drawOnboardingLeaf(
                         Offset(size.width - 20.dp.toPx(), middle - 4.dp.toPx()),
                         Offset(size.width - 5.dp.toPx(), middle - 26.dp.toPx()),
-                        drawSageGreen,
+                        neutralLeaf,
                         drawLeafVein,
                     )
                     // Short curved stalks attach each numbered olive to the main branch.
@@ -259,7 +259,7 @@ internal fun OnboardingProgress(
                         }
                         drawPath(
                             stalk,
-                            drawOliveBrown,
+                            neutralStem,
                             style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round)
                         )
                     }
@@ -395,42 +395,31 @@ internal class OnboardingBranchLayout(pages: Int) {
  */
 @Composable
 private fun OnboardingOlive(index: Int, done: Boolean, active: Boolean, stepOffset: Float) {
-    val dark = LocalOliveDark.current
     val context = LocalContext.current
     val motion = remember(context) { isMotionEnabled(context) }
     val colorSpec = if (motion) tween<Color>(300) else snap()
     val dpSpec = if (motion) tween<androidx.compose.ui.unit.Dp>(250) else snap()
+    // Finished steps are solid, the current one is outlined, later ones are neutral.
+    val scheme = MaterialTheme.colorScheme
     val oliveColor by animateColorAsState(
-        when {
-            dark && done -> Color(0xFF4A6E3B)
-            dark && active -> Color(0xFF2B4224)
-            dark -> Color(0xFF1B241A)
-            done -> OliveGreen
-            active -> OliveLight.SageGreen
-            else -> Color(0xFFF3F6EE)
-        },
+        if (done) scheme.primary else scheme.surface,
         colorSpec,
         label = "step_fill_$index"
     )
     val borderColor by animateColorAsState(
         when {
-            dark && done && active -> Color(0xFFEDF4E8)
-            dark && (done || active) -> MaterialTheme.colorScheme.primary
-            dark -> Color(0xFF53694D)
-            done || active -> MaterialTheme.colorScheme.primary
-            else -> Color(0xFF9EB095)
+            done && active -> scheme.onBackground
+            done || active -> scheme.primary
+            else -> scheme.outlineVariant
         },
         colorSpec,
         label = "step_border_$index"
     )
     val numberColor by animateColorAsState(
         when {
-            dark && done -> Paper
-            dark && active -> Color(0xFFE4F4DA)
-            dark -> Color(0xFF93AB8B)
-            done -> Paper
-            active -> OliveLight.Ink
-            else -> Muted
+            done -> scheme.onPrimary
+            active -> scheme.primary
+            else -> scheme.onSurfaceVariant
         },
         colorSpec,
         label = "step_number_$index"

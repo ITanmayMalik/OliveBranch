@@ -18,14 +18,12 @@
     <string name="contact_new_message">رسالة جديدة</string>
     <string name="contact_message_action">مراسلة</string>
     <string name="contact_places_title">مساحتك</string>
-    <string name="contact_location_help">اطّلع على الأماكن التي يشاركها الآخرون معك عندما يختارون ذلك.</string>
     <string name="contact_visibility_title">ما يمكنك رؤيته</string>
     <string name="contact_can_see">يمكنك رؤية</string>
     <string name="contact_can_see_help">الرسائل المرسلة إليك، والملاحظات أو الملفات أو خطط الأمان أو الأماكن التي يختار شخص مشاركتها معك.</string>
     <string name="contact_cannot_see">لا يمكنك رؤية</string>
     <string name="contact_cannot_see_help">أي شيء لم تتم مشاركته، بما في ذلك محادثاته الأخرى. يمكنه إيقاف المشاركة، وهذا قراره.</string>
     <string name="contact_help_title">كيف تساعد بأمان</string>
-    <string name="contact_help_footer">لست مضطرًا لحل كل شيء. وجودك بهدوء وإمكانية الوصول إليك يساعدان.</string>
     <string name="contact_help_listen">أنصت</string>
     <string name="contact_help_listen_detail">دعه يخبرك بقدر ما يريد، كثيرًا كان أو قليلًا.</string>
     <string name="contact_help_believe">صدّقه</string>

@@ -2,26 +2,18 @@
 <resources>
     <string name="home_steps_title">Sus pasos de seguridad</string>
     <string name="home_steps_count">%1$d de %2$d listos</string>
-    <string name="home_steps_pace">Avance a su ritmo. Cada paso estará aquí cuando lo quiera.</string>
     <string name="home_steps_all">Estos pasos están listos. Puede cambiarlos cuando quiera.</string>
     <string name="home_step_done">Listo</string>
-    <string name="home_step_todo">Cuando quiera</string>
     <string name="home_step_unknown">Abrir para comprobar</string>
     <string name="home_step_plan">Marque un punto de su plan de seguridad</string>
     <string name="home_step_contact">Añada un contacto seguro</string>
     <string name="home_step_stay">Indique con quién puede quedarse</string>
     <string name="home_step_profile">Complete su perfil</string>
     <string name="home_step_saved">Guarde una nota o un archivo</string>
-    <string name="hub_location">Lugares y ubicación compartida</string>
-    <string name="hub_camera">Tome una foto dentro de la aplicación</string>
     <string name="hub_camera_unavailable">Requiere una cuenta en línea</string>
     <string name="hub_profile">Sus datos y su foto</string>
-    <string name="hub_activity">Historial reciente de la cuenta</string>
-    <string name="hub_contacts">Personas de su confianza</string>
     <string name="hub_settings">Privacidad, contraseña y apariencia</string>
-    <string name="hub_helper">Pida ayuda para encontrar cosas</string>
     <string name="hub_breathing">Tómese un momento de calma</string>
-    <string name="hub_walkthrough">Un recorrido guiado por la aplicación</string>
     <string name="home_contact_open_messages">Abrir mensajes</string>
     <string name="home_staff_title">Ahora en su cola</string>
     <string name="home_staff_waiting">Esperan su respuesta</string>

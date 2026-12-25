@@ -17,10 +17,10 @@ import com.olive.app.ui.shared.requestFocusSafely
  * Large page title that also receives TalkBack focus when the page or category changes.
  *
  * @param title Page title.
- * @param subtitle Short line shown under the title.
+ * @param subtitle Optional short line shown under the title.
  */
 @Composable
-internal fun SupportPageTitle(title: String, subtitle: String) {
+internal fun SupportPageTitle(title: String, subtitle: String? = null) {
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(title) {
         withFrameNanos { }

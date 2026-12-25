@@ -36,7 +36,6 @@
     <string name="feedback_person_age">Âge de la personne %d (facultatif)</string>
     <string name="feedback_remove_person">Retirer la personne %d</string>
     <string name="feedback_add_person">Ajouter une autre personne</string>
-    <string name="feedback_situation_hint">Si vous le souhaitez, décrivez la situation, par exemple les violences physiques, émotionnelles ou financières.</string>
     <plurals name="note_search_results_count">
         <item quantity="one">%d résultat</item>
         <item quantity="other">%d résultats</item>

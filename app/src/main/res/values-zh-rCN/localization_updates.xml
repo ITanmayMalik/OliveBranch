@@ -21,7 +21,6 @@
     <string name="hotline_filter_247">仅全天候服务</string>
     <string name="idle_lock_recommended_hint">建议设置为 1 或 2 分钟。</string>
     <string name="incident_date_invalid">请选择今天或之前的有效日期。</string>
-    <string name="incident_location_formats">输入坐标、选择建议地址，或用自己的话描述地点。</string>
     <string name="incident_location_lookup_failed">无法找到你的位置。请重试，或输入地址或坐标。</string>
     <string name="load_more_hotline_locations">加载更多援助地点</string>
     <string name="loaded_hotline_locations">已加载的援助地点（%1$d）</string>
@@ -43,7 +42,6 @@
     <string name="requirement_met_status">已满足</string>
     <string name="requirement_not_met_status">未满足</string>
     <string name="safety_checklist_progress">清单进度</string>
-    <string name="settings_category_cover_entry">伪装与私密入口</string>
     <string name="settings_category_privacy">隐私</string>
     <string name="settings_category_profile">个人资料与位置</string>
     <string name="settings_cover_tab">伪装与入口</string>

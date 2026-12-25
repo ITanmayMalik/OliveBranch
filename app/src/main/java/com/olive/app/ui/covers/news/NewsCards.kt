@@ -3,7 +3,6 @@ package com.olive.app.ui.covers.news
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -16,31 +15,37 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import com.olive.app.R
 import com.olive.app.data.news.NewsArticle
 import com.olive.app.data.news.NewsMetadataRepository
 import com.olive.app.data.news.estimateReadingMinutes
 import com.olive.app.data.news.fallbackNewsTopic
-import com.olive.app.data.news.isSecureNewsUrl
 import com.olive.app.data.news.localPublishedDate
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveCard as Card
 import com.olive.app.ui.shared.OliveIconButton as IconButton
+
+/** Accent for a topic label, so sections are easy to tell apart. */
+private fun newsTopicTint(topic: String): Color = when (topic) {
+    "Business", "Local" -> OliveTileColor.Honey
+    "Science" -> OliveTileColor.Teal
+    "Health" -> OliveTileColor.Rose
+    "Sports", "Environment" -> OliveTileColor.Leaf
+    "Culture", "Politics" -> OliveTileColor.Plum
+    else -> OliveTileColor.Sky
+}
 
 /** Drops publisher-duplicated summaries that simply repeat the article headline. */
 private fun cleanSummary(title: String, source: String, summary: String): String {
@@ -73,12 +78,15 @@ internal fun NewsArticleCard(
     val uiText = rememberResourceText()
     val context = LocalContext.current
     val metadata = remember(context) { NewsMetadataRepository(context.applicationContext) }
-    var displayed by remember(article) { mutableStateOf(article) }
-    LaunchedEffect(article.link) {
-        metadata.cached(article.link, allowStale = true)?.let { displayed = it.applyTo(article) }
+    // Details saved earlier are there on the first frame, so the photo can start at once.
+    var displayed by remember(article) {
+        mutableStateOf(metadata.cached(article.link, allowStale = true)?.applyTo(article) ?: article)
+    }
+    LaunchedEffect(article) {
         displayed = metadata.load(article).applyTo(article)
     }
-    val topic = newsTopicLabel(displayed.topic.ifBlank { fallbackNewsTopic(displayed.title) })
+    val topicKey = displayed.topic.ifBlank { fallbackNewsTopic(displayed.title) }
+    val topic = newsTopicLabel(topicKey)
     val cleanTitle = displayed.title.removeSuffix(" - ${displayed.source}")
     val summary = cleanSummary(displayed.title, displayed.source, displayed.summary)
     val readingTime = uiText(
@@ -87,8 +95,6 @@ internal fun NewsArticleCard(
             estimateReadingMinutes(displayed)
         },
     )
-    var imageFailed by remember(displayed.imageUrl) { mutableStateOf(false) }
-    val showImage = isSecureNewsUrl(displayed.imageUrl) && !imageFailed
     val dark = LocalOliveDark.current
 
     Card(
@@ -157,21 +163,10 @@ internal fun NewsArticleCard(
                         )
                     }
                 }
-                if (showImage) {
-                    AsyncImage(
-                        model = displayed.imageUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .padding(top = 2.dp)
-                            .size(88.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(LightSage)
-                            .testTag("news_article_image")
-                            .semantics { hideFromAccessibility() },
-                        onError = { imageFailed = true },
-                    )
-                }
+                NewsPicture(
+                    displayed.imageUrl, "news_article_image",
+                    Modifier.padding(top = 2.dp).size(NEWS_THUMBNAIL_SIZE),
+                )
             }
             HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
             Row(
@@ -184,44 +179,17 @@ internal fun NewsArticleCard(
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                     verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                 ) {
-                    Surface(
-                        color = PaleOlive,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.testTag("news_article_topic"),
-                    ) {
-                        Text(
-                            topic,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (displayed.isPaywalled == true) {
-                        Surface(
-                            color = WarmWhite,
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(0.6.dp, OliveHairline),
-                            modifier = Modifier.testTag("news_article_paywall"),
-                        ) {
-                            Row(
-                                Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Outlined.Lock, null, Modifier.size(13.dp), tint = Ink)
-                                Text(
-                                    uiText(R.string.ui_paywall),
-                                    color = Ink,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
+                    OliveChip(
+                        topic,
+                        Modifier.testTag("news_article_topic"),
+                        tint = newsTopicTint(topicKey),
+                    )
+                    if (displayed.isPaywalled == true) OliveChip(
+                        uiText(R.string.ui_paywall),
+                        Modifier.testTag("news_article_paywall"),
+                        icon = Icons.Outlined.Lock,
+                        tint = OliveTileColor.Honey,
+                    )
                     Text(
                         readingTime,
                         color = Muted,
@@ -237,7 +205,7 @@ internal fun NewsArticleCard(
                         if (saved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
                         if (saved) uiText(R.string.a11y_remove_bookmark) else uiText(R.string.a11y_save_article),
                         tint = if (saved) MaterialTheme.colorScheme.primary else Muted,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(26.dp),
                     )
                 }
             }
@@ -249,14 +217,14 @@ internal fun NewsArticleCard(
                 Text(
                     stringResource(R.string.read_full_story),
                     color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.width(4.dp))
                 Icon(
                     Icons.AutoMirrored.Outlined.ArrowForward,
                     null,
-                    Modifier.size(16.dp),
+                    Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -265,8 +233,8 @@ internal fun NewsArticleCard(
 }
 
 /**
- * Featured lead story card at the top of the Today feed with crisp 16:9 artwork,
- * editorial serif headline, deduplicated summary, topic badge, and reading time.
+ * Featured lead story card at the top of the Today feed with an editorial serif headline, 16:9 artwork,
+ * deduplicated summary, topic badge, and reading time.
  *
  * @param article The featured [NewsArticle] to render.
  * @param language User's current display language code.
@@ -288,15 +256,17 @@ internal fun NewsHeroCard(
     val uiText = rememberResourceText()
     val context = LocalContext.current
     val metadata = remember(context) { NewsMetadataRepository(context.applicationContext) }
-    var displayed by remember(article) { mutableStateOf(article) }
-    var imageFailed by remember(displayed.imageUrl) { mutableStateOf(false) }
+    // Details saved earlier are there on the first frame, so the photo can start at once.
+    var displayed by remember(article) {
+        mutableStateOf(metadata.cached(article.link, allowStale = true)?.applyTo(article) ?: article)
+    }
 
-    LaunchedEffect(article.link) {
-        metadata.cached(article.link, allowStale = true)?.let { displayed = it.applyTo(article) }
+    LaunchedEffect(article) {
         displayed = metadata.load(article).applyTo(article)
     }
 
-    val topic = newsTopicLabel(displayed.topic.ifBlank { fallbackNewsTopic(displayed.title) })
+    val topicKey = displayed.topic.ifBlank { fallbackNewsTopic(displayed.title) }
+    val topic = newsTopicLabel(topicKey)
     val summary = cleanSummary(displayed.title, displayed.source, displayed.summary)
     val readingTime = uiText(
         R.string.news_min_read,
@@ -328,7 +298,7 @@ internal fun NewsHeroCard(
             ) {
                 Surface(
                     color = MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = OlivePill,
                     modifier = Modifier.align(Alignment.CenterVertically),
                 ) {
                     Row(
@@ -336,7 +306,7 @@ internal fun NewsHeroCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Icon(Icons.Outlined.Star, null, modifier = Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                        Icon(Icons.Outlined.Star, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimary)
                         Text(
                             text = uiText(R.string.news_top_story),
                             color = MaterialTheme.colorScheme.onPrimary,
@@ -355,26 +325,11 @@ internal fun NewsHeroCard(
                         Icon(
                             if (saved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
                             if (saved) uiText(R.string.a11y_remove_bookmark) else uiText(R.string.a11y_save_article),
-                            tint = if (saved) MaterialTheme.colorScheme.primary else Ink,
+                            tint = if (saved) MaterialTheme.colorScheme.primary else Muted,
+                            modifier = Modifier.size(26.dp),
                         )
                     }
                 }
-            }
-
-            if (isSecureNewsUrl(displayed.imageUrl) && !imageFailed) {
-                AsyncImage(
-                    model = displayed.imageUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(LightSage)
-                        .testTag("news_hero_image")
-                        .semantics { hideFromAccessibility() },
-                    onError = { imageFailed = true },
-                )
             }
 
             Text(
@@ -386,6 +341,10 @@ internal fun NewsHeroCard(
                 color = Ink,
                 maxLines = 4,
                 modifier = Modifier.semantics { heading() },
+            )
+
+            NewsPicture(
+                displayed.imageUrl, "news_hero_image", Modifier.fillMaxWidth().aspectRatio(16f / 9f),
             )
 
             if (summary.isNotBlank()) {
@@ -411,16 +370,7 @@ internal fun NewsHeroCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Surface(color = PaleOlive, shape = RoundedCornerShape(8.dp)) {
-                        Text(
-                            text = topic,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                        )
-                    }
+                    OliveChip(topic, tint = newsTopicTint(topicKey))
                     Text(
                         text = displayed.source.ifBlank { uiText(R.string.ui_daily_digest) },
                         color = Ink,
@@ -438,13 +388,13 @@ internal fun NewsHeroCard(
                     Text(
                         text = stringResource(R.string.read_full_story),
                         color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Icon(
                         Icons.AutoMirrored.Outlined.ArrowForward,
                         null,
-                        Modifier.size(16.dp),
+                        Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }

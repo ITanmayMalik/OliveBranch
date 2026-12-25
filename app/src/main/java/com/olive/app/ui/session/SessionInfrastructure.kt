@@ -155,9 +155,10 @@ internal class SessionAccess(private val runtime: SessionRuntime) {
     }
 
     /**
-     * Computes intercept search async.
+     * Checks submitted cover search text away from the main thread. The check is slow on purpose, so call it
+     * once per submission and never while the person is still typing.
      *
-     * @return True when intercept search async.
+     * @return True when the search opened private entry.
      */
     suspend fun interceptSearchAsync(value: String): Boolean {
         val device = runtime.enrollment ?: return false
@@ -484,7 +485,6 @@ internal class SessionRuntime(
     var messageOutboxObservation: Job? = null
     var remoteChatMessages = emptyList<ChatMessage>()
     var activeRoomKey: javax.crypto.SecretKey? = null
-    var chatQuickExitHintShown = false
     var verifiedMessagingIdentityMarker: String? = null
     var lastTouchAt = 0L
     val historySyncMutex = Mutex()

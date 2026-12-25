@@ -3,6 +3,7 @@ package com.olive.app.ui.covers.zen
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -42,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.olive.app.ui.covers.CoverSegmented
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 
@@ -83,6 +87,7 @@ internal fun ZenCard(modifier: Modifier = Modifier, title: String? = null, conte
  *
  * @param label Visible text of an option.
  * @param tag Test tag of an option.
+ * @param segmented Shows a few short options as one sliding switch.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -93,22 +98,28 @@ internal fun <T> ZenChoices(
     enabled: Boolean,
     label: @Composable (T) -> String,
     tag: (T) -> String,
+    segmented: Boolean = false,
     onSelect: (T) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        FlowRow(
+        if (segmented) CoverSegmented(
+            options = options.map { label(it) },
+            tags = options.map(tag),
+            selectedIndex = options.indexOf(selected),
+            onSelect = { if (enabled) onSelect(options[it]) },
+        ) else FlowRow(
             Modifier.fillMaxWidth().selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
             options.forEach { option ->
                 val chosen = option == selected
-                val glass = Modifier.oliveGlass(OlivePill, 4.dp)
-                    .then(if (chosen) Modifier.background(colors.primary).oliveGloss(OlivePill) else Modifier)
+                val fill = Modifier.clip(OlivePill).background(if (chosen) colors.primary else ElevatedPaper)
+                    .border(1.dp, if (chosen) colors.primary else colors.outline, OlivePill)
                 Box(
-                    glass.selectable(chosen, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(option) })
+                    fill.selectable(chosen, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(option) })
                         .testTag(tag(option)).heightIn(min = 48.dp).widthIn(min = 56.dp)
                         .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
                     contentAlignment = Alignment.Center,
@@ -130,6 +141,7 @@ internal fun ZenPracticeRow(
     title: String,
     detail: String,
     icon: ImageVector,
+    tint: Color,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -142,13 +154,13 @@ internal fun ZenPracticeRow(
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OliveIconBadge(icon, OliveTileColor.Teal, 42.dp)
+        OliveIconBadge(icon, tint, 46.dp)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(
-            Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(20.dp),
+            Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(24.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

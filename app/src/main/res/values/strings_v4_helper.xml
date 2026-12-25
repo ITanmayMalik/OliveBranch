@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helper_v4_hello">Hi. What do you need?</string>
+    <string name="helper_v4_chats">Chats</string>
+    <string name="helper_v4_show_chats">Show chats</string>
+    <string name="helper_v4_hide_chats">Hide chats</string>
+    <string name="helper_v4_new_chat">New chat</string>
+    <string name="helper_v4_cleared_note">Chats are cleared when you leave.</string>
+    <string name="helper_v4_delete_for">Delete chat: %1$s</string>
+    <string name="helper_v4_delete_title">Delete this chat?</string>
+    <string name="helper_v4_delete_message">It cannot be brought back.</string>
+    <string name="helper_v4_delete">Delete</string>
+    <string name="helper_v4_about">An optional AI download for more natural answers. It stays on this phone.</string>
+    <string name="helper_v4_size">About %1$s MB</string>
+    <string name="helper_v4_wifi_line">From huggingface.co, which sees your internet address.</string>
+    <string name="helper_v4_mobile_line">Uses your data plan and may show on your bill.</string>
+    <string name="helper_v4_partial_line">Frees the space already used.</string>
+    <string name="helper_v4_delete_line">Frees about %1$s MB.</string>
+</resources>

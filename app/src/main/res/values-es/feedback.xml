@@ -36,7 +36,6 @@
     <string name="feedback_person_age">Edad de la persona %d (opcional)</string>
     <string name="feedback_remove_person">Quitar a la persona %d</string>
     <string name="feedback_add_person">Añadir otra persona</string>
-    <string name="feedback_situation_hint">Si quieres, describe lo que ocurre, como el daño físico, emocional o económico.</string>
     <plurals name="note_search_results_count">
         <item quantity="one">%d resultado</item>
         <item quantity="other">%d resultados</item>

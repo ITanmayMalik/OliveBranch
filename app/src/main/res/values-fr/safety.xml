@@ -45,7 +45,6 @@
     <string name="safety_upload_for">Téléverser un document pour %1$s.</string>
 <string name="safety_storage_photos">Photos</string>
     <string name="safety_storage_videos">Vidéos</string>
-    <string name="safety_storage_documents">Images de documents</string>
     <string name="safety_document_upload_hint">Les fichiers téléversés apparaissent aussi dans Documents.</string>
     <string name="safety_conflict_step">Étape</string>
     <string name="safety_conflict_text">Texte</string>

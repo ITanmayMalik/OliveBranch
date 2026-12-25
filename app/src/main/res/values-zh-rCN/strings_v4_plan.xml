@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Safety plan question sheets, short help lines and contact checks. -->
+<resources>
+    <string name="plan4_intro">可选且私密，可随时更改。</string>
+    <string name="plan4_abuse">虐待类型</string>
+    <string name="plan4_immigration">移民身份</string>
+    <string name="plan4_dependants">谁会和您一起离开？</string>
+    <string name="plan4_money">资金使用情况</string>
+    <string name="plan4_needs">法律、健康与住房</string>
+    <string name="plan4_pick_any">选择所有适用项。</string>
+    <string name="plan4_pick_one">选择一项。</string>
+    <string name="plan4_step">%1$d / %2$d</string>
+    <string name="plan4_previous">上一个问题</string>
+    <string name="plan4_next">下一个问题</string>
+    <string name="plan4_answer">您的回答</string>
+    <string name="plan4_edit">编辑回答</string>
+    <string name="plan4_suggestions">建议</string>
+    <string name="plan4_more_info">更多信息</string>
+    <string name="plan4_ask_title">保存您的回答吗？</string>
+    <string name="plan4_discard">放弃</string>
+    <string name="plan4_documents_hint">仅在安全时收集。</string>
+    <string name="plan4_share_hint">只有您选择的人才能打开此计划。</string>
+    <string name="plan4_consult_hint">工作人员可以查看和编辑两个计划。</string>
+    <string name="plan4_contact_format">请检查电话号码或电子邮箱。</string>
+</resources>

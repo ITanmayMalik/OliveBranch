@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notes_v4_new_note">新建笔记</string>
+    <string name="notes_v4_new_incident">新建事件</string>
+    <string name="notes_v4_photos">照片</string>
+    <string name="notes_v4_checklist">清单</string>
+    <string name="notes_v4_upload">上传</string>
+    <string name="notes_v4_pin">置顶</string>
+    <string name="notes_v4_unpin">取消置顶</string>
+    <string name="notes_v4_when">发生时间</string>
+    <string name="notes_v4_more">更多</string>
+</resources>

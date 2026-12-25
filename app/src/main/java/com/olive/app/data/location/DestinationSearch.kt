@@ -25,6 +25,7 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.resume
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
@@ -535,6 +536,57 @@ internal fun selectPreferredHeading(
         gpsBearing != null && gpsBearing.isFinite() -> normalizeHeadingDegrees(gpsBearing)
         else -> null
     }
+}
+
+/**
+ * Chooses the direction that points up while driving. The phone's compass follows how it is held or mounted, so
+ * the direction of travel comes first, then the road ahead, and the compass only when neither is known.
+ *
+ * @param route The active route.
+ * @param latitude Current latitude in decimal degrees.
+ * @param longitude Current longitude in decimal degrees.
+ * @param gpsBearing The latest GPS movement bearing in degrees, if available.
+ * @param gpsSpeedMetersPerSecond The latest GPS speed in meters per second, if available.
+ * @param compass The latest compass heading, if available.
+ * @return Heading in degrees clockwise from true north, or null when nothing is known.
+ */
+internal fun drivingHeading(
+    route: LocationRoute?,
+    latitude: Double?,
+    longitude: Double?,
+    gpsBearing: Float?,
+    gpsSpeedMetersPerSecond: Float?,
+    compass: Float?,
+): Float? {
+    val moving = gpsBearing != null && gpsBearing.isFinite() && (gpsSpeedMetersPerSecond ?: 0f) >= 1.5f
+    if (moving) return normalizeHeadingDegrees(gpsBearing)
+    return routeBearingAt(route, latitude, longitude) ?: compass?.takeIf(Float::isFinite)?.let(::normalizeHeadingDegrees)
+}
+
+/**
+ * Finds the direction of the route segment closest to a position.
+ *
+ * @param route The active route.
+ * @param latitude Position latitude in decimal degrees.
+ * @param longitude Position longitude in decimal degrees.
+ * @return Segment bearing in degrees clockwise from true north, or null without a usable route or position.
+ */
+internal fun routeBearingAt(route: LocationRoute?, latitude: Double?, longitude: Double?): Float? {
+    if (route == null || latitude == null || longitude == null) return null
+    // Over the length of one segment the earth is flat enough, once longitude is scaled for the latitude.
+    val scale = cos(Math.toRadians(latitude))
+    return route.coordinates.zipWithNext().mapNotNull { (from, to) ->
+        val east = (to.longitude - from.longitude) * scale
+        val north = to.latitude - from.latitude
+        val length = east * east + north * north
+        if (length == 0.0) return@mapNotNull null
+        val px = (longitude - from.longitude) * scale
+        val py = latitude - from.latitude
+        val along = ((px * east + py * north) / length).coerceIn(0.0, 1.0)
+        val dx = px - along * east
+        val dy = py - along * north
+        (dx * dx + dy * dy) to normalizeHeadingDegrees(Math.toDegrees(atan2(east, north)).toFloat())
+    }.minByOrNull { it.first }?.second
 }
 
 /**

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings pages. -->
+<resources>
+    <string name="settings_password_info">كلمة المرور ورمز PIN وكلمة التفعيل</string>
+    <string name="settings_lock_after">يُقفل بعد %1$s</string>
+    <string name="settings_permissions_info">الكاميرا والموقع والمزيد</string>
+    <string name="settings_update_app">تحديث التطبيق</string>
+    <string name="settings_update_ready">يتوفر إصدار جديد.</string>
+    <string name="settings_email_on">مفعّل. نراسلك عند وجود مستجدات.</string>
+    <string name="settings_email_off">متوقف. ستظل تتلقى رسائل الأمان.</string>
+    <string name="settings_email_none">متوقف. لا تتلقى أي رسائل.</string>
+    <string name="settings_email_missing">أضف عنوان بريد إلكتروني أولاً.</string>
+    <string name="settings_email_saving">جارٍ الحفظ…</string>
+    <string name="settings_email_failed">تعذّر تأكيد هذا التغيير. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="settings_entry_hint">أبقِ الطريقتين جاهزتين لتتمكن من الدخول دائمًا.</string>
+    <string name="settings_entry_device_info">بصمة الإصبع أو الوجه أو رمز الهاتف</string>
+    <string name="settings_cache_hint">يحتفظ بالملفات المفتوحة حديثًا للاستخدام دون اتصال، حتى 250 ميغابايت.</string>
+    <string name="settings_contact_empty">املأ خانة واحدة على الأقل.</string>
+</resources>

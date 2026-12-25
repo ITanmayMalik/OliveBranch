@@ -91,10 +91,10 @@ internal fun SafeContactArea(session: SessionViewModel, exit: () -> Unit, guideT
     var quickMenuOpen by remember { mutableStateOf(false) }
     LaunchedEffect(session.page) { quickMenuOpen = false }
     val scMenuItems = listOf(
-        OliveQuickMenuItem(R.string.helper_title, Icons.AutoMirrored.Outlined.HelpOutline, "sc_menu_helper", OliveTileColor.Sky) {
+        OliveQuickMenuItem(R.string.helper_title, Icons.AutoMirrored.Outlined.HelpOutline, "sc_menu_helper", OliveTileColor.Honey) {
             session.navigation.openSafePage(SafePage.Helper)
         },
-        OliveQuickMenuItem(R.string.support_walkthrough, Icons.AutoMirrored.Outlined.MenuBook, "sc_menu_walkthrough", OliveTileColor.Leaf) {
+        OliveQuickMenuItem(R.string.support_walkthrough, Icons.AutoMirrored.Outlined.MenuBook, "sc_menu_walkthrough", OliveTileColor.Sky) {
             session.navigation.openSafePage(SafePage.Walkthrough)
         },
         OliveQuickMenuItem(R.string.settings, Icons.Outlined.Settings, "sc_menu_settings", OliveTileColor.Plum) {
@@ -117,7 +117,10 @@ internal fun SafeContactArea(session: SessionViewModel, exit: () -> Unit, guideT
                             }
                             SafePage.Notes -> Box(Modifier.fillMaxSize().roleSectionInsets()) { PrivateNotes(session) }
                             SafePage.Profile -> Box(Modifier.fillMaxSize().roleSectionInsets()) { SafeContactProfile(session, profile) }
-                            SafePage.Settings -> Box(Modifier.fillMaxSize().roleSectionInsets()) { SettingsEditor(session, profile) }
+                            SafePage.Settings -> Box(Modifier.fillMaxSize().roleSectionInsets()) {
+                                SettingsEditor(session, profile)
+                                com.olive.app.ui.shared.AppearancePullChain(Modifier.align(Alignment.TopEnd).padding(end = 8.dp))
+                            }
                             SafePage.Location -> Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { LocationMapScreen(session) }
                             SafePage.SafetyPlan -> Box(Modifier.fillMaxSize().roleSectionInsets()) { SafeContactSafetyPlansScreen(session) }
                             SafePage.Documents -> Box(Modifier.fillMaxSize().roleSectionInsets()) { SafetyDocumentsScreen(session) }
@@ -227,23 +230,23 @@ private fun SafeContactHome(session: SessionViewModel) {
             OliveRoleTileGrid(
                 listOf(
                     RoleHubTile(
-                        R.string.messages, R.string.safe_contact_messages_help, Icons.Outlined.ChatBubbleOutline,
+                        R.string.messages, Icons.Outlined.ChatBubbleOutline,
                         OliveTileColor.Sky, "safe_contact_messages", badge = unread,
                     ) { open(SafePage.Messages) },
                     RoleHubTile(
-                        R.string.support_safety_plan, R.string.safe_contact_safety_plan_help, Icons.Outlined.HealthAndSafety,
+                        R.string.support_safety_plan, Icons.Outlined.HealthAndSafety,
                         OliveTileColor.Leaf, "safe_contact_safety_plan", badge = plans,
                     ) { open(SafePage.SafetyPlan) },
                     RoleHubTile(
-                        R.string.support_documents, R.string.safe_contact_documents_help, Icons.Outlined.FolderOpen,
+                        R.string.support_documents, Icons.Outlined.FolderOpen,
                         OliveTileColor.Plum, "safe_contact_documents", badge = documents,
                     ) { open(SafePage.Documents) },
                     RoleHubTile(
-                        R.string.notes_incidents, R.string.safe_contact_notes_help, Icons.Outlined.Description,
+                        R.string.notes_incidents, Icons.Outlined.Description,
                         OliveTileColor.Honey, "safe_contact_notes", badge = notes,
                     ) { open(SafePage.Notes) },
                     RoleHubTile(
-                        R.string.location_map, R.string.contact_location_help, Icons.Outlined.LocationOn,
+                        R.string.location_map, Icons.Outlined.LocationOn,
                         OliveTileColor.Teal, "safe_contact_location",
                     ) { open(SafePage.Location) },
                 ),
@@ -275,7 +278,6 @@ private fun SafeContactHome(session: SessionViewModel) {
 
             OliveSection(
                 title = stringResource(R.string.contact_help_title),
-                footer = stringResource(R.string.contact_help_footer),
             ) {
                 OliveRow(
                     stringResource(R.string.contact_help_listen),
@@ -315,13 +317,13 @@ private fun SafeContactHome(session: SessionViewModel) {
             )
             OliveSection(title = stringResource(R.string.staff_account_title)) {
                 SafeContactActionCard(
-                    stringResource(R.string.support_walkthrough), stringResource(R.string.walkthrough_subtitle),
+                    stringResource(R.string.support_walkthrough), stringResource(R.string.v4_wt_subtitle),
                     Icons.AutoMirrored.Outlined.MenuBook, "safe_contact_walkthrough", 0, { open(SafePage.Walkthrough) },
                     iconTint = OliveTileColor.Sky)
                 SafeContactActionCard(
                     stringResource(R.string.helper_title), stringResource(R.string.helper_greeting),
                     Icons.AutoMirrored.Outlined.HelpOutline, "safe_helper", 0, { open(SafePage.Helper) },
-                    iconTint = OliveTileColor.Teal, divider = false)
+                    iconTint = OliveTileColor.Honey, divider = false)
             }
             Status(session)
             OutlinedButton(
@@ -400,7 +402,7 @@ private fun SafeContactPerson(session: SessionViewModel, friend: Friend) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            OliveAvatar(friend.username, size = 40.dp)
+            OliveAvatar(friend.username, size = 48.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                 Text(friend.username, style = MaterialTheme.typography.titleMedium)
                 val hasBadges = (conversation != null && session.messages.isUnread(conversation)) ||

@@ -392,6 +392,20 @@ class LocationMapControllerTest {
                 }
                 val liveUpdate = requireNotNull(contactSource.liveUpdate)
                 liveUpdate(listOf(point("trusted", live = true)))
+
+                // Waiting directions start once, and never for a place that is only looked at afterwards.
+                map.selectPrivateDestination("Clinic", 53.5, -113.5)
+                map.queuePrivateDestination("Clinic", 53.5, -113.5, autoStart = true)
+                assertTrue(map.consumePendingAutoStart())
+                assertFalse(map.consumePendingAutoStart())
+                map.queuePrivateDestination("Clinic", 53.5, -113.5, autoStart = true)
+                map.selectPrivateDestination("Library", 53.6, -113.6)
+                assertFalse(map.consumePendingAutoStart())
+                map.queuePrivateDestination("Clinic", 53.5, -113.5, autoStart = true)
+                map.clearPrivateDestination()
+                map.selectPrivateDestination("Library", 53.6, -113.6)
+                assertFalse(map.consumePendingAutoStart())
+
                 map.selectPrivateDestination("Edmonton City Hall", 53.5459, -113.4903)
                 map.startNavigation("No key", "Unavailable", "Route failed")
                 shadowOf(Looper.getMainLooper()).idle()

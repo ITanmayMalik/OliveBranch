@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitness_map_full_screen">全屏地图</string>
+    <string name="fitness_map_exit_full_screen">退出全屏</string>
+    <string name="fitness_map_heading_up">行进方向朝上</string>
+    <string name="fitness_map_north_up">北方朝上</string>
+</resources>

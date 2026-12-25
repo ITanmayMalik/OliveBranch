@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="files_upload_add_files">Add files</string>
     <string name="files_upload_photos_videos">Photos and videos</string>
     <string name="files_upload_documents">Documents and PDFs</string>
     <string name="files_upload_camera">Take a photo</string>

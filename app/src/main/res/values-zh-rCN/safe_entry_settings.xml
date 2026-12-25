@@ -4,7 +4,6 @@
     <string name="entry_set_pin_first">请先在下方设置应用 PIN，再将其选为进入方式。</string>
     <string name="entry_settings_saved">安全进入设置已保存。</string>
     <string name="entry_current_method">首选方式：%1$s</string>
-    <string name="entry_backup_description">您可以同时配置两种方式。设备锁定仍是首选方式，备用应用 PIN 可作为另一种进入方式。</string>
     <string name="entry_use_device">设置并使用设备锁</string>
     <string name="entry_use_pin">使用已保存的应用 PIN</string>
     <string name="entry_pin_setup">设置或更新应用 PIN</string>

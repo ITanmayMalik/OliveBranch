@@ -204,9 +204,14 @@ data class UserProfile(
     val role: AccountRole = AccountRole.USER,
     val email: String = "",
     val emailCommunicationConsent: Boolean = false,
+    val emailNotificationsEnabled: Boolean = true,
     val phone: String = "",
     val safetyIntake: SafetyPlanIntake = SafetyPlanIntake(),
 ) {
+    /** Whether optional emails are sent: there is an address, the person agreed to email, and it is switched on. */
+    val emailNotificationsOn: Boolean
+        get() = email.isNotBlank() && emailCommunicationConsent && emailNotificationsEnabled
+
     /**
      * Converts this account record into fields that Firebase can store.
      *
@@ -237,6 +242,7 @@ data class UserProfile(
         "role" to role.name,
         "email" to email,
         "emailCommunicationConsent" to emailCommunicationConsent,
+        "emailNotificationsEnabled" to emailNotificationsEnabled,
         "phone" to phone,
         "safetyIntake" to safetyIntake.toMap(),
     )

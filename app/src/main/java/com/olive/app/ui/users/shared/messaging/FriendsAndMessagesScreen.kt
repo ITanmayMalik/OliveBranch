@@ -99,6 +99,12 @@ internal fun MessagesScreen(
     }
     val chatExit = exit.takeIf { session.accountRole == AccountRole.USER }
     val listState = rememberLazyListState()
+    val invites = session.runtime.messaging.friendInvites
+    LaunchedEffect(currentUid, session.localMode, session.accountRole) {
+        if (!session.localMode && session.accountRole in setOf(AccountRole.USER, AccountRole.SAFE_CONTACT)) {
+            invites.lookUp(currentUid)
+        }
+    }
     val wtDirective = LocalWalkthroughDirective.current
     var wtInviteOpen by remember(currentUid) { mutableStateOf(false) }
     var wtClaimOpen by remember(currentUid) { mutableStateOf(false) }
@@ -170,11 +176,12 @@ internal fun MessagesScreen(
             if (wtInviteOpen) {
                 FriendInviteDialog(
                     uid = currentUid,
-                    createInvite = { refresh -> session.messages.createFriendInvite(currentUid, refresh) },
+                    createInvite = { refresh -> invites.get(currentUid, refresh) },
                     observeUnavailable = { code, onUnavailable ->
                         session.messages.observeFriendInviteUnavailable(currentUid, code, onUnavailable)
                     },
                     inWindow = true,
+                    cachedInvite = invites.cached(currentUid),
                     onDismiss = { wtInviteOpen = false },
                 )
             }

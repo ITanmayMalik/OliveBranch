@@ -296,11 +296,6 @@ class UiScreenGalleryTest {
             safe("chat-quick-exit", SafePage.Messages, parts = 1, seed = ::seedChats) {
                 openChat("snapshot-user", support = false); awaitTag("quick_exit")
             },
-            safe("chat-quick-exit-hint", SafePage.Messages, parts = 1, seed = ::seedChats) {
-                openChat("snapshot-user", support = false)
-                ui { session.runtime.state.chatQuickExitHintVisible = true }
-                awaitTag("chat_quick_exit_hint")
-            },
             safe("chat-search", SafePage.Messages, seed = ::seedChats) {
                 openChat("snapshot-user", support = false); tap("chat_search_toggle")
             },
@@ -313,7 +308,6 @@ class UiScreenGalleryTest {
             Shot("profile-picture", page = SafePage.Profile, settleMs = 800,
                 prepare = { savePhoto("snapshot-user") }, cleanup = { removePhoto("snapshot-user") },
                 steps = { awaitTag("profile_photo_image") }),
-            safe("profile-avatar", SafePage.Profile) { tap("profile_avatar_edit") },
             safe("activity", SafePage.Activity),
             safe("contacts", SafePage.Contacts),
             safe("settings", SafePage.Settings),
@@ -571,7 +565,6 @@ class UiScreenGalleryTest {
                 ChatMessage("m2", uid, "sample_user", "Better, thank you. Can we go over the plan?", now - 1_200_000),
                 ChatMessage("m3", other, name, "Of course. I have time now.", now - 900_000),
             )
-            session.runtime.state.chatQuickExitHintVisible = false
         }
     }
 

@@ -27,7 +27,6 @@
     <string name="no_food_logged">No hay alimentos registrados.</string>
     <string name="find_food">Buscar un alimento</string>
     <string name="search_foods">Buscar alimentos y marcas</string>
-    <string name="no_food_results">No se encontraron alimentos. Prueba otro nombre.</string>
     <string name="food_search_unavailable">La búsqueda de alimentos no está disponible. Comprueba tu conexión e inténtalo de nuevo.</string>
     <string name="some_food_sources_unavailable">Una fuente no está disponible temporalmente. Se muestran resultados de la otra fuente.</string>
     <string name="add_to_diary">Añadir al diario</string>

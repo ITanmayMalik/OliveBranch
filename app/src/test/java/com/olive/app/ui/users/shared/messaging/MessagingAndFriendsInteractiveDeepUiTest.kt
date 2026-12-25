@@ -37,7 +37,7 @@ class MessagingAndFriendsInteractiveDeepUiTest {
     private val context get() = RuntimeEnvironment.getApplication()
 
     @Test
-    fun messagesScreenWithRequestsFriendsAndActiveChatExercisesActionsAndQuickExitHint() {
+    fun messagesScreenWithRequestsFriendsAndActiveChatExercisesActionsAndQuickExit() {
         createUiTestSession(role = AccountRole.USER, screen = SessionScreen.Safe, page = SafePage.Messages, localMode = true).use { handle ->
             val session = handle.session
             val selfUid = session.coverAccountId ?: "u1"
@@ -60,7 +60,6 @@ class MessagingAndFriendsInteractiveDeepUiTest {
                 updatedAt = 2000L,
             )
             session.runtime.state.conversations = listOf(conv)
-            session.runtime.state.chatQuickExitHintVisible = true
 
             compose.setContent {
                 OliveUiTestHost {
@@ -93,10 +92,11 @@ class MessagingAndFriendsInteractiveDeepUiTest {
             compose.onNodeWithText(friendsHeader).performClick()
             compose.waitForIdle()
 
-            // Open conversation directly to show ChatPane + Quick Exit popup + dismiss
+            // Open conversation directly to show ChatPane + Quick Exit
             session.runtime.state.activeConversation = conv
             compose.waitForIdle()
-            compose.onNodeWithTag("dismiss_chat_quick_exit_hint").assertExists().performClick()
+            compose.onNodeWithTag("quick_exit").assertExists()
+            compose.onNodeWithTag("chat_quick_exit_hint").assertDoesNotExist()
             compose.waitForIdle()
 
             // Toggle loading/failed state branches
@@ -121,7 +121,6 @@ class MessagingAndFriendsInteractiveDeepUiTest {
             )
             session.runtime.state.conversations = listOf(conv)
             session.runtime.state.activeConversation = conv
-            session.runtime.state.chatQuickExitHintVisible = false
             compose.setContent {
                 OliveUiTestHost {
                     MessagesScreen(session, exit = {})
@@ -155,7 +154,6 @@ class MessagingAndFriendsInteractiveDeepUiTest {
             )
             session.runtime.state.conversations = listOf(support)
             session.runtime.state.activeConversation = support
-            session.runtime.state.chatQuickExitHintVisible = false
             compose.setContent {
                 OliveUiTestHost {
                     MessagesScreen(session, exit = {})

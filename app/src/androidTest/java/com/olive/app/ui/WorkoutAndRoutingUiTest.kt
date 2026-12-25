@@ -62,6 +62,25 @@ class WorkoutAndRoutingUiTest {
     }
 
     @Test
+    fun backLeavesTheFullScreenMapWithoutEndingTheWorkout() {
+        val account = "fixture-full-screen-${System.nanoTime()}"
+        val store = FitnessWorkoutStore(context, account)
+        store.start(OutdoorWorkoutType.RUN, System.currentTimeMillis() - 20_000)
+        compose.setContent {
+            OliveTheme {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    FitnessOutdoorWorkoutCard(account, enabled = true)
+                }
+            }
+        }
+        compose.onNodeWithTag("fitness_map_full_screen").performScrollTo().performClick()
+        compose.onNodeWithTag("fitness_map_exit_full_screen").assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.onNodeWithTag("fitness_map_exit_full_screen").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(true, store.snapshot().active) }
+    }
+
+    @Test
     fun selectingAnOutdoorWorkoutTypeDoesNotStartLocationTracking() {
         val account = "fixture-history-${System.nanoTime()}"
         val store = FitnessWorkoutStore(context, account)
@@ -96,8 +115,8 @@ class WorkoutAndRoutingUiTest {
         compose.setContent {
             OliveTheme {
                 FullScreenLocationMap(
-                    listOf(point), point, route.takeIf { navigating }, "Meeting point",
-                    routeWorking = false, routeError = if (navigating) null else "Routing unavailable",
+                    listOf(point), point, route.takeIf { navigating },
+                    routeError = if (navigating) null else "Routing unavailable",
                     navigating = navigating, showOwnPointInBlue = true,
                     onExitFullScreen = { exits++ }, onStopNavigation = { stops++; navigating = false },
                     onLoadMoreSupport = { loads++ },

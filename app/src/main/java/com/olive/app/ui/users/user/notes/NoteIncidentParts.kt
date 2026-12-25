@@ -1,54 +1,40 @@
 // Kind switch, date and time card, and place card for the note editor.
 package com.olive.app.ui.users.user.notes
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.PrivateEntryKind
@@ -59,14 +45,13 @@ import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveIconButton as IconButton
+import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveSection
-import com.olive.app.ui.shared.OliveSegmentThumb
+import com.olive.app.ui.shared.OliveSegmented
 import com.olive.app.ui.shared.OliveSpace
-import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.OliveTileColor
-import com.olive.app.ui.shared.OliveTrack
-import com.olive.app.ui.shared.isMotionEnabled
 import com.olive.app.ui.shared.keepVisibleWhileTyping
+import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.walkthroughTarget
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
@@ -78,52 +63,17 @@ internal fun EntryKindSegmented(
     kind: PrivateEntryKind,
     onSelect: (PrivateEntryKind) -> Unit,
 ) {
-    val uiText = rememberResourceText()
-    val options = remember { listOf(PrivateEntryKind.Note, PrivateEntryKind.Incident) }
-    val context = LocalContext.current
-    val motion = remember(context) { isMotionEnabled(context) }
-    val thumbColor = OliveSegmentThumb
-    val thumbShape = MaterialTheme.shapes.small
-    val position by animateFloatAsState(
-        targetValue = if (kind == PrivateEntryKind.Incident) 1f else 0f,
-        animationSpec = if (motion) spring(dampingRatio = .82f, stiffness = Spring.StiffnessMediumLow) else snap(),
-        label = "Entry kind segment",
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(OliveTrack)
-            .padding(3.dp)
-            .selectableGroup()
-            .height(IntrinsicSize.Min)
-            .drawBehind {
-                val width = size.width / 2f
-                val x = if (layoutDirection == LayoutDirection.Ltr) position * width else size.width - (position + 1f) * width
-                val outline = thumbShape.createOutline(Size(width, size.height), layoutDirection, this)
-                translate(left = x) { drawOutline(outline, thumbColor) }
-            },
-    ) {
-        options.forEach { value ->
-            val selected = kind == value
-            val label = if (value == PrivateEntryKind.Note) uiText(R.string.note) else uiText(R.string.incident)
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(thumbShape)
-                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(value) })
-                    .heightIn(min = 48.dp)
-                    .testTag("private_kind_${value.name.lowercase()}"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
+    val options = listOf(PrivateEntryKind.Note, PrivateEntryKind.Incident)
+    Box(Modifier.fillMaxWidth()) {
+        OliveSegmented(
+            options = listOf(stringResource(R.string.note), stringResource(R.string.incident)),
+            selectedIndex = options.indexOf(kind),
+            onSelect = { onSelect(options[it]) },
+        )
+        // The shared switch has no tag per option. These empty boxes only mark them, and taps pass through.
+        Row(Modifier.matchParentSize()) {
+            options.forEach {
+                Box(Modifier.weight(1f).fillMaxHeight().testTag("private_kind_${it.name.lowercase()}"))
             }
         }
     }
@@ -147,11 +97,11 @@ internal fun IncidentTimeCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
-                OliveIconBadge(Icons.Outlined.CalendarMonth, OliveTileColor.Honey, 32.dp)
+                OliveIconBadge(Icons.Outlined.CalendarMonth, OliveTileColor.Honey, 42.dp)
                 Text(
-                    stringResource(R.string.incident_optional_fields),
+                    stringResource(R.string.notes_v4_when),
                     style = MaterialTheme.typography.titleSmall,
-                    color = Muted,
+                    modifier = Modifier.semantics { heading() },
                 )
             }
             IncidentDateTimeFields(
@@ -194,7 +144,7 @@ internal fun IncidentPlaceCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
-                OliveIconBadge(Icons.Outlined.LocationOn, OliveTileColor.Sky, 32.dp)
+                OliveIconBadge(Icons.Outlined.LocationOn, OliveTileColor.Sky, 42.dp)
                 Text(
                     stringResource(R.string.incident_location),
                     style = MaterialTheme.typography.titleSmall,
@@ -205,7 +155,7 @@ internal fun IncidentPlaceCard(
                 value = incidentLocation,
                 onValueChange = onLocationChange,
                 label = { Text(stringResource(R.string.incident_location)) },
-                supportingText = { Text(stringResource(R.string.incident_location_formats)) },
+                colors = oliveTextFieldColors(),
                 enabled = !session.busy,
                 singleLine = true,
                 trailingIcon = {
@@ -215,7 +165,7 @@ internal fun IncidentPlaceCard(
                         modifier = Modifier.testTag("incident_location_pin"),
                     ) {
                         Icon(
-                            Icons.Outlined.PushPin,
+                            Icons.Outlined.Map,
                             stringResource(R.string.incident_pin_title),
                             tint = if (incidentMapOpen) MaterialTheme.colorScheme.primary else Muted,
                         )
@@ -226,7 +176,7 @@ internal fun IncidentPlaceCard(
                     .keepVisibleWhileTyping(),
             )
             locationSuggestions.forEach { suggestion ->
-                TextButton(
+                OutlinedButton(
                     onClick = { onSelectSuggestion(suggestion) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -238,7 +188,7 @@ internal fun IncidentPlaceCard(
             }
             if (locationSearchFailed) {
                 AccessibleMessage(uiText(R.string.incident_no_address_suggestions))
-                TextButton(onClick = onRetryLocationSearch) {
+                OutlinedButton(onClick = onRetryLocationSearch) {
                     Text(uiText(R.string.retry))
                 }
             }
@@ -256,14 +206,45 @@ internal fun IncidentPlaceCard(
                 if (locationLookupFailed) {
                     AccessibleMessage(stringResource(R.string.incident_location_lookup_failed))
                 }
+                // Keeps this list item alive, so scrolling past the map does not load it again.
+                val pinnable = LocalPinnableContainer.current
+                DisposableEffect(pinnable) {
+                    val pin = pinnable?.pin()
+                    onDispose { pin?.release() }
+                }
+                val selected = incidentLatitude?.let { lat -> incidentLongitude?.let { lat to it } }
+                val own = currentLocationPoint?.takeIf { !it.lastKnown }
+                    ?: session.locationMap.state.displayedOwn(session.accountRole)
+                    ?: currentLocationPoint
                 InteractiveLocationMap(
-                    points = currentLocationPoint?.let(::listOf)
-                        ?: session.locationMap.state.displayedOwn(session.accountRole)?.let(::listOf).orEmpty(),
-                    selectedLocation = incidentLatitude?.let { lat -> incidentLongitude?.let { lat to it } },
+                    points = incidentMapPoints(selected, own, stringResource(R.string.incident_location)),
+                    selectedLocation = selected,
                     onSelectedLocationChange = onPickMapPoint,
                     modifier = Modifier.fillMaxWidth().height(280.dp).testTag("incident_location_map"),
                 )
             }
         }
+    }
+}
+
+/**
+ * Points for the incident map. Its camera goes to the first point it receives, so a place saved earlier comes first
+ * and a late location fix never pulls the map away from a pin that was just dropped.
+ */
+@Composable
+private fun incidentMapPoints(
+    selected: Pair<Double, Double>?,
+    own: MapLocationPoint?,
+    placeName: String,
+): List<MapLocationPoint> {
+    val openedAt = remember { selected }
+    var ownShown by remember { mutableStateOf(false) }
+    val showOwn = openedAt == null && own != null && (ownShown || selected == null)
+    LaunchedEffect(showOwn) { if (showOwn) ownShown = true }
+    return when {
+        showOwn -> listOfNotNull(own)
+        openedAt != null && selected == openedAt ->
+            listOf(MapLocationPoint("incident_place", placeName, openedAt.first, openedAt.second, 0L, live = false))
+        else -> emptyList()
     }
 }

@@ -36,7 +36,6 @@
     <string name="feedback_person_age">عمر الشخص %d (اختياري)</string>
     <string name="feedback_remove_person">إزالة الشخص %d</string>
     <string name="feedback_add_person">إضافة شخص آخر</string>
-    <string name="feedback_situation_hint">إذا رغبت، صف ما يحدث مثل الأذى الجسدي أو النفسي أو المالي.</string>
     <plurals name="note_search_results_count">
         <item quantity="zero">لا نتائج (%d)</item>
         <item quantity="two">نتيجتان (%d)</item>

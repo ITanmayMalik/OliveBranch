@@ -45,6 +45,7 @@ import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.keepVisibleWhileTyping
+import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.shared.requestFocusSafely
 
 internal const val NOTE_BODY_LIMIT = 10_000
@@ -193,7 +194,10 @@ internal fun NoteChecklistEditor(
     fun replace(index: Int, with: List<NoteBlock>): List<NoteBlock> =
         blocks.take(index) + with + blocks.drop(index + 1)
 
-    Column(modifier.fillMaxWidth().testTag("private_checklist")) {
+    Column(
+        modifier.fillMaxWidth().testTag("private_checklist"),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+    ) {
         blocks.forEachIndexed { index, block ->
             key(index) {
                 val requester = remember { FocusRequester() }
@@ -210,7 +214,7 @@ internal fun NoteChecklistEditor(
                         onValueChange = { update(replace(index, listOf(NoteBlock.Words(it)))) },
                         placeholder = { Text(stringResource(R.string.note)) },
                         textStyle = MaterialTheme.typography.bodyLarge,
-                        colors = borderlessFieldColors(),
+                        colors = oliveTextFieldColors(),
                         enabled = enabled,
                         modifier = Modifier.fillMaxWidth().focusRequester(requester).keepVisibleWhileTyping(),
                     )
@@ -269,7 +273,7 @@ private fun ChecklistRow(
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 textDecoration = if (block.done) TextDecoration.LineThrough else null,
             ),
-            colors = borderlessFieldColors(),
+            colors = oliveTextFieldColors(),
             enabled = enabled,
             modifier = Modifier.weight(1f).focusRequester(requester).testTag("private_check_text").keepVisibleWhileTyping(),
         )

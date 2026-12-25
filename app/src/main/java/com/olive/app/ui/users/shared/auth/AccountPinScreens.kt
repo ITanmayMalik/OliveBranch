@@ -111,7 +111,7 @@ internal fun AppPinSetup(session: SessionViewModel, onBack: () -> Unit) {
     val totalRequired = completedBeforePin + 2
     FormColumn {
         OnboardingTitle(
-            uiText(R.string.entry_setup_title), uiText(R.string.entry_new_pin_description),
+            uiText(R.string.entry_setup_title), uiText(R.string.v4_pin_hint),
             stringResource(R.string.olive_branch),
         )
         OnboardingProgress(
@@ -320,7 +320,11 @@ internal fun SystemPinPrompt(session: SessionViewModel, challenge: Int) {
                             },
                         decorator = { innerField ->
                             Box(
-                                Modifier.fillMaxWidth().heightIn(min = 64.dp),
+                                Modifier.fillMaxWidth().heightIn(min = 80.dp).border(
+                                    2.dp,
+                                    if (pinError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                    MaterialTheme.shapes.large,
+                                ),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) { innerField() }
@@ -332,8 +336,8 @@ internal fun SystemPinPrompt(session: SessionViewModel, challenge: Int) {
             }
             Status(session)
             Button(onClick = ::submit, enabled = !session.account.busy,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("unlock_submit")) {
-                Text(stringResource(R.string.a11y_unlock))
+                modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).testTag("unlock_submit")) {
+                Text(stringResource(R.string.a11y_unlock), style = MaterialTheme.typography.titleMedium)
             }
         }
     }
@@ -357,7 +361,7 @@ private fun PinDots(expectedLength: Int?, enteredLength: Int, isError: Boolean) 
     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         repeat(expectedLength ?: enteredLength) { index ->
             Box(
-                Modifier.size(22.dp)
+                Modifier.size(24.dp)
                     .testTag("unlock_pin_dot_$index")
                     .background(if (index < enteredLength) fill else Color.Transparent, CircleShape)
                     .border(1.5.dp, if (index < enteredLength) fill else outline, CircleShape),

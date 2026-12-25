@@ -4,8 +4,8 @@ package com.olive.app.data.helper
 /** What kind of answer a message needs. */
 internal enum class HelperIntent { URGENT, DECLINED, WHO_TO_CONTACT, PLAN_HELP, LOOKUP, ACTION, ADVICE, APP_HELP, EVERYDAY }
 
-/** Parts of the account that can be looked up. */
-internal enum class HelperLookup { NOTES, DOCUMENTS, MESSAGES, CONTACTS, ADDRESS, PROFILE, ACTIVITY, LOCATION }
+/** Lists and pages that can be looked up. Single facts, such as a name, are read by [HelperFacts]. */
+internal enum class HelperLookup { NOTES, DOCUMENTS, MESSAGES, CONTACTS, ACTIVITY, LOCATION }
 
 /**
  * Situations with general guidance.
@@ -104,10 +104,20 @@ internal object HelperIntents {
             "quitter l'application|quitter la discussion|quitter le groupe|离开应用|离开群|离开聊天"
     )
 
+    // Somebody having the person's address or number is a worry, not a question about the address.
+    private val found = Regex(
+        "\\b(he|she|they|someone|somebody|my (ex|husband|wife|partner|boyfriend|girlfriend))\\b( \\w+){0,2} (know|knows|knew|found|find|finds|has|have|got)( out)? " +
+            "(my (new |home |phone |cell )?(address|number)|where i (live|am|work))\\b|" +
+            "\\b(il|elle|ils|on|quelqu un|mon ex|mon mari|ma femme)\\b( \\w+){0,2} (sait|savent|connait|connaissent|trouve|decouvert|a) (mon (adresse|numero)|ou (j habite|je (vis|suis|travaille)))\\b|" +
+            "\\b(el|ella|ellos|alguien|mi ex|mi marido|mi esposo|mi pareja)\\b( \\w+){0,2} (sabe|saben|conoce|encontro|descubrio|tiene) (mi (direccion|numero)|donde (vivo|estoy|trabajo))\\b|" +
+            "(يعرف|تعرف|يعرفون|عرف|عرفت|وجد|اكتشف|لديه|لديها) (زوجي |شخص |احد )?(عنواني|رقمي|رقم هاتفي|مكاني|اين (اسكن|اعيش|اعمل))|" +
+            "(他|她|他们|有人|前夫|前任|丈夫|老公)(已经)?(知道|发现|找到|拿到|有)了?我(的?(新)?(地址|住址|电话|号码|手机号)|住在?(哪里|哪儿|哪))"
+    )
+
     /** The situation a question is about, or null. General requests for advice come last. */
     fun advice(folded: String): HelperAdvice? = HelperAdvice.entries.firstOrNull { topic ->
         has(folded, topic.terms) && !(topic == HelperAdvice.LEAVING && has(folded, leavingSomethingElse))
-    }
+    } ?: HelperAdvice.GENERAL.takeIf { found.containsMatchIn(folded) }
 
     private val whoToContact = Regex(
         "\\bwho (can|do|should|could|would|to|might) (i )?(\\w+ ){0,2}?(call|text|contact|message|talk|turn|tell|ask|stay|go|reach|trust|help)\\b|" +
@@ -163,7 +173,6 @@ internal object HelperIntents {
         if (isHowTo(folded)) return null
         if (asksForNoteContent(folded)) return HelperLookup.NOTES
         if (!has(folded, showWords) && (explicit || !has(folded, ownWords))) return null
-        if (has(folded, addressWords)) return HelperLookup.ADDRESS
         arabicOwn.entries.firstOrNull { has(folded, it.value) }?.let { return it.key }
         return when {
             HelperConcept.NOTES in concepts -> HelperLookup.NOTES
@@ -172,7 +181,6 @@ internal object HelperIntents {
             HelperConcept.CONTACTS in concepts -> HelperLookup.CONTACTS
             HelperConcept.LOCATION in concepts -> HelperLookup.LOCATION
             HelperConcept.ACTIVITY in concepts -> HelperLookup.ACTIVITY
-            HelperConcept.PROFILE in concepts -> HelperLookup.PROFILE
             else -> null
         }
     }

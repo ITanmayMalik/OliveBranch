@@ -122,7 +122,7 @@ internal const val APPEARANCE_KEY = "appearance"
 internal const val PULL_CHAIN_THRESHOLD_DP = 26f
 internal const val PULL_CHAIN_MAX_DP = 52f
 internal const val PULL_CHAIN_MAX_ANGLE_DEG = 78f
-internal val PULL_CHAIN_LENGTH_DP = 52.dp
+internal val PULL_CHAIN_LENGTH_DP = 120.dp
 
 internal data class PullChainVector(
     val angleDeg: Float,

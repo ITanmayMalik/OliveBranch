@@ -18,6 +18,16 @@ import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 class SafetyDocumentActionsTest {
+    private class RecordingCopies : DocumentCopyTarget {
+        var fail = false
+        val written = mutableListOf<Pair<String, Uri>>()
+        val discarded = mutableListOf<Uri>()
+        override fun write(source: File, destination: Uri) {
+            if (fail) error("Synthetic full storage")
+            written += source.readText() to destination
+        }
+        override fun discardEmpty(destination: Uri) { discarded += destination }
+    }
     private class Fixture:AutoCloseable {
         val f=SessionRuntimeFixture()
         val repo=mock(SafetyDocumentDataSource::class.java)
@@ -26,7 +36,8 @@ class SafetyDocumentActionsTest {
         lateinit var snapshot:(DocumentListSnapshot)->Unit
         lateinit var error:(String)->Unit
         var closed=false
-        val controller=SafetyDocumentsController(f.application, f.scope, repo, media, failureMessageResolver = { "Access denied" })
+        val copies=RecordingCopies()
+        val controller=SafetyDocumentsController(f.application, f.scope, repo, media, failureMessageResolver = { "Access denied" }, copies = copies)
         init {
             doAnswer { call -> snapshot=call.getArgument(1);error=call.getArgument(2);ChatSubscription { closed=true } }.`when`(repo)
                 .observeFor(anyString(),any<(DocumentListSnapshot)->Unit>() ?: {},any<(String)->Unit>() ?: {})
@@ -63,6 +74,64 @@ class SafetyDocumentActionsTest {
             verify(t.media).removeOfflineCopy(t.doc,"owner")
             t.controller.delete(t.doc,"owner")
             verify(t.repo).delete(t.doc,"owner")
+            assertFalse(t.controller.state.loading)
+        }
+    }
+    @Test
+    fun savingACopyWritesTheOpenedFileAndRemovesThePrivateTemporaryCopy() = runBlocking<Unit> {
+        Fixture().use { t ->
+            val opened = File.createTempFile("synthetic-save-", ".pdf", t.f.application.cacheDir).apply { writeText("readable") }
+            `when`(t.media.downloadFile(t.doc, "owner")).thenReturn(OpenedMedia(t.doc, opened))
+            val place = Uri.parse("content://fixture/saved")
+            var result: Pair<Boolean, String?>? = null
+            t.controller.saveCopy("doc", place) { saved, reason -> result = saved to reason }
+            t.f.await { result != null }
+            assertEquals(true to null, result)
+            assertEquals(listOf("readable" to place), t.copies.written)
+            assertTrue(t.copies.discarded.isEmpty())
+            assertFalse(opened.exists())
+        }
+    }
+    @Test
+    fun failedOrRefusedCopiesReportFailureAndCleanUpThePickedPlace() = runBlocking<Unit> {
+        Fixture().use { t ->
+            val place = Uri.parse("content://fixture/saved")
+            val results = mutableListOf<Boolean>()
+            // Full storage: the readable temporary file must still be removed.
+            val opened = File.createTempFile("synthetic-save-", ".pdf", t.f.application.cacheDir).apply { writeText("readable") }
+            `when`(t.media.downloadFile(t.doc, "owner")).thenReturn(OpenedMedia(t.doc, opened))
+            t.copies.fail = true
+            t.controller.saveCopy("doc", place) { saved, _ -> results += saved }
+            t.f.await { results.size == 1 }
+            assertFalse(opened.exists())
+            // Unknown files and files owned by someone else are never opened.
+            t.copies.fail = false
+            t.controller.saveCopy("missing", place) { saved, _ -> results += saved }
+            t.f.await { results.size == 2 }
+            val foreign = t.doc.copy(id = "foreign", ownerUid = "friend")
+            t.snapshot(DocumentListSnapshot(listOf(t.doc, foreign), DocumentListSource.SERVER, 102))
+            t.controller.saveCopy("foreign", place) { saved, _ -> results += saved }
+            t.f.await { results.size == 3 }
+            assertEquals(listOf(false, false, false), results)
+            assertTrue(t.copies.written.isEmpty())
+            assertEquals(3, t.copies.discarded.size)
+            verify(t.media, never()).downloadFile(foreign, "owner")
+        }
+    }
+    @Test
+    fun sharingReportsAPlainFailureAndASuccessSurvivesAFailedReload() = runBlocking<Unit> {
+        Fixture().use { t ->
+            var completed = 0
+            `when`(t.repo.share(t.doc, "owner", mapOf("bad" to "bad_fixture"))).thenAnswer { error("Technical detail") }
+            t.controller.share(t.doc, "owner", mapOf("bad" to "bad_fixture")) { completed++ }
+            assertEquals(0, completed)
+            assertNotNull(t.controller.state.error)
+            assertNotEquals("Technical detail", t.controller.state.error)
+            assertFalse(t.controller.state.loading)
+            `when`(t.repo.listFor("owner")).thenAnswer { error("Synthetic lost connection") }
+            t.controller.share(t.doc, "owner", mapOf("friend" to "fixture_friend")) { completed++ }
+            assertEquals(1, completed)
+            assertNull(t.controller.state.error)
             assertFalse(t.controller.state.loading)
         }
     }

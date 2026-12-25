@@ -83,10 +83,10 @@ internal fun StaffPortal(session: SessionViewModel) {
     var quickMenuOpen by remember { mutableStateOf(false) }
     LaunchedEffect(page) { quickMenuOpen = false }
     val staffMenuItems = listOf(
-        OliveQuickMenuItem(R.string.helper_title, Icons.Outlined.AutoAwesome, "staff_menu_helper", OliveTileColor.Plum) {
+        OliveQuickMenuItem(R.string.helper_title, Icons.Outlined.AutoAwesome, "staff_menu_helper", OliveTileColor.Honey) {
             page = StaffPage.Helper
         },
-        OliveQuickMenuItem(R.string.account_settings, Icons.Outlined.Settings, "staff_menu_settings", OliveTileColor.Honey) {
+        OliveQuickMenuItem(R.string.account_settings, Icons.Outlined.Settings, "staff_menu_settings", OliveTileColor.Plum) {
             settingsTab = SettingsCategory.Profile
             page = StaffPage.Settings
         },
@@ -285,21 +285,21 @@ private fun StaffDashboard(
             OliveRoleTileGrid(
                 listOf(
                     RoleHubTile(
-                        R.string.support_conversations, R.string.staff_conversations_assigned_help,
+                        R.string.support_conversations,
                         Icons.Outlined.Forum, OliveTileColor.Sky, "staff_tab_messages",
                         badge = session.messages.pendingActionCount, onClick = onMessages,
                     ),
                     RoleHubTile(
-                        R.string.safety_inbox, R.string.staff_safety_plans_description,
+                        R.string.safety_inbox,
                         Icons.Outlined.HealthAndSafety, OliveTileColor.Leaf, "staff_tab_plans", onClick = onSafetyPlans,
                     ),
                     RoleHubTile(
-                        R.string.support_hotlines, R.string.staff_resources_help,
+                        R.string.support_hotlines,
                         Icons.Outlined.PhoneInTalk, OliveTileColor.Rose, "staff_tab_resources",
                         enabled = session.profile != null, onClick = onResources,
                     ),
                     RoleHubTile(
-                        R.string.organization_live_map, R.string.organization_live_map_staff_description,
+                        R.string.organization_live_map,
                         Icons.Outlined.LocationOn, OliveTileColor.Teal, "staff_tab_map", onClick = onMap,
                     ),
                 ),
@@ -370,7 +370,7 @@ private fun StaffAccountSection(
             title = stringResource(R.string.ui_profile),
             subtitle = stringResource(R.string.ui_signed_in_as_value, session.coverUsername),
             icon = Icons.Outlined.PersonOutline,
-            iconTint = OliveTileColor.Sky,
+            iconTint = OliveTileColor.Plum,
             onClick = { onSettings(SettingsCategory.Profile) },
             modifier = Modifier.testTag("staff_profile"),
         )
@@ -383,12 +383,11 @@ private fun StaffAccountSection(
         OliveRow(
             title = stringResource(R.string.app_permissions_tab),
             icon = Icons.Outlined.Tune,
-            iconTint = OliveTileColor.Teal,
+            iconTint = OliveTileColor.Plum,
             onClick = { onSettings(SettingsCategory.Permissions) },
         )
         OliveRow(
             title = stringResource(R.string.helper_title),
-            subtitle = stringResource(R.string.helper_greeting),
             icon = Icons.AutoMirrored.Outlined.HelpOutline,
             iconTint = OliveTileColor.Honey,
             divider = false,

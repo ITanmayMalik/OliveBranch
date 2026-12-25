@@ -1,13 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 <string name="safe_contact_home_help">Stay connected and respond when someone you trust reaches out.</string>
-<string name="safe_contact_messages_help">Find trusted connections and keep conversations together.</string>
-<string name="safe_contact_notes_help">Keep your own private notes and incident records.</string>
 <string name="safe_contact_changes_waiting">Profile changes are saved on this device and waiting to sync.</string>
-    <string name="safe_contact_profile_intro">Review the information connected to your Safe Contact account.</string>
     <string name="safe_contact_edit_profile">Edit profile and account settings</string>
-    <string name="safe_contact_safety_plan_help">View safety plans that users have shared with you.</string>
-    <string name="safe_contact_documents_help">Store your files and open documents shared with you.</string>
     <string name="safe_contact_shared_plans_intro">Open plans that users have explicitly shared with your account.</string>
     <string name="safe_contact_no_shared_plans">No shared safety plans</string>
     <string name="safe_contact_no_shared_plans_help">A plan appears here after a connected user chooses to share it with you.</string>
@@ -18,7 +13,6 @@
     <string name="safety_save_sharing">Save sharing access</string>
     <string name="documents_storage_help">Keep photos, videos and important documents together.</string>
     <string name="documents_add">Upload a file</string>
-    <string name="documents_camera">Camera</string>
     <string name="camera_title">Private camera</string>
     <string name="camera_photo">Photo</string>
     <string name="camera_video">Video</string>
@@ -40,8 +34,6 @@
     <string name="documents_upload_failed">The file could not be uploaded.</string>
     <string name="documents_video_memory_failed">This video requires more memory than this device can safely use. Try recording at 1080p/30 FPS or choose a shorter video.</string>
     <string name="documents_media_memory_failed">This file requires more memory than this device can safely use. Choose a smaller file and try again.</string>
-    <string name="documents_preparing_upload">Preparing encrypted upload</string>
-    <string name="documents_preparing_upload_help">The selected file is being processed and encrypted on this device.</string>
     <string name="documents_upload_queued">Waiting for a connection</string>
     <string name="documents_upload_waiting_retry">Upload paused — retrying automatically</string>
     <string name="documents_upload_starting">Starting secure upload</string>
@@ -64,23 +56,16 @@
     <string name="documents_account_required">File storage requires a signed-in online account.</string>
     <string name="documents_all">All</string>
     <string name="documents_empty">No files here yet</string>
-    <string name="documents_empty_help">Upload your own file or ask a connected user to share one with you.</string>
-    <string name="documents_yours">Your file</string>
     <string name="documents_shared_by">Shared by %1$s</string>
-<string name="documents_private_viewer">Private in-app viewer</string>
     <string name="documents_pdf_page">Page %1$d of %2$d</string>
     <string name="documents_preview_unavailable">Preview unavailable</string>
     <string name="documents_preview_supported">Images, videos, PDFs, text files and Word .docx files open privately inside Olive Branch.</string>
-    <string name="documents_choose_source">Choose what to upload</string>
-    <string name="documents_choose_source_help">Open the private camera to take a photo, record a video or scan a document, or select an existing file from your device.</string>
     <string name="documents_choose_media">Photo or video</string>
     <string name="documents_choose_document">Browse files (PNG, MP4, PDF, docs)</string>
     <string name="camera_flip">Switch front or back camera</string>
-    <string name="location_share_in_chat_help">Share your encrypted live location with this contact.</string>
     <string name="shared_live_location">Shared live location</string>
     <string name="open_location_map">Open location map</string>
     <string name="documents_share_title">Share this file</string>
-    <string name="documents_share_help">Choose up to 10 accepted friends. Only the selected accounts can open this file.</string>
     <string name="open">Open</string>
     <string name="share">Share</string>
     <string name="documents_offline_index">Showing your encrypted offline index. Changes sync when connected.</string>
@@ -91,7 +76,6 @@
     <string name="documents_available_offline">Available offline</string>
     <string name="documents_recently_cached">Recently cached and may be removed automatically</string>
     <string name="documents_recent_cache_title">Recent file caching</string>
-    <string name="documents_recent_cache_help">Automatically keep recently opened encrypted files offline. Automatic copies share a 250 MB limit and this setting is off by default.</string>
     <string name="documents_offline_revalidation_required">Reconnect to confirm access before opening this shared file.</string>
     <string name="documents_network_required">Connect to the internet to access this file.</string>
     <string name="documents_access_revoked">You no longer have access to this file. Its offline copy was removed.</string>
@@ -104,7 +88,5 @@
     <string name="documents_ciphertext_authentication_failed">The encrypted file could not be authenticated. It may be damaged or use a different recovery key.</string>
     <string name="documents_account_mismatch">This offline copy belongs to a different account.</string>
     <string name="documents_storage_full">There is not enough device storage for this offline copy.</string>
-    <string name="documents_download_failed">The encrypted file could not be downloaded. Please retry.</string>
     <string name="documents_device_verification_failed">This app installation could not be verified. Reopen the app and try again.</string>
-    <string name="documents_open_failed">The encrypted file could not be opened.</string>
 </resources>

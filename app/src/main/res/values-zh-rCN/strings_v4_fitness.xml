@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitness_v4_no_match">没有找到这种食物。</string>
+    <string name="fitness_v4_search_down">食物搜索目前无法使用。</string>
+    <string name="fitness_v4_add_yourself">自行添加</string>
+    <!-- Same order as commonFoodFacts. The first part is the name; the rest are extra search words. -->
+    <string-array name="fitness_v4_common_foods">
+        <item>芝士披萨|比萨</item>
+        <item>汉堡</item>
+        <item>炸薯条</item>
+        <item>熟鸡胸肉</item>
+        <item>熟牛肉末</item>
+        <item>熟三文鱼|鲑鱼</item>
+        <item>水浸金枪鱼|吞拿鱼</item>
+        <item>水煮蛋|鸡蛋</item>
+        <item>白米饭</item>
+        <item>糙米饭</item>
+        <item>熟意大利面|意面</item>
+        <item>白面包|吐司</item>
+        <item>全麦面包|吐司</item>
+        <item>燕麦粥</item>
+        <item>水煮土豆|马铃薯</item>
+        <item>香蕉</item>
+        <item>苹果</item>
+        <item>橙子</item>
+        <item>草莓</item>
+        <item>葡萄</item>
+        <item>牛油果|鳄梨</item>
+        <item>番茄|西红柿</item>
+        <item>胡萝卜</item>
+        <item>熟西兰花</item>
+        <item>黄瓜</item>
+        <item>生菜|沙拉</item>
+        <item>低脂牛奶</item>
+        <item>原味酸奶</item>
+        <item>切达奶酪|芝士</item>
+        <item>咸黄油</item>
+        <item>花生酱</item>
+        <item>杏仁|坚果</item>
+        <item>熟扁豆</item>
+        <item>熟红腰豆|豆子</item>
+        <item>熟鹰嘴豆</item>
+        <item>老豆腐</item>
+        <item>黑咖啡</item>
+        <item>橙汁</item>
+        <item>可乐|汽水</item>
+        <item>牛奶巧克力</item>
+        <item>香草冰淇淋</item>
+        <item>羊角面包|可颂</item>
+    </string-array>
+</resources>

@@ -1,14 +1,27 @@
 // Personal accounts connect through expiring, single-use invitations.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
-const {randomBytes, createHash} = require("node:crypto");
+const {randomInt, createHash} = require("node:crypto");
 const {db, auth, FieldValue} = require("./firebaseAdminClient");
 const {safetyCaller} = require("./safetyPlanAccess");
 const {roleFromUser} = require("./accountPolicy");
 
 const LIFETIME = 48 * 60 * 60 * 1000;
+const CODE_DIGITS = 8;
+const CODE_TRIES = 5;
+// Eight digits can be guessed, so attempts are limited for each account. The limit shared by all accounts is a
+// far higher backstop, because a low one would let a few accounts block everyone else's invites.
+const LIMITS = {
+  window: {span: 15 * 60 * 1000, count: 10},
+  day: {span: 24 * 60 * 60 * 1000, count: 30},
+  shortCodes: {span: 60 * 60 * 1000, count: 3000},
+};
 const options = {enforceAppCheck: true};
 const hash = code => createHash("sha256").update(code).digest("hex");
 const unavailable = () => new HttpsError("failed-precondition", "This invite has expired, was refreshed, or has already been used.");
+const newCode = () => String(randomInt(0, 10 ** CODE_DIGITS)).padStart(CODE_DIGITS, "0");
+const isShortCode = code => new RegExp(`^\\d{${CODE_DIGITS}}$`).test(code);
+const shortCodeAttempts = () => db.collection("friendInviteLimits").doc("short-codes");
+const tooManyAttempts = message => new HttpsError("resource-exhausted", message);
 function active(invite, now) {
   return Boolean(invite && invite.expiresAt > now && !invite.claimedBy && !invite.revokedAt);
 }
@@ -28,14 +41,19 @@ async function currentInvite(request, create) {
   const caller = await personalCaller(request);
   const owner = db.collection("friendInviteOwners").doc(caller.uid);
   const now = Date.now();
-  const code = randomBytes(9).toString("base64url");
-  const codeHash = hash(code);
   return db.runTransaction(async tx => {
     const previous = (await tx.get(owner)).data();
     if (active(previous, now) && (!create || request.data?.refresh !== true)) return presentation(previous);
     if (!create) return null;
-    const reference = db.collection("friendInvites").doc(codeHash);
-    if ((await tx.get(reference)).exists) throw new HttpsError("aborted", "Please generate the invite again.");
+    let code, codeHash, reference;
+    for (let tries = 0; !reference; tries++) {
+      if (tries === CODE_TRIES) throw new HttpsError("aborted", "Please generate the invite again.");
+      code = newCode();
+      codeHash = hash(code);
+      const candidate = db.collection("friendInvites").doc(codeHash);
+      // A used or expired code is never handed out again.
+      if (!(await tx.get(candidate)).exists) reference = candidate;
+    }
     const value = {ownerUid: caller.uid, code, codeHash, expiresAt: now + LIFETIME, claimedBy: "", revokedAt: 0};
     if (previous?.codeHash && active(previous, now)) {
       tx.update(db.collection("friendInvites").doc(previous.codeHash), {revokedAt: now});
@@ -46,19 +64,44 @@ async function currentInvite(request, create) {
   });
 }
 
-async function claimInvite(request) {
-  const caller = await personalCaller(request);
-  const code = typeof request.data?.code === "string" ? request.data.code.trim() : "";
-  if (!/^[A-Za-z0-9_-]{8,32}$/.test(code)) throw new HttpsError("invalid-argument", "Enter a valid invite code.");
-  // Count rejected attempts too. No invite details are exposed to unauthenticated visitors.
-  const attempt = db.collection("friendInviteAttempts").doc(caller.uid);
+// Counts one more attempt in a time span, or returns null once the limit is reached.
+function countAttempt(start, count, limit, now) {
+  if (!(start > now - limit.span)) return {start: now, count: 1};
+  return count >= limit.count ? null : {start, count: count + 1};
+}
+
+// Attempts are counted before the code is checked, so parallel requests cannot get around the limit.
+async function reserveAttempt(attempt, shortCode) {
   await db.runTransaction(async tx => {
     const now = Date.now();
     const previous = (await tx.get(attempt)).data();
-    const sameWindow = previous?.windowStart > now - 15 * 60 * 1000;
-    if (sameWindow && previous.count >= 60) throw new HttpsError("resource-exhausted", "Too many attempts. Try again in 15 minutes.");
-    tx.set(attempt, {windowStart: sameWindow ? previous.windowStart : now, count: sameWindow ? previous.count + 1 : 1});
+    const shared = shortCode ? (await tx.get(shortCodeAttempts())).data() : null;
+    const window = countAttempt(previous?.windowStart, previous?.count, LIMITS.window, now);
+    if (!window) throw tooManyAttempts("Too many attempts. Try again in 15 minutes.");
+    const day = countAttempt(previous?.dayStart, previous?.dayCount, LIMITS.day, now);
+    if (!day) throw tooManyAttempts("Too many attempts. Try again tomorrow.");
+    const all = shortCode ? countAttempt(shared?.windowStart, shared?.count, LIMITS.shortCodes, now) : null;
+    if (shortCode && !all) throw tooManyAttempts("Invites are busy. Try again in an hour.");
+    tx.set(attempt, {windowStart: window.start, count: window.count, dayStart: day.start, dayCount: day.count});
+    if (all) tx.set(shortCodeAttempts(), {windowStart: all.start, count: all.count});
   });
+}
+
+// Gives back only the attempt that succeeded. Clearing the count would let one good code reset the limit.
+function refundAttempt(tx, attempt, own, shared) {
+  if (own) tx.set(attempt, {...own, count: Math.max(0, own.count - 1), dayCount: Math.max(0, own.dayCount - 1)});
+  if (shared) tx.set(shortCodeAttempts(), {...shared, count: Math.max(0, shared.count - 1)});
+}
+
+async function claimInvite(request) {
+  const caller = await personalCaller(request);
+  // People type the code in groups, so spaces are ignored. Longer codes issued earlier still work.
+  const code = typeof request.data?.code === "string" ? request.data.code.replace(/\s+/g, "") : "";
+  if (!/^[A-Za-z0-9_-]{8,32}$/.test(code)) throw new HttpsError("invalid-argument", "Enter a valid invite code.");
+  // Count rejected attempts too. No invite details are exposed to unauthenticated visitors.
+  const attempt = db.collection("friendInviteAttempts").doc(caller.uid);
+  const shortCode = isShortCode(code);
+  await reserveAttempt(attempt, shortCode);
   const reference = db.collection("friendInvites").doc(hash(code));
   const initial = (await reference.get()).data();
   if (!initial || initial.ownerUid === caller.uid) {
@@ -80,13 +123,15 @@ async function claimInvite(request) {
   const friendship = db.collection("friendships").doc(friendshipId);
   const conversation = db.collection("conversations").doc(friendshipId);
   return db.runTransaction(async tx => {
-    const [invite, owner, existingFriendship, existingConversation] = await Promise.all([
+    const [invite, owner, existingFriendship, existingConversation, own, shared] = await Promise.all([
       tx.get(reference), tx.get(ownerReference), tx.get(friendship), tx.get(conversation),
+      tx.get(attempt), shortCode ? tx.get(shortCodeAttempts()) : null,
     ]);
+    const refund = () => refundAttempt(tx, attempt, own.data(), shared?.data());
     const value = invite.data();
     // A network retry by the successful claimant returns its previous result.
     if (value?.claimedBy === caller.uid) {
-      tx.delete(attempt);
+      refund();
       return {friendshipId, username: ownerName};
     }
     if (!active(value, Date.now()) || owner.get("codeHash") !== hash(code)) throw unavailable();
@@ -110,7 +155,7 @@ async function claimInvite(request) {
     tx.delete(db.collection("friendRequests").doc(`${initial.ownerUid}--${caller.uid}`));
     tx.update(reference, {claimedBy: caller.uid, claimedAt: FieldValue.serverTimestamp()});
     tx.update(ownerReference, {claimedBy: caller.uid});
-    tx.delete(attempt);
+    refund();
     return {friendshipId, username: ownerName};
   });
 }
@@ -118,4 +163,4 @@ async function claimInvite(request) {
 exports.friendInviteCurrent = onCall(options, request => currentInvite(request, false));
 exports.friendInviteCreate = onCall(options, request => currentInvite(request, true));
 exports.friendInviteClaim = onCall(options, claimInvite);
-exports._test = {active, currentInvite, claimInvite, LIFETIME};
+exports._test = {active, currentInvite, claimInvite, LIFETIME, LIMITS};

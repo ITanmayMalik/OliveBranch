@@ -89,7 +89,10 @@ internal fun SharedEntryViewer(session: SessionViewModel) {
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
         ) {
-            Box(Modifier.fillMaxSize()) {
+            // The bars below keep this width free, so Quick Exit never covers their buttons.
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.olive.app.ui.shared.LocalTopEndReserve provides if (quickExit != null) 72.dp else 0.dp,
+            ) { Box(Modifier.fillMaxSize()) {
                 val activeAttachment = openedAttachment
                 if (activeAttachment != null) {
                     SafetyDocumentViewer(activeAttachment.first, activeAttachment.second) {
@@ -121,7 +124,7 @@ internal fun SharedEntryViewer(session: SessionViewModel) {
                                 .verticalScroll(rememberScrollState())
                                 .padding(
                                     start = OliveSpace.xl, top = OliveSpace.sm, end = OliveSpace.xl,
-                                    bottom = if (quickExit != null) 92.dp else OliveSpace.xxl,
+                                    bottom = OliveSpace.xxl,
                                 ),
                             verticalArrangement = Arrangement.spacedBy(OliveSpace.xxl),
                         ) {
@@ -159,8 +162,8 @@ internal fun SharedEntryViewer(session: SessionViewModel) {
                         }
                     }
                 }
-                if (quickExit != null) FloatingQuickExit(quickExit, Modifier.align(Alignment.BottomEnd).padding(12.dp))
-            }
+                if (quickExit != null) FloatingQuickExit(quickExit, Modifier.align(Alignment.TopEnd).padding(horizontal = 12.dp, vertical = 2.dp), compact = true)
+            } }
         }
     }
 }

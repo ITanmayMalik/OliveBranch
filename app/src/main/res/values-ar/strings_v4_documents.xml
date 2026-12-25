@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="docs_v4_add_file">إضافة ملف</string>
+    <string name="docs_v4_filter_files">ملفات</string>
+    <string name="docs_v4_preparing">جارٍ تجهيز ملفك</string>
+    <string name="docs_v4_empty_help">أضف ملفًا لحفظه بأمان هنا.</string>
+    <string name="docs_v4_saved_list">تُعرض القائمة المحفوظة على هذا الهاتف.</string>
+    <string name="docs_v4_keep_offline">الإبقاء دون اتصال</string>
+    <string name="docs_v4_private_file">ملف خاص</string>
+    <string name="docs_v4_shared_with">تمت المشاركة مع %1$d</string>
+    <string name="docs_v4_shared">تمت مشاركة الملف.</string>
+    <string name="docs_v4_share_stopped">لم يعد هذا الملف مشتركًا.</string>
+    <string name="docs_v4_stop_sharing">إيقاف المشاركة</string>
+    <string name="docs_v4_share_failed">تعذرت مشاركة هذا الملف. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="docs_v4_share_help">لا يمكن فتحه إلا لمن تختارهم.</string>
+    <string name="docs_v4_share_need_contact">تحتاج إلى جهة اتصال قبل مشاركة هذا الملف. أضف شخصًا في الرسائل وانتظر قبوله.</string>
+    <string name="docs_v4_add_contact">إضافة جهة اتصال</string>
+    <string name="docs_v4_contacts_loading">جارٍ تحميل جهات اتصالك</string>
+    <string name="docs_v4_save_phone">حفظ في الهاتف</string>
+    <string name="docs_v4_save_title">هل تريد حفظ نسخة في هاتفك؟</string>
+    <string name="docs_v4_save_warning">ستكون النسخة خارج منطقتك الخاصة. قد يراها أي شخص يمكنه استخدام هذا الهاتف.</string>
+    <string name="docs_v4_save_confirm">اختر مكان الحفظ</string>
+    <string name="docs_v4_saving">جارٍ حفظ نسختك</string>
+    <string name="docs_v4_saved">تم حفظ النسخة في هاتفك.</string>
+    <string name="docs_v4_save_failed">تعذر حفظ النسخة. حاول مرة أخرى.</string>
+    <string name="docs_v4_open_failed">تعذر فتح هذا الملف.</string>
+    <string name="docs_v4_download_failed">تعذر تنزيل هذا الملف. حاول مرة أخرى.</string>
+</resources>

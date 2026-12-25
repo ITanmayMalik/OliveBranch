@@ -25,7 +25,7 @@ import com.olive.app.R
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.AdminAccountSummary
 import com.olive.app.ui.shared.*
-import com.olive.app.ui.shared.OliveTextButton as TextButton
+import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.navigation.Status
 
@@ -49,7 +49,7 @@ internal fun StaffManagement(session: SessionViewModel, onBack: () -> Unit) {
             onBack = onBack,
             scrolled = scroll.value > 0,
             actions = {
-                TextButton(onClick = session::refreshAdminStaff, enabled = !session.busy) {
+                OutlinedButton(onClick = session::refreshAdminStaff, enabled = !session.busy) {
                     Text(stringResource(R.string.refresh))
                 }
             },
@@ -59,10 +59,7 @@ internal fun StaffManagement(session: SessionViewModel, onBack: () -> Unit) {
                 .padding(horizontal = OliveSpace.lg).padding(bottom = OlivePrivateLayout.FloatingActionClearance),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            OliveLargeTitle(
-                title = stringResource(R.string.admin_staff_management),
-                subtitle = stringResource(R.string.admin_staff_management_description),
-            )
+            OliveLargeTitle(title = stringResource(R.string.admin_staff_management))
             if (session.showAdminStaffSkeleton) LoadingSkeleton(SkeletonLayout.StaffWorkload)
             else if (staff.isEmpty() && session.adminStaffError == null) {
                 OliveEmptyState(Icons.Outlined.Badge, stringResource(R.string.admin_no_staff_accounts), "")

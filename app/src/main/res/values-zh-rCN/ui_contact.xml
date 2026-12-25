@@ -18,14 +18,12 @@
     <string name="contact_new_message">新消息</string>
     <string name="contact_message_action">发消息</string>
     <string name="contact_places_title">你的空间</string>
-    <string name="contact_location_help">当对方选择分享时，查看他们分享给你的地点。</string>
     <string name="contact_visibility_title">你能看到什么</string>
     <string name="contact_can_see">你能看到</string>
     <string name="contact_can_see_help">发给你的消息，以及对方选择分享给你的笔记、文件、安全计划或地点。</string>
     <string name="contact_cannot_see">你看不到</string>
     <string name="contact_cannot_see_help">任何未分享的内容，包括对方的其他聊天。对方可以停止分享，这由他们决定。</string>
     <string name="contact_help_title">如何安全地帮助</string>
-    <string name="contact_help_footer">你不必解决所有问题。沉稳并随时可联系，就很有帮助。</string>
     <string name="contact_help_listen">倾听</string>
     <string name="contact_help_listen_detail">让对方想说多少就说多少。</string>
     <string name="contact_help_believe">相信对方</string>

@@ -28,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -75,6 +76,7 @@ internal class SafetyDocumentsController(
     },
     private val renderEmergencyReport: (Context, UserProfile, List<PrivateEntry>,
         EmergencyReportLocation?, Map<String, EmergencyReportMedia>) -> File = EmergencyReportPdf::create,
+    private val copies: DocumentCopyTarget = PhoneDocumentCopyTarget(context),
 ) {
     private val applicationContext = context.applicationContext
     private var generation = 0
@@ -625,8 +627,37 @@ internal class SafetyDocumentsController(
         ownerUid: String,
         recipients: Map<String, String>,
         onComplete: () -> Unit
-    ): Unit = run(refreshAfter = true, onComplete = onComplete) {
+    ): Unit = run(refreshAfter = true, fallbackError = R.string.docs_v4_share_failed, onComplete = onComplete) {
         checkNotNull(repository).share(document, ownerUid, recipients)
+    }
+
+    /**
+     * Opens one of the user's own documents and copies it to a place they picked outside the private area.
+     *
+     * @param documentId Document to copy. Files shared by other people are refused.
+     * @param destination Place returned by Android's file picker.
+     * @param onFinished Receives whether the copy was saved, and a reason when one can be explained.
+     */
+    fun saveCopy(documentId: String, destination: Uri, onFinished: (Boolean, String?) -> Unit) {
+        val viewerUid = state.ownerUid
+        val document = documentById(documentId)?.takeIf { it.ownerUid == viewerUid }
+        val token = generation
+        scope.launch {
+            val failure = runCatching {
+                val opened = openDocument(checkNotNull(document), checkNotNull(viewerUid))
+                try {
+                    check(token == generation) { "The account changed before the copy was saved" }
+                    withContext(Dispatchers.IO) { copies.write(opened.file, destination) }
+                } finally {
+                    opened.file.delete()
+                }
+            }.exceptionOrNull()
+            if (failure != null) withContext(NonCancellable + Dispatchers.IO) { copies.discardEmpty(destination) }
+            if (failure is CancellationException) throw failure
+            if (token == generation) onFinished(
+                failure == null, (failure as? MediaAccessException)?.let(::localizedFailure),
+            )
+        }
     }
 
     /**
@@ -680,12 +711,13 @@ internal class SafetyDocumentsController(
     /**
      * Runs one document task, reports its error, and refreshes the list when needed.
      *
-     * @param onComplete Called after the task finishes, whether it succeeded or failed.
+     * @param fallbackError Plain message shown instead of a technical error.
+     * @param onComplete Called after the task succeeds.
      * @param operation Suspending work to run for the document task.
      */
     private fun run(
         refreshAfter: Boolean = false,
-        fallbackError: String? = null,
+        fallbackError: Int? = null,
         onComplete: () -> Unit = {},
         operation: suspend () -> Unit
     ) {
@@ -695,13 +727,17 @@ internal class SafetyDocumentsController(
             state = state.copy(loading = true, error = null)
             runCatching { operation() }
                 .onSuccess {
-                    if (refreshAfter) refresh(ownerUid)
+                    // The write already worked, so a failed reload must not hide that from the user.
+                    if (refreshAfter) runCatching { refresh(ownerUid) }
                     if (token == generation && state.ownerUid == ownerUid) onComplete()
                 }
                 .onFailure {
                     if (token == generation) state =
-                        state.copy(error = if (it is MediaAccessException) localizedFailure(it)
-                        else it.localizedMessage ?: fallbackError)
+                        state.copy(error = when {
+                            it is MediaAccessException -> localizedFailure(it)
+                            fallbackError != null -> applicationContext.getString(fallbackError)
+                            else -> it.localizedMessage
+                        })
                 }
             if (token == generation) state = state.copy(loading = false)
         }
@@ -835,8 +871,8 @@ internal fun mediaFailureResource(failure: Throwable): Int {
         MediaAccessError.CIPHERTEXT_AUTHENTICATION_FAILED -> R.string.documents_ciphertext_authentication_failed
         MediaAccessError.ACCOUNT_MISMATCH -> R.string.documents_account_mismatch
         MediaAccessError.INSUFFICIENT_STORAGE -> R.string.documents_storage_full
-        MediaAccessError.DOWNLOAD_FAILED -> R.string.documents_download_failed
-        null -> R.string.documents_open_failed
+        MediaAccessError.DOWNLOAD_FAILED -> R.string.docs_v4_download_failed
+        null -> R.string.docs_v4_open_failed
     }
 }
 

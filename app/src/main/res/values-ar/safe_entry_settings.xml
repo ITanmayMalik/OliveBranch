@@ -4,7 +4,6 @@
     <string name="entry_set_pin_first">أعد رمز التطبيق أدناه قبل اختياره طريقة للدخول.</string>
     <string name="entry_settings_saved">تم حفظ إعدادات الدخول الآمن.</string>
     <string name="entry_current_method">الطريقة المفضلة: %1$s</string>
-    <string name="entry_backup_description">يمكنك إعداد الطريقتين معًا. يظل قفل الجهاز الطريقة المفضلة، ويمنحك رمز التطبيق الاحتياطي طريقة أخرى للدخول.</string>
     <string name="entry_use_device">إعداد قفل الجهاز واستخدامه</string>
     <string name="entry_use_pin">استخدام رمز التطبيق المحفوظ</string>
     <string name="entry_pin_setup">إعداد رمز التطبيق أو تغييره</string>

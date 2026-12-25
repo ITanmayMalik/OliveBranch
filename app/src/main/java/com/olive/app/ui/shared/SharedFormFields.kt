@@ -93,7 +93,10 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import kotlin.math.max
+import kotlinx.coroutines.flow.conflate
 
 /**
  * Renders the address fields composable.
@@ -208,19 +211,28 @@ internal fun AddressAutocomplete(
     var requested by remember { mutableStateOf(false) }
     val query = if (cityOnly) current.city else current.line1
     // IME dismissal clears field focus. It must not discard a list the user is selecting.
-    LaunchedEffect(query, requested) {
-        if (!requested || query.trim().length < 2 || !configured) {
+    // One lookup runs at a time and always finishes, then the newest text is looked up. Suggestions
+    // therefore keep updating during fast typing instead of waiting for a pause.
+    val latestQuery by rememberUpdatedState(query)
+    LaunchedEffect(requested, configured) {
+        if (!requested || !configured) {
             suggestions = emptyList()
             return@LaunchedEffect
         }
-        delay(50.milliseconds)
-        runCatching { autocomplete(query, cityOnly) }
-            .onSuccess { suggestions = it }
-            .onFailure {
-                if (it is CancellationException) throw it
+        snapshotFlow { latestQuery }.conflate().collect { typed ->
+            if (typed.trim().length < 2) {
                 suggestions = emptyList()
-                error = text(R.string.address_suggestions_are_unavailable_continue_entering_your_address)
+                return@collect
             }
+            delay(50.milliseconds)
+            runCatching { autocomplete(latestQuery, cityOnly) }
+                .onSuccess { found -> suggestions = if (latestQuery.trim().length < 2) emptyList() else found }
+                .onFailure {
+                    if (it is CancellationException) throw it
+                    suggestions = emptyList()
+                    error = text(R.string.address_suggestions_are_unavailable_continue_entering_your_address)
+                }
+        }
     }
     val effectiveShake = rememberFieldErrorShakeTrigger(fieldError ?: error, shakeTrigger)
     OutlinedTextField(
@@ -261,9 +273,10 @@ internal fun AddressAutocomplete(
                 error = null
             },
             shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surfaceVariant,
+            color = ElevatedPaper,
+            border = androidx.compose.foundation.BorderStroke(1.dp, OliveHairline),
         ) {
-            Column(Modifier.padding(12.dp)) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                 Text(suggestion.primary, style = MaterialTheme.typography.titleSmall)
                 if (suggestion.secondary.isNotBlank()) {
                     Text(suggestion.secondary, style = MaterialTheme.typography.bodySmall)

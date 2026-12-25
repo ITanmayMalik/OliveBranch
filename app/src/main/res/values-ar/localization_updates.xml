@@ -21,7 +21,6 @@
     <string name="hotline_filter_247">المتاحة دائماً فقط</string>
     <string name="idle_lock_recommended_hint">يوصى بمهلة دقيقة أو دقيقتين.</string>
     <string name="incident_date_invalid">اختر تاريخاً صحيحاً لا يتجاوز اليوم.</string>
-    <string name="incident_location_formats">أدخل إحداثيات، أو اختر عنواناً مقترحاً، أو صف أي موقع بكلماتك.</string>
     <string name="incident_location_lookup_failed">تعذر العثور على موقعك. حاول مجدداً أو أدخل عنواناً أو إحداثيات.</string>
     <string name="load_more_hotline_locations">تحميل المزيد من مواقع الدعم</string>
     <string name="loaded_hotline_locations">مواقع الدعم المحملة (%1$d)</string>
@@ -43,7 +42,6 @@
     <string name="requirement_met_status">مستوفى</string>
     <string name="requirement_not_met_status">غير مستوفى</string>
     <string name="safety_checklist_progress">تقدم قائمة التحقق</string>
-    <string name="settings_category_cover_entry">الواجهة التمويهية والدخول الخاص</string>
     <string name="settings_category_privacy">الخصوصية</string>
     <string name="settings_category_profile">الملف الشخصي والموقع</string>
     <string name="settings_cover_tab">التمويه والدخول</string>

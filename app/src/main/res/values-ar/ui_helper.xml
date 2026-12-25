@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="helper_title">المساعد الخاص</string>
-    <string name="helper_disclaimer">يعمل على هذا الهاتف. لا يُحفظ أي شيء تكتبه. وقد يخطئ.</string>
     <string name="helper_greeting">اسأل كيف تفعل شيئًا ما، أو أين تجد المساعدة.</string>
     <string name="helper_input_hint">اطرح سؤالًا</string>
     <string name="helper_send">إرسال</string>
@@ -29,8 +28,6 @@
     <string name="helper_open_page">فتح الصفحة</string>
     <string name="helper_open_page_for">فتح صفحة %1$s</string>
     <string name="helper_settings_title">إعدادات المساعد</string>
-    <string name="helper_model_adds">يعمل المساعد من دون أي تنزيل. ويضيف تنزيل الذكاء الاصطناعي الاختياري إجابات أكثر طبيعية تُكتب على هذا الهاتف.</string>
-    <string name="helper_model_size">حجم التنزيل: %1$s ميغابايت. ويشغل المساحة نفسها على هاتفك إلى أن تحذفه. يُفضّل استخدام Wi-Fi.</string>
     <string name="helper_model_unsupported">لا يمكن لهذا الهاتف تشغيل تنزيل الذكاء الاصطناعي. ولا يزال المساعد يعمل.</string>
     <string name="helper_model_downloading">جارٍ التنزيل: %1$d%%</string>
     <string name="helper_model_verifying">جارٍ التحقق من التنزيل…</string>
@@ -49,7 +46,6 @@
     <string name="helper_failed_checksum">كان التنزيل تالفًا ولم يُستخدم. حاول مجددًا.</string>
     <string name="helper_failed_load">تعذّر تشغيل الذكاء الاصطناعي على هذا الهاتف. ولا يزال المساعد يعمل.</string>
     <string name="helper_model_keep_open">يتوقف التنزيل مؤقتًا إذا غادرت هذه الصفحة، ويُستأنف في المرة القادمة من حيث توقف.</string>
-    <string name="helper_model_source">يأتي الملف (نحو %1$s ميغابايت) من موقع عام هو huggingface.co. يرى هذا الموقع عنوان الإنترنت الخاص بهاتفك. ولا يرى Olive ولا حسابك ولا أي سؤال تطرحه. يستهلك التنزيل بيانات ويظهر ضمن مساحة التطبيق.</string>
     <string name="helper_try_again">حاول مجددًا</string>
     <string name="helper_delete_partial">إزالة التنزيل غير المكتمل</string>
     <string name="helper_delete_partial_title">هل تريد إزالة التنزيل غير المكتمل؟</string>

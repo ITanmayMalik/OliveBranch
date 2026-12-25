@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_v4_needs_contact">أضف جهة اتصال في الرسائل أولاً، ثم يمكنك مشاركة هذا.</string>
+    <string name="share_v4_share">مشاركة</string>
+</resources>

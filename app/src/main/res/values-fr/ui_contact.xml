@@ -18,14 +18,12 @@
     <string name="contact_new_message">Nouveau message</string>
     <string name="contact_message_action">Écrire</string>
     <string name="contact_places_title">Votre espace</string>
-    <string name="contact_location_help">Voyez les lieux que l\'on partage avec vous, quand la personne le choisit.</string>
     <string name="contact_visibility_title">Ce que vous pouvez voir</string>
     <string name="contact_can_see">Vous pouvez voir</string>
     <string name="contact_can_see_help">Les messages qui vous sont envoyés, ainsi que les notes, fichiers, plans de sécurité ou lieux que quelqu\'un choisit de partager avec vous.</string>
     <string name="contact_cannot_see">Vous ne pouvez pas voir</string>
     <string name="contact_cannot_see_help">Tout ce qui n\'a pas été partagé, y compris ses autres discussions. La personne peut arrêter le partage, c\'est son choix.</string>
     <string name="contact_help_title">Comment aider sans danger</string>
-    <string name="contact_help_footer">Vous n\'avez pas à tout régler. Être présent et calme aide déjà.</string>
     <string name="contact_help_listen">Écoutez</string>
     <string name="contact_help_listen_detail">Laissez la personne en dire autant ou aussi peu qu\'elle le souhaite.</string>
     <string name="contact_help_believe">Croyez-la</string>

@@ -66,13 +66,14 @@ class OnboardingFlowTest : OliveUiTestBase() {
     }
 
     @Test
-    fun addingAnEmergencyContactRequiresBothFieldsAndSupportsRemoval() {
+    fun addingAnEmergencyContactAcceptsPartialDetailsAndSupportsRemoval() {
         reachCoverPicker("onboard_contact_fixture")
         val add = compose.onNodeWithTag("add_onboarding_contact")
+        val removeLabel = compose.activity.getString(R.string.ui_remove_safe_contact)
+        // Nothing typed adds nothing and asks for nothing.
         add.performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithContentDescription(removeLabel).assertDoesNotExist()
         fill("setup_contact_name", "Synthetic contact")
-        hideKeyboard()
-        add.performScrollTo().assertIsEnabled().performClick()
         fill("setup_contact_details", "Call after 5 pm")
         hideKeyboard()
         add.performScrollTo().assertIsEnabled().performClick()

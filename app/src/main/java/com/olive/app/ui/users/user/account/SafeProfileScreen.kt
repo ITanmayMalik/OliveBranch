@@ -3,7 +3,6 @@ package com.olive.app.ui.users.user.account
 
 import android.content.ClipData
 import android.os.PersistableBundle
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,7 +44,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -57,9 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
-import com.olive.app.data.account.ProfileAvatar
-import com.olive.app.data.account.ProfileAvatarStore
 import com.olive.app.data.account.UserProfile
+import com.olive.app.data.account.clearRetiredProfileAvatar
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveChip
@@ -88,7 +84,6 @@ import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.user.dashboard.HomeProgressRing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -128,63 +123,34 @@ internal fun SafeProfileScreen(
             ProfileCompleteness(profile)
             ProfileSecurityCheckup(session, profile, ::openSettings)
             ProfileLinks(profile.role, onOpenPage)
-            ProfileDetails(profile)
+            ProfileDetails(session, profile)
             if (profile.role == AccountRole.USER) PrivateDetails(profile)
         }
     }
 }
 
 /**
- * Shows the avatar, name, username and role, with the avatar picker behind the picture.
+ * Shows the photo or initials, name, username and role.
  *
  * @param session Shared session, used while the system photo picker is in front.
- * @param uid Account that owns the avatar, or null when none is signed in.
+ * @param uid Account that owns the photo, or null when none is signed in.
  * @param profile Profile shown in the card.
  * @param onEdit Opens the profile form.
  */
 @Composable
 private fun ProfileHero(session: SessionViewModel, uid: String?, profile: UserProfile, onEdit: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val uiText = rememberResourceText()
-    val store = remember(context) { ProfileAvatarStore(context) }
     val displayName = profile.fullName.ifBlank { profile.username }
     val photo = rememberProfilePhoto(uid)
-    var avatar by remember(uid) { mutableStateOf(ProfileAvatar()) }
-    var choosing by remember(uid) { mutableStateOf(false) }
-    var saving by remember(uid) { mutableStateOf(false) }
-    var failed by remember(uid) { mutableStateOf(false) }
-    LaunchedEffect(uid, store) {
-        // An unreadable file only costs the picture, so fall back to the automatic one.
-        if (uid != null) avatar = withContext(Dispatchers.IO) {
-            runCatching { store.read(uid) }.getOrDefault(ProfileAvatar())
-        }
-    }
+    LaunchedEffect(context) { withContext(Dispatchers.IO) { clearRetiredProfileAvatar(context) } }
     OliveHero(Modifier.walkthroughTarget("profile_summary_cards").testTag("profile_hero")) {
         Column(
             Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(
-                Modifier.clip(MaterialTheme.shapes.large)
-                    .clickable(enabled = uid != null, role = Role.Button) {
-                        failed = false
-                        choosing = true
-                    }
-                    .testTag("profile_avatar_edit").padding(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ProfilePhotoAvatar(
-                    photo.image,
-                    displayName,
-                    size = 96.dp,
-                    paletteIndex = avatar.colour,
-                    symbol = AvatarSymbol.fromKey(avatar.symbol)?.icon,
-                )
-                Text(stringResource(R.string.profile_edit_avatar), style = MaterialTheme.typography.labelLarge)
-            }
+            ProfilePhotoAvatar(photo.image, displayName, size = 96.dp)
             Text(
                 displayName,
                 style = MaterialTheme.typography.headlineMedium,
@@ -203,27 +169,6 @@ private fun ProfileHero(session: SessionViewModel, uid: String?, profile: UserPr
         }
     }
     ProfilePhotoControls(session, photo)
-    if (choosing && uid != null) ProfileAvatarPicker(
-        name = displayName,
-        saved = avatar,
-        failed = failed,
-        saving = saving,
-        onSave = { chosen ->
-            saving = true
-            failed = false
-            scope.launch {
-                // Finish writing even when the person leaves the page straight away.
-                val result = withContext(NonCancellable + Dispatchers.IO) { runCatching { store.save(uid, chosen) } }
-                saving = false
-                failed = result.isFailure
-                if (result.isSuccess) {
-                    avatar = chosen
-                    choosing = false
-                }
-            }
-        },
-        onDismiss = { choosing = false },
-    )
 }
 
 /**
@@ -378,12 +323,13 @@ private fun ProfileLinks(role: AccountRole, onOpenPage: (SafePage) -> Unit) {
 }
 
 /**
- * Shows the everyday account details that are safe to leave on screen.
+ * Shows the everyday account details that are safe to leave on screen, with the switch for optional emails.
  *
+ * @param session Shared session that saves the email choice.
  * @param profile Profile whose details are shown.
  */
 @Composable
-private fun ProfileDetails(profile: UserProfile) {
+private fun ProfileDetails(session: SessionViewModel, profile: UserProfile) {
     val locale = systemLocale()
     OliveSection(title = stringResource(R.string.profile_about_title)) {
         DetailRow(stringResource(R.string.date_of_birth), profile.dob)
@@ -392,16 +338,8 @@ private fun ProfileDetails(profile: UserProfile) {
     }
     if (profile.role in setOf(AccountRole.USER, AccountRole.SAFE_CONTACT)) {
         OliveSection(title = stringResource(R.string.profile_contact_title)) {
-            val hasEmail = profile.email.isNotBlank()
-            DetailRow(stringResource(R.string.ui_email), profile.email, divider = hasEmail)
-            if (hasEmail) DetailRow(
-                stringResource(R.string.email_notifications_label),
-                stringResource(
-                    if (profile.emailCommunicationConsent) R.string.email_notifications_enabled
-                    else R.string.email_notifications_disabled
-                ),
-                divider = false,
-            )
+            DetailRow(stringResource(R.string.ui_email), profile.email)
+            EmailNotificationsRow(session, profile)
         }
     }
 }

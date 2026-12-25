@@ -51,8 +51,6 @@
     <string name="support_open_failed">Ninguna aplicación puede abrir este enlace.</string>
     <string name="support_open_dialer">Abrir marcador</string>
     <string name="support_dial_label">Abrir marcador para %1$s, %2$s</string>
-    <string name="support_service_details">Detalles del servicio</string>
-    <string name="support_details_label">Ver detalles del servicio %1$s</string>
     <string name="support_canada">Todo Canadá</string>
     <string name="support_region_ab">Alberta</string>
     <string name="support_region_bc">Columbia Británica</string>

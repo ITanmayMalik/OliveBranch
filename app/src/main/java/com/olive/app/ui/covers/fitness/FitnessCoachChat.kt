@@ -37,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
-import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.OliveAvatar
 import com.olive.app.ui.shared.OliveChip
 import com.olive.app.ui.shared.OliveHairline
@@ -45,8 +44,10 @@ import com.olive.app.ui.shared.OliveNotice
 import com.olive.app.ui.shared.OliveReplyReveal
 import com.olive.app.ui.shared.OliveRichReply
 import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.OliveTypingBubble
 import com.olive.app.ui.shared.oliveGlass
+import com.olive.app.ui.shared.oliveTextFieldColors
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
@@ -287,17 +288,18 @@ private fun CoachFollowUps(today: FitnessSnapshot?, onDraftChange: (String) -> U
                 verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
                 if (today.foodsToday.isNotEmpty()) {
-                    CoachNod(stringResource(R.string.coach_typing_foods_today, today.foodsToday.size))
+                    CoachNod(stringResource(R.string.coach_typing_foods_today, today.foodsToday.size), OliveTileColor.Honey)
                 }
                 if (today.waterTodayMl > 0) {
                     CoachNod(
                         stringResource(
                             R.string.coach_typing_water_today, today.waterTodayMl, today.profile.waterGoalMl,
                         ),
+                        OliveTileColor.Teal,
                     )
                 }
                 if (today.stepsToday > 0) {
-                    CoachNod(stringResource(R.string.coach_typing_steps_today, today.stepsToday, today.profile.stepGoal))
+                    CoachNod(stringResource(R.string.coach_typing_steps_today, today.stepsToday, today.profile.stepGoal), OliveTileColor.Leaf)
                 }
             }
         }
@@ -324,8 +326,8 @@ private fun CoachFollowUps(today: FitnessSnapshot?, onDraftChange: (String) -> U
 }
 
 @Composable
-private fun CoachNod(text: String) {
-    OliveChip(text, icon = Icons.Outlined.CheckCircle)
+private fun CoachNod(text: String, tint: Color) {
+    OliveChip(text, icon = Icons.Outlined.CheckCircle, tint = tint)
 }
 
 /**
@@ -383,10 +385,7 @@ private fun CoachComposer(
                     modifier = Modifier.weight(1f).semantics { contentDescription = messageLabel },
                     placeholder = { Text(messageLabel) },
                     shape = RoundedCornerShape(24.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = ElevatedPaper,
-                        unfocusedContainerColor = ElevatedPaper,
-                    ),
+                    colors = oliveTextFieldColors(),
                     readOnly = awaitingReply,
                     maxLines = 4,
                 )
