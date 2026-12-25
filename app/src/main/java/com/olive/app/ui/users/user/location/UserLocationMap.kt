@@ -151,7 +151,7 @@ internal fun InteractiveLocationMap(
     val webView = remember { arrayOfNulls<WebView>(1) }
     var loadState by remember { mutableStateOf(MapLoadState.Loading) }
     var attempt by remember { mutableIntStateOf(0) }
-    var following by remember { mutableStateOf(initialFollowUid != null) }
+    var following by remember { mutableStateOf(initialFollowUid != null || mainMap) }
     var selectedFollowUid by remember { mutableStateOf(initialFollowUid) }
     var searchOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -297,7 +297,8 @@ internal fun InteractiveLocationMap(
     }
 
     LaunchedEffect(navigationActive) {
-        if (initialFollowUid == null || navigationActive) following = navigationActive
+        if (navigationActive || mainMap) following = true
+        else if (initialFollowUid == null) following = false
         if (!navigationActive) routeWasShown = false
     }
 
@@ -354,13 +355,21 @@ internal fun InteractiveLocationMap(
 
     val showCompassControl = compassEnabled || onToggleHeadingUp != null || hasRotatedBearing
 
-    /** Renders the compass FAB to reset north or toggle heading-up rotation mode. */
+    /** Renders the compass FAB to return to north up (on main map) or toggle heading-up rotation mode. */
     @Composable
     fun CompassFab() {
         SmallFloatingActionButton(
             shape = OlivePill,
             onClick = {
-                if (!effectiveHeadingUp && abs(mapBearingState.floatValue) >= 2f) {
+                if (mainMap) {
+                    mapBearingState.floatValue = 0f
+                    if (usesInternalCompass) {
+                        internalHeadingUp = false
+                    } else if (effectiveHeadingUp) {
+                        onToggleHeadingUp?.invoke()
+                    }
+                    webView[0]?.evaluateJavascript("window.oliveResetNorth();", null)
+                } else if (!effectiveHeadingUp && abs(mapBearingState.floatValue) >= 2f) {
                     mapBearingState.floatValue = 0f
                     webView[0]?.evaluateJavascript("window.oliveResetNorth();", null)
                 } else {
@@ -389,21 +398,24 @@ internal fun InteractiveLocationMap(
             CompassNeedleIcon(
                 bearingDegrees = mapBearingState.floatValue,
                 contentDescription = stringResource(
-                    if (effectiveHeadingUp) R.string.location_compass_toggle_heading_desc
-                    else R.string.location_compass_toggle_north_desc
+                    when {
+                        effectiveHeadingUp -> R.string.location_compass_toggle_heading_desc
+                        mainMap -> R.string.location_compass_north_up
+                        else -> R.string.location_compass_toggle_north_desc
+                    }
                 ),
             )
         }
     }
 
-    /** Centres on the current position again. During guidance this also locks the map to the direction of travel. */
+    /** Centres on the current position and resumes heading-up rotation on the main map or during guidance. */
     fun recenter() {
         if (followTargetUid != null) following = true
-        if (navigationActive) {
+        if (navigationActive || mainMap) {
             if (usesInternalCompass) internalHeadingUp = true
             else if (!effectiveHeadingUp) onToggleHeadingUp?.invoke()
         }
-        webView[0]?.evaluateJavascript("window.oliveRecenter($navigationActive);", null)
+        webView[0]?.evaluateJavascript("window.oliveRecenter($navigationActive,$mainMap);", null)
     }
 
     val mapSurfaceColor = if (darkTheme) ComposeColor(0xFF0F120F) else ComposeColor(0xFFF1EDE4)
@@ -624,10 +636,7 @@ internal fun InteractiveLocationMap(
             fullScreen = fullScreen,
             onZoomIn = { webView[0]?.evaluateJavascript("window.oliveZoomIn();", null) },
             onZoomOut = { webView[0]?.evaluateJavascript("window.oliveZoomOut();", null) },
-            onRecenter = {
-                // A second tap turns the map to the direction the phone faces.
-                if (following && !effectiveHeadingUp && !navigationActive) onToggleHeadingUp?.invoke() else recenter()
-            },
+            onRecenter = ::recenter,
             onToggleFullScreen = onToggleFullScreen,
             // The gap below keeps the map attribution readable.
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = bottomControlsPadding + 28.dp),

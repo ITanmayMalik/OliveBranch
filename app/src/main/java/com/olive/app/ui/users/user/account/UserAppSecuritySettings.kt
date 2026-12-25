@@ -310,20 +310,22 @@ internal fun SafeEntryMethodSettings(session: SessionViewModel) {
         ) pendingMethod = method
         else session.account.setSafeEntryMethod(method, "")
     }
-    Text(
-        stringResource(R.string.entry_choose_method),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.semantics { heading() })
-    Text(
-        stringResource(R.string.settings_entry_hint),
-        style = MaterialTheme.typography.bodySmall,
-        color = Muted,
-    )
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+        Text(
+            stringResource(R.string.entry_choose_method),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() })
+        Text(
+            stringResource(R.string.settings_entry_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = Muted,
+        )
+    }
     val current = session.account.preferredEntryMethod
     val phoneHasLock = session.account.phoneHasLock
     Column(
         Modifier.fillMaxWidth().selectableGroup().testTag("entry_current_method"),
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
         SettingsChoiceCard(
             title = stringResource(R.string.entry_device_lock),

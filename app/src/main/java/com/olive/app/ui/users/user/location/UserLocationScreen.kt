@@ -30,13 +30,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,8 +46,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
@@ -60,8 +56,6 @@ import com.olive.app.data.location.DestinationSuggestion
 import com.olive.app.data.location.DestinationSuggestionKind
 import com.olive.app.data.location.MapLocationPoint
 import com.olive.app.data.location.NearbySupportService
-import com.olive.app.data.location.RouteProfile
-import com.olive.app.data.location.drivingHeading
 import com.olive.app.data.location.supportDistanceMeters
 import com.olive.app.data.messaging.Friend
 import com.olive.app.data.safety.HotlineDirectory
@@ -137,7 +131,7 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
     var durationDialog by remember { mutableStateOf(false) }
     var fullScreenMap by rememberSaveable(uid) { mutableStateOf(false) }
     var showSavedOnly by rememberSaveable(uid) { mutableStateOf(false) }
-    var headingUp by rememberSaveable(uid) { mutableStateOf(false) }
+    var headingUp by rememberSaveable(uid) { mutableStateOf(true) }
 
     val configuration = LocationMapConfiguration(
         AccountIdentity(uid, profile.username), profile, session.messages.friends,
@@ -157,12 +151,12 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
     val liveUsers = state.contacts.filter { it.live }
     val origin = state.ownPoint
 
-    // Guidance opens in the driving view and the page returns when it ends. Leaving full screen keeps it running.
+    // Guidance opens in full screen and returns to normal heading-up browsing when it ends.
     var wasNavigating by rememberSaveable(uid) { mutableStateOf(false) }
     LaunchedEffect(state.navigating) {
         if (state.navigating == wasNavigating) return@LaunchedEffect
         wasNavigating = state.navigating
-        headingUp = state.navigating
+        headingUp = true
         fullScreenMap = state.navigating
         if (state.navigating) focusManager.clearFocus()
     }
@@ -177,19 +171,9 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         enabled = true,
         latitude = origin?.latitude,
         longitude = origin?.longitude,
-        gpsBearing = state.ownBearing,
-        gpsSpeedMetersPerSecond = state.ownSpeedMps,
+        gpsBearing = if (state.navigating) state.ownBearing else null,
+        gpsSpeedMetersPerSecond = if (state.navigating) state.ownSpeedMps else null,
     )
-    val latestState by rememberUpdatedState(state)
-    val mapHeadingState = remember(liveHeadingState) {
-        derivedStateOf {
-            val now = latestState
-            if (now.navigating && now.routeProfile == RouteProfile.DRIVING) drivingHeading(
-                now.route, now.ownPoint?.latitude, now.ownPoint?.longitude, now.ownBearing, now.ownSpeedMps,
-                liveHeadingState.value,
-            ) else liveHeadingState.value
-        }
-    }
 
     val directory by produceState<HotlineDirectory?>(null, context) {
         value = withContext(Dispatchers.IO) {
@@ -287,7 +271,6 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
     fun editSearch(text: String) {
         search.edit(text)
         controller.clearPrivateDestination()
-        if (search.searching && sheetState.stop == MapSheetStop.Peek) sheetState.moveTo(MapSheetStop.Half)
     }
 
     fun submitSearch() {
@@ -340,13 +323,12 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
     val routeToChosen = chosen == null ||
         (destination != null && chosen.latitude == destination.latitude && chosen.longitude == destination.longitude)
     val content = when {
-        search.searching -> MapSheetContent.Results
         state.navigating && routeToChosen -> MapSheetContent.Route
         sharingOpen || place == null -> MapSheetContent.Home
         else -> MapSheetContent.Place
     }
     LaunchedEffect(content, sharingOpen) {
-        val open = content == MapSheetContent.Results || (sharingOpen && content == MapSheetContent.Home)
+        val open = sharingOpen && content == MapSheetContent.Home
         sheetState.moveTo(if (open) MapSheetStop.Half else MapSheetStop.Peek)
     }
     LaunchedEffect(sheetState.stop) { if (sheetState.stop == MapSheetStop.Peek) sharingOpen = false }
@@ -376,14 +358,14 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
     )
     val guiding = state.navigating && fullScreenMap
 
-    // The last enabled handler wins: lower the sheet, then clear the search, then leave full screen.
+    // The last enabled handler wins: clear search or place, then lower the sheet, then leave full screen.
     BackHandler(fullScreenMap) { fullScreenMap = false }
-    BackHandler(!guiding && (search.searching || chosen != null)) { editSearch("") }
-    BackHandler(!guiding && !fullScreenMap && content != MapSheetContent.Results && sheetState.stop != MapSheetStop.Peek) {
+    BackHandler(!guiding && !fullScreenMap && !search.searching && sheetState.stop != MapSheetStop.Peek) {
         sheetState.moveTo(MapSheetStop.Peek)
     }
+    BackHandler(!guiding && (search.searching || chosen != null)) { editSearch("") }
 
-    val showSheet = !fullScreenMap || content == MapSheetContent.Results || content == MapSheetContent.Place
+    val showSheet = !fullScreenMap || content == MapSheetContent.Place
     FullScreenLocationMap(
         points = points,
         ownPoint = displayedOwn,
@@ -396,7 +378,7 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         supportServices = supportServices,
         onSupportSelected = selectSupportMarker,
         headingUp = headingUp,
-        headingState = mapHeadingState,
+        headingState = liveHeadingState,
         onToggleHeadingUp = { headingUp = !headingUp },
         showSavedOnly = showSavedOnly,
         savedCount = savedMappedCount,
@@ -406,9 +388,10 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         onEnterFullScreen = { fullScreenMap = true },
         focusPlace = chosen?.let { it.latitude to it.longitude },
         sheetPeek = with(LocalDensity.current) { sheetState.heights.peek.toDp() },
+        freezeTopChrome = search.searching,
         topBar = {
             Column(
-                Modifier.fillMaxWidth().padding(top = OliveSpace.sm),
+                Modifier.fillMaxWidth().padding(top = OliveSpace.sm, bottom = if (search.searching) OliveSpace.sm else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
             ) {
                 MapSearchBar(
@@ -418,8 +401,11 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                     onBack = session.navigation::back,
                     modifier = Modifier.padding(start = 12.dp, end = LocalTopEndReserve.current + 12.dp)
                         .widthIn(max = 560.dp).fillMaxWidth(),
+                    dropdown = if (!search.searching) null else ({
+                        MapSearchResults(results, search.loading, origin, ::choose)
+                    }),
                 )
-                if (isUser && !fullScreenMap && content != MapSheetContent.Results) Box(Modifier.padding(horizontal = 12.dp)) {
+                if (isUser && !fullScreenMap && !search.searching) Box(Modifier.padding(horizontal = 12.dp)) {
                     DirectoryMapFilterRow(
                         visibleCount = visibleDirectoryPlaces.size,
                         savedMappedCount = savedMappedCount,
@@ -446,11 +432,6 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                         }
                     }
                     when (content) {
-                        MapSheetContent.Results -> Text(
-                            stringResource(R.string.map4_results),
-                            Modifier.semantics { heading() },
-                            style = MaterialTheme.typography.titleMedium,
-                        )
                         MapSheetContent.Route -> ActiveRouteCard(
                             state = state,
                             own = displayedOwn,
@@ -461,9 +442,7 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                         MapSheetContent.Place -> if (place != null) MapPlaceCard(
                             place = place,
                             ownPoint = origin,
-                            routeProfile = state.routeProfile,
                             busy = state.routeWorking && !state.navigating,
-                            onRouteProfile = controller::setRouteProfile,
                             onDirections = { directionsTo(place) },
                             onShare = if (isUser) ::openSharing else null,
                             onDetails = allDirectoryPlaces.firstOrNull { isUser && "dir:${it.id}" == place.id }
@@ -474,14 +453,12 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                             state = state,
                             liveUsers = liveUsers,
                             onTarget = controller::selectNavigationTarget,
-                            onRouteProfile = controller::setRouteProfile,
                             onStart = { controller.startNavigation(routeNotConfigured, routeUnavailable, routeFailed) },
                         ) else Unit
                     }
                 },
                 content = {
-                    if (content == MapSheetContent.Results) MapSearchResults(results, search.loading, origin, ::choose)
-                    else if (isUser) {
+                    if (isUser) {
                         if (requestBackgroundPermission != null) BackgroundLocationButton(
                             requestBackgroundPermission, explainBackground, { explainBackground = false },
                         )
@@ -536,7 +513,7 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
 }
 
 /** What the map sheet is about at the moment. */
-private enum class MapSheetContent { Home, Results, Place, Route }
+private enum class MapSheetContent { Home, Place, Route }
 
 /** Shows a destination that did not come from the search as a place. */
 private fun MapLocationPoint.asPlace() = DestinationSuggestion(

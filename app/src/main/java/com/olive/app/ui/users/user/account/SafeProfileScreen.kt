@@ -70,8 +70,7 @@ import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveRow
 import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
-import com.olive.app.ui.users.shared.onboarding.ProfilePhotoAvatar
-import com.olive.app.ui.users.shared.onboarding.ProfilePhotoControls
+import com.olive.app.ui.users.shared.onboarding.EditableProfilePhoto
 import com.olive.app.ui.users.shared.onboarding.rememberProfilePhoto
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.OliveTileColor
@@ -113,14 +112,14 @@ internal fun SafeProfileScreen(
         withFrameNanos { }
         titleFocus.requestFocusSafely()
     }
-    FormColumn {
+    FormColumn(topPadding = OliveSpace.sm, itemSpacing = OliveSpace.md) {
         SafeBack(session)
         OliveLargeTitle(
             stringResource(R.string.my_profile),
             Modifier.focusRequester(titleFocus).focusable(),
             subtitle = stringResource(R.string.profile_title_hint),
         )
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
             ProfileHero(session, session.coverAccountId, profile) { openSettings(SettingsCategory.Profile) }
             ProfileCompleteness(profile)
             ProfileSecurityCheckup(session, profile, ::openSettings)
@@ -157,7 +156,14 @@ private fun ProfileHero(session: SessionViewModel, uid: String?, profile: UserPr
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ProfilePhotoAvatar(photo.image, displayName, size = 96.dp)
+            EditableProfilePhoto(
+                session = session,
+                photo = photo,
+                name = displayName,
+                size = 96.dp,
+                ringColor = OliveTint.Mint.soft,
+                showPrivacyNote = false,
+            )
             Text(
                 displayName,
                 style = MaterialTheme.typography.headlineMedium,
@@ -175,7 +181,6 @@ private fun ProfileHero(session: SessionViewModel, uid: String?, profile: UserPr
             }
         }
     }
-    ProfilePhotoControls(session, photo)
 }
 
 /**
