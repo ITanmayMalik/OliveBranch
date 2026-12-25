@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -24,19 +23,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
-import com.olive.app.data.account.ProfileAvatar
-import com.olive.app.data.account.ProfileAvatarStore
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.onboarding.ProfilePhotoAvatar
 import com.olive.app.ui.users.shared.onboarding.rememberProfilePhoto
-import com.olive.app.ui.users.user.account.AvatarSymbol
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
-/** Bottom strip kept free for the two corner buttons while something else sits at the bottom edge. */
-private val CornerButtonStrip = 72.dp
+/** Bottom strip kept free for the menu button while a page docks its own bar at the bottom edge. */
+private val MenuButtonStrip = 72.dp
+
+/** Gap between the safe top edge and Quick Exit, so it lines up with the page's top bar. */
+private val QuickExitTopGap = 2.dp
+
+/** Smallest Quick Exit width, used until the button has been measured. */
+private val QuickExitMinWidth = 56.dp
+
+/** Width of the light and dark pull chain in the settings bar. */
+private val PullChainWidth = 52.dp
 
 internal val LocalSettingsUp = compositionLocalOf<(((() -> Unit)?) -> Unit)?> { null }
 
@@ -48,7 +51,8 @@ internal fun SafePage.privatePage() = when (this) {
 
 /**
  * Draws the shared parts of the private User area. Pages that have their own back button keep it, so only
- * Home, Messages and Settings get a bar here. Quick Exit is drawn last, above the page and the open menu.
+ * Home, Messages and Settings get a bar here. Quick Exit sits at the top end of every page and is drawn last,
+ * above the page and the open menu.
  *
  * @param session Shared session view model owning application state and actions.
  * @param exit Leaves the private area at once.
@@ -60,20 +64,24 @@ internal fun PrivateFrame(session: SessionViewModel, exit: () -> Unit, body: @Co
     val chat = page == SafePage.Messages && session.messages.activeConversation != null
     // An open chat and the camera fill the screen and place their own Quick Exit.
     val hideChrome = chat || page == SafePage.Camera
-    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val density = LocalDensity.current
+    val typing = WindowInsets.ime.getBottom(density) > 0
     var settingsUp by remember { mutableStateOf<(() -> Unit)?>(null) }
     var quickMenuOpen by remember { mutableStateOf(false) }
     LaunchedEffect(page, chat, session.coverReset) { quickMenuOpen = false }
     val register = remember { { value: (() -> Unit)? -> settingsUp = value } }
-    // Messages keeps Quick Exit at the top end of its bar; every other page keeps it at the bottom end.
-    val exitAtTop = page == SafePage.Messages
-    // Large text can put the label on two lines, so everything above the button follows its real height.
-    var exitHeight by remember { mutableIntStateOf(0) }
-    val cornerStrip = if (exitAtTop) CornerButtonStrip else
-        maxOf(CornerButtonStrip, with(LocalDensity.current) { exitHeight.toDp() } + OliveSpace.md + OliveSpace.xs)
-    CompositionLocalProvider(LocalPrivateFrame provides true, LocalSettingsUp provides register) {
+    // The label makes the button wider in some languages, so bars leave room for its real width.
+    var exitWidth by remember { mutableIntStateOf(0) }
+    val exitReserve = maxOf(QuickExitMinWidth, with(density) { exitWidth.toDp() }) + OliveSpace.sm
+    CompositionLocalProvider(
+        LocalPrivateFrame provides true,
+        LocalSettingsUp provides register,
+        LocalTopEndReserve provides if (hideChrome) 0.dp else exitReserve,
+    ) {
         EmergencyActions(session) { report, busy, result, dismiss ->
-            val menuOpen = quickMenuOpen && !hideChrome
+            // Messages has its own actions, so the menu button stays away from it.
+            val hasMenu = !hideChrome && page != SafePage.Messages
+            val menuOpen = quickMenuOpen && hasMenu
             // The sync or test strip and any notice. A page with its own bar draws them under that bar.
             val footer: @Composable () -> Unit = {
                 if (page != SafePage.Location) PrivateStatus(session)
@@ -86,7 +94,8 @@ internal fun PrivateFrame(session: SessionViewModel, exit: () -> Unit, body: @Co
                 }
             }
             val ownBar = page.drawsOwnTopBar()
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                val exitLabelled = density.fontScale < LARGE_TEXT_SCALE && maxWidth >= page.quickExitLabelWidth()
                 Column(
                     Modifier.fillMaxSize()
                         .then(if (menuOpen) Modifier.clearAndSetSemantics {} else Modifier)
@@ -96,25 +105,23 @@ internal fun PrivateFrame(session: SessionViewModel, exit: () -> Unit, body: @Co
                 ) {
                     if (!hideChrome) {
                         when (page) {
-                            SafePage.Home -> HomeTopBar(session, busy, report)
+                            SafePage.Home -> HomeTopBar(session, exitReserve, busy, report)
                             SafePage.Messages -> PageTopBar(
-                                stringResource(R.string.messages),
-                                onBack = session.navigation::back,
-                                // Room for the Quick Exit button at the top end.
-                                endReserve = if (exitAtTop) QuickExitTopReserve else 0.dp,
+                                stringResource(R.string.messages), exitReserve, session.navigation::back,
                             )
-                            SafePage.Settings -> PageTopBar(stringResource(R.string.settings)) {
-                                settingsUp?.invoke() ?: session.navigation.back()
-                            }
+                            // The pull chain hangs between the title and Quick Exit.
+                            SafePage.Settings -> PageTopBar(
+                                stringResource(R.string.settings), exitReserve + PullChainWidth + OliveSpace.xs,
+                            ) { settingsUp?.invoke() ?: session.navigation.back() }
                             else -> Unit
                         }
-                        if (!ownBar) footer()
+                        // Without a bar the strip is the first line of the page, right beside Quick Exit.
+                        if (!ownBar) Column(Modifier.padding(end = if (page.hasFrameBar()) 0.dp else exitReserve)) { footer() }
                     }
-                    // Notes keep a bar at the bottom, and the keyboard brings the edited field there. Both stay above Quick Exit.
-                    val docked = typing || page == SafePage.Notes
+                    // Notes keep a bar at the bottom, which stays above the menu button. That button hides while typing.
                     val bottom = if (hideChrome) Modifier else Modifier
                         .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                        .padding(bottom = if (docked) cornerStrip else 0.dp)
+                        .padding(bottom = if (page == SafePage.Notes && !typing) MenuButtonStrip else 0.dp)
                     Box(Modifier.weight(1f).fillMaxWidth().then(bottom)) {
                         CompositionLocalProvider(
                             LocalPrivateBarFooter provides if (!hideChrome && ownBar) footer else null,
@@ -122,31 +129,27 @@ internal fun PrivateFrame(session: SessionViewModel, exit: () -> Unit, body: @Co
                     }
                 }
                 if (!hideChrome) {
-                    OliveQuickMenuOverlay(
+                    val topEnd = Modifier.align(Alignment.TopEnd)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    if (page == SafePage.Settings) AppearancePullChain(
+                        topEnd.padding(end = OliveSpace.lg + exitReserve)
+                            .then(if (menuOpen) Modifier.clearAndSetSemantics {} else Modifier),
+                    )
+                    if (hasMenu) OliveQuickMenuOverlay(
                         expanded = quickMenuOpen,
                         onExpanded = { quickMenuOpen = it },
                         toggleTag = "support_menu_toggle",
                         listTag = "support_action_list",
                         items = supportMenuItems(session, page, busy, report),
-                        menuClearance = cornerStrip,
+                        topClearance = QuickExitTopGap + QuickExitMinWidth + OliveSpace.sm,
                     )
                     // Drawn last so it stays above the page and the open menu. Its tap closes the menu before it exits.
                     FloatingQuickExit(
                         onClick = { quickMenuOpen = false; exit() },
-                        compact = exitAtTop,
-                        modifier = if (exitAtTop) {
-                            Modifier.align(Alignment.TopEnd)
-                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                                .padding(end = OliveSpace.lg, top = OliveSpace.xs)
-                                .accessibilityTraversal(AccessibilityTraversalOrder.PersistentActions)
-                        } else {
-                            // The start padding keeps a long label or enlarged text clear of the menu button.
-                            Modifier.align(Alignment.BottomEnd)
-                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                                .padding(start = 88.dp, end = OliveSpace.lg, bottom = OliveSpace.md)
-                                .onSizeChanged { exitHeight = it.height }
-                                .accessibilityTraversal(AccessibilityTraversalOrder.PersistentActions)
-                        },
+                        compact = !exitLabelled,
+                        modifier = topEnd.padding(end = OliveSpace.lg, top = QuickExitTopGap)
+                            .onSizeChanged { exitWidth = it.width }
+                            .accessibilityTraversal(AccessibilityTraversalOrder.PersistentActions),
                     )
                 }
             }
@@ -158,8 +161,16 @@ internal fun PrivateFrame(session: SessionViewModel, exit: () -> Unit, body: @Co
 private fun SafePage.drawsOwnTopBar() =
     this == SafePage.Documents || this == SafePage.Notes || this == SafePage.SafetyPlan || this == SafePage.Helper
 
-/** Width kept free at the end of the Messages bar for the compact Quick Exit button. */
-private val QuickExitTopReserve = 72.dp
+/** Pages whose top bar is drawn by the frame. */
+private fun SafePage.hasFrameBar() = this == SafePage.Home || this == SafePage.Messages || this == SafePage.Settings
+
+/** Screen width from which the page's first line has room for the Quick Exit label as well as the icon. */
+private fun SafePage.quickExitLabelWidth(): Dp = when {
+    drawsOwnTopBar() || this == SafePage.Location -> 600.dp
+    this == SafePage.Settings -> 480.dp
+    this == SafePage.Home -> 400.dp
+    else -> 340.dp
+}
 
 /** Emergency first, then the secondary features. The page already open, and Home's own staff button, are left out. */
 @Composable
@@ -190,18 +201,17 @@ private fun supportMenuItems(
         .map { it.second }
 }
 
-/** Home's bar: profile picture, title, Emergency and Settings. Emergency takes its own row when space is short. */
+/** Home's bar: profile picture, title and Settings beside Quick Exit. Emergency has its own row, or joins the bar when there is room. */
 @Composable
-private fun HomeTopBar(session: SessionViewModel, emergencyBusy: Boolean, onEmergency: () -> Unit) {
+private fun HomeTopBar(session: SessionViewModel, exitReserve: Dp, emergencyBusy: Boolean, onEmergency: () -> Unit) {
     val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
-    val updateReady = LocalSafeUpdateReminder.current != null
     BoxWithConstraints(
         Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs),
     ) {
-        val stacked = largeText || updateReady || maxWidth < 356.dp
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+        val inline = !largeText && maxWidth >= 600.dp
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).walkthroughTarget("home_header"),
+                Modifier.fillMaxWidth().padding(end = exitReserve).heightIn(min = 52.dp).walkthroughTarget("home_header"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
@@ -209,20 +219,19 @@ private fun HomeTopBar(session: SessionViewModel, emergencyBusy: Boolean, onEmer
                 Text(
                     stringResource(R.string.home),
                     Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
+                    style = if (largeText) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = if (largeText) 2 else 1,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (!stacked) EmergencyTopButton(emergencyBusy, onEmergency)
-                SafeAppUpdateReminder(tonal = true)
+                if (inline) EmergencyTopButton(emergencyBusy, onEmergency)
                 OliveFilledTonalIconButton(
                     onClick = { session.navigation.openSafePage(SafePage.Settings) },
                     modifier = Modifier.size(48.dp).testTag("home_settings_row"),
                     shape = CircleShape,
-                ) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
+                ) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings), Modifier.size(26.dp)) }
             }
-            if (stacked) EmergencyTopButton(emergencyBusy, onEmergency, Modifier.fillMaxWidth())
+            if (!inline) EmergencyTopButton(emergencyBusy, onEmergency, Modifier.fillMaxWidth())
         }
     }
 }
@@ -230,16 +239,9 @@ private fun HomeTopBar(session: SessionViewModel, emergencyBusy: Boolean, onEmer
 /** The chosen photo, or the initials avatar when there is none. Opens My profile. */
 @Composable
 private fun ProfileButton(session: SessionViewModel) {
-    val context = LocalContext.current
-    val uid = session.coverAccountId
     val profile = session.profile
     val label = stringResource(R.string.my_profile)
-    val photo = rememberProfilePhoto(uid)
-    val avatar by produceState(ProfileAvatar(), context, uid) {
-        if (uid != null) value = withContext(Dispatchers.IO) {
-            runCatching { ProfileAvatarStore(context).read(uid) }.getOrDefault(ProfileAvatar())
-        }
-    }
+    val photo = rememberProfilePhoto(session.coverAccountId)
     Box(
         Modifier.size(48.dp).clip(CircleShape)
             .clickable(role = Role.Button) { session.navigation.openSafePage(SafePage.Profile) }
@@ -253,8 +255,6 @@ private fun ProfileButton(session: SessionViewModel) {
                 photo.image,
                 profile?.fullName.orEmpty().ifBlank { profile?.username.orEmpty() },
                 size = 44.dp,
-                paletteIndex = avatar.colour,
-                symbol = AvatarSymbol.fromKey(avatar.symbol)?.icon,
             )
         }
     }
@@ -262,10 +262,10 @@ private fun ProfileButton(session: SessionViewModel) {
 
 /** Title and the single back button for pages that do not draw their own. */
 @Composable
-private fun PageTopBar(title: String, endReserve: Dp = 0.dp, onBack: () -> Unit) {
+private fun PageTopBar(title: String, endReserve: Dp, onBack: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
-            .padding(start = OliveSpace.sm, end = OliveSpace.sm + endReserve, top = OliveSpace.xs, bottom = OliveSpace.xs)
+            .padding(start = OliveSpace.sm, end = OliveSpace.lg + endReserve, top = OliveSpace.xs, bottom = OliveSpace.xs)
             .heightIn(min = 52.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
@@ -291,19 +291,18 @@ private fun EmergencyTopButton(busy: Boolean, onClick: () -> Unit, modifier: Mod
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
         shape = OlivePill,
-        shadowElevation = 3.dp,
         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error.copy(alpha = .55f)),
-        modifier = modifier.heightIn(min = 48.dp)
+        modifier = modifier.heightIn(min = 52.dp)
             .walkthroughTarget("support_emergency")
             .testTag("support_emergency"),
     ) {
         Row(
             Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.CenterHorizontally),
         ) {
-            Icon(Icons.Outlined.WarningAmber, null, Modifier.size(20.dp))
-            Text(emergency, style = MaterialTheme.typography.labelMedium)
+            Icon(Icons.Outlined.WarningAmber, null, Modifier.size(24.dp))
+            Text(emergency, style = MaterialTheme.typography.titleSmall)
         }
     }
 }

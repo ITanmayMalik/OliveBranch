@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="helper_title">私密助手</string>
-    <string name="helper_disclaimer">仅在此手机上运行。你输入的内容不会保存。回答可能有误。</string>
     <string name="helper_greeting">你可以问我某件事怎么做，或到哪里寻求帮助。</string>
     <string name="helper_input_hint">输入问题</string>
     <string name="helper_send">发送</string>
@@ -29,8 +28,6 @@
     <string name="helper_open_page">打开页面</string>
     <string name="helper_open_page_for">打开“%1$s”的页面</string>
     <string name="helper_settings_title">助手设置</string>
-    <string name="helper_model_adds">无需下载，助手也能使用。可选的 AI 下载会让回答更自然，并且在本机生成。</string>
-    <string name="helper_model_size">下载大小：%1$s MB。删除前会一直占用手机中相同的空间。建议使用 Wi-Fi。</string>
     <string name="helper_model_unsupported">此手机无法运行 AI 下载内容。助手仍可使用。</string>
     <string name="helper_model_downloading">正在下载：%1$d%%</string>
     <string name="helper_model_verifying">正在检查下载内容…</string>
@@ -49,7 +46,6 @@
     <string name="helper_failed_checksum">下载内容已损坏，未被使用。请重试。</string>
     <string name="helper_failed_load">AI 无法在此手机上启动。助手仍可使用。</string>
     <string name="helper_model_keep_open">离开此页面时下载会暂停，下次会从中断处继续。</string>
-    <string name="helper_model_source">该文件（约 %1$s MB）来自公开网站 huggingface.co。该网站能看到你手机的网络地址，但看不到 Olive、你的账户或你提的任何问题。下载会消耗流量，并计入应用占用的存储空间。</string>
     <string name="helper_try_again">重试</string>
     <string name="helper_delete_partial">删除未完成的下载</string>
     <string name="helper_delete_partial_title">删除未完成的下载？</string>

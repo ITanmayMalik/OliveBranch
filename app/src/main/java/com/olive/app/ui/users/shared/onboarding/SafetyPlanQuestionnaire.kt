@@ -1,38 +1,56 @@
 // Safety plan tailoring questions, used in profile setup and when updating a plan.
 package com.olive.app.ui.users.shared.onboarding
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.FamilyRestroom
+import androidx.compose.material.icons.outlined.HealthAndSafety
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import com.olive.app.R
 import com.olive.app.data.account.AbuseType
 import com.olive.app.data.account.DependantNeed
@@ -44,15 +62,50 @@ import com.olive.app.data.account.TransportSituation
 import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveHairline
-import com.olive.app.ui.shared.OliveSection
+import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton as TextButton
+import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.WalkthroughInWindowDialog
-import com.olive.app.ui.shared.oliveTintWash
+import com.olive.app.ui.users.shared.safetyplan.SafetyHelpLine
+import com.olive.app.ui.users.shared.safetyplan.SafetyQuestionSheet
+
+/** One questionnaire page: short title, whether several answers fit, and optional detail for the info button. */
+private enum class IntakeQuestion(
+    val title: Int,
+    val detail: Int,
+    val multiple: Boolean,
+    val icon: ImageVector,
+    val tint: Color,
+) {
+    ABUSE(
+        R.string.plan4_abuse, R.string.safety_intake_abuse_subtitle, true,
+        Icons.Outlined.HealthAndSafety, OliveTileColor.Rose,
+    ),
+    IMMIGRATION(
+        R.string.plan4_immigration, R.string.safety_intake_immigration_subtitle, false,
+        Icons.Outlined.Public, OliveTileColor.Sky,
+    ),
+    DEPENDANTS(
+        R.string.plan4_dependants, R.string.safety_intake_dependants_subtitle, true,
+        Icons.Outlined.FamilyRestroom, OliveTileColor.Plum,
+    ),
+    MONEY(
+        R.string.plan4_money, R.string.safety_intake_financial_subtitle, false,
+        Icons.Outlined.AccountBalanceWallet, OliveTileColor.Leaf,
+    ),
+    TRANSPORT(
+        R.string.safety_travel, R.string.safety_intake_transport_subtitle, false,
+        Icons.Outlined.DirectionsCar, OliveTileColor.Teal,
+    ),
+    NEEDS(
+        R.string.plan4_needs, R.string.safety_intake_circumstances_subtitle, true,
+        Icons.Outlined.Description, OliveTileColor.Honey,
+    ),
+}
 
 /**
- * Renders the onboarding and safety plan tailoring questionnaire inside a vertical onboarding column or scrollable dialog.
+ * Renders every tailoring question in one onboarding column.
  *
  * @param intake Current questionnaire answers.
  * @param enabled Whether the controls are interactive.
@@ -66,126 +119,83 @@ internal fun SafetyPlanQuestionnaireForm(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xxl)) {
         Text(
-            stringResource(R.string.safety_intake_intro),
+            stringResource(R.string.plan4_intro),
             style = MaterialTheme.typography.bodyMedium,
             color = Muted,
         )
-
-        QuestionnaireQuestionSection(
-            title = stringResource(R.string.safety_intake_abuse_title),
-            subtitle = stringResource(R.string.safety_intake_abuse_subtitle),
-        ) {
-            Column {
-                AbuseType.entries.forEach { option ->
-                    val checked = option in intake.abuseTypes
-                    QuestionnaireCheckboxRow(
-                        label = stringResource(abuseTypeLabel(option)),
-                        checked = checked,
-                        enabled = enabled,
-                        tag = "intake_abuse_${option.name}",
-                        divider = option != AbuseType.entries.last(),
-                        onToggle = { next ->
-                            val updated = if (next) intake.abuseTypes + option else intake.abuseTypes - option
-                            onChange(intake.copy(abuseTypes = updated))
-                        },
+        IntakeQuestion.entries.forEach { question ->
+            Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                ) {
+                    OliveIconBadge(question.icon, question.tint, 42.dp)
+                    Text(
+                        stringResource(question.title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f).semantics { heading() },
                     )
                 }
+                IntakeAnswers(question, intake, enabled, onChange)
             }
         }
+    }
+}
 
-        QuestionnaireQuestionSection(
-            title = stringResource(R.string.safety_intake_immigration_title),
-            subtitle = stringResource(R.string.safety_intake_immigration_subtitle),
-        ) {
-            Column(Modifier.selectableGroup()) {
-                ImmigrationStatus.entries.forEach { option ->
-                    QuestionnaireRadioRow(
-                        label = stringResource(immigrationLabel(option)),
-                        selected = intake.immigrationStatus == option,
-                        enabled = enabled,
-                        tag = "intake_immigration_${option.name}",
-                        divider = option != ImmigrationStatus.entries.last(),
-                        onSelect = { onChange(intake.copy(immigrationStatus = option)) },
-                    )
+/** Short help line and the answers of one question. */
+@Composable
+private fun IntakeAnswers(
+    question: IntakeQuestion,
+    intake: SafetyPlanIntake,
+    enabled: Boolean,
+    onChange: (SafetyPlanIntake) -> Unit,
+) {
+    SafetyHelpLine(
+        text = stringResource(if (question.multiple) R.string.plan4_pick_any else R.string.plan4_pick_one),
+        detail = stringResource(question.detail),
+    )
+    Column(
+        if (question.multiple) Modifier else Modifier.selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+    ) {
+        when (question) {
+            IntakeQuestion.ABUSE -> AbuseType.entries.forEach { option ->
+                val checked = option in intake.abuseTypes
+                IntakeOption(abuseTypeLabel(option), checked, true, enabled, "intake_abuse_${option.name}") {
+                    onChange(intake.copy(abuseTypes = if (checked) intake.abuseTypes - option else intake.abuseTypes + option))
                 }
             }
-        }
-
-        QuestionnaireQuestionSection(
-            title = stringResource(R.string.safety_intake_dependants_title),
-            subtitle = stringResource(R.string.safety_intake_dependants_subtitle),
-        ) {
-            Column {
-                DependantNeed.entries.forEach { option ->
-                    val checked = option in intake.dependants
-                    QuestionnaireCheckboxRow(
-                        label = stringResource(dependantLabel(option)),
-                        checked = checked,
-                        enabled = enabled,
-                        tag = "intake_dependant_${option.name}",
-                        divider = option != DependantNeed.entries.last(),
-                        onToggle = { next ->
-                            val updated = if (next) intake.dependants + option else intake.dependants - option
-                            onChange(intake.copy(dependants = updated))
-                        },
-                    )
+            IntakeQuestion.IMMIGRATION -> ImmigrationStatus.entries.forEach { option ->
+                IntakeOption(
+                    immigrationLabel(option), intake.immigrationStatus == option, false, enabled,
+                    "intake_immigration_${option.name}",
+                ) { onChange(intake.copy(immigrationStatus = option)) }
+            }
+            IntakeQuestion.DEPENDANTS -> DependantNeed.entries.forEach { option ->
+                val checked = option in intake.dependants
+                IntakeOption(dependantLabel(option), checked, true, enabled, "intake_dependant_${option.name}") {
+                    onChange(intake.copy(dependants = if (checked) intake.dependants - option else intake.dependants + option))
                 }
             }
-        }
-
-        QuestionnaireQuestionSection(
-            title = stringResource(R.string.safety_intake_financial_title),
-            subtitle = stringResource(R.string.safety_intake_financial_subtitle),
-        ) {
-            Column(Modifier.selectableGroup()) {
-                FinancialSituation.entries.forEach { option ->
-                    QuestionnaireRadioRow(
-                        label = stringResource(financialLabel(option)),
-                        selected = intake.financialSituation == option,
-                        enabled = enabled,
-                        tag = "intake_financial_${option.name}",
-                        divider = option != FinancialSituation.entries.last(),
-                        onSelect = { onChange(intake.copy(financialSituation = option)) },
-                    )
-                }
+            IntakeQuestion.MONEY -> FinancialSituation.entries.forEach { option ->
+                IntakeOption(
+                    financialLabel(option), intake.financialSituation == option, false, enabled,
+                    "intake_financial_${option.name}",
+                ) { onChange(intake.copy(financialSituation = option)) }
             }
-        }
-
-        QuestionnaireQuestionSection(
-            title = stringResource(R.string.safety_intake_transport_title),
-            subtitle = stringResource(R.string.safety_intake_transport_subtitle),
-        ) {
-            Column(Modifier.selectableGroup()) {
-                TransportSituation.entries.forEach { option ->
-                    QuestionnaireRadioRow(
-                        label = stringResource(transportLabel(option)),
-                        selected = intake.transportSituation == option,
-                        enabled = enabled,
-                        tag = "intake_transport_${option.name}",
-                        divider = option != TransportSituation.entries.last(),
-                        onSelect = { onChange(intake.copy(transportSituation = option)) },
-                    )
-                }
+            IntakeQuestion.TRANSPORT -> TransportSituation.entries.forEach { option ->
+                IntakeOption(
+                    transportLabel(option), intake.transportSituation == option, false, enabled,
+                    "intake_transport_${option.name}",
+                ) { onChange(intake.copy(transportSituation = option)) }
             }
-        }
-
-        QuestionnaireQuestionSection(
-            title = stringResource(R.string.safety_intake_circumstances_title),
-            subtitle = stringResource(R.string.safety_intake_circumstances_subtitle),
-        ) {
-            Column {
-                SafetyCircumstance.entries.forEach { option ->
-                    val checked = option in intake.circumstances
-                    QuestionnaireCheckboxRow(
-                        label = stringResource(circumstanceLabel(option)),
-                        checked = checked,
-                        enabled = enabled,
-                        tag = "intake_circumstance_${option.name}",
-                        divider = option != SafetyCircumstance.entries.last(),
-                        onToggle = { next ->
-                            val updated = if (next) intake.circumstances + option else intake.circumstances - option
-                            onChange(intake.copy(circumstances = updated))
-                        },
+            IntakeQuestion.NEEDS -> SafetyCircumstance.entries.forEach { option ->
+                val checked = option in intake.circumstances
+                IntakeOption(circumstanceLabel(option), checked, true, enabled, "intake_circumstance_${option.name}") {
+                    onChange(
+                        intake.copy(
+                            circumstances = if (checked) intake.circumstances - option else intake.circumstances + option,
+                        ),
                     )
                 }
             }
@@ -194,13 +204,13 @@ internal fun SafetyPlanQuestionnaireForm(
 }
 
 /**
- * Opens the safety plan questionnaire in a dialog so an existing user can update preferences and add matching checklist items.
+ * Opens the questionnaire as a large sheet with one question at a time, so an existing user can update the plan.
  *
  * @param initialIntake Existing saved questionnaire answers.
  * @param enabled Whether the controls are currently enabled.
  * @param onDismiss Callback invoked when the user closes without saving.
  * @param onSave Callback invoked with the updated completed [SafetyPlanIntake].
- * @param inWindow Whether the dialog is hosted in the current window.
+ * @param inWindow Whether the guided tour hosts the questionnaire inside the current window.
  */
 @Composable
 internal fun SafetyPlanQuestionnaireDialog(
@@ -211,161 +221,124 @@ internal fun SafetyPlanQuestionnaireDialog(
     inWindow: Boolean = false,
 ) {
     var draft by remember(initialIntake) { mutableStateOf(initialIntake) }
-    val titleContent: @Composable () -> Unit = {
-        Text(
-            stringResource(R.string.onboarding_safety_questionnaire),
-            modifier = Modifier.semantics { heading() },
-        )
-    }
-    val bodyContent: @Composable () -> Unit = {
-        Column(
-            Modifier.heightIn(max = if (inWindow) 240.dp else 420.dp).verticalScroll(rememberScrollState()),
-        ) {
-            SafetyPlanQuestionnaireForm(draft, enabled) { draft = it }
-        }
-    }
-    val confirmContent: @Composable () -> Unit = {
-        Button(
-            onClick = { onSave(draft.copy(completed = true)) },
-            enabled = enabled,
-            modifier = Modifier.testTag("safety_intake_dialog_save"),
-        ) {
-            Text(stringResource(R.string.safety_intake_dialog_apply))
-        }
-    }
-    val dismissContent: @Composable () -> Unit = {
-        TextButton(onClick = onDismiss, enabled = enabled) {
-            Text(stringResource(R.string.cancel))
-        }
-    }
+    var page by remember { mutableIntStateOf(0) }
+    var asking by remember { mutableStateOf(false) }
+    val save = { onSave(draft.copy(completed = true)) }
     if (inWindow) {
         WalkthroughInWindowDialog(
             dialogTargetId = "safety_questionnaire_dialog",
-            title = titleContent,
+            title = {
+                Text(
+                    stringResource(R.string.onboarding_safety_questionnaire),
+                    modifier = Modifier.semantics { heading() },
+                )
+            },
             onDismiss = { if (enabled) onDismiss() },
-            confirmButton = confirmContent,
-            dismissButton = dismissContent,
-            text = bodyContent,
+            confirmButton = {
+                Button(onClick = save, enabled = enabled, modifier = Modifier.testTag("safety_intake_dialog_save")) {
+                    Text(stringResource(R.string.safety_intake_dialog_apply))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss, enabled = enabled) { Text(stringResource(R.string.cancel)) }
+            },
+            text = {
+                Column(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
+                    SafetyPlanQuestionnaireForm(draft, enabled) { draft = it }
+                }
+            },
         )
-    } else {
+        return
+    }
+    // Closing with changed answers asks first, so a stray swipe or back press cannot lose them.
+    if (asking) {
         AlertDialog(
-            onDismissRequest = { if (enabled) onDismiss() },
-            title = titleContent,
-            text = bodyContent,
-            confirmButton = confirmContent,
-            dismissButton = dismissContent,
+            onDismissRequest = { asking = false },
+            properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+            title = { Text(stringResource(R.string.plan4_ask_title)) },
+            confirmButton = {
+                Button(onClick = save, enabled = enabled, modifier = Modifier.testTag("safety_intake_ask_save")) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss, modifier = Modifier.testTag("safety_intake_ask_discard")) {
+                    Text(stringResource(R.string.plan4_discard))
+                }
+            },
         )
+        return
     }
+    val questions = IntakeQuestion.entries
+    val question = questions[page]
+    SafetyQuestionSheet(
+        label = stringResource(R.string.onboarding_safety_questionnaire),
+        question = stringResource(question.title),
+        step = page + 1,
+        total = questions.size,
+        icon = question.icon,
+        tint = question.tint,
+        saveLabel = stringResource(R.string.save),
+        saveTag = "safety_intake_dialog_save",
+        onDismiss = {
+            val changed = draft != initialIntake
+            asking = changed
+            if (!changed) onDismiss()
+        },
+        onPrevious = if (page > 0) ({ page -= 1 }) else null,
+        onNext = if (page < questions.lastIndex) ({ page += 1 }) else null,
+        onSave = save,
+        enabled = enabled,
+    ) { IntakeAnswers(question, draft, enabled) { draft = it } }
 }
 
 /**
- * One question: header, help line and its answers on one grouped card.
+ * One answer card. The chosen one has a strong green edge and a filled check.
  *
- * @param title The heading displayed for the section or item.
- * @param subtitle The supporting text displayed below the title.
- * @param content Answer rows of the question.
+ * @param label Text resource of the answer.
+ * @param multiple Whether several answers of the question can be chosen together.
  */
 @Composable
-private fun QuestionnaireQuestionSection(
-    title: String,
-    subtitle: String,
-    content: @Composable () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Muted)
-        OliveSection { content() }
-    }
-}
-
-/**
- * Renders a single radio selection row.
- *
- * @param label The label displayed for the control.
- * @param selected Whether this item is currently selected.
- * @param enabled Whether the control or feature is enabled.
- * @param tag Test tag of the row.
- * @param divider Whether to draw the separator below the row.
- * @param onSelect Runs when the user chooses an option.
- */
-@Composable
-private fun QuestionnaireRadioRow(
-    label: String,
+private fun IntakeOption(
+    @StringRes label: Int,
     selected: Boolean,
+    multiple: Boolean,
     enabled: Boolean,
     tag: String,
-    divider: Boolean,
-    onSelect: () -> Unit,
+    onClick: () -> Unit,
 ) {
-    val rowBackground = if (selected) oliveTintWash(MaterialTheme.colorScheme.primary, ElevatedPaper, 0.08f) else ElevatedPaper
+    val scheme = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.medium
+    val choice = if (multiple) Modifier.toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onClick() })
+    else Modifier.selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
     Row(
-        Modifier.fillMaxWidth()
-            .background(rowBackground)
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md)
-            .testTag(tag),
+        Modifier.fillMaxWidth().clip(shape).background(ElevatedPaper)
+            .border(if (selected) 2.dp else 1.dp, if (selected) scheme.primary else scheme.outline, shape)
+            .then(choice)
+            .testTag(tag)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
-        RadioButton(
-            selected = selected,
-            onClick = null,
-            enabled = enabled,
-            modifier = Modifier.clearAndSetSemantics { },
+        Icon(
+            when {
+                multiple && selected -> Icons.Filled.CheckBox
+                multiple -> Icons.Outlined.CheckBoxOutlineBlank
+                selected -> Icons.Filled.CheckCircle
+                else -> Icons.Outlined.RadioButtonUnchecked
+            },
+            contentDescription = null,
+            modifier = Modifier.size(26.dp),
+            tint = if (selected) scheme.primary else Muted,
         )
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-    }
-    if (divider) HorizontalDivider(
-        Modifier.padding(start = 52.dp), thickness = 0.5.dp, color = OliveHairline,
-    )
-}
-
-/**
- * Renders a toggleable checkbox option row.
- *
- * @param label The label displayed for the control.
- * @param checked Whether the switch is currently on.
- * @param enabled Whether the control or feature is enabled.
- * @param tag Test tag of the row.
- * @param divider Whether to draw the separator below the row.
- * @param onToggle Runs when the user changes the switch state.
- */
-@Composable
-private fun QuestionnaireCheckboxRow(
-    label: String,
-    checked: Boolean,
-    enabled: Boolean,
-    tag: String,
-    divider: Boolean,
-    onToggle: (Boolean) -> Unit,
-) {
-    val rowBackground = if (checked) oliveTintWash(MaterialTheme.colorScheme.primary, ElevatedPaper, 0.08f) else ElevatedPaper
-    Row(
-        Modifier.fillMaxWidth()
-            .background(rowBackground)
-            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onToggle)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md)
-            .testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
-    ) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = null,
-            enabled = enabled,
-            modifier = Modifier.clearAndSetSemantics { },
+        Text(
+            stringResource(label),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else null,
+            modifier = Modifier.weight(1f),
         )
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
     }
-    if (divider) HorizontalDivider(
-        Modifier.padding(start = 52.dp), thickness = 0.5.dp, color = OliveHairline,
-    )
 }
 
 /**

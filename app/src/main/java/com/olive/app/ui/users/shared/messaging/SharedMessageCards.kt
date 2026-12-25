@@ -163,7 +163,7 @@ internal fun ChatMessageBody(
         return
     }
     val incident = parts[0] == "SHARED_INCIDENT"
-    val title = parts.getOrNull(2).orEmpty().ifBlank { stringResource(R.string.encrypted_document) }
+    val title = parts.getOrNull(2).orEmpty().ifBlank { stringResource(R.string.docs_v4_private_file) }
     val matchingEntry = session.privateEntries.firstOrNull { it.id == parts[1] }
         ?: session.sharedPrivateEntries.firstOrNull { it.entry.id == parts[1] }?.entry
     Surface(
@@ -240,7 +240,7 @@ internal fun SharedMediaMessage(
         session.documents.requestPreviewById(uid, id)
     }
     val displayName = document?.name?.takeIf { it.isNotBlank() }
-        ?: name.ifBlank { stringResource(R.string.encrypted_document) }
+        ?: name.ifBlank { stringResource(R.string.docs_v4_private_file) }
     val resolvedMime = document?.mimeType.orEmpty()
     val isAudio = pickerMediaKind(resolvedMime) == MediaKind.AUDIO
     val offlineCached = offline in setOf(

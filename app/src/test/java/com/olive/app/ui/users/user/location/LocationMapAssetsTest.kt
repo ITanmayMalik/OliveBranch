@@ -63,4 +63,22 @@ class LocationMapAssetsTest {
         assertTrue(js.contains("window.oliveRecenter = function (resumeNavigation)"))
         assertTrue(js.contains("window.oliveRecenter(true)"))
     }
+
+    @Test
+    fun mapAppearsOnceItsStyleIsReadyAndOpensAtTheGivenPlace() {
+        val js = readMapAsset("map.js")
+        val styleHandler = js.substringAfter("mbMap.on('style.load'").substringBefore("mbMap.once('idle'")
+        assertTrue(styleHandler.lastIndexOf("revealMap()") > styleHandler.lastIndexOf("pendingFollowCall"))
+        assertTrue(js.contains("mbMap.once('idle', revealMap)"))
+        assertTrue(js.contains("center: hasStart ? [startLng, startLat] : [-113.4938, 53.5461]"))
+    }
+
+    @Test
+    fun mapKeepsTheCommandsThatOtherScreensUse() {
+        val js = readMapAsset("map.js")
+        listOf(
+            "oliveSetFollow", "oliveRecenter", "oliveSetHeading", "oliveZoomIn", "oliveZoomOut",
+            "oliveResizeTo", "oliveSetTheme", "oliveSetChrome", "oliveShowPlace",
+        ).forEach { assertTrue(it, js.contains("window.$it = function")) }
+    }
 }

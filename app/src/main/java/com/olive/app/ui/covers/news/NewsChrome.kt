@@ -5,27 +5,29 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MyLocation
-import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.olive.app.R
 import com.olive.app.data.news.NewsScope
+import com.olive.app.ui.covers.CoverSegmented
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveButton as Button
@@ -88,6 +90,14 @@ internal fun NewsLocationDialog(
                     if (showLocationError && value.isBlank()) "location_required" else null,
                     locationShake,
                 )
+                val submit: () -> Unit = {
+                    if (value.isBlank()) {
+                        showLocationError = true
+                        locationShake += 1
+                    } else {
+                        onSave()
+                    }
+                }
                 Text(
                     uiText(R.string.ui_this_changes_the_local_news_search_on_this_device),
                     color = Muted,
@@ -102,6 +112,9 @@ internal fun NewsLocationDialog(
                     label = { Text(stringResource(R.string.city_or_region)) },
                     leadingIcon = { Icon(Icons.Outlined.Search, null) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    colors = oliveTextFieldColors(),
                     isError = showLocationError && value.isBlank(),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -124,14 +137,7 @@ internal fun NewsLocationDialog(
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("news_location_cancel"),
                     ) { Text(stringResource(R.string.cancel)) }
                     Button(
-                        onClick = {
-                            if (value.isBlank()) {
-                                showLocationError = true
-                                locationShake += 1
-                            } else {
-                                onSave()
-                            }
-                        },
+                        onClick = submit,
                         enabled = true,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("news_location_save"),
                     ) { Text(stringResource(R.string.save)) }
@@ -181,16 +187,15 @@ internal fun NewsDateHeader(
         ) {
             OliveIconBadge(
                 icon = if (scope == NewsScope.LOCAL) Icons.Outlined.LocationOn else Icons.Outlined.Today,
-                tint = OliveTileColor.Leaf,
-                size = 34.dp,
-                filled = false,
+                tint = OliveTileColor.Sky,
+                size = 42.dp,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     dateText,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
+                    fontSize = 16.sp,
                     color = Ink,
                 )
                 if (loading) {
@@ -220,7 +225,7 @@ internal fun NewsDateHeader(
                         Icons.Outlined.Edit,
                         uiText(R.string.change_local_news_location),
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
@@ -238,37 +243,11 @@ internal fun NewsDateHeader(
 @Composable
 internal fun NewsScopeToggle(scope: NewsScope, onSelect: (NewsScope) -> Unit, modifier: Modifier = Modifier) {
     val uiText = rememberResourceText()
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = OliveTrack,
-        border = BorderStroke(0.6.dp, OliveHairline),
+    CoverSegmented(
+        options = listOf(uiText(R.string.local), uiText(R.string.global)),
+        tags = listOf("news_scope_local", "news_scope_global"),
+        selectedIndex = if (scope == NewsScope.LOCAL) 0 else 1,
+        onSelect = { onSelect(if (it == 0) NewsScope.LOCAL else NewsScope.GLOBAL) },
         modifier = modifier,
-    ) {
-        Row(Modifier.padding(2.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf(NewsScope.LOCAL, NewsScope.GLOBAL).forEach { choice ->
-                val selected = scope == choice
-                val local = choice == NewsScope.LOCAL
-                Surface(
-                    onClick = { onSelect(choice) },
-                    shape = RoundedCornerShape(18.dp),
-                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else Ink,
-                    modifier = Modifier.heightIn(min = 36.dp).testTag(if (local) "news_scope_local" else "news_scope_global"),
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(if (local) Icons.Outlined.LocationOn else Icons.Outlined.Public, null, Modifier.size(14.dp))
-                        Text(
-                            uiText(if (local) R.string.local else R.string.global),
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                        )
-                    }
-                }
-            }
-        }
-    }
+    )
 }

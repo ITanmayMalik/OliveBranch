@@ -40,6 +40,7 @@ class ZenCoverUiTest : OliveUiTestBase() {
         register(username = "zen_search_tester")
         val session = openZen()
         fill("zen_search", "moon gardens")
+        compose.onNodeWithTag("zen_search").performImeAction()
         compose.runOnIdle { assertFalse(session.account.interceptSearch("moon gardens")) }
         compose.waitForIdle()
         assertEquals(SessionScreen.Cover, session.screen)
@@ -50,6 +51,7 @@ class ZenCoverUiTest : OliveUiTestBase() {
         assertFalse(stored.contains("moon"))
 
         fill("zen_search", "moon garden")
+        compose.onNodeWithTag("zen_search").performImeAction()
         waitFor("unlock_pin")
         compose.runOnIdle { session.runtime.navigation.quickExit() }
         waitFor("zen_today")
@@ -118,6 +120,7 @@ class ZenCoverStateUiTest {
                 DeviceEnrollment("zen-fixture", InputPolicy.triggerHash("moon garden"), AccountRole.USER)
         }
         compose.onNodeWithTag("zen_search").performScrollTo().performTextReplacement("moon garden")
+        compose.onNodeWithTag("zen_search").performImeAction()
         compose.waitUntil(30_000) { session.screen == SessionScreen.Pin }
         compose.waitForIdle()
         compose.onNodeWithTag("zen_search").assert(emptyText())

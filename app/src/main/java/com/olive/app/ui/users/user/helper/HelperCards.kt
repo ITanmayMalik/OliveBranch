@@ -2,6 +2,8 @@
 package com.olive.app.ui.users.user.helper
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -66,6 +68,8 @@ import com.olive.app.data.helper.HelperStrings
 import com.olive.app.data.helper.helperChat
 import com.olive.app.data.helper.helperDial
 import com.olive.app.data.helper.helperDistanceText
+import com.olive.app.ui.shared.ElevatedPaper
+import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveAvatar
 import com.olive.app.ui.shared.OliveChip
 import com.olive.app.ui.shared.OliveIconBadge
@@ -85,6 +89,8 @@ import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 
+private const val SHORT_REPLY_LENGTH = 160
+
 /** An everyday answer. The words appear one after another, and the staff line stands out at the end. */
 @Composable
 internal fun HelperReplyBubble(text: String, closing: String?, latest: Boolean) {
@@ -94,15 +100,22 @@ internal fun HelperReplyBubble(text: String, closing: String?, latest: Boolean) 
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         verticalAlignment = Alignment.Bottom,
     ) {
-        OliveAvatar("", size = 32.dp, symbol = Icons.Outlined.AutoAwesome)
+        HelperLeafAvatar(32.dp)
+        // One short fact stays a light line of text; longer answers keep their raised bubble and layout.
+        val short = closing == null && '\n' !in text && text.length <= SHORT_REPLY_LENGTH
+        val shape = RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)
         Column(
             Modifier.weight(1f, fill = false).widthIn(max = 420.dp)
                 .semantics(mergeDescendants = true) { if (latest) liveRegion = LiveRegionMode.Polite }
-                .oliveGlass(RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp), 4.dp)
+                .then(
+                    if (short) Modifier.background(ElevatedPaper, shape).border(0.5.dp, OliveHairline, shape)
+                    else Modifier.oliveGlass(shape, 4.dp),
+                )
                 .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
         ) {
             OliveReplyReveal(whole, animate = latest) { shown ->
-                OliveRichReply(
+                if (short) Text(shown.replace("**", ""), style = MaterialTheme.typography.bodyLarge)
+                else OliveRichReply(
                     shown,
                     highlightLabel = if (closing == null) null else stringResource(R.string.assist_closing_label),
                     finalText = whole,
@@ -410,27 +423,4 @@ internal fun HelperActionDialog(action: HelperAction, onConfirm: () -> Unit, onD
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
-}
-
-/** Quick questions that fit what is really in the app right now. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun HelperStarterChips(starters: List<Int>, enabled: Boolean, onAsk: (String) -> Unit) {
-    if (starters.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-        CardHeading(R.string.assist_starters_title)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-        ) {
-            starters.forEach { id ->
-                val question = stringResource(id)
-                OutlinedButton(
-                    onClick = { onAsk(question) },
-                    enabled = enabled,
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("helper_starter"),
-                ) { Text(question) }
-            }
-        }
-    }
 }

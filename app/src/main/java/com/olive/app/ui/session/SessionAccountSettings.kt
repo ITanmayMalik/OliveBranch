@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
@@ -36,6 +37,10 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
     var coverChangeInProgress by mutableStateOf(false)
         private set
     var coverChangeVersion = 0L
+        private set
+    var emailPreferenceSaving by mutableStateOf(false)
+        private set
+    var emailPreferenceFailed by mutableStateOf(false)
         private set
     /**
      * Saves the user's cover choice and other general account settings.
@@ -154,6 +159,66 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
                     }
                     history.queueHistorySync()
                     if (!localMode) syncProfile(device.uid, updated, token)
+                }
+            }
+        }
+    }
+
+    /** Forgets an earlier failed email change once its page closes. */
+    fun clearEmailPreferenceFailure() {
+        emailPreferenceFailed = false
+    }
+
+    /**
+     * Turns optional emails on or off. The server decides who gets email, so the choice only changes here after
+     * the cloud accepts it. Turning it on also records that the person agrees to receive email.
+     */
+    fun setEmailNotifications(enabled: Boolean) {
+        with(runtime) {
+            with(state) {
+                if (screen != SessionScreen.Safe || busy) return
+                val device = enrollment ?: return
+                val before = profile ?: return
+                if (before.email.isBlank() || before.emailNotificationsOn == enabled) return
+                val updated = before.copy(
+                    emailNotificationsEnabled = enabled,
+                    emailCommunicationConsent = enabled || before.emailCommunicationConsent,
+                )
+                val failure = runtime.application.getString(R.string.settings_email_failed)
+                emailPreferenceFailed = false
+                operations.runOperation(failure, timeoutMessage = failure) { token ->
+                    var saved = false
+                    emailPreferenceSaving = true
+                    try {
+                        if (!localMode) withTimeout(15_000.milliseconds) {
+                            accounts.saveProfile(AccountIdentity(device.uid, updated.username), updated)
+                        }
+                        withContext(Dispatchers.IO) {
+                            store.cacheProfile(
+                                device.uid, updated, pending = false,
+                                audit = SettingsEvent(
+                                    area = "Olive Branch",
+                                    action = "Changed email notifications",
+                                    changes = profileChanges(before, updated)
+                                )
+                            )
+                        }
+                        saved = true
+                        if (epoch == token) {
+                            profile = updated
+                            pendingSync = false
+                        }
+                    } catch (_: TimeoutCancellationException) {
+                        // The switch explains the failure and keeps showing the saved value.
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Same as a timeout: nothing changed on this phone.
+                    } finally {
+                        emailPreferenceSaving = false
+                        emailPreferenceFailed = !saved && epoch == token
+                    }
+                    if (saved) history.queueHistorySync()
                 }
             }
         }

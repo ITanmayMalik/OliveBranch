@@ -191,7 +191,15 @@ internal fun CoverAccountPanel(session: SessionViewModel) {
         coverShake,
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("@${session.coverUsername}")
+        // Tall enough that the appearance cord ends beside this row and never over the name field.
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(end = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        ) {
+            OliveAvatar(session.coverFullName.ifBlank { session.coverUsername }, size = 48.dp)
+            Text("@${session.coverUsername}", style = MaterialTheme.typography.titleMedium)
+        }
         OutlinedTextField(
             fullName,
             {

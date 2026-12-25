@@ -1,13 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 <string name="safe_contact_home_help">ابقَ على اتصال واستجب عندما يتواصل معك شخص تثق به.</string>
-<string name="safe_contact_messages_help">اعثر على جهات الاتصال الموثوقة واحتفظ بمحادثاتك في مكان واحد.</string>
-<string name="safe_contact_notes_help">احتفظ بملاحظاتك الخاصة وسجلات الحوادث.</string>
 <string name="safe_contact_changes_waiting">تم حفظ تغييرات الملف الشخصي على هذا الجهاز وهي بانتظار المزامنة.</string>
-    <string name="safe_contact_profile_intro">راجع المعلومات المرتبطة بحساب جهة الاتصال الآمنة.</string>
     <string name="safe_contact_edit_profile">تعديل الملف الشخصي وإعدادات الحساب</string>
-    <string name="safe_contact_safety_plan_help">اعرض خطط السلامة التي شاركها المستخدمون معك.</string>
-    <string name="safe_contact_documents_help">احفظ ملفاتك وافتح المستندات التي تمت مشاركتها معك.</string>
     <string name="safe_contact_shared_plans_intro">افتح الخطط التي شاركها المستخدمون صراحةً مع حسابك.</string>
     <string name="safe_contact_no_shared_plans">لا توجد خطط سلامة مشتركة</string>
     <string name="safe_contact_no_shared_plans_help">تظهر الخطة هنا بعد أن يختار مستخدم متصل مشاركتها معك.</string>
@@ -18,7 +13,6 @@
     <string name="safety_save_sharing">حفظ صلاحية المشاركة</string>
     <string name="documents_storage_help">احتفظ بالصور ومقاطع الفيديو والمستندات المهمة معًا.</string>
     <string name="documents_add">رفع ملف</string>
-    <string name="documents_camera">الكاميرا</string>
     <string name="camera_title">الكاميرا الخاصة</string>
     <string name="camera_photo">صورة</string>
     <string name="camera_video">فيديو</string>
@@ -40,8 +34,6 @@
     <string name="documents_upload_failed">تعذر رفع الملف.</string>
     <string name="documents_video_memory_failed">يتطلب هذا الفيديو ذاكرة أكبر مما يمكن لهذا الجهاز استخدامه بأمان. سجّل بدقة 1080p وبمعدل 30 إطارًا في الثانية أو اختر فيديو أقصر.</string>
     <string name="documents_media_memory_failed">يتطلب هذا الملف ذاكرة أكبر مما يمكن لهذا الجهاز استخدامه بأمان. اختر ملفًا أصغر وحاول مرة أخرى.</string>
-    <string name="documents_preparing_upload">جارٍ تحضير الرفع المشفر</string>
-    <string name="documents_preparing_upload_help">تتم معالجة الملف المحدد وتشفيره على هذا الجهاز.</string>
     <string name="documents_upload_queued">في انتظار الاتصال</string>
     <string name="documents_upload_waiting_retry">تم إيقاف الرفع مؤقتًا — ستتم إعادة المحاولة تلقائيًا</string>
     <string name="documents_upload_starting">جارٍ بدء الرفع الآمن</string>
@@ -63,23 +55,16 @@
     <string name="documents_account_required">يتطلب تخزين الملفات حسابًا متصلاً بالإنترنت.</string>
     <string name="documents_all">الكل</string>
     <string name="documents_empty">لا توجد ملفات بعد</string>
-    <string name="documents_empty_help">ارفع ملفك أو اطلب من مستخدم متصل مشاركة ملف معك.</string>
-    <string name="documents_yours">ملفك</string>
     <string name="documents_shared_by">تمت المشاركة بواسطة %1$s</string>
-<string name="documents_private_viewer">عارض خاص داخل التطبيق</string>
     <string name="documents_pdf_page">الصفحة %1$d من %2$d</string>
     <string name="documents_preview_unavailable">المعاينة غير متاحة</string>
     <string name="documents_preview_supported">تُفتح الصور ومقاطع الفيديو وملفات PDF والملفات النصية ومستندات Word بصيغة .docx بشكل خاص داخل Olive Branch.</string>
-    <string name="documents_choose_source">اختر ما تريد رفعه</string>
-    <string name="documents_choose_source_help">افتح الكاميرا الخاصة لالتقاط صورة أو تسجيل فيديو أو مسح مستند، أو اختر ملفًا موجودًا من جهازك.</string>
     <string name="documents_choose_media">صورة أو فيديو</string>
     <string name="documents_choose_document">تصفح الملفات (PNG وMP4 وPDF والمستندات)</string>
     <string name="camera_flip">التبديل بين الكاميرا الأمامية والخلفية</string>
-    <string name="location_share_in_chat_help">شارك موقعك المباشر المشفر مع جهة الاتصال هذه.</string>
     <string name="shared_live_location">موقع مباشر مشترك</string>
     <string name="open_location_map">فتح خريطة الموقع</string>
     <string name="documents_share_title">مشاركة هذا الملف</string>
-    <string name="documents_share_help">اختر حتى 10 أصدقاء مقبولين. لا يمكن فتح الملف إلا من الحسابات المحددة.</string>
     <string name="open">فتح</string>
     <string name="share">مشاركة</string>
     <string name="documents_offline_index">يتم عرض الفهرس المشفر بلا اتصال. ستتم مزامنة التغييرات عند الاتصال.</string>
@@ -90,7 +75,6 @@
     <string name="documents_available_offline">متاح بلا اتصال</string>
     <string name="documents_recently_cached">تم حفظه مؤخرًا وقد تتم إزالته تلقائيًا</string>
     <string name="documents_recent_cache_title">حفظ الملفات الحديثة</string>
-    <string name="documents_recent_cache_help">احتفظ تلقائيًا بالملفات المشفرة المفتوحة مؤخرًا بلا اتصال. تشترك النسخ التلقائية في حد 250 ميغابايت، وهذا الإعداد متوقف افتراضيًا.</string>
     <string name="documents_offline_revalidation_required">أعد الاتصال لتأكيد الوصول قبل فتح هذا الملف المشترك.</string>
     <string name="documents_network_required">اتصل بالإنترنت للوصول إلى هذا الملف.</string>
     <string name="documents_access_revoked">لم يعد لديك وصول إلى هذا الملف. تمت إزالة النسخة غير المتصلة.</string>
@@ -103,8 +87,6 @@
     <string name="documents_ciphertext_authentication_failed">تعذر التحقق من صحة الملف المشفر. قد يكون تالفًا أو يستخدم مفتاح استرداد مختلفًا.</string>
     <string name="documents_account_mismatch">هذه النسخة غير المتصلة تخص حسابًا آخر.</string>
     <string name="documents_storage_full">لا توجد مساحة كافية لهذه النسخة غير المتصلة.</string>
-    <string name="documents_download_failed">تعذر تنزيل الملف المشفر. حاول مرة أخرى.</string>
     <string name="documents_device_verification_failed">تعذر التحقق من تثبيت التطبيق. أعد فتح التطبيق وحاول مرة أخرى.</string>
-    <string name="documents_open_failed">تعذر فتح الملف المشفر.</string>
     <string name="documents_opening_securely">جارٍ الفتح بأمان…</string>
 </resources>

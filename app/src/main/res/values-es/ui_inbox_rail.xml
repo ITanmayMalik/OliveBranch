@@ -13,6 +13,4 @@
     <string name="inbox_rail_request_caption">Quiere conectar contigo</string>
     <string name="inbox_rail_note_for">Nota privada sobre %1$s</string>
     <string name="inbox_rail_invite_prompt">Comparte una invitación</string>
-    <string name="inbox_rail_add_title">Crea tu círculo de confianza</string>
-    <string name="inbox_rail_add_message">Tú eliges a quién añadir. No hay prisa.</string>
 </resources>

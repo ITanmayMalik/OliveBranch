@@ -246,11 +246,8 @@ internal fun OliveRoot(
     val userQuickExit = session.accountRole == AccountRole.USER
     val showQuickExit = userQuickExit && !isCover && !chatHasQuickExit &&
         (!safeUser || showPinAnimation || navigation.page == SafePage.Camera || session.profile == null)
-    // Setup and PIN pages give Quick Exit its own strip above the keyboard, so it never covers the edited field.
-    val keyboardInsets = WindowInsets.ime
-    val density = LocalDensity.current
-    val typing by remember(keyboardInsets, density) { derivedStateOf { keyboardInsets.getBottom(density) > 0 } }
-    val quickExitStrip = if (showQuickExit && typing && navigation.screen != SessionScreen.Safe) 72.dp else 0.dp
+    // Setup and PIN pages have no bar, so Quick Exit gets its own strip above their title.
+    val quickExitStrip = if (showQuickExit && !safeUser) 60.dp else 0.dp
     val activeTourStep = remember(session.accountRole, navigation.walkthroughTourStepId) {
         walkthroughTourStepsForRole(session.accountRole).firstOrNull { it.id == navigation.walkthroughTourStepId }
     }
@@ -348,7 +345,7 @@ internal fun OliveRoot(
                                 navigation.screen == SessionScreen.Portal
                             ) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,
                         ) { padding ->
-                            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).padding(bottom = quickExitStrip)) {
+                            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).padding(top = quickExitStrip)) {
                                 AnimatedContent(
                                     targetState = navigation.screen, label = "session screen",
                                     transitionSpec = {
@@ -503,11 +500,11 @@ internal fun OliveRoot(
                         if (showQuickExit) Box(Modifier.fillMaxSize()) {
                             FloatingQuickExit(
                                 exit,
-                                Modifier.align(Alignment.BottomEnd)
+                                // The same place as in PrivateFrame, so it never moves between pages.
+                                Modifier.align(Alignment.TopEnd)
                                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                                    .padding(horizontal = OliveSpace.lg, vertical = 12.dp),
-                                // The label would reach the camera shutter on a narrow phone.
-                                compact = navigation.screen == SessionScreen.Safe && navigation.page == SafePage.Camera,
+                                    .padding(horizontal = OliveSpace.lg, vertical = 2.dp),
+                                compact = safeUser || LocalDensity.current.fontScale >= LARGE_TEXT_SCALE,
                             )
                         }
                         if (navigation.screen == SessionScreen.Safe && session.profile != null &&

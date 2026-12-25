@@ -24,6 +24,16 @@ class HelperModelPromptTest {
         assertTrue(helperSystemInstruction("es", general = true).endsWith("Reply in Spanish."))
     }
 
+    @Test fun instructionAsksForShortAnswersToTheQuestionOnly() {
+        listOf(true, false).forEach { general ->
+            val rules = helperSystemInstruction("en", general)
+            assertTrue("Answer only what was asked" in rules && "Do not repeat the question" in rules)
+            assertTrue("Never give phone numbers or links" in rules)
+        }
+        assertTrue("Never help anyone track, trick or hurt a person" in helperSystemInstruction("en", general = true))
+        assertTrue("Never tell anyone to leave or to confront someone" in helperSystemInstruction("en"))
+    }
+
     @Test fun cleanupHidesReasoningLinksAndPhoneNumbers() {
         assertEquals("Hello", cleanHelperReply("<think>\n\n</think>\nHello"))
         assertEquals("", cleanHelperReply("<think>still going"))

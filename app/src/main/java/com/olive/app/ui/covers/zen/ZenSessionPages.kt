@@ -98,7 +98,7 @@ internal fun ZenBreathePage(
         }
         ZenChoices(
             stringResource(R.string.zen_rounds), zenRoundChoices, rounds, active,
-            label = { stringResource(R.string.home_breathing_count, it) }, tag = { "zen_rounds_$it" }, onSelect = onRounds,
+            label = { stringResource(R.string.home_breathing_count, it) }, tag = { "zen_rounds_$it" }, segmented = true, onSelect = onRounds,
         )
     }
 }
@@ -176,7 +176,7 @@ internal fun ZenTimerPage(
         )
         ZenChoices(
             stringResource(R.string.zen_scene), ZenScene.entries, scene, active,
-            label = { stringResource(it.title) }, tag = { "zen_scene_${it.name.lowercase()}" }, onSelect = onScene,
+            label = { stringResource(it.title) }, tag = { "zen_scene_${it.name.lowercase()}" }, segmented = true, onSelect = onScene,
         )
     }
 }

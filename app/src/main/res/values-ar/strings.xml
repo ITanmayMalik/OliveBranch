@@ -3,8 +3,6 @@
     <string name="app_name">تطبيق</string>
     <string name="local">محلي</string>
     <string name="global">عالمي</string>
-    <string name="local_edition">الطبعة المحلية</string>
-    <string name="global_edition">الطبعة العالمية</string>
     <string name="search_headlines">عناوين البحث</string>
     <string name="search_saved_stories">البحث في القصص المحفوظة</string>
     <string name="latest_stories">أحدث القصص</string>
@@ -73,9 +71,6 @@
     <string name="access_remains_locked_your_existing_data_has_not_been_replaced">يبقى الوصول مغلقا. لم يتم استبدال بياناتك الحالية.</string>
     <string name="retry">أعد المحاولة</string>
     <string name="local_test_mode_accounts_stay_on_this_installation_firebase_is_not_connected_use_fictional_information_while_testing">وضع الاختبار المحلي: تبقى الحسابات على هذا التثبيت. Firebase غير متصل. استخدم معلومات خيالية أثناء الاختبار.</string>
-<string name="use_these_credentials_when_setting_up_another_device">استخدم بيانات الاعتماد هذه عند إعداد جهاز آخر.</string>
-    <string name="sign_in_with_your_existing_username_and_password_next_create_a_pin_for_this_device">قم بتسجيل الدخول باستخدام اسم المستخدم وكلمة المرور الحاليين. بعد ذلك، قم بإنشاء رمز PIN لهذا الجهاز.</string>
-    <string name="sign_in_with_your_existing_username_and_password">قم بتسجيل الدخول باستخدام اسم المستخدم وكلمة المرور الحاليين.</string>
     <string name="username">اسم المستخدم</string>
 <string name="confirm_password">تأكيد كلمة المرور</string>
 <string name="create_account">إنشاء حساب</string>
@@ -101,7 +96,6 @@
 <string name="sign_out_on_this_device">قم بتسجيل الخروج على هذا الجهاز</string>
 <string name="private_features">ميزات خاصة</string>
     <string name="all_activity">كل النشاط</string>
-    <string name="search_activity_between_optional_local_date_and_time_values">نشاط البحث بين قيم التاريخ والوقت المحلية الاختيارية.</string>
     <string name="see_more">شاهد المزيد</string>
     <string name="notes_incidents">ملاحظات وحوادث</string>
 <string name="deleted_notes_stay_here_for_30_days_then_their_private_contents_are_permanently_erased">تبقى الملاحظات المحذوفة هنا لمدة 30 يومًا، ثم يتم مسح محتوياتها الخاصة نهائيًا.</string>
@@ -138,8 +132,6 @@
     <string name="no_contacts_yet_adding_one_is_optional">لا توجد اتصالات حتى الآن. إضافة واحدة أمر اختياري.</string>
     <string name="add_a_contact">أضف جهة اتصال</string>
     <string name="edit_contact">تحرير جهة الاتصال</string>
-    <string name="phone_or_email">الهاتف أو البريد الإلكتروني</string>
-    <string name="enter_a_name_and_a_phone_number_or_email">أدخل اسمًا ورقم هاتف أو بريدًا إلكترونيًا.</string>
     <string name="you_can_save_up_to_25_contacts">يمكنك حفظ ما يصل إلى 100 جهة اتصال.</string>
     <string name="save_contact">حفظ جهة الاتصال</string>
 <string name="save_settings">حفظ الإعدادات</string>
@@ -185,7 +177,6 @@
 <string name="sign_out">تسجيل الخروج؟</string>
 <string name="cancel">إلغاء</string>
 <string name="leaving_the_app_locks_this_area_a_cover_app_does_not_make_olive_branch_impossible_to_discover">يؤدي ترك التطبيق إلى قفل هذه المنطقة. تطبيق الغلاف لا يجعل من المستحيل اكتشاف Olive Branch.</string>
-    <string name="use_quick_exit_from_any_page_to_lock_this_area_and_return_to_your_cover_app">استخدم الخروج السريع من أي صفحة لقفل هذه المنطقة والعودة إلى تطبيق الغلاف الخاص بك.</string>
 <string name="today">اليوم</string>
 <string name="back">العودة</string>
 <string name="home">الصفحة الرئيسية</string>
@@ -275,7 +266,7 @@
     <string name="private_notes">ملاحظات خاصة</string><string name="incident_reports">تقارير الحوادث</string><string name="saved_media">الوسائط المحفوظة</string>
     <string name="no_private_notes_found">لم يتم العثور على ملاحظات.</string><string name="untitled_note">ملاحظة بلا عنوان</string><string name="no_incident_reports_found">لم يتم العثور على تقارير حوادث.</string>
 <string name="secure_shared_entry">عنصر مشترك آمن</string><string name="close_shared_entry">إغلاق العنصر المشترك</string>
-    <string name="attach_secure_entry">إرفاق ملاحظة أو تقرير آمن</string><string name="encrypted_document">مستند مشفر</string><string name="shared_private_note">ملاحظة خاصة مشتركة</string><string name="shared_incident_report">تقرير حادث مشترك</string>
+    <string name="attach_secure_entry">إرفاق ملاحظة أو تقرير آمن</string><string name="shared_private_note">ملاحظة خاصة مشتركة</string><string name="shared_incident_report">تقرير حادث مشترك</string>
     <string name="private_entry_shared">تمت مشاركة العنصر الخاص بأمان.</string><string name="unable_to_share_private_entry">تعذرت مشاركة هذا العنصر الخاص.</string><string name="unable_to_open_shared_entry">تعذر فتح هذا العنصر المشترك.</string><string name="unable_to_open_secure_conversation">تعذر إعداد هذه المحادثة المشفرة. تحقق من اتصالك وحاول فتحها مجددًا.</string>
     <string name="secure_message">رسالة آمنة</string><string name="encrypted_message_unavailable">الرسالة المشفرة غير متاحة</string>
 <string name="news_near_location">أخبار بالقرب من %1$s</string>
@@ -312,7 +303,6 @@
     <string name="support_chat_contact">جهة الاتصال الآمنة في محادثة الدعم</string>
     <string name="support_chat_contact_help">اختر جهة اتصال آمنة لديها إذن مسبق للوصول إلى خطة الأمان.</string>
     <string name="organization_live_map">خريطة الموقع المباشر</string>
-    <string name="organization_live_map_admin_description">اعرض مواقع جميع المستخدمين.</string>
     <string name="organization_location_feed_empty">لم يتم الإبلاغ عن أي موقع مستخدم حتى الآن.</string>
     <string name="support_conversations">محادثات الدعم</string>
     <string name="assigned_users_count">المستخدمون المعيّنون: %1$d</string>
@@ -320,10 +310,6 @@
     <string name="share_safety_plan_support_chat">شاركها مع موظف الدعم المعيّن وجهة الاتصال الآمنة.</string>
     <string name="shared_safety_plan">خطة أمان مشتركة</string>
     <string name="safety_admin_intro">اعرض خطط أمان المستخدمين.</string>
-    <string name="staff_conversations_assigned_help">اعرض محادثات الدعم المعيّنة.</string>
-    <string name="staff_safety_plans_description">اعرض خطط الأمان المعيّنة.</string>
-    <string name="admin_safety_plans_description">اعرض خطط أمان المستخدمين.</string>
-    <string name="admin_accounts_description">اعرض الحسابات وأدرها.</string>
 
     <string name="steps_today">خطوات اليوم</string>
     <string name="calories">السعرات</string>
@@ -368,18 +354,13 @@
     <string name="safe_contact_live_location">موقعك المباشر</string>
     <string name="safe_contact_live_location_help">النقطة الزرقاء الوامضة هي موقعك الحالي. يبقى خاصًا ولا يظهر للمستخدم.</string>
     <string name="location_no_shared_users">لا يشارك أي مستخدم موقعه المباشر معك الآن.</string>
-    <string name="location_navigation_destination">التنقل إلى</string>
     <string name="location_route_summary">%1$s · حوالي %2$s</string>
-    <string name="location_next_direction">التالي: %1$s</string>
     <string name="location_start_navigation">بدء التنقل</string>
-    <string name="location_stop_navigation">إيقاف التنقل</string>
-    <string name="location_route_privacy">يُرسل موقعك الحالي إلى مزود الخرائط فقط لحساب المسار، ولا تتم مشاركته مع المستخدم.</string>
     <string name="location_route_unavailable">فعّل إذن الموقع وانتظر موقع المستخدم المباشر قبل بدء التنقل.</string>
     <string name="location_route_failed">تعذر العثور على مسار. تحقق من الاتصال وحاول مرة أخرى.</string>
     <string name="private_note_friends_only">يمكنك إضافة ملاحظات خاصة للأصدقاء فقط.</string>
     <string name="location_route_not_configured">لم يتم إعداد تنقل Mapbox لهذا الإصدار.</string>
     <string name="location_full_screen_navigation">التنقل بملء الشاشة</string>
-    <string name="location_exit_full_screen">الخروج من التنقل بملء الشاشة</string>
     <string name="location_finding_route">جارٍ البحث عن أفضل مسار…</string>
     <string name="location_navigating_to">التنقل إلى %1$s</string>
     <string name="location_map_view">عرض الخريطة</string>
@@ -434,13 +415,10 @@
     <string name="shared_location_active_until">تمت مشاركة الموقع المباشر حتى %1$s</string>
     <string name="shared_location_ended">انتهت مشاركة الموقع المباشر</string>
     <string name="olive_storage">تخزين OLIVE</string>
-    <string name="olive_storage_help">اختر ملفًا حفظته مسبقًا في Olive. سيتم ربطه دون رفع نسخة أخرى.</string>
-    <string name="add_attachment">إضافة مرفق</string>
     <string name="note_content">ملاحظة</string>
     <string name="note_attachments_help">أضف ملفًا جديدًا أو اختر ملفًا حفظته مسبقًا في تخزين OLIVE.</string>
     <string name="ui_group_voice_call">مكالمة صوتية جماعية</string>
     <string name="ui_group_call_status">%1$d متصلون • %2$s</string>
-    <string name="organization_live_map_staff_description">اعرض مواقع جميع المستخدمين.</string>
     <string name="safety_mark_consultation_complete">وضع علامة كمكتمل</string>
     <string name="safety_plans_completed">اكتملت خطة الأمان والخطة الاحتياطية.</string>
     <string name="safety_staff_assigned">يعمل معك أحد أعضاء فريق الدعم.</string>
@@ -455,7 +433,6 @@
     <string name="safety_open_anonymous_plan">فتح خطة الأمان المشتركة</string>
     <string name="admin_no_accounts_in_category">لا توجد حسابات في هذه الفئة.</string>
     <string name="admin_staff_management">إدارة الموظفين</string>
-    <string name="admin_staff_management_description">اعرض أعباء عمل الموظفين.</string>
     <string name="admin_escalation_chats">محادثات التصعيد</string>
     <string name="admin_escalation_chats_description">اعرض محادثات الدعم المصعّدة.</string>
     <string name="admin_open_tickets">الطلبات المفتوحة</string>
@@ -491,7 +468,6 @@
     <string name="voice_sending">جارٍ رفع الرسالة الصوتية…</string>
     <string name="voice_send_failed">تعذّر إرسال هذه الرسالة الصوتية.</string>
     <string name="voice_playback_speed">سرعة التشغيل %1$s</string>
-    <string name="incident_optional_fields">التاريخ والوقت والموقع اختيارية، لكن يُنصح بإضافتها.</string>
     <string name="incident_clear_date">مسح التاريخ</string>
     <string name="incident_body_required">تفاصيل الحادثة (مطلوبة)</string>
     <string name="note_content_required">الملاحظة (مطلوبة)</string>
@@ -522,10 +498,7 @@
     <string name="email_communication_consent">أوافق على تلقي الإشعارات والرسائل عبر البريد الإلكتروني من Olive Branch.</string>
     <string name="email_consent_required">يرجى تحديد مربع الموافقة على تلقي الرسائل عبر البريد الإلكتروني، أو مسح حقل البريد الإلكتروني.</string>
     <string name="email_notifications_label">إشعارات البريد الإلكتروني</string>
-    <string name="email_notifications_enabled">مفعّلة</string>
-    <string name="email_notifications_disabled">معطّلة</string>
     <string name="email_invalid_message">أدخل عنوان بريد إلكتروني صالحاً.</string>
-    <string name="password_recovery_title">استرداد الحساب</string>
     <string name="password_recovery_help">استخدم كلمة مرور حسابك في Olive Branch لاستعادة المحادثات والملفات المشفرة على جهاز جديد. تبقى مفاتيح الاسترداد على جهازك؛ وتتحقق Firebase Authentication بشكل منفصل من كلمة مرور تسجيل الدخول.</string>
     <string name="password_recovery_warning">بمجرد التفعيل، يبقى استرداد كلمة المرور مفعّلاً بشكل دائم لحماية وصولك إلى البيانات المشفرة على الأجهزة الجديدة.</string>
     <string name="password_recovery_dialog_prompt">أدخل كلمة مرور حسابك في Olive Branch لتفعيل استرداد الحساب.</string>

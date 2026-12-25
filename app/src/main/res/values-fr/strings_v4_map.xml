@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Map search, place card, sharing status and driving view. -->
+<resources>
+    <string name="map4_search_hint">Rechercher ici</string>
+    <string name="map4_clear_search">Effacer la recherche</string>
+    <string name="map4_results">Résultats</string>
+    <string name="map4_no_results">Aucun lieu trouvé</string>
+    <string name="map4_distance_away">À %1$s</string>
+    <string name="map4_directions">Itinéraire</string>
+    <string name="map4_share_location">Partager la position</string>
+    <string name="map4_details">Détails</string>
+    <string name="map4_show_more">Afficher plus</string>
+    <string name="map4_show_less">Afficher moins</string>
+    <string name="map4_stop">Arrêter</string>
+    <string name="map4_share">Partager</string>
+    <string name="map4_left_hours">Encore %1$d h %2$d min</string>
+    <string name="map4_left_minutes">Encore %1$d min</string>
+    <string name="map4_left_moment">Moins d\'une minute restante</string>
+    <string name="map4_exit_full_screen">Quitter le plein écran</string>
+    <string name="map4_recenter">Recentrer</string>
+    <string name="map4_finding_route">Recherche de votre itinéraire…</string>
+    <string name="map4_resume">Reprendre</string>
+    <string name="map4_end">Terminer</string>
+</resources>

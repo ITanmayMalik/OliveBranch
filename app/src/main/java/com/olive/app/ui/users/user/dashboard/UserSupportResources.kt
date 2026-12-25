@@ -1,6 +1,7 @@
 // Lists safety resources and the hotline directory for the user.
 package com.olive.app.ui.users.user.dashboard
 
+import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import android.content.ActivityNotFoundException
@@ -56,6 +57,8 @@ import com.olive.app.ui.shared.AccessibleMessage
 import com.olive.app.ui.shared.LoadingSkeleton
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.SkeletonLayout
+import com.olive.app.ui.shared.oliveFilterChipBorder
+import com.olive.app.ui.shared.oliveFilterChipColors
 import com.olive.app.ui.shared.oliveScrollbar
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.walkthroughTarget
@@ -82,8 +85,6 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
@@ -92,8 +93,7 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.SearchOff
 import com.olive.app.ui.shared.OliveEmptyState
-import com.olive.app.ui.shared.OliveHairline
-import com.olive.app.ui.shared.OliveIconBadge
+import com.olive.app.ui.shared.OliveFilledTonalButton
 import com.olive.app.ui.shared.OliveNotice
 import com.olive.app.ui.shared.OliveRow
 import com.olive.app.ui.shared.OliveSection
@@ -235,81 +235,71 @@ internal fun SafeResourcesScreen(
                         OliveNotice(stringResource(R.string.support_outside_canada))
                     }
 
-                    OliveSection(
-                        modifier = Modifier.walkthroughTarget("hotline_location_bar"),
-                        title = stringResource(R.string.resources_region_heading),
+                    Column(
+                        Modifier.fillMaxWidth().walkthroughTarget("hotline_location_bar"),
+                        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                     ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-                        ) {
-                            OliveIconBadge(Icons.Outlined.LocationOn, OliveTileColor.Teal, 32.dp)
-                            Box(Modifier.weight(1f)) {
-                                TextButton(
-                                    onClick = { choosingRegion = true },
-                                    enabled = !locating,
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                        .testTag("hotline_region"),
-                                ) {
-                                    Text(
-                                        text = if (selection.isBlank()) stringResource(R.string.support_choose_region)
-                                        else hotlineRegionName(selection),
-                                        modifier = Modifier.weight(1f),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Icon(
-                                        Icons.Outlined.ExpandMore,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.outline,
-                                    )
-                                }
-                                DropdownMenu(
-                                    expanded = choosingRegion,
-                                    onDismissRequest = { choosingRegion = false },
-                                ) {
+                        Box {
+                            OutlinedButton(
+                                onClick = { choosingRegion = true },
+                                enabled = !locating,
+                                contentPadding = PaddingValues(horizontal = OliveSpace.lg, vertical = 10.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("hotline_region"),
+                            ) {
+                                Icon(
+                                    Icons.Outlined.LocationOn,
+                                    contentDescription = stringResource(R.string.resources_region_heading),
+                                    modifier = Modifier.size(24.dp),
+                                )
+                                Spacer(Modifier.width(OliveSpace.md))
+                                Text(
+                                    text = if (selection.isBlank()) stringResource(R.string.support_choose_region)
+                                    else hotlineRegionName(selection),
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Icon(Icons.Outlined.ExpandMore, contentDescription = null, modifier = Modifier.size(24.dp))
+                            }
+                            DropdownMenu(
+                                expanded = choosingRegion,
+                                onDismissRequest = { choosingRegion = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.support_saved_location)) },
+                                    onClick = {
+                                        selection = savedSelection
+                                        city = address.city
+                                        locationError = null
+                                        choosingRegion = false
+                                    },
+                                )
+                                (listOf("CA") + CanadianRegion.entries.map { it.code }).forEach { code ->
                                     DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.support_saved_location)) },
+                                        text = { Text(hotlineRegionName(code)) },
                                         onClick = {
-                                            selection = savedSelection
-                                            city = address.city
+                                            selection = code
+                                            city = if (code == savedRegion) address.city else ""
                                             locationError = null
                                             choosingRegion = false
                                         },
+                                        modifier = Modifier.testTag("hotline_region_$code"),
                                     )
-                                    (listOf("CA") + CanadianRegion.entries.map { it.code }).forEach { code ->
-                                        DropdownMenuItem(
-                                            text = { Text(hotlineRegionName(code)) },
-                                            onClick = {
-                                                selection = code
-                                                city = if (code == savedRegion) address.city else ""
-                                                locationError = null
-                                                choosingRegion = false
-                                            },
-                                            modifier = Modifier.testTag("hotline_region_$code"),
-                                        )
-                                    }
                                 }
                             }
                         }
-                        HorizontalDivider(Modifier.padding(start = 56.dp), thickness = 0.5.dp, color = OliveHairline)
-                        TextButton(
+                        OliveFilledTonalButton(
                             onClick = ::locate,
                             enabled = !locating,
-                            contentPadding = PaddingValues(horizontal = OliveSpace.md, vertical = 6.dp),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                                 .testTag("hotline_use_device_location"),
                         ) {
-                            Icon(Icons.Outlined.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Outlined.MyLocation, contentDescription = null, modifier = Modifier.size(24.dp))
                             Spacer(Modifier.width(OliveSpace.sm))
                             Text(
                                 stringResource(
                                     if (locating) R.string.support_finding_location
                                     else R.string.support_use_device_location
                                 ),
-                                modifier = Modifier.weight(1f),
                             )
                         }
                         if (locationError != null || permissionDenied) {
@@ -323,7 +313,7 @@ internal fun SafeResourcesScreen(
                                         modifier = Modifier.testTag("hotline_location_error"),
                                     )
                                 }
-                                if (permissionDenied) TextButton(
+                                if (permissionDenied) OutlinedButton(
                                     onClick = {
                                         runCatching {
                                             context.startActivity(
@@ -370,22 +360,10 @@ internal fun SafeResourcesScreen(
                             selected = onlyAlwaysOpen,
                             onClick = { onlyAlwaysOpen = !onlyAlwaysOpen },
                             label = { Text(stringResource(R.string.hotline_filter_247)) },
-                            leadingIcon = { Icon(Icons.Outlined.Schedule, null, Modifier.size(16.dp)) },
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                if (onlyAlwaysOpen) {
-                                    if (com.olive.app.ui.shared.LocalOliveDark.current) com.olive.app.ui.shared.OliveDepth.mint
-                                    else com.olive.app.ui.shared.OliveDepth.petrol.copy(alpha = .35f)
-                                } else OliveHairline,
-                            ),
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = if (com.olive.app.ui.shared.LocalOliveDark.current) com.olive.app.ui.shared.OliveDepth.slate
-                                else com.olive.app.ui.shared.OliveDepth.pearl,
-                                selectedContainerColor = if (com.olive.app.ui.shared.LocalOliveDark.current) com.olive.app.ui.shared.OliveDepth.segmentActiveDark
-                                else MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = if (com.olive.app.ui.shared.LocalOliveDark.current) com.olive.app.ui.shared.OliveDepth.mint
-                                else MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
+                            leadingIcon = { Icon(Icons.Outlined.Schedule, null, Modifier.size(20.dp)) },
+                            shape = OlivePill,
+                            border = oliveFilterChipBorder(onlyAlwaysOpen),
+                            colors = oliveFilterChipColors(),
                             modifier = Modifier.heightIn(min = 48.dp).testTag("hotline_filter_247"),
                         )
                     }
@@ -485,22 +463,27 @@ private const val CANADA_SUPPORT_DIRECTORY_URL =
     "https://www.canada.ca/en/women-gender-equality/gender-based-violence/get-help-now.html"
 
 /**
- * Opens a validated `tel:` dialer or `https://` support website intent outside the app.
+ * Opens a validated `tel:` dialer, `smsto:` text or `https://` support website intent outside the app.
  *
- * @param context Context used to start the dialer or browser intent.
- * @param value The telephone number or HTTPS link from the hotline entry.
- * @param dial Whether to open the dialer for a tel: number instead of a website.
- * @return True when an approved dialer or website intent was started.
+ * @param context Context used to start the dialer, messaging or browser intent.
+ * @param value The telephone number, text number or HTTPS link from the hotline entry.
+ * @param dial Whether to open the dialer for a tel: number instead of a text or website.
+ * @return True when an approved intent was started. Nothing is called or sent without the user.
  */
 private fun openHotlineDestination(context: Context, value: String, dial: Boolean): Boolean {
     val uri = value.toUri()
-    if (if (dial) uri.scheme != "tel" else uri.scheme != "https" || uri.host.isNullOrBlank()) return false
-    val destination =
-        if (dial) Uri.fromParts("tel", hotlineDialNumber(value) ?: return false, null) else uri
+    val intent = when {
+        dial -> Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", hotlineDialNumber(value) ?: return false, null))
+        uri.scheme == "smsto" -> {
+            val number = value.removePrefix("smsto:")
+            if (!number.matches(Regex("[+]?[0-9]+"))) return false
+            Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null))
+        }
+        uri.scheme == "https" && !uri.host.isNullOrBlank() -> Intent(Intent.ACTION_VIEW, uri)
+        else -> return false
+    }
     return try {
-        context.startActivity(
-            Intent(if (dial) Intent.ACTION_DIAL else Intent.ACTION_VIEW, destination)
-        )
+        context.startActivity(intent)
         true
     } catch (_: ActivityNotFoundException) {
         false
@@ -572,12 +555,13 @@ internal fun HotlineCategoryTabs(
                         Icon(
                             imageVector = Icons.Filled.Favorite,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 } else null,
-                colors = com.olive.app.ui.shared.oliveFilterChipColors(),
-                border = com.olive.app.ui.shared.oliveFilterChipBorder(isSelected),
+                colors = oliveFilterChipColors(),
+                shape = OlivePill,
+                border = oliveFilterChipBorder(isSelected),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("hotline_tab_${tab.name.lowercase()}"),
             )
         }

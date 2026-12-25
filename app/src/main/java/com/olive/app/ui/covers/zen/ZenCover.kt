@@ -2,6 +2,7 @@
 package com.olive.app.ui.covers.zen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -42,9 +43,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.covers.CoverSettingsPage
+import com.olive.app.ui.covers.rememberCoverSearchSubmit
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveIconButton as IconButton
@@ -104,9 +106,7 @@ internal fun ZenCover(session: SessionViewModel, interactive: Boolean = true) {
     var sessionVersion by remember { mutableIntStateOf(0) }
     var today by remember { mutableStateOf(LocalDate.now()) }
 
-    LaunchedEffect(query) {
-        if (session.account.interceptSearchAsync(query)) query = ""
-    }
+    val submitSearch = rememberCoverSearchSubmit(session, interactive) { query = "" }
     LaunchedEffect(interactive) {
         // Checking once a minute also covers a new day, a clock change and a phone that slept.
         while (interactive) {
@@ -151,8 +151,7 @@ internal fun ZenCover(session: SessionViewModel, interactive: Boolean = true) {
     val base = MaterialTheme.colorScheme.background
     Surface(Modifier.fillMaxSize(), color = base, contentColor = Ink) {
         Column(
-            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(base, base, SageGreen)))
-                .windowInsetsPadding(WindowInsets.safeDrawing),
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             ZenHeader(stringResource(tab.label), pageFocus, interactive) { settingsOpen = true }
             Box(Modifier.weight(1f).fillMaxWidth().oliveBackPreview(back)) {
@@ -162,7 +161,7 @@ internal fun ZenCover(session: SessionViewModel, interactive: Boolean = true) {
                         ZenTab.TODAY -> if (groundingOpen) {
                             ZenGroundingPage(interactive) { groundingOpen = false }
                         } else {
-                            ZenTodayPage(today, query, interactive, { query = it }) { practice ->
+                            ZenTodayPage(today, query, interactive, { query = it }, { submitSearch(query) }) { practice ->
                                 query = ""
                                 when (practice) {
                                     is ZenPractice.Breathe -> {
@@ -232,17 +231,20 @@ private fun ZenHeader(pageLabel: String, focus: FocusRequester, enabled: Boolean
             },
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            color = Ink,
         )
-        Box(Modifier.size(48.dp).oliveGlass(CircleShape, 6.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(48.dp).clip(CircleShape).background(ElevatedPaper).border(1.dp, OliveHairline, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
             IconButton(onSettings, Modifier.testTag("zen_account_settings"), enabled) {
-                Icon(Icons.Outlined.Settings, stringResource(R.string.settings))
+                Icon(Icons.Outlined.Settings, stringResource(R.string.settings), Modifier.size(26.dp))
             }
         }
     }
 }
 
-/** Floating glass bar. It scrolls sideways when enlarged labels would not fit. */
+/** Floating bar with a solid selected page. It scrolls sideways when enlarged labels would not fit. */
 @Composable
 private fun ZenTabBar(selected: ZenTab, enabled: Boolean, onSelect: (ZenTab) -> Unit) {
     val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
@@ -258,7 +260,7 @@ private fun ZenTabBar(selected: ZenTab, enabled: Boolean, onSelect: (ZenTab) -> 
         ZenTab.entries.forEach { tab ->
             val chosen = tab == selected
             val tabShape = oliveCorners(24.dp)
-            val fill = if (chosen) Modifier.oliveGlass(tabShape, 3.dp, colors.primary) else Modifier
+            val fill = if (chosen) Modifier.clip(tabShape).background(colors.primary) else Modifier
             Column(
                 (if (largeText) Modifier.widthIn(min = 80.dp) else Modifier.weight(1f)).then(fill)
                     .selectable(chosen, enabled = enabled, role = Role.Tab, onClick = { onSelect(tab) })
@@ -266,8 +268,8 @@ private fun ZenTabBar(selected: ZenTab, enabled: Boolean, onSelect: (ZenTab) -> 
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                val tint = if (chosen) colors.primary else colors.onSurfaceVariant
-                Icon(tab.icon, null, Modifier.size(22.dp), tint = tint)
+                val tint = if (chosen) colors.onPrimary else colors.onSurfaceVariant
+                Icon(tab.icon, null, Modifier.size(26.dp), tint = tint)
                 Text(
                     stringResource(tab.label),
                     style = MaterialTheme.typography.labelMedium,

@@ -5,7 +5,11 @@ import android.webkit.WebResourceRequest
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -13,10 +17,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.viewModelScope
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.DeliveryAddress
@@ -139,8 +143,6 @@ class LocationScreensUiTest {
             }
             compose.onNodeWithText(albertaLabel).assertExists()
 
-            // The chips scroll sideways inside a page that scrolls down, so bring the row into view first.
-            compose.onNodeWithTag("map_filter_saved_only").onParent().performScrollTo()
             compose.onNodeWithTag("map_filter_saved_only").performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.support_saved_map_locations, 1)).assertExists()
             compose.onNodeWithTag("map_saved_empty_hint").assertDoesNotExist()
@@ -189,8 +191,6 @@ class LocationScreensUiTest {
                     points = listOf(own, dest),
                     ownPoint = own,
                     route = sampleRoute,
-                    destinationName = "Safe Haven",
-                    routeWorking = false,
                     routeError = null,
                     navigating = true,
                     showOwnPointInBlue = true,
@@ -203,8 +203,6 @@ class LocationScreensUiTest {
                     onToggleHeadingUp = {},
                     showSavedOnly = false,
                     savedCount = 1,
-                    onToggleSavedOnly = {},
-                    routeProfile = RouteProfile.WALKING,
                 )
             }
         }
@@ -213,6 +211,8 @@ class LocationScreensUiTest {
         compose.onNodeWithTag("full_screen_navigation").assertExists()
         compose.onNodeWithTag("exit_full_screen_navigation").performClick()
         assertEquals(1, exitClicks)
+        compose.onNodeWithText("Head north on 100 St").assertExists()
+        compose.onNodeWithTag("full_screen_stop_navigation").assertExists()
 
         // Pure route & geometry helpers
         assertEquals(0.5f, routeCompletionProgress(1_000.0, 500.0), 0.01f)
@@ -241,6 +241,10 @@ class LocationScreensUiTest {
         webView.webChromeClient?.onReceivedTitle(webView, "olive-map-error")
         assertTrue(webView.webViewClient.shouldOverrideUrlLoading(webView, mock(WebResourceRequest::class.java)))
         webView.loadOliveMap()
+        webView.loadOliveMap(startAt = 53.5 to -113.25)
+        val opened = checkNotNull(org.robolectric.Shadows.shadowOf(webView).lastLoadedUrl)
+        assertTrue(opened.substringAfter('#').endsWith("theme=light&lat=53.5&lng=-113.25"))
+        assertTrue('?' !in opened)
         assertEquals(1, readyCalls)
         assertEquals(1, errorCalls)
         assertTrue(savedToggled == 0 && dialed == 0 && startedNav == 0)
@@ -289,19 +293,18 @@ class LocationScreensUiTest {
 
     @Test
     fun gpsDestinationCardAndInteractiveMapErrorRender() {
+        var profile by mutableStateOf(RouteProfile.DRIVING)
         compose.mainClock.autoAdvance = false
         createUiTestSession(role = AccountRole.USER, screen = SessionScreen.Safe, page = SafePage.Location, localMode = true).use { handle ->
             compose.setContent {
                 OliveUiTestHost {
                     Column {
-                        FreeUseGpsDestinationCard(
-                            controller = handle.session.locationMap,
-                            state = LocationMapState(ownerUid = "owner"),
-                            directoryPlaces = listOf(sampleResource),
-                            routeNotConfigured = "Not configured",
-                            routeUnavailable = "Unavailable",
-                            routeFailed = "Failed",
+                        val search = remember { MapSearch(mutableStateOf(""), handle.session.viewModelScope) }
+                        MapSearchBar(search.query, search::edit, onSubmit = {}, onBack = {})
+                        MapSearchResults(
+                            rememberMapResults(search, listOf(sampleResource)), search.loading, null, search::choose,
                         )
+                        MapRouteProfileSwitch(profile) { profile = it }
                         InteractiveLocationMap(
                             points = listOf(MapLocationPoint("owner", "Alex", 53.5461, -113.4938, 1000L, true)),
                             modifier = Modifier.fillMaxWidth().height(320.dp),
@@ -317,7 +320,9 @@ class LocationScreensUiTest {
             compose.waitForIdle()
             compose.onNodeWithTag("map_gps_destination_input").performTextInput("Safe Haven")
             compose.mainClock.advanceTimeBy(100)
-            compose.onNodeWithTag("map_route_profile_walking").performClick()
+            compose.onNodeWithTag("map_gps_suggestion_0").assertExists()
+            compose.onNodeWithText(context.getString(R.string.location_route_walking)).performClick()
+            assertEquals(RouteProfile.WALKING, profile)
             compose.onNodeWithTag("map_gps_destination_card").assertExists()
             compose.onNodeWithTag("location_map_view").assertExists()
         }

@@ -58,6 +58,26 @@ class FriendInvitesUiTest {
     @Test fun safeContactMessagesOfferInvitesWithoutUsernameDiscovery() = showMessages(AccountRole.SAFE_CONTACT)
 
     @Test
+    fun aReadyInviteIsShownAtOnceInTwoGroups() {
+        val invite = FriendInvite("01234567", "https://example.test/get/?invite=01234567", System.currentTimeMillis() + 60_000L)
+        var requests = 0
+        compose.setContent {
+            OliveTheme {
+                FriendInviteDialog(
+                    "synthetic-owner",
+                    createInvite = { requests++; invite },
+                    observeUnavailable = { _, _ -> ChatSubscription {} },
+                    onDismiss = {},
+                    cachedInvite = invite,
+                )
+            }
+        }
+        compose.onNodeWithText("0123 4567").assertIsDisplayed()
+        compose.onNodeWithTag("friend_invite_loading").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, requests) }
+    }
+
+    @Test
     fun inviteDialogCopiesSharesAndRefreshesAfterClaimOrNetworkFailure() {
         val targets = mutableMapOf<String, () -> Unit>()
         val stopped = mutableListOf<String>()

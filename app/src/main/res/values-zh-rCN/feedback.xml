@@ -36,7 +36,6 @@
     <string name="feedback_person_age">第 %d 人的年龄（选填）</string>
     <string name="feedback_remove_person">移除第 %d 人</string>
     <string name="feedback_add_person">添加其他人</string>
-    <string name="feedback_situation_hint">如果你愿意，可以描述正在发生的情况，例如身体、情感或经济上的伤害。</string>
     <plurals name="note_search_results_count">
         <item quantity="one">%d 条匹配记录</item>
         <item quantity="other">%d 条匹配记录</item>

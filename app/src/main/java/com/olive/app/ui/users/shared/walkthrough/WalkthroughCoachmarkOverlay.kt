@@ -1,6 +1,8 @@
 // Safe app users and safe contacts, theme-aware coachmark popup with red target highlight.
 package com.olive.app.ui.users.shared.walkthrough
 
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -87,8 +89,11 @@ import com.olive.app.ui.users.shared.navigation.SessionViewModel
 internal val LocalWalkthroughTour = staticCompositionLocalOf<((String) -> Unit)?> { null }
 internal val LocalWalkthroughSettingsTab = staticCompositionLocalOf<String?> { null }
 
-/** Targets in the bottom corners. Their popup already sits above them, so it needs no extra room below. */
-private val cornerControlTargets = setOf("quick_exit", "support_menu_toggle")
+/** Targets in the bottom corner. Their popup already sits above them, so it needs no extra room below. */
+private val cornerControlTargets = setOf("support_menu_toggle")
+
+/** Room kept free under the status bar so the popup never covers Quick exit at the top end. */
+private val QuickExitClearance = 64.dp
 
 
 /**
@@ -152,7 +157,7 @@ internal fun computeCoachmarkPlacement(
  *
  * @param role Account role used to resolve role-allowed tour steps.
  * @param activeStepId Active coachmark step ID, or `null` when no tour is running.
- * @param showBottomControls Whether floating corner controls (`Quick exit` / `+`) occupy the bottom edge.
+ * @param showBottomControls Whether the private controls (`Quick exit` at the top, `+` at the bottom) are shown.
  * @param onAdvance Callback invoked with the next step ID or `null` when finishing the tour.
  * @param onOpenContents Callback returning the user to the Walkthrough Table of Contents.
  * @param onSkip Callback closing the tour and returning to Safe App Home.
@@ -211,7 +216,9 @@ internal fun WalkthroughCoachmarkOverlay(
 
     val marginPx = with(density) { 16.dp.toPx() }
     val gapPx = with(density) { 12.dp.toPx() }
-    val safeTopPx = with(density) { 8.dp.toPx() }
+    val statusInsetPx = WindowInsets.safeDrawing.getTop(density)
+    val safeTopPx = (statusInsetPx - containerRootTopLeft.y).coerceAtLeast(0f) +
+        with(density) { (if (showBottomControls) QuickExitClearance else 8.dp).toPx() }
     val bottomClearancePx = with(density) {
         if (showBottomControls && step.targetId !in cornerControlTargets) {
             (OlivePrivateLayout.FloatingActionClearance + 8.dp).toPx()
@@ -456,7 +463,7 @@ internal fun SafeWalkthroughScreen(
         }
 
         Text(
-            stringResource(R.string.walkthrough_subtitle),
+            stringResource(R.string.v4_wt_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = Muted,
         )

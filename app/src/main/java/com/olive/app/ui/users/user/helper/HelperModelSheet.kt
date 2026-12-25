@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -70,9 +69,9 @@ internal fun HelperModelSheet(
                 ) {
                     OliveIconBadge(Icons.Outlined.Memory, OliveTileColor.Plum, 36.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
-                        Text(stringResource(R.string.helper_model_adds), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.helper_v4_about), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            stringResource(R.string.helper_model_size, size),
+                            stringResource(R.string.helper_v4_size, size),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -120,20 +119,16 @@ internal fun HelperModelSheet(
                         icon = Icons.Outlined.CheckCircle,
                         tint = OliveTileColor.Leaf,
                     )
-                    TextButton(
-                        onClick = { confirm = HelperConfirm.DELETE },
-                        modifier = wide.testTag("helper_model_delete"),
-                    ) {
-                        Text(stringResource(R.string.helper_delete_model), color = MaterialTheme.colorScheme.error)
+                    HelperOption(stringResource(R.string.helper_v4_delete_line, size)) {
+                        OutlinedButton(
+                            onClick = { confirm = HelperConfirm.DELETE },
+                            modifier = wide.testTag("helper_model_delete"),
+                        ) {
+                            Text(stringResource(R.string.helper_delete_model), color = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
                 HelperModelState.NotInstalled, is HelperModelState.Failed -> {
-                    // Said before any download so the person can decide who may see their connection.
-                    OliveNotice(
-                        stringResource(R.string.helper_model_source, size) + "\n" + stringResource(R.string.helper_model_keep_open),
-                        icon = Icons.Outlined.Download,
-                        tint = OliveTileColor.Sky,
-                    )
                     if (state is HelperModelState.Failed) {
                         OliveNotice(
                             stringResource(
@@ -149,22 +144,29 @@ internal fun HelperModelSheet(
                         )
                     }
                     val loadFailed = state is HelperModelState.Failed && state.reason == HelperModelState.Reason.LOAD
-                    Button(onClick = { onDownload(false) }, modifier = wide.testTag("helper_model_download")) {
-                        Text(stringResource(if (loadFailed) R.string.helper_try_again else R.string.helper_download_wifi))
+                    // Where the file comes from is said before any download, so the person can decide who may see it.
+                    HelperOption(stringResource(R.string.helper_v4_wifi_line)) {
+                        Button(onClick = { onDownload(false) }, modifier = wide.testTag("helper_model_download")) {
+                            Text(stringResource(if (loadFailed) R.string.helper_try_again else R.string.helper_download_wifi))
+                        }
                     }
-                    TextButton(
-                        onClick = { confirm = HelperConfirm.MOBILE_DATA },
-                        modifier = wide.testTag("helper_model_download_mobile"),
-                    ) { Text(stringResource(R.string.helper_download_mobile)) }
+                    HelperOption(stringResource(R.string.helper_v4_mobile_line)) {
+                        OutlinedButton(
+                            onClick = { confirm = HelperConfirm.MOBILE_DATA },
+                            modifier = wide.testTag("helper_model_download_mobile"),
+                        ) { Text(stringResource(R.string.helper_download_mobile)) }
+                    }
                     // A cancelled or unloadable download still takes space, and the state does not say so.
-                    TextButton(
-                        onClick = { confirm = if (loadFailed) HelperConfirm.DELETE else HelperConfirm.DELETE_PARTIAL },
-                        modifier = wide.testTag("helper_model_remove_files"),
-                    ) {
-                        Text(
-                            stringResource(if (loadFailed) R.string.helper_delete_model else R.string.helper_delete_partial),
-                            color = MaterialTheme.colorScheme.error,
-                        )
+                    HelperOption(stringResource(R.string.helper_v4_partial_line)) {
+                        OutlinedButton(
+                            onClick = { confirm = if (loadFailed) HelperConfirm.DELETE else HelperConfirm.DELETE_PARTIAL },
+                            modifier = wide.testTag("helper_model_remove_files"),
+                        ) {
+                            Text(
+                                stringResource(if (loadFailed) R.string.helper_delete_model else R.string.helper_delete_partial),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                     }
                 }
             }
@@ -209,5 +211,14 @@ internal fun HelperModelSheet(
                 TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
+    }
+}
+
+/** One choice and the single line that says what it does. */
+@Composable
+private fun HelperOption(line: String, button: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+        button()
+        Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

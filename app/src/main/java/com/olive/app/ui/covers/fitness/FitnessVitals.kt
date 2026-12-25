@@ -3,6 +3,7 @@ package com.olive.app.ui.covers.fitness
 
 import com.olive.app.ui.shared.OliveCard as Card
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -14,10 +15,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -53,7 +57,8 @@ import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.LightSage
 import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.Muted
-import com.olive.app.ui.shared.PaleOlive
+import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.oliveReadableTint
 import com.olive.app.ui.shared.oliveScrollbar
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.lifecycle.repeatOnLifecycle
@@ -240,7 +245,7 @@ private fun HeartRateGraphCard(
                             selectedVitals.lowestBpm,
                             selectedVitals.peakBpm,
                         ),
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                        color = oliveReadableTint(OliveTileColor.Rose, FitnessSurface),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -279,6 +284,7 @@ private fun HeartRateGraphCard(
                 val gridSecondary = if (dark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f) else LightSage.copy(alpha = 0.58f)
                 val drawMuted = Muted
                 val drawPrimary = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                val drawHeart = oliveReadableTint(OliveTileColor.Rose, FitnessSurface)
                 Canvas(
                     Modifier.fillMaxSize().pointerInput(startDate, endDate) {
                         detectTapGestures { tap ->
@@ -331,12 +337,12 @@ private fun HeartRateGraphCard(
                             val peakFraction = (day.peakBpm - minimum) / (maximum - minimum)
                             val isSelected = day.date == selectedDate
                             drawCircle(
-                                color = if (isSelected) drawPrimary else drawMuted,
+                                color = if (isSelected) drawHeart else drawMuted,
                                 radius = if (isSelected) 6.dp.toPx() else 4.dp.toPx(),
                                 center = Offset(x, bottom - height * peakFraction),
                             )
                             drawLine(
-                                color = if (isSelected) drawPrimary else drawMuted,
+                                color = if (isSelected) drawHeart else drawMuted,
                                 start = Offset(x, bottom - height * lowFraction),
                                 end = Offset(x, bottom - height * peakFraction),
                                 strokeWidth = if (isSelected) 12.dp.toPx() else 8.dp.toPx(),
@@ -387,9 +393,15 @@ private fun HeartRateGraphCard(
                             },
                         contentAlignment = Alignment.Center,
                     ) {
+                        // The selected day is a solid pill, so it stands out without relying on the text colour.
+                        if (selected) Box(
+                            Modifier.fillMaxWidth().height(30.dp).background(
+                                MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp),
+                            ),
+                        )
                         Text(
                             text = date.dayOfMonth.toString(),
-                            color = if (selected) androidx.compose.material3.MaterialTheme.colorScheme.primary else Muted,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else Muted,
                             textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
@@ -432,7 +444,7 @@ private fun WatchStatusCard(vitals: HeartRateVitals, watchConnected: Boolean) {
                     append(updatedText)
                 }
             }
-            .background(PaleOlive).padding(horizontal = 16.dp, vertical = 12.dp),
+            .background(FitnessSurface).border(FitnessCardBorder, FitnessCardShape).padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -482,12 +494,14 @@ private fun VitalsGrid(vitals: HeartRateVitals) {
             VitalsMetricCard(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.fitness_peak_heart_rate),
+                tint = OliveTileColor.Rose,
                 value = vitals.peakBpm.toString(),
                 unit = bpm,
             )
             VitalsMetricCard(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.fitness_lowest_heart_rate),
+                tint = OliveTileColor.Sky,
                 value = vitals.lowestBpm.toString(),
                 unit = bpm,
             )
@@ -496,12 +510,14 @@ private fun VitalsGrid(vitals: HeartRateVitals) {
             VitalsMetricCard(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.fitness_resting_heart_rate),
+                tint = OliveTileColor.Teal,
                 value = vitals.restingBpm?.toString() ?: "—",
                 unit = bpm,
             )
             VitalsMetricCard(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.fitness_average_heart_rate),
+                tint = OliveTileColor.Plum,
                 value = vitals.averageBpm.toString(),
                 unit = bpm,
             )
@@ -514,11 +530,13 @@ private fun VitalsGrid(vitals: HeartRateVitals) {
  *
  * @param modifier Modifier applied to the value container.
  * @param label Caption shown beneath the heart rate value.
+ * @param tint Accent of this measure. The label always names it in words too.
  */
 @Composable
 private fun VitalsMetricCard(
     modifier: Modifier,
     label: String,
+    tint: Color,
     value: String,
     unit: String,
 ) {
@@ -535,14 +553,18 @@ private fun VitalsMetricCard(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(label, color = Muted, style = MaterialTheme.typography.labelLarge)
+            val accent = oliveReadableTint(tint, FitnessSurface)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(12.dp).background(accent, CircleShape))
+                Text(label, color = Muted, style = MaterialTheme.typography.labelLarge)
+            }
             Text(
                 text = value,
-                color = Ink,
+                color = accent,
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
             )
-            Text(unit, color = androidx.compose.material3.MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+            Text(unit, color = Muted, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -557,7 +579,7 @@ private fun WatchMessageCard(message: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = FitnessCardShape,
-        colors = CardDefaults.cardColors(containerColor = LightSage),
+        colors = CardDefaults.cardColors(containerColor = FitnessSurface),
         border = FitnessCardBorder,
         elevation = FitnessCardElevation,
     ) {

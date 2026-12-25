@@ -197,7 +197,7 @@ internal fun NewsArticleReader(
                 progress = { progress / 100f },
                 modifier = Modifier.fillMaxWidth().height(2.5.dp),
                 color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                trackColor = PaleOlive
+                trackColor = OliveTrack
             )
         } else {
             HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)

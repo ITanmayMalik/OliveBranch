@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -145,7 +146,7 @@ internal fun FitnessGoalsPage(
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OliveIconBadge(Icons.Outlined.AutoAwesome, OliveTileColor.Leaf, 36.dp, filled = false)
+                    OliveIconBadge(Icons.Outlined.AutoAwesome, OliveTileColor.Plum, 44.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             stringResource(R.string.fitness_questionnaire_recalculate_title),
@@ -679,8 +680,8 @@ private fun QuestionnaireOptionCard(
     Card(
         shape = FitnessCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = if (selected) colors.primaryContainer else ElevatedPaper,
-            contentColor = if (selected) colors.onPrimaryContainer else FitnessText,
+            containerColor = ElevatedPaper,
+            contentColor = FitnessText,
         ),
         border = if (selected) BorderStroke(2.dp, colors.primary)
         else FitnessCardBorder,
@@ -702,13 +703,13 @@ private fun QuestionnaireOptionCard(
                 Text(
                     description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (selected) colors.onPrimaryContainer else FitnessSubtle,
+                    color = FitnessSubtle,
                 )
             }
             if (selected) {
-                Icon(Icons.Filled.CheckCircle, null, tint = colors.primary)
+                Icon(Icons.Filled.CheckCircle, null, Modifier.size(28.dp), tint = colors.primary)
             } else {
-                Icon(Icons.Outlined.RadioButtonUnchecked, null, tint = colors.outline)
+                Icon(Icons.Outlined.RadioButtonUnchecked, null, Modifier.size(28.dp), tint = colors.outline)
             }
         }
     }

@@ -233,7 +233,7 @@ internal fun Welcome(session: SessionViewModel) {
                                 shape = oliveCorners(16.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 52.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("new_user"),
                             ) {
                                 Icon(
@@ -253,7 +253,7 @@ internal fun Welcome(session: SessionViewModel) {
                                 shape = oliveCorners(16.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 52.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("returning_user"),
                             ) {
                                 Icon(
@@ -282,7 +282,7 @@ internal fun Welcome(session: SessionViewModel) {
                                 shape = oliveCorners(16.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 52.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("returning_user"),
                             ) {
                                 Icon(
@@ -313,7 +313,7 @@ internal fun Welcome(session: SessionViewModel) {
                             modifier = Modifier.padding(top = 2.dp).size(16.dp),
                         )
                         Text(
-                            text = stringResource(R.string.use_quick_exit_from_any_page_to_lock_this_area_and_return_to_your_cover_app),
+                            text = stringResource(R.string.v4_exit_tip),
                             style = MaterialTheme.typography.bodySmall,
                             color = Muted,
                             textAlign = TextAlign.Start,
@@ -395,12 +395,7 @@ internal fun Credentials(session: SessionViewModel, create: Boolean) {
                 R.string.ui_create_your_value_account,
                 session.account.role.localizedTitle(uiText)
             ) else uiText(R.string.ui_value_sign_in, session.account.role.localizedTitle(uiText)),
-            if (create) uiText(R.string.use_these_credentials_when_setting_up_another_device)
-            else when (session.account.role) {
-                AccountRole.USER -> uiText(R.string.sign_in_with_your_existing_username_and_password_next_create_a_pin_for_this_device)
-                AccountRole.SAFE_CONTACT -> uiText(R.string.sign_in_with_your_existing_username_and_password)
-                else -> uiText(R.string.ui_use_the_credentials_issued_by_an_administrator)
-            },
+            if (organizationLogin) uiText(R.string.v4_org_sign_in) else "",
             if (session.account.role in setOf(
                     AccountRole.STAFF,
                     AccountRole.ADMIN

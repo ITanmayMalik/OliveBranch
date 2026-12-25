@@ -2,12 +2,10 @@
 <!-- Optional profile photo. -->
 <resources>
     <string name="profile_photo_title">你的头像（可选）</string>
-    <string name="profile_photo_later">可以不添加。直接继续将显示你的姓名首字母。之后可在“个人资料”中添加。</string>
     <string name="profile_photo_choose">选择照片</string>
     <string name="profile_photo_change">更换照片</string>
     <string name="profile_photo_remove">移除照片</string>
     <string name="profile_photo_working">正在处理照片</string>
     <string name="profile_photo_failed">无法保存这张照片。你可以在此重试，或稍后在“个人资料”中添加。</string>
-    <string name="profile_photo_private">只有你能看到这张照片。照片已加密，仅保存在本机，绝不会上传。</string>
     <string name="profile_photo_description">你的头像</string>
 </resources>

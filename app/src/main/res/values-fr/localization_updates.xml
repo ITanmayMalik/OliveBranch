@@ -21,7 +21,6 @@
     <string name="hotline_filter_247">24 h/24 uniquement</string>
     <string name="idle_lock_recommended_hint">Un délai de 1 ou 2 minutes est recommandé.</string>
     <string name="incident_date_invalid">Choisissez une date valide, au plus tard aujourd’hui.</string>
-    <string name="incident_location_formats">Saisissez des coordonnées, choisissez une adresse suggérée ou décrivez le lieu avec vos propres mots.</string>
     <string name="incident_location_lookup_failed">Position introuvable. Réessayez ou saisissez une adresse ou des coordonnées.</string>
     <string name="load_more_hotline_locations">Charger d’autres lieux d’aide</string>
     <string name="loaded_hotline_locations">Lieux d’aide chargés (%1$d)</string>
@@ -43,7 +42,6 @@
     <string name="requirement_met_status">Satisfait</string>
     <string name="requirement_not_met_status">Non satisfait</string>
     <string name="safety_checklist_progress">Progression de la liste</string>
-    <string name="settings_category_cover_entry">Couverture et accès privé</string>
     <string name="settings_category_privacy">Confidentialité</string>
     <string name="settings_category_profile">Profil et position</string>
     <string name="settings_cover_tab">Couverture et accès</string>

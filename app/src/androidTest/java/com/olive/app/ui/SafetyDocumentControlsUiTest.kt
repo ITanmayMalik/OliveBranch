@@ -131,7 +131,7 @@ class SafetyDocumentControlsUiTest {
         val checkboxes = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
         checkboxes[0].assertIsOn().performClick()
         checkboxes[1].assertIsOff().performClick()
-        compose.onNodeWithText(text(R.string.save)).performClick()
+        compose.onNodeWithTag("document_share_save").performClick()
         compose.runOnIdle { assertEquals(mapOf("new" to "New friend", "hidden" to ""), grant) }
     }
 }

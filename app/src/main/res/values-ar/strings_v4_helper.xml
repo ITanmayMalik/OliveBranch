@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helper_v4_hello">مرحبا. ما الذي تحتاج إليه؟</string>
+    <string name="helper_v4_chats">المحادثات</string>
+    <string name="helper_v4_show_chats">عرض المحادثات</string>
+    <string name="helper_v4_hide_chats">إخفاء المحادثات</string>
+    <string name="helper_v4_new_chat">محادثة جديدة</string>
+    <string name="helper_v4_cleared_note">تُمسح المحادثات عند المغادرة.</string>
+    <string name="helper_v4_delete_for">حذف المحادثة: %1$s</string>
+    <string name="helper_v4_delete_title">حذف هذه المحادثة؟</string>
+    <string name="helper_v4_delete_message">لا يمكن استرجاعها.</string>
+    <string name="helper_v4_delete">حذف</string>
+    <string name="helper_v4_about">تنزيل اختياري للذكاء الاصطناعي لإجابات أقرب إلى الطبيعية. يبقى على هذا الهاتف.</string>
+    <string name="helper_v4_size">حوالي %1$s ميغابايت</string>
+    <string name="helper_v4_wifi_line">من huggingface.co، الذي يرى عنوان اتصالك بالإنترنت.</string>
+    <string name="helper_v4_mobile_line">يستهلك من باقة بياناتك وقد يظهر في فاتورتك.</string>
+    <string name="helper_v4_partial_line">يحرر المساحة المستخدمة حتى الآن.</string>
+    <string name="helper_v4_delete_line">يحرر حوالي %1$s ميغابايت.</string>
+</resources>

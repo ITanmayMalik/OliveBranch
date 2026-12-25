@@ -522,7 +522,7 @@ async function handleRecordDeviceSignIn(request) {
 
   let alerted = false;
   if (!registerOnly && role === "USER" && !knownDevice && hadPriorDevices) {
-    const recipient = await resolveEmailRecipient(uid, ["USER"]);
+    const recipient = await resolveEmailRecipient(uid, ["USER"], { essential: true });
     if (recipient) {
       const deviceTypeLabel = rawPlatform === "APP" ? "App (Android)" : "Web";
       const timestampUtc = new Date(runtime.now()).toISOString().replace("T", " ").slice(0, 19) + " UTC";

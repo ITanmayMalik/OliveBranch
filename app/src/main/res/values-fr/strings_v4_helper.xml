@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helper_v4_hello">Bonjour. De quoi avez-vous besoin ?</string>
+    <string name="helper_v4_chats">Discussions</string>
+    <string name="helper_v4_show_chats">Afficher les discussions</string>
+    <string name="helper_v4_hide_chats">Masquer les discussions</string>
+    <string name="helper_v4_new_chat">Nouvelle discussion</string>
+    <string name="helper_v4_cleared_note">Les discussions sont effacées quand vous partez.</string>
+    <string name="helper_v4_delete_for">Supprimer la discussion : %1$s</string>
+    <string name="helper_v4_delete_title">Supprimer cette discussion ?</string>
+    <string name="helper_v4_delete_message">Elle ne pourra pas être récupérée.</string>
+    <string name="helper_v4_delete">Supprimer</string>
+    <string name="helper_v4_about">Un téléchargement d\'IA facultatif pour des réponses plus naturelles. Il reste sur ce téléphone.</string>
+    <string name="helper_v4_size">Environ %1$s Mo</string>
+    <string name="helper_v4_wifi_line">Depuis huggingface.co, qui voit votre adresse internet.</string>
+    <string name="helper_v4_mobile_line">Utilise votre forfait et peut figurer sur votre facture.</string>
+    <string name="helper_v4_partial_line">Libère l\'espace déjà utilisé.</string>
+    <string name="helper_v4_delete_line">Libère environ %1$s Mo.</string>
+</resources>

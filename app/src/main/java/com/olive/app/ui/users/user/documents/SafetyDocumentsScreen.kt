@@ -1,17 +1,22 @@
 // Lists the user’s saved safety documents.
 package com.olive.app.ui.users.user.documents
 
-import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.users.shared.navigation.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.Layout
@@ -25,12 +30,15 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -80,6 +88,50 @@ private fun EqualCellGrid(columns: Int, gap: Dp, modifier: Modifier = Modifier, 
     }
 }
 
+/** One of the four equal type filters. The selected one is solid green. */
+@Composable
+private fun DocumentFilterCell(option: DocumentFilter, selected: Boolean, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val motion = remember(context) { isMotionEnabled(context) }
+    val scheme = MaterialTheme.colorScheme
+    val color by animateColorAsState(
+        if (selected) scheme.primary else ElevatedPaper, if (motion) tween(180) else snap(), label = "Document filter",
+    )
+    val content = if (selected) scheme.onPrimary else Ink
+    val shape = oliveCorners(16.dp)
+    Column(
+        Modifier.fillMaxSize().clip(shape).background(color).border(oliveFilterChipBorder(selected), shape)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .testTag("documents_filter_${option.name.lowercase()}")
+            .padding(horizontal = OliveSpace.xs, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs, Alignment.CenterVertically),
+    ) {
+        Icon(
+            when (option) {
+                DocumentFilter.All -> Icons.Outlined.GridView
+                DocumentFilter.Photos -> Icons.Outlined.Image
+                DocumentFilter.Videos -> Icons.Outlined.Movie
+                DocumentFilter.Documents -> Icons.Outlined.Description
+            },
+            null, Modifier.size(26.dp), tint = content,
+        )
+        Text(
+            stringResource(
+                when (option) {
+                    DocumentFilter.All -> R.string.documents_all
+                    DocumentFilter.Photos -> R.string.safety_storage_photos
+                    DocumentFilter.Videos -> R.string.safety_storage_videos
+                    DocumentFilter.Documents -> R.string.docs_v4_filter_files
+                }
+            ),
+            style = MaterialTheme.typography.labelLarge,
+            color = content,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
 internal val SUPPORTED_UPLOAD_FILE_MIME_TYPES = arrayOf(
     "image/*",
     "video/*",
@@ -90,7 +142,7 @@ internal val SUPPORTED_UPLOAD_FILE_MIME_TYPES = arrayOf(
 )
 
 /**
- * Lists encrypted documents and provides upload, filter, open, and share actions.
+ * Lists private documents and provides upload, filter, open, and share actions.
  *
  * @param session Shared session view model owning application state and actions.
  */
@@ -106,7 +158,13 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
     var filter by rememberSaveable { mutableStateOf(DocumentFilter.All) }
     var sharing by remember { mutableStateOf<SafetyDocument?>(null) }
     var opened by remember { mutableStateOf<Pair<SafetyDocument, File>?>(null) }
-    var listView by rememberSaveable { mutableStateOf(false) }
+    var sharePending by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<DocumentMessage?>(null) }
+    val sharedText = stringResource(R.string.docs_v4_shared)
+    val stoppedText = stringResource(R.string.docs_v4_share_stopped)
+    // Stays registered while a file is open, so a picked place is never lost.
+    val saveToPhone = rememberDocumentSaver(session) { message = it }
+    var listView by rememberSaveable { mutableStateOf(true) }
     var deleting by remember { mutableStateOf<SafetyDocument?>(null) }
     var choosingUpload by rememberSaveable { mutableStateOf(false) }
     var wtUploadOpen by remember { mutableStateOf(false) }
@@ -138,9 +196,7 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
         }
         return
     }
-    // Hoisted here so a picked file still arrives after the upload panel scrolls off screen.
-    val quickSources = rememberDocumentUploadSources(session, tags = { emptySet() })
-    val largeText = LocalDensity.current.fontScale >= 1.3f
+    val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     Column(
         Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
@@ -173,13 +229,15 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
                 }
             },
         )
-        val fileCount = { option: DocumentFilter -> state.files.count { it.matches(option) } }
+        // Results sit above the list, so they are seen from any scroll position.
+        val pinned = Modifier.padding(horizontal = OliveSpace.lg)
+        message?.let { DocumentMessageNotice(it, onDismiss = { message = null }, modifier = pinned) }
+        if (sharing == null) state.error?.let {
+            AccessibleMessage(it, pinned, color = MaterialTheme.colorScheme.error)
+        }
         val overview: @Composable () -> Unit = {
             DocumentUploadPanel(
                 enabled = !preparing && !session.localMode,
-                // Local mode cannot upload, so it offers no shortcut to a picker or the camera.
-                showQuickChoices = !session.localMode,
-                sources = quickSources,
                 onAdd = { choosingUpload = true },
             )
             if (session.localMode) Text(
@@ -190,85 +248,50 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
                     DocumentListSource.LOCAL_INDEX,
                     DocumentListSource.FIRESTORE_CACHE,
                 )) OliveNotice(
-                stringResource(R.string.documents_offline_index),
+                stringResource(R.string.docs_v4_saved_list),
                 modifier = Modifier.fillMaxWidth().testTag("documents_offline_index").semantics {
                     liveRegion = LiveRegionMode.Polite
                 },
                 icon = Icons.Outlined.CloudOff,
             )
-            // Four equal buttons in a 2x2 grid; one column at large text. Words wrap inside each button.
+            // Four equal buttons in one row, or two rows at large text. Words wrap inside each button.
             EqualCellGrid(
-                columns = if (largeText) 1 else 2,
+                columns = if (largeText) 2 else 4,
                 gap = OliveSpace.sm,
                 modifier = Modifier.fillMaxWidth().walkthroughTarget("documents_filter_chips"),
             ) {
                 DocumentFilter.entries.forEach { option ->
-                    val active = filter == option
-                    FilterChip(
-                        selected = active,
-                        onClick = { filter = option },
-                        border = oliveFilterChipBorder(active),
-                        colors = oliveFilterChipColors(),
-                        modifier = Modifier.fillMaxSize().heightIn(min = 48.dp)
-                            .testTag("documents_filter_${option.name.lowercase()}"),
-                        label = {
-                            Text(
-                                stringResource(
-                                    when (option) {
-                                        DocumentFilter.All -> R.string.documents_all
-                                        DocumentFilter.Photos -> R.string.safety_storage_photos
-                                        DocumentFilter.Videos -> R.string.safety_storage_videos
-                                        DocumentFilter.Documents -> R.string.safety_storage_documents
-                                    }
-                                ),
-                                textAlign = TextAlign.Center,
-                            )
-                        },
-                        trailingIcon = if (state.loading) null else {
-                            { Text(fileCount(option).toString(), style = MaterialTheme.typography.labelMedium) }
-                        },
-                    )
+                    DocumentFilterCell(option, filter == option) { filter = option }
                 }
             }
-            state.error?.let { AccessibleMessage(it) }
         }
-        val shown = (if (state.loading) emptyList() else state.files).filter { it.matches(filter) }
+        // Files already on screen stay there while a share or a refresh is running.
+        val waiting = state.loading && state.files.isEmpty()
+        val shown = state.files.filter { it.matches(filter) }
         LazyVerticalGrid(
             columns = GridCells.Fixed(if (listView || largeText) 1 else 2),
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = OliveSpace.lg).oliveScrollbar(listState),
+            modifier = Modifier.weight(1f).fillMaxWidth().oliveScrollbar(listState),
             state = listState,
             // Extra bottom room keeps the last card's actions clear of Quick Exit.
-            contentPadding = PaddingValues(bottom = 96.dp),
-            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            contentPadding = PaddingValues(start = OliveSpace.lg, end = OliveSpace.lg, bottom = 96.dp),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             // The overview always scrolls with the files, so it cannot squeeze them off the screen.
             item(key = "documents_overview", span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) { overview() }
             }
-            if (state.loading) item(key = "loading_documents", span = { GridItemSpan(maxLineSpan) }) {
+            if (waiting) item(key = "loading_documents", span = { GridItemSpan(maxLineSpan) }) {
                 LoadingSkeleton(SkeletonLayout.Documents)
             }
             // Inside the grid so large text can scroll to the whole message.
-            if (!state.loading && state.error == null && !preparing && uploads.isEmpty() && shown.isEmpty()) {
+            if (!waiting && state.error == null && !preparing && uploads.isEmpty() && shown.isEmpty()) {
                 item(key = "empty_documents", span = { GridItemSpan(maxLineSpan) }) {
                     OliveEmptyState(
                         icon = Icons.Outlined.FolderOpen,
                         title = stringResource(R.string.documents_empty),
-                        message = stringResource(R.string.documents_empty_help),
+                        message = stringResource(R.string.docs_v4_empty_help),
                         modifier = Modifier.fillMaxWidth(),
-                        action = if (session.localMode) null else {
-                            {
-                                Button(
-                                    onClick = { choosingUpload = true },
-                                    modifier = Modifier.testTag("documents_empty_upload"),
-                                ) {
-                                    Icon(Icons.Outlined.UploadFile, null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(R.string.files_upload_add_files))
-                                }
-                            }
-                        },
                     )
                 }
             }
@@ -299,7 +322,16 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
                     },
                     offline = mediaController?.offlineCopies?.get(file.id)
                         ?: OfflineMediaAvailability.NOT_CACHED,
-                    onShare = { sharing = file },
+                    onShare = {
+                        controller.reportError(null)
+                        if (!session.localMode && session.messages.friends.isEmpty()) {
+                            session.messages.ensureMessagingObservation()
+                        }
+                        message = null
+                        sharePending = false
+                        sharing = file
+                    },
+                    onSave = { saveToPhone(file) },
                     onDelete = { deleting = file },
                     list = listView,
                     onMakeOffline = { controller.makeAvailableOffline(file) },
@@ -319,8 +351,20 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
             uid,
             session.messages.friends,
             session.profile?.contacts.orEmpty(),
-            onDismiss = { sharing = null }) { recipients ->
-            controller.share(file, uid, recipients) { sharing = null }
+            onDismiss = { sharing = null },
+            loadingContacts = session.messages.loadingIndex,
+            busy = sharePending && state.loading,
+            error = state.error,
+            onAddContact = {
+                sharing = null
+                session.navigation.openSafePage(SafePage.Messages)
+            },
+        ) { recipients ->
+            sharePending = true
+            controller.share(file, uid, recipients) {
+                sharing = null
+                message = DocumentMessage(if (recipients.isEmpty()) stoppedText else sharedText)
+            }
         }
     }
     deleting?.let { file ->

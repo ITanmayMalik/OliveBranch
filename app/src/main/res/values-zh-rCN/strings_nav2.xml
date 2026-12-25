@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- User role, the single Home page that replaced the bottom tabs. -->
 <resources>
-    <string name="nav2_messages_hint">与信任的人聊天</string>
     <string name="nav2_tools">工具与支持</string>
     <string name="nav2_account">你的账户</string>
     <plurals name="nav2_saved_count">

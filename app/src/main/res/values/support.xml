@@ -9,7 +9,6 @@
     <string name="nearby_support_failed">Could not load nearby services.</string>
     <string name="nearby_support_empty">No public support locations found within 50 km.</string>
     <string name="nearby_support_count">%1$d support locations within %2$d km · Tap a green dot to navigate</string>
-    <string name="incident_location_formats">Enter coordinates, choose an address suggestion, or describe any location in your own words.</string>
     <string name="emergency_response_reopen">Reopen request</string>
     <string name="hotline_filter_247">24/7 only</string>
     <string name="incident_date_invalid">Choose a valid incident date on or before today.</string>
@@ -77,8 +76,6 @@
     <string name="support_open_failed">No app could open this link.</string>
     <string name="support_open_dialer">Open dialer</string>
     <string name="support_dial_label">Open dialer for %1$s, %2$s</string>
-    <string name="support_service_details">Service details</string>
-    <string name="support_details_label">View service details for %1$s</string>
     <string name="support_canada">Canada-wide</string>
     <string name="support_region_ab">Alberta</string>
     <string name="support_region_bc">British Columbia</string>

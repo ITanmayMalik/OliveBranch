@@ -83,7 +83,7 @@ class SafetyDocumentsAndTrashUiDeepTest {
             listOf(
                 R.string.safety_storage_photos,
                 R.string.safety_storage_videos,
-                R.string.safety_storage_documents,
+                R.string.docs_v4_filter_files,
                 R.string.documents_all,
             ).forEach { chipRes ->
                 compose.onNodeWithText(context.getString(chipRes)).performClick()

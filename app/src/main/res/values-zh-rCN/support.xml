@@ -51,8 +51,6 @@
     <string name="support_open_failed">没有应用可以打开此链接。</string>
     <string name="support_open_dialer">打开拨号器</string>
     <string name="support_dial_label">为 %1$s 打开拨号器，号码 %2$s</string>
-    <string name="support_service_details">服务详情</string>
-    <string name="support_details_label">查看 %1$s 的服务详情</string>
     <string name="support_canada">加拿大全国</string>
     <string name="support_region_ab">艾伯塔省</string>
     <string name="support_region_bc">不列颠哥伦比亚省</string>

@@ -47,19 +47,19 @@ import com.olive.app.R
 private val OliveButtonElevation: ButtonElevation
     @Composable get() = if (LocalOliveCover.current) ButtonDefaults.buttonElevation(
         defaultElevation = 4.dp, pressedElevation = 1.dp, focusedElevation = 4.dp, hoveredElevation = 6.dp,
-    ) else ButtonDefaults.buttonElevation(6.dp, 1.dp, 4.dp, 7.dp, 0.dp)
+    ) else ButtonDefaults.buttonElevation(3.dp, 0.dp, 3.dp, 5.dp, 0.dp)
 
 private val OliveTonalElevation: ButtonElevation
     @Composable get() = if (LocalOliveCover.current) ButtonDefaults.filledTonalButtonElevation(
         defaultElevation = 2.dp, pressedElevation = 0.dp, focusedElevation = 2.dp, hoveredElevation = 4.dp,
-    ) else ButtonDefaults.filledTonalButtonElevation(3.dp, 0.dp, 3.dp, 4.dp, 0.dp)
+    ) else ButtonDefaults.filledTonalButtonElevation(1.dp, 0.dp, 1.dp, 2.dp, 0.dp)
 
 /** Olive label on a soft olive fill, or the original colours inside a cover. */
-/** Bright glass edge that keeps filled buttons easy to find; null while disabled so it does not look pressable. */
+/** Fine edge that keeps filled buttons easy to find; null while disabled so it does not look pressable. */
 @Composable
 private fun oliveGlassEdge(enabled: Boolean): BorderStroke? = if (!enabled) null else BorderStroke(
-    1.5.dp,
-    Brush.verticalGradient(listOf(Color.White.copy(alpha = .62f), OliveDepth.mint.copy(alpha = .5f), OliveDepth.pine.copy(alpha = .55f))),
+    1.dp,
+    Brush.verticalGradient(listOf(Color.White.copy(alpha = .22f), Color.Black.copy(alpha = .22f))),
 )
 
 /** Solid green outline for the lighter buttons. */

@@ -27,7 +27,6 @@
     <string name="no_food_logged">尚未记录食物。</string>
     <string name="find_food">查找食物</string>
     <string name="search_foods">搜索食物和品牌</string>
-    <string name="no_food_results">未找到匹配的食物。请尝试其他名称。</string>
     <string name="food_search_unavailable">食物搜索暂时不可用。请检查网络连接后重试。</string>
     <string name="some_food_sources_unavailable">一个食物来源暂时不可用。现显示另一来源的结果。</string>
     <string name="add_to_diary">添加到日记</string>

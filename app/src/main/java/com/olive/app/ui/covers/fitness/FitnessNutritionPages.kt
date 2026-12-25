@@ -3,11 +3,14 @@ package com.olive.app.ui.covers.fitness
 
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveCard as Card
+import com.olive.app.ui.shared.OliveFilledIconButton as FilledIconButton
 import com.olive.app.ui.shared.OliveFilledTonalButton as FilledTonalButton
+import com.olive.app.ui.shared.OliveFilledTonalIconButton as FilledTonalIconButton
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import kotlin.time.Duration.Companion.milliseconds
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -23,9 +26,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Edit
@@ -36,6 +42,7 @@ import androidx.compose.material.icons.outlined.LunchDining
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.ui.platform.LocalDensity
@@ -43,7 +50,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -59,6 +65,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -69,6 +77,8 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
@@ -190,12 +200,7 @@ internal fun TodayPage(
 @Composable
 private fun MealHeader(meal: MealType, entries: List<FoodLogEntry>, enabled: Boolean, onLog: () -> Unit) {
     val label = meal.localizedName()
-    val icon = when (meal) {
-        MealType.BREAKFAST -> Icons.Outlined.FreeBreakfast
-        MealType.LUNCH -> Icons.Outlined.LunchDining
-        MealType.DINNER -> Icons.Outlined.Restaurant
-        MealType.SNACK -> Icons.Outlined.BakeryDining
-    }
+    val icon = meal.icon
     val tint = when (meal) {
         MealType.BREAKFAST -> OliveTileColor.Honey
         MealType.LUNCH -> OliveTileColor.Leaf
@@ -221,7 +226,7 @@ private fun MealHeader(meal: MealType, entries: List<FoodLogEntry>, enabled: Boo
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            OliveIconBadge(icon, tint, 36.dp, filled = false)
+            OliveIconBadge(icon, tint, 44.dp)
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 if (entries.isNotEmpty()) Text(
@@ -277,6 +282,43 @@ private fun FitnessFoodActions(
         add(Modifier)
         water()
     }
+}
+
+/** Icon shown beside each meal name. */
+internal val MealType.icon: ImageVector
+    get() = when (this) {
+        MealType.BREAKFAST -> Icons.Outlined.FreeBreakfast
+        MealType.LUNCH -> Icons.Outlined.LunchDining
+        MealType.DINNER -> Icons.Outlined.Restaurant
+        MealType.SNACK -> Icons.Outlined.BakeryDining
+    }
+
+/**
+ * One choice of a few. The selected choice is solid green with a check, so it never relies on colour alone.
+ *
+ * @param icon Icon shown while the choice is not selected.
+ */
+@Composable
+internal fun FitnessChoiceChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+) {
+    val shown = if (selected) Icons.Outlined.Check else icon
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, style = MaterialTheme.typography.labelLarge) },
+        modifier = modifier.heightIn(min = 48.dp),
+        enabled = enabled,
+        leadingIcon = shown?.let { image -> { Icon(image, null, Modifier.size(20.dp)) } },
+        shape = OlivePill,
+        colors = oliveFilterChipColors(),
+        border = oliveFilterChipBorder(selected),
+    )
 }
 
 /**
@@ -376,6 +418,14 @@ internal fun FoodSearchPage(
         } finally { scanning = false }
     }, onError = { scanning = false; scanFailed = true })
     var page by remember { mutableIntStateOf(0) }
+    val commonFoods = rememberCommonFoods()
+    val canSearch = enabled && !loading && !scanning &&
+        if (barcodeMode) query.length in listOf(8, 12, 13) else query.trim().length >= 2
+    // Foods already on the phone join the online results, so a search helps without an account.
+    val foods = if (!searched) emptyList() else remember(query, barcodeMode, result, recentFoods, savedFoods, commonFoods) {
+        val known = recentFoods.map(FoodLogEntry::food) + savedFoods.mapNotNull(SavedFood::food)
+        mergeFoodResults(query, barcodeMode, result, known, commonFoods)
+    }
     /**
      * Runs a food search, or loads the next page of results when more is true.
      */
@@ -394,8 +444,10 @@ internal fun FoodSearchPage(
             try {
                 val incoming = if (request.barcode) repository.lookupBarcode(request.query)
                     else repository.search(request.query, nextPage)
-                result = if (more) incoming.copy(foods = (result.foods + incoming.foods).distinctBy { it.id })
-                    else incoming
+                result = if (more) incoming.copy(
+                    foods = (result.foods + incoming.foods).distinctBy { it.id },
+                    hasMore = if (incoming.providerFailures < 2) incoming.hasMore else result.hasMore,
+                ) else incoming
                 // Retain the previous page on a failed load so the same page can be retried.
                 if (incoming.providerFailures < 2) page = nextPage
             } finally {
@@ -413,7 +465,9 @@ internal fun FoodSearchPage(
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
         } catch (_: Exception) {
-            emptyList()
+            emptyList<String>()
+        }.ifEmpty {
+            commonFoods.filter { matchesFoodQuery(query, it.searchText) }.map { it.food.name }.take(4)
         }
     }
     val headingFocus = rememberEntryFocus(Unit)
@@ -432,11 +486,11 @@ internal fun FoodSearchPage(
         if (library != null) Row(Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FoodLibrarySection.entries.forEach { option ->
-                FilterChip(selected = section == option, onClick = { section = option },
+                FitnessChoiceChip(stringResource(option.label), section == option, onClick = { section = option },
                     modifier = Modifier.testTag("food_library_${option.name}").semantics { role = Role.Tab }
                         .focusProperties { canFocus = true }.then(
                         if (option == FoodLibrarySection.Search) Modifier.focusRequester(headingFocus) else Modifier),
-                    enabled = enabled && !loading && !scanning, label = { Text(stringResource(option.label)) })
+                    enabled = enabled && !loading && !scanning)
             }
         }
         val listState = key(section) {
@@ -450,15 +504,16 @@ internal fun FoodSearchPage(
             // The search controls scroll with the results so large text never squeezes the list away.
             if (section == FoodLibrarySection.Search) item(key = "fitness_food_controls") {
                 Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(false to R.string.search_foods, true to R.string.nutrition_barcode).forEach { (mode, label) ->
-                            FilterChip(selected = barcodeMode == mode, enabled = enabled && !loading && !scanning,
-                                modifier = if (library == null && !mode) Modifier.focusProperties { canFocus = true }.focusRequester(headingFocus) else Modifier,
-                                onClick = { scanFailed = false; barcodeMode = mode; query = ""; searched = false; result = FoodSearchResult() },
-                                label = { Text(stringResource(label)) })
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(false to R.string.search_foods, true to R.string.nutrition_barcode).forEach { (mode, label) ->
+                                FitnessChoiceChip(stringResource(label), barcodeMode == mode, enabled = enabled && !loading && !scanning,
+                                    modifier = if (library == null && !mode) Modifier.focusProperties { canFocus = true }.focusRequester(headingFocus) else Modifier,
+                                    onClick = { scanFailed = false; barcodeMode = mode; query = ""; searched = false; result = FoodSearchResult() })
+                            }
                         }
-                        IconButton(onClick = { manualEntry = true }, enabled = enabled && !loading && !scanning,
-                            modifier = Modifier.testTag("nutrition_manual_entry")) {
+                        FilledTonalIconButton(onClick = { manualEntry = true }, enabled = enabled && !loading && !scanning,
+                            modifier = Modifier.size(48.dp).testTag("nutrition_manual_entry")) {
                             Icon(Icons.Outlined.Edit, stringResource(R.string.nutrition_manual))
                         }
                     }
@@ -471,7 +526,11 @@ internal fun FoodSearchPage(
                                 result = FoodSearchResult()
                             },
                             label = { Text(stringResource(if (barcodeMode) R.string.nutrition_barcode else R.string.search_foods)) },
-                            keyboardOptions = KeyboardOptions(keyboardType = if (barcodeMode) KeyboardType.Number else KeyboardType.Text),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = if (barcodeMode) KeyboardType.Number else KeyboardType.Text,
+                                imeAction = ImeAction.Search,
+                            ),
+                            keyboardActions = KeyboardActions(onSearch = { if (canSearch) search() }),
                             trailingIcon = if (barcodeMode) { {
                                 IconButton(onClick = camera, enabled = enabled && !loading && !scanning) {
                                     Icon(Icons.Outlined.PhotoCamera, stringResource(R.string.nutrition_scan_barcode))
@@ -483,10 +542,10 @@ internal fun FoodSearchPage(
                             modifier = Modifier.weight(1f).testTag("fitness_food_search"),
                         )
                         Spacer(Modifier.width(8.dp))
-                        IconButton(
+                        FilledIconButton(
                             onClick = { search() },
-                            enabled = enabled && !loading && !scanning && if (barcodeMode) query.length in listOf(8, 12, 13)
-                                else query.trim().length >= 2,
+                            enabled = canSearch,
+                            modifier = Modifier.size(52.dp),
                         ) { Icon(Icons.Outlined.Search, stringResource(R.string.search)) }
                     }
                     if (suggestions.isNotEmpty() && !loading) {
@@ -500,22 +559,11 @@ internal fun FoodSearchPage(
                     if (scanFailed) FitnessFoodNotice(R.string.nutrition_barcode_failed, problem = true)
                     if (loading || scanning) {
                         LoadingSkeleton(SkeletonLayout.FoodResults)
-                    } else if (searched && result.foods.isEmpty()) {
-                        val message = when {
-                            result.needsSignIn -> R.string.nutrition_sign_in_required
-                            result.providerFailures >= 2 -> R.string.food_search_unavailable
-                            else -> R.string.no_food_results
-                        }
-                        FitnessFoodNotice(message, problem = result.providerFailures >= 2 && !result.needsSignIn)
-                    }
-                    if (!loading && result.needsSignIn && result.foods.isNotEmpty()) {
-                        FitnessFoodNotice(R.string.nutrition_sign_in_required)
-                    }
-                    if (!loading && result.needsIpApproval) {
-                        FitnessFoodNotice(R.string.nutrition_ip_approval, problem = true)
-                    }
-                    if (!loading && result.providerFailures == 1) {
-                        FitnessFoodNotice(R.string.some_food_sources_unavailable)
+                    } else if (searched && foods.isEmpty()) {
+                        NoFoodFound(
+                            if (result.providerFailures >= 2) R.string.fitness_v4_search_down else R.string.fitness_v4_no_match,
+                            enabled,
+                        ) { manualEntry = true }
                     }
                 }
             }
@@ -536,7 +584,7 @@ internal fun FoodSearchPage(
                     onRemove = { library?.remove(it) })
             }
             if (section != FoodLibrarySection.Search) return@LazyColumn
-            items(if (loading || scanning) emptyList() else result.foods, key = NutritionFood::id) { food ->
+            items(if (loading || scanning) emptyList() else foods, key = NutritionFood::id) { food ->
                 FoodSearchResultCard(food, enabled && !loading) { selectedFood = food }
             }
             if (!loading && result.hasMore) {
@@ -577,6 +625,7 @@ internal fun FoodSearchPage(
  * @param enabled Whether the add action accepts input.
  * @param onAdd Called when add is triggered.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FoodSearchResultCard(food: NutritionFood, enabled: Boolean, onAdd: () -> Unit) {
     val description = buildString {
@@ -610,30 +659,15 @@ private fun FoodSearchResultCard(food: NutritionFood, enabled: Boolean, onAdd: (
             Column(Modifier.semantics(mergeDescendants = true) { }) {
                 Text(food.name, style = MaterialTheme.typography.titleMedium)
                 if (food.brand.isNotBlank()) Text(food.brand, color = FitnessSubtle)
-                Text(
-                    "${food.servingDescription} · ${food.calories.displayAmount()} kcal · " +
-                            "P ${food.proteinGrams.displayAmount()} g · " +
-                            "C ${food.carbohydrateGrams.displayAmount()} g · F ${food.fatGrams.displayAmount()} g",
-                )
-                Text(
-                    "${stringResource(R.string.fiber)} ${food.fiberGrams.displayAmount()} g · " +
-                            "${stringResource(R.string.sugar)} ${food.sugarGrams.displayAmount()} g · " +
-                            "${stringResource(R.string.saturated_fat)} ${food.saturatedFatGrams.displayAmount()} g",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = FitnessSubtle,
-                )
-                Text(
-                    "${stringResource(R.string.sodium)} ${food.sodiumMilligrams.displayAmount()} mg · " +
-                            "${stringResource(R.string.cholesterol)} ${food.cholesterolMilligrams.displayAmount()} mg · " +
-                            "${stringResource(R.string.potassium)} ${food.potassiumMilligrams.displayAmount()} mg",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = FitnessSubtle,
-                )
-                val sourceLabel = when (food.source) {
-                    FoodDataSource.MANUAL -> stringResource(R.string.nutrition_manual_short)
-                    else -> food.source.displayName
-                }
-                Text(sourceLabel, style = MaterialTheme.typography.labelSmall, color = FitnessSubtle)
+                Text("${food.servingDescription} · ${food.calories.displayAmount()} kcal")
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+            ) {
+                MacroAmount(stringResource(R.string.protein), food.proteinGrams, ProteinGreen)
+                MacroAmount(stringResource(R.string.fitness_carbs), food.carbohydrateGrams, CarbohydrateGold)
+                MacroAmount(stringResource(R.string.fat), food.fatGrams, FatPlum)
             }
             FilledTonalButton(
                 onClick = onAdd,
@@ -641,6 +675,44 @@ private fun FoodSearchResultCard(food: NutritionFood, enabled: Boolean, onAdd: (
                 modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
             ) {
                 Text(stringResource(R.string.add_to_diary))
+            }
+        }
+    }
+}
+
+/** One macro with its colour dot, name and grams. */
+@Composable
+private fun MacroAmount(label: String, grams: Float, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Spacer(Modifier.size(10.dp).background(color, CircleShape))
+        Text("$label ${grams.displayAmount()} g", style = MaterialTheme.typography.bodySmall.tabularDigits)
+    }
+}
+
+/**
+ * One plain sentence and a way forward when a search has nothing to show.
+ *
+ * @param onAddManually Opens manual food entry.
+ */
+@Composable
+private fun NoFoodFound(message: Int, enabled: Boolean, onAddManually: () -> Unit) {
+    FitnessFoodCard {
+        Column(
+            Modifier.fillMaxWidth().padding(OliveSpace.xl),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        ) {
+            OliveIconBadge(Icons.Outlined.SearchOff, OliveTileColor.Sky, 48.dp)
+            Text(
+                stringResource(message),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+            )
+            Button(onClick = onAddManually, enabled = enabled, modifier = Modifier.testTag("fitness_add_yourself")) {
+                Icon(Icons.Outlined.Add, null)
+                Spacer(Modifier.width(OliveSpace.sm))
+                Text(stringResource(R.string.fitness_v4_add_yourself))
             }
         }
     }

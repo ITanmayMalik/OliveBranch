@@ -231,11 +231,9 @@ internal fun ProfileSetup(session: SessionViewModel) {
         dob,
         address,
         trigger,
-        contactName,
         contactDetails,
         email,
         emailConsent,
-        contactRelationship = contactRelationship,
     )
     val required = validation.requiredFields
     val completed = required.count { it }
@@ -248,19 +246,13 @@ internal fun ProfileSetup(session: SessionViewModel) {
     val progressCompleted = credentialCount + completed
     val pageCompletion = if (safeContact) listOf(true) + localCompletion + true
     else listOf(true) + localCompletion + listOf(true, true)
+    /** The contact still being typed, or null when every contact field is empty. */
+    fun draftContact() = onboardingContact(contactName, contactDetails, contactRelationship)
+
     /**
      * Gives account storage the collected contacts it needs.
      */
-    fun collectedContacts() =
-        (contacts.toList() + if (contactName.isNotBlank() && contactDetails.isNotBlank())
-            listOf(
-                SafeContact(
-                    UUID.randomUUID().toString(),
-                    contactName.trim(),
-                    contactDetails.trim(),
-                    relationship = contactRelationship.trim(),
-                )
-            ) else emptyList()).take(100)
+    fun collectedContacts() = (contacts.toList() + listOfNotNull(draftContact())).take(100)
 
     // Checks the onboarding fields and saves the completed account profile.
     val saveScope = rememberCoroutineScope()
@@ -365,7 +357,6 @@ internal fun ProfileSetup(session: SessionViewModel) {
                             multiline = true,
                             enabled = !session.account.busy
                         ) { situation = it.take(2000) }
-                        Text(uiText(R.string.feedback_situation_hint), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
 
@@ -419,7 +410,7 @@ internal fun ProfileSetup(session: SessionViewModel) {
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.semantics { heading() })
                     Text(
-                        uiText(R.string.ui_add_one_or_more_trusted_people_olive_never_contacts_them_automati),
+                        uiText(R.string.v4_contacts_note),
                         color = Muted,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -443,7 +434,7 @@ internal fun ProfileSetup(session: SessionViewModel) {
                                     )
                                     Text(
                                         listOf(contact.relationship, contact.details)
-                                            .filter(String::isNotBlank).joinToString(" · "),
+                                            .filter { it.isNotBlank() && it != contact.name }.joinToString(" · "),
                                         color = Muted,
                                         style = MaterialTheme.typography.bodySmall,
                                     )
@@ -467,8 +458,6 @@ internal fun ProfileSetup(session: SessionViewModel) {
                             contactName,
                             "setup_contact_name",
                             enabled = !session.account.busy && contacts.size < 100,
-                            error = if (showErrors && !supportValid) uiText(R.string.ui_complete_both_fields) else null,
-                            shakeTrigger = shakeAttempt
                         ) {
                             contactName = it.take(120)
                             showErrors = false
@@ -486,7 +475,7 @@ internal fun ProfileSetup(session: SessionViewModel) {
                             contactDetails,
                             "setup_contact_details",
                             enabled = !session.account.busy && contacts.size < 100,
-                            error = if (showErrors && !supportValid) uiText(R.string.ui_complete_both_fields) else null,
+                            error = if (showErrors && !supportValid) uiText(R.string.email_invalid_message) else null,
                             shakeTrigger = shakeAttempt
                         ) {
                             contactDetails = it.take(200)
@@ -494,16 +483,11 @@ internal fun ProfileSetup(session: SessionViewModel) {
                         }
                         OutlinedButton(
                             onClick = {
-                                if (contactName.isBlank() || contactDetails.isBlank()) {
+                                if (!supportValid) {
                                     showErrors = true
                                     shakeAttempt += 1
-                                } else {
-                                    contacts += SafeContact(
-                                        UUID.randomUUID().toString(),
-                                        contactName.trim(),
-                                        contactDetails.trim(),
-                                        relationship = contactRelationship.trim(),
-                                    )
+                                } else draftContact()?.let {
+                                    contacts += it
                                     contactName = ""
                                     contactDetails = ""
                                     contactRelationship = ""
@@ -555,6 +539,23 @@ internal fun ProfileSetup(session: SessionViewModel) {
     }
 }
 
+/**
+ * Every safe contact field is optional, so any one of them is enough to keep the person. A missing
+ * name falls back to what was typed, so no list shows a blank row.
+ *
+ * @return The contact, or null when nothing was typed.
+ */
+internal fun onboardingContact(name: String, details: String, relationship: String): SafeContact? {
+    val label = listOf(name, details, relationship).map(String::trim).firstOrNull(String::isNotEmpty)
+        ?: return null
+    return SafeContact(
+        UUID.randomUUID().toString(),
+        label.take(120),
+        details.trim(),
+        relationship = relationship.trim(),
+    )
+}
+
 // Step validation is shared by progress calculation and the Next/Save actions.
 internal class ProfileSetupValidation(
     private val safeContact: Boolean,
@@ -562,18 +563,17 @@ internal class ProfileSetupValidation(
     private val dob: String,
     private val address: DeliveryAddress,
     private val trigger: String,
-    private val contactName: String,
     private val contactDetails: String,
     private val email: String = "",
     private val emailConsent: Boolean = false,
-    private val contactRelationship: String = "",
 ) {
     val emailValid get() = email.isBlank() || InputPolicy.validEmail(email)
     val emailConsentValid get() = email.isBlank() || emailConsent
     val personalValid get() = fullName.isNotBlank() && InputPolicy.validDob(dob) && emailValid && emailConsentValid
-    val supportValid get() = if (contactRelationship.isBlank()) {
-        contactName.isBlank() == contactDetails.isBlank()
-    } else contactName.isNotBlank() && contactDetails.isNotBlank()
+    // Contacts are optional and may be partial. Only something typed as an email address is checked.
+    val supportValid get() = contactDetails.trim().let { typed ->
+        '@' !in typed || typed.any(Char::isWhitespace) || InputPolicy.validEmail(typed)
+    }
     val requiredFields
         get() = listOf(fullName.isNotBlank(), InputPolicy.validDob(dob), address.locationValid) +
                 if (safeContact) emptyList() else listOf(InputPolicy.validTrigger(trigger))

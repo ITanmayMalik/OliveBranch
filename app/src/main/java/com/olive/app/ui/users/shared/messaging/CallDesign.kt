@@ -49,18 +49,18 @@ import androidx.compose.ui.window.DialogProperties
 import com.olive.app.R
 import com.olive.app.ui.shared.*
 
-/** Deep olive colours used by every call surface, in light and dark mode alike. */
+/** Dark neutral colours with one green, used by every call surface, in light and dark mode alike. */
 internal object CallPalette {
     /** Stage gradient from top to bottom. White text stays easy to read on every one of them. */
-    val Stage = listOf(Color(0xFF1F4A24), Color(0xFF17371C), Color(0xFF0F2413), OliveDepth.callBottom)
+    val Stage = listOf(OliveDepth.callTop, CallBackground, OliveDepth.callBottom)
     /** Soft light that drifts over the stage. White text is readable on it even at full strength. */
-    val Glow = Color(0xFF3E7A34)
+    val Glow = OliveDepth.chatSentDark
     val Bottom = OliveDepth.callBottom
     val Accent = OliveDepth.mint
     val Alert = Color(0xFFF2B8B5)
     val Hairline = Color.White.copy(alpha = .16f)
-    val Scrim = Color(0xE0182418)
-    val Glass = listOf(Color(0xE62A4A2D), Color(0xE6142417))
+    val Scrim = OliveDepth.callBottom.copy(alpha = .88f)
+    val Glass = listOf(OliveDepth.callTop.copy(alpha = .90f), OliveDepth.callBottom.copy(alpha = .90f))
 }
 
 /** Size of the buttons that answer, decline, and end a call. */
@@ -451,7 +451,7 @@ internal fun CallAction(
 }
 
 /**
- * Dark green glass panel that keeps controls and words readable over live video.
+ * Dark panel that keeps controls and words readable over live video.
  *
  * @param modifier Modifier applied to the panel.
  * @param content Content placed on the panel.

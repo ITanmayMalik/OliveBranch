@@ -27,6 +27,7 @@ import com.olive.app.ui.users.shared.navigation.CredentialFieldError
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
 import com.olive.app.ui.users.user.notes.PrivateNoteDraft
+import com.olive.app.ui.users.user.notes.QuickNoteDraft
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.updateAndGet
@@ -71,6 +72,7 @@ internal data class SessionActivityState(
     val triggerHistory: List<TriggerEvent> = emptyList<TriggerEvent>(),
     val privateEntries: List<PrivateEntry> = emptyList<PrivateEntry>(),
     val noteDraft: PrivateNoteDraft? = null,
+    val quickNoteDraft: QuickNoteDraft? = null,
     val sharedPrivateEntries: List<SharedPrivateEntry> = emptyList<SharedPrivateEntry>(),
     val sharedEntryRecipients: Map<String, List<String>> = emptyMap<String, List<String>>(),
     val viewedSharedEntry: PrivateEntry? = null,
@@ -87,7 +89,6 @@ internal data class SessionMessagingState(
     val privateContactNotes: Map<String, PrivateContactNote> = emptyMap<String, PrivateContactNote>(),
     val readMessageVersion: Int = 0,
     val activeConversation: ChatConversation? = null,
-    val chatQuickExitHintVisible: Boolean = false,
     val chatMessages: List<ChatMessage> = emptyList<ChatMessage>(),
     val messagingBusy: Boolean = false,
     val messagingNeedsReconnect: Boolean = false,
@@ -273,6 +274,9 @@ internal class SessionState(private val canEnterSafe: () -> Boolean) {
     var noteDraft: PrivateNoteDraft?
         get() = activitySnapshot.noteDraft
         set(value) = updateActivity { it.copy(noteDraft = value) }
+    var quickNoteDraft: QuickNoteDraft?
+        get() = activitySnapshot.quickNoteDraft
+        set(value) = updateActivity { it.copy(quickNoteDraft = value) }
     var sharedPrivateEntries: List<SharedPrivateEntry>
         get() = activitySnapshot.sharedPrivateEntries
         set(value) = updateActivity { it.copy(sharedPrivateEntries = value) }
@@ -326,9 +330,6 @@ internal class SessionState(private val canEnterSafe: () -> Boolean) {
     var activeConversation: ChatConversation?
         get() = messagingSnapshot.activeConversation
         set(value) = updateMessaging { it.copy(activeConversation = value) }
-    var chatQuickExitHintVisible: Boolean
-        get() = messagingSnapshot.chatQuickExitHintVisible
-        set(value) = updateMessaging { it.copy(chatQuickExitHintVisible = value) }
     var chatMessages: List<ChatMessage>
         get() = messagingSnapshot.chatMessages
         set(value) = updateMessaging { it.copy(chatMessages = value) }

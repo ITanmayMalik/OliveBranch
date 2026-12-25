@@ -3,8 +3,6 @@
     <string name="location_last_known">Última ubicación conocida</string>
     <string name="powered_by_geoapify">Con tecnología de Geoapify</string>
     <string name="location_map">Mapa de ubicación</string>
-    <string name="location_map_user_help">Consulta tu ubicación actual y los puntos guardados que comparten tus contactos seguros. La ubicación en vivo solo se comparte cuando eliges contactos abajo.</string>
-    <string name="location_map_contact_help">Consulta las ubicaciones en vivo que tus amistades compartieron contigo. Tu marcador usa la ubicación guardada al crear la cuenta.</string>
     <string name="location_map_accessibility">Mapa interactivo. Arrastra para moverte, pellizca para ampliar o selecciona un marcador para conocer su nombre.</string>
     <string name="location_map_unavailable">No se pudo cargar el mapa. Comprueba tu conexión e inténtalo de nuevo.</string>
     <string name="location_zoom_in">Acercar</string>
@@ -15,7 +13,6 @@
     <string name="you">Tú</string>
     <string name="your_saved_location">Tu ubicación guardada</string>
     <string name="share_live_location_with">Compartir ubicación en vivo con</string>
-    <string name="location_contacts_selected">Amigos seleccionados: %1$d</string>
     <string name="location_search_friends">Buscar amigos</string>
     <string name="location_no_matching_friends">Ningún amigo coincide con tu búsqueda.</string>
     <string name="location_no_friends">Añade y acepta una amistad antes de compartir tu ubicación.</string>
@@ -40,18 +37,13 @@
     <string name="location_custom_hours">Horas personalizadas</string>
     <string name="location_custom_range">Ingresa entre 1 y 72 horas.</string>
     <string name="location_share_for_custom">Compartir</string>
-    <string name="location_sharing_until">Compartiendo hasta las %1$s</string>
     <string name="location_ten_seconds_testing">10 segundos (prueba)</string>
     <string name="location_notification_sharing_text">El uso compartido de tu ubicación en directo está activo.</string>
     <string name="location_notification_fitness_text">Registrando tus pasos.</string>
     <string name="location_notification_news_text">Buscando noticias locales cerca de ti.</string>
     <string name="location_gps_destination_title">Destino GPS libre</string>
-    <string name="location_gps_destination_hint">Busca lugares, direcciones o coordenadas</string>
-    <string name="location_gps_start_route">Iniciar ruta</string>
-    <string name="location_gps_clear_destination">Borrar destino</string>
     <string name="location_gps_coordinates_label">Coordenadas: %1$s</string>
     <string name="location_gps_coordinates_hint">Navegar directamente a estas coordenadas</string>
-    <string name="location_gps_no_match">No se encontró el destino. Prueba con un lugar, una dirección o coordenadas.</string>
     <string name="location_gps_searching">Buscando lugares…</string>
     <string name="location_route_driving">En auto</string>
     <string name="location_route_walking">Caminando</string>

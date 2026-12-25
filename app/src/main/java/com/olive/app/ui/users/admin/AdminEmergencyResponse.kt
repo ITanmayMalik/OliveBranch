@@ -6,6 +6,10 @@ import com.olive.app.ui.shared.OliveFilledTonalButton as FilledTonalButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.platform.LocalContext
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -140,7 +144,6 @@ internal fun EmergencyResponseScreen(
             item {
                 OliveLargeTitle(
                     title = stringResource(R.string.emergency_response_title),
-                    subtitle = stringResource(R.string.admin_emergency_response_help),
                 )
             }
             error?.let { item { AccessibleMessage(it, color = colors.error) } }
@@ -220,7 +223,8 @@ private fun EmergencyFilterTabs(
     showResolved: Boolean,
     onSelect: (Boolean) -> Unit,
 ) {
-    val group = Modifier.fillMaxWidth().clip(OlivePill).background(OliveTrack)
+    val track = if (LocalOliveDark.current) OliveDepth.segmentTrackDark else OliveDepth.segmentTrackLight
+    val group = Modifier.fillMaxWidth().clip(OlivePill).background(track)
         .padding(4.dp).selectableGroup()
     val tabs: @Composable (Modifier) -> Unit = { modifier ->
         EmergencyFilterTab(
@@ -267,9 +271,18 @@ private fun EmergencyFilterTab(
 ) {
     val colors = MaterialTheme.colorScheme
     val urgent = urgentCount && count != null && count > 0
+    // Same solid green selection as the shared segmented control, so the label stays readable.
+    val context = LocalContext.current
+    val motion = remember(context) { isMotionEnabled(context) }
+    val fill by animateColorAsState(
+        if (selected) colors.primary else Color.Transparent,
+        if (motion) tween(180) else snap(),
+        label = "emergency tab fill",
+    )
+    val labelColor = if (selected) colors.onPrimary else colors.onSurfaceVariant
     Row(
         modifier.clip(OlivePill)
-            .background(if (selected) OliveSegmentThumb else Color.Transparent)
+            .background(fill)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .heightIn(min = 48.dp).padding(horizontal = OliveSpace.sm, vertical = OliveSpace.xs),
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.CenterHorizontally),
@@ -278,14 +291,14 @@ private fun EmergencyFilterTab(
         Icon(
             if (urgentCount) Icons.Outlined.WarningAmber else Icons.Outlined.CheckCircle,
             contentDescription = null,
-            modifier = Modifier.size(16.dp),
-            tint = if (selected) colors.onSurface else colors.onSurfaceVariant,
+            modifier = Modifier.size(24.dp),
+            tint = labelColor,
         )
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+            color = labelColor,
         )
         if (count != null) {
             Surface(shape = OlivePill, color = if (urgent) colors.error else colors.surfaceContainerHigh) {
@@ -376,13 +389,13 @@ private fun EmergencyAlertCard(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Button(onClick = onTrack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.MyLocation, null, Modifier.size(18.dp))
+                    Icon(Icons.Outlined.MyLocation, null, Modifier.size(24.dp))
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(stringResource(R.string.emergency_response_track))
                 }
             } else {
                 OutlinedButton(onClick = onTrack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.MyLocation, null, Modifier.size(18.dp))
+                    Icon(Icons.Outlined.MyLocation, null, Modifier.size(24.dp))
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(stringResource(R.string.emergency_response_track))
                 }
@@ -401,12 +414,12 @@ private fun EmergencyAlertCard(
                 ) {
                     if (openingPdf) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(24.dp),
                             strokeWidth = 2.dp,
                             color = colors.primary,
                         )
                     } else {
-                        Icon(Icons.Outlined.Description, null, Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Description, null, Modifier.size(24.dp))
                     }
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(stringResource(R.string.emergency_response_pdf))
@@ -420,7 +433,7 @@ private fun EmergencyAlertCard(
             ) {
                 if (resolveInProgress) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(24.dp),
                         strokeWidth = 2.dp,
                         color = colors.primary,
                     )
@@ -428,7 +441,7 @@ private fun EmergencyAlertCard(
                     Icon(
                         if (!completed) Icons.Outlined.CheckCircle else Icons.Outlined.Replay,
                         null,
-                        Modifier.size(18.dp),
+                        Modifier.size(24.dp),
                     )
                 }
                 Spacer(Modifier.width(OliveSpace.sm))

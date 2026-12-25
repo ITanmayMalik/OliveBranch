@@ -1,38 +1,44 @@
-// Full-screen note and incident editor on tinted paper, with a toolbar along the bottom.
+// Full-screen note and incident editor: words on paper in the colour of their kind, with a fixed bar of tools at the bottom.
 package com.olive.app.ui.users.user.notes
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.PushPin as FilledPushPin
-import androidx.compose.material.icons.outlined.AddBox
-import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.GppMaybe
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -43,15 +49,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.shared.LocalPrivateBarFooter
@@ -60,19 +72,24 @@ import com.olive.app.data.account.PrivateEntryKind
 import com.olive.app.data.location.AddressSuggestion
 import com.olive.app.data.location.MapLocationPoint
 import com.olive.app.data.safety.SafetyDocument
+import com.olive.app.ui.shared.ElevatedPaper
+import com.olive.app.ui.shared.LARGE_TEXT_SCALE
+import com.olive.app.ui.shared.LocalTopEndReserve
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.Muted
+import com.olive.app.ui.shared.OliveActionSurface
 import com.olive.app.ui.shared.OliveButton as Button
+import com.olive.app.ui.shared.OliveFilledIconButton as FilledIconButton
+import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.keepVisibleWhileTyping
 import com.olive.app.ui.shared.oliveBackPreview
-import com.olive.app.ui.shared.oliveCorners
 import com.olive.app.ui.shared.oliveErrorShake
-import com.olive.app.ui.shared.oliveGlass
 import com.olive.app.ui.shared.oliveScrollbar
+import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.navigation.Status
 import com.olive.app.ui.users.user.documents.NoteEditorAttachmentsSection
@@ -120,6 +137,7 @@ internal fun NoteEditorScreen(
     onRetryLocationSearch: () -> Unit,
     onToggleMap: () -> Unit,
     onPickMapPoint: (Double, Double) -> Unit,
+    onAttachPhotos: () -> Unit,
     onOpenAttachments: () -> Unit,
     onOpenDocument: (SafetyDocument) -> Unit,
     onRemoveAttachment: (String) -> Unit,
@@ -141,9 +159,9 @@ internal fun NoteEditorScreen(
             onBodyChange(next)
         }
     }
-    Column(Modifier.fillMaxSize().oliveBackPreview(backProgress).background(noteShade(editingId, kind))) {
+    Column(Modifier.fillMaxSize().oliveBackPreview(backProgress).background(MaterialTheme.colorScheme.background)) {
         EditorTopBar(session, entry, editingId, formatter, editorTitleFocus, onBack, onTrash, onSave)
-        if (scrolled) HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = .22f))
+        if (scrolled) HorizontalDivider(color = OliveHairline)
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth().testTag("private_editor_list").oliveScrollbar(editorListState),
             state = editorListState,
@@ -154,50 +172,55 @@ internal fun NoteEditorScreen(
         ) {
             item { EntryKindSegmented(kind = kind, onSelect = onKindChange) }
             item {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { onTitleChange(it.take(120)) },
-                    label = { Text(stringResource(R.string.title_optional)) },
-                    textStyle = MaterialTheme.typography.titleLarge,
-                    singleLine = true,
-                    colors = borderlessFieldColors(),
-                    enabled = !session.busy,
-                    modifier = Modifier.fillMaxWidth().testTag("private_entry_title").keepVisibleWhileTyping(),
-                )
-            }
-            item {
-                val bodyMissing = noteShake > 0 && withoutBlankChecks(body).isBlank()
-                val shake = Modifier.oliveErrorShake(if (bodyMissing) noteShake else 0)
-                val bodyLabel = stringResource(
-                    if (incident) R.string.incident_body_required else R.string.note_content_required,
-                )
-                if (hasChecklist(body)) {
-                    Column(shake) {
-                        if (bodyMissing) Text(
-                            bodyLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(horizontal = OliveSpace.lg),
-                        )
-                        NoteChecklistEditor(body, !session.busy, checklistStarted, onBodyChange)
-                    }
-                } else {
+                Column(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(noteShade(kind))
+                        .border(1.dp, noteAccent(kind).copy(alpha = .35f), MaterialTheme.shapes.large)
+                        .padding(OliveSpace.md),
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                ) {
                     OutlinedTextField(
-                        value = body,
-                        onValueChange = {
-                            val next = it.take(NOTE_BODY_LIMIT)
-                            if (hasChecklist(next)) checklistStarted = true
-                            onBodyChange(next)
-                        },
-                        label = { Text(bodyLabel) },
-                        isError = bodyMissing,
-                        textStyle = MaterialTheme.typography.bodyLarge,
-                        colors = borderlessFieldColors(),
-                        // Shorter for incidents, so the date and place cards stay in view below it.
-                        modifier = Modifier.fillMaxWidth().heightIn(min = if (incident) 128.dp else 240.dp)
-                            .testTag("private_entry_body").then(shake).keepVisibleWhileTyping(),
+                        value = title,
+                        onValueChange = { onTitleChange(it.take(120)) },
+                        label = { Text(stringResource(R.string.title_optional)) },
+                        textStyle = MaterialTheme.typography.titleLarge,
+                        singleLine = true,
+                        colors = oliveTextFieldColors(),
                         enabled = !session.busy,
+                        modifier = Modifier.fillMaxWidth().testTag("private_entry_title").keepVisibleWhileTyping(),
                     )
+                    val bodyMissing = noteShake > 0 && withoutBlankChecks(body).isBlank()
+                    val shake = Modifier.oliveErrorShake(if (bodyMissing) noteShake else 0)
+                    val bodyLabel = stringResource(
+                        if (incident) R.string.incident_body_required else R.string.note_content_required,
+                    )
+                    if (hasChecklist(body)) {
+                        Column(shake) {
+                            if (bodyMissing) Text(
+                                bodyLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(horizontal = OliveSpace.lg),
+                            )
+                            NoteChecklistEditor(body, !session.busy, checklistStarted, onBodyChange)
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = body,
+                            onValueChange = {
+                                val next = it.take(NOTE_BODY_LIMIT)
+                                if (hasChecklist(next)) checklistStarted = true
+                                onBodyChange(next)
+                            },
+                            label = { Text(bodyLabel) },
+                            isError = bodyMissing,
+                            textStyle = MaterialTheme.typography.bodyLarge,
+                            colors = oliveTextFieldColors(),
+                            // Shorter for incidents, so the date and place cards stay in view below it.
+                            modifier = Modifier.fillMaxWidth().heightIn(min = if (incident) 128.dp else 240.dp)
+                                .testTag("private_entry_body").then(shake).keepVisibleWhileTyping(),
+                            enabled = !session.busy,
+                        )
+                    }
                 }
             }
             if (incident) {
@@ -224,7 +247,7 @@ internal fun NoteEditorScreen(
                     )
                 }
             }
-            if (incident || selectedAttachments.isNotEmpty()) item {
+            if (selectedAttachments.isNotEmpty()) item {
                 OliveSection {
                     Column(
                         Modifier.fillMaxWidth().padding(OliveSpace.lg),
@@ -273,12 +296,11 @@ internal fun NoteEditorScreen(
         EditorToolbar(
             session = session,
             entry = entry,
-            incident = incident,
             checklist = hasChecklist(body),
             canAttach = uid != null && !session.busy,
-            onAttach = onOpenAttachments,
+            onPhotos = onAttachPhotos,
+            onUpload = onOpenAttachments,
             onChecklist = onToggleChecklist,
-            onIncident = { onKindChange(PrivateEntryKind.Incident) },
             onShare = onShare,
             onTrash = onTrash,
             onOpenLog = onOpenLog,
@@ -299,7 +321,8 @@ private fun EditorTopBar(
 ) {
     val pageTitle = stringResource(if (editingId == null) R.string.new_private_entry else R.string.edit_private_entry)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = OliveSpace.lg),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = OliveSpace.lg)
+            .padding(end = LocalTopEndReserve.current),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
     ) {
@@ -331,7 +354,7 @@ private fun EditorTopBar(
             modifier = Modifier.testTag("delete_private_entry"),
         ) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.ui_move_to_trash)) }
         // Long notes push the Save button far down, so saving is always within reach here too.
-        IconButton(
+        FilledIconButton(
             onClick = onSave,
             enabled = !session.busy,
             modifier = Modifier.testTag("save_private_entry_top"),
@@ -339,7 +362,6 @@ private fun EditorTopBar(
             Icon(
                 Icons.Outlined.Check,
                 stringResource(if (editingId == null) R.string.save_private_entry else R.string.update_private_entry),
-                tint = MaterialTheme.colorScheme.primary,
             )
         }
     }
@@ -347,97 +369,72 @@ private fun EditorTopBar(
     LocalPrivateBarFooter.current?.invoke()
 }
 
-/** Bottom tools. The row wraps when a narrow screen or the round menu button leaves too little width. */
+/** Fixed bar of equal buttons. Large text puts at most three in a row. */
 @Composable
 private fun EditorToolbar(
     session: SessionViewModel,
     entry: PrivateEntry?,
-    incident: Boolean,
     checklist: Boolean,
     canAttach: Boolean,
-    onAttach: () -> Unit,
+    onPhotos: () -> Unit,
+    onUpload: () -> Unit,
     onChecklist: () -> Unit,
-    onIncident: () -> Unit,
     onShare: (PrivateEntry) -> Unit,
     onTrash: (PrivateEntry) -> Unit,
     onOpenLog: (String) -> Unit,
 ) {
-    val primary = MaterialTheme.colorScheme.primary
     val enabled = !session.busy
     val checklistLabel = stringResource(if (checklist) R.string.notes_keep_hide_boxes else R.string.notes_keep_show_boxes)
-    var addOpen by remember { mutableStateOf(false) }
-    var moreOpen by remember { mutableStateOf(false) }
-    FlowRow(
-        Modifier.fillMaxWidth()
-            .padding(start = OliveSpace.md, end = noteBarEndClearance(), top = OliveSpace.xs, bottom = 10.dp)
-            .oliveGlass(oliveCorners(28.dp), 12.dp, primary)
-            .padding(OliveSpace.xs).testTag("private_editor_toolbar"),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box {
-            IconButton(onClick = { addOpen = true }, enabled = enabled, modifier = Modifier.testTag("private_editor_add")) {
-                Icon(Icons.Outlined.AddBox, stringResource(R.string.notes_keep_add), tint = primary)
-            }
-            DropdownMenu(expanded = addOpen, onDismissRequest = { addOpen = false }) {
-                ToolMenuItem(Icons.Outlined.AttachFile, stringResource(R.string.notes_keep_add_file), canAttach) {
-                    addOpen = false
-                    onAttach()
-                }
-                ToolMenuItem(Icons.Outlined.CheckBox, checklistLabel, enabled) {
-                    addOpen = false
-                    onChecklist()
-                }
-                if (!incident) ToolMenuItem(
-                    Icons.Outlined.GppMaybe, stringResource(R.string.notes_keep_add_incident), enabled,
-                ) {
-                    addOpen = false
-                    onIncident()
-                }
-            }
+    val tools = buildList<@Composable (Modifier) -> Unit> {
+        add { size ->
+            EditorTool(
+                Icons.Outlined.Image, stringResource(R.string.notes_v4_photos), canAttach, onPhotos,
+                size.testTag("private_editor_photos"),
+            )
         }
-        IconButton(onClick = onAttach, enabled = canAttach, modifier = Modifier.testTag("private_add_attachment")) {
-            Icon(Icons.Outlined.AttachFile, stringResource(R.string.add_attachment), tint = primary)
+        add { size ->
+            EditorTool(
+                Icons.Outlined.CheckBox, stringResource(R.string.notes_v4_checklist), enabled, onChecklist,
+                size.testTag("private_checklist_toggle").semantics {
+                    contentDescription = checklistLabel
+                    selected = checklist
+                },
+                active = checklist,
+            )
         }
-        IconButton(onClick = onChecklist, enabled = enabled, modifier = Modifier.testTag("private_checklist_toggle")) {
-            Icon(Icons.Outlined.CheckBox, checklistLabel, tint = primary)
+        add { size ->
+            EditorTool(
+                Icons.Outlined.UploadFile, stringResource(R.string.notes_v4_upload), canAttach, onUpload,
+                size.testTag("private_add_attachment"),
+            )
         }
         if (entry != null) {
-            IconButton(
-                onClick = { session.togglePrivateEntryPin(entry.id) },
-                enabled = enabled,
-                modifier = Modifier.testTag("private_pin_editor"),
-            ) {
-                Icon(
+            add { size ->
+                EditorTool(
                     if (entry.pinned) Icons.Filled.FilledPushPin else Icons.Outlined.PushPin,
-                    stringResource(if (entry.pinned) R.string.ui_unpin_entry else R.string.ui_pin_entry),
-                    tint = primary,
+                    stringResource(if (entry.pinned) R.string.notes_v4_unpin else R.string.notes_v4_pin),
+                    enabled, { session.togglePrivateEntryPin(entry.id) }, size.testTag("private_pin_editor"),
                 )
             }
-            if (!session.localMode) IconButton(
-                onClick = { onShare(entry) },
-                enabled = enabled,
-                modifier = Modifier.testTag("private_share_editor"),
+            add { size -> EditorMoreTool(session, entry, size, onShare, onTrash, onOpenLog) }
+        }
+    }
+    val perRow = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) 3 else tools.size
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column {
+            HorizontalDivider(color = OliveHairline)
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm)
+                    .testTag("private_editor_toolbar"),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
-                Icon(Icons.Outlined.Share, stringResource(R.string.notes_manage_sharing), tint = primary)
-            }
-            Box {
-                IconButton(
-                    onClick = { moreOpen = true },
-                    enabled = enabled,
-                    modifier = Modifier.testTag("private_editor_more"),
-                ) {
-                    Icon(Icons.Outlined.MoreVert, stringResource(R.string.notes_keep_more), tint = primary)
-                }
-                DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
-                    if (entry.edits.isNotEmpty()) ToolMenuItem(
-                        Icons.Outlined.History, "${stringResource(R.string.edit_log)} (${entry.edits.size})", enabled,
+                tools.chunked(perRow).forEach { row ->
+                    Row(
+                        Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                     ) {
-                        moreOpen = false
-                        onOpenLog(entry.id)
-                    }
-                    ToolMenuItem(Icons.Outlined.DeleteOutline, stringResource(R.string.ui_move_to_trash), enabled) {
-                        moreOpen = false
-                        onTrash(entry)
+                        row.forEach { tool -> tool(Modifier.weight(1f).fillMaxHeight()) }
+                        repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
@@ -445,12 +442,106 @@ private fun EditorToolbar(
     }
 }
 
+/** Sharing, edit log and trash for a saved entry. */
 @Composable
-private fun ToolMenuItem(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+private fun EditorMoreTool(
+    session: SessionViewModel,
+    entry: PrivateEntry,
+    modifier: Modifier,
+    onShare: (PrivateEntry) -> Unit,
+    onTrash: (PrivateEntry) -> Unit,
+    onOpenLog: (String) -> Unit,
+) {
+    val enabled = !session.busy
+    val moreLabel = stringResource(R.string.notes_keep_more)
+    var open by remember { mutableStateOf(false) }
+    Box(modifier, propagateMinConstraints = true) {
+        EditorTool(
+            Icons.Outlined.MoreHoriz, stringResource(R.string.notes_v4_more), enabled, { open = true },
+            Modifier.testTag("private_editor_more").semantics { contentDescription = moreLabel },
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (!session.localMode) ToolMenuItem(
+                Icons.Outlined.Share, stringResource(R.string.notes_manage_sharing), enabled,
+                Modifier.testTag("private_share_editor"),
+            ) {
+                open = false
+                onShare(entry)
+            }
+            if (entry.edits.isNotEmpty()) ToolMenuItem(
+                Icons.Outlined.History, "${stringResource(R.string.edit_log)} (${entry.edits.size})", enabled,
+            ) {
+                open = false
+                onOpenLog(entry.id)
+            }
+            ToolMenuItem(Icons.Outlined.DeleteOutline, stringResource(R.string.ui_move_to_trash), enabled) {
+                open = false
+                onTrash(entry)
+            }
+        }
+    }
+}
+
+/** One button of the fixed bar: an icon above a short label, filled while [active]. */
+@Composable
+private fun EditorTool(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    active: Boolean = false,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val content = when {
+        !enabled -> scheme.onSurfaceVariant
+        active -> scheme.onPrimary
+        else -> scheme.primary
+    }
+    OliveActionSurface(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.large,
+        color = when {
+            !enabled -> scheme.surfaceVariant
+            active -> scheme.primary
+            else -> ElevatedPaper
+        },
+        contentColor = content,
+        border = BorderStroke(1.dp, if (active) scheme.primary else scheme.outline),
+    ) {
+        Column(
+            Modifier.heightIn(min = 56.dp).padding(horizontal = OliveSpace.xs, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+        ) {
+            Icon(icon, null, Modifier.size(24.dp), tint = content)
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = content,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ToolMenuItem(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     DropdownMenuItem(
         text = { Text(label) },
         leadingIcon = { Icon(icon, null) },
         enabled = enabled,
         onClick = onClick,
+        modifier = modifier,
     )
 }

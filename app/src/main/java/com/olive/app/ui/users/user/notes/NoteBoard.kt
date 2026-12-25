@@ -1,4 +1,4 @@
-// The staggered notes board: search, filters, pinned and other cards, and the quick capture bar.
+// The staggered notes board: search, filters, pinned and other cards, and the quick note bar.
 package com.olive.app.ui.users.user.notes
 
 import androidx.compose.foundation.layout.Arrangement
@@ -79,9 +79,9 @@ internal class NoteBoardActions(
     val onTrashSelected: (List<PrivateEntry>) -> Unit,
     val onShare: (PrivateEntry) -> Unit,
     val onNewNote: () -> Unit,
-    val onNewChecklist: () -> Unit,
-    val onNewAttachment: () -> Unit,
     val onNewIncident: () -> Unit,
+    val onQuickNote: (String) -> Unit,
+    val onSaveQuickNote: () -> Unit,
 )
 
 /** One card per row once text is large, so titles are not squeezed. Wide screens get extra columns. */
@@ -100,7 +100,8 @@ private fun boardColumns(gridView: Boolean): Int {
  * Keep-style board of the user's own entries and those shared with them.
  *
  * @param trashedCount Entries waiting in the trash, shown on its button.
- * @param captureLifted Whether an Undo message is on screen, so the capture bar moves above it.
+ * @param quickNote Unsaved text in the quick note bar.
+ * @param quickNoteLifted Whether an Undo message is on screen, so the quick note bar moves above it.
  */
 @Composable
 internal fun NoteBoard(
@@ -110,7 +111,8 @@ internal fun NoteBoard(
     filter: NoteBoardFilter,
     selectedIds: Set<String>,
     trashedCount: Int,
-    captureLifted: Boolean,
+    quickNote: String,
+    quickNoteLifted: Boolean,
     actions: NoteBoardActions,
 ) {
     val ready = !session.loadingHistory && !session.historyLoadFailed
@@ -159,6 +161,7 @@ internal fun NoteBoard(
             )
         } else {
             BoardTopBar(session, scrolled, ready, trashedCount, actions.onOpenTrash)
+            NewEntryButtons(enabled = !session.busy, onNote = actions.onNewNote, onIncident = actions.onNewIncident)
         }
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Fixed(columns),
@@ -225,14 +228,12 @@ internal fun NoteBoard(
                 SharedCard(session, item, formatter, if (motion) Modifier.animateItem() else Modifier)
             }
         }
-        if (!selecting) NoteCaptureBar(
+        if (!selecting) QuickNoteBar(
+            text = quickNote,
             enabled = !session.busy,
-            canAttach = session.coverAccountId != null,
-            lifted = captureLifted,
-            onNote = actions.onNewNote,
-            onChecklist = actions.onNewChecklist,
-            onAttachment = actions.onNewAttachment,
-            onIncident = actions.onNewIncident,
+            lifted = quickNoteLifted,
+            onTextChange = actions.onQuickNote,
+            onSave = actions.onSaveQuickNote,
         )
     }
 }

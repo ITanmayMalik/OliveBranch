@@ -29,6 +29,7 @@ import com.olive.app.data.update.AppUpdateStore
 import com.olive.app.data.update.AppUpdateInstallerActivity
 import com.olive.app.ui.shared.OliveTheme
 import com.olive.app.ui.users.shared.navigation.*
+import com.olive.app.ui.users.user.account.UpdateAppSection
 import com.olive.app.ui.users.user.dashboard.LocalBackgroundLocationPermissionRequest
 import org.junit.Assert.*
 import org.junit.Rule
@@ -97,7 +98,7 @@ class SafePermissionsAndUpdatesUiTest {
     }
 
     @Test
-    fun updateBadgeAppearsOnlyForAnAvailableReleaseAndOpensTheInstaller() {
+    fun updateBadgeAppearsOnlyForARequiredReleaseAndSettingsOffersEveryRelease() {
         val release = AppReleaseManifest("com.olive.app", BuildConfig.VERSION_CODE.toLong() + 1, "Fixture release", 1,
             "https://yourolivebranch.ca/fixture.apk", "1".repeat(64), 20, "", false, emptyList())
         val prefs = context.getSharedPreferences("test_updates", Context.MODE_PRIVATE)
@@ -122,24 +123,29 @@ class SafePermissionsAndUpdatesUiTest {
                         true
                     }
                     CompositionLocalProvider(LocalSafeUpdateReminder provides update) {
-                        SafeAppUpdateReminder()
+                        Column {
+                            SafeAppUpdateReminder()
+                            UpdateAppSection()
+                        }
                     }
                 }
             }
         }
         val updateButton = compose.onNodeWithTag("safe_update_reminder")
         val badge = compose.onNodeWithTag("safe_update_badge", useUnmergedTree = true)
+        val settingsRow = compose.onNodeWithTag("settings_update_app")
         updateButton.assertDoesNotExist()
         badge.assertDoesNotExist()
+        settingsRow.assertDoesNotExist()
         compose.runOnIdle { store.publish(release) }
-        updateButton.assertIsDisplayed().assertHasClickAction()
-        badge.assertIsDisplayed()
-        updateButton.assertContentDescriptionEquals(text(R.string.ui_a_new_update_is_available))
-        compose.onNodeWithText(text(R.string.ui_a_new_update_is_available)).assertDoesNotExist()
-        compose.runOnIdle { enabled.value = false }
+        // An ordinary release only gets the quiet row in Settings, never a header badge.
+        settingsRow.assertIsDisplayed().assertHasClickAction()
         updateButton.assertDoesNotExist()
+        badge.assertDoesNotExist()
+        compose.runOnIdle { enabled.value = false }
+        settingsRow.assertDoesNotExist()
         compose.runOnIdle { enabled.value = true }
-        updateButton.performClick()
+        settingsRow.performClick()
         compose.runOnIdle {
             val intent = started.single()
             assertEquals(AppUpdateInstallerActivity::class.java.name, intent.component?.className)
@@ -149,9 +155,11 @@ class SafePermissionsAndUpdatesUiTest {
             store.publish(release.copy(versionCode = release.versionCode + 1, mandatory = true))
         }
         badge.assertIsDisplayed()
+        updateButton.assertIsDisplayed().assertHasClickAction()
         updateButton.assertContentDescriptionEquals(text(R.string.app_update_required))
-        compose.onNodeWithText(text(R.string.app_update_required)).assertDoesNotExist()
+        settingsRow.assertIsDisplayed()
         compose.runOnIdle { store.publish(release.copy(versionCode = BuildConfig.VERSION_CODE.toLong())) }
         updateButton.assertDoesNotExist()
+        settingsRow.assertDoesNotExist()
     }
 }

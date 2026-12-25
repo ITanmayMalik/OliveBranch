@@ -30,21 +30,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import androidx.core.content.ContextCompat
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
@@ -173,11 +166,18 @@ internal fun ChatPane(
     }
     openedMedia?.let { (document, file) ->
         Box(modifier.background(ChatPageBackground).windowInsetsPadding(WindowInsets.safeDrawing)) {
-            SafetyDocumentViewer(document, file) {
-                file.delete()
-                openedMedia = null
+            // The viewer's bars keep this width free, so nothing sits under Quick Exit.
+            CompositionLocalProvider(
+                LocalTopEndReserve provides if (exit != null) 72.dp else LocalTopEndReserve.current,
+            ) {
+                SafetyDocumentViewer(document, file) {
+                    file.delete()
+                    openedMedia = null
+                }
             }
-            if (exit != null) FloatingQuickExit(exit, Modifier.align(Alignment.BottomEnd).padding(12.dp))
+            if (exit != null) FloatingQuickExit(
+                exit, Modifier.align(Alignment.TopEnd).padding(horizontal = 12.dp, vertical = 2.dp), compact = true,
+            )
         }
         return
     }
@@ -201,13 +201,11 @@ internal fun ChatPane(
                     if (showAdminHelp) OutlinedButton(
                         onClick = { session.messages.requestAdminHelp(active.id) },
                         enabled = session.staffSupport.saving == 0,
-                        border = BorderStroke(0.5.dp, OliveHairline),
                         modifier = actionModifier.testTag("request_admin_help"),
                     ) { Text(stringResource(R.string.request_admin_help)) }
                     OutlinedButton(
                         onClick = { session.messages.closeSupportChat(active.id) },
                         enabled = session.staffSupport.saving == 0,
-                        border = BorderStroke(0.5.dp, OliveHairline),
                         modifier = actionModifier.testTag("close_support_chat"),
                     ) { Text(stringResource(R.string.support_close_chat)) }
                 }
@@ -317,78 +315,6 @@ internal fun ChatPane(
 }
 
 /**
- * Shows the first-use hint under Quick Exit. The hint points up at the button in the header corner.
- *
- * @param session The active session, which remembers whether the first-use hint was shown.
- */
-@Composable
-private fun ChatQuickExitHint(session: SessionViewModel) {
-    val uiText = rememberResourceText()
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Popup(
-        alignment = Alignment.TopEnd,
-        // Starts just below the 56dp button it explains.
-        offset = IntOffset(0, with(LocalDensity.current) { 64.dp.roundToPx() }),
-        onDismissRequest = session.messages::dismissChatQuickExitHint,
-        properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true),
-    ) {
-        val hintColors = com.olive.app.ui.users.shared.walkthrough.walkthroughCoachmarkColors(
-            MaterialTheme.colorScheme, com.olive.app.ui.shared.LocalOliveDark.current,
-        )
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = hintColors.container,
-            contentColor = hintColors.content,
-            shadowElevation = 14.dp,
-            border = BorderStroke(1.dp, hintColors.outline),
-            modifier = Modifier.widthIn(min = 280.dp, max = 340.dp)
-                .testTag("chat_quick_exit_hint").semantics {
-                    paneTitle = uiText(R.string.ui_quick_exit_moved_here)
-                }) {
-            Column(
-                Modifier.padding(horizontal = 22.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        uiText(R.string.ui_quick_exit_moved_here),
-                        fontSize = 20.sp,
-                        lineHeight = 25.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                        color = hintColors.content,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Icon(
-                        Icons.Outlined.NorthEast,
-                        null,
-                        tint = hintColors.content,
-                        modifier = Modifier.size(30.dp).graphicsLayer { scaleX = if (rtl) -1f else 1f }
-                    )
-                }
-                Text(
-                    uiText(R.string.ui_while_you_are_in_a_chat_use_exit_in_the_top_right_corner),
-                    fontSize = 16.sp, lineHeight = 22.sp, color = hintColors.content
-                )
-                Button(
-                    onClick = session.messages::dismissChatQuickExitHint,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = hintColors.action,
-                        contentColor = hintColors.onAction
-                    ),
-                    modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)
-                        .testTag("dismiss_chat_quick_exit_hint")
-                ) {
-                    Text(uiText(R.string.ui_okay), fontSize = 16.sp)
-                }
-            }
-        }
-    }
-}
-
-/**
  * Displays the chat identity and its call, back, and search actions. Actions wrap to a
  * second line when the name would otherwise be squeezed, including at large font sizes.
  *
@@ -415,95 +341,99 @@ private fun ConversationHeader(
     // Opening a chat focuses its title for screen readers. Only keyboard users need to see that focus.
     val titleIndication = LocalIndication.current
         .takeIf { LocalInputModeManager.current.inputMode == InputMode.Keyboard }
-    FlowRow(
+    Row(
         Modifier.fillMaxWidth().background(ElevatedPaper)
             .then(if (LocalPrivateFrame.current) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)) else Modifier)
             .heightIn(min = 72.dp)
-            .padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.End,
-        verticalArrangement = Arrangement.Center,
+            .padding(
+                start = 4.dp,
+                // The chat draws its own Quick Exit. Without one, room is left for the frame's button.
+                end = 8.dp + if (exit == null) LocalTopEndReserve.current else 0.dp,
+                top = 8.dp, bottom = 8.dp,
+            ),
     ) {
-        Row(
-            Modifier.weight(1f).widthIn(min = 160.dp).align(Alignment.CenterVertically),
-            verticalAlignment = Alignment.CenterVertically,
+        // Only the title and chat actions may wrap, so Quick Exit always stays in the top corner.
+        FlowRow(
+            Modifier.weight(1f).heightIn(min = 56.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalArrangement = Arrangement.Center,
         ) {
-            if (showBack) IconButton(
-                onClick = session.messages::closeConversation,
-                modifier = Modifier.testTag("messages_conversation_back")
+            Row(
+                Modifier.weight(1f).widthIn(min = 160.dp).align(Alignment.CenterVertically),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, uiText(R.string.all_conversations))
-            } else Spacer(Modifier.width(12.dp))
-            OliveAvatar(title, size = 40.dp, symbol = conversationSymbol(active))
-            Column(
-                Modifier.weight(1f).padding(start = 10.dp).heightIn(min = 48.dp)
-                    .focusProperties { canFocus = true }.focusRequester(focus)
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable(interactionSource = titleTaps, indication = titleIndication, onClick = onOpenInfo)
-                    .testTag("open_chat_info")
-                    .semantics { contentDescription = uiText(R.string.chat_open_info) },
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.semantics { heading() })
-                Text(
-                    if (active.type == "SUPPORT") {
-                        stringResource(R.string.support_conversation)
-                    } else {
-                        pluralStringResource(R.plurals.chat_header_member_count, active.participantIds.size, active.participantIds.size)
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Muted,
-                )
-                if (active.type == "SUPPORT" && session.accountRole in setOf(
-                        AccountRole.STAFF,
-                        AccountRole.ADMIN,
-                    )
-                ) OliveChip(
-                    text = stringResource(
-                        when (active.supportTag) {
-                            SUPPORT_TAG_PLAN_CONSULT -> R.string.support_filter_plan_consults
-                            SUPPORT_TAG_NEEDS_ADMIN -> R.string.support_filter_needs_admin
-                            else -> R.string.support_filter_support
+                if (showBack) IconButton(
+                    onClick = session.messages::closeConversation,
+                    modifier = Modifier.testTag("messages_conversation_back")
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, uiText(R.string.all_conversations))
+                } else Spacer(Modifier.width(12.dp))
+                OliveAvatar(title, size = 40.dp, symbol = conversationSymbol(active))
+                Column(
+                    Modifier.weight(1f).padding(start = 10.dp).heightIn(min = 48.dp)
+                        .focusProperties { canFocus = true }.focusRequester(focus)
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable(interactionSource = titleTaps, indication = titleIndication, onClick = onOpenInfo)
+                        .testTag("open_chat_info")
+                        .semantics { contentDescription = uiText(R.string.chat_open_info) },
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { heading() })
+                    Text(
+                        if (active.type == "SUPPORT") {
+                            stringResource(R.string.support_conversation)
+                        } else {
+                            pluralStringResource(R.plurals.chat_header_member_count, active.participantIds.size, active.participantIds.size)
                         },
-                    ),
-                    tint = when (active.supportTag) {
-                        SUPPORT_TAG_NEEDS_ADMIN -> OliveTileColor.Rose
-                        SUPPORT_TAG_PLAN_CONSULT -> OliveTileColor.Teal
-                        else -> OliveTileColor.Sky
-                    },
-                    modifier = Modifier.padding(top = 2.dp),
-                )
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Muted,
+                    )
+                    if (active.type == "SUPPORT" && session.accountRole in setOf(
+                            AccountRole.STAFF,
+                            AccountRole.ADMIN,
+                        )
+                    ) OliveChip(
+                        text = stringResource(
+                            when (active.supportTag) {
+                                SUPPORT_TAG_PLAN_CONSULT -> R.string.support_filter_plan_consults
+                                SUPPORT_TAG_NEEDS_ADMIN -> R.string.support_filter_needs_admin
+                                else -> R.string.support_filter_support
+                            },
+                        ),
+                        tint = when (active.supportTag) {
+                            SUPPORT_TAG_NEEDS_ADMIN -> OliveTileColor.Rose
+                            SUPPORT_TAG_PLAN_CONSULT -> OliveTileColor.Teal
+                            else -> OliveTileColor.Sky
+                        },
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+            Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+                if (showCall) ConversationCallButtons(session, active, currentUid, enabled = callState == VoipSessionState.Idle)
+                IconButton(
+                    onClick = onSearch,
+                    modifier = Modifier.testTag("chat_search_toggle"),
+                ) {
+                    Icon(Icons.Outlined.Search, uiText(R.string.chat_search_messages), Modifier.size(26.dp))
+                }
             }
         }
-        Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
-            if (showCall) ConversationCallButtons(session, active, currentUid, enabled = callState == VoipSessionState.Idle)
-            IconButton(
-                onClick = onSearch,
-                modifier = Modifier.testTag("chat_search_toggle"),
-            ) {
-                Icon(Icons.Outlined.Search, uiText(R.string.chat_search_messages))
-            }
-            if (exit != null) ChatQuickExitButton(session, exit)
-        }
+        if (exit != null) ChatQuickExitButton(exit)
     }
 }
 
 /**
- * Quick Exit in the top corner of the chat header, with the first-use hint anchored beneath it.
+ * Quick Exit in the top corner of the chat header.
  *
- * @param session The active session, which remembers whether the first-use hint was shown.
  * @param exit Leaves the private area at once.
  */
 @Composable
-private fun ChatQuickExitButton(session: SessionViewModel, exit: () -> Unit) {
-    Box {
-        FloatingQuickExit(exit, Modifier.padding(start = 4.dp), compact = true)
-        if (session.messages.chatQuickExitHintVisible && session.screen == SessionScreen.Safe && !session.privacyBlackout) {
-            ChatQuickExitHint(session)
-        }
-    }
+private fun ChatQuickExitButton(exit: () -> Unit) {
+    FloatingQuickExit(exit, Modifier.padding(start = 4.dp), compact = true)
 }
 
 /**
@@ -542,6 +472,7 @@ private fun ConversationComposer(
                         Icon(
                             Icons.Outlined.AttachFile,
                             stringResource(R.string.attach_secure_entry),
+                            Modifier.size(28.dp),
                             tint = MaterialTheme.colorScheme.primary,
                         )
                     }
@@ -574,7 +505,7 @@ private fun ConversationComposer(
                     enabled = !voiceOpen && draft.isNotBlank() && !session.messages.busy &&
                         (active.type != "SUPPORT" || active.participantIds.size >= 2),
                     modifier = Modifier.size(48.dp).testTag("send_message"),
-                ) { Icon(Icons.AutoMirrored.Outlined.Send, stringResource(R.string.send)) }
+                ) { Icon(Icons.AutoMirrored.Outlined.Send, stringResource(R.string.send), Modifier.size(26.dp)) }
             }
         }
         if (!session.localMode && !session.privacyBlackout && callState == VoipSessionState.Idle) {

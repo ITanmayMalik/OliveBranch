@@ -5,15 +5,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.SelfImprovement
@@ -22,12 +17,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -35,10 +27,8 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.CoverType
 import com.olive.app.ui.shared.ElevatedPaper
-import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveHairline
-import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.rememberResourceText
@@ -149,43 +139,27 @@ internal fun CoverPicker(selected: CoverType, enabled: Boolean, onSelect: (Cover
         style = MaterialTheme.typography.bodySmall,
         color = Muted
     )
-    Column(Modifier.fillMaxWidth().selectableGroup()) {
-        CoverType.entries.forEachIndexed { index, type ->
-            val isSelected = selected == type
-            val primary = MaterialTheme.colorScheme.primary
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+        CoverType.entries.forEach { type ->
             val (icon, tint) = when (type) {
                 CoverType.NEWS -> Icons.Outlined.Newspaper to OliveTileColor.Sky
                 CoverType.FITNESS -> Icons.Outlined.FitnessCenter to OliveTileColor.Leaf
                 CoverType.ZEN -> Icons.Outlined.SelfImprovement to OliveTileColor.Teal
             }
-            if (index > 0) SettingsDivider(Modifier.padding(start = 48.dp))
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                    .selectable(isSelected, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(type) })
-                    .alpha(if (enabled) 1f else 0.6f)
-                    .testTag("cover_choice_${type.name.lowercase()}"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
-            ) {
-                OliveIconBadge(
-                    icon = icon,
-                    tint = tint,
-                    size = 36.dp,
-                    modifier = Modifier.testTag("cover_choice_icon_${type.name.lowercase()}"),
-                    filled = isSelected,
-                )
-                Text(
-                    when (type) {
-                        CoverType.NEWS -> uiText(R.string.news_app_daily_digest)
-                        CoverType.FITNESS -> uiText(R.string.olive_fitness)
-                        CoverType.ZEN -> uiText(R.string.zen_app_name)
-                    },
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                )
-                if (isSelected) Icon(Icons.Outlined.Check, null, tint = primary)
-            }
+            SettingsChoiceCard(
+                title = when (type) {
+                    CoverType.NEWS -> uiText(R.string.news_app_daily_digest)
+                    CoverType.FITNESS -> uiText(R.string.olive_fitness)
+                    CoverType.ZEN -> uiText(R.string.zen_app_name)
+                },
+                icon = icon,
+                tint = tint,
+                selected = selected == type,
+                enabled = enabled,
+                onSelect = { onSelect(type) },
+                modifier = Modifier.testTag("cover_choice_${type.name.lowercase()}"),
+                iconModifier = Modifier.testTag("cover_choice_icon_${type.name.lowercase()}"),
+            )
         }
     }
 }

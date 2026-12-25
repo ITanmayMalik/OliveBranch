@@ -43,14 +43,13 @@ class NutritionSearchUiTest {
         compose.onNodeWithText("Oats autocomplete").performClick()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text(R.string.nutrition_more)))
         compose.onNodeWithText(text(R.string.nutrition_more)).performClick()
-        compose.onNode(hasScrollToIndexAction())
-            .performScrollToNode(hasText(text(R.string.some_food_sources_unavailable)))
-        compose.onNodeWithText(text(R.string.some_food_sources_unavailable)).assertExists()
         val oatmeal = hasContentDescription("Synthetic oats", substring = true)
         val porridge = hasContentDescription("Synthetic porridge", substring = true)
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(oatmeal)
         assertEquals(1, compose.onAllNodes(oatmeal).fetchSemanticsNodes().size)
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(porridge)
+        // A source that failed is never mentioned beside real results.
+        compose.onNodeWithText(text(R.string.some_food_sources_unavailable)).assertDoesNotExist()
         compose.onNode(porridge).performClick()
         compose.onNodeWithText(text(R.string.add_food)).performClick()
         compose.runOnIdle {
@@ -95,7 +94,7 @@ class NutritionSearchUiTest {
     }
 
     @Test
-    fun barcodeEntryIgnoresNonDigitsAndDisplaysProviderApprovalFailure() {
+    fun barcodeEntryIgnoresNonDigitsAndOffersManualEntryWhenSearchFails() {
         var queried = ""
         val source = object : FoodNutritionDataSource {
             override suspend fun suggestions(query: String) = emptyList<String>()
@@ -113,8 +112,9 @@ class NutritionSearchUiTest {
         search.assertIsNotEnabled()
         compose.onNodeWithTag("fitness_food_search").performTextInput("a12345678b")
         search.assertIsEnabled().performClick()
-        compose.onNodeWithText(text(R.string.food_search_unavailable)).assertExists()
-        compose.onNodeWithText(text(R.string.nutrition_ip_approval)).assertExists()
+        compose.onNodeWithText(text(R.string.fitness_v4_search_down)).assertExists()
+        compose.onNodeWithTag("fitness_add_yourself").assertExists()
+        compose.onNodeWithText(text(R.string.nutrition_ip_approval)).assertDoesNotExist()
         compose.runOnIdle { assertEquals("12345678", queried) }
     }
 }

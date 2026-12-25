@@ -172,12 +172,16 @@ class DocumentWorkspaceUiTest {
         compose.onNodeWithText(text(R.string.safety_storage_videos)).performClick()
         compose.onNodeWithTag("document_video").assertExists()
         compose.onNodeWithTag("document_photo").assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.safety_storage_documents)).performClick()
+        compose.onNodeWithTag("documents_filter_documents").performClick()
         compose.onNodeWithTag("document_evidence_pdf").performClick()
         compose.waitUntil(10000) {source.rows.single {it.id=="pdf"}.evidence}
-        compose.onNodeWithContentDescription(text(R.string.share)).performClick()
-        compose.onNodeWithText(text(R.string.save)).performClick()
+        compose.onNodeWithTag("document_share_pdf").performClick()
+        compose.onNodeWithTag("document_share_no_contacts").assertTextEquals(text(R.string.docs_v4_share_need_contact))
+        compose.runOnIdle {session.runtime.state.friends=listOf(com.olive.app.data.messaging.Friend("friendship","friend","Synthetic friend"))}
+        compose.onNodeWithText("Synthetic friend").performClick()
+        compose.onNodeWithTag("document_share_save").performClick()
         compose.waitUntil(10000) {source.shared}
+        compose.waitUntil(10000) {compose.onAllNodesWithText(text(R.string.docs_v4_shared)).fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithContentDescription(text(R.string.remove)).performClick()
         compose.onNodeWithTag("document_delete_confirm").performClick()
         compose.waitUntil(10000) {source.rows.none {it.id=="pdf"}}
@@ -199,7 +203,7 @@ class DocumentWorkspaceUiTest {
     fun reportPreviewCanAdvanceWithArrowsAndSwipeThenCloseWithoutLeavingDocuments() {
         val session=session(Documents())
         compose.setContent {OliveTheme {SafetyDocumentsScreen(session)}}
-        compose.onNodeWithText(text(R.string.safety_storage_documents)).performClick()
+        compose.onNodeWithTag("documents_filter_documents").performClick()
         compose.onNodeWithTag("document_open_pdf").performClick()
         compose.waitUntil(15000) {compose.onAllNodesWithTag("pdf_page_content").fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithTag("pdf_next_page").performClick()

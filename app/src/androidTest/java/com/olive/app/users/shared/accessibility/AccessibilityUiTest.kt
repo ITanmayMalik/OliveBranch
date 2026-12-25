@@ -155,11 +155,11 @@ class AccessibilityUiTest : OliveUiTestBase() {
                 )
             )
         }
-        waitFor("chat_quick_exit_hint")
+        waitFor("message_body")
         compose.onNodeWithTag("safe_home_content").assertDoesNotExist()
         compose.onNodeWithTag("support_menu_toggle").assertDoesNotExist()
         compose.onNodeWithTag("chat_hint_quick_exit").assertDoesNotExist()
-        compose.onNodeWithTag("dismiss_chat_quick_exit_hint").performClick()
+        // Quick Exit is always in this corner, so nothing covers the chat to explain it.
         compose.onNodeWithTag("chat_quick_exit_hint").assertDoesNotExist()
         compose.runOnIdle {
             session.messages.closeConversation()
@@ -202,8 +202,7 @@ class AccessibilityUiTest : OliveUiTestBase() {
                 )
             )
         }
-        waitFor("chat_quick_exit_hint")
-        compose.onNodeWithTag("dismiss_chat_quick_exit_hint").performClick()
+        waitFor("attach_private_entry")
         compose.onNodeWithTag("attach_private_entry").performClick()
         compose.onNodeWithTag("attachment_picker_title").assertIsFocused()
         compose.onNodeWithTag("attachment_category_notes").performClick()

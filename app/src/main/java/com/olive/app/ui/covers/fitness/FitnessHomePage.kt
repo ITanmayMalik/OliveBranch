@@ -34,7 +34,7 @@ import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Route
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -150,14 +151,14 @@ internal fun FitnessHomePage(
                         "${snapshot.nutrition.proteinGrams.displayAmount()} g",
                         stringResource(R.string.protein),
                         Icons.Outlined.Restaurant,
-                        OliveTileColor.Teal,
+                        OliveTileColor.Sky,
                     )
                     HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
                     SummaryMetric(
                         waterAmount,
                         stringResource(R.string.nutrition_water),
                         Icons.Outlined.WaterDrop,
-                        OliveTileColor.Sky,
+                        OliveTileColor.Teal,
                     )
                 }
             }
@@ -180,7 +181,7 @@ internal fun FitnessHomePage(
                         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        OliveIconBadge(Icons.Outlined.Settings, OliveTileColor.Leaf, 36.dp, filled = false)
+                        OliveIconBadge(Icons.Outlined.Flag, OliveTileColor.Leaf, 44.dp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(stringResource(R.string.goals), style = MaterialTheme.typography.titleMedium)
                             Text(stringResource(R.string.edit_fitness_goals), style = MaterialTheme.typography.bodySmall, color = FitnessSubtle)
@@ -222,7 +223,7 @@ private fun FitnessGoalSetupCard(
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OliveIconBadge(Icons.Outlined.AutoAwesome, OliveTileColor.Leaf, 36.dp, filled = false)
+                OliveIconBadge(Icons.Outlined.AutoAwesome, OliveTileColor.Plum, 44.dp)
                 Text(
                     stringResource(R.string.fitness_questionnaire_card_title),
                     style = MaterialTheme.typography.titleMedium,
@@ -274,7 +275,7 @@ private fun SummaryMetric(
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OliveIconBadge(icon, tint, 36.dp, filled = false)
+        OliveIconBadge(icon, tint, 44.dp)
         Text(label, color = Ink, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Text(
             value,
@@ -318,15 +319,19 @@ private fun StepSummaryCard(snapshot: FitnessSnapshot) {
             verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         ) {
             val ring: @Composable () -> Unit = {
-                Box(Modifier.size(86.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize()) {
-                        val strokeWidth = 9.dp.toPx()
-                        drawCircle(color = trackColor, style = Stroke(width = strokeWidth))
+                        val strokeWidth = 11.dp.toPx()
+                        val inset = strokeWidth / 2f
+                        val ringSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+                        drawCircle(color = trackColor, radius = ringSize.minDimension / 2f, style = Stroke(width = strokeWidth))
                         drawArc(
                             color = ringColor,
                             startAngle = -90f,
                             sweepAngle = 360f * progress,
                             useCenter = false,
+                            topLeft = Offset(inset, inset),
+                            size = ringSize,
                             style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
                         )
                     }
@@ -334,7 +339,7 @@ private fun StepSummaryCard(snapshot: FitnessSnapshot) {
                         Icon(
                             Icons.AutoMirrored.Outlined.DirectionsWalk,
                             null,
-                            Modifier.size(20.dp),
+                            Modifier.size(28.dp),
                             tint = ringColor,
                         )
                         Text(
@@ -387,7 +392,7 @@ private fun StepSummaryCard(snapshot: FitnessSnapshot) {
                     value = "$distance km",
                     label = stringResource(R.string.distance),
                     icon = Icons.Outlined.Route,
-                    tint = OliveTileColor.Teal,
+                    tint = OliveTileColor.Sky,
                     modifier = modifier,
                 )
             }
@@ -429,11 +434,11 @@ private fun CompactStepStat(
         color = OliveTrack.copy(alpha = 0.55f),
     ) {
         Row(
-            Modifier.padding(horizontal = OliveSpace.md, vertical = 10.dp),
+            Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
-            OliveIconBadge(icon, tint, 28.dp, filled = false)
+            OliveIconBadge(icon, tint, 36.dp)
             Column(Modifier.weight(1f)) {
                 Text(
                     value,
@@ -458,10 +463,10 @@ internal val TextStyle.balancedHeadline: TextStyle
     get() = copy(lineBreak = LineBreak.Heading)
 
 /** One card look for every fitness tab. */
-internal val FitnessCardShape = RoundedCornerShape(16.dp)
+internal val FitnessCardShape = RoundedCornerShape(20.dp)
 
 internal val FitnessCardBorder: BorderStroke
-    @Composable get() = BorderStroke(0.5.dp, OliveHairline)
+    @Composable get() = BorderStroke(1.dp, OliveHairline)
 
 internal val FitnessCardElevation: CardElevation
     @Composable get() = CardDefaults.cardElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp, 0.dp)
@@ -548,7 +553,9 @@ private fun WaterLogDialog(
             ) {
                 Card(
                     shape = FitnessCardShape,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    colors = CardDefaults.cardColors(containerColor = ElevatedPaper, contentColor = Ink),
+                    border = FitnessCardBorder,
+                    elevation = FitnessCardElevation,
                 ) {
                     Column(
                         Modifier.fillMaxWidth().padding(20.dp),
@@ -593,6 +600,7 @@ private fun WaterLogDialog(
                         label = { Text(stringResource(R.string.nutrition_water_amount)) },
                         suffix = { Text(stringResource(R.string.nutrition_volume_unit)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = oliveTextFieldColors(),
                         trailingIcon = {
                             IconButton(
                                 onClick = { amount?.let { adjust(it); customAmount = ""; customVisible = false } },
@@ -629,8 +637,8 @@ private fun WaterLogDialog(
 private fun WaterGlass(fraction: Float, modifier: Modifier) {
     val target = (fraction).coerceIn(0f, 1f)
     val fill by animateFloatAsState(target, animationSpec = tween(1000), label = "water_fill")
-    val outline = Color(0xFF1D6357)
-    val water = Color(0xFF3E9C78)
+    val water = oliveReadableTint(OliveTileColor.Teal, ElevatedPaper)
+    val glassFill = OliveTrack
     val ripples = rememberInfiniteTransition(label = "water_ripples")
     val phase by ripples.animateFloat(0f, (2 * PI).toFloat(),
         animationSpec = infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "water_wave_phase")
@@ -639,7 +647,7 @@ private fun WaterGlass(fraction: Float, modifier: Modifier) {
             moveTo(size.width * .12f, size.height * .08f); lineTo(size.width * .88f, size.height * .08f)
             lineTo(size.width * .76f, size.height * .92f); lineTo(size.width * .24f, size.height * .92f); close()
         }
-        drawPath(glass, Color(0xFFE2F4EA))
+        drawPath(glass, glassFill)
         clipPath(glass) {
             if (fill > 0f) {
                 val level = size.height * (.92f - .84f * fill)
@@ -663,6 +671,6 @@ private fun WaterGlass(fraction: Float, modifier: Modifier) {
             drawLine(Color.White.copy(alpha = .8f), Offset(size.width * .24f, size.height * .2f),
                 Offset(size.width * .29f, size.height * .62f), strokeWidth = 1.5.dp.toPx())
         }
-        drawPath(glass, outline, style = Stroke(2.dp.toPx()))
+        drawPath(glass, water, style = Stroke(2.dp.toPx()))
     }
 }

@@ -26,6 +26,7 @@ import com.olive.app.support.OliveUiTestHost
 import com.olive.app.support.createUiTestSession
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,6 +66,11 @@ class UserSettingsAndSecurityDeepActionsUiTest {
 
             // Save valid profile
             compose.onNodeWithTag("save_settings").performScrollTo().performClick()
+            // The password fields stay disabled until the save has finished.
+            compose.waitUntil(5_000) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                !session.busy
+            }
             compose.waitForIdle()
 
             // Switch to Password tab and exercise validation error shakes on change_password and change_trigger
@@ -126,9 +132,21 @@ class UserSettingsAndSecurityDeepActionsUiTest {
             compose.onNodeWithTag("safe_to_stay_c-1").performScrollTo().performClick()
             waitUntilNotBusy()
 
-            // Validation failure on empty form
+            // Validation failure on empty form, then on details that are neither a phone number nor an email
+            val saved = session.profile!!.contacts.size
             compose.onNodeWithTag("save_contact").performScrollTo().performClick()
             compose.waitForIdle()
+            assertEquals(saved, session.profile!!.contacts.size)
+            compose.onNodeWithTag("contact_details").performScrollTo().performTextReplacement("sam@")
+            compose.onNodeWithTag("save_contact").performScrollTo().performClick()
+            compose.waitForIdle()
+            assertEquals(saved, session.profile!!.contacts.size)
+
+            // Any single field is enough
+            compose.onNodeWithTag("contact_details").performScrollTo().performTextReplacement("780-555-0123")
+            compose.onNodeWithTag("save_contact").performScrollTo().performClick()
+            waitUntilNotBusy()
+            assertEquals("780-555-0123", session.profile!!.contacts.last().details)
 
             // Fill form and add contact
             compose.onNodeWithTag("contact_name").performScrollTo().performTextReplacement("Pat Helper")
@@ -144,6 +162,40 @@ class UserSettingsAndSecurityDeepActionsUiTest {
             compose.waitForIdle()
             compose.onAllNodesWithText(context.getString(R.string.remove))[0].performScrollTo().performClick()
             waitUntilNotBusy()
+        }
+    }
+
+    @Test
+    fun editingAContactKeepsItsNameAndAcceptsDetailsSavedEarlier() {
+        createUiTestSession(role = AccountRole.USER, screen = SessionScreen.Safe, page = SafePage.Contacts, localMode = true).use { handle ->
+            val session = handle.session
+            val profile = UserProfile(
+                username = "alex_u",
+                fullName = "Alex User",
+                dob = "1995-05-05",
+                address = DeliveryAddress(city = "Edmonton"),
+                contacts = listOf(SafeContact("c-1", "Mom", "front desk", safeToStay = false, linkedUid = "", relationship = "Mom")),
+                role = AccountRole.USER,
+            )
+            session.runtime.state.profile = profile
+            compose.setContent { OliveUiTestHost { ContactEditor(session, session.profile!!) } }
+
+            fun editAndSave(change: () -> Unit) {
+                compose.onAllNodesWithText(context.getString(R.string.edit))[0].performScrollTo().performClick()
+                compose.waitForIdle()
+                change()
+                compose.onNodeWithTag("save_contact").performScrollTo().performClick()
+                compose.waitUntil(5_000) {
+                    org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                    !session.busy
+                }
+                compose.waitForIdle()
+            }
+            editAndSave { }
+            assertEquals("Mom", session.profile!!.contacts.single().name)
+            editAndSave { compose.onNodeWithTag("contact_relationship").performScrollTo().performTextReplacement("Mother") }
+            val saved = session.profile!!.contacts.single()
+            assertEquals(listOf("Mom", "Mother", "front desk"), listOf(saved.name, saved.relationship, saved.details))
         }
     }
 

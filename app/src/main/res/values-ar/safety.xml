@@ -45,7 +45,6 @@
     <string name="safety_upload_for">رفع مستند لـ %1$s.</string>
 <string name="safety_storage_photos">الصور</string>
     <string name="safety_storage_videos">مقاطع الفيديو</string>
-    <string name="safety_storage_documents">صور الوثائق</string>
     <string name="safety_document_upload_hint">تظهر الملفات المرفوعة أيضًا في المستندات.</string>
     <string name="safety_conflict_step">الخطوة</string>
     <string name="safety_conflict_text">النص</string>

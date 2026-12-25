@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Call
@@ -41,6 +42,7 @@ import androidx.core.content.ContextCompat
 import com.olive.app.R
 import com.olive.app.data.messaging.ChatConversation
 import com.olive.app.data.messaging.VoipSessionState
+import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.OliveButton
 import com.olive.app.ui.shared.OliveIconButton
 import com.olive.app.ui.shared.OliveTextButton
@@ -227,7 +229,7 @@ internal fun ConversationCallButtons(
 }
 
 /**
- * A bordered, tinted green call button that matches the other chat actions.
+ * A white call button with a green outline that matches the other chat actions.
  *
  * @param onClick Runs when the person taps the button.
  * @param enabled Whether the button responds to taps.
@@ -243,16 +245,16 @@ private fun CallActionButton(
     icon: ImageVector,
     label: String,
 ) {
-    val green = MaterialTheme.colorScheme.primary
+    val tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
     OliveIconButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.padding(end = 4.dp)
             .clip(CircleShape)
-            .background(green.copy(alpha = if (enabled) .14f else .06f))
-            .border(1.dp, green.copy(alpha = if (enabled) .55f else .25f), CircleShape)
+            .background(ElevatedPaper)
+            .border(1.5.dp, tint, CircleShape)
             .testTag(tag),
     ) {
-        Icon(icon, label, tint = if (enabled) green else green.copy(alpha = .4f))
+        Icon(icon, label, Modifier.size(26.dp), tint = tint)
     }
 }

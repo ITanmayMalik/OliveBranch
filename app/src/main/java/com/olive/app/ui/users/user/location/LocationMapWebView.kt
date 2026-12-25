@@ -187,10 +187,12 @@ internal fun WebView.applyOliveMapBackground(darkTheme: Boolean) {
  *
  * @receiver The [WebView] configured for the bundled map.
  * @param darkTheme Whether to pass dark theme styling via URL fragment.
+ * @param startAt Latitude and longitude to open at. It stays in the fragment of the local page and is never sent anywhere.
  */
-internal fun WebView.loadOliveMap(darkTheme: Boolean = false) {
+internal fun WebView.loadOliveMap(darkTheme: Boolean = false, startAt: Pair<Double, Double>? = null) {
     val publicToken = BuildConfig.MAPBOX_ACCESS_TOKEN.trim().takeIf { it.startsWith("pk.") }
-    val themeParam = "theme=${if (darkTheme) "dark" else "light"}"
+    val start = startAt?.let { "&lat=${it.first}&lng=${it.second}" }.orEmpty()
+    val themeParam = "theme=${if (darkTheme) "dark" else "light"}$start"
     val url = if (publicToken == null) {
         "$MAP_ASSET_URL#$themeParam"
     } else {

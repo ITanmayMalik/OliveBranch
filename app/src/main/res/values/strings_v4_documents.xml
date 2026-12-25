@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="docs_v4_add_file">Add a file</string>
+    <string name="docs_v4_filter_files">Files</string>
+    <string name="docs_v4_preparing">Preparing your file</string>
+    <string name="docs_v4_empty_help">Add a file to keep it safe here.</string>
+    <string name="docs_v4_saved_list">Showing the list saved on this phone.</string>
+    <string name="docs_v4_keep_offline">Keep offline</string>
+    <string name="docs_v4_private_file">Private file</string>
+    <string name="docs_v4_shared_with">Shared with %1$d</string>
+    <string name="docs_v4_shared">File shared.</string>
+    <string name="docs_v4_share_stopped">This file is no longer shared.</string>
+    <string name="docs_v4_stop_sharing">Stop sharing</string>
+    <string name="docs_v4_share_failed">This file could not be shared. Check your connection and try again.</string>
+    <string name="docs_v4_share_help">Only the people you choose can open it.</string>
+    <string name="docs_v4_share_need_contact">You need a contact before you can share this file. Add someone in Messages and wait for them to accept.</string>
+    <string name="docs_v4_add_contact">Add a contact</string>
+    <string name="docs_v4_contacts_loading">Loading your contacts</string>
+    <string name="docs_v4_save_phone">Save to phone</string>
+    <string name="docs_v4_save_title">Save a copy to your phone?</string>
+    <string name="docs_v4_save_warning">The copy will be outside your private area. Anyone who can use this phone may see it.</string>
+    <string name="docs_v4_save_confirm">Choose where to save</string>
+    <string name="docs_v4_saving">Saving your copy</string>
+    <string name="docs_v4_saved">Copy saved to your phone.</string>
+    <string name="docs_v4_save_failed">The copy could not be saved. Please try again.</string>
+    <string name="docs_v4_open_failed">This file could not be opened.</string>
+    <string name="docs_v4_download_failed">This file could not be downloaded. Please try again.</string>
+</resources>
