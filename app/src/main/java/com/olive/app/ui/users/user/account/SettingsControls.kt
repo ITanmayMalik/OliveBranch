@@ -60,17 +60,22 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.UserProfile
 import com.olive.app.ui.shared.ElevatedPaper
+import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.Muted
+import com.olive.app.ui.shared.OliveBlock
+import com.olive.app.ui.shared.OliveCurve
 import com.olive.app.ui.shared.OliveDepth
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveRow
-import com.olive.app.ui.shared.OliveSection
+import com.olive.app.ui.shared.OliveShapeIcon
+import com.olive.app.ui.shared.OliveShapes
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.isMotionEnabled
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.walkthroughTarget
@@ -249,26 +254,80 @@ internal fun EmailNotificationsRow(session: SessionViewModel, profile: UserProfi
     }
 }
 
-/** Quiet row that installs a newer app version. It draws nothing when the app is up to date. */
+/** Update card with a clear Download action shown at the top of Settings when a newer release is available. */
 @Composable
 internal fun UpdateAppSection() {
     val update = LocalSafeUpdateReminder.current ?: return
-    OliveSection {
-        OliveRow(
-            title = stringResource(R.string.settings_update_app),
-            modifier = Modifier.testTag("settings_update_app"),
-            subtitle = stringResource(
-                when {
-                    update.launchFailed -> R.string.app_update_failed
-                    update.required -> R.string.app_update_required
-                    else -> R.string.settings_update_ready
+    val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val scheme = MaterialTheme.colorScheme
+    val subtitle = stringResource(
+        when {
+            update.launchFailed -> R.string.app_update_failed
+            update.required -> R.string.app_update_required
+            else -> R.string.settings_update_ready
+        },
+    )
+    val downloadLabel = stringResource(R.string.list_account_download)
+    OliveBlock(
+        onClick = update.onDownload,
+        tint = OliveTint.Sky,
+        curve = OliveCurve.BottomEnd,
+        modifier = Modifier.fillMaxWidth().testTag("settings_update_app"),
+    ) {
+        val downloadPill: @Composable () -> Unit = {
+            Surface(
+                shape = OlivePill,
+                color = scheme.primary,
+                contentColor = scheme.onPrimary,
+            ) {
+                Row(
+                    Modifier.heightIn(min = 40.dp).padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                ) {
+                    Icon(Icons.Outlined.FileDownload, null, Modifier.size(18.dp), tint = scheme.onPrimary)
+                    Text(downloadLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 }
-            ),
-            icon = Icons.Outlined.FileDownload,
-            iconTint = OliveTileColor.Sky,
-            divider = false,
-            onClick = update.onDownload,
-        )
+            }
+        }
+        if (largeText) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                ) {
+                    OliveShapeIcon(Icons.Outlined.FileDownload, OliveTint.Sky, OliveShapes.Flower, size = 44.dp, solid = true)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            stringResource(R.string.settings_update_app),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Ink,
+                        )
+                        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Ink)
+                    }
+                }
+                downloadPill()
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            ) {
+                OliveShapeIcon(Icons.Outlined.FileDownload, OliveTint.Sky, OliveShapes.Flower, size = 44.dp, solid = true)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        stringResource(R.string.settings_update_app),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Ink,
+                    )
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Ink)
+                }
+                downloadPill()
+            }
+        }
     }
 }
 

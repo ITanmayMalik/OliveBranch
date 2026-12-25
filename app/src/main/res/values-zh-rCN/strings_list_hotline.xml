@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="list_hotline_more_types">更多</string>
+    <string name="list_hotline_fewer_types">收起</string>
+    <string name="list_hotline_more_types_desc">更多支持类型</string>
+</resources>

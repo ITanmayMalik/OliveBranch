@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="list_account_photo_sheet_title">Foto de perfil</string>
+    <string name="list_account_take_photo">Tomar una foto</string>
+    <string name="list_account_use_photo">Usar foto</string>
+    <string name="list_account_download">Descargar</string>
+    <string name="list_account_camera_info">Toma fotos, videos o escaneos privados</string>
+</resources>

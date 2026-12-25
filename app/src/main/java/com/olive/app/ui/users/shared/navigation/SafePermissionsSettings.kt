@@ -64,6 +64,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
@@ -521,6 +522,8 @@ internal fun SafeAppUpdateError() {
 @Composable
 internal fun FormColumn(
     scrollResetKey: Any? = null,
+    topPadding: Dp = 16.dp,
+    itemSpacing: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val scrollState = rememberScrollState()
@@ -531,8 +534,8 @@ internal fun FormColumn(
         Modifier.fillMaxSize().oliveScrollbar(scrollState).verticalScroll(scrollState)
             .padding(horizontal = OlivePrivateLayout.ScreenPadding)
             // Setup pages already end above the strip that holds Quick Exit.
-            .padding(top = 16.dp, bottom = if (com.olive.app.ui.shared.LocalPrivateFrame.current) maxOf(112.dp, com.olive.app.ui.shared.LocalPrivateBottomClearance.current) else 40.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp), content = content
+            .padding(top = topPadding, bottom = if (com.olive.app.ui.shared.LocalPrivateFrame.current) maxOf(112.dp, com.olive.app.ui.shared.LocalPrivateBottomClearance.current) else 40.dp),
+        verticalArrangement = Arrangement.spacedBy(itemSpacing), content = content
     )
 }
 

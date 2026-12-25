@@ -76,9 +76,9 @@ internal fun SettingsSection(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        Modifier.fillMaxWidth().padding(top = OliveSpace.sm)
+        Modifier.fillMaxWidth()
             .then(if (targetId != null) Modifier.walkthroughTarget(targetId) else Modifier),
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
     ) {
         Text(
             title,
@@ -132,16 +132,18 @@ internal object SettingsTabRequest {
 @Composable
 internal fun CoverPicker(selected: CoverType, enabled: Boolean, onSelect: (CoverType) -> Unit) {
     val uiText = rememberResourceText()
-    Text(
-        stringResource(R.string.choose_your_cover_app),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.semantics { heading() })
-    Text(
-        stringResource(R.string.the_app_stays_open_its_icon_and_name_update_after_you_return_to_the_home_screen),
-        style = MaterialTheme.typography.bodySmall,
-        color = Muted
-    )
-    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+        Text(
+            stringResource(R.string.choose_your_cover_app),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() })
+        Text(
+            stringResource(R.string.the_app_stays_open_its_icon_and_name_update_after_you_return_to_the_home_screen),
+            style = MaterialTheme.typography.bodySmall,
+            color = Muted
+        )
+    }
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         CoverType.entries.forEach { type ->
             val (icon, tint) = when (type) {
                 CoverType.NEWS -> Icons.Outlined.Newspaper to OliveTileColor.Sky

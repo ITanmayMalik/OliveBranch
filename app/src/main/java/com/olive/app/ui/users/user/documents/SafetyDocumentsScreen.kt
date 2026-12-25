@@ -197,174 +197,198 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
     LaunchedEffect(uid, session.coverUsername, session.localMode) {
         controller.load(uid, session.coverUsername, session.localMode)
     }
-    opened?.let { (document, localFile) ->
-        SafetyDocumentViewer(document, localFile) {
+    val openShare: (SafetyDocument) -> Unit = { file ->
+        controller.reportError(null)
+        if (!session.localMode && session.messages.friends.isEmpty()) {
+            session.messages.ensureMessagingObservation()
+        }
+        message = null
+        sharePending = false
+        sharing = file
+    }
+    val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val activeOpened = opened
+    if (activeOpened != null) {
+        val (openedDocument, localFile) = activeOpened
+        val saved = state.files.firstOrNull { it.id == openedDocument.id }
+        val document = saved ?: openedDocument
+        val viewerActions = saved?.let { current ->
+            val own = current.ownerUid == uid
+            DocumentViewerActions(
+                own = own,
+                ownerName = session.messages.friends.firstOrNull { it.uid == current.ownerUid }?.username,
+                sharedWithCount = current.allowedUsers.count { it != uid },
+                offline = mediaController?.offlineCopies?.get(current.id)
+                    ?: OfflineMediaAvailability.NOT_CACHED,
+                evidenceUpdating = current.id in state.evidenceUpdates,
+                onEvidenceChange = if (own) { evidence ->
+                    controller.setEvidence(current, uid, evidence)
+                } else null,
+                onShare = if (own) { { openShare(current) } } else null,
+                onSave = if (own) { { saveToPhone(current) } } else null,
+                onMakeOffline = { controller.makeAvailableOffline(current) },
+                onRemoveOffline = { controller.removeOfflineCopy(current) },
+                onDelete = if (own) { { deleting = current } } else null,
+            )
+        }
+        SafetyDocumentViewer(document = document, file = localFile, actions = viewerActions) {
             localFile.delete()
             opened = null
         }
-        return
-    }
-    val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
-    Column(
-        Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
-    ) {
-        OliveTopBar(
-            title = {
-                Text(
-                    stringResource(R.string.support_documents),
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() },
-                )
-            },
-            scrolled = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0,
-            leading = {
-                IconButton(onClick = session.navigation::back, modifier = Modifier.testTag("documents_back")) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ArrowBack,
-                        stringResource(R.string.ui_previous_safe_page),
-                    )
-                }
-            },
-            actions = {
-                IconButton(onClick = { listView = !listView }, modifier = Modifier.testTag("documents_view_toggle")) {
-                    Icon(
-                        if (listView) Icons.Outlined.GridView else Icons.AutoMirrored.Outlined.ViewList,
-                        stringResource(if (listView) R.string.plan_view_grid else R.string.plan_view_list),
-                    )
-                }
-            },
-        )
-        // Results sit above the list, so they are seen from any scroll position.
-        val pinned = Modifier.padding(horizontal = OliveSpace.lg)
-        message?.let { DocumentMessageNotice(it, onDismiss = { message = null }, modifier = pinned) }
-        if (sharing == null) state.error?.let {
-            AccessibleMessage(it, pinned, color = MaterialTheme.colorScheme.error)
-        }
-        val overview: @Composable () -> Unit = {
-            DocumentUploadPanel(
-                enabled = !preparing && !session.localMode,
-                onAdd = { choosingUpload = true },
-            )
-            if (session.localMode) Text(
-                stringResource(R.string.documents_account_required),
-                color = Muted
-            )
-            if (!session.localMode && state.source in setOf(
-                    DocumentListSource.LOCAL_INDEX,
-                    DocumentListSource.FIRESTORE_CACHE,
-                )) OliveNotice(
-                stringResource(R.string.docs_v4_saved_list),
-                modifier = Modifier.fillMaxWidth().testTag("documents_offline_index").semantics {
-                    liveRegion = LiveRegionMode.Polite
-                },
-                icon = Icons.Outlined.CloudOff,
-            )
-            // Four equal buttons in one row, or two rows at large text. Words wrap inside each button.
-            EqualCellGrid(
-                columns = if (largeText) 2 else 4,
-                gap = OliveSpace.sm,
-                modifier = Modifier.fillMaxWidth().walkthroughTarget("documents_filter_chips"),
-            ) {
-                DocumentFilter.entries.forEach { option ->
-                    DocumentFilterCell(option, filter == option) { filter = option }
-                }
-            }
-        }
-        // Files already on screen stay there while a share or a refresh is running.
-        val waiting = state.loading && state.files.isEmpty()
-        val shown = state.files.filter { it.matches(filter) }
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(if (listView || largeText) 1 else 2),
-            modifier = Modifier.weight(1f).fillMaxWidth().oliveScrollbar(listState),
-            state = listState,
-            // Extra bottom room keeps the last card's actions clear of Quick Exit.
-            contentPadding = PaddingValues(start = OliveSpace.lg, end = OliveSpace.lg, bottom = com.olive.app.ui.shared.LocalPrivateBottomClearance.current),
-            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+    } else {
+        Column(
+            Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            // The overview always scrolls with the files, so it cannot squeeze them off the screen.
-            item(key = "documents_overview", span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) { overview() }
-            }
-            if (waiting) item(key = "loading_documents", span = { GridItemSpan(maxLineSpan) }) {
-                LoadingSkeleton(SkeletonLayout.Documents)
-            }
-            // Inside the grid so large text can scroll to the whole message.
-            if (!waiting && state.error == null && !preparing && uploads.isEmpty() && shown.isEmpty()) {
-                item(key = "empty_documents", span = { GridItemSpan(maxLineSpan) }) {
-                    OliveEmptyState(
-                        icon = Icons.Outlined.FolderOpen,
-                        title = stringResource(R.string.documents_empty),
-                        message = stringResource(R.string.docs_v4_empty_help),
-                        modifier = Modifier.fillMaxWidth(),
+            OliveTopBar(
+                title = {
+                    Text(
+                        stringResource(R.string.support_documents),
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
                     )
+                },
+                scrolled = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0,
+                leading = {
+                    IconButton(onClick = session.navigation::back, modifier = Modifier.testTag("documents_back")) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            stringResource(R.string.ui_previous_safe_page),
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { listView = !listView }, modifier = Modifier.testTag("documents_view_toggle")) {
+                        Icon(
+                            if (listView) Icons.Outlined.GridView else Icons.AutoMirrored.Outlined.ViewList,
+                            stringResource(if (listView) R.string.plan_view_grid else R.string.plan_view_list),
+                        )
+                    }
+                },
+            )
+            // Results sit above the list, so they are seen from any scroll position.
+            val pinned = Modifier.padding(horizontal = OliveSpace.lg)
+            message?.let { DocumentMessageNotice(it, onDismiss = { message = null }, modifier = pinned) }
+            if (sharing == null) state.error?.let {
+                AccessibleMessage(it, pinned, color = MaterialTheme.colorScheme.error)
+            }
+            val overview: @Composable () -> Unit = {
+                DocumentUploadPanel(
+                    enabled = !preparing && !session.localMode,
+                    onAdd = { choosingUpload = true },
+                )
+                if (session.localMode) Text(
+                    stringResource(R.string.documents_account_required),
+                    color = Muted
+                )
+                if (!session.localMode && state.source in setOf(
+                        DocumentListSource.LOCAL_INDEX,
+                        DocumentListSource.FIRESTORE_CACHE,
+                    )) OliveNotice(
+                    stringResource(R.string.docs_v4_saved_list),
+                    modifier = Modifier.fillMaxWidth().testTag("documents_offline_index").semantics {
+                        liveRegion = LiveRegionMode.Polite
+                    },
+                    icon = Icons.Outlined.CloudOff,
+                )
+                // Four equal buttons in one row, or two rows at large text. Words wrap inside each button.
+                EqualCellGrid(
+                    columns = if (largeText) 2 else 4,
+                    gap = OliveSpace.sm,
+                    modifier = Modifier.fillMaxWidth().walkthroughTarget("documents_filter_chips"),
+                ) {
+                    DocumentFilter.entries.forEach { option ->
+                        DocumentFilterCell(option, filter == option) { filter = option }
+                    }
                 }
             }
-            if (preparing) item(key = "preparing_upload", span = { GridItemSpan(maxLineSpan) }) {
-                PreparingUploadCard()
-            }
-            gridItems(uploads, key = { "upload_${it.jobId}" }, span = { GridItemSpan(maxLineSpan) }) { upload ->
-                PendingUploadCard(
-                    upload = upload,
-                    onOpen = {
-                        mediaController?.openPendingUpload(upload.jobId, uid)?.let { (doc, local) ->
-                            opened = doc to local
-                        }
-                    },
-                    onRetry = { mediaController?.retryUpload(upload.jobId) }
-                )
-            }
-            gridItems(shown, key = { it.id }) { file ->
-                LaunchedEffect(file.id, file.objectKey) { controller.requestPreview(file) }
-                SafetyDocumentCard(
-                    file = file,
-                    currentUid = uid,
-                    friends = session.messages.friends,
-                    onOpen = {
-                        controller.download(file) { resolved, local ->
-                            opened = resolved to local
-                        }
-                    },
-                    offline = mediaController?.offlineCopies?.get(file.id)
-                        ?: OfflineMediaAvailability.NOT_CACHED,
-                    onShare = {
-                        controller.reportError(null)
-                        if (!session.localMode && session.messages.friends.isEmpty()) {
-                            session.messages.ensureMessagingObservation()
-                        }
-                        message = null
-                        sharePending = false
-                        sharing = file
-                    },
-                    onSave = { saveToPhone(file) },
-                    onDelete = { deleting = file },
-                    list = listView,
-                    onMakeOffline = { controller.makeAvailableOffline(file) },
-                    onRemoveOffline = { controller.removeOfflineCopy(file) },
-                    opening = file.id in state.openingDocumentIds,
-                    evidenceUpdating = file.id in state.evidenceUpdates,
-                    onEvidenceChange = { evidence -> controller.setEvidence(file, uid, evidence) },
-                    preview = controller.previewFor(file.id),
-                    previewLoading = controller.isPreviewLoading(file.id),
-                )
-            }
-            // Short coloured tips fill the quiet space under the files. They never show document text.
-            if (!waiting && shown.isNotEmpty()) item(key = "documents_ideas", span = { GridItemSpan(maxLineSpan) }) {
-                OliveIdeas(
-                    ideas = listOf(
-                        OliveIdea(
-                            stringResource(R.string.documents_idea_offline),
-                            Icons.Outlined.Download, OliveTint.Mint, OliveShapes.Cookie,
+            // Files already on screen stay there while a share or a refresh is running.
+            val waiting = state.loading && state.files.isEmpty()
+            val shown = state.files.filter { it.matches(filter) }
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(if (listView || largeText) 1 else 2),
+                modifier = Modifier.weight(1f).fillMaxWidth().oliveScrollbar(listState),
+                state = listState,
+                // Extra bottom room keeps the last card's actions clear of Quick Exit.
+                contentPadding = PaddingValues(
+                    start = OliveSpace.lg,
+                    end = OliveSpace.lg,
+                    bottom = LocalPrivateBottomClearance.current,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            ) {
+                // The overview always scrolls with the files, so it cannot squeeze them off the screen.
+                item(key = "documents_overview", span = { GridItemSpan(maxLineSpan) }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) { overview() }
+                }
+                if (waiting) item(key = "loading_documents", span = { GridItemSpan(maxLineSpan) }) {
+                    LoadingSkeleton(SkeletonLayout.Documents)
+                }
+                // Inside the grid so large text can scroll to the whole message.
+                if (!waiting && state.error == null && !preparing && uploads.isEmpty() && shown.isEmpty()) {
+                    item(key = "empty_documents", span = { GridItemSpan(maxLineSpan) }) {
+                        OliveEmptyState(
+                            icon = Icons.Outlined.FolderOpen,
+                            title = stringResource(R.string.documents_empty),
+                            message = stringResource(R.string.docs_v4_empty_help),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                if (preparing) item(key = "preparing_upload", span = { GridItemSpan(maxLineSpan) }) {
+                    PreparingUploadCard()
+                }
+                gridItems(uploads, key = { "upload_${it.jobId}" }, span = { GridItemSpan(maxLineSpan) }) { upload ->
+                    PendingUploadCard(
+                        upload = upload,
+                        onOpen = {
+                            mediaController?.openPendingUpload(upload.jobId, uid)?.let { (doc, local) ->
+                                opened = doc to local
+                            }
+                        },
+                        onRetry = { mediaController?.retryUpload(upload.jobId) }
+                    )
+                }
+                gridItems(shown, key = { it.id }) { file ->
+                    LaunchedEffect(file.id, file.objectKey) { controller.requestPreview(file) }
+                    SafetyDocumentCard(
+                        file = file,
+                        currentUid = uid,
+                        friends = session.messages.friends,
+                        onOpen = {
+                            controller.download(file) { resolved, local ->
+                                opened = resolved to local
+                            }
+                        },
+                        offline = mediaController?.offlineCopies?.get(file.id)
+                            ?: OfflineMediaAvailability.NOT_CACHED,
+                        onShare = { openShare(file) },
+                        onSave = { saveToPhone(file) },
+                        onDelete = { deleting = file },
+                        list = listView,
+                        onMakeOffline = { controller.makeAvailableOffline(file) },
+                        onRemoveOffline = { controller.removeOfflineCopy(file) },
+                        opening = file.id in state.openingDocumentIds,
+                        evidenceUpdating = file.id in state.evidenceUpdates,
+                        onEvidenceChange = { evidence -> controller.setEvidence(file, uid, evidence) },
+                        preview = controller.previewFor(file.id),
+                        previewLoading = controller.isPreviewLoading(file.id),
+                    )
+                }
+                // Short coloured tips fill the quiet space under the files. They never show document text.
+                if (!waiting && shown.isNotEmpty()) item(key = "documents_ideas", span = { GridItemSpan(maxLineSpan) }) {
+                    OliveIdeas(
+                        ideas = listOf(
+                            OliveIdea(
+                                stringResource(R.string.documents_idea_share),
+                                Icons.Outlined.Share, OliveTint.Sky, OliveShapes.Flower,
+                            ),
                         ),
-                        OliveIdea(
-                            stringResource(R.string.documents_idea_share),
-                            Icons.Outlined.Share, OliveTint.Sky, OliveShapes.Flower,
-                        ),
-                    ),
-                )
+                    )
+                }
             }
         }
     }
@@ -400,6 +424,10 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
                 TextButton(
                     onClick = {
                         deleting = null
+                        if (opened?.first?.id == file.id) {
+                            opened?.second?.delete()
+                            opened = null
+                        }
                         controller.delete(file, uid)
                     },
                     modifier = Modifier.testTag("document_delete_confirm"),

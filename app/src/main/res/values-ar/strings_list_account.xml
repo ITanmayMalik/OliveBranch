@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="list_account_photo_sheet_title">صورة الملف الشخصي</string>
+    <string name="list_account_take_photo">التقاط صورة</string>
+    <string name="list_account_use_photo">استخدام الصورة</string>
+    <string name="list_account_download">تنزيل</string>
+    <string name="list_account_camera_info">التقاط صور أو مقاطع فيديو أو مسح مستندات بشكل خاص</string>
+</resources>

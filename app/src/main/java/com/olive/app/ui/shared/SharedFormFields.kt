@@ -87,14 +87,20 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import kotlin.math.abs
 import kotlin.math.max
 import kotlinx.coroutines.flow.conflate
 
@@ -652,7 +658,29 @@ internal fun Modifier.keepVisibleWhileTyping(): Modifier = composed {
 }
 
 /**
- * Every scrollbar is 4dp wide, sits 3dp from the edge, and keeps at least a 28dp thumb. Shared Olive scrollbar for forms and other regular vertically scrolling content.
+ * Tracks symmetric page-level horizontal padding so scrollbars sit at the outer screen edge
+ * instead of beside padded content, without overflowing out of nested cards or narrow panes.
+ */
+private fun Modifier.trackScrollbarScreenEdge(
+    layoutDirection: LayoutDirection,
+    maxPagePaddingPx: Float,
+    onOffset: (Float) -> Unit,
+): Modifier = onGloballyPositioned { coords ->
+    if (!coords.isAttached) return@onGloballyPositioned
+    val rootWidth = coords.findRootCoordinates().size.width.toFloat()
+    val leftInRoot = coords.positionInRoot().x
+    val rightInRoot = leftInRoot + coords.size.width
+    val startGap = if (layoutDirection == LayoutDirection.Rtl) rootWidth - rightInRoot else leftInRoot
+    val endGap = if (layoutDirection == LayoutDirection.Rtl) leftInRoot else rootWidth - rightInRoot
+    onOffset(if (endGap in 1f..maxPagePaddingPx && abs(startGap - endGap) <= 4f) endGap else 0f)
+}
+
+private fun DrawScope.scrollbarX(width: Float, edge: Float, screenEdgeOffsetPx: Float): Float =
+    if (layoutDirection == LayoutDirection.Rtl) edge - screenEdgeOffsetPx
+    else size.width + screenEdgeOffsetPx - width - edge
+
+/**
+ * Every scrollbar is 4dp wide, sits 2dp from the outer screen edge, and keeps at least a 28dp thumb. Shared Olive scrollbar for forms and other regular vertically scrolling content.
  *
  * @receiver The modifier chain to extend.
  * @param state Current state instance to read or render.
@@ -661,22 +689,27 @@ internal fun Modifier.keepVisibleWhileTyping(): Modifier = composed {
 internal fun Modifier.oliveScrollbar(state: ScrollState): Modifier {
     val track = ScrollTrack
     val thumb = ScrollThumb
-    return drawWithContent {
-        drawContent()
-        if (state.maxValue <= 0) return@drawWithContent
+    val layoutDirection = LocalLayoutDirection.current
+    val maxPagePaddingPx = with(LocalDensity.current) { 28.dp.toPx() }
+    var screenEdgeOffsetPx by remember { mutableFloatStateOf(0f) }
+    return trackScrollbarScreenEdge(layoutDirection, maxPagePaddingPx) { screenEdgeOffsetPx = it }
+        .drawWithContent {
+            drawContent()
+            if (state.maxValue <= 0) return@drawWithContent
 
-        val width = 4.dp.toPx()
-        val edge = 3.dp.toPx()
-        val trackHeight = size.height - edge * 2
-        val viewportShare = size.height / (size.height + state.maxValue)
-        val thumbHeight = max(28.dp.toPx(), trackHeight * viewportShare).coerceAtMost(trackHeight)
-        val progress = state.value.toFloat() / state.maxValue.toFloat()
-        val thumbTop = edge + (trackHeight - thumbHeight) * progress
-        val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) edge else size.width - width - edge
+            val width = 4.dp.toPx()
+            val edge = 2.dp.toPx()
+            val trackHeight = size.height - edge * 2
+            if (trackHeight <= 0f) return@drawWithContent
+            val viewportShare = size.height / (size.height + state.maxValue)
+            val thumbHeight = max(28.dp.toPx(), trackHeight * viewportShare).coerceAtMost(trackHeight)
+            val progress = state.value.toFloat() / state.maxValue.toFloat()
+            val thumbTop = edge + (trackHeight - thumbHeight) * progress
+            val x = scrollbarX(width, edge, screenEdgeOffsetPx)
 
-        drawRoundRect(track, Offset(x, edge), Size(width, trackHeight), CornerRadius(width))
-        drawRoundRect(thumb, Offset(x, thumbTop), Size(width, thumbHeight), CornerRadius(width))
-    }
+            drawRoundRect(track, Offset(x, edge), Size(width, trackHeight), CornerRadius(width))
+            drawRoundRect(thumb, Offset(x, thumbTop), Size(width, thumbHeight), CornerRadius(width))
+        }
 }
 
 /**
@@ -689,25 +722,30 @@ internal fun Modifier.oliveScrollbar(state: ScrollState): Modifier {
 internal fun Modifier.oliveScrollbar(state: LazyListState): Modifier {
     val track = ScrollTrack
     val thumb = ScrollThumb
-    return drawWithContent {
-        drawContent()
-        val info = state.layoutInfo
-        val first = info.visibleItemsInfo.firstOrNull() ?: return@drawWithContent
-        val last = info.visibleItemsInfo.lastOrNull() ?: return@drawWithContent
-        val start = first.index + (info.viewportStartOffset - first.offset).toFloat()
-            .div((first.size + info.mainAxisItemSpacing).coerceAtLeast(1)).coerceIn(0f, 1f)
-        val end = last.index + (info.viewportEndOffset - last.offset).toFloat()
-            .div((last.size + info.mainAxisItemSpacing).coerceAtLeast(1)).coerceIn(0f, 1f)
-        drawLazyScrollbar(
-            start,
-            end,
-            info.totalItemsCount,
-            state.canScrollBackward,
-            state.canScrollForward,
-            track,
-            thumb,
-        )
-    }
+    val layoutDirection = LocalLayoutDirection.current
+    val maxPagePaddingPx = with(LocalDensity.current) { 28.dp.toPx() }
+    var screenEdgeOffsetPx by remember { mutableFloatStateOf(0f) }
+    return trackScrollbarScreenEdge(layoutDirection, maxPagePaddingPx) { screenEdgeOffsetPx = it }
+        .drawWithContent {
+            drawContent()
+            val info = state.layoutInfo
+            val first = info.visibleItemsInfo.firstOrNull() ?: return@drawWithContent
+            val last = info.visibleItemsInfo.lastOrNull() ?: return@drawWithContent
+            val start = first.index + (info.viewportStartOffset - first.offset).toFloat()
+                .div((first.size + info.mainAxisItemSpacing).coerceAtLeast(1)).coerceIn(0f, 1f)
+            val end = last.index + (info.viewportEndOffset - last.offset).toFloat()
+                .div((last.size + info.mainAxisItemSpacing).coerceAtLeast(1)).coerceIn(0f, 1f)
+            drawLazyScrollbar(
+                start,
+                end,
+                info.totalItemsCount,
+                state.canScrollBackward,
+                state.canScrollForward,
+                track,
+                thumb,
+                screenEdgeOffsetPx,
+            )
+        }
 }
 
 /**
@@ -720,30 +758,35 @@ internal fun Modifier.oliveScrollbar(state: LazyListState): Modifier {
 internal fun Modifier.oliveScrollbar(state: LazyGridState): Modifier {
     val track = ScrollTrack
     val thumb = ScrollThumb
-    return drawWithContent {
-        drawContent()
-        val info = state.layoutInfo
-        val rows = info.visibleItemsInfo.filter { it.row >= 0 }.groupBy { it.row }.toSortedMap()
-        val first = rows.entries.firstOrNull() ?: return@drawWithContent
-        val last = rows.entries.lastOrNull() ?: return@drawWithContent
-        val start =
-            first.value.minOf { it.index } + first.value.size * (info.viewportStartOffset - first.value.minOf { it.offset.y }).toFloat()
-                .div((first.value.maxOf { it.size.height } + info.mainAxisItemSpacing).coerceAtLeast(1))
-                .coerceIn(0f, 1f)
-        val end =
-            last.value.minOf { it.index } + last.value.size * (info.viewportEndOffset - last.value.minOf { it.offset.y }).toFloat()
-                .div((last.value.maxOf { it.size.height } + info.mainAxisItemSpacing).coerceAtLeast(1))
-                .coerceIn(0f, 1f)
-        drawLazyScrollbar(
-            start,
-            end,
-            info.totalItemsCount,
-            state.canScrollBackward,
-            state.canScrollForward,
-            track,
-            thumb,
-        )
-    }
+    val layoutDirection = LocalLayoutDirection.current
+    val maxPagePaddingPx = with(LocalDensity.current) { 28.dp.toPx() }
+    var screenEdgeOffsetPx by remember { mutableFloatStateOf(0f) }
+    return trackScrollbarScreenEdge(layoutDirection, maxPagePaddingPx) { screenEdgeOffsetPx = it }
+        .drawWithContent {
+            drawContent()
+            val info = state.layoutInfo
+            val rows = info.visibleItemsInfo.filter { it.row >= 0 }.groupBy { it.row }.toSortedMap()
+            val first = rows.entries.firstOrNull() ?: return@drawWithContent
+            val last = rows.entries.lastOrNull() ?: return@drawWithContent
+            val start =
+                first.value.minOf { it.index } + first.value.size * (info.viewportStartOffset - first.value.minOf { it.offset.y }).toFloat()
+                    .div((first.value.maxOf { it.size.height } + info.mainAxisItemSpacing).coerceAtLeast(1))
+                    .coerceIn(0f, 1f)
+            val end =
+                last.value.minOf { it.index } + last.value.size * (info.viewportEndOffset - last.value.minOf { it.offset.y }).toFloat()
+                    .div((last.value.maxOf { it.size.height } + info.mainAxisItemSpacing).coerceAtLeast(1))
+                    .coerceIn(0f, 1f)
+            drawLazyScrollbar(
+                start,
+                end,
+                info.totalItemsCount,
+                state.canScrollBackward,
+                state.canScrollForward,
+                track,
+                thumb,
+                screenEdgeOffsetPx,
+            )
+        }
 }
 
 /**
@@ -763,10 +806,11 @@ private fun DrawScope.drawLazyScrollbar(
     canForward: Boolean,
     track: Color,
     thumb: Color,
+    screenEdgeOffsetPx: Float = 0f,
 ) {
     if (total <= 0 || (!canBack && !canForward)) return
     val width = 4.dp.toPx()
-    val edge = 3.dp.toPx()
+    val edge = 2.dp.toPx()
     val trackHeight = size.height - edge * 2
     if (trackHeight <= 0f) return
     val visible = (end - start).coerceIn(0f, total.toFloat())
@@ -777,7 +821,7 @@ private fun DrawScope.drawLazyScrollbar(
         !canForward -> 1f
         else -> (start / range).coerceIn(0f, 1f)
     }
-    val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) edge else size.width - width - edge
+    val x = scrollbarX(width, edge, screenEdgeOffsetPx)
     drawRoundRect(track, Offset(x, edge), Size(width, trackHeight), CornerRadius(width))
     drawRoundRect(
         thumb,

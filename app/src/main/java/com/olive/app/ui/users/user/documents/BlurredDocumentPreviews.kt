@@ -56,7 +56,7 @@ import java.io.File
  * @param name Original filename used as an extension fallback when [mimeType] is generic.
  * @return String resource for the badge label.
  */
-private fun previewBadgeLabel(mimeType: String, name: String): Int {
+internal fun previewBadgeLabel(mimeType: String, name: String): Int {
     val clean = mimeType.substringBefore(';').trim().lowercase()
     return when {
         clean.startsWith("image/") -> R.string.files_upload_badge_photo
