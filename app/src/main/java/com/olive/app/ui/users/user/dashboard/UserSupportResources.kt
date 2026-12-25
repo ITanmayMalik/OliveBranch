@@ -215,7 +215,7 @@ internal fun SafeResourcesScreen(
     LazyColumn(
         Modifier.fillMaxSize().oliveScrollbar(listState).testTag("hotline_page"),
         state = listState,
-        contentPadding = PaddingValues(start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.md, bottom = 112.dp),
+        contentPadding = PaddingValues(start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.md, bottom = com.olive.app.ui.shared.LocalPrivateBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
         item {

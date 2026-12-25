@@ -281,7 +281,7 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
             modifier = Modifier.weight(1f).fillMaxWidth().oliveScrollbar(listState),
             state = listState,
             // Extra bottom room keeps the last card's actions clear of Quick Exit.
-            contentPadding = PaddingValues(start = OliveSpace.lg, end = OliveSpace.lg, bottom = 96.dp),
+            contentPadding = PaddingValues(start = OliveSpace.lg, end = OliveSpace.lg, bottom = com.olive.app.ui.shared.LocalPrivateBottomClearance.current),
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {

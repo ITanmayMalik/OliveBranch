@@ -52,7 +52,7 @@ internal fun SettingsGroups(session: SessionViewModel, profile: UserProfile, cho
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = OliveSpace.lg)
-            .padding(top = OliveSpace.sm, bottom = OlivePrivateLayout.FloatingActionClearance + OliveSpace.md),
+            .padding(top = OliveSpace.sm, bottom = com.olive.app.ui.shared.LocalPrivateBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(OliveSpace.xl),
     ) {
         @Composable
