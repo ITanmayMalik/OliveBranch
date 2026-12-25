@@ -8,7 +8,9 @@ let temporaryPreference: AppearanceMode | null = null;
 export const PULL_CHAIN_THRESHOLD_PX = 26;
 export const PULL_CHAIN_MAX_PX = 52;
 export const PULL_CHAIN_MAX_ANGLE_DEG = 78;
-const REST_LENGTH_PX = 86;
+const REST_LENGTH_PX = 110;
+// Where the weight hangs, measured from the top edge of the settings bar.
+const WEIGHT_Y_PX = 128;
 
 export interface PullChainVector {
   angleDeg: number;
@@ -71,7 +73,7 @@ export function applyAppearance() {
   document.documentElement.dataset.appearance = mode.toLowerCase();
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#17181a" : "#f5f6ee");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#17181a" : "#f8f9fa");
 }
 
 export function setAppearance(value: AppearanceMode) {
@@ -104,7 +106,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-const BEAD_COUNT = 13;
+const BEAD_COUNT = 19;
 
 export function ThemePullChain() {
   const uid = useId().replace(/:/g, "");
@@ -310,7 +312,7 @@ export function ThemePullChain() {
 
   const glowId = `pull-chain-glow-${uid}`;
   const fobId = `pull-chain-fob-${uid}`;
-  const fobY = 92 + pullPx + slackPx;
+  const fobY = WEIGHT_Y_PX + pullPx + slackPx;
   const slackBow = slackPx < -0.5;
   const bowX = slackBow ? -slackPx * 0.55 * (swayDeg >= 0 ? 1 : -1) : 0;
   const ctrlX = 24 + bowX;
@@ -342,7 +344,7 @@ export function ThemePullChain() {
       data-animating={isSimulating ? "true" : undefined}
       data-armed={isArmed ? "true" : undefined}
     >
-      <svg className="pull-chain-svg" viewBox="0 0 48 148" aria-hidden="true">
+      <svg className="pull-chain-svg" viewBox="0 0 48 184" aria-hidden="true">
         <defs>
           <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor={isDark ? "#b4d5a1" : "#f5c85b"} stopOpacity={isDark ? 0.22 : 0.42} />

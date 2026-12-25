@@ -20,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -31,7 +30,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.messaging.ChatConversation
@@ -121,10 +119,10 @@ internal fun InboxContactRail(
                 enabled = enabled,
                 onClick = { onOpen(entry) },
             ) {
-                InboxRingAvatar(
+                InboxShapeAvatar(
                     entry.name,
                     size = RailAvatarSize,
-                    highlighted = entry.unread,
+                    solid = entry.unread,
                     symbol = entry.conversation?.let(::conversationSymbol),
                 )
             }
@@ -198,23 +196,5 @@ private fun AddAvatar() {
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Outlined.Add, null, Modifier.size(34.dp), tint = scheme.onPrimary)
-    }
-}
-
-/** Avatar inside a ring. The ring is thick and green for unread chats and neutral for the rest. */
-@Composable
-internal fun InboxRingAvatar(
-    name: String,
-    size: Dp,
-    modifier: Modifier = Modifier,
-    highlighted: Boolean = false,
-    symbol: ImageVector? = null,
-) {
-    val ring = if (highlighted) MaterialTheme.colorScheme.primary else OliveHairline
-    Box(
-        modifier.size(size).border(if (highlighted) 3.dp else 1.5.dp, ring, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        OliveAvatar(name, size = size - 10.dp, symbol = symbol)
     }
 }

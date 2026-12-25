@@ -70,25 +70,20 @@ export default function WalkthroughPage({
     }
   };
 
-  let displayIndex = 0;
-
   return (
-    <div className="safe-dashboard" data-testid="walkthrough-page">
+    <div className="safe-dashboard walkthrough-page" data-testid="walkthrough-page">
       <section className="panel walkthrough-toc-header" aria-labelledby="walkthrough-toc-heading">
         <div>
-          <h2 id="walkthrough-toc-heading">Table of contents</h2>
-          <p>
-            Pick any feature below to open the live Olive Branch screens and step through every tool
-            with floating guided popups.
-          </p>
+          <h2 id="walkthrough-toc-heading">How it works</h2>
+          <p>Pick a feature, or see them all.</p>
         </div>
         <div className="walkthrough-toc-actions">
-          <span className="tag">{steps.length} guided steps</span>
+          <span className="tag">{steps.length} steps</span>
           <Button
             data-testid="walkthrough-start-tour"
             onClick={() => steps[0] && launchTarget(steps[0].id, steps[0].tourPage)}
           >
-            <Play size={16} aria-hidden="true" /> Start full walkthrough
+            <Play size={16} aria-hidden="true" /> Start walkthrough
           </Button>
         </div>
       </section>
@@ -103,7 +98,6 @@ export default function WalkthroughPage({
             <h3>{group.category.label}</h3>
             <div className="safe-shortcuts">
               {group.topics.map((topic) => {
-                displayIndex += 1;
                 const TopicIcon = TOPIC_ICONS[topic.id] ?? BookOpen;
                 const stepCount = walkthroughStepCountForTopic(role, topic.id);
                 return (
@@ -119,7 +113,7 @@ export default function WalkthroughPage({
                     </span>
                     <span className="safe-task-copy">
                       <strong className="walkthrough-toc-title">
-                        <span>{displayIndex}. {topic.title}</span>
+                        <span>{topic.title}</span>
                         <span className="tag">{stepCount} steps</span>
                       </strong>
                       <span>{topic.summary}</span>

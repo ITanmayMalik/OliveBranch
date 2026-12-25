@@ -66,6 +66,7 @@ import com.olive.app.ui.shared.OliveButton
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveIconButton
 import com.olive.app.ui.shared.OliveOutlinedIconButton
+import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveSheet
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.isMotionEnabled
@@ -131,12 +132,6 @@ internal fun SafetyQuestionSheet(
                 OliveIconButton(onClick = onDismiss, modifier = Modifier.testTag("safety_question_close")) {
                     Icon(Icons.Outlined.Close, stringResource(R.string.close))
                 }
-                if (quickExit != null) OliveIconButton(
-                    onClick = quickExit,
-                    modifier = Modifier.testTag("safety_question_quick_exit"),
-                ) {
-                    Icon(Icons.AutoMirrored.Outlined.ExitToApp, stringResource(R.string.quick_exit))
-                }
             }
             key(step) {
                 val fade = remember { Animatable(if (motion) 0f else 1f) }
@@ -179,6 +174,31 @@ internal fun SafetyQuestionSheet(
                     Icon(Icons.AutoMirrored.Outlined.ArrowForward, stringResource(R.string.plan4_next))
                 }
             }
+            // Quick Exit sits on its own row at the bottom end, so it never covers Save or the answer field.
+            if (quickExit != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                SheetQuickExit(onClick = quickExit)
+            }
+        }
+    }
+}
+
+/** Quick Exit for a question sheet. Its own pill, so the page's Quick Exit tag stays unique. */
+@Composable
+private fun SheetQuickExit(onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = OlivePill,
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        modifier = Modifier.heightIn(min = 48.dp).testTag("safety_question_quick_exit"),
+    ) {
+        Row(
+            Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        ) {
+            Icon(Icons.AutoMirrored.Outlined.ExitToApp, null, Modifier.size(22.dp))
+            Text(stringResource(R.string.quick_exit), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

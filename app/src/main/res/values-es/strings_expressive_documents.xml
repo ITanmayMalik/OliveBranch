@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="documents_idea_offline">Guarda una copia sin conexión para abrirla sin señal.</string>
+    <string name="documents_idea_share">Comparte solo con personas de confianza y deja de compartir cuando quieras.</string>
+</resources>

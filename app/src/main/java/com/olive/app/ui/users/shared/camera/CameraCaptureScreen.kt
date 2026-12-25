@@ -60,8 +60,8 @@ internal data class CapturedMedia(
 internal fun isLowOcrConfidence(result: OcrResult) =
     !result.success || !result.confidence.isFinite() || result.confidence !in .75f..1f
 
-/** Space under the shutter, which also keeps the controls clear of the screen edge. */
-private val CameraBottomGap = 64.dp
+/** Space under the shutter row, which keeps the controls above the bottom-end Quick Exit. */
+private val CameraBottomGap = CameraQuickExitClearance
 
 /**
  * Embedded camera whose temporary media stays inside the app cache until it reaches safe storage.

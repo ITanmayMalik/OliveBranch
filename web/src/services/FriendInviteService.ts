@@ -1,6 +1,7 @@
 import { httpsCallable } from "firebase/functions";
 import { doc, onSnapshot } from "firebase/firestore";
 import { accounts, firebase } from "./AccountService";
+import { cleanInviteCode } from "./FriendInviteCode";
 
 export interface FriendInvite { code: string; link: string; expiresAt: number }
 
@@ -37,7 +38,7 @@ export async function claimFriendInvite(code: string): Promise<{ friendshipId: s
   if (!identity) throw new Error("Sign in first.");
   const { register } = await import("./MessagingService");
   await register(identity);
-  const result = (await callProtected("friendInviteClaim", { code: code.trim() })) as {
+  const result = (await callProtected("friendInviteClaim", { code: cleanInviteCode(code) })) as {
     friendshipId: string;
     username: string;
   };

@@ -36,11 +36,13 @@ import com.olive.app.data.messaging.Friend
 import com.olive.app.ui.shared.AccessibleMessage
 import com.olive.app.ui.shared.LoadingSkeleton
 import com.olive.app.ui.shared.Muted
+import com.olive.app.ui.shared.OliveBlock
 import com.olive.app.ui.shared.OliveButton
 import com.olive.app.ui.shared.OliveOutlinedButton
 import com.olive.app.ui.shared.OliveRow
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.SkeletonLayout
 import com.olive.app.ui.shared.oliveFilterChipBorder
 import com.olive.app.ui.shared.oliveFilterChipColors
@@ -90,7 +92,7 @@ internal fun MapSharingChoices(
     onStart: () -> Unit,
     onStop: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+    OliveBlock(OliveTint.Mint) {
         Text(
             stringResource(R.string.share_live_location_with),
             Modifier.semantics { heading() },
@@ -211,7 +213,7 @@ internal fun ActiveRouteCard(
     onFullScreen: () -> Unit,
     onStop: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().testTag("active_route_card"), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+    OliveBlock(OliveTint.Sun, Modifier.testTag("active_route_card")) {
         val route = state.route
         TripSummaryMetrics(
             route = route,

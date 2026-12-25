@@ -61,7 +61,7 @@ internal fun CameraReview(
                     ),
                 )
                 .navigationBarsPadding()
-                .padding(start = OliveSpace.xl, end = OliveSpace.xl, top = OliveSpace.xxl, bottom = 100.dp),
+                .padding(start = OliveSpace.xl, end = OliveSpace.xl, top = OliveSpace.xxl, bottom = CameraQuickExitClearance),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             media.ocrResult?.let { result ->

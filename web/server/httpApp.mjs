@@ -165,8 +165,8 @@ export function createServerApp({ development = false } = {}) {
         start_url: start,
         scope: "/",
         display: "standalone",
-        background_color: "#f7f7ef",
-        theme_color: "#f7f7ef",
+        background_color: "#f8f9fa",
+        theme_color: "#f8f9fa",
         icons: [
           {
             src: `/icons/${icon}-192.png`,

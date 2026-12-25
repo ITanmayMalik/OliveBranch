@@ -20,8 +20,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import com.olive.app.ui.shared.Muted
+import com.olive.app.ui.shared.OliveBlock
 import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.requestFocusSafely
 
 /**
@@ -41,15 +43,18 @@ internal fun OnboardingTitle(title: String, subtitle: String, eyebrow: String, f
             focusRequester.requestFocusSafely()
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
-        Text(eyebrow, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        Text(
-            title,
-            modifier = Modifier.focusRequester(focusRequester).focusable().semantics { heading() },
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-        )
-        if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = Muted)
+    // The title sits on a soft colour block, the Expressive look of the entry pages.
+    OliveBlock(OliveTint.Mint) {
+        Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+            Text(eyebrow, style = MaterialTheme.typography.titleSmall, color = OliveTint.Mint.solid)
+            Text(
+                title,
+                modifier = Modifier.focusRequester(focusRequester).focusable().semantics { heading() },
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = Muted)
+        }
     }
 }
 

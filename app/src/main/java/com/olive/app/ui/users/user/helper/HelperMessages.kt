@@ -45,12 +45,11 @@ import com.olive.app.data.helper.HelperAction
 import com.olive.app.data.helper.HelperHotline
 import com.olive.app.data.helper.HelperTopic
 import com.olive.app.ui.shared.AccessibleMessage
-import com.olive.app.ui.shared.ElevatedPaper
-import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 
@@ -69,8 +68,7 @@ internal fun HelperBubble(
     else RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)
     val border = when {
         urgent -> BorderStroke(1.dp, colors.error.copy(alpha = 0.35f))
-        fromUser -> null
-        else -> BorderStroke(0.5.dp, OliveHairline)
+        else -> null
     }
     Box(
         modifier.fillMaxWidth(),
@@ -81,7 +79,7 @@ internal fun HelperBubble(
             color = when {
                 urgent -> colors.errorContainer
                 fromUser -> colors.primary
-                else -> ElevatedPaper
+                else -> OliveTint.Lilac.soft
             },
             contentColor = when {
                 urgent -> colors.onErrorContainer

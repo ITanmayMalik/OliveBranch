@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.session.CLOCK_OUT_WINDOW_MILLIS
@@ -106,10 +107,14 @@ internal fun StaffShiftCard(
     var confirming by remember { mutableStateOf(false) }
     val phase = staffShiftPhase(state.loaded, state.shiftEndsAt, state.clockedOutAt, now)
     val working = phase in setOf(StaffShiftPhase.OnShift, StaffShiftPhase.ClockOutOpen, StaffShiftPhase.Overtime)
-    val hero = LocalPrivateFrame.current
-    val onHero = if (hero) androidx.compose.ui.graphics.Color.White else Ink
-    val mutedOnHero = if (hero) androidx.compose.ui.graphics.Color.White.copy(alpha = .90f) else Muted
-    OliveHero(modifier.testTag("staff_shift_card"), accent = OliveTileColor.Sky) {
+    // The shift is one mint colour block: dark text, white pill choices.
+    val onHero = Ink
+    val mutedOnHero = Muted
+    OliveBlock(
+        tint = OliveTint.Mint,
+        modifier = modifier.testTag("staff_shift_card"),
+        curve = OliveCurve.BottomEnd,
+    ) {
         ShiftSummary(phase, state, now, waitingForReturn)
         when {
             phase == StaffShiftPhase.Loading -> if (state.error != null) {
@@ -137,13 +142,13 @@ internal fun StaffShiftCard(
         state.error?.let {
             AccessibleMessage(
                 stringResource(it),
-                color = if (hero) OliveErrorContainer else MaterialTheme.colorScheme.error,
+                color = MaterialTheme.colorScheme.error,
             )
         }
         if (availability != null && phase != StaffShiftPhase.ClockedOut) {
             HorizontalDivider(
                 thickness = 0.5.dp,
-                color = if (hero) androidx.compose.ui.graphics.Color.White.copy(alpha = .24f) else OliveHairline,
+                color = OliveHairline,
             )
             CompositionLocalProvider(LocalContentColor provides onHero) {
                 availability()
@@ -232,7 +237,7 @@ private fun ShiftSummary(phase: StaffShiftPhase, state: StaffShiftUiState, now: 
                 StaffShiftPhase.ClockedOut -> Icons.Outlined.PauseCircle
                 else -> Icons.Outlined.Schedule
             },
-            OliveTileColor.Sky,
+            OliveTileColor.Leaf,
             42.dp,
         )
         // Time left is the one number to read at a glance.
@@ -243,12 +248,13 @@ private fun ShiftSummary(phase: StaffShiftPhase, state: StaffShiftUiState, now: 
                 StaffShiftPhase.Overtime -> MaterialTheme.typography.headlineMedium
                 else -> MaterialTheme.typography.titleLarge
             },
+            fontWeight = if (phase == StaffShiftPhase.Loading || phase == StaffShiftPhase.OffShift) null else FontWeight.Black,
         )
         detail?.let {
             Text(
                 it,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (LocalPrivateFrame.current) androidx.compose.ui.graphics.Color.White.copy(alpha = .90f) else Muted,
+                color = Muted,
             )
         }
     }
@@ -284,10 +290,10 @@ private fun StartActions(now: Long, saving: Boolean, onStart: (Long) -> Unit, on
             else FilledTonalButton(
                 onClick = start,
                 enabled = !saving,
-                colors = if (LocalPrivateFrame.current) ButtonDefaults.filledTonalButtonColors(
-                    containerColor = androidx.compose.ui.graphics.Color.White.copy(alpha = .18f),
-                    contentColor = androidx.compose.ui.graphics.Color.White,
-                ) else ButtonDefaults.filledTonalButtonColors(),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = com.olive.app.ui.shared.ElevatedPaper,
+                    contentColor = Ink,
+                ),
                 modifier = button,
                 content = content,
             )
@@ -295,9 +301,7 @@ private fun StartActions(now: Long, saving: Boolean, onStart: (Long) -> Unit, on
         TextButton(
             onClick = onCustom,
             enabled = !saving,
-            colors = if (LocalPrivateFrame.current) ButtonDefaults.textButtonColors(
-                contentColor = androidx.compose.ui.graphics.Color.White,
-            ) else ButtonDefaults.textButtonColors(),
+            colors = ButtonDefaults.textButtonColors(contentColor = Ink),
             modifier = Modifier.heightIn(min = 48.dp).testTag("staff_shift_custom"),
         ) { Text(stringResource(R.string.staff_shift_custom)) }
     }
@@ -321,12 +325,12 @@ private fun WorkingActions(
     onClockOut: () -> Unit,
 ) {
     val size = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-    val hero = LocalPrivateFrame.current
-    val secondaryColors = if (hero) ButtonDefaults.outlinedButtonColors(
-        containerColor = androidx.compose.ui.graphics.Color.White.copy(alpha = .14f),
-        contentColor = androidx.compose.ui.graphics.Color.White,
-    ) else ButtonDefaults.outlinedButtonColors()
-    val secondaryBorder = if (hero) androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = .4f)) else null
+    // Secondary choices are white pills on the mint block.
+    val secondaryColors = ButtonDefaults.outlinedButtonColors(
+        containerColor = com.olive.app.ui.shared.ElevatedPaper,
+        contentColor = Ink,
+    )
+    val secondaryBorder: androidx.compose.foundation.BorderStroke? = null
     val clockOut: @Composable () -> Unit = {
         val modifier = size.testTag("staff_clock_out")
         val content: @Composable RowScope.() -> Unit = { Text(stringResource(R.string.staff_shift_clock_out)) }

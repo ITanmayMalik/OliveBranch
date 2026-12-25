@@ -18,6 +18,11 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
   const identity = accounts.identity;
   const [drafts, setDrafts] = useState<Record<string, { key: string; itemId: string; text: string; revision: number; baseValue: string }>>({});
   const lastAttempt = useRef<{ draftKey: string; text: string } | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const [documents, setDocuments] = useState<BrowserDocument[]>([]);
   const [viewer, setViewer] = useState<{ document: BrowserDocument; url: string } | null>(null);
   const [feedback, setFeedback] = useState("");
@@ -38,7 +43,7 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
     if (!identity) return;
     let active = true;
     let stop: (() => void) | undefined;
-    const failed = () => { if (active) setFeedback("Unable to load encrypted documents."); };
+    const failed = () => { if (active) setFeedback("Unable to load documents."); };
     void observeBrowserDocuments(identity, (rows) => { if (active) setDocuments(rows); }, failed)
       .then((cleanup) => { if (active) stop = cleanup; else cleanup(); }).catch(failed);
     return () => { active = false; stop?.(); };
@@ -85,7 +90,7 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
       <h2>{plan.ticketNumber !== undefined && plan.ticketNumber >= 0 ? "Consult Ticket #" + plan.ticketNumber : "Consult Ticket"}</h2>
       <div className="safety-workspace">
         <div className="safety-workspace-nav">
-          <div className="safety-plan-tabs" aria-label="Safety plans" role="group">
+          <div className="safety-plan-tabs" aria-label="Safety plans" role="group" data-kind={kind}>
             {(["primary", "backup"] as const).map((planKind) => (
               <button key={planKind} type="button" aria-pressed={planKind === kind} onClick={() => setKind(planKind)}>
                 {planKind === "primary" ? "Primary plan" : "Backup plan"}
@@ -152,9 +157,11 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
                     {(item.attachmentIds ?? []).map((id) => {
                       const document = documents.find((file) => file.id === id && file.ownerUid === plan.ownerUid);
                       return document?.approved ? <button key={id} type="button" className="text-link" disabled={session.busy}
-                        onClick={() => void session.perform(async () =>
-                          setViewer({ document, url: await openBrowserDocument(document) }),
-                        )}>{document.name}</button> : <span key={id}>Document unavailable</span>;
+                        onClick={() => void session.perform(async () => {
+                          const url = await openBrowserDocument(document);
+                          if (mounted.current) setViewer({ document, url });
+                          else URL.revokeObjectURL(url);
+                        })}>{document.name}</button> : <span key={id}>Document unavailable</span>;
                     })}
                   </div>;
                 })}

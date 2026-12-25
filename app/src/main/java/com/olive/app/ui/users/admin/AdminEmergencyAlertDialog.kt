@@ -70,7 +70,7 @@ internal fun EmergencyAlertDialog(
             color = ElevatedPaper,
             contentColor = colors.onSurface,
             shadowElevation = 12.dp,
-            border = BorderStroke(0.5.dp, OliveHairline),
+            border = null,
         ) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 Row(

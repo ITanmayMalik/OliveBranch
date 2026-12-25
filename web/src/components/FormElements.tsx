@@ -1,6 +1,7 @@
 // All app roles: draws shared web buttons, fields, and dialogs.
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Check, Eye, EyeOff, Leaf, X } from "lucide-react";
+import { useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Check, Eye, EyeOff, Leaf, LogOut, X } from "lucide-react";
+import { SessionContext } from "../session/SessionContext";
 import {
   clearFieldInvalid,
   shakeFormElement,
@@ -110,6 +111,10 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const session = useContext(SessionContext);
+  // A dialog covers the page's own Quick Exit, so private User and Safe contact dialogs carry one.
+  const canExit = session?.phase === "safe" &&
+    (session.profile?.role === "USER" || session.profile?.role === "SAFE_CONTACT");
   // Give each dialog title a stable ID for its accessibility description.
   useEffect(() => {
     if (nonModal) return;
@@ -121,6 +126,27 @@ export function Modal({
       previous?.focus();
     };
   }, [nonModal]);
+  const header = (
+    <div className="modal-top">
+      <h2 id={titleId}>{title}</h2>
+      {onClose && <button
+        type="button"
+        className="icon-button"
+        onClick={onClose}
+        aria-label="Close dialog"
+      >
+        <X />
+      </button>}
+    </div>
+  );
+  // Stays at the bottom right while the dialog scrolls, the same corner as on the page.
+  const exitBar = canExit && (
+    <div className="modal-exit-bar">
+      <Button variant="exit modal-exit" onClick={session.quickExit}>
+        <LogOut size={17} aria-hidden="true" /> Quick Exit
+      </Button>
+    </div>
+  );
   if (nonModal) {
     return (
       <div
@@ -153,18 +179,9 @@ export function Modal({
             boxShadow: "0 18px 48px rgba(0, 0, 0, 0.24)",
           }}
         >
-          <div className="modal-top">
-            <h2 id={titleId}>{title}</h2>
-            {onClose && <button
-              type="button"
-              className="icon-button"
-              onClick={onClose}
-              aria-label="Close dialog"
-            >
-              <X />
-            </button>}
-          </div>
+          {header}
           {children}
+          {exitBar}
         </div>
       </div>
     );
@@ -179,18 +196,9 @@ export function Modal({
         onClose?.();
       }}
     >
-      <div className="modal-top">
-        <h2 id={titleId}>{title}</h2>
-        {onClose && <button
-          type="button"
-          className="icon-button"
-          onClick={onClose}
-          aria-label="Close dialog"
-        >
-          <X />
-        </button>}
-      </div>
+      {header}
       {children}
+      {exitBar}
     </dialog>
   );
 }

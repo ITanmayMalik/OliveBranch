@@ -3,7 +3,9 @@ import { useState } from "react";
 import { ThemePullChain } from "../../../components/AppearanceSettings";
 import { BirthdayField } from "../../../components/BirthdayField";
 import { siteHref } from "../../../sites/SiteRouting";
-import { ArrowLeft, ArrowRight, Building2, Leaf, UserRound, UserRoundPlus } from "lucide-react";
+import { ArrowLeft, ArrowRight, Leaf, LogOut } from "lucide-react";
+import { CityField } from "./CityField";
+import { ProfilePhotoPicker } from "./ProfilePhoto";
 import {
   Button,
   Field,
@@ -51,7 +53,7 @@ export function AuthPage({
             if (create && !validPassword(password)) {
               shakeNamedFields(form, ["password"]);
               throw new Error(
-                "Use 8–24 characters with a letter, number, and special character.",
+                "Use 8–24 characters with a letter, number, and symbol.",
               );
             }
             if (create && password !== data.get("confirmation")) {
@@ -81,12 +83,12 @@ export function AuthPage({
               <label className="signup-role">
                 <input type="radio" name="signup-role" checked={role === "USER"}
                   onChange={() => setRole("USER")} />
-                <span><strong>Personal account</strong><small>Use your own Safe Space.</small></span>
+                <span><strong>Personal account</strong><small>For your own Safe Space.</small></span>
               </label>
               <label className="signup-role">
                 <input type="radio" name="signup-role" checked={role === "SAFE_CONTACT"}
                   onChange={() => setRole("SAFE_CONTACT")} />
-                <span><strong>Safe contact</strong><small>Support someone who shares a safety plan with you.</small></span>
+                <span><strong>Safe contact</strong><small>To support someone.</small></span>
               </label>
             </div>
           </fieldset>
@@ -136,7 +138,7 @@ export function AuthPage({
           maxLength={create ? 24 : 128}
           hint={
             create
-              ? "8–24 characters, including a letter, number, and special character."
+              ? "8–24 characters with a letter, number and symbol."
               : undefined
           }
         />
@@ -193,16 +195,12 @@ export function AuthPage({
       {!session.cloudMode && (
         <div className="storage-note">
           <Leaf size={18} aria-hidden="true" />
-          <span>Local preview. Accounts are stored in this browser.</span>
+          <span>Local preview. Accounts stay in this browser.</span>
         </div>
       )}
     </>
   );
 
-  const Icon = create ? UserRoundPlus : organizationOnly ? Building2 : UserRound;
-  const contextTitle = create
-    ? "What comes next"
-    : organizationOnly ? "Organization portal" : "Personal and safe contact accounts";
   const heading = create
     ? "Create your account"
     : organizationOnly ? "Organization sign-in" : "Sign in to Olive Branch";
@@ -220,23 +218,19 @@ export function AuthPage({
         )}
         <ThemePullChain />
       </header>
-      <main className={create ? "access-sign-in access-sign-up" : "access-sign-in"} id="main">
-        <section className="access-context" aria-labelledby="account-context">
-          <span className="access-mark"><Icon size={25} aria-hidden="true" /></span>
-          <p className="access-context-title" id="account-context">{contextTitle}</p>
-          <p>{create
-            ? "Set up your profile after signup. Personal accounts also choose a browser PIN and get a private entry link."
-            : organizationOnly
-              ? "Access the staff or administrator workspace with your organization account."
-              : "Choose the account type you registered with to continue."}</p>
-          {!organizationOnly && (
-            <button className="text-link" type="button" onClick={() => session.go("/")}>
-              <ArrowLeft size={16} aria-hidden="true" /> Back to Little Grove
-            </button>
-          )}
-        </section>
+      <main className="access-sign-in" id="main">
+        {!organizationOnly && (
+          <button className="text-link access-back" type="button" onClick={() => session.go("/")}>
+            <ArrowLeft size={16} aria-hidden="true" /> Back to Little Grove
+          </button>
+        )}
         <section className="access-card" aria-labelledby="account-heading">
           <h1 id="account-heading">{heading}</h1>
+          {create && (
+            <p className="access-next">
+              {role === "USER" ? "Next: your profile and a PIN." : "Next: your profile."}
+            </p>
+          )}
           {form}
         </section>
       </main>
@@ -309,8 +303,12 @@ export function Setup() {
     <div className={step === 2 ? "setup-page page-width setup-step-pin" : "setup-page page-width"}>
       <header className="site-header" data-settings-header="true">
         <Logo />
-        <span className="eyebrow">MAKE IT YOURS</span>
         <div className="access-header-actions">
+          {personal && (
+            <Button variant="exit floating-quick-exit" onClick={session.quickExit}>
+              <LogOut size={17} aria-hidden="true" /> Quick Exit
+            </Button>
+          )}
           <button
             className="text-link"
             onClick={() => void session.perform(session.signOut)}
@@ -323,16 +321,13 @@ export function Setup() {
       <main id="main">
         <StepProgress step={step - 1} steps={steps} />
         <div className="setup-heading">
-          <span className="eyebrow">
-            {step === 1 ? "ABOUT YOU" : "PRIVATE ENTRY"}
-          </span>
           <h1>
             {step === 1 ? "Set up your profile" : "Set up private entry"}
           </h1>
           <p>
             {step === 1
-              ? "You can update these details in your profile at any time."
-              : "Use your personal link or the olive in Little Grove’s Account tab to reach your browser PIN."}
+              ? "You can change these later."
+              : "Open it with your personal link or the olive in Little Grove’s Account tab."}
           </p>
         </div>
         {step === 1 && ["USER", "SAFE_CONTACT"].includes(identity.role) && <InviteCodeEntry />}
@@ -348,7 +343,7 @@ export function Setup() {
                 }
                 if (email && !profile.emailCommunicationConsent) {
                   shakeNamedFields(form, ["emailCommunicationConsent"]);
-                  throw new Error("Please agree to receive email communications, or clear the email field.");
+                  throw new Error("Tick the email box, or clear the email field.");
                 }
                 const next = {
                   ...profile,
@@ -372,6 +367,7 @@ export function Setup() {
               });
             }}
           >
+            <ProfilePhotoPicker uid={identity.uid} name={profile.fullName || identity.username} />
             <div className="form-grid">
               <Field
                 label="Full name"
@@ -385,19 +381,15 @@ export function Setup() {
                 maxLength={120}
               />
               <BirthdayField defaultValue={profile.dob} required />
-              <Field
-                label="City"
-                name="city"
+              <CityField
                 value={profile.address.city}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setProfile({
-                    ...profile,
-                    region: e.target.value,
-                    address: { ...profile.address, city: e.target.value },
-                  })
+                onChange={(city) =>
+                  setProfile((p) => ({
+                    ...p,
+                    region: city,
+                    address: { ...p.address, city },
+                  }))
                 }
-                required
-                maxLength={160}
               />
               <Field
                 label="Email (optional)"
@@ -425,7 +417,7 @@ export function Setup() {
                       setProfile((p) => ({ ...p, emailCommunicationConsent: e.target.checked }))
                     }
                   />
-                  <span>I agree to receive email notifications and communications from Olive Branch.</span>
+                  <span>I agree to get emails and notifications from Olive Branch.</span>
                 </label>
               )}
               {personal && (
@@ -441,7 +433,6 @@ export function Setup() {
                   />
                   <label className="field full">
                     <span>Anything you’d like to note (optional)</span>
-                    <span>If you choose to share, describe what is happening, such as physical, emotional, or financial harm.</span>
                     <textarea
                       value={profile.situation}
                       onChange={(e) => update("situation", e.target.value)}
@@ -529,9 +520,7 @@ export function Setup() {
               autoComplete="new-password"
             />
             <p className="help-note">
-              Your PIN belongs to this browser. Keep your account password for
-              signing in on another device. Use Quick Exit or Escape to return
-              to your cover.
+              This PIN works in this browser only. Keep your password too.
             </p>
             {session.message && (
               <p role="alert" className="form-error">

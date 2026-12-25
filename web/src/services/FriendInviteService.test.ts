@@ -53,6 +53,16 @@ it("registers encryption before claiming and ignores a success delivered after a
   await expect(claimFriendInvite("Fixture2")).rejects.toThrow("Reopen Messages");
 });
 
+it("sends eight digit codes without the spaces or dashes people type", async () => {
+  mocks.callable.mockResolvedValue({ data: { friendshipId: "friendship", username: "inviter" } });
+  await claimFriendInvite("1234 5678");
+  await claimFriendInvite("1234-5678");
+  await claimFriendInvite("older-Code_123456");
+  expect(mocks.callable.mock.calls.map(([, input]) => input)).toEqual([
+    { code: "12345678" }, { code: "12345678" }, { code: "older-Code_123456" },
+  ]);
+});
+
 it("observes only the requested owner and returns the snapshot unsubscribe", async () => {
   const stop = vi.fn();
   mocks.listen.mockReturnValue(stop);

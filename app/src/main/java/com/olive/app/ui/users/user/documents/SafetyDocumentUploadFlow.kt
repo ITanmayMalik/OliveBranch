@@ -1,6 +1,8 @@
 // The shared camera, media and file upload sheet used by every document entry point.
 package com.olive.app.ui.users.user.documents
 
+import com.olive.app.ui.shared.OliveSheetQuickExit
+import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
@@ -78,6 +80,7 @@ internal fun SafetyDocumentUploadFlow(
     onCameraOpened: (() -> Unit)? = null,
 ) {
     val controller = session.documents
+    val quickExit = LocalQuickExit.current
     var pickerTags by remember { mutableStateOf(tags) }
     var showOliveStorage by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(visible, tags) {
@@ -141,28 +144,36 @@ internal fun SafetyDocumentUploadFlow(
                 DocumentSourceTile(
                     label = stringResource(R.string.files_upload_camera),
                     icon = Icons.Outlined.PhotoCamera,
-                    tint = OliveTileColor.Leaf,
+                    tint = OliveTint.Mint,
+                    shape = OliveShapes.Cookie,
+                    curve = OliveCurve.TopEnd,
                     onClick = sources.camera,
                     modifier = inset.walkthroughTarget("documents_choose_camera").testTag("documents_choose_camera"),
                 )
                 DocumentSourceTile(
                     label = stringResource(R.string.files_upload_photos_videos),
                     icon = Icons.Outlined.PermMedia,
-                    tint = OliveTileColor.Sky,
+                    tint = OliveTint.Sky,
+                    shape = OliveShapes.Flower,
+                    curve = OliveCurve.None,
                     onClick = sources.media,
                     modifier = inset.walkthroughTarget("documents_choose_media").testTag("documents_choose_media"),
                 )
                 DocumentSourceTile(
                     label = stringResource(R.string.files_upload_documents),
                     icon = Icons.Outlined.Description,
-                    tint = OliveTileColor.Honey,
+                    tint = OliveTint.Sun,
+                    shape = OliveShapes.Burst,
+                    curve = OliveCurve.BottomEnd,
                     onClick = sources.document,
                     modifier = inset.walkthroughTarget("documents_choose_document").testTag("documents_choose_document"),
                 )
                 if (onSelectExisting != null) DocumentSourceTile(
                     label = stringResource(R.string.olive_storage),
                     icon = Icons.Outlined.FolderSpecial,
-                    tint = OliveTileColor.Plum,
+                    tint = OliveTint.Lilac,
+                    shape = OliveShapes.Clover,
+                    curve = OliveCurve.None,
                     onClick = { showOliveStorage = true },
                     modifier = inset.testTag("documents_choose_olive_storage"),
                 )
@@ -186,8 +197,10 @@ internal fun SafetyDocumentUploadFlow(
                 ),
                 containerColor = RaisedPaper,
                 contentColor = Ink,
-                content = sheetContent,
-            )
+            ) {
+                Column(Modifier.weight(1f, fill = false), content = sheetContent)
+                quickExit?.let { OliveSheetQuickExit(it, Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) }
+            }
         }
     }
 }

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_good_to_know">Good to know</string>
+    <string name="home_idea_quick_exit">Quick exit leaves this app from any page.</string>
+    <string name="home_idea_hidden">Notes and plans stay hidden until you open them.</string>
+    <string name="home_recent_chats">Recent chats</string>
+    <string name="home_recent_empty">Your chats will show here.</string>
+    <string name="home_all_chats">All chats</string>
+    <string name="home_call_911">Call 911</string>
+    <string name="home_quick_note">Quick note</string>
+    <string name="home_quick_note_body">Write it down while you still remember it.</string>
+    <string name="staff_ideas_title">Things you can ask about</string>
+    <string name="staff_idea_plan">Building your safety plan</string>
+    <string name="staff_idea_stay">Finding a place to stay</string>
+    <string name="staff_idea_next">Talking through next steps</string>
+    <string name="staff_idea_help">Who else can help</string>
+</resources>

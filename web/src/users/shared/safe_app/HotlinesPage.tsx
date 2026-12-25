@@ -1,36 +1,14 @@
 import { useState } from "react";
-import { ExternalLink, Phone, RotateCcw } from "lucide-react";
+import { ExternalLink, Globe, MapPin, Phone, RotateCcw } from "lucide-react";
 import { Button, Empty } from "../../../components/SharedComponents";
 import resources from "../../../domain/hotline-resources.json";
 import { useSession } from "../../../session/SessionProvider";
-
-const regions: Record<string, string> = {
-  AB: "Alberta",
-  BC: "British Columbia",
-  MB: "Manitoba",
-  NB: "New Brunswick",
-  NL: "Newfoundland and Labrador",
-  NS: "Nova Scotia",
-  NT: "Northwest Territories",
-  NU: "Nunavut",
-  ON: "Ontario",
-  PE: "Prince Edward Island",
-  QC: "Quebec",
-  SK: "Saskatchewan",
-  YT: "Yukon",
-};
-
-const searchText = (value: string) =>
-  value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+import { homeRegionOf, regions, searchText } from "./hotlineRegions";
 
 export default function HotlinesPage() {
   const { profile } = useSession();
-  const [region, setRegion] = useState(() => {
-    const address = searchText(profile?.address?.province || profile?.region || "");
-    return Object.keys(regions).find((code) =>
-      address === searchText(code) || address === searchText(regions[code]),
-    ) ?? "";
-  });
+  const homeRegion = homeRegionOf(profile);
+  const [region, setRegion] = useState(homeRegion);
   const [city, setCity] = useState("");
   const [group, setGroup] = useState("");
   const [search, setSearch] = useState("");
@@ -61,13 +39,12 @@ export default function HotlinesPage() {
       <div className="panel hotlines-hero">
         <div className="hotlines-hero-head">
           <h2>Support hotlines and shelters</h2>
-          <p>Reach 24/7 crisis support or browse verified Canadian helplines and shelters by region.</p>
         </div>
         <div className="toolbar-actions">
-          <a className="button outline" href="tel:911"><Phone size={17} /> Emergency services (911)</a>
+          <a className="button emergency" href="tel:911"><Phone size={17} /> Emergency services (911)</a>
           <a className="button outline" href="tel:211"><Phone size={17} /> 211 Canada</a>
           <a className="button outline" href="https://www.canada.ca/en/women-gender-equality/gender-based-violence/get-help-now.html" target="_blank" rel="noopener noreferrer">
-            <ExternalLink size={17} /> Government of Canada help directory
+            <ExternalLink size={17} /> Canada help directory
           </a>
           <a className="button outline" href="https://sheltersafe.ca/" target="_blank" rel="noopener noreferrer">
             <ExternalLink size={17} /> ShelterSafe
@@ -75,6 +52,16 @@ export default function HotlinesPage() {
         </div>
       </div>
       <div className="panel form-grid hotlines-filters">
+        {homeRegion && (
+          <div className="full hotline-scope" role="group" aria-label="Area" data-scope={region === homeRegion ? "local" : region ? "other" : "all"}>
+            <button type="button" aria-pressed={region === homeRegion} onClick={() => { setRegion(homeRegion); setCity(""); }}>
+              <MapPin size={17} aria-hidden="true" /> {regions[homeRegion]}
+            </button>
+            <button type="button" aria-pressed={!region} onClick={() => { setRegion(""); setCity(""); }}>
+              <Globe size={17} aria-hidden="true" /> All Canada
+            </button>
+          </div>
+        )}
         <div className="field">
           <label htmlFor="hotlines-search">Search resources</label>
           <input id="hotlines-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
@@ -93,13 +80,12 @@ export default function HotlinesPage() {
             {cities.map((name) => <option key={name}>{name}</option>)}
           </select>
         </div>
-        <div className="field">
-          <label htmlFor="hotlines-type">Resource type</label>
-          <select id="hotlines-type" value={group} onChange={(event) => setGroup(event.target.value)}>
-            <option value="">Hotlines and shelters</option>
-            <option>Hotlines</option>
-            <option>Shelters</option>
-          </select>
+        <div className="full hotline-chips" role="group" aria-label="Resource type">
+          {["", "Hotlines", "Shelters"].map((value) => (
+            <button key={value} type="button" aria-pressed={group === value} onClick={() => setGroup(value)}>
+              {value || "All"}
+            </button>
+          ))}
         </div>
         <div className="full toolbar-actions hotlines-filter-status">
           <small role="status">
@@ -120,12 +106,12 @@ export default function HotlinesPage() {
                 <h3 className="hotline-name">{resource.name}</h3>
                 <span className="tag hotline-badge">{resource.group === "Hotlines" ? "Hotline" : "Shelter"}</span>
               </div>
-              <p className="hotline-meta">{resource.group === "Hotlines" ? "Hotline" : "Shelter"} · {resource.city}, {regions[resource.region]}</p>
+              <p className="hotline-meta"><MapPin size={14} aria-hidden="true" /> {resource.city}, {regions[resource.region]}</p>
               <p className="hotline-description">{resource.description}</p>
               {resource.hours && <p className="hotline-hours">Hours: {resource.hours}</p>}
               <div className="toolbar-actions hotline-actions">
-                <a className="button outline" href={`tel:${resource.phone.replace(/[^+\d]/g, "")}`}>
-                  <Phone size={17} /> {resource.phone}
+                <a className="button" href={`tel:${resource.phone.replace(/[^+\d]/g, "")}`} aria-label={`Call ${resource.name}, ${resource.phone}`}>
+                  <Phone size={17} /> Call {resource.phone}
                 </a>
                 <a className="button outline" href={resource.website} target="_blank" rel="noopener noreferrer" aria-label={`Visit website for ${resource.name}`}>
                   <ExternalLink size={17} /> Website
@@ -139,7 +125,7 @@ export default function HotlinesPage() {
           title="No matching resources"
           action={hasFilters ? <Button variant="outline" onClick={clearFilters}>Clear filters</Button> : undefined}
         >
-          Try another city, province, or search term.
+          Try another search.
         </Empty>
       )}
     </section>

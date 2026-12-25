@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockSession, installDomMocks } from "../test-utils/domTestHarness";
 import { emptyProfile } from "../domain/DomainModels";
-import type { SessionValue } from "../session/SessionContext";
+import { SessionContext, type SessionValue } from "../session/SessionContext";
 
 const mockGetCached = vi.fn();
 const mockLoadPreview = vi.fn();
@@ -16,10 +16,19 @@ vi.mock("../services/DocumentPreviewCache", () => ({
   loadDocumentPreviewById: (...args: unknown[]) => mockLoadPreviewById(...args),
 }));
 
-vi.mock("../session/SessionProvider", () => ({
-  SessionProvider: ({ children }: { children: React.ReactNode }) => <div data-testid="session-provider">{children}</div>,
-  useSession: () => mockCurrentSession,
-}));
+// One shared context survives module resets, so dialogs read the session as they do in the real app.
+vi.mock("../session/SessionContext", async (original) => ({ ...await original<typeof import("../session/SessionContext")>() }));
+vi.mock("../session/SessionProvider", async () => {
+  const { SessionContext } = await import("../session/SessionContext");
+  return {
+    SessionProvider: ({ children }: { children: React.ReactNode }) => (
+      <SessionContext.Provider value={mockCurrentSession}>
+        <div data-testid="session-provider">{children}</div>
+      </SessionContext.Provider>
+    ),
+    useSession: () => mockCurrentSession,
+  };
+});
 
 vi.mock("../public/PublicCoverPage", () => ({
   default: ({ onPrivateEntry }: { onPrivateEntry: () => void }) => (
@@ -107,6 +116,56 @@ describe("Shared components and main.tsx entrypoint", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getAllByLabelText("Close dialog")[0]);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("puts one Quick Exit in every User and Safe contact dialog and leaves Close and Escape alone", () => {
+    for (const role of ["USER", "SAFE_CONTACT"] as const) {
+      for (const nonModal of [false, true]) {
+        const onClose = vi.fn();
+        const session = createMockSession({ phase: "safe", profile: { ...emptyProfile("member", role) } });
+        const { container, unmount } = render(
+          <SessionContext.Provider value={session}>
+            <Modal title="Private" nonModal={nonModal} onClose={onClose}><p>Body</p></Modal>
+          </SessionContext.Provider>,
+        );
+        const exit = screen.getByRole("button", { name: "Quick Exit" });
+        const close = screen.getByRole("button", { name: "Close dialog" });
+        expect(exit.closest(".modal-exit-bar")).toBeTruthy();
+        expect(close.compareDocumentPosition(exit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+        fireEvent.click(close);
+        expect(onClose).toHaveBeenCalledTimes(1);
+        const dialog = container.querySelector("dialog");
+        if (dialog) {
+          fireEvent(dialog, new Event("cancel", { cancelable: true }));
+          expect(onClose).toHaveBeenCalledTimes(2);
+        }
+        expect(session.quickExit).not.toHaveBeenCalled();
+
+        onClose.mockClear();
+        fireEvent.click(exit);
+        expect(session.quickExit).toHaveBeenCalledTimes(1);
+        expect(onClose).not.toHaveBeenCalled();
+        unmount();
+      }
+    }
+  });
+
+  it("adds no Quick Exit to staff, admin or public dialogs", () => {
+    const sessions = [
+      createMockSession({ phase: "portal", profile: { ...emptyProfile("staff", "STAFF") } }),
+      createMockSession({ phase: "portal", profile: { ...emptyProfile("admin", "ADMIN") } }),
+      createMockSession({ phase: "public", profile: null }),
+      null,
+    ];
+    for (const session of sessions) {
+      const { unmount } = render(
+        <SessionContext.Provider value={session}><Modal title="Other" onClose={vi.fn()}><p>Body</p></Modal></SessionContext.Provider>,
+      );
+      expect(screen.getByRole("button", { name: "Close dialog" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Quick Exit" })).toBeNull();
+      unmount();
+    }
   });
 
   it("renders BlurredDocumentPreview and NoteAttachmentPreviewGrid in compact and full modes", async () => {

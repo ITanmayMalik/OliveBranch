@@ -7,7 +7,7 @@
     <string name="helperfacts_calls_step_3">Les discussions de soutien avec le personnel ne permettent pas les appels.</string>
     <string name="helperfacts_exit_title">Sortie rapide</string>
     <string name="helperfacts_exit_summary">La sortie rapide masque aussitôt cet espace privé et vous ramène à l\'application de couverture.</string>
-    <string name="helperfacts_exit_step_1">Touchez le bouton Sortie rapide. Tout appel se termine.</string>
+    <string name="helperfacts_exit_step_1">Touchez Sortie rapide en bas, ou en haut dans un chat ou un appel. Tout appel se termine.</string>
     <string name="helperfacts_exit_step_2">Pour revenir, déverrouillez avec votre NIP.</string>
     <string name="helperfacts_breathing_title">Exercice de respiration</string>
     <string name="helperfacts_breathing_summary">Un court exercice de respiration pour vous aider à vous calmer.</string>

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Briefcase,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   LayoutDashboard,
@@ -12,7 +13,10 @@ import {
   RefreshCw,
   Settings as SettingsIcon,
   ShieldCheck,
+  Trash2,
+  UserRound,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 import { BirthdayField } from "../../components/BirthdayField";
 import {
@@ -56,6 +60,7 @@ import {
   OrganizationWorkspace,
   WorkspaceShortcuts,
   type WorkspacePage,
+  type WorkspaceTone,
 } from "../shared/OrganizationWorkspace";
 
 type AdminView =
@@ -74,60 +79,67 @@ const pages: WorkspacePage<AdminView>[] = [
     label: "Overview",
     title: "Administrator overview",
     description:
-      "Manage accounts, staff workload, emergency alerts, consultations, escalated chats, and live map.",
+      "What needs attention, and your organization at a glance.",
     icon: LayoutDashboard,
   },
   {
     id: "emergencies",
     label: "Emergencies",
     title: "Emergency response",
-    description:
-      "Review active emergency alerts, open encrypted report PDFs, and track live locations.",
+    description: "Alerts, reports, and live locations.",
     icon: AlertTriangle,
+    tone: "danger",
   },
   {
     id: "accounts",
     label: "Accounts",
-    description: "Find and manage organization and personal accounts.",
+    description: "Find, create, and remove accounts.",
     icon: Users,
+    tone: "plum",
   },
   {
     id: "staff",
     label: "Staff management",
     title: "Staff management",
-    description:
-      "Track each staff member's assigned safety-plan consultations and support chats.",
+    description: "Plans and chats assigned to each person.",
     icon: Briefcase,
+    tone: "info",
   },
   {
     id: "plans",
     label: "Consultations",
     title: "Safety-plan consultations",
-    description: "Review active and unassigned safety plans.",
+    description: "Active and unassigned safety plans.",
     icon: ShieldCheck,
+    tone: "olive",
   },
   {
     id: "messages",
     label: "Escalation chats",
-    description: "Review tickets escalated to administrators and reply securely.",
+    description: "Tickets that need an administrator.",
     icon: MessageCircle,
+    tone: "info",
   },
   {
     id: "map",
     label: "Live map",
     title: "Organization live map",
-    description:
-      "Monitor live and last-known user coordinates shared with the organization.",
+    description: "Live and last-known shared locations.",
     icon: MapPin,
+    tone: "gold",
   },
   {
     id: "settings",
     label: "Settings",
     title: "Account settings",
-    description: "Update your administrator contact details and password.",
+    description: "Your details and password.",
     icon: SettingsIcon,
+    tone: "plum",
   },
 ];
+
+// Emergencies and escalated chats already lead the overview, so they are not repeated below it.
+const managePages = pages.filter(({ id }) => !["home", "emergencies", "messages"].includes(id));
 
 const roleOrder: Role[] = ["ADMIN", "STAFF", "USER", "SAFE_CONTACT"];
 const roleLabels: Record<Role, string> = {
@@ -142,6 +154,28 @@ const roleGroupLabels: Record<Role, string> = {
   USER: "Users",
   SAFE_CONTACT: "Safe contacts",
 };
+
+const roleDisplay: Record<Role, { icon: LucideIcon; tone: WorkspaceTone }> = {
+  USER: { icon: UserRound, tone: "olive" },
+  SAFE_CONTACT: { icon: Users, tone: "gold" },
+  STAFF: { icon: Briefcase, tone: "info" },
+  ADMIN: { icon: ShieldCheck, tone: "plum" },
+};
+
+function CountCard({ icon: Icon, tone, value, label }: {
+  icon: LucideIcon;
+  tone: WorkspaceTone;
+  value: number;
+  label: string;
+}) {
+  return (
+    <article>
+      <span className="organization-icon" data-tone={tone}><Icon size={19} aria-hidden="true" /></span>
+      <strong>{value}</strong>
+      <span>{label}</span>
+    </article>
+  );
+}
 
 function readAcknowledgedEmergencyIds(storageKey: string): Set<string> {
   try {
@@ -345,33 +379,11 @@ export default function AdminPortal() {
   };
 
   return (
-    <OrganizationWorkspace role="Administrator" pages={pages} view={view} onNavigate={navigate}>
+    <OrganizationWorkspace role="Administrator" pages={pages} view={view} onNavigate={navigate}
+      alerts={{ view: "emergencies", count: activeEmergencyCount }}>
       {view === "home" && (
         <>
-          <section className="panel organization-overview">
-            <h2>Organization overview</h2>
-            <div className="organization-counts">
-              {(["USER", "SAFE_CONTACT", "STAFF", "ADMIN"] as const).map((role) => (
-                <article key={role}>
-                  <strong>{overviewCounts[role]}</strong>
-                  <span>{roleGroupLabels[role]}</span>
-                </article>
-              ))}
-            </div>
-            {summary && (
-              <div className="organization-ticket-counts" aria-label="Support ticket totals">
-                <article>
-                  <strong>{summary.tickets.open}</strong>
-                  <span>Open tickets</span>
-                </article>
-                <article>
-                  <strong>{summary.tickets.closed}</strong>
-                  <span>Closed tickets</span>
-                </article>
-              </div>
-            )}
-          </section>
-          <section className="panel">
+          <section className="panel organization-attention" data-active={activeEmergencyCount > 0}>
             <h2>Emergency response</h2>
             <p>
               {activeEmergencyCount > 0
@@ -379,7 +391,7 @@ export default function AdminPortal() {
                 : "No active emergency alerts."}{" "}
               This dashboard does not dispatch emergency services.
             </p>
-            <div className="toolbar-actions" style={{ marginTop: "0.75rem" }}>
+            <div className="toolbar-actions">
               <Button onClick={() => navigate("emergencies")}>Open emergency response</Button>
               <Button variant="outline" onClick={() => navigate("map")}>
                 Open live map
@@ -389,7 +401,25 @@ export default function AdminPortal() {
               </Button>
             </div>
           </section>
-          <WorkspaceShortcuts pages={pages.slice(1)} onNavigate={navigate} />
+          <section className="panel organization-overview">
+            <h2>Organization overview</h2>
+            <div className="organization-counts">
+              {(["USER", "SAFE_CONTACT", "STAFF", "ADMIN"] as const).map((role) => (
+                <CountCard key={role} {...roleDisplay[role]}
+                  value={overviewCounts[role]} label={roleGroupLabels[role]} />
+              ))}
+            </div>
+            {summary && (
+              <div className="organization-ticket-counts" aria-label="Support ticket totals">
+                <CountCard icon={MessageCircle} tone="gold"
+                  value={summary.tickets.open} label="Open tickets" />
+                <CountCard icon={CheckCircle2} tone="olive"
+                  value={summary.tickets.closed} label="Closed tickets" />
+              </div>
+            )}
+          </section>
+          <h2 className="organization-section-title">Manage</h2>
+          <WorkspaceShortcuts pages={managePages} onNavigate={navigate} />
         </>
       )}
 
@@ -471,6 +501,7 @@ export default function AdminPortal() {
                   (account) => account.role === role,
                 );
                 const expanded = expandedRoles[role];
+                const { icon: RoleIcon, tone } = roleDisplay[role];
                 return (
                   <section className="panel account-role-group" key={role}>
                     <button
@@ -485,6 +516,9 @@ export default function AdminPortal() {
                       }
                     >
                       <span>
+                        <span className="organization-icon" data-tone={tone}>
+                          <RoleIcon size={18} aria-hidden="true" />
+                        </span>
                         <strong>{roleGroupLabels[role]}</strong>{" "}
                         <span className="tag">{roleAccounts.length}</span>
                       </span>
@@ -501,42 +535,45 @@ export default function AdminPortal() {
                         </p>
                       ) : (
                         <div className="table-scroll organization-account-table">
-                          <table>
+                          <table role="table">
                             <caption className="sr-only">
                               {roleGroupLabels[role]} managed accounts
                             </caption>
-                            <thead>
-                              <tr>
-                                <th>Username</th>
-                                <th>Role</th>
-                                <th>Name</th>
-                                <th>Profile</th>
-                                <th>Actions</th>
+                            {/* Explicit roles keep the table announced when CSS stacks it into cards. */}
+                            <thead role="rowgroup">
+                              <tr role="row">
+                                <th role="columnheader" scope="col">Username</th>
+                                <th role="columnheader" scope="col">Role</th>
+                                <th role="columnheader" scope="col">Name</th>
+                                <th role="columnheader" scope="col">Profile</th>
+                                <th role="columnheader" scope="col">Actions</th>
                               </tr>
                             </thead>
-                            <tbody>
+                            <tbody role="rowgroup">
                               {roleAccounts.map((account) => (
-                                <tr key={account.uid}>
-                                  <th scope="row">
+                                <tr role="row" key={account.uid}>
+                                  <th role="rowheader" scope="row">
                                     @{account.username}{" "}
                                     {account.protected && (
                                       <span className="tag">Protected</span>
                                     )}
                                   </th>
-                                  <td>
+                                  <td role="cell" data-label="Role">
                                     <span className="tag">{roleLabels[account.role]}</span>
                                   </td>
-                                  <td>{account.fullName || "—"}</td>
-                                  <td>
-                                    {account.profileComplete ? "Complete" : "Needs setup"}
+                                  <td role="cell" data-label="Name">{account.fullName || "—"}</td>
+                                  <td role="cell" data-label="Profile">
+                                    <span className="organization-pill" data-tone={account.profileComplete ? "olive" : "gold"}>
+                                      {account.profileComplete ? "Complete" : "Needs setup"}
+                                    </span>
                                   </td>
-                                  <td>
+                                  <td role="cell">
                                     <Button
-                                      variant="quiet"
+                                      variant="outline danger"
                                       disabled={account.protected || session.busy}
                                       onClick={() => setRemoving(account)}
                                     >
-                                      Delete
+                                      <Trash2 size={16} aria-hidden="true" /> Delete
                                     </Button>
                                   </td>
                                 </tr>
@@ -558,7 +595,6 @@ export default function AdminPortal() {
           <div className="panel organization-toolbar">
             <div>
               <h2>Staff workload</h2>
-              <p>Assigned users, safety-plan consultations, and support conversations by staff account.</p>
             </div>
             <Button
               variant="outline"
@@ -804,6 +840,7 @@ export default function AdminPortal() {
           )}
             <div className="modal-actions">
               <Button
+                variant="danger"
                 disabled={deleting || session.busy}
                 onClick={() =>
                   void session.perform(async () => {

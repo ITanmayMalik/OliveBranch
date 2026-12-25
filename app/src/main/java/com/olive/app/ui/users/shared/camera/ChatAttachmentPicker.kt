@@ -1,8 +1,11 @@
 // All safe app roles, lets chat participants choose a photo, video, or document.
 package com.olive.app.ui.users.shared.camera
 
+import com.olive.app.ui.shared.OliveSheetQuickExit
+import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 import com.olive.app.ui.shared.OliveEmptyState
 import com.olive.app.ui.shared.OliveHairline
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedCard as OutlinedCard
 import com.olive.app.ui.shared.OliveTileColor
@@ -149,6 +152,8 @@ internal fun AttachmentPicker(
                         .semantics { heading() }.testTag("attachment_picker_title")
                 )
             }
+            // The choices shrink first, so Quick Exit always keeps its place under them.
+            Column(Modifier.weight(1f, fill = false)) {
             // STEP 1. Show Categories
             if (selectedCategory == null) {
                 val isUser = session.accountRole == AccountRole.USER
@@ -236,7 +241,8 @@ internal fun AttachmentPicker(
                                         session.messages.shareSafetyDocumentInChat(document)
                                         onDismiss()
                                     },
-                                border = BorderStroke(0.5.dp, OliveHairline),
+                                colors = CardDefaults.outlinedCardColors(containerColor = OliveTint.Sky.soft),
+                                border = BorderStroke(0.dp, Color.Transparent),
                             ) {
                                 Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     BlurredDocumentPreviewSurface(
@@ -280,7 +286,8 @@ internal fun AttachmentPicker(
                                         session.messages.sharePrivateEntryInChat(note)
                                         onDismiss()
                                     },
-                                    border = BorderStroke(0.5.dp, OliveHairline),
+                                    colors = CardDefaults.outlinedCardColors(containerColor = OliveTint.Sun.soft),
+                                    border = BorderStroke(0.dp, Color.Transparent),
                                 ) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(
@@ -323,7 +330,8 @@ internal fun AttachmentPicker(
                                         session.messages.sharePrivateEntryInChat(incident)
                                         onDismiss()
                                     },
-                                    border = BorderStroke(0.5.dp, OliveHairline),
+                                    colors = CardDefaults.outlinedCardColors(containerColor = OliveTint.Rose.soft),
+                                    border = BorderStroke(0.dp, Color.Transparent),
                                 ) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(
@@ -354,6 +362,11 @@ internal fun AttachmentPicker(
                         AttachmentCategory.Media, AttachmentCategory.Location, AttachmentCategory.SafetyPlan, null -> Unit
                     }
                 }
+            }
+            }
+            // This sheet covers the Quick Exit in the chat header.
+            LocalQuickExit.current?.let {
+                OliveSheetQuickExit(it, Modifier.padding(horizontal = OliveSpace.lg).padding(top = OliveSpace.md))
             }
         }
     }

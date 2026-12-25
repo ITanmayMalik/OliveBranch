@@ -11,7 +11,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalContext
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -148,13 +147,18 @@ internal fun EmergencyResponseScreen(
             }
             error?.let { item { AccessibleMessage(it, color = colors.error) } }
             item {
-                EmergencyFilterTabs(
-                    // A zero from data that could not be refreshed is unknown, not "nothing open".
-                    activeCount = alerts?.let { activeCount }?.takeIf { error == null || it > 0 },
-                    resolvedCount = alerts?.let { resolvedCount }?.takeIf { error == null || it > 0 },
-                    showResolved = showResolved,
-                    onSelect = { showResolved = it },
-                )
+                // The tabs sit on a white card, so the segmented track reads as one control.
+                OliveCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(OliveSpace.sm)) {
+                        EmergencyFilterTabs(
+                            // A zero from data that could not be refreshed is unknown, not "nothing open".
+                            activeCount = alerts?.let { activeCount }?.takeIf { error == null || it > 0 },
+                            resolvedCount = alerts?.let { resolvedCount }?.takeIf { error == null || it > 0 },
+                            showResolved = showResolved,
+                            onSelect = { showResolved = it },
+                        )
+                    }
+                }
             }
             if (alerts == null && error == null) item { LoadingSkeleton(SkeletonLayout.EmergencyAlerts) }
             if (alerts != null && visibleAlerts.isEmpty() && error == null) item {
@@ -344,12 +348,12 @@ private fun EmergencyAlertCard(
     val colors = MaterialTheme.colorScheme
     val cardShape = oliveCorners(28.dp)
     Surface(
-        modifier = Modifier.fillMaxWidth().oliveLayer(OliveLevel.Card, cardShape),
+        modifier = Modifier.fillMaxWidth(),
         shape = cardShape,
+        // Only open requests are red, as a soft colour block. Finished requests are plain white cards.
         color = if (!completed) oliveTintWash(colors.error, ElevatedPaper, if (LocalOliveDark.current) .14f else .05f) else ElevatedPaper,
         contentColor = colors.onSurface,
-        // Only open requests carry the red outline, so they stand apart from finished ones at a glance.
-        border = if (!completed) BorderStroke(1.5.dp, colors.error) else null,
+        border = null,
     ) {
         Column(
             Modifier.fillMaxWidth().padding(OliveSpace.lg),

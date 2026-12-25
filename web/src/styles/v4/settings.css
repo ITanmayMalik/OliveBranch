@@ -1,0 +1,93 @@
+/* Styles the settings, profile and activity. */
+.safe-shell.user-shell :is(.settings-screen, .profile-form) { max-width: 46rem; margin-inline: auto; }
+.safe-shell.user-shell .settings-screen { gap: 1.5rem; align-items: stretch; }
+.user-shell .settings-group { display: grid; gap: 0.6rem; min-width: 0; }
+.safe-shell.user-shell .settings-group > h2 {
+  margin: 0;
+  padding-inline: 0.35rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.user-shell :is(.settings-card, .settings-profile-card) {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
+}
+.user-shell .settings-card > * + * { border-top: 1px solid var(--line); }
+.user-shell .settings-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  color: var(--ink);
+  text-align: left;
+  transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
+}
+.user-shell .settings-profile-card:hover { border-color: var(--control-outline); box-shadow: var(--shadow-md); }
+.user-shell .settings-profile-card .avatar { width: 3.75rem; height: 3.75rem; font-size: 1.35rem; }
+
+/* One row: icon, words, then a control. */
+.user-shell .settings-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 0.9rem;
+  min-height: 4.25rem;
+  padding: 0.75rem 1rem;
+}
+.user-shell .settings-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-control);
+}
+.user-shell .settings-copy { display: grid; flex: 1 1 9rem; gap: 0.15rem; min-width: 0; overflow-wrap: anywhere; }
+.user-shell .settings-copy > strong { font-size: 1rem; font-weight: 600; line-height: 1.35; }
+.user-shell .settings-copy > small { color: var(--muted); font-size: 0.88rem; line-height: 1.4; }
+.user-shell .settings-item > select { flex: 0 1 13rem; width: auto; min-width: 0; min-height: 2.75rem; }
+.user-shell .settings-chevron {
+  flex: none;
+  color: var(--muted);
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+.user-shell .settings-note { margin: 0; padding-inline: 0.35rem; color: var(--muted); font-size: 0.88rem; }
+
+/* Rows that open to a form. */
+.user-shell .settings-fold > summary {
+  flex-wrap: nowrap;
+  border-radius: var(--radius-card);
+  cursor: pointer;
+  list-style: none;
+}
+.user-shell .settings-fold > summary::-webkit-details-marker { display: none; }
+.user-shell .settings-fold > summary:hover { background: var(--soft); }
+.user-shell .settings-fold > summary:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
+.user-shell .settings-fold[open] > summary .settings-chevron { transform: rotate(180deg); }
+.user-shell .settings-fold-body { padding: 0.25rem 1rem 1.1rem; }
+/* The recovery card is shared with staff pages; here the row already gives its frame and title. */
+.safe-shell.user-shell .settings-fold-body > .panel { padding: 0; border: 0; box-shadow: none; }
+.user-shell .settings-fold-body > .panel > h2 { display: none; }
+
+/* Profile */
+.user-shell .profile-email-switch {
+  margin-block: 0.25rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.user-shell .profile-email-switch:has(input:disabled) { cursor: default; }
+.user-shell .profile-email-switch > input:disabled { cursor: default; opacity: 0.55; }
+
+/* Activity */
+.user-shell .activity-list > article { align-items: center; }
+.user-shell .activity-list p { font-size: 0.88rem; }
+.user-shell .activity-list time { font-size: 0.82rem; }
+@media (max-width: 30rem) {
+  .user-shell .activity-list > article { flex-wrap: wrap; }
+  .user-shell .activity-list > article > div { flex: 1 1 10rem; min-width: 0; }
+  .user-shell .activity-list time { max-width: none; margin-left: 3.5rem; text-align: left; }
+}

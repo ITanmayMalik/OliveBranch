@@ -57,6 +57,12 @@ private const val CAMERA_ANIMATION_MS = 220
 /** Size of the round Close and flip buttons. */
 internal val CameraButtonSize = 56.dp
 
+/**
+ * Space kept free above the safe bottom edge for the bottom-end Quick Exit: its 12 dp gap, its 56 dp height
+ * and a margin. Camera controls and the review panel stop above this line, so nothing sits under Quick Exit.
+ */
+internal val CameraQuickExitClearance = 88.dp
+
 /** Dark round backing that keeps a white camera icon readable over any scene. */
 @Composable
 internal fun CameraRoundButton(modifier: Modifier = Modifier, content: @Composable () -> Unit) {

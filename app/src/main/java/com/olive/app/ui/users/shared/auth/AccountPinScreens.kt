@@ -58,11 +58,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.security.InputPolicy
+import com.olive.app.ui.shared.OliveBlock
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveNotice
 import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.oliveErrorShake
 import com.olive.app.ui.shared.rememberResourceText
@@ -286,6 +288,8 @@ internal fun SystemPinPrompt(session: SessionViewModel, challenge: Int) {
             verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         ) {
             OliveIconBadge(Icons.Outlined.Lock, OliveTileColor.Leaf, 64.dp)
+            // The PIN title and its field sit on a soft colour block, with the field as a white card.
+            OliveBlock(OliveTint.Sun) {
             Text(
                 stringResource(R.string.enter_pin),
                 style = MaterialTheme.typography.headlineLarge,
@@ -333,6 +337,7 @@ internal fun SystemPinPrompt(session: SessionViewModel, challenge: Int) {
                         },
                     )
                 }
+            }
             }
             Status(session)
             Button(onClick = ::submit, enabled = !session.account.busy,

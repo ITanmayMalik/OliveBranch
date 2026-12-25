@@ -19,7 +19,7 @@ export function PasswordRecoveryCard({
     <section className="panel" data-walkthrough-id="settings-password-recovery">
       <h2>Password recovery</h2>
       <p>
-        Use your account password to unlock encrypted documents, notes, and conversations across devices. Recovery keys stay on your device; Firebase Authentication separately verifies your sign-in password.
+        Open your documents, notes and messages on any device with your account password.
       </p>
       {s.passwordRecoveryEnrolled === null ? (
         <p className="help-note">Checking recovery status…</p>
@@ -29,7 +29,7 @@ export function PasswordRecoveryCard({
             <ShieldCheck size={16} aria-hidden="true" /> Password recovery is active for this account.
           </p>
           {s.hasEncryptedAccess && (
-            <p className="help-note">Encrypted access is unlocked for this browser tab. You can also verify your current password to finish a pending recovery update.</p>
+            <p className="help-note">Unlocked in this tab. Enter your password to finish a pending update.</p>
           )}
             <form
               onSubmit={(event) => {
@@ -39,11 +39,10 @@ export function PasswordRecoveryCard({
                 void s.perform(async () => {
                   await s.recoverEncryptedAccess(entered, s.hasEncryptedAccess);
                   s.clearMessage();
-                  onNotice?.("Encrypted documents and messages are unlocked for this browser tab.");
+                  onNotice?.("Documents and messages are unlocked in this tab.");
                 });
               }}
             >
-              <p className="help-note">This is the same as your account password.</p>
               <Field
                 label="Account password"
                 type="password"
@@ -62,7 +61,7 @@ export function PasswordRecoveryCard({
         </>
       ) : s.passwordRecoveryKeysetExists ? (
         <p className="help-note">
-          An encrypted keyset already exists on another device. Enable password recovery on that device first so your existing encrypted data stays accessible.
+          Your data already exists on another device. Turn on password recovery there first.
         </p>
       ) : (
         <form

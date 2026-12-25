@@ -1,4 +1,5 @@
 // All safe-app roles: routes signed-in users between safe-app pages.
+import { EmergencyActionContext } from "../MapFrame";
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
 import {
   AlertTriangle,
@@ -27,11 +28,13 @@ import { Button, Modal } from "../../../components/SharedComponents";
 import { ThemePullChain } from "../../../components/AppearanceSettings";
 import { newEvent, type Page } from "../../../domain/DomainModels";
 import { accounts } from "../../../services/AccountService";
+import { ProfileAvatar } from "../auth/ProfilePhoto";
 import { observePlan } from "../../../services/SafetyPlanService";
 import { register } from "../../../services/MessagingService";
 import { submitEmergencyAlert } from "../../../services/EmergencyResponseService";
 import Activity from "./ActivityHistoryPage";
 import Home from "./SafeAppDashboard";
+import { PageGuide } from "./PageGuide";
 import Profile from "./AccountProfilePage";
 import SettingsPage from "./AccountSettingsPage";
 import Contacts from "../../user/contacts_and_notes/UserContactsPage";
@@ -217,7 +220,7 @@ export default function SafeApp() {
         action: activeTourStep?.action ?? null,
       }}
     >
-    <div className="safe-shell private-shell">
+    <div className="safe-shell private-shell user-shell">
       <aside className="safe-sidebar" data-menu-open={menuOpen}>
         <button className="safe-brand" type="button" onClick={() => navigate("Home")}>
           <span className="safe-brand-mark"><Leaf size={21} aria-hidden="true" /></span>
@@ -234,7 +237,7 @@ export default function SafeApp() {
               {items.filter(({ userOnly }) => !userOnly || p.role === "USER").map(({ page, label: itemLabel, icon: Icon }) => (
                 <button key={page} type="button" aria-current={s.page === page ? "page" : undefined}
                   onClick={() => navigate(page)}>
-                  <Icon size={18} aria-hidden="true" />
+                  <Icon size={20} aria-hidden="true" />
                   <span>{itemLabel}</span>
                 </button>
               ))}
@@ -242,28 +245,44 @@ export default function SafeApp() {
           ))}
         </nav>
         <div className="safe-sidebar-bottom">
-          <span className="avatar" aria-hidden="true">{p.username.charAt(0).toUpperCase()}</span>
+          <ProfileAvatar uid={uid} name={p.fullName || p.username} />
           <div><strong>@{p.username}</strong><small>Signed in</small></div>
         </div>
       </aside>
-      <div className="safe-main">
+      <div className="safe-main" data-page={s.page}>
         <header className="safe-header" data-settings-header="true">
           <div className="safe-heading">
             {s.page !== "Home" && (
               <button type="button" className="safe-icon-button" aria-label="Back to Safe Space"
-                onClick={() => navigate("Home")}><ArrowLeft size={22} aria-hidden="true" /></button>
+                onClick={() => navigate("Home")}><ArrowLeft size={24} aria-hidden="true" /></button>
             )}
             <h1 tabIndex={-1} ref={heading}>{title}</h1>
-          </div>
-          {s.page === "Home" && (
-            <div className="safe-header-actions">
-              <button type="button" className="safe-icon-button" aria-label="Open settings" onClick={() => navigate("Settings")}>
-                <Settings size={21} aria-hidden="true" />
+            {s.page === "Home" && (
+              <button type="button" className="safe-icon-button safe-open-settings" aria-label="Open settings"
+                onClick={() => navigate("Settings")}>
+                <Settings size={24} aria-hidden="true" />
               </button>
+            )}
+          </div>
+          {p.role === "USER" && (
+            <div className="safe-header-actions safe-exit-actions">
+              <Button
+                variant="emergency"
+                onClick={() => {
+                  setEmergencyError("");
+                  setEmergencyOpen(true);
+                }}
+              >
+                <AlertTriangle size={18} aria-hidden="true" /> Emergency
+              </Button>
+              <Button variant="exit floating-quick-exit" onClick={triggerQuickExit}>
+                <LogOut size={18} aria-hidden="true" /> Quick Exit
+              </Button>
             </div>
           )}
-          <ThemePullChain />
         </header>
+        {/* Outside the sticky header, so the chain scrolls away instead of covering the page. */}
+        <div className="safe-theme-chain"><ThemePullChain /></div>
         <main id="main" tabIndex={-1}>
           {s.page !== "SafetyPlan" && completedAt > dismissedAt && (
             <div className="status-banner" role="status">
@@ -284,30 +303,18 @@ export default function SafeApp() {
             </div>
           )}
           <Suspense fallback={<p role="status">Opening {title?.toLowerCase()}…</p>}>
-            {s.page === "Walkthrough" ? <WalkthroughPage onStartTour={startTour} /> : <CurrentPage />}
+            {s.page === "Walkthrough" ? <WalkthroughPage onStartTour={startTour} /> : <EmergencyActionContext.Provider value={p.role === "USER" ? () => { setEmergencyError(""); setEmergencyOpen(true); } : null}>
+            <CurrentPage />
+            <PageGuide page={s.page} />
+          </EmergencyActionContext.Provider>}
           </Suspense>
         </main>
         <footer className="safe-footer">
           <button className="text-link" onClick={() => { setActiveTourStepId(null); void s.perform(s.signOut); }}>Sign out</button>
         </footer>
       </div>
-      {p.role === "USER" && (
-        <div className="floating-safe-actions">
-          <Button
-            variant="emergency floating-emergency"
-            onClick={() => {
-              setEmergencyError("");
-              setEmergencyOpen(true);
-            }}
-          >
-            <AlertTriangle size={17} aria-hidden="true" /> Emergency
-          </Button>
-          <Button variant="exit floating-quick-exit" onClick={triggerQuickExit}>
-            <LogOut size={17} aria-hidden="true" /> Quick Exit
-          </Button>
-        </div>
-      )}
-      {s.idleSeconds === null && (
+      {/* A step belongs to one page, so opening another page puts its card away. */}
+      {s.idleSeconds === null && activeTourStep?.tourPage === s.page && (
         <WalkthroughCoachmark
           role={p.role}
           activeStepId={activeTourStepId}
@@ -345,7 +352,6 @@ export default function SafeApp() {
             )}
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
               <Button onClick={s.noteInteraction}>Stay here</Button>
-              {p.role === "USER" && <Button variant="quiet" onClick={triggerQuickExit}>Quick Exit</Button>}
             </div>
           </div>
         </Modal>

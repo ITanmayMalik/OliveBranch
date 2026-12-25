@@ -9,7 +9,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -88,19 +88,27 @@ private fun EqualCellGrid(columns: Int, gap: Dp, modifier: Modifier = Modifier, 
     }
 }
 
-/** One of the four equal type filters. The selected one is solid green. */
+/** The colour block each type filter wears. */
+private fun DocumentFilter.tint() = when (this) {
+    DocumentFilter.All -> OliveTint.Lilac
+    DocumentFilter.Photos -> OliveTint.Sky
+    DocumentFilter.Videos -> OliveTint.Rose
+    DocumentFilter.Documents -> OliveTint.Sun
+}
+
+/** One of the four equal type filters. Each is a colour block; the selected one turns solid. */
 @Composable
 private fun DocumentFilterCell(option: DocumentFilter, selected: Boolean, onClick: () -> Unit) {
     val context = LocalContext.current
     val motion = remember(context) { isMotionEnabled(context) }
-    val scheme = MaterialTheme.colorScheme
+    val tint = option.tint()
     val color by animateColorAsState(
-        if (selected) scheme.primary else ElevatedPaper, if (motion) tween(180) else snap(), label = "Document filter",
+        if (selected) tint.solid else tint.soft, if (motion) tween(180) else snap(), label = "Document filter",
     )
-    val content = if (selected) scheme.onPrimary else Ink
-    val shape = oliveCorners(16.dp)
+    val content = if (selected) tint.onSolid else Ink
+    val shape = RoundedCornerShape(28.dp)
     Column(
-        Modifier.fillMaxSize().clip(shape).background(color).border(oliveFilterChipBorder(selected), shape)
+        Modifier.fillMaxSize().clip(shape).background(color)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .testTag("documents_filter_${option.name.lowercase()}")
             .padding(horizontal = OliveSpace.xs, vertical = 10.dp),
@@ -341,6 +349,21 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
                     onEvidenceChange = { evidence -> controller.setEvidence(file, uid, evidence) },
                     preview = controller.previewFor(file.id),
                     previewLoading = controller.isPreviewLoading(file.id),
+                )
+            }
+            // Short coloured tips fill the quiet space under the files. They never show document text.
+            if (!waiting && shown.isNotEmpty()) item(key = "documents_ideas", span = { GridItemSpan(maxLineSpan) }) {
+                OliveIdeas(
+                    ideas = listOf(
+                        OliveIdea(
+                            stringResource(R.string.documents_idea_offline),
+                            Icons.Outlined.Download, OliveTint.Mint, OliveShapes.Cookie,
+                        ),
+                        OliveIdea(
+                            stringResource(R.string.documents_idea_share),
+                            Icons.Outlined.Share, OliveTint.Sky, OliveShapes.Flower,
+                        ),
+                    ),
                 )
             }
         }

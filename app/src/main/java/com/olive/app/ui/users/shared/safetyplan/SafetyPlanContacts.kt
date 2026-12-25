@@ -139,7 +139,7 @@ internal fun SafetyPlanContactPicker(
                     shape = MaterialTheme.shapes.medium,
                     color = ElevatedPaper,
                     border = if (contact.id in selectedIds) BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-                    else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    else null,
                 ) {
                     Column(
                         Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm),
@@ -212,7 +212,6 @@ internal fun SafetyPlanContactPicker(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
             color = ElevatedPaper,
-            border = BorderStroke(0.5.dp, OliveHairline),
         ) {
             var showContactErrors by remember { mutableStateOf(false) }
             var contactShake by remember { mutableIntStateOf(0) }
@@ -289,7 +288,6 @@ internal fun SafetyPlanContactPicker(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
             color = ElevatedPaper,
-            border = BorderStroke(0.5.dp, OliveHairline),
         ) {
             Row(
                 Modifier.padding(OliveSpace.md),

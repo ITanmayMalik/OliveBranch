@@ -1,5 +1,5 @@
 // Admins: lists active and resolved emergency alerts, opens encrypted report PDFs, and displays live locations.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Clock, ExternalLink, FileText, MapPin, RotateCcw } from "lucide-react";
 import { Button, Empty } from "../../components/SharedComponents";
 import {
@@ -41,6 +41,13 @@ export function AdminEmergencyResponsePanel({
     };
   }, [viewer?.url]);
 
+  // Decryption can finish after the page closes, so a late report is dropped at once.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
   const activeAlerts = alerts.filter((item) => item.resolvedAt <= 0);
   const resolvedAlerts = alerts.filter((item) => item.resolvedAt > 0);
   const visible = tab === "active" ? activeAlerts : resolvedAlerts;
@@ -62,6 +69,10 @@ export function AdminEmergencyResponsePanel({
     });
     try {
       const opened = await openEmergencyReportPdf(identity, alert.mediaId);
+      if (!mounted.current) {
+        URL.revokeObjectURL(opened.url);
+        return;
+      }
       setViewer(opened);
     } catch (failure) {
       setCardErrors((prev) => ({
@@ -98,27 +109,26 @@ export function AdminEmergencyResponsePanel({
         <div>
           <h2>Emergency alerts</h2>
           <p>
-            Review incoming emergency requests, decrypt report PDFs in your browser, and check live coordinates. This
-            workspace does not dispatch emergency services.
+            This workspace does not dispatch emergency services.
           </p>
         </div>
-        <div className="emergency-tabs" role="tablist" aria-label="Emergency status filter">
-          <Button
-            variant={tab === "active" ? "" : "outline"}
+        <div className="organization-segments" role="tablist" aria-label="Emergency status filter">
+          <button
+            type="button"
             role="tab"
             aria-selected={tab === "active"}
             onClick={() => setTab("active")}
           >
-            Active ({activeAlerts.length})
-          </Button>
-          <Button
-            variant={tab === "resolved" ? "" : "outline"}
+            <AlertTriangle size={16} aria-hidden="true" /> Active ({activeAlerts.length})
+          </button>
+          <button
+            type="button"
             role="tab"
             aria-selected={tab === "resolved"}
             onClick={() => setTab("resolved")}
           >
-            Resolved ({resolvedAlerts.length})
-          </Button>
+            <CheckCircle2 size={16} aria-hidden="true" /> Resolved ({resolvedAlerts.length})
+          </button>
         </div>
       </div>
 
@@ -141,8 +151,8 @@ export function AdminEmergencyResponsePanel({
           }
         >
           {tab === "active"
-            ? "New emergency requests submitted from the mobile app appear here in real time."
-            : "Resolved alerts remain archived here and can be reopened at any time."}
+            ? "New requests appear here right away."
+            : "Resolved alerts stay here and can be reopened."}
         </Empty>
       ) : (
         <div className="emergency-grid">
@@ -182,20 +192,8 @@ export function AdminEmergencyResponsePanel({
                 </div>
 
                 <div className="emergency-actions">
-                  {alert.mediaId ? (
-                    <Button
-                      disabled={openingId === alert.id}
-                      onClick={() => void openPdf(alert)}
-                    >
-                      <FileText size={16} aria-hidden="true" />{" "}
-                      {openingId === alert.id ? "Decrypting PDF…" : "Open report PDF"}
-                    </Button>
-                  ) : (
-                    <p className="emergency-waiting">Waiting for report PDF upload…</p>
-                  )}
-
                   <Button
-                    variant="outline"
+                    variant={isResolved ? "outline" : ""}
                     aria-expanded={onTrackOnMap ? undefined : trackingOpen}
                     onClick={() => {
                       if (onTrackOnMap) onTrackOnMap(alert.ownerUid);
@@ -206,8 +204,21 @@ export function AdminEmergencyResponsePanel({
                     {onTrackOnMap || !trackingOpen ? "Track live location" : "Hide live location"}
                   </Button>
 
+                  {alert.mediaId ? (
+                    <Button
+                      variant="outline"
+                      disabled={openingId === alert.id}
+                      onClick={() => void openPdf(alert)}
+                    >
+                      <FileText size={16} aria-hidden="true" />{" "}
+                      {openingId === alert.id ? "Opening PDF…" : "Open report PDF"}
+                    </Button>
+                  ) : (
+                    <p className="emergency-waiting">Waiting for report PDF upload…</p>
+                  )}
+
                   <Button
-                    variant="quiet"
+                    variant="outline"
                     disabled={resolvingId === alert.id || session.busy}
                     onClick={() => void toggleResolved(alert, !isResolved)}
                   >
@@ -263,7 +274,7 @@ export function AdminEmergencyResponsePanel({
       {activeLiveLocations.length > 0 && (
         <section className="panel">
           <h2>Active emergency live locations ({activeLiveLocations.length})</h2>
-          <div className="emergency-grid" style={{ marginTop: "0.75rem" }}>
+          <div className="emergency-grid">
             {activeLiveLocations.map((point) => (
               <div key={point.uid} className="emergency-location-box">
                 <p>

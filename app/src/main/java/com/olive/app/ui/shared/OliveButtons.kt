@@ -47,17 +47,17 @@ import com.olive.app.R
 private val OliveButtonElevation: ButtonElevation
     @Composable get() = if (LocalOliveCover.current) ButtonDefaults.buttonElevation(
         defaultElevation = 4.dp, pressedElevation = 1.dp, focusedElevation = 4.dp, hoveredElevation = 6.dp,
-    ) else ButtonDefaults.buttonElevation(3.dp, 0.dp, 3.dp, 5.dp, 0.dp)
+    ) else ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp)
 
 private val OliveTonalElevation: ButtonElevation
     @Composable get() = if (LocalOliveCover.current) ButtonDefaults.filledTonalButtonElevation(
         defaultElevation = 2.dp, pressedElevation = 0.dp, focusedElevation = 2.dp, hoveredElevation = 4.dp,
-    ) else ButtonDefaults.filledTonalButtonElevation(1.dp, 0.dp, 1.dp, 2.dp, 0.dp)
+    ) else ButtonDefaults.filledTonalButtonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp)
 
 /** Olive label on a soft olive fill, or the original colours inside a cover. */
-/** Fine edge that keeps filled buttons easy to find; null while disabled so it does not look pressable. */
+/** Fine edge on filled cover buttons. Private buttons are flat colour, so they have none. */
 @Composable
-private fun oliveGlassEdge(enabled: Boolean): BorderStroke? = if (!enabled) null else BorderStroke(
+private fun oliveGlassEdge(enabled: Boolean): BorderStroke? = if (!enabled || !LocalOliveCover.current) null else BorderStroke(
     1.dp,
     Brush.verticalGradient(listOf(Color.White.copy(alpha = .22f), Color.Black.copy(alpha = .22f))),
 )
@@ -118,7 +118,7 @@ internal fun OliveButton(
 ) {
     val source = rememberOliveInteraction(interactionSource)
     androidx.compose.material3.Button(
-        onClick, modifier.olivePress(source, enabled).oliveButtonSize().oliveGloss(shape, enabled), enabled, shape, colors.withOliveContrast(MaterialTheme.colorScheme), elevation, border,
+        onClick, modifier.olivePress(source, enabled).oliveButtonSize().oliveGloss(shape, enabled && LocalOliveCover.current), enabled, shape, colors.withOliveContrast(MaterialTheme.colorScheme), elevation, border,
         contentPadding, source, content,
     )
 }

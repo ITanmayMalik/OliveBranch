@@ -6,7 +6,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -88,30 +87,23 @@ internal fun SettingsGroups(session: SessionViewModel, profile: UserProfile, cho
 private fun SettingsProfileCard(session: SessionViewModel, profile: UserProfile) {
     val photo = rememberProfilePhoto(session.coverAccountId)
     val name = profile.fullName.ifBlank { profile.username }
-    val shape = MaterialTheme.shapes.large
-    Surface(
+    // A block of colour at the top of the page. It stops short of the pull chain, which hangs at the top end.
+    OliveBlock(
         onClick = { session.navigation.openSafePage(SafePage.Profile) },
-        modifier = Modifier.fillMaxWidth().oliveLayer(OliveLevel.Group, shape).testTag("settings_profile_card"),
-        shape = shape,
-        color = ElevatedPaper,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        tint = OliveTint.Mint,
+        modifier = Modifier.fillMaxWidth().padding(end = SettingsChainReserve).testTag("settings_profile_card"),
+        curve = OliveCurve.BottomEnd,
     ) {
-        Column(
-            // The appearance cord hangs over the end of the picture row, so the name sits on its own line below it.
-            Modifier.fillMaxWidth().padding(OliveSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
             ProfilePhotoAvatar(photo.image, name, 72.dp)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(stringResource(R.string.my_profile), style = MaterialTheme.typography.bodyMedium, color = Muted)
-                }
-                Icon(
-                    Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(24.dp),
-                    tint = MaterialTheme.colorScheme.outline,
-                )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.my_profile), style = MaterialTheme.typography.bodyMedium, color = Muted)
             }
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.outline,
+            )
         }
     }
 }

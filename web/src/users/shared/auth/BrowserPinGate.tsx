@@ -39,7 +39,7 @@ export default function BrowserPinGate() {
       <section className="access-card pin-card" aria-labelledby="pin-heading">
         <span className="access-mark"><LockKeyhole size={23} aria-hidden="true" /></span>
         <h1 id="pin-heading">Enter your PIN</h1>
-        <p id="pin-hint">Use your {pinLength ?? "4–6"}-digit browser PIN.</p>
+        <p id="pin-hint">{pinLength ?? "4–6"} digits</p>
         <form
           className="pin-form"
           onSubmit={(event) => {

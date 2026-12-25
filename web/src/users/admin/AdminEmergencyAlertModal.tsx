@@ -1,3 +1,4 @@
+// Admins: interrupts any page with the newest emergency that has not been acknowledged.
 import { AlertTriangle, Clock, ExternalLink, FileText, MapPin } from "lucide-react";
 import { Button, Modal } from "../../components/SharedComponents";
 import type { AdminLiveLocation, EmergencyReport } from "../../services/EmergencyResponseService";

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="documents_idea_offline">Gardez une copie hors ligne pour l\'ouvrir sans réseau.</string>
+    <string name="documents_idea_share">Partagez seulement avec des personnes de confiance, et arrêtez le partage à tout moment.</string>
+</resources>

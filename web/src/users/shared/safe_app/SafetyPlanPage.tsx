@@ -1,6 +1,6 @@
 // All safe-app roles: shows and edits safety plans for allowed roles.
 import { useEffect, useRef, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { Check, ChevronRight, Paperclip, Plus, ShieldCheck } from "lucide-react";
 import { Button, Empty, Modal } from "../../../components/SharedComponents";
 import { accounts, cloudMode } from "../../../services/AccountService";
 import {
@@ -42,11 +42,35 @@ const label = (value: string) =>
     /(^|_)(\w)/g,
     (_, space, letter) => `${space ? " " : ""}${letter.toUpperCase()}`,
   );
+// Short names used by the section tabs.
+const tabLabel = (section: string) =>
+  section === "documents" ? "Documents" : section === "grab" ? "Quick-grab" : label(section);
+// An answer open in the question sheet. The text it started from shows whether someone else changed the step.
+type OpenAnswer = {
+  openId: string;
+  key: string;
+  section: string;
+  itemId: string;
+  text: string;
+  originalText: string;
+  isNew: boolean;
+  error?: string;
+};
 export default function SafetyPlan() {
   const session = useSession();
   const identity = accounts.identity;
   const [plan, setPlan] = useState<Plan | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [edit, setEdit] = useState<OpenAnswer | null>(null);
+  const [activeSection, setActiveSection] = useState("");
+  const answerRef = useRef<HTMLTextAreaElement>(null);
+  // Slow saves and uploads finish later, so they read the newest plan and check the page is still open.
+  const planRef = useRef(plan);
+  planRef.current = plan;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const [feedback, setFeedback] = useState("");
   const [activeKind, setActiveKind] = useState<"primary" | "backup">("primary");
   const wt = useWalkthroughAction();
@@ -62,9 +86,6 @@ export default function SafetyPlan() {
   const [sharedOwners, setSharedOwners] = useState<Awaited<ReturnType<typeof sharedPlans>>>([]);
   const [friends, setFriends] = useState<Friend[]>([]);
   const [selectedContacts, setSelectedContacts] = useState<string[]>([]);
-  const baseRevisions = useRef<Record<string, number>>({});
-  const baseValues = useRef<Record<string, string>>({});
-  const lastAttempt = useRef<{ key: string; value: string } | null>(null);
   const [localConflict, setLocalConflict] = useState<{ key: string; mine: string } | null>(null);
   const [keepMine, setKeepMine] = useState(false);
   const remoteConflictKey = Object.keys(plan?.pendingConflicts ?? {})[0];
@@ -78,7 +99,7 @@ export default function SafetyPlan() {
     setDocuments([]);
     setDocumentError("");
     const failed = () => {
-      if (active) setDocumentError("Unable to load your encrypted documents.");
+      if (active) setDocumentError("Unable to load your documents.");
     };
     void observeBrowserDocuments(identity, (files) => {
       if (active) {
@@ -180,38 +201,16 @@ export default function SafetyPlan() {
     setPlan(null);
     setViewer(null);
     setLocalConflict(null);
-    baseRevisions.current = {};
-    baseValues.current = {};
+    setEdit(null);
     if (!ownerUid) return;
     void loadPlan(ownerUid, editable && Boolean(session.profile?.affectedNames.trim()))
       .then(async (value) => {
         if (!live) return;
         setPlan(value);
-        setDrafts(
-          Object.fromEntries(
-            Object.entries(value.fields).map(([key, field]) => [
-              key,
-              field.value,
-            ]),
-          ),
-        );
-        let latest = value;
         const cleanup = await observePlan(
           value.ownerUid,
           (remote) => {
-            if (!live) return;
-            const previous = latest;
-            latest = remote;
-            setPlan(remote);
-            setDrafts((current) => {
-              const next = { ...current };
-              for (const [key, field] of Object.entries(remote.fields)) {
-                const oldValue = previous.fields[key]?.value ?? "";
-                if (!(key in baseRevisions.current) && (current[key] ?? oldValue) === oldValue)
-                  next[key] = field.value;
-              }
-              return next;
-            });
+            if (live) setPlan(remote);
           },
           (error) => {
             if (!live) return;
@@ -219,6 +218,7 @@ export default function SafetyPlan() {
             if (!editable) {
               setPlan(null);
               setViewer(null);
+              setEdit(null);
             }
           },
         );
@@ -240,41 +240,48 @@ export default function SafetyPlan() {
     key: string,
     items: SafetyChecklistItem[],
     message: string,
+    revision?: number,
+    baseValue?: string,
   ) => {
-    if (!plan) return;
+    const latest = planRef.current;
+    if (!latest) return;
     const value = writeSafetyChecklist(items);
     if (value.length > 4000) throw new Error("This section is full. Remove a step or document before adding more.");
-    setDrafts((current) => ({ ...current, [key]: value }));
-    const { plan: next, conflicts, conflictValues } = await saveField(
-      plan, key, value, baseRevisions.current[key], baseValues.current[key],
-    );
-    delete baseRevisions.current[key];
-    delete baseValues.current[key];
+    const { plan: next, conflicts, conflictValues } = await saveField(latest, key, value, revision, baseValue);
+    planRef.current = next;
     setPlan(next);
     if (conflicts.includes(key) && next.fields[key]?.value !== value) {
       setLocalConflict({ key, mine: conflictValues?.[key] ?? value });
       return;
     }
-    setDrafts((current) => ({
-      ...current,
-      [key]: next.fields[key]?.value ?? value,
-    }));
     setFeedback(message);
+    return next;
+  };
+
+  // A slow save must not close or mark a sheet that was opened after it started.
+  const closeAnswer = (openId: string) => setEdit((current) => current?.openId === openId ? null : current);
+  // Errors are repeated inside the sheet because the page banner is hidden behind it.
+  const sheetAction = (work: () => Promise<void>) => {
+    const openId = edit?.openId;
+    const mark = (error?: string) =>
+      setEdit((current) => current && current.openId === openId ? { ...current, error } : current);
+    mark();
+    void session.perform(async () => {
+      try {
+        await work();
+      } catch (error) {
+        mark(error instanceof Error && error.message.startsWith("This section is full")
+          ? error.message : "Not saved. Try again.");
+        throw error;
+      }
+    });
   };
 
   useEffect(() => {
-    if (!editable || !plan || session.busy || conflictKey) return;
-    const key = Object.keys(baseRevisions.current).find((field) =>
-      drafts[field] !== plan.fields[field]?.value &&
-      (lastAttempt.current?.key !== field || lastAttempt.current.value !== drafts[field]),
-    );
-    if (!key) return;
-    const timer = window.setTimeout(() => {
-      lastAttempt.current = { key, value: drafts[key] };
-      void session.perform(() => updateSection(key, readSafetyChecklist(drafts[key]), `${label(key)} saved.`));
-    }, 75);
+    if (!edit?.isNew) return;
+    const timer = window.setTimeout(() => answerRef.current?.focus(), 0);
     return () => window.clearTimeout(timer);
-  }, [drafts, plan, editable, session.busy, conflictKey]);
+  }, [edit?.itemId]);
 
   if (!cloudMode)
     return (
@@ -286,25 +293,87 @@ export default function SafetyPlan() {
   if (!plan)
     return (
       <Empty title={!editable && feedback ? feedback : "Opening safety plans…"}>
-        {editable && feedback ? feedback : !feedback ? "Loading the latest sections." : null}
+        {editable && feedback ? feedback : null}
       </Empty>
     );
 
-  const changeAttachment = (
-    key: string, items: SafetyChecklistItem[], itemId: string,
-    documentId: string, attach: boolean,
-  ) => updateSection(key, items.map((item) => {
-    if (item.id !== itemId) return item;
-    const attachmentIds = (item.attachmentIds ?? []).filter((id) => id !== documentId);
-    const excludedAttachmentIds = (item.excludedAttachmentIds ?? []).filter((id) => id !== documentId);
-    return {
-      ...item,
-      attachmentIds: attach ? [...attachmentIds, documentId].slice(-80) : attachmentIds,
-      excludedAttachmentIds: attach ? excludedAttachmentIds : [...excludedAttachmentIds, documentId].slice(-80),
-    };
-  }), attach ? "Document attached." : "Document removed from this step.");
+  const changeAttachment = async (
+    key: string, itemId: string, documentId: string, attach: boolean,
+  ) => {
+    const items = readSafetyChecklist(planRef.current?.fields[key]?.value ?? "");
+    await updateSection(key, items.map((item) => {
+      if (item.id !== itemId) return item;
+      const attachmentIds = (item.attachmentIds ?? []).filter((id) => id !== documentId);
+      const excludedAttachmentIds = (item.excludedAttachmentIds ?? []).filter((id) => id !== documentId);
+      return {
+        ...item,
+        attachmentIds: attach ? [...attachmentIds, documentId].slice(-80) : attachmentIds,
+        excludedAttachmentIds: attach ? excludedAttachmentIds : [...excludedAttachmentIds, documentId].slice(-80),
+      };
+    }), attach ? "Document attached." : "Document removed from this step.");
+  };
+
+  const attachmentsFor = (key: string, item: SafetyChecklistItem) => {
+    const tag = ("safety-plan:" + key + ":" + item.id).slice(0, 80);
+    return [...new Set([
+      ...(item.attachmentIds ?? []),
+      ...documents.filter((file) => file.tags?.includes(tag)).map((file) => file.id),
+    ])].filter((id) => !item.excludedAttachmentIds?.includes(id));
+  };
+  const documentLink = (id: string) => {
+    const document = documents.find((file) => file.id === id && file.ownerUid === plan.ownerUid);
+    return document?.approved ? (
+      <button type="button" className="text-link" disabled={session.busy}
+        onClick={() => void session.perform(async () => {
+          const url = await openBrowserDocument(document);
+          if (mounted.current) setViewer({ document, url });
+          else URL.revokeObjectURL(url);
+        })}>
+        {document.name}
+      </button>
+    ) : <span>{document?.name ?? "Document unavailable"}</span>;
+  };
+  const openAnswer = (key: string, section: string, item: SafetyChecklistItem, isNew = false) => {
+    setEdit({
+      openId: crypto.randomUUID(), key, section, itemId: item.id,
+      text: item.text, originalText: item.text, isNew,
+    });
+  };
+  const saveAnswer = () => {
+    if (!edit) return;
+    const field = plan.fields[edit.key];
+    const latest = readSafetyChecklist(field?.value ?? "");
+    const current = latest.find((item) => item.id === edit.itemId);
+    if (!edit.isNew && (edit.text === edit.originalText || current?.text === edit.text)) {
+      setEdit(null);
+      return;
+    }
+    const items = current
+      ? latest.map((item) => item.id === edit.itemId ? { ...item, text: edit.text } : item)
+      : [...latest, { id: edit.itemId, text: edit.text, checked: false }];
+    // Someone else changed or removed this step while it was open, so the user chooses which to keep.
+    if (!edit.isNew && current?.text !== edit.originalText) {
+      setLocalConflict({ key: edit.key, mine: writeSafetyChecklist(items) });
+      setEdit(null);
+      return;
+    }
+    sheetAction(async () => {
+      await updateSection(edit.key, items, `${label(edit.section)} ${edit.isNew ? "step added." : "saved."}`,
+        field?.revision ?? 0, field?.value ?? "");
+      // A conflict is shown in its own dialog, which holds what was typed.
+      closeAnswer(edit.openId);
+    });
+  };
 
   const kind = activeKind;
+  const sections = [...safetySections, ...olderSafetySections.filter((section) =>
+    readSafetyChecklist(plan.fields[`${kind}_${section}`]?.value ?? "").length > 0,
+  )];
+  const allItems = sections.flatMap((section) => readSafetyChecklist(plan.fields[`${kind}_${section}`]?.value ?? ""));
+  const ready = allItems.filter((item) => item.checked).length;
+  const editingItem = edit
+    ? readSafetyChecklist(plan.fields[edit.key]?.value ?? "").find((item) => item.id === edit.itemId)
+    : undefined;
   return (
     <div className="safety-plan-web">
       {feedback && (
@@ -319,7 +388,6 @@ export default function SafetyPlan() {
         <section className="panel shared-plan-heading">
           <div>
             <h2>{plan.ownerName ? plan.ownerName + "’s safety plan" : "Shared safety plan"}</h2>
-            <p>View the primary and backup plans shared with you.</p>
           </div>
           {sharedOwners.length > 1 && (
             <label className="field">
@@ -335,7 +403,7 @@ export default function SafetyPlan() {
       )}
       <div className="safety-workspace">
         <div className="safety-workspace-nav">
-          <div className="safety-plan-tabs" role="tablist" aria-label="Safety plans">
+          <div className="safety-plan-tabs" role="tablist" aria-label="Safety plans" data-kind={activeKind}>
             {(["primary", "backup"] as const).map((kind) => (
               <button
                 key={kind}
@@ -359,25 +427,35 @@ export default function SafetyPlan() {
               </button>
             ))}
           </div>
-          <p className="safety-rail-label" aria-hidden="true">Checklists</p>
+          <div className="safety-plan-progress">
+            <progress max={Math.max(allItems.length, 1)} value={ready} aria-label="Plan progress" />
+            <span>{ready} of {allItems.length} ready</span>
+          </div>
           <nav className="safety-section-links" aria-label="Jump to a checklist">
-            {safetySections.map((section) => (
-              <button key={section} type="button" onClick={() => {
-                const checklist = document.getElementById(`${activeKind}_${section}`);
-                checklist?.focus({ preventScroll: true });
-                checklist?.scrollIntoView({ block: "start" });
-              }}>{section === "documents" ? "Documents" : section === "grab" ? "Quick-grab" : label(section)}</button>
-            ))}
+            {safetySections.map((section) => {
+              const items = readSafetyChecklist(plan.fields[`${kind}_${section}`]?.value ?? "");
+              const complete = items.length > 0 && items.every((item) => item.checked);
+              return (
+                <button key={section} type="button" aria-current={activeSection === section ? "true" : undefined}
+                  onClick={() => {
+                    setActiveSection(section);
+                    const checklist = document.getElementById(`${activeKind}_${section}`);
+                    checklist?.focus({ preventScroll: true });
+                    checklist?.scrollIntoView({ block: "start" });
+                  }}>
+                  {tabLabel(section)}
+                  {complete && <Check size={16} aria-hidden="true" />}
+                </button>
+              );
+            })}
           </nav>
         </div>
         <section key={kind} className="safety-plan-group" id={kind + "-plan-panel"}
           role="tabpanel" aria-labelledby={kind + "-plan-tab"}>
           <div className="safety-checklist-stack">
-            {[...safetySections, ...olderSafetySections.filter((section) =>
-              readSafetyChecklist(drafts[`${kind}_${section}`] ?? "").length > 0,
-            )].map((section) => {
+            {sections.map((section) => {
               const key = `${kind}_${section}`;
-              const items = readSafetyChecklist(drafts[key] ?? "");
+              const items = readSafetyChecklist(plan.fields[key]?.value ?? "");
               return (
                 <fieldset className="safety-checklist" id={key} key={key} tabIndex={-1}>
                   <legend>{label(section)}</legend>
@@ -387,142 +465,45 @@ export default function SafetyPlan() {
                   <div className="safety-checklist-items">
                     {items.map((item, index) => {
                       const linkedContact = item.id.startsWith("trusted-contact:");
-                      const attachmentTag = ("safety-plan:" + key + ":" + item.id).slice(0, 80);
-                      const attachedIds = [...new Set([
-                        ...(item.attachmentIds ?? []),
-                        ...documents.filter((file) => file.tags?.includes(attachmentTag)).map((file) => file.id),
-                      ])].filter((id) => !item.excludedAttachmentIds?.includes(id));
+                      const files = section === "documents" ? attachmentsFor(key, item) : [];
                       return (
-                        <div className="safety-checklist-row" key={item.id}>
-                          <input
-                            type="checkbox"
-                            checked={item.checked}
-                            disabled={!editable}
-                            aria-label={`${safetyChecklistText(item)}, ${item.checked ? "checked" : "unchecked"}`}
-                            onChange={(event) => {
-                              const changed = items.map((candidate) =>
-                                candidate.id === item.id
-                                  ? { ...candidate, checked: event.target.checked }
-                                  : candidate,
-                              );
-                              void session.perform(() =>
-                                updateSection(key, changed, `${label(section)} saved.`),
-                              );
-                            }}
-                          />
+                        <div className={"safety-question" + (item.checked ? " done" : "")} key={item.id}>
+                          <label className="safety-question-check">
+                            <input
+                              type="checkbox"
+                              checked={item.checked}
+                              disabled={!editable || session.busy}
+                              aria-label={`${safetyChecklistText(item)}, ${item.checked ? "checked" : "unchecked"}`}
+                              onChange={(event) => {
+                                const changed = items.map((candidate) =>
+                                  candidate.id === item.id
+                                    ? { ...candidate, checked: event.target.checked }
+                                    : candidate,
+                                );
+                                void session.perform(async () => {
+                                  await updateSection(key, changed, `${label(section)} saved.`);
+                                });
+                              }}
+                            />
+                          </label>
                           {linkedContact || !editable ? (
-                            <span className={item.checked ? "completed" : ""}>
+                            <span className="safety-question-text">
                               {safetyChecklistText(item) || "Empty step"}
                             </span>
                           ) : (
-                            <input
-                              type="text"
-                              readOnly={session.busy}
-                              value={item.text}
-                              maxLength={1000}
-                              aria-label={`${label(section)} step ${index + 1}`}
-                              onChange={(event) => {
-                                lastAttempt.current = null;
-                                baseRevisions.current[key] ??= plan.fields[key]?.revision ?? 0;
-                                baseValues.current[key] ??= plan.fields[key]?.value ?? "";
-                                const changed = items.map((candidate) =>
-                                  candidate.id === item.id
-                                    ? { ...candidate, text: event.target.value }
-                                    : candidate,
-                                );
-                                setDrafts((current) => ({
-                                  ...current,
-                                  [key]: writeSafetyChecklist(changed),
-                                }));
-                              }}
-                              onBlur={() => {
-                                if (session.busy) return;
-                                const changed = readSafetyChecklist(drafts[key] ?? "");
-                                if (writeSafetyChecklist(changed) === plan.fields[key]?.value) {
-                                  delete baseRevisions.current[key];
-                                  delete baseValues.current[key];
-                                  return;
-                                }
-                                void session.perform(() =>
-                                  updateSection(key, changed, `${label(section)} saved.`),
-                                );
-                              }}
-                            />
-                          )}
-                          {editable && !linkedContact && (
-                            <button
-                              type="button"
-                              className="safety-remove-step"
-                              aria-label={`Remove ${label(section)} step ${index + 1}`}
-                              onClick={() =>
-                                void session.perform(() =>
-                                  updateSection(
-                                    key,
-                                    items.filter((candidate) => candidate.id !== item.id),
-                                    `${label(section)} step removed.`,
-                                  ),
-                                )
-                              }
-                            >
-                              Remove
+                            <button type="button" className="safety-question-open"
+                              aria-label={`${label(section)} step ${index + 1}: ${item.text || "Add answer"}`}
+                              onClick={() => openAnswer(key, section, item)}>
+                              <span className="safety-question-text">{item.text || "Add answer"}</span>
+                              {files.length > 0 && <span className="safety-question-files">
+                                <Paperclip size={14} aria-hidden="true" />{files.length}
+                              </span>}
+                              <ChevronRight size={20} aria-hidden="true" />
                             </button>
                           )}
-                          {section === "documents" && (
+                          {files.length > 0 && (
                             <div className="safety-step-documents">
-                              {attachedIds.map((id) => {
-                                const document = documents.find((file) => file.id === id && file.ownerUid === plan.ownerUid);
-                                return (
-                                  <div className="safety-step-document" key={id}>
-                                    {document?.approved ? (
-                                      <button type="button" className="text-link" disabled={session.busy}
-                                        onClick={() => void session.perform(async () => {
-                                          const url = await openBrowserDocument(document);
-                                          setViewer({ document, url });
-                                        })}>
-                                        {document.name}
-                                      </button>
-                                    ) : <span>{document?.name ?? "Document unavailable"}</span>}
-                                    {editable && (
-                                      <button type="button" className="safety-remove-step" disabled={session.busy}
-                                        aria-label={"Remove attachment " + (document?.name ?? "from step " + (index + 1))}
-                                        onClick={() => void session.perform(() => changeAttachment(key, items, item.id, id, false))}>
-                                        Remove
-                                      </button>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                              {editable && identity && (
-                                <>
-                                  <label className="field">
-                                    <span>Attach a saved document</span>
-                                    <select aria-label={"Attach a saved document to step " + (index + 1)}
-                                      value="" disabled={session.busy}
-                                      onChange={(event) => {
-                                        const id = event.currentTarget.value;
-                                        if (id) void session.perform(() => changeAttachment(key, items, item.id, id, true));
-                                      }}>
-                                      <option value="">Choose a document</option>
-                                      {documents.filter((file) => file.ownerUid === identity.uid && !attachedIds.includes(file.id))
-                                        .map((file) => <option key={file.id} value={file.id}>{file.name}</option>)}
-                                    </select>
-                                  </label>
-                                  <label className="button outline">
-                                    Upload and attach
-                                    <input type="file" className="sr-only" disabled={session.busy}
-                                      aria-label={"Upload a document for step " + (index + 1)}
-                                      onChange={(event) => {
-                                        const file = event.currentTarget.files?.[0];
-                                        event.currentTarget.value = "";
-                                        if (!file) return;
-                                        void session.perform(async () => {
-                                          const id = await uploadBrowserDocument(file, identity);
-                                          await changeAttachment(key, items, item.id, id, true);
-                                        });
-                                      }} />
-                                  </label>
-                                </>
-                              )}
+                              {files.map((id) => <div className="safety-step-document" key={id}>{documentLink(id)}</div>)}
                             </div>
                           )}
                         </div>
@@ -531,21 +512,12 @@ export default function SafetyPlan() {
                   </div>
                   {editable && items.length < 80 && (
                     <Button
-                      variant="quiet"
-                      onClick={() =>
-                        void session.perform(() =>
-                          updateSection(
-                            key,
-                            [
-                              ...items,
-                              { id: crypto.randomUUID(), text: "", checked: false },
-                            ],
-                            `${label(section)} step added.`,
-                          ),
-                        )
-                      }
+                      variant="outline"
+                      disabled={session.busy}
+                      onClick={() => openAnswer(key, section,
+                        { id: crypto.randomUUID(), text: "", checked: false }, true)}
                     >
-                      Add step
+                      <Plus size={18} aria-hidden="true" /> Add step
                     </Button>
                   )}
                 </fieldset>
@@ -617,7 +589,85 @@ export default function SafetyPlan() {
         </section>
       )}
       {documentError && <p className="error" role="status">{documentError}</p>}
-      {feedback && <p role="status">{feedback}</p>}
+      {edit && editable && (
+        <Modal title={label(edit.section)} wide onClose={() => setEdit(null)}>
+          <form className="safety-sheet" onSubmit={(event) => { event.preventDefault(); saveAnswer(); }}>
+            <div className="safety-sheet-body">
+              <label className="field">
+                <span>Your answer</span>
+                <textarea ref={answerRef} rows={7} maxLength={1000} autoComplete="off" spellCheck={false}
+                  value={edit.text}
+                  onChange={(event) => {
+                    const text = event.currentTarget.value;
+                    setEdit((current) => current && { ...current, text });
+                  }} />
+              </label>
+              {edit.section === "documents" && !edit.isNew && editingItem && identity && (() => {
+                const files = attachmentsFor(edit.key, editingItem);
+                const step = readSafetyChecklist(plan.fields[edit.key]?.value ?? "")
+                  .findIndex((item) => item.id === edit.itemId) + 1;
+                return (
+                  <div className="safety-sheet-documents">
+                    {files.map((id) => (
+                      <div className="safety-step-document" key={id}>
+                        {documentLink(id)}
+                        <button type="button" className="safety-remove-step" disabled={session.busy}
+                          aria-label={"Remove attachment " + (documents.find((file) => file.id === id)?.name ?? "from step " + step)}
+                          onClick={() => sheetAction(() => changeAttachment(edit.key, edit.itemId, id, false))}>
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                    <label className="field">
+                      <span>Attach a saved document</span>
+                      <select aria-label={"Attach a saved document to step " + step}
+                        value="" disabled={session.busy}
+                        onChange={(event) => {
+                          const id = event.currentTarget.value;
+                          if (id) sheetAction(() => changeAttachment(edit.key, edit.itemId, id, true));
+                        }}>
+                        <option value="">Choose a document</option>
+                        {documents.filter((file) => file.ownerUid === identity.uid && !files.includes(file.id))
+                          .map((file) => <option key={file.id} value={file.id}>{file.name}</option>)}
+                      </select>
+                    </label>
+                    <label className="button outline">
+                      Upload and attach
+                      <input type="file" className="sr-only" disabled={session.busy}
+                        aria-label={"Upload a document for step " + step}
+                        onChange={(event) => {
+                          const file = event.currentTarget.files?.[0];
+                          event.currentTarget.value = "";
+                          if (!file) return;
+                          sheetAction(async () => {
+                            const id = await uploadBrowserDocument(file, identity);
+                            await changeAttachment(edit.key, edit.itemId, id, true);
+                          });
+                        }} />
+                    </label>
+                  </div>
+                );
+              })()}
+              {!edit.isNew && (
+                <button type="button" className="safety-remove-step" disabled={session.busy}
+                  onClick={() => sheetAction(async () => {
+                    const items = readSafetyChecklist(plan.fields[edit.key]?.value ?? "");
+                    await updateSection(edit.key, items.filter((item) => item.id !== edit.itemId),
+                      `${label(edit.section)} step removed.`);
+                    closeAnswer(edit.openId);
+                  })}>
+                  Remove step
+                </button>
+              )}
+            </div>
+            {edit.error && <p className="error" role="alert">{edit.error}</p>}
+            <div className="safety-sheet-actions">
+              <Button type="button" variant="outline" onClick={() => setEdit(null)}>Cancel</Button>
+              <Button type="submit" disabled={session.busy || (edit.isNew && !edit.text.trim())}>Save</Button>
+            </div>
+          </form>
+        </Modal>
+      )}
       {viewer && <SafeMediaViewer {...viewer} onClose={() => setViewer(null)} />}
       {editable && conflictKey && (
         <Modal title="Conflicts">
@@ -656,14 +706,10 @@ export default function SafetyPlan() {
                 setPlan(await resolvePlanConflict(plan, conflictKey, !keepMine));
                 return;
               }
-              const current = plan.fields[conflictKey]?.value ?? "";
               if (keepMine) {
                 const result = await saveField(plan, conflictKey, localConflict.mine);
                 setPlan(result.plan);
                 if (result.conflicts.includes(conflictKey)) return;
-                setDrafts((draft) => ({ ...draft, [conflictKey]: localConflict.mine }));
-              } else {
-                setDrafts((draft) => ({ ...draft, [conflictKey]: current }));
               }
               setLocalConflict(null);
             })}>{keepMine ? "Keep my change" : "Use incoming change"}</Button>

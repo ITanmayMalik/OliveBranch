@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -109,8 +110,8 @@ internal fun NoteKindLine(kind: PrivateEntryKind, attachments: Int, attachmentTa
 
 /** Soft bars standing in for hidden words. Their widths are fixed, so they say nothing about the real text. */
 @Composable
-private fun HiddenLines() {
-    val ink = Muted.copy(alpha = .22f)
+private fun HiddenLines(accent: Color) {
+    val ink = accent.copy(alpha = .35f)
     Column(
         Modifier.fillMaxWidth().padding(vertical = OliveSpace.xs),
         verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
@@ -130,11 +131,11 @@ internal fun ConcealedNotePreviewRow(
     onToggle: () -> Unit,
     maxLines: Int = 2,
     textModifier: Modifier = Modifier,
+    accent: Color = MaterialTheme.colorScheme.primary,
 ) {
     val label = stringResource(if (revealed) R.string.profile_private_hide else R.string.profile_private_show)
-    val accent = MaterialTheme.colorScheme.primary
     Column(Modifier.fillMaxWidth()) {
-        if (revealed) NoteBodyPreview(body, maxLines, textModifier) else HiddenLines()
+        if (revealed) NoteBodyPreview(body, maxLines, textModifier) else HiddenLines(accent)
         // Only the pill reveals. The rest of the card still opens the entry.
         Box(
             Modifier.heightIn(min = 48.dp).clip(OlivePill)
@@ -202,7 +203,7 @@ private fun NotePaper(
                 .oliveLayer(OliveLevel.Card, shape)
                 .clip(shape)
                 .background(noteShade(entry.kind))
-                .border(if (chosen) 3.dp else 1.dp, if (chosen) primary else noteAccent(entry.kind).copy(alpha = .35f), shape)
+                .then(if (chosen) Modifier.border(3.dp, primary, shape) else Modifier)
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onSelect,
@@ -257,8 +258,8 @@ internal fun PrivateNoteCard(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Text(
                 entry.title.ifBlank { stringResource(R.string.untitled_entry) },
-                style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(top = OliveSpace.md, bottom = OliveSpace.xs),
@@ -294,6 +295,7 @@ internal fun PrivateNoteCard(
                 toggleTag = "private_preview_toggle",
                 onToggle = { revealed = !revealed },
                 maxLines = if (compact) 8 else 12,
+                accent = noteAccent(entry.kind),
             )
             if (revealed && entry.attachmentIds.isNotEmpty() && documentsController != null) {
                 NoteAttachmentPreviewStrip(
@@ -354,8 +356,8 @@ internal fun SharedPrivateNoteCard(
         ) {
             Text(
                 entry.title.ifBlank { stringResource(R.string.untitled_entry) },
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -367,6 +369,7 @@ internal fun SharedPrivateNoteCard(
                 toggleTag = "shared_private_preview_toggle",
                 onToggle = { revealed = !revealed },
                 maxLines = 8,
+                accent = noteAccent(entry.kind),
             )
             if (revealed && entry.attachmentIds.isNotEmpty() && documentsController != null) {
                 NoteAttachmentPreviewStrip(

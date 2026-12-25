@@ -226,7 +226,8 @@ export function useSessionSecurity({
     const events = ["pointerdown", "keydown", "input"] as const;
     const onActivity = (event: Event) => {
       const target = event.target;
-      if (target instanceof Element && target.closest("[data-idle-modal]")) return;
+      // The whole warning is exempt, including its Quick Exit, so a press is never swallowed by a reset.
+      if (target instanceof Element && target.closest("dialog, [role=dialog]")?.querySelector("[data-idle-modal]")) return;
       noteInteraction();
     };
     events.forEach((event) =>

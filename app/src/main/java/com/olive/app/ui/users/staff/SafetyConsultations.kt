@@ -1,15 +1,15 @@
 // Lists safety plan consultations and opens the shared plan for staff and administrators.
 package com.olive.app.ui.users.staff
 
+import androidx.compose.ui.unit.dp
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.HealthAndSafety
@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -167,6 +168,7 @@ internal fun SafetyConsultations(
                     if (session.accountRole == AccountRole.ADMIN)
                         R.string.safety_assigned_to_staff else R.string.safety_assigned_to_you
                 ),
+                tint = OliveTint.Sky,
                 consultations = assigned,
                 expanded = assignedExpanded,
                 onExpandedChange = { assignedExpanded = it },
@@ -176,6 +178,7 @@ internal fun SafetyConsultations(
             if (session.accountRole == AccountRole.ADMIN) {
                 ConsultationGroup(
                     title = stringResource(R.string.safety_waiting_for_staff),
+                    tint = OliveTint.Sun,
                     consultations = waiting,
                     expanded = waitingExpanded,
                     onExpandedChange = { waitingExpanded = it },
@@ -199,6 +202,7 @@ internal fun SafetyConsultations(
 @Composable
 private fun ConsultationGroup(
     title: String,
+    tint: OliveTint,
     consultations: List<SafetyConsultation>,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
@@ -206,37 +210,57 @@ private fun ConsultationGroup(
     onSelected: (SafetyConsultation) -> Unit,
 ) {
     val state = stringResource(if (expanded) R.string.staff_group_open else R.string.staff_group_closed)
-    OliveSection {
-        OliveRow(
-            title = "$title (${consultations.size})",
-            icon = Icons.Outlined.HealthAndSafety,
-            divider = expanded,
-            trailing = {
+    // Each group is a colour block; its header and every plan sit on white cards.
+    OliveBlock(tint = tint, curve = OliveCurve.TopEnd) {
+        OliveCard(
+            onClick = { onExpandedChange(!expanded) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).semantics { stateDescription = state },
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            ) {
+                OliveShapeIcon(Icons.Outlined.HealthAndSafety, tint, oliveShapeOf(OliveTileColor.Leaf), size = 44.dp, solid = true)
+                Text("$title (${consultations.size})", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 Icon(
                     if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                     contentDescription = null,
                 )
-            },
-            onClick = { onExpandedChange(!expanded) },
-            modifier = Modifier.semantics { stateDescription = state },
-        )
+            }
+        }
         if (expanded) {
-            if (consultations.isEmpty()) Text(
-                stringResource(R.string.safety_no_plans_in_category),
-                modifier = Modifier.padding(OliveSpace.lg),
-                color = Muted,
-            )
-            consultations.forEachIndexed { index, consultation ->
-                OliveRow(
-                    title = consultTicketLabel(consultation),
-                    subtitle = if (showStaffName && consultation.staffName.isNotBlank()) {
-                        stringResource(R.string.safety_assigned_staff_value, consultation.staffName)
-                    } else stringResource(R.string.safety_open_anonymous_plan),
-                    icon = Icons.Outlined.HealthAndSafety,
-                    divider = index < consultations.lastIndex,
-                    onClick = { onSelected(consultation) },
-                    modifier = Modifier.testTag("safety_consultation_${consultation.ownerUid}"),
+            if (consultations.isEmpty()) OliveCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(R.string.safety_no_plans_in_category),
+                    modifier = Modifier.padding(OliveSpace.lg),
+                    color = Muted,
                 )
+            }
+            consultations.forEach { consultation ->
+                OliveCard(
+                    onClick = { onSelected(consultation) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
+                        .testTag("safety_consultation_${consultation.ownerUid}"),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+                            Text(consultTicketLabel(consultation), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                if (showStaffName && consultation.staffName.isNotBlank()) {
+                                    stringResource(R.string.safety_assigned_staff_value, consultation.staffName)
+                                } else stringResource(R.string.safety_open_anonymous_plan),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Muted,
+                            )
+                        }
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+                    }
+                }
             }
         }
     }

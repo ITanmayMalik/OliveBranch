@@ -9,8 +9,11 @@ import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.Color
@@ -363,10 +366,10 @@ private fun AdminAttention(
                 stateDescription = status
             },
             shape = heroShape,
-            // Only an open request turns the card solid red; otherwise it is a quiet white card.
-            color = if (urgent) OliveDepth.emergencyStart else ElevatedPaper,
+            // Only an open request turns the card solid red; otherwise it is a calm mint block.
+            color = if (urgent) OliveDepth.emergencyStart else OliveTint.Mint.soft,
             contentColor = content,
-            border = if (urgent) null else BorderStroke(1.dp, OliveHairline),
+            border = null,
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(OliveSpace.lg).clearAndSetSemantics { },
@@ -478,15 +481,35 @@ internal fun AdminStatRow(totals: List<Pair<String, Int>>, styles: List<Pair<Ima
 
 /**
  * One total reads as a single TalkBack item instead of separate count and label items.
+ * A total with a known accent family is a colour block with a white icon tile and a big number.
  */
 @Composable
 internal fun AdminStatTile(count: Int, label: String, modifier: Modifier = Modifier, style: Pair<ImageVector, Color>? = null) {
+    val family = style?.second?.let(::oliveTintOf)
+    if (style != null && family != null) {
+        Column(
+            modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(family.soft)
+                .padding(OliveSpace.lg)
+                .clearAndSetSemantics { contentDescription = "$count $label" },
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+        ) {
+            Box(
+                Modifier.size(44.dp).background(com.olive.app.ui.shared.ElevatedPaper, RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(style.first, null, Modifier.size(24.dp), tint = family.solid) }
+            Text(count.toString(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+        }
+        return
+    }
     Surface(
         modifier = modifier.clearAndSetSemantics { contentDescription = "$count $label" },
         shape = oliveCorners(20.dp),
         color = ElevatedPaper,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, OliveHairline),
+        border = null,
     ) {
         Column(
             Modifier.fillMaxWidth().padding(OliveSpace.lg),

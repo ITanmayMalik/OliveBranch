@@ -1,15 +1,15 @@
 // Cover users: shows the Little Grove cover with 6 botanical games and touch-ready controls.
 import { Suspense, lazy, useEffect, useState, type CSSProperties } from "react";
 import {
+  Bird,
+  BrickWall,
   Cloud,
-  Feather,
   Flower2,
   Footprints,
-  LayoutGrid,
+  Grid2x2,
   Leaf,
   Moon,
   RotateCcw,
-  Sparkles,
   Sprout,
   Sun,
   TreePine,
@@ -76,7 +76,7 @@ const GAME_META: Record<
       "One little olive. A whole grove to explore.",
       "Find your rhythm and flutter between the branches.",
     ],
-    icon: Feather,
+    icon: Bird,
   },
   crossing: {
     label: "Olive Crossing",
@@ -94,7 +94,7 @@ const GAME_META: Record<
       "Bounce the olive off the log paddle.",
       "Clear both brick walls and catch falling power-ups with the paddle.",
     ],
-    icon: Sparkles,
+    icon: BrickWall,
   },
   merge: {
     label: "Grove 2048",
@@ -103,7 +103,7 @@ const GAME_META: Record<
       "Slide tiles across the garden bed to evolve each stage.",
       "Swipe in any direction to grow from Seed up to Ancient Olive.",
     ],
-    icon: LayoutGrid,
+    icon: Grid2x2,
   },
   tetris: {
     label: "Tetris",
@@ -280,7 +280,7 @@ export default function Game({ landing = false }: { landing?: boolean }) {
             <Sprout size={20} strokeWidth={1.75} />
           </span>
           <span>
-            Little Grove<small>Daily workspace</small>
+            Little Grove<small>Games</small>
           </span>
         </div>
         <div className="grove-header-tools">
@@ -323,6 +323,7 @@ export default function Game({ landing = false }: { landing?: boolean }) {
                     key={id}
                     type="button"
                     aria-pressed={game === id}
+                    data-game={id}
                     onMouseEnter={() => preloadGame(id)}
                     onFocus={() => preloadGame(id)}
                     onClick={() => {
@@ -330,7 +331,9 @@ export default function Game({ landing = false }: { landing?: boolean }) {
                       gameSfx.tap();
                     }}
                   >
-                    <NavIcon size={17} aria-hidden="true" />
+                    <span className="grove-game-icon" aria-hidden="true">
+                      <NavIcon size={24} strokeWidth={2} />
+                    </span>
                     <span>{GAME_META[id].label}</span>
                   </button>
                 );

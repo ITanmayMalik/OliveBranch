@@ -1,5 +1,6 @@
 // All safe-app roles: lists safe-app activity for the account.
 import { useState } from "react";
+import { KeyRound, Settings } from "lucide-react";
 import { useSession } from "../../../session/SessionProvider";
 import { Empty, Field } from "../../../components/SharedComponents";
 // Formats date time.
@@ -57,7 +58,9 @@ export default function Activity() {
       <div className="activity-list panel">
         {rows.map((row) => (
           <article key={row.id}>
-            <span className="activity-dot" />
+            <span className="settings-icon" data-tone={category === "settings" ? "info" : "gold"}>
+              {category === "settings" ? <Settings size={22} aria-hidden="true" /> : <KeyRound size={22} aria-hidden="true" />}
+            </span>
             <div>
               <h3>
                 {row.action || row.source || row.error || "Account activity"}
@@ -77,7 +80,7 @@ export default function Activity() {
         ))}
         {!rows.length && (
           <Empty title="A little quiet here.">
-            Activity will appear as you use your account.
+            Activity will show here.
           </Empty>
         )}
       </div>

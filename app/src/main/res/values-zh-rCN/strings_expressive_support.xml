@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_idea_favourites">点按心形图标，把您信任的号码保存在一处。</string>
+    <string name="support_idea_text">一些服务也接收短信，您可以选择让自己感到安全的方式。</string>
+    <string name="activity_idea_private">只有您能看到这份记录。使用日期可以找到某一天。</string>
+</resources>

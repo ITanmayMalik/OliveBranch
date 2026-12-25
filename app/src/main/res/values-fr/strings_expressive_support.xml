@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_idea_favourites">Touchez le cœur pour garder au même endroit les numéros en qui vous avez confiance.</string>
+    <string name="support_idea_text">Certains services acceptent aussi les SMS, choisissez donc ce qui vous semble sûr.</string>
+    <string name="activity_idea_private">Vous seul pouvez voir cet historique. Utilisez les dates pour trouver un jour.</string>
+</resources>
