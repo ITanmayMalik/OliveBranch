@@ -99,11 +99,10 @@ class SafeSupportUiTest : OliveUiTestBase() {
         click("settings_tab_privacy")
         compose.onNodeWithTag("settings_full_name").assertDoesNotExist()
         val choices = compose.onNodeWithTag("idle_timeout").performScrollTo()
-        compose.onNodeWithTag("idle_timeout_120").performScrollTo().performClick().assertIsSelected()
+        choices.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(1f) }
         compose.runOnIdle { assertEquals(120, session.idleTimeoutSeconds()) }
         choices.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "2 min (Recommended)"))
-        compose.onNodeWithTag("idle_timeout_420").performScrollTo().performClick().assertIsSelected()
-        compose.onNodeWithTag("idle_timeout_120").assertIsNotSelected()
+        choices.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(6f) }
         compose.runOnIdle { assertEquals(420, session.idleTimeoutSeconds()) }
         androidx.test.espresso.Espresso.pressBack()
         click("settings_tab_profile")
