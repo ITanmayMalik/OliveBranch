@@ -7,7 +7,7 @@
     <string name="helperfacts_calls_step_3">محادثات الدعم مع الموظفين لا تتيح المكالمات.</string>
     <string name="helperfacts_exit_title">خروج سريع</string>
     <string name="helperfacts_exit_summary">الخروج السريع يخفي هذه المساحة الخاصة فورًا ويعيدك إلى تطبيق التمويه.</string>
-    <string name="helperfacts_exit_step_1">اضغط زر الخروج السريع. تنتهي أي مكالمة.</string>
+    <string name="helperfacts_exit_step_1">اضغط الخروج السريع في الأسفل، أو في الأعلى داخل المحادثة أو المكالمة. تنتهي أي مكالمة.</string>
     <string name="helperfacts_exit_step_2">للعودة، افتح القفل برمز PIN.</string>
     <string name="helperfacts_breathing_title">تمرين التنفس</string>
     <string name="helperfacts_breathing_summary">تمرين تنفس قصير يساعدك على الشعور بهدوء أكثر.</string>

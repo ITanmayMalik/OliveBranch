@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notes_expressive_heading">Vale la pena anotarlo</string>
+    <string name="notes_expressive_when">La fecha y la hora</string>
+    <string name="notes_expressive_said">Qué se dijo o hizo</string>
+    <string name="notes_expressive_saw">Quién lo vio o lo oyó</string>
+    <string name="notes_expressive_photos">Fotos de daños o lesiones</string>
+</resources>

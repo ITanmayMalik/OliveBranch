@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,16 +15,21 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.filled.PushPin as FilledPushPin
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -32,6 +38,7 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -50,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -66,30 +74,36 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.PrivateEntryKind
 import com.olive.app.ui.shared.LARGE_TEXT_SCALE
+import com.olive.app.ui.shared.LocalBottomEndReserve
 import com.olive.app.ui.shared.LocalTopEndReserve
 import com.olive.app.ui.shared.LocalizedIcon as Icon
-import com.olive.app.ui.shared.Muted
+import com.olive.app.ui.shared.OliveBlock
 import com.olive.app.ui.shared.OliveButton as Button
+import com.olive.app.ui.shared.OliveCurve
 import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveIconButton as IconButton
+import com.olive.app.ui.shared.OliveIdea
 import com.olive.app.ui.shared.OliveOutlinedIconButton as OutlinedIconButton
+import com.olive.app.ui.shared.OliveShapeIcon
+import com.olive.app.ui.shared.OliveShapes
 import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.isMotionEnabled
 import com.olive.app.ui.shared.keepVisibleWhileTyping
 import com.olive.app.ui.shared.oliveCorners
 import com.olive.app.ui.shared.oliveFilterChipBorder
 import com.olive.app.ui.shared.oliveFilterChipColors
-import com.olive.app.ui.shared.oliveGlass
 import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.shared.walkthroughTarget
 
-/** Small heading above a group of cards. */
+/** Bold heading above a group of cards. */
 @Composable
 internal fun NoteGroupHeader(title: String) {
     Text(
         title,
-        style = MaterialTheme.typography.titleSmall,
-        color = Muted,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.padding(start = OliveSpace.xs, top = OliveSpace.sm)
             .semantics { heading() },
     )
@@ -256,7 +270,8 @@ internal fun NoteSelectionBar(
     Row(
         Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs)
             .padding(end = LocalTopEndReserve.current)
-            .oliveGlass(oliveCorners(28.dp), 8.dp, MaterialTheme.colorScheme.primary)
+            .clip(oliveCorners(28.dp))
+            .background(OliveTint.Mint.soft)
             .heightIn(min = 56.dp).padding(horizontal = OliveSpace.xs).testTag("private_selection_bar"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -283,6 +298,43 @@ internal fun NoteSelectionBar(
         }
         IconButton(onClick = onTrash, enabled = enabled, modifier = Modifier.testTag("private_selection_trash")) {
             Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.ui_move_to_trash))
+        }
+    }
+}
+
+/** Four short prompts on coloured blocks, so the quiet part of the board has useful things to write about. */
+@Composable
+internal fun WorthWritingDown() {
+    val ideas = listOf(
+        OliveIdea(stringResource(R.string.notes_expressive_when), Icons.Outlined.CalendarMonth, OliveTint.Sun, OliveShapes.Burst),
+        OliveIdea(stringResource(R.string.notes_expressive_said), Icons.Outlined.Chat, OliveTint.Rose, OliveShapes.Clover),
+        OliveIdea(stringResource(R.string.notes_expressive_saw), Icons.Outlined.Visibility, OliveTint.Sky, OliveShapes.Flower),
+        OliveIdea(stringResource(R.string.notes_expressive_photos), Icons.Outlined.CameraAlt, OliveTint.Mint, OliveShapes.Cookie),
+    )
+    Column(Modifier.fillMaxWidth().padding(top = OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+        Text(
+            stringResource(R.string.notes_expressive_heading),
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        ideas.chunked(2).forEach { pair ->
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            ) {
+                pair.forEach { idea ->
+                    OliveBlock(
+                        tint = idea.tint,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        curve = OliveCurve.BottomEnd,
+                    ) {
+                        OliveShapeIcon(idea.icon, idea.tint, idea.shape, size = 56.dp, solid = true)
+                        Text(idea.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
     }
 }
@@ -348,12 +400,15 @@ internal fun QuickNoteBar(
         animationSpec = if (motion) tween(180) else snap(),
         label = "Quick note bar lift",
     )
+    // With the keyboard open the board's strip under the bar is gone, so Quick Exit sits over this bar's end.
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val endPad = if (typing) LocalBottomEndReserve.current.coerceAtLeast(OliveSpace.lg) else OliveSpace.lg
     Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column {
             HorizontalDivider(color = OliveHairline)
             Row(
                 Modifier.fillMaxWidth()
-                    .padding(start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.sm, bottom = OliveSpace.sm + lift),
+                    .padding(start = OliveSpace.lg, end = endPad, top = OliveSpace.sm, bottom = OliveSpace.sm + lift),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {

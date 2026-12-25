@@ -1,6 +1,6 @@
 // Staff and admins: lets organization accounts update their contact profile and change their password.
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { Check, LockKeyhole, UserRound } from "lucide-react";
 import { BirthdayField } from "../../components/BirthdayField";
 import {
   Button,
@@ -29,8 +29,18 @@ export function OrganizationSettingsPanel() {
     );
   }
 
+  const name = profile.fullName.trim() || profile.username;
+  const initials = name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+
   return (
-    <div className="settings-sections">
+    <div className="organization-settings">
+      <div className="organization-identity">
+        <span className="organization-avatar" aria-hidden="true">{initials}</span>
+        <div>
+          <strong>{name}</strong>
+          <span>@{profile.username}</span>
+        </div>
+      </div>
       {notice && (
         <div className="status-banner status-success full" role="status">
           <span>{notice}</span>
@@ -40,9 +50,11 @@ export function OrganizationSettingsPanel() {
         </div>
       )}
 
-      <div className="settings-row settings-row-forms">
-        <section className="panel">
-          <h2>Profile details</h2>
+      <section className="panel">
+        <h2>
+          <span className="organization-icon" data-tone="plum"><UserRound size={18} aria-hidden="true" /></span>
+          <span>Profile details</span>
+        </h2>
         <Form
           key={`${profile.username}:${profile.fullName}:${profile.dob}:${profile.email}:${profile.phone}`}
           onSubmit={async (data, form) => {
@@ -107,7 +119,10 @@ export function OrganizationSettingsPanel() {
       </section>
 
       <section className="panel">
-        <h2>Change password</h2>
+        <h2>
+          <span className="organization-icon" data-tone="info"><LockKeyhole size={18} aria-hidden="true" /></span>
+          <span>Password</span>
+        </h2>
         <Form
           key={passwordKey}
           onSubmit={async (data, form) => {
@@ -166,8 +181,7 @@ export function OrganizationSettingsPanel() {
         </Form>
       </section>
 
-        <PasswordRecoveryCard onNotice={setNotice} />
-      </div>
+      <PasswordRecoveryCard onNotice={setNotice} />
     </div>
   );
 }

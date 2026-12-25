@@ -106,14 +106,22 @@ for (const mode of ["LIGHT", "DARK"] as const) {
       await page.locator("#root > *").first().waitFor();
       await audit(`${role}/${panel}`);
       if (panel === "messages") {
-        await page.getByRole("button", {name:"Invite",exact:true}).click();
-        await expect(page.getByRole("dialog", {name:"Invite someone"})).toBeVisible();
+        await page.getByRole("button", {name:"Add",exact:true}).click();
+        const invite = page.getByRole("dialog", {name:"Add someone"});
+        await expect(invite).toBeVisible();
+        await expect(invite.getByText("ExampleCode1", {exact:true})).toBeVisible();
         await audit(`${role}/messages/invite-dialog`);
-        await page.getByRole("button", {name:"Close dialog",exact:true}).click();
-        await page.getByLabel("Have an invite code? (optional)", {exact:true}).fill("ExpiredCode");
-        await page.getByRole("button", {name:"Add connection",exact:true}).click();
-        await expect(page.getByRole("alert")).toBeVisible();
+        await invite.getByRole("button", {name:"Show QR code",exact:true}).click();
+        await expect(invite.getByRole("img", {name:"QR code for your invite link"})).toBeVisible();
+        await invite.getByLabel("Have an invite code? (optional)", {exact:true}).fill("ExpiredCode");
+        await invite.getByRole("button", {name:"Add connection",exact:true}).click();
+        await expect(invite.getByRole("alert")).toBeVisible();
         await audit(`${role}/messages/error`);
+        await invite.getByRole("button", {name:"Close dialog",exact:true}).click();
+        await expect(invite).toHaveCount(0);
+        await page.getByRole("button", {name:"Messages options",exact:true}).click();
+        await expect(page.getByRole("button", {name:/^Archived chats \(\d+\)$/})).toBeVisible();
+        await audit(`${role}/messages/options`);
       }
       if (panel === "admin") {
         await page.getByRole("navigation", {name:"Administrator workspace"}).getByRole("button", {name:"Accounts",exact:true}).click();

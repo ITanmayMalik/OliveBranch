@@ -3,6 +3,7 @@ package com.olive.app.ui.users.shared.messaging
 
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.focus.FocusRequester
@@ -146,10 +147,12 @@ internal fun LazyListScope.friendRequestLists(session: SessionViewModel) {
     val outgoing = session.messages.outgoingFriendRequests
     if (incoming.isEmpty() && outgoing.isEmpty()) {
         item("requests_empty") {
-            OliveEmptyState(
-                Icons.Outlined.PersonAdd,
-                stringResource(R.string.inbox_rail_requests_empty_title),
-                stringResource(R.string.inbox_rail_requests_empty_message),
+            InboxEmptyBlock(
+                icon = Icons.Outlined.PersonAdd,
+                title = stringResource(R.string.inbox_rail_requests_empty_title),
+                message = stringResource(R.string.inbox_rail_requests_empty_message),
+                tint = OliveTint.Sun,
+                modifier = Modifier.padding(bottom = OliveSpace.lg),
             )
         }
         return
@@ -263,7 +266,7 @@ private fun FriendIdentity(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
-        InboxRingAvatar(username, size = 52.dp, highlighted = highlighted)
+        InboxShapeAvatar(username, size = 52.dp, solid = highlighted)
         Column(Modifier.weight(1f, fill = false)) {
             Text(username, style = MaterialTheme.typography.titleMedium)
             if (caption != null) Text(caption, style = MaterialTheme.typography.bodyMedium, color = Muted)
@@ -313,8 +316,9 @@ private fun LazyItemScope.FriendRow(
     onNoteTargets: (List<DirectoryUser>) -> Unit,
 ) {
     val messageLabel = stringResource(R.string.message)
+    // The friend row is one white rounded card, with the note button inside it.
     Row(
-        Modifier.animateItem().fillMaxWidth(),
+        Modifier.animateItem().fillMaxWidth().clip(MaterialTheme.shapes.large).background(ElevatedPaper),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(

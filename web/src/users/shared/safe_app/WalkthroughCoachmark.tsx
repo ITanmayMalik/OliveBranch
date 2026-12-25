@@ -1,4 +1,4 @@
-// All safe-app roles: theme-aware coachmark popup with red highlight and step action context.
+// All safe-app roles: neutral coachmark card with red target highlight and step action context.
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import type { Role } from "../../../domain/DomainModels";
@@ -22,6 +22,12 @@ export const WalkthroughActionContext = createContext<WalkthroughActionState>({
 export function useWalkthroughAction(): WalkthroughActionState {
   return useContext(WalkthroughActionContext);
 }
+
+// White on the one green in light mode; the dark theme supplies its own action pair.
+const primaryColors: React.CSSProperties = {
+  background: "var(--walkthrough-action, var(--olive, #175438))",
+  color: "var(--walkthrough-on-action, var(--walkthrough-content, #ffffff))",
+};
 
 export function WalkthroughCoachmark({
   role,
@@ -145,6 +151,7 @@ export function WalkthroughCoachmark({
         <div
           aria-hidden="true"
           data-testid="walkthrough-target-highlight"
+          className="walkthrough-highlight"
           style={{
             position: "fixed",
             left: `${Math.max(2, targetRect.left - 4)}px`,
@@ -153,7 +160,7 @@ export function WalkthroughCoachmark({
             height: `${targetRect.height + 8}px`,
             border: "3px solid var(--walkthrough-highlight, #c62828)",
             background: "transparent",
-            borderRadius: "12px",
+            borderRadius: "var(--radius-control, 14px)",
             pointerEvents: "none",
             zIndex: 1199,
           }}
@@ -165,99 +172,31 @@ export function WalkthroughCoachmark({
         aria-modal="false"
         aria-label={step.title}
         data-testid="walkthrough-active-feature"
-        style={{
-          ...placementStyle,
-          zIndex: 1200,
-          width: "min(368px, calc(100vw - 2rem))",
-          background: "var(--walkthrough-surface, var(--olive, #284b3c))",
-          color: "var(--walkthrough-content, #ffffff)",
-          border: "1px solid var(--walkthrough-outline, #ffffff)",
-          borderRadius: "16px",
-          boxShadow: "0 14px 34px rgba(0, 0, 0, 0.28)",
-          padding: "1rem 1.2rem",
-          display: "grid",
-          gap: "0.65rem",
-        }}
+        className="walkthrough-card"
+        style={placementStyle}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
-          <span style={{ fontSize: "0.85rem", fontWeight: 600, opacity: 0.92 }}>
+        <div className="walkthrough-card-head">
+          <span className="walkthrough-count" style={primaryColors}>
             Step {activeIndex + 1} of {steps.length}
           </span>
-          <button
-            type="button"
-            data-testid="walkthrough-tour-skip"
-            onClick={onSkip}
-            style={{
-              background: "transparent",
-              border: "none",
-              color: "var(--walkthrough-content, #ffffff)",
-              fontWeight: 600,
-              cursor: "pointer",
-              padding: "0.25rem 0.5rem",
-            }}
-          >
+          <button type="button" className="walkthrough-link" data-testid="walkthrough-tour-skip" onClick={onSkip}>
             Skip
           </button>
         </div>
-
-        <strong style={{ fontSize: "1.15rem", lineHeight: 1.25 }}>
-          {step.title}
-        </strong>
-
-        <p style={{ margin: 0, fontSize: "0.94rem", lineHeight: 1.4, color: "var(--walkthrough-content, #ffffff)" }}>
-          {step.body}
-        </p>
-
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem", flexWrap: "wrap" }}>
-          <button
-            type="button"
-            data-testid="walkthrough-tour-toc"
-            onClick={onOpenContents}
-            style={{
-              background: "transparent",
-              border: "none",
-              color: "var(--walkthrough-content, #ffffff)",
-              fontWeight: 600,
-              cursor: "pointer",
-              padding: "0.45rem 0.7rem",
-            }}
-          >
+        <strong className="walkthrough-card-title">{step.title}</strong>
+        <p>{step.body}</p>
+        <div className="walkthrough-card-actions">
+          <button type="button" className="walkthrough-link" data-testid="walkthrough-tour-toc" onClick={onOpenContents}>
             Contents
           </button>
           {prevId && (
-            <button
-              type="button"
-              data-testid="walkthrough-tour-prev"
-              onClick={() => onAdvance(prevId)}
-              style={{
-                background: "transparent",
-                border: "none",
-                color: "var(--walkthrough-content, #ffffff)",
-                fontWeight: 600,
-                cursor: "pointer",
-                padding: "0.45rem 0.7rem",
-              }}
-            >
+            <button type="button" className="walkthrough-button" data-testid="walkthrough-tour-prev"
+              onClick={() => onAdvance(prevId)}>
               Back
             </button>
           )}
-          <button
-            type="button"
-            data-testid="walkthrough-tour-next"
-            onClick={() => onAdvance(nextId)}
-            style={{
-              background: "var(--walkthrough-action, #ffffff)",
-              color: "var(--walkthrough-on-action, var(--olive, #284b3c))",
-              border: "none",
-              borderRadius: "999px",
-              fontWeight: 700,
-              cursor: "pointer",
-              padding: "0.5rem 1rem",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "0.35rem",
-            }}
-          >
+          <button type="button" className="walkthrough-button primary" data-testid="walkthrough-tour-next"
+            style={primaryColors} onClick={() => onAdvance(nextId)}>
             {nextId ? (
               <>
                 Next <ArrowRight size={16} aria-hidden="true" />

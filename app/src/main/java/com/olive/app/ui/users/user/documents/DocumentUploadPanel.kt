@@ -1,7 +1,6 @@
 // The Add a file button and the large choices shown in the sheet it opens.
 package com.olive.app.ui.users.user.documents
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,44 +18,57 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.shared.*
 
+/** Every upload choice is this tall at least, so the four colour blocks match in size. */
+private val DocumentSourceHeight = 104.dp
+
 /**
- * One large, clearly tappable upload choice that fills the width of the sheet.
+ * One large, clearly tappable upload choice. Each source is a flat block of its own colour with a playful
+ * shape behind its icon. All four share one height and width, so none looks bigger than another.
  *
  * @param label Visible name of the source.
- * @param tint Accent that sets this source apart.
+ * @param tint Colour family of the block.
+ * @param shape Playful outline behind the icon.
+ * @param curve Which corner of the block is stretched.
  */
 @Composable
 internal fun DocumentSourceTile(
     label: String,
     icon: ImageVector,
-    tint: Color,
+    tint: OliveTint,
+    shape: Shape,
+    curve: OliveCurve,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     OliveActionSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        shape = oliveCorners(18.dp),
-        color = ElevatedPaper,
+        modifier = modifier.fillMaxWidth().heightIn(min = DocumentSourceHeight),
+        shape = oliveBlockShape(curve),
+        color = tint.soft,
         contentColor = Ink,
-        border = BorderStroke(1.dp, OliveOutline),
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+            Modifier.fillMaxWidth().heightIn(min = DocumentSourceHeight).padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         ) {
-            OliveIconBadge(icon, tint, 48.dp)
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(24.dp), tint = Muted)
+            OliveShapeIcon(icon, tint, shape, size = 60.dp, solid = true)
+            Text(
+                label,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(24.dp), tint = Ink)
         }
     }
 }

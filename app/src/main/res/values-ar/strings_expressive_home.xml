@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_good_to_know">مفيد أن تعرف</string>
+    <string name="home_idea_quick_exit">الخروج السريع يغلق هذا التطبيق من أي صفحة.</string>
+    <string name="home_idea_hidden">تبقى الملاحظات والخطط مخفية حتى تفتحها.</string>
+    <string name="home_recent_chats">المحادثات الأخيرة</string>
+    <string name="home_recent_empty">ستظهر محادثاتك هنا.</string>
+    <string name="home_all_chats">كل المحادثات</string>
+    <string name="home_call_911">اتصل بالرقم 911</string>
+    <string name="home_quick_note">ملاحظة سريعة</string>
+    <string name="home_quick_note_body">اكتبها وأنت ما زلت تتذكرها.</string>
+    <string name="staff_ideas_title">أشياء يمكنك السؤال عنها</string>
+    <string name="staff_idea_plan">بناء خطة الأمان</string>
+    <string name="staff_idea_stay">إيجاد مكان تقيم فيه</string>
+    <string name="staff_idea_next">مناقشة الخطوات التالية</string>
+    <string name="staff_idea_help">من يمكنه المساعدة أيضًا</string>
+</resources>

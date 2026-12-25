@@ -69,6 +69,7 @@ test("account settings validate new credentials and rotate only a confirmed entr
   await expect(entryLink).toHaveValue(/\/entry#[A-Za-z0-9_-]{43}$/);
   await page.getByRole("button", { name: "Dismiss", exact: true }).click();
 
+  await page.locator("summary", { hasText: "Browser PIN" }).click();
   await page.getByLabel("Current PIN", { exact: true }).fill("123456");
   await page.getByLabel("New PIN", { exact: true }).fill("345678");
   await page.getByLabel("Confirm new PIN", { exact: true }).fill("345679");
@@ -77,6 +78,7 @@ test("account settings validate new credentials and rotate only a confirmed entr
   await page.getByLabel("Confirm new PIN", { exact: true }).fill("345678");
   await page.getByRole("button", { name: "Change PIN", exact: true }).click();
   await expect(page.getByText("Browser PIN updated.")).toBeVisible();
+  await page.locator("summary", { hasText: "Android cover trigger" }).click();
   await page.getByLabel("New trigger phrase", { exact: true }).fill("synthetic fitness cover");
   await page.getByRole("button", { name: "Save trigger" }).click();
   await expect(page.getByText("Cover trigger updated.")).toBeVisible();
@@ -114,8 +116,8 @@ test("incident entry can be edited, pinned, found and restored from trash", asyn
   await expect(page.getByRole("heading", { name: "Nature Pairs" })).toBeVisible();
   await unlock(page, link);
   await page.getByRole("main").getByRole("button", { name: "Notes & incidents", exact: true }).click();
-  await page.getByRole("button", { name: "New entry" }).click();
-  await page.getByRole("tab", { name: "Incident" }).click();
+  await page.getByRole("button", { name: "New incident" }).click();
+  await expect(page.getByRole("tab", { name: "Incident" })).toHaveAttribute("aria-selected", "true");
   await page.getByLabel("Title (optional)").fill("Synthetic incident");
   await page.getByLabel("Date of incident").fill("2026-05-15");
   await page.getByLabel("Approx. time of incident").fill("13:20");
@@ -127,6 +129,8 @@ test("incident entry can be edited, pinned, found and restored from trash", asyn
   await page.getByRole("button", { name: "Clear filters" }).click();
   await page.getByRole("button", { name: "Pin Synthetic incident" }).click();
   await expect(page.getByRole("button", { name: "Unpin Synthetic incident" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("First version")).toHaveCount(0);
+  await page.getByRole("button", { name: "Show Synthetic incident" }).click();
   await page.getByRole("button", { name: /Synthetic incident First version/ }).click();
   await expect(page.getByLabel("Date of incident")).toHaveValue("2026-05-15");
   await expect(page.getByLabel("Location of incident")).toHaveValue("Synthetic location");
@@ -150,8 +154,7 @@ test("incident pin loads and keeps the selected location when address lookup is 
   await page.getByRole("button", { name: "Continue to my cover" }).click();
   await unlock(page, link);
   await page.getByRole("main").getByRole("button", { name: "Notes & incidents", exact: true }).click();
-  await page.getByRole("button", { name: "New entry", exact: true }).click();
-  await page.getByRole("tab", { name: "Incident", exact: true }).click();
+  await page.getByRole("button", { name: "New incident", exact: true }).click();
   await page.getByRole("button", { name: "Choose incident location on map" }).click();
 
   const location = page.getByLabel("Location of incident");
@@ -261,7 +264,9 @@ test("hotlines filter by province, city, type, and phone number", async ({ page 
   await expect(page.getByRole("heading", { name: "Support hotlines and shelters" })).toBeVisible();
   await page.getByLabel("Province or territory").selectOption("AB");
   await page.getByLabel("City").selectOption("Edmonton");
-  await page.getByLabel("Resource type").selectOption("Hotlines");
+  const types = page.getByRole("group", { name: "Resource type" });
+  await types.getByRole("button", { name: "Hotlines" }).click();
+  await expect(types.getByRole("button", { name: "Hotlines" })).toHaveAttribute("aria-pressed", "true");
   const search = page.getByRole("searchbox", { name: "Search resources" });
   await search.fill("7804824357");
   await expect(page.getByRole("heading", { name: "Distress Line (CMHA Edmonton)" })).toBeVisible();
@@ -284,7 +289,7 @@ test("account onboarding, unique-link gate, encrypted notes, contact CRUD, setti
   ).toBeVisible();
   await unlock(page, link);
   await page.getByRole("main").getByRole("button", { name: "Notes & incidents", exact: true }).click();
-  await page.getByRole("button", { name: "New entry", exact: true }).click();
+  await page.getByRole("button", { name: "New note", exact: true }).click();
   await page.getByLabel("Title (optional)").fill("Private fixture note");
   await page
     .getByLabel("Note (required)", { exact: true })
@@ -311,7 +316,7 @@ test("account onboarding, unique-link gate, encrypted notes, contact CRUD, setti
   const navigation = page.getByRole("navigation", { name: "Safe Space navigation" });
   await navigation.getByRole("button", { name: "Trusted contacts", exact: true }).click();
   await page.getByRole("button", { name: "Add a contact" }).click();
-  await page.getByLabel("Name", { exact: true }).fill("Trusted Friend");
+  await page.getByLabel("Name (optional)", { exact: true }).fill("Trusted Friend");
   await page.getByLabel("Relationship (optional)", { exact: true }).fill("Neighbour");
   await page
     .getByLabel("Phone, email, or other details")

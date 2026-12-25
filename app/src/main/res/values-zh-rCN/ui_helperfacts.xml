@@ -7,7 +7,7 @@
     <string name="helperfacts_calls_step_3">与工作人员的支持聊天不能拨打通话。</string>
     <string name="helperfacts_exit_title">快速退出</string>
     <string name="helperfacts_exit_summary">快速退出会立即隐藏这个私密区域，回到伪装应用。</string>
-    <string name="helperfacts_exit_step_1">点“快速退出”按钮。正在进行的通话会结束。</string>
+    <string name="helperfacts_exit_step_1">点底部的“快速退出”，聊天或通话中在顶部。正在进行的通话会结束。</string>
     <string name="helperfacts_exit_step_2">要回来时，用你的 PIN 码解锁。</string>
     <string name="helperfacts_breathing_title">呼吸练习</string>
     <string name="helperfacts_breathing_summary">一个简短的呼吸练习，帮助你平静下来。</string>

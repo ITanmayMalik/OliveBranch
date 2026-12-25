@@ -9,8 +9,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
@@ -30,13 +30,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
+import com.olive.app.ui.shared.Ink
+import com.olive.app.ui.shared.OliveActionSurface
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.isMotionEnabled
-import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 
 private const val SUGGESTION_LIMIT = 4
+private val STARTER_TINTS = listOf(OliveTint.Mint, OliveTint.Sun, OliveTint.Rose, OliveTint.Sky)
 private const val SWAY_DEGREES = 12f
 private const val SWAY_MS = 700
 
@@ -62,7 +65,6 @@ private fun swayModifier(): Modifier {
 }
 
 /** At most four questions: the ones that fit the app right now first, then the general ones. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HelperStart(
     starters: List<Int>,
@@ -77,18 +79,25 @@ internal fun HelperStart(
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() },
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-        ) {
-            (starters + suggestions).distinct().take(SUGGESTION_LIMIT).forEach { id ->
+        Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+            (starters + suggestions).distinct().take(SUGGESTION_LIMIT).forEachIndexed { index, id ->
                 val question = stringResource(id)
-                OutlinedButton(
+                // Each question sits on its own colour block, so the page reads as playful, not as a list.
+                OliveActionSurface(
                     onClick = { onAsk(question) },
                     enabled = enabled,
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .testTag(if (id in starters) "helper_starter" else "helper_suggestion"),
-                ) { Text(question) }
+                    shape = RoundedCornerShape(28.dp),
+                    color = STARTER_TINTS[index % STARTER_TINTS.size].soft,
+                    contentColor = Ink,
+                ) {
+                    Text(
+                        question,
+                        Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
             }
         }
     }

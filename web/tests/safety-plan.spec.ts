@@ -20,35 +20,47 @@ async function openPlan(page: Page, role = "owner", panel = "safety") {
 test("plan owner edits checklist steps, previews documents and opens the consultation ticket", async ({ page }) => {
   await openPlan(page);
   const documents = page.getByRole("group", { name: "Important documents" });
-  const row = (index: number) => documents.getByRole("textbox", { name: "Important documents step " + index });
+  const row = (index: number, text = "") => documents.getByRole("button", { name: `Important documents step ${index}: ${text}` });
+  const sheet = page.getByRole("dialog", { name: "Important documents" });
+  const answer = sheet.getByRole("textbox", { name: "Your answer" });
   const statusBanner = page.getByRole("status").filter({
     has: page.getByRole("button", { name: "Dismiss" }),
   });
-  await expect(row(1)).toHaveValue("Prepare identification");
+  await expect(row(1, "Prepare identification")).toBeVisible();
+  await row(1).click();
+  await expect(answer).toHaveValue("Prepare identification");
+  await sheet.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("tab", { name: "Primary plan" }).press("ArrowRight");
-  await expect(row(1)).toHaveValue("Backup identification");
+  await expect(row(1, "Backup identification")).toBeVisible();
   await page.getByRole("tab", { name: "Backup plan" }).press("Home");
   await page.getByRole("navigation", { name: "Jump to a checklist" }).getByRole("button", { name: "Documents", exact: true }).click();
   await documents.getByRole("checkbox", { name: "Prepare identification, unchecked" }).check();
   await expect(documents.getByText("2 of 2 prepared")).toBeVisible();
 
   await documents.getByRole("button", { name: "Add step" }).click();
-  await row(3).fill("Pack copies");
-  await row(3).blur();
-  await expect(statusBanner).toContainText("Important documents saved.");
-  await documents.getByRole("button", { name: "Remove Important documents step 3" }).click();
+  await answer.fill("Pack copies");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(statusBanner).toContainText("Important documents step added.");
+  await row(3, "Pack copies").click();
+  await sheet.getByRole("button", { name: "Remove step" }).click();
   await expect(row(3)).toHaveCount(0);
 
-  await documents.getByLabel("Attach a saved document to step 1").selectOption("doc");
+  await row(1).click();
+  await sheet.getByLabel("Attach a saved document to step 1").selectOption("doc");
+  await expect(sheet.getByRole("button", { name: "Remove attachment Identification.txt" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Cancel" }).click();
   await documents.getByRole("button", { name: "Identification.txt", exact: true }).click();
   const preview = page.getByRole("dialog", { name: "Identification.txt", exact: true });
   await expect(preview.getByText("Private sample document")).toBeVisible();
   await preview.getByRole("button", { name: "Close" }).click();
-  await documents.getByRole("button", { name: "Remove attachment Identification.txt" }).click();
+  await row(1).click();
+  await sheet.getByRole("button", { name: "Remove attachment Identification.txt" }).click();
   await expect(documents.getByRole("button", { name: "Identification.txt", exact: true })).toHaveCount(0);
-  await documents.getByLabel("Upload a document for step 1").setInputFiles({
+  await sheet.getByLabel("Upload a document for step 1").setInputFiles({
     name: "Copies.txt", mimeType: "text/plain", buffer: Buffer.from("test copies"),
   });
+  await expect(sheet.getByRole("button", { name: "Copies.txt", exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "Cancel" }).click();
   await expect(documents.getByRole("button", { name: "Copies.txt", exact: true })).toBeVisible();
 
   await page.getByRole("checkbox", { name: "Trusted", exact: true }).check();
@@ -66,17 +78,19 @@ test("plan owner edits checklist steps, previews documents and opens the consult
 
 test("checklist conflict shows the changed field and preserves the selected version", async ({ page }) => {
   await openPlan(page);
-  const input = page.getByRole("textbox", { name: "Important documents step 1" });
-  await expect(input).toHaveValue("Prepare identification");
+  const row = (text: string) => page.getByRole("button", { name: "Important documents step 1: " + text });
+  const sheet = page.getByRole("dialog", { name: "Important documents" });
+  await expect(row("Prepare identification")).toBeVisible();
   const send = (name: string) => page.evaluate(command => {
     const fixture = (window as Window & {planMock?: Record<string, () => void>}).planMock;
     fixture?.[command]();
   }, name);
   await send("pushRemoteChecklist");
-  await expect(input).toHaveValue("New staff identification");
+  await expect(row("New staff identification")).toBeVisible();
   await send("conflictNextEdit");
-  await input.fill("My new identification");
-  await input.blur();
+  await row("New staff identification").click();
+  await sheet.getByRole("textbox", { name: "Your answer" }).fill("My new identification");
+  await sheet.getByRole("button", { name: "Save" }).click();
   const conflict = page.getByRole("dialog", { name: "Conflicts" });
   await expect(conflict).toBeVisible();
   await expect(conflict).toContainText("My new identification");
@@ -85,7 +99,7 @@ test("checklist conflict shows the changed field and preserves the selected vers
   await conflict.getByRole("radio", { name: /Your change/ }).check();
   await conflict.getByRole("button", { name: "Keep my change" }).click();
   await expect(conflict).toHaveCount(0);
-  await expect(input).toHaveValue("My new identification");
+  await expect(row("My new identification")).toBeVisible();
 });
 
 test("safe contacts can switch shared plans and lose access when it is revoked", async ({ page }) => {
@@ -104,10 +118,9 @@ test("safe contacts can switch shared plans and lose access when it is revoked",
 
 test("incident attachments can be uploaded, retry after failure and are marked as evidence", async ({ page }) => {
   await openPlan(page, "owner", "notes");
-  await page.getByRole("button", { name: "New entry" }).click();
-  await page.getByRole("tab", { name: "Incident" }).click();
+  await page.getByRole("button", { name: "New incident" }).click();
   await page.getByLabel("Incident details (required)").fill("Synthetic incident with evidence");
-  await page.getByText("Add attachment", { exact: true }).click();
+  await page.getByRole("button", { name: "Attach", exact: true }).click();
   const attachment = page.locator('input[type="file"]');
   await attachment.setInputFiles({ name: "empty.txt", mimeType: "text/plain", buffer: Buffer.alloc(0) });
   await expect(page.getByRole("alert")).toHaveText("This file is empty.");
@@ -115,10 +128,12 @@ test("incident attachments can be uploaded, retry after failure and are marked a
   const evidenceFile = page.getByRole("checkbox", { name: /Evidence\.txt/ });
   await expect(evidenceFile).toBeChecked();
   await page.getByRole("button", { name: "Save entry" }).click();
-  const entry = page.getByRole("button", { name: /Synthetic incident with evidence/ });
-  await expect(entry).toContainText("1 attached file");
-  await entry.click();
-  await page.getByText("Add attachment", { exact: true }).click();
+  const entry = page.getByRole("article").filter({ hasText: "Untitled thought" });
+  await expect(entry).toContainText("1 file");
+  await expect(entry).not.toContainText("Synthetic incident with evidence");
+  await entry.getByRole("button", { name: "Show Untitled thought" }).click();
+  await entry.getByRole("button", { name: /Synthetic incident with evidence/ }).click();
+  await page.getByRole("button", { name: "Attach", exact: true }).click();
   await expect(evidenceFile).toBeChecked();
   await expect(page.locator(".attachment-storage-card").filter({ has: evidenceFile }).getByText("Evidence", { exact: true })).toBeVisible();
 });
@@ -132,10 +147,11 @@ test("documents persist evidence, report rejected uploads, and hide locked previ
   await page.getByRole("button", { name: "Refresh" }).click();
   await expect(originalEvidence).toBeChecked();
   const locked = page.getByRole("article").filter({ hasText: "Other device.txt" });
-  await expect(locked.getByRole("checkbox")).toBeDisabled();
+  await expect(locked).toBeVisible();
+  await expect(locked.getByRole("checkbox")).toHaveCount(0);
   await expect(locked.getByRole("button", { name: "Unavailable on this device" })).toBeDisabled();
 
-  const file = page.getByLabel("Upload a file");
+  const file = page.getByLabel("Add a file");
   await file.setInputFiles({ name: "Empty.txt", mimeType: "text/plain", buffer: Buffer.alloc(0) });
   await expect(page.getByRole("alert")).toHaveText("This file is empty.");
   await file.setInputFiles({ name: "Sample.txt", mimeType: "text/plain", buffer: Buffer.from("Sample") });
@@ -148,15 +164,24 @@ test("documents persist evidence, report rejected uploads, and hide locked previ
 });
 
 test("location page reports denied permission and shows the new location after retry", async ({ page, context }) => {
-  await context.setGeolocation({ latitude: 53.5, longitude: -113.5, accuracy: 12 });
+  // Far from the map's fixed starting area, so any leak of the real position stands out.
+  await context.setGeolocation({ latitude: 49.2613, longitude: -123.1139, accuracy: 12 });
+  const sent: string[] = [];
+  page.on("request", (request) => sent.push(decodeURIComponent(request.url()) + " " + (request.postData() ?? "")));
   await openPlan(page, "owner", "location");
   await expect(page.getByRole("alert")).toContainText("Location is unavailable.");
   const map = page.getByRole("region", { name: "Current location map" });
-  await expect(map).toHaveCount(0);
+  await expect(map).toBeVisible();
+  await expect(page.getByText("Loading map…")).toHaveCount(0, { timeout: 20000 });
+  await expect(page.getByRole("img", { name: "Your current location" })).toHaveCount(0);
+  await expect(page.getByText(/Accuracy about/)).toHaveCount(0);
+  expect(sent.length).toBeGreaterThan(0);
+  expect(sent.filter((request) => /49\.261|123\.113/.test(request))).toEqual([]);
+  expect(sent.filter((request) => request.includes("/api/locations"))).toEqual([]);
   await context.grantPermissions(["geolocation"]);
   await page.getByRole("button", { name: "Update location" }).click();
   await expect(map).toBeVisible();
-  await expect(page.getByText("Accuracy about 12 m · 53.5000, -113.5000")).toBeVisible();
+  await expect(page.getByText("Accuracy about 12 m · 49.2613, -123.1139")).toBeVisible();
 });
 
 test("assigned staff can update both checklists, preview an attachment and complete the consultation", async ({ page }) => {
@@ -213,20 +238,24 @@ test("staff can reply, escalate, and review closed tickets in the support inbox"
 test("invites replace friend discovery and keep existing requests and ticket chats separate", async ({ page }) => {
   await openPlan(page, "owner", "messages");
   await expect(page.getByRole("textbox", { name: "Find an exact username" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Invite", exact: true }).click();
-  const invite = page.getByRole("dialog", { name: "Invite someone" });
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const invite = page.getByRole("dialog", { name: "Add someone" });
   await expect(invite.getByText("ExampleCode1", { exact: true })).toBeVisible();
   await invite.getByRole("button", { name: "Refresh invite code" }).click();
   await expect(invite.getByText("ExampleCode2", { exact: true })).toBeVisible();
   await invite.getByRole("button", { name: "Close dialog" }).click();
-  const code = page.getByRole("textbox", { name: "Have an invite code? (optional)", exact: true });
+  await expect(invite).toHaveCount(0);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(invite.getByText("ExampleCode2", { exact: true })).toBeVisible();
+  const code = invite.getByRole("textbox", { name: "Have an invite code? (optional)", exact: true });
   await code.fill("ExpiredCode");
-  await page.getByRole("button", { name: "Add connection" }).click();
-  await expect(page.getByRole("alert")).toHaveText("This invite has expired or been used.");
+  await invite.getByRole("button", { name: "Add connection" }).click();
+  await expect(invite.getByRole("alert")).toHaveText("This invite has expired or been used.");
   await code.fill("FreshCode1");
-  await page.getByRole("button", { name: "Add connection" }).click();
-  await expect(page.getByRole("status")).toHaveText("Connected with new_contact. You can add another code.");
+  await invite.getByRole("button", { name: "Add connection" }).click();
+  await expect(invite.getByRole("status")).toHaveText("Connected with new_contact. You can add another code.");
   await expect(code).toHaveValue("");
+  await invite.getByRole("button", { name: "Close dialog" }).click();
 
   const requests = (handle: string) => page.locator(".request-row").filter({ hasText: handle });
   await requests("@request_contact").getByRole("button", { name: "Accept" }).click();
@@ -236,12 +265,16 @@ test("invites replace friend discovery and keep existing requests and ticket cha
 
   await page.getByRole("tab", { name: "DMs" }).press("End");
   await expect(page.getByRole("tab", { name: "Ticket chats" })).toHaveAttribute("aria-selected", "true");
-  await expect(code).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Support Ticket #499/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Messages options" }).click();
+  await page.getByRole("button", { name: /^Archived chats \(\d+\)$/ }).click();
   await page.getByRole("button", { name: /Support Ticket #499/ }).click();
   await expect(page.getByRole("heading", { name: "Support Ticket #499" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Write a message" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Send message", exact: true })).toHaveCount(0);
   await page.getByRole("tab", { name: "Ticket chats" }).press("Home");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(code).toBeVisible();
 });
 

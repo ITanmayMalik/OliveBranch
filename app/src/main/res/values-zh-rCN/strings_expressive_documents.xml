@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="documents_idea_offline">保存离线副本，没有信号时也能打开。</string>
+    <string name="documents_idea_share">只与你信任的人分享，随时可以停止分享。</string>
+</resources>

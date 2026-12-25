@@ -281,7 +281,7 @@ private fun InviteCodeCard(invite: FriendInvite?) {
                 color = scheme.onSurface,
             )
             Box(
-                Modifier.fillMaxWidth().background(OliveTrack, MaterialTheme.shapes.medium)
+                Modifier.fillMaxWidth().background(OliveTint.Sun.soft, MaterialTheme.shapes.large)
                     .heightIn(min = 72.dp).padding(horizontal = OliveSpace.md, vertical = OliveSpace.md),
                 contentAlignment = Alignment.Center,
             ) {

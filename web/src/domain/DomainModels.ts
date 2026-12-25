@@ -1,5 +1,5 @@
 // All app roles: defines web app account, cover, contact, and message data.
-export type Cover = "NEWS" | "FITNESS" | "GAME";
+export type Cover = "NEWS" | "FITNESS" | "ZEN" | "GAME";
 export type Role = "USER" | "SAFE_CONTACT" | "STAFF" | "ADMIN";
 export type Page =
   | "Home"
@@ -45,6 +45,8 @@ export interface Profile {
   role: Role;
   email: string;
   emailCommunicationConsent?: boolean;
+  // Older profiles have no value here, which means on.
+  emailNotificationsEnabled?: boolean;
   phone: string;
 }
 export interface Entry {
@@ -131,6 +133,13 @@ export const covers: {
     caption: "Activity, nutrition, and progress in one place.",
   },
   {
+    id: "ZEN",
+    slug: "zen",
+    name: "Zen",
+    description: "Room to breathe.",
+    caption: "Breathing, timers, and quiet moments in one place.",
+  },
+  {
     id: "GAME",
     slug: "game",
     name: "Game",
@@ -171,6 +180,10 @@ export function validEmail(v: string): boolean {
     !email.endsWith(".olive.invalid")
   );
 }
+// Account profile: Says whether optional emails are sent. It needs an address, agreement to email, and the switch left on.
+export const emailNotificationsOn = (profile: Profile) =>
+  Boolean(profile.email.trim() && profile.emailCommunicationConsent) &&
+  profile.emailNotificationsEnabled !== false;
 // Web domain models: Converts a username into its sign-in email. It accepts an email as-is or converts a username to the account email format.
 export function signInEmail(username: string, role: Role) {
   if ((role === "STAFF" || role === "ADMIN") && username.includes("@"))

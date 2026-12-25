@@ -26,12 +26,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.messaging.Friend
 import com.olive.app.data.messaging.VoipSessionState
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveAvatar
+import com.olive.app.ui.shared.OliveBlock
+import com.olive.app.ui.shared.OliveCard
+import com.olive.app.ui.shared.OliveCurve
+import com.olive.app.ui.shared.OliveTint
+import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveChip
 import com.olive.app.ui.shared.OliveEmptyState
 import com.olive.app.ui.shared.OliveFilledTonalButton as FilledTonalButton
@@ -55,6 +61,7 @@ import com.olive.app.ui.shared.roleHubInsets
 import com.olive.app.ui.shared.roleSectionInsets
 import com.olive.app.ui.users.shared.camera.CameraScreen
 import com.olive.app.ui.users.shared.messaging.ConversationCallButtons
+import com.olive.app.ui.users.shared.messaging.chatListTime
 import com.olive.app.ui.users.shared.messaging.MessagesScreen
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.safetyplan.SafeContactSafetyPlansScreen
@@ -227,6 +234,10 @@ private fun SafeContactHome(session: SessionViewModel) {
             SafeAppUpdateError()
             ModeNotice(session)
 
+            SafeContactSharedPlansBlock(session)
+            SafeContactEmergencyBlock()
+            SafeContactRecentChatsBlock(session)
+
             OliveRoleTileGrid(
                 listOf(
                     RoleHubTile(
@@ -251,12 +262,6 @@ private fun SafeContactHome(session: SessionViewModel) {
                     ) { open(SafePage.Location) },
                 ),
                 title = stringResource(R.string.contact_places_title),
-            )
-            OliveNotice(
-                stringResource(R.string.contact_emergency_help),
-                icon = Icons.Outlined.Warning,
-                tint = OliveTileColor.Honey,
-                title = stringResource(R.string.contact_emergency_title),
             )
 
             SafeContactPeople(session)
@@ -339,6 +344,110 @@ private fun SafeContactHome(session: SessionViewModel) {
 private fun countLabel(count: Int): String = if (count > 99) "99+" else count.toString()
 
 private const val HOME_PEOPLE_LIMIT = 5
+private const val HOME_PLANS_LIMIT = 3
+private const val HOME_CHATS_LIMIT = 4
+
+/**
+ * Safety plans the connected people have shared with this Safe Contact. Shows who and when, never plan text.
+ *
+ * @param session Shared session view model owning application state and actions.
+ */
+@Composable
+private fun SafeContactSharedPlansBlock(session: SessionViewModel) {
+    val plans = session.safetyPlans.sharedPlans.sortedByDescending { it.updatedAt }.take(HOME_PLANS_LIMIT)
+    OliveBlock(
+        tint = OliveTint.Lilac,
+        modifier = Modifier.testTag("safe_contact_shared_plans"),
+        title = stringResource(R.string.contact_shared_plans_title),
+        curve = OliveCurve.TopEnd,
+    ) {
+        if (plans.isEmpty()) {
+            HomeWhiteCard(stringResource(R.string.contact_no_shared_plans))
+        } else plans.forEach { plan ->
+            HomeListCard(
+                name = plan.ownerName.ifBlank { stringResource(R.string.contact_name) },
+                detail = if (plan.updatedAt > 0L) chatListTime(plan.updatedAt) else null,
+                tag = "safe_contact_plan_${plan.ownerUid}",
+                onClick = { session.navigation.openSafePage(SafePage.SafetyPlan) },
+            )
+        }
+    }
+}
+
+/** What to do when someone is in danger. Stays on Home so it is never more than one tap away. */
+@Composable
+private fun SafeContactEmergencyBlock() {
+    OliveBlock(
+        tint = OliveTint.Rose,
+        modifier = Modifier.testTag("safe_contact_emergency"),
+        title = stringResource(R.string.contact_emergency_title),
+        curve = OliveCurve.BottomEnd,
+    ) {
+        HomeWhiteCard(stringResource(R.string.contact_emergency_help))
+    }
+}
+
+/**
+ * Open chats with the connected people, newest first. Names and times only, never message text.
+ *
+ * @param session Shared session view model owning application state and actions.
+ */
+@Composable
+private fun SafeContactRecentChatsBlock(session: SessionViewModel) {
+    val uid = session.coverAccountId.orEmpty()
+    val chats = session.messages.conversations
+        .filter { it.type == "DIRECT" && it.closedAt == 0L && uid in it.participantIds }
+        .sortedByDescending { it.updatedAt }
+        .take(HOME_CHATS_LIMIT)
+    OliveBlock(
+        tint = OliveTint.Sun,
+        modifier = Modifier.testTag("safe_contact_recent_chats"),
+        title = stringResource(R.string.contact_recent_chats),
+        curve = OliveCurve.BottomEnd,
+    ) {
+        if (chats.isEmpty()) {
+            HomeWhiteCard(stringResource(R.string.contact_no_chats))
+        } else chats.forEach { chat ->
+            val name = chat.participantIds.firstOrNull { it != uid }?.let { chat.participantUsernames[it] }.orEmpty()
+            HomeListCard(
+                name = name,
+                detail = chatListTime(chat.updatedAt),
+                tag = "safe_contact_chat_${chat.id}",
+                onClick = {
+                    // The page must be Messages before a chat is allowed to open.
+                    session.navigation.openSafePage(SafePage.Messages)
+                    session.messages.openConversation(chat)
+                },
+            )
+        }
+    }
+}
+
+/** A white card on a colour block, with plain text. */
+@Composable
+private fun HomeWhiteCard(text: String) {
+    OliveCard(modifier = Modifier.fillMaxWidth()) {
+        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(OliveSpace.lg))
+    }
+}
+
+/** A tappable white card with a letter avatar, a name and one short detail line. */
+@Composable
+private fun HomeListCard(name: String, detail: String?, tag: String, onClick: () -> Unit) {
+    OliveCard(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        ) {
+            OliveAvatar(name, size = 40.dp)
+            Column(Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!detail.isNullOrBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, color = Muted)
+            }
+        }
+    }
+}
 
 /**
  * Lists accepted connections with one tap message and call actions.

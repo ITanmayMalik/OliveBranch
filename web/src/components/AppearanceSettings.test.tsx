@@ -35,7 +35,7 @@ it("toggles between light and dark mode independently and persists to localStora
   fireEvent.click(screen.getByRole("button", { name: "Switch to light mode" }));
   expect(readAppearance()).toBe("LIGHT");
   expect(document.documentElement.dataset.theme).toBe("light");
-  expect(meta.getAttribute("content")).toBe("#f5f6ee");
+  expect(meta.getAttribute("content")).toBe("#f8f9fa");
 
   view.unmount();
   render(<ThemePullChain />);
@@ -184,4 +184,22 @@ it("wires ThemePullChain across all website page headers, removes old radios, an
 
   const formElementsTsx = readFileSync(resolve(process.cwd(), "src/components/FormElements.tsx"), "utf8");
   expect(formElementsTsx).not.toContain('background: "#ffffff"');
+});
+
+it("draws one long chain from the top edge, with the pull button over its weight", () => {
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  const { container } = render(<ThemePullChain />);
+  const chain = container.querySelector(".pull-chain-rig line");
+  const weightY = Number(chain?.getAttribute("y2"));
+  expect(weightY).toBeGreaterThanOrEqual(120);
+  expect(container.querySelector(".pull-chain-svg > rect")?.getAttribute("y")).toBe("0");
+
+  const css = readFileSync(resolve(process.cwd(), "src/styles/appearance.css"), "utf8");
+  expect(css).toMatch(/\.theme-pull-chain-anchor \{\s*position: absolute;\s*top: 0;/);
+  const buttonTop = Number(css.match(/\.theme-pull-chain \{[^}]*?top: ([\d.]+)rem;/)?.[1]) * 16;
+  expect(buttonTop).toBeLessThanOrEqual(weightY);
+  expect(buttonTop + 48).toBeGreaterThanOrEqual(weightY + 24);
+
+  // One size on every page: no sheet may resize it.
+  expect(css.match(/\.theme-pull-chain-anchor \{/g)).toHaveLength(1);
 });

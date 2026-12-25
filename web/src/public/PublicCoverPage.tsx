@@ -65,7 +65,7 @@ export default function PublicCoverPage({ onPrivateEntry }: { onPrivateEntry: ()
       >
         <span className="eyebrow">ACCOUNT</span>
         <h1>Your account.</h1>
-        <p>Account access and private settings.</p>
+        <p>Account access and settings.</p>
         <button
           type="button"
           className="cover-hidden-olive"

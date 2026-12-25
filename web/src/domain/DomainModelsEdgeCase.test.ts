@@ -28,6 +28,7 @@ describe("recent web domain boundaries", () => {
   // Input: an invalid saved value. Expected: old accounts fall back safely without crashing the public page.
   it("normalizes invalid saved cover values", () => {
     expect(normalizeCover("FITNESS")).toBe("FITNESS");
+    expect(normalizeCover("ZEN")).toBe("ZEN");
     expect(normalizeCover("unknown-cover")).toBe("FITNESS");
     expect(normalizeCover(null)).toBe("FITNESS");
   });

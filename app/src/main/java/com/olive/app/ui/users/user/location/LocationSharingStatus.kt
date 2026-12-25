@@ -30,10 +30,12 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.Muted
+import com.olive.app.ui.shared.OliveBlock
 import com.olive.app.ui.shared.OliveButton
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.OliveTint
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
@@ -84,7 +86,7 @@ internal fun LocationSharingBar(sharing: FullScreenSharing, modifier: Modifier =
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         }
     }
-    Column(modifier.fillMaxWidth().testTag("location_sharing_status"), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+    OliveBlock(OliveTint.Mint, modifier.testTag("location_sharing_status")) {
         if (stacked) {
             details(Modifier.fillMaxWidth())
             if (sharing.active) SharingTimeLeft(sharing.expiresAt)

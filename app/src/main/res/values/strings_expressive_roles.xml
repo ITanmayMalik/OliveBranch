@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contact_recent_chats">Recent chats</string>
+    <string name="contact_shared_plans_title">Safety plans shared with you</string>
+    <string name="contact_no_shared_plans">No safety plans shared yet</string>
+    <string name="contact_no_chats">No chats yet</string>
+</resources>

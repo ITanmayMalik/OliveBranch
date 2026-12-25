@@ -1,0 +1,233 @@
+/* Public cover: a neutral games site. One green for actions, one colour per game icon. */
+.cover-container.game-cover { background: var(--paper); }
+.cover-container.game-cover .cover-top-bar { background: var(--white); border-bottom: 1px solid var(--line); }
+
+/* Tabs: equal pills with a sliding highlight. */
+.cover-container.game-cover .cover-account-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  padding: 3px;
+  border: 1px solid var(--control-outline);
+  border-radius: var(--radius-pill);
+  background: var(--soft);
+}
+.cover-container.game-cover .cover-account-tabs::before {
+  content: "";
+  position: absolute;
+  inset-block: 3px;
+  inset-inline-start: 3px;
+  width: calc(50% - 3px);
+  border-radius: var(--radius-pill);
+  background: var(--olive);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--motion-medium) ease;
+}
+.cover-container.game-cover .cover-account-tabs:has(button:last-child[aria-selected="true"])::before { transform: translateX(100%); }
+.cover-container.game-cover .cover-account-tabs button {
+  position: relative;
+  min-width: 5.5rem;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+}
+.cover-container.game-cover .cover-account-tabs button:hover { background: transparent; text-decoration: underline; }
+.cover-container.game-cover .cover-account-tabs button[aria-selected="true"] {
+  background: transparent;
+  color: var(--on-olive);
+  text-decoration: none;
+}
+
+.cover-container.game-cover .cover-account-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--white);
+  color: var(--ink);
+}
+.cover-container.game-cover .cover-account-panel p { color: var(--muted); }
+.cover-container.game-cover .cover-hidden-olive {
+  border: 1px solid var(--control-outline);
+  border-radius: var(--radius-control);
+  background: var(--white);
+  color: var(--olive);
+}
+.cover-container.game-cover .cover-hidden-olive:hover { background: var(--soft); }
+.cover-container.game-cover .cover-hidden-olive:focus-visible { outline: 3px solid var(--focus-ring); }
+
+/* Header */
+.cover-container.game-cover .grove-brand-mark { background: var(--olive); color: var(--on-olive); }
+.cover-container.game-cover .grove-header-pill { background: var(--white); color: var(--ink); }
+.cover-container.game-cover .grove-sound-btn { min-height: 44px; border-radius: var(--radius-control); color: var(--ink); }
+
+/* Game library */
+.cover-container.game-cover .grove-intro {
+  background: var(--white);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+.cover-container.game-cover .grove-intro :is(h1, strong) { color: var(--ink); }
+.cover-container.game-cover .grove-intro :is(.eyebrow, .grove-rail-heading, p, small) { color: var(--muted); }
+.cover-container.game-cover .grove-intro :focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.cover-container.game-cover .grove-sidebar-bottom { border-top: 1px solid var(--line); }
+.cover-container.game-cover .grove-rail-badge { background: var(--soft); color: var(--ink); }
+
+.cover-container.game-cover .grove-games { gap: 0.4rem; }
+.cover-container.game-cover .grove-games button {
+  --game-hue: var(--olive);
+  flex-shrink: 0;
+  min-height: clamp(2.75rem, 6svh, 3.5rem);
+  gap: 0.7rem;
+  padding: 0.3rem 0.65rem 0.3rem 0.35rem;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--white);
+  color: var(--ink);
+  font-weight: 600;
+  transition: background var(--motion-fast), border-color var(--motion-fast), transform var(--motion-fast);
+}
+.cover-container.game-cover .grove-games button[data-game="flight"] { --game-hue: var(--info); }
+.cover-container.game-cover .grove-games button[data-game="crossing"] { --game-hue: var(--gold); }
+.cover-container.game-cover .grove-games button[data-game="breaker"] { --game-hue: var(--incident-accent); }
+.cover-container.game-cover .grove-games button[data-game="merge"] { --game-hue: var(--plum); }
+.cover-container.game-cover .grove-games button[data-game="tetris"] { --game-hue: var(--danger); }
+.cover-container.game-cover .grove-game-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(2rem, 4.6svh, 2.6rem);
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: var(--game-hue);
+  color: var(--white);
+}
+.cover-container.game-cover .grove-games button:hover { background: var(--soft); border-color: var(--control-outline); color: var(--ink); transform: translateY(-1px); }
+.cover-container.game-cover .grove-games button[aria-pressed="true"] {
+  background: var(--olive-soft);
+  border-color: var(--olive);
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: var(--shadow-xs);
+}
+.cover-container.game-cover .grove-games button[aria-pressed="true"]::after {
+  content: "";
+  flex: none;
+  width: 0.4rem;
+  height: 0.75rem;
+  margin-inline-start: auto;
+  border: solid var(--olive);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
+}
+
+.cover-container.game-cover .memory-options { background: var(--soft); border: 1px solid var(--line); border-radius: var(--radius-control); }
+.cover-container.game-cover .memory-options label { color: var(--ink); }
+.cover-container.game-cover .memory-options small { color: var(--muted); }
+.cover-container.game-cover .memory-options select {
+  min-height: 44px;
+  border: 1px solid var(--control-outline);
+  border-radius: var(--radius-control);
+  background: var(--white);
+  color: var(--ink);
+}
+
+/* Game area and score panels */
+.cover-container.game-cover .grove-game { border-radius: var(--radius-card); background: var(--white); }
+.cover-container.game-cover .game-score > span {
+  background: var(--soft);
+  border: 1px solid var(--control-outline);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.cover-container.game-cover .game-score strong { color: var(--ink); font-family: system-ui, sans-serif; font-weight: 750; font-size: 1.5rem; }
+.cover-container.game-cover .grove :is(.flight-arena, .crossing-arena, .canvas-arena) { background: var(--soft); }
+.cover-container.game-cover .grove-placeholder-stage { background: var(--soft); animation: none; }
+.cover-container.game-cover .grove-placeholder-card { background: var(--white); border-color: var(--line); color: var(--olive); }
+.cover-container.game-cover :is(.flight-stage, .crossing-stage, .canvas-stage) { border-color: var(--control-outline); }
+.cover-container.game-cover .merge-board-wrap { background: var(--soft); border-color: var(--control-outline); }
+.cover-container.game-cover .merge-empty { background: var(--white); border-color: var(--line); }
+.cover-container.game-cover .tetris-stage { background: var(--soft); border: 1px solid var(--line); }
+.cover-container.game-cover .tetris-preview { background: var(--white); border: 1px solid var(--line); color: var(--ink); }
+.cover-container.game-cover .tetris-preview-grid .tetris-cell:not([class*="tetris-cell tetris-"]) { background: var(--soft); }
+.cover-container.game-cover .tetris-clear { color: var(--olive); }
+
+.cover-container.game-cover .memory-card:not(.memory-free) { border: 1px solid var(--control-outline); }
+.cover-container.game-cover .memory-face-down { background: var(--soft); color: var(--olive); }
+.cover-container.game-cover .memory-card:hover:not(.matched) { background: transparent; border-color: var(--olive); }
+.cover-container.game-cover .memory-card.turned:not(.matched) { border: 2px solid var(--olive); }
+.cover-container.game-cover .memory-face-up { background: var(--white); color: var(--ink); }
+.cover-container.game-cover .memory-card.matched { background: var(--olive); border: 2px solid var(--olive); }
+.cover-container.game-cover .memory-card.matched .memory-face-up { background: var(--olive); color: var(--on-olive); }
+.cover-container.game-cover .memory-free { background: var(--white); border-color: var(--control-outline); color: var(--muted); }
+
+/* Controls: play, pause, restart and steering all look like buttons. */
+.cover-container.game-cover .grove .button { min-height: 44px; border-radius: var(--radius-control); font-weight: 700; }
+.cover-container.game-cover .grove .button:is(.quiet, .outline),
+.cover-container.game-cover :is(.touch-steer-pad > button[type="button"], .crossing-pad button, .tetris-controls button) {
+  border: 1px solid var(--control-outline);
+  border-radius: var(--radius-control);
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow-xs);
+}
+.cover-container.game-cover .grove .button:is(.quiet, .outline):hover:not(:disabled),
+.cover-container.game-cover :is(.touch-steer-pad > button[type="button"], .crossing-pad button, .tetris-controls button):hover:not(:disabled) {
+  background: var(--soft);
+}
+.cover-container.game-cover :is(.touch-steer-pad > button[type="button"], .crossing-pad button, .tetris-controls button):active:not(:disabled) {
+  background: var(--olive-soft);
+  transform: scale(0.96);
+}
+.cover-container.game-cover .tetris-game kbd { background: var(--soft); border-color: var(--line); color: var(--ink); }
+
+/* Start, pause and result card */
+.cover-container.game-cover .game-stage-overlay { background: var(--scrim); }
+.cover-container.game-cover .game-overlay-card {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+}
+.cover-container.game-cover .game-overlay-emblem { background: var(--soft); color: var(--olive); }
+.cover-container.game-cover .game-overlay-title { color: var(--ink); }
+.cover-container.game-cover :is(.game-overlay-subtitle, .game-overlay-hint, .game-overlay-stats span) { color: var(--muted); }
+.cover-container.game-cover .game-overlay-stats { background: var(--soft); border-color: var(--line); }
+.cover-container.game-cover .game-overlay-stats strong { color: var(--ink); font-family: system-ui, sans-serif; font-weight: 750; }
+.cover-container.game-cover .game-overlay-record { background: var(--warning-soft); color: var(--gold); }
+.cover-container.game-cover .crossing-char-picker { background: var(--soft); border-color: var(--line); }
+.cover-container.game-cover :is(.crossing-char-header, .crossing-coin-bank) { color: var(--ink); }
+.cover-container.game-cover .crossing-coin-bank { background: var(--warning-soft); }
+.cover-container.game-cover .crossing-char-btn { min-height: 44px; border: 1px solid var(--control-outline); background: var(--white); color: var(--ink); }
+.cover-container.game-cover .crossing-char-btn.is-selected {
+  background: var(--olive-soft);
+  border-color: var(--olive);
+  box-shadow: inset 0 0 0 2px var(--olive);
+}
+.cover-container.game-cover .crossing-char-cost { background: var(--ink); color: var(--white); }
+
+@media (max-width: 48rem) {
+  .cover-container.game-cover .grove-games button { min-height: 44px; border-radius: var(--radius-control); }
+  .cover-container.game-cover .grove-game-icon { width: 2rem; }
+  .cover-container.game-cover .grove-game-icon svg { width: 20px; height: 20px; }
+  .cover-container.game-cover .game-score > span { font-size: 0.64rem; letter-spacing: 0.04em; }
+  .cover-container.game-cover .game-score strong { font-size: 1.1rem; }
+  .cover-container.game-cover .grove-games button[aria-pressed="true"]::after { display: none; }
+}
+@media (max-width: 23rem) {
+  .cover-container.game-cover .cover-account-tabs button { min-width: 4.5rem; padding-inline: 0.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cover-container.game-cover .cover-account-tabs::before,
+  .cover-container.game-cover .grove-games button { transition: none; }
+}
+/* The pull chain hangs at the right edge, so narrow headers leave it room. */
+@media (max-width: 48rem) {
+  .game-cover .grove-header { padding-inline-end: 3.5rem; }
+}

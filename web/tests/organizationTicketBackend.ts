@@ -62,6 +62,7 @@ export function conversationName(item: Conversation) { return item.lastMessage; 
 export function chatSenderName(item: Conversation, message: Message) {
   return message.senderUid === item.ownerUid ? "Ticket participant" : message.senderUsername;
 }
+export function formerStaffUids() { return new Set<string>(); }
 export function membershipEventText(_item: Conversation, event: ChatMembershipEvent) {
   return event.action === "ADMIN_HELP_REQUESTED" ? "Admin help requested" : "Membership updated";
 }

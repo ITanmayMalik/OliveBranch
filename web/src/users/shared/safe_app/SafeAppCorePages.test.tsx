@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyHistory, emptyProfile, type Event, type Page } from "../../../domain/DomainModels";
 import type { BrowserDocument } from "../../../services/MediaService";
@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   savedEntryLink: vi.fn(async (..._args: unknown[]) => "https://yourolivebranch.ca/#savedtoken12345"),
   issueEntryLink: vi.fn(async (..._args: unknown[]) => "https://yourolivebranch.ca/#rotatedtoken12345"),
   getRecoveryStatus: vi.fn(async () => ({ hasKeyset: true, enrolled: false })),
+  photo: null as string | null,
+  photoListeners: new Set<() => void>(),
   submitEmergencyAlert: vi.fn(async (..._args: unknown[]) => ({
     emergencyId: "em-1",
     locationShared: true,
@@ -39,6 +41,17 @@ vi.mock("../../../services/AccountService", () => ({
     changePin: (...args: [string, string, unknown]) => mocks.changePin(...args),
   },
   triggerHash: (...args: [string]) => mocks.triggerHash(...args),
+}));
+
+vi.mock("../auth/profilePhotoStore", () => ({
+  readPhoto: async () => mocks.photo,
+  savePhoto: vi.fn(),
+  removePhoto: vi.fn(),
+  preparePhoto: vi.fn(),
+  onPhotoChange: (listener: () => void) => {
+    mocks.photoListeners.add(listener);
+    return () => mocks.photoListeners.delete(listener);
+  },
 }));
 
 vi.mock("../../../services/SafetyPlanService", () => ({
@@ -149,7 +162,9 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     fireEvent.click(screen.getByRole("button", { name: "Navigation" }));
     fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
     expect(setPage).toHaveBeenCalledWith("Settings");
-    fireEvent.click(screen.getByRole("button", { name: /Quick Exit/i }));
+    const exit = screen.getByRole("button", { name: /Quick Exit/i });
+    expect(exit.closest("header")?.classList.contains("safe-header")).toBe(true);
+    fireEvent.click(exit);
     expect(quickExit).toHaveBeenCalled();
 
     // Re-render with idle warning modal and extend buttons.
@@ -216,10 +231,14 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     fireEvent.submit(profileForm());
 
     fireEvent.change(screen.getByLabelText("Email (optional)"), { target: { value: "valid@example.com" } });
-    fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.change(screen.getByLabelText("Street"), { target: { value: "2 Jasper Ave" } });
     fireEvent.submit(profileForm());
     await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile).toHaveBeenLastCalledWith(expect.objectContaining({
+      email: "valid@example.com",
+      emailCommunicationConsent: true,
+      address: expect.objectContaining({ line1: "2 Jasper Ave" }),
+    }));
 
     // AccountSettingsPage: idle delay, copy/replace link, password, PIN, trigger, and sync.
     cleanup();
@@ -310,6 +329,70 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     expect(screen.getByText(/A little quiet here/i)).toBeTruthy();
   });
 
+  it("gives every private page one working Quick Exit", () => {
+    window.localStorage.setItem("olive-walkthrough-seen:uid-1", "1");
+    const pages: Page[] = [
+      "Home", "Notes", "Messages", "SafetyPlan", "Contacts", "Profile", "Settings", "Activity",
+      "Hotlines", "StaffHelp", "Documents", "Location", "Walkthrough",
+    ];
+    for (const page of pages) {
+      const quickExit = vi.fn();
+      renderWithSession(<SafeApp />, { profile: emptyProfile("user_one", "USER"), page, quickExit });
+      const top = document.querySelector<HTMLElement>("header.safe-header")!;
+      fireEvent.click(within(top).getByRole("button", { name: "Quick Exit" }));
+      expect(quickExit, page).toHaveBeenCalledOnce();
+      cleanup();
+    }
+  });
+
+  it("shows initials or the picture in the menu, updates it, and stops listening on exit", async () => {
+    window.localStorage.setItem("olive-walkthrough-seen:uid-1", "1");
+    mocks.photo = null;
+    const profile = { ...emptyProfile("user_one", "USER"), fullName: "Alex Rivera" };
+    const { unmount } = renderWithSession(<SafeApp />, { profile, page: "Home" });
+    const avatar = () => document.querySelector(".safe-sidebar-bottom .avatar")!;
+    expect(avatar().textContent).toBe("AR");
+
+    mocks.photo = "data:image/jpeg;base64,ZmFjZQ==";
+    await act(async () => mocks.photoListeners.forEach((listener) => listener()));
+    expect(avatar().querySelector("img")?.getAttribute("src")).toBe(mocks.photo);
+
+    mocks.photo = null;
+    await act(async () => mocks.photoListeners.forEach((listener) => listener()));
+    expect(avatar().textContent).toBe("AR");
+
+    unmount();
+    expect(mocks.photoListeners.size).toBe(0);
+  });
+
+  it("saves the email notification switch on and off, and needs a saved address", async () => {
+    const saveProfile = vi.fn(async () => {});
+    const base = { ...emptyProfile("user_one", "USER"), email: "alex@example.com" };
+    const toggle = () => screen.getByRole<HTMLInputElement>("switch", { name: "Email notifications" });
+
+    // Agreed before the switch existed, so a missing value counts as on.
+    renderWithSession(<Profile />, { profile: { ...base, emailCommunicationConsent: true }, saveProfile });
+    expect(toggle().checked).toBe(true);
+    fireEvent.click(toggle());
+    await waitFor(() => expect(saveProfile).toHaveBeenLastCalledWith(
+      expect.objectContaining({ emailNotificationsEnabled: false, emailCommunicationConsent: true }),
+      "Changed email notifications",
+    ));
+
+    cleanup();
+    renderWithSession(<Profile />, { profile: { ...base, emailNotificationsEnabled: false }, saveProfile });
+    expect(toggle().checked).toBe(false);
+    fireEvent.click(toggle());
+    await waitFor(() => expect(saveProfile).toHaveBeenLastCalledWith(
+      expect.objectContaining({ emailNotificationsEnabled: true, emailCommunicationConsent: true }),
+      "Changed email notifications",
+    ));
+
+    cleanup();
+    renderWithSession(<Profile />, { profile: { ...base, email: "" }, saveProfile });
+    expect(toggle().disabled).toBe(true);
+  });
+
   it("drives HotlinesPage filters, SafeMediaViewer formats, WalkthroughPage, and WalkthroughCoachmark", async () => {
     const profile = {
       ...emptyProfile("user_one", "USER"),
@@ -320,7 +403,7 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
 
     fireEvent.change(screen.getByLabelText("Province or territory"), { target: { value: "AB" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Edmonton" } });
-    fireEvent.change(screen.getByLabelText("Resource type"), { target: { value: "Hotlines" } });
+    fireEvent.click(screen.getByRole("button", { name: "Hotlines" }));
     fireEvent.change(screen.getByLabelText("Search resources"), { target: { value: "zzznomatch999" } });
     expect(screen.getByText("No matching resources")).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: /Clear filters/i })[0]);

@@ -60,6 +60,31 @@
 .shared-plan-heading h2 {
   font: 650 clamp(1.08rem, 2vw, 1.35rem)/1.25 system-ui, sans-serif;
 }
+.staff-shift-card { display: grid; gap: 1rem; border-color: var(--olive); }
+.staff-shift-head { display: flex; align-items: flex-start; gap: 0.85rem; }
+.staff-shift-head p { margin-top: 0.3rem; color: var(--muted); }
+.staff-shift-icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--olive);
+}
+.staff-shift-left { color: var(--ink); font-size: 1.1rem; }
+.staff-shift-options, .staff-shift-custom, .staff-shift-clock-out {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.staff-shift-options .button, .staff-shift-custom .button, .staff-shift-clock-out .button { min-height: 3rem; }
+.staff-shift-custom input { width: auto; min-height: 3rem; }
+.staff-shift-custom .form-error { flex-basis: 100%; }
+.staff-shift-clock-out { border-top: 1px solid var(--line); padding-top: 1rem; }
+.staff-shift-clock-out p { color: var(--muted); }
 .organization-toolbar, .shared-plan-heading {
   display: flex;
   flex-wrap: wrap;
@@ -125,7 +150,6 @@
 .organization-workspace .chat-compose { flex-wrap: nowrap; }
 .organization-workspace .chat-compose textarea { min-width: 0; }
 .workspace-list-back { display: none; }
-.emergency-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .emergency-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
@@ -556,9 +580,9 @@
   gap: 0.4rem;
   padding: 0.85rem 1rem;
   border-radius: 0.85rem;
-  background: #fbe5e2;
-  border: 1px solid #d98276;
-  color: #5c1912;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  color: var(--danger);
 }
 .emergency-alert-modal-banner h3 {
   margin: 0;
@@ -570,8 +594,8 @@
   gap: 0.35rem;
 }
 .emergency-alert-modal-badge {
-  background: #c52b25;
-  color: #ffffff;
+  background: var(--danger);
+  color: var(--on-danger);
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;

@@ -18,8 +18,11 @@ import com.olive.app.R
 
 internal val LocalPrivateFrame = staticCompositionLocalOf { false }
 
-/** Width that a page's own top bar keeps free at its top end, so the frame's Quick Exit never covers it. */
+/** Width that a page's own top bar keeps free at its top end for a control that floats there. */
 internal val LocalTopEndReserve = androidx.compose.runtime.compositionLocalOf { 0.dp }
+
+/** Width that a bar docked at the bottom edge keeps free at its end, so the frame's Quick Exit never covers it. */
+internal val LocalBottomEndReserve = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
 internal enum class OliveLevel(val elevation: Int) {
     Page(0), Group(1), Card(3), Hero(6), Floating(14)
@@ -29,13 +32,13 @@ internal object OliveDepth {
     val petrol = Color(0xFF175438)
     val pine = Color(0xFF0F3D28)
     val teal = Color(0xFF0E5C63)
-    val mist = Color(0xFFF6F7F8)
+    val mist = Color(0xFFF6F4FB)
     val pearl = Color(0xFFFFFFFF)
     val mint = Color(0xFF7FD6A4)
     val charcoal = Color(0xFF111315)
     val slate = Color(0xFF1B1E21)
     val mulberry = Color(0xFF35506B)
-    val segmentTrackLight = Color(0xFFE9ECEF)
+    val segmentTrackLight = Color(0xFFE6E1F1)
     val segmentTrackDark = Color(0xFF171A1C)
     val segmentActiveDark = Color(0xFF26332C)
     val chatSentDark = Color(0xFF1F5A3D)
@@ -49,8 +52,9 @@ internal object OliveDepth {
 internal fun Modifier.oliveLayer(level: OliveLevel, shape: Shape, pressed: Boolean = false): Modifier {
     if (LocalOliveCover.current) return this
     val dark = LocalOliveDark.current
-    val height = if (dark || pressed) 0 else level.elevation
-    val hasRim = level == OliveLevel.Group || level == OliveLevel.Card || level == OliveLevel.Floating
+    // Cards are flat blocks of colour. Only controls that float above the page cast a shadow.
+    val height = if (dark || pressed || level != OliveLevel.Floating) 0 else level.elevation
+    val hasRim = level == OliveLevel.Floating || dark && (level == OliveLevel.Group || level == OliveLevel.Card)
     return shadow(
         height.dp, shape, clip = false,
         ambientColor = Color.Black.copy(alpha = .16f),

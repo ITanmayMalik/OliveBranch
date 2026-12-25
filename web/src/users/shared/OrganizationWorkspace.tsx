@@ -1,7 +1,10 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowRight, Leaf, LogOut, type LucideIcon } from "lucide-react";
+// Staff and admins: draws the shared navigation, page header, and shortcut cards.
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronRight, Leaf, LogOut, Menu, X, type LucideIcon } from "lucide-react";
 import { ThemePullChain } from "../../components/AppearanceSettings";
 import { useSession } from "../../session/SessionProvider";
+
+export type WorkspaceTone = "olive" | "info" | "plum" | "gold" | "danger";
 
 export interface WorkspacePage<View extends string> {
   id: View;
@@ -9,18 +12,23 @@ export interface WorkspacePage<View extends string> {
   title?: string;
   description: string;
   icon: LucideIcon;
+  tone?: WorkspaceTone;
 }
 
-export function OrganizationWorkspace<View extends string>({ role, pages, view, onNavigate, children }: {
+export function OrganizationWorkspace<View extends string>({ role, pages, view, onNavigate, alerts, children }: {
   role: "Staff" | "Administrator";
   pages: readonly WorkspacePage<View>[];
   view: View;
   onNavigate: (view: View) => void;
+  /** Marks one page in the navigation while something there needs a response. */
+  alerts?: { view: View; count: number };
   children: ReactNode;
 }) {
   const session = useSession();
   const heading = useRef<HTMLHeadingElement>(null);
+  const menuToggle = useRef<HTMLButtonElement>(null);
   const previousView = useRef(view);
+  const [menuOpen, setMenuOpen] = useState(false);
   const page = pages.find(({ id }) => id === view);
 
   useEffect(() => {
@@ -30,18 +38,42 @@ export function OrganizationWorkspace<View extends string>({ role, pages, view, 
     previousView.current = view;
   }, [view]);
 
+  const openPage = (next: View) => {
+    if (menuOpen) {
+      setMenuOpen(false);
+      // The page heading takes focus only when the page changes.
+      if (next === view) menuToggle.current?.focus();
+    }
+    onNavigate(next);
+  };
+
   return (
     <div className="safe-shell private-shell organization-workspace">
-      <aside className="organization-rail">
+      <aside className="organization-rail" data-menu-open={menuOpen}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || !menuOpen) return;
+          setMenuOpen(false);
+          menuToggle.current?.focus();
+        }}>
         <div className="organization-brand">
           <span className="safe-brand-mark"><Leaf size={21} aria-hidden="true" /></span>
           <div><strong>Olive Branch</strong><small>{role} workspace</small></div>
         </div>
-        <nav className="safe-nav-group" aria-label={role + " workspace"}>
+        <button ref={menuToggle} type="button" className="organization-menu-toggle"
+          aria-expanded={menuOpen} aria-controls="organization-pages"
+          onClick={() => setMenuOpen((open) => !open)}>
+          {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />} Menu
+        </button>
+        <nav id="organization-pages" className="safe-nav-group" aria-label={role + " workspace"}>
           {pages.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" aria-current={view === id ? "page" : undefined}
-              onClick={() => onNavigate(id)}>
+              onClick={() => openPage(id)}>
               <Icon size={18} aria-hidden="true" /> {label}
+              {alerts?.view === id && alerts.count > 0 && (
+                <span className="organization-nav-alert">
+                  {alerts.count}<span className="sr-only"> active</span>
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -75,11 +107,11 @@ export function WorkspaceShortcuts<View extends string>({ pages, onNavigate }: {
 }) {
   return (
     <div className="safe-shortcuts">
-      {pages.map(({ id, label, description, icon: Icon }) => (
+      {pages.map(({ id, label, description, icon: Icon, tone }) => (
         <button className="safe-task" type="button" key={id} onClick={() => onNavigate(id)}>
-          <span className="safe-task-icon"><Icon size={22} aria-hidden="true" /></span>
+          <span className="safe-task-icon" data-tone={tone}><Icon size={22} aria-hidden="true" /></span>
           <span className="safe-task-copy"><strong>{label}</strong><span>{description}</span></span>
-          <ArrowRight className="safe-task-arrow" size={18} aria-hidden="true" />
+          <ChevronRight className="safe-task-arrow" size={18} aria-hidden="true" />
         </button>
       ))}
     </div>

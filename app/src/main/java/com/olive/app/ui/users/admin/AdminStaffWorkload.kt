@@ -1,7 +1,12 @@
 // Shows the staff workload list in the administrator workspace.
 package com.olive.app.ui.users.admin
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -144,6 +149,7 @@ private fun StaffWorkloadRow(account: AdminAccountSummary) {
                 account.completedSafetyPlans,
                 stringResource(R.string.admin_completed),
                 modifier,
+                OliveTint.Lilac,
             )
         }
         val chats: @Composable (Modifier) -> Unit = { modifier ->
@@ -153,6 +159,7 @@ private fun StaffWorkloadRow(account: AdminAccountSummary) {
                 account.closedSupportChats,
                 stringResource(R.string.admin_closed),
                 modifier,
+                OliveTint.Sky,
             )
         }
         if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) {
@@ -169,9 +176,12 @@ private fun StaffWorkloadRow(account: AdminAccountSummary) {
  * A large total with its label and finished count; each part wraps instead of clipping.
  */
 @Composable
-private fun WorkloadTotal(label: String, total: Int, finished: Int, finishedLabel: String, modifier: Modifier) {
-    Column(modifier) {
-        Text("$total", style = MaterialTheme.typography.headlineMedium)
+private fun WorkloadTotal(label: String, total: Int, finished: Int, finishedLabel: String, modifier: Modifier, tint: OliveTint) {
+    Column(
+        modifier.clip(RoundedCornerShape(24.dp)).background(tint.soft).padding(OliveSpace.lg),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+    ) {
+        Text("$total", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
         Text(label, style = MaterialTheme.typography.bodyMedium)
         Text("$finished $finishedLabel", style = MaterialTheme.typography.bodySmall, color = Muted)
     }

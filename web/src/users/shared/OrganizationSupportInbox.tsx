@@ -17,7 +17,6 @@ import * as messaging from "../../services/MessagingService";
 import type { Conversation, Message } from "../../services/MessagingService";
 import {
   loadBrowserDocumentById,
-  openBrowserDocument,
   type BrowserDocument,
 } from "../../services/MediaService";
 import { loadSharedPrivateEntry } from "../../services/SharedPrivateEntryService";
@@ -28,6 +27,7 @@ import {
 } from "../../services/OrganizationSupportService";
 import { useSession } from "../../session/SessionProvider";
 import { useChatDeviceKey, useChatTimeline } from "./useChatTimeline";
+import { useDecryptedFile } from "./useDecryptedFile";
 
 import { sharedMessage } from "./safe_app/SharedMessageContent";
 import { SafeMediaViewer } from "./safe_app/SafeMediaViewer";
@@ -65,8 +65,7 @@ export default function OrganizationSupportInbox() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const draft = selected ? drafts[selected.id] ?? "" : "";
   const [feedback, setFeedback] = useState("");
-  const [viewerDocument, setViewerDocument] = useState<BrowserDocument | null>(null);
-  const [viewerUrl, setViewerUrl] = useState("");
+  const media = useDecryptedFile(JSON.stringify([identity?.uid, selected?.id]));
   const [viewerEntry, setViewerEntry] = useState<Entry | null>(null);
   const [category, setCategory] = useState<TicketCategory>(() =>
     identity?.role === "ADMIN" ? "NEEDS_ADMIN" : "SUPPORT",
@@ -75,11 +74,6 @@ export default function OrganizationSupportInbox() {
   const timeline = useChatTimeline(selected?.id, identity?.uid, messages);
   const deviceKeyAvailable = useChatDeviceKey(selected?.id, identity?.uid);
   const logEndRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!viewerUrl) return;
-    return () => URL.revokeObjectURL(viewerUrl);
-  }, [viewerUrl]);
 
   useEffect(() => {
     if (isAdmin && category !== "NEEDS_ADMIN") {
@@ -174,19 +168,13 @@ export default function OrganizationSupportInbox() {
   const openTicket = (ticket: Conversation | null) => {
     setSelected(ticket);
     setFeedback("");
-    setViewerDocument(null);
-    setViewerUrl("");
+    media.close();
     setViewerEntry(null);
   };
 
   const openMedia = (id: string, preloaded?: BrowserDocument) => {
     if (!identity) return;
-    void session.perform(async () => {
-      const document = preloaded ?? await loadBrowserDocumentById(identity, id);
-      const url = await openBrowserDocument(document);
-      setViewerDocument(document);
-      setViewerUrl(url);
-    });
+    void session.perform(() => media.open(async () => preloaded ?? await loadBrowserDocumentById(identity, id)));
   };
 
   const openEntry = (id: string) => {
@@ -203,7 +191,7 @@ export default function OrganizationSupportInbox() {
     return (
       <section className="panel compact-empty-card">
         <Empty title="Support inbox needs a shared account.">
-          Sign in through Firebase to load assigned tickets.
+          Sign in to load your tickets.
         </Empty>
       </section>
     );
@@ -226,7 +214,7 @@ export default function OrganizationSupportInbox() {
               setShowArchived((value) => !value);
             }}
           >
-            <Archive size={16} /> {showArchived ? "Active tickets" : "Archived"}
+            <Archive size={16} aria-hidden="true" /> {showArchived ? "Active tickets" : "Archived"}
           </Button>
         </div>
         {!showArchived && (
@@ -270,8 +258,8 @@ export default function OrganizationSupportInbox() {
             }
           >
             {isAdmin
-              ? "Conversations appear here when staff request administrator help."
-              : "New conversations will appear here when assigned to your account."}
+              ? "Chats appear here when staff ask for help."
+              : "New chats appear here when they are assigned to you."}
           </Empty>
         ) : (
           visible.map((item) => (
@@ -283,7 +271,7 @@ export default function OrganizationSupportInbox() {
               onClick={() => openTicket(item)}
             >
               <span className="organization-ticket-icon">
-                <MessageCircle size={18} />
+                <MessageCircle size={18} aria-hidden="true" />
               </span>
               <span>
                 <small>
@@ -291,6 +279,7 @@ export default function OrganizationSupportInbox() {
                     categories.find((entry) => entry.id === categoryOf(item))
                       ?.label
                   }
+                  {item.updatedAt > 0 && ` · ${new Date(item.updatedAt).toLocaleDateString([], { month: "short", day: "numeric" })}`}
                 </small>
                 <strong>{messaging.conversationName(item, identity)}</strong>
                 <span>{item.lastMessage || "New conversation"}</span>
@@ -311,7 +300,7 @@ export default function OrganizationSupportInbox() {
         )}
         {!selected ? (
           <Empty title="Choose a support ticket.">
-            The encrypted conversation opens here.
+            The chat opens here.
           </Empty>
         ) : (
           <>
@@ -329,7 +318,12 @@ export default function OrganizationSupportInbox() {
                 </span>
                 <h2>{messaging.conversationName(selected, identity)}</h2>
               </div>
-              <span>{selected.closedAt ? "Archived" : "Active"}</span>
+              <span className="organization-pill"
+                data-tone={selected.closedAt ? undefined : selected.staffClockedOutAt ? "gold" : "olive"}>
+                {selected.closedAt ? "Archived" : selected.staffClockedOutAt
+                  ? selected.staffHandoverChoice === "WAIT" ? "Staff off shift · owner is waiting" : "Staff off shift"
+                  : "Active"}
+              </span>
             </header>
             {identity.role === "STAFF" && !selected.closedAt && (
                 <div className="organization-ticket-actions">
@@ -344,11 +338,11 @@ export default function OrganizationSupportInbox() {
                         })
                       }
                     >
-                      <ShieldAlert size={16} /> Request admin help
+                      <ShieldAlert size={16} aria-hidden="true" /> Request admin help
                     </Button>
                   )}
                   <Button
-                    variant="quiet"
+                    variant="outline"
                     disabled={session.busy}
                     onClick={() =>
                       void session.perform(async () => {
@@ -357,7 +351,7 @@ export default function OrganizationSupportInbox() {
                       })
                     }
                   >
-                    <Archive size={16} /> Close for everyone
+                    <Archive size={16} aria-hidden="true" /> Close for everyone
                   </Button>
                 </div>
               )}
@@ -368,7 +362,7 @@ export default function OrganizationSupportInbox() {
               aria-live="polite"
             >
               {!roomKey && !feedback ? (
-                <p className="help-note">Opening encrypted room…</p>
+                <p className="help-note">Opening chat…</p>
               ) : timeline.length === 0 ? (
                 <p className="help-note">No messages yet.</p>
               ) : (
@@ -384,7 +378,7 @@ export default function OrganizationSupportInbox() {
                       key={item.message.id}
                       className={`chat-bubble ${item.message.senderUid === identity.uid ? "own" : ""}`}
                     >
-                      <small>{messaging.chatSenderName(selected, item.message, identity.role)}</small>
+                      <small>{messaging.chatSenderName(selected, item.message, identity.role, messaging.formerStaffUids(timeline))}</small>
                       {shared?.kind === "voice" ? (
                         <VoiceMessageBubble key={identity.uid + shared.id} mediaId={shared.id} identity={identity} />
                       ) : shared ? (
@@ -463,14 +457,14 @@ export default function OrganizationSupportInbox() {
                     value={draft}
                     maxLength={2000}
                     onChange={(event) => setDrafts({ ...drafts, [selected.id]: event.target.value })}
-                    placeholder="Write a secure reply…"
+                    placeholder="Message"
                     required
                   />
                   <Button
                     type="submit"
                     disabled={session.busy || !draft.trim() || !roomKey}
                   >
-                    <Send size={18} />
+                    <Send size={18} aria-hidden="true" />
                     <span className="sr-only">Send reply</span>
                   </Button>
                 </Form>
@@ -479,15 +473,12 @@ export default function OrganizationSupportInbox() {
           </>
         )}
       </section>
-      {viewerDocument && viewerUrl && (
+      {media.file && (
         <SafeMediaViewer
-          document={viewerDocument}
-          url={viewerUrl}
+          document={media.file.document}
+          url={media.file.url}
           allowAudioPlayback
-          onClose={() => {
-            setViewerDocument(null);
-            setViewerUrl("");
-          }}
+          onClose={media.close}
         />
       )}
       {viewerEntry && (

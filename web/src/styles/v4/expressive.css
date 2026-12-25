@@ -1,0 +1,180 @@
+/* The Expressive look: lavender paper, soft colour blocks, very round corners and playful shapes. */
+/* Only pages inside the app change. The cover pages keep their own look. */
+:root {
+  --tint-mint: #cdeedb;
+  --tint-sun: #ffe3a3;
+  --tint-rose: #ffd0da;
+  --tint-sky: #cfe0ff;
+  --tint-lilac: #e2d5ff;
+  --solid-mint: #1a6b46;
+  --solid-sun: #7a4b00;
+  --solid-rose: #8f1f4b;
+  --solid-sky: #1d4f91;
+  --solid-lilac: #5a3aa0;
+}
+:root[data-theme="dark"] {
+  --tint-mint: #1f3d2e;
+  --tint-sun: #42351a;
+  --tint-rose: #48262f;
+  --tint-sky: #22344f;
+  --tint-lilac: #372c53;
+  --solid-mint: #a9e5c3;
+  --solid-sun: #ffd98a;
+  --solid-rose: #ffb9cb;
+  --solid-sky: #b3d0ff;
+  --solid-lilac: #d3c2ff;
+}
+:root:not([data-theme="dark"]):has(.safe-shell) {
+  --paper: #f6f4fb;
+  --soft: #ebe7f5;
+  --line: #dfd9ec;
+  --ink: #1d1b26;
+  --muted: #4d4959;
+  --olive: #1a6b46;
+  --olive-hover: #12502f;
+  --olive-soft: #cdeedb;
+  --focus-ring: #1a6b46;
+}
+:root:has(.safe-shell) {
+  --radius-card: 28px;
+  --radius-control: 18px;
+  --radius-sheet: 34px;
+  --shadow-xs: none;
+  --shadow-sm: none;
+}
+
+.shape-mark {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 4rem;
+  aspect-ratio: 1;
+  color: var(--shape-on);
+}
+.shape-mark > * { grid-area: 1 / 1; }
+.shape-mark > svg { width: 100%; height: 100%; fill: var(--shape-fill); }
+.shape-mark > span { display: grid; place-items: center; }
+.shape-mark[data-tint="mint"] { --shape-fill: var(--tint-mint); --shape-on: var(--solid-mint); }
+.shape-mark[data-tint="sun"] { --shape-fill: var(--tint-sun); --shape-on: var(--solid-sun); }
+.shape-mark[data-tint="rose"] { --shape-fill: var(--tint-rose); --shape-on: var(--solid-rose); }
+.shape-mark[data-tint="sky"] { --shape-fill: var(--tint-sky); --shape-on: var(--solid-sky); }
+.shape-mark[data-tint="lilac"] { --shape-fill: var(--tint-lilac); --shape-on: var(--solid-lilac); }
+.shape-mark[data-solid] { --shape-on: var(--white); }
+.shape-mark[data-solid][data-tint="mint"] { --shape-fill: var(--solid-mint); }
+.shape-mark[data-solid][data-tint="sun"] { --shape-fill: var(--solid-sun); }
+.shape-mark[data-solid][data-tint="rose"] { --shape-fill: var(--solid-rose); }
+.shape-mark[data-solid][data-tint="sky"] { --shape-fill: var(--solid-sky); }
+.shape-mark[data-solid][data-tint="lilac"] { --shape-fill: var(--solid-lilac); }
+
+/* Page titles and headings carry more weight. */
+:root .safe-shell .safe-header h1 { font-weight: 800; letter-spacing: -0.03em; }
+@media (min-width: 60.01rem) { :root .safe-shell .safe-header h1 { font-size: 2rem; } }
+:root .safe-shell.user-shell :is(.panel, .note-card, .safety-checklist) { border-color: transparent; }
+:root .safe-shell.user-shell .note-card.is-note { background: var(--tint-mint); }
+:root .safe-shell.user-shell .note-card.is-incident { background: var(--tint-sun); }
+:root .safe-shell.user-shell .safe-header { border-bottom: 0; }
+
+/* Settings, walkthrough and staff tiles reuse the five tints. */
+:root .safe-shell :is(.safe-task-icon, .settings-icon) { border-radius: 38%; background: var(--tint-mint); color: var(--solid-mint); }
+:root .safe-shell :is(.safe-task-icon, .settings-icon)[data-tone="info"] { background: var(--tint-sky); color: var(--solid-sky); }
+:root .safe-shell :is(.safe-task-icon, .settings-icon)[data-tone="plum"] { background: var(--tint-rose); color: var(--solid-rose); }
+:root .safe-shell :is(.safe-task-icon, .settings-icon)[data-tone="gold"] { background: var(--tint-sun); color: var(--solid-sun); }
+.walkthrough-page .safe-shortcuts > :nth-child(4n + 2) .safe-task-icon { background: var(--tint-sky); color: var(--solid-sky); }
+.walkthrough-page .safe-shortcuts > :nth-child(4n + 3) .safe-task-icon { background: var(--tint-rose); color: var(--solid-rose); }
+.walkthrough-page .safe-shortcuts > :nth-child(4n) .safe-task-icon { background: var(--tint-sun); color: var(--solid-sun); }
+
+/* Chat */
+:root .chat-messages .chat-bubble.chat-bubble:not(.own) {
+  border-color: transparent;
+  border-radius: 1.75rem 1.75rem 1.75rem 0.5rem;
+  background: var(--tint-lilac);
+  --muted: var(--ink);
+}
+:root .chat-messages .chat-bubble.own.own { border-radius: 1.75rem 1.75rem 0.5rem 1.75rem; }
+
+/* Ideas under a page */
+.page-guide { margin-top: 2rem; }
+.page-guide-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+:root .page-guide h2 { margin: 0; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
+.page-guide ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.page-guide li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  min-height: 11rem;
+  padding: 1.35rem;
+  border-radius: 2.25rem;
+  color: var(--ink);
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.page-guide li[data-tint="mint"] { background: var(--tint-mint); }
+.page-guide li[data-tint="sun"] { background: var(--tint-sun); }
+.page-guide li[data-tint="rose"] { background: var(--tint-rose); }
+.page-guide li[data-tint="sky"] { background: var(--tint-sky); }
+.page-guide li[data-tint="lilac"] { background: var(--tint-lilac); }
+.page-guide li:nth-child(odd) { border-end-end-radius: 4.5rem; }
+.page-guide li:nth-child(even) { border-start-end-radius: 4.5rem; }
+@media (max-width: 40rem) {
+  .page-guide ul { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+  .page-guide li { flex-direction: row; align-items: center; justify-content: flex-start; gap: 1rem; min-height: 0; padding: 0.9rem 1rem; font-size: 1rem; }
+  .page-guide li:nth-child(n) { border-radius: 1.75rem; }
+  .page-guide .shape-mark { width: 3.25rem; }
+}
+
+/* Safety plan: each checklist is a block of colour with white steps. */
+:root .safe-shell.user-shell .safety-checklist-stack { gap: 1rem; }
+@media (min-width: 72rem) {
+  :root .safe-shell.user-shell .safety-checklist-stack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+:root .safe-shell.user-shell .safety-checklist { margin: 0; padding: 1.35rem; border-radius: 2.25rem; background: var(--tint-sun); }
+:root .safe-shell.user-shell .safety-checklist:nth-child(5n + 2) { background: var(--tint-rose); }
+:root .safe-shell.user-shell .safety-checklist:nth-child(5n + 3) { background: var(--tint-sky); }
+:root .safe-shell.user-shell .safety-checklist:nth-child(5n + 4) { background: var(--tint-mint); }
+:root .safe-shell.user-shell .safety-checklist:nth-child(5n) { background: var(--tint-lilac); }
+:root .safe-shell.user-shell .safety-checklist > legend { float: left; width: 100%; padding: 0; color: var(--ink); font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
+:root .safe-shell.user-shell .safety-checklist > legend + * { clear: both; }
+:root .safe-shell.user-shell .safety-checklist .safety-progress { color: var(--ink); font-size: 0.95rem; }
+:root .safe-shell.user-shell .safety-question { border-color: transparent; border-radius: 1.4rem; background: var(--white); }
+:root .safe-shell.user-shell .safety-question.done .safety-question-text { color: var(--muted); }
+
+/* Contacts */
+:root .safe-shell.user-shell .contact-card { padding: 1.5rem; border-radius: 2.25rem; background: var(--tint-sun); }
+:root .safe-shell.user-shell .contact-card:nth-child(4n + 2) { background: var(--tint-sky); }
+:root .safe-shell.user-shell .contact-card:nth-child(4n + 3) { background: var(--tint-rose); }
+:root .safe-shell.user-shell .contact-card:nth-child(4n) { background: var(--tint-mint); }
+:root .safe-shell.user-shell .contact-card .avatar { width: 4rem; height: 4rem; border-radius: 38%; background: var(--white); color: var(--ink); font-size: 1.5rem; font-weight: 800; }
+:root .safe-shell.user-shell .contact-card h2 { font-size: 1.3rem; font-weight: 800; }
+:root .safe-shell.user-shell .contact-card p { color: var(--ink); font-size: 1rem; }
+
+/* Staff help */
+:root .safe-shell.user-shell .staff-help-banner { border-radius: 2.25rem 2.25rem 5.5rem 2.25rem; background: var(--tint-sky); }
+:root .safe-shell.user-shell .staff-help-banner :is(h2, p) { color: var(--ink); }
+:root .safe-shell.user-shell .staff-help-banner h2 { font-size: 1.6rem; font-weight: 800; }
+:root .safe-shell.user-shell .staff-help-banner .status-banner { background: var(--white); }
+
+/* Hotlines */
+:root .safe-shell.user-shell .hotlines-hero { border-radius: 2.25rem; background: var(--tint-rose); }
+:root .safe-shell.user-shell .hotline-card { border-radius: 2.25rem; }
+:root .safe-shell.user-shell .hotline-card .hotline-hours { border-radius: 0.9rem; background: var(--tint-sky); color: var(--ink); }
+
+/* Outlined buttons stay readable on the colour blocks. */
+:root .safe-shell.user-shell :is(.home-card, .contact-card, .staff-help-banner, .hotlines-hero, .safety-checklist) .button.outline { background: var(--white); }

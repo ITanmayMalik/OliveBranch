@@ -1,7 +1,7 @@
 // Shared message card renderers for media, voice, location, safety plan, and private entries.
 package com.olive.app.ui.users.shared.messaging
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,16 +70,6 @@ internal fun ChatMessageBody(
         return
     }
     val senderDescription = stringResource(R.string.chat_attachment_sender, sender)
-    val dark = LocalOliveDark.current
-    val cardContainer = when {
-        mine -> Color.White.copy(alpha = .16f)
-        dark -> Color.White.copy(alpha = .08f)
-        else -> ElevatedPaper
-    }
-    val cardBorder = when {
-        mine -> BorderStroke(0.5.dp, Color.White.copy(alpha = .24f))
-        else -> BorderStroke(0.5.dp, OliveHairline)
-    }
     // An unsent location card can still be removed before it reaches the chat.
     if (!chat.unsent && parts.firstOrNull() == "SHARED_LOCATION") {
         val expiresAt = parts.getOrNull(1)?.toLongOrNull() ?: 0L
@@ -93,16 +83,15 @@ internal fun ChatMessageBody(
         } else stringResource(R.string.shared_location_ended)
         Surface(
             onClick = { session.navigation.openSafePage(SafePage.Location) },
-            shape = MaterialTheme.shapes.medium,
-            color = cardContainer,
-            border = cardBorder,
+            shape = SharedCardShape,
+            color = sharedCardFill(mine, OliveTint.Sky),
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                 .testTag("shared_live_location")
                 .semantics { stateDescription = senderDescription },
         ) {
             Column {
                 Surface(
-                    color = if (mine) Color.Black.copy(alpha = .20f) else oliveTintWash(OliveTileColor.Teal, ElevatedPaper, 0.14f),
+                    color = Color.Transparent,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -133,9 +122,8 @@ internal fun ChatMessageBody(
     // An unsent safety plan card can still be removed before it reaches the chat.
     if (!chat.unsent && parts.firstOrNull() == "SHARED_SAFETY_PLAN") {
         Surface(
-            shape = MaterialTheme.shapes.medium,
-            color = cardContainer,
-            border = cardBorder,
+            shape = SharedCardShape,
+            color = sharedCardFill(mine, OliveTint.Mint),
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         ) {
             Row(
@@ -168,9 +156,8 @@ internal fun ChatMessageBody(
         ?: session.sharedPrivateEntries.firstOrNull { it.entry.id == parts[1] }?.entry
     Surface(
         onClick = { session.messages.openSharedPrivateEntry(parts[1]) },
-        shape = MaterialTheme.shapes.medium,
-        color = cardContainer,
-        border = cardBorder,
+        shape = SharedCardShape,
+        color = sharedCardFill(mine, if (incident) OliveTint.Rose else OliveTint.Sun),
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
             .semantics { stateDescription = senderDescription },
     ) {
@@ -285,10 +272,9 @@ internal fun SharedMediaMessage(
             Surface(
                 onClick = openMedia,
                 enabled = !opening,
-                shape = MaterialTheme.shapes.medium,
-                color = ElevatedPaper,
+                shape = SharedCardShape,
+                color = sharedCardFill(mine, OliveTint.Sky),
                 contentColor = Ink,
-                border = BorderStroke(0.5.dp, OliveHairline),
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("shared_media_$id")
                     .semantics { if (senderDescription != null) stateDescription = senderDescription },
             ) {
@@ -299,7 +285,9 @@ internal fun SharedMediaMessage(
         } else {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(SharedCardShape)
+                    .background(sharedCardFill(mine, OliveTint.Sky))
+                    .padding(10.dp)
                     .clickable(enabled = !opening, onClick = openMedia)
                     .testTag("shared_media_$id")
                     .semantics { if (senderDescription != null) stateDescription = senderDescription },
@@ -350,6 +338,13 @@ internal fun SharedMediaMessage(
         }
     }
 }
+
+/** Corner of every shared item card: very round, as on the website. */
+private val SharedCardShape = RoundedCornerShape(24.dp)
+
+/** Fill of a shared item: white on a green sent bubble, a colour block on a received one. */
+@Composable
+private fun sharedCardFill(mine: Boolean, tint: OliveTint): Color = if (mine) ElevatedPaper else tint.soft
 
 /**
  * Checks whether the caller can manage shared media offline copy.

@@ -202,6 +202,16 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
     expect(savedProfile.fullName).toBe("Alex Rivera");
     expect(mocks.setDoc).toHaveBeenCalled();
 
+    // A Zen cover picked on the phone survives a later save and reload on the website.
+    const profilePath = "accounts/uid-1/profile.json";
+    mocks.storageObjects.set(
+      profilePath,
+      new TextEncoder().encode(JSON.stringify({ ...profile, coverType: "ZEN" })),
+    );
+    expect((await svc.saveProfile(profile)).coverType).toBe("ZEN");
+    expect(JSON.parse(new TextDecoder().decode(mocks.storageObjects.get(profilePath))).coverType).toBe("ZEN");
+    expect((await svc.load()).profile?.coverType).toBe("ZEN");
+
     await svc.saveRecord("settings", { id: "ev-1", timestamp: 100, action: "Updated" });
     await svc.saveRecord("private_entries", {
       id: "note-1",
@@ -259,6 +269,147 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
     await observeAccountChanges("uid-1", onChange, vi.fn());
     expect(onChange).toHaveBeenCalled();
     await notifyAccountChanged("uid-1");
+  }, 20_000);
+
+  it("keeps the phone's email choice on unrelated saves and saves a change made here", async () => {
+    const svc = new Accounts();
+    const user = {
+      uid: "uid-9",
+      displayName: "user_nine",
+      email: "user_nine@users.olive.invalid",
+      getIdTokenResult: vi.fn(async () => ({ claims: { role: "USER" } })),
+      reload: vi.fn(async () => {}),
+    };
+    mocks.currentUser = user;
+    mocks.signInWithEmailAndPassword.mockResolvedValue({ user });
+    const path = "accounts/uid-9/profile.json";
+    const store = (value: object) =>
+      mocks.storageObjects.set(path, new TextEncoder().encode(JSON.stringify(value)));
+    const stored = () => JSON.parse(new TextDecoder().decode(mocks.storageObjects.get(path)));
+    const base = {
+      ...emptyProfile("user_nine", "USER"),
+      email: "nine@example.com",
+      emailCommunicationConsent: true,
+    };
+
+    // Older profile: no value yet, and an unrelated save does not invent one.
+    store(base);
+    let page = (await svc.authenticate("user_nine", "Pass123!", "USER")).profile!;
+    page = await svc.saveProfile({ ...page, phone: "1" });
+    expect(stored()).not.toHaveProperty("emailNotificationsEnabled");
+
+    // The phone turns email off while this page still holds the old value.
+    store({ ...stored(), emailNotificationsEnabled: false });
+    page = await svc.saveProfile({ ...page, phone: "2" });
+    expect(stored()).toMatchObject({ phone: "2", emailNotificationsEnabled: false, emailCommunicationConsent: true });
+    expect(page.emailNotificationsEnabled).toBe(false);
+
+    // On and off from this browser are both saved.
+    page = await svc.saveProfile({ ...page, emailNotificationsEnabled: true });
+    expect(stored().emailNotificationsEnabled).toBe(true);
+    page = await svc.saveProfile({ ...page, emailNotificationsEnabled: false });
+    expect(stored().emailNotificationsEnabled).toBe(false);
+    expect((await svc.load()).profile?.emailNotificationsEnabled).toBe(false);
+
+    // The phone agrees to email and turns it on; an old page must not undo that.
+    store({ ...base, emailCommunicationConsent: false });
+    page = (await svc.load()).profile!;
+    store({ ...base, emailCommunicationConsent: true, emailNotificationsEnabled: true });
+    page = await svc.saveProfile({ ...page, phone: "3" });
+    expect(stored()).toMatchObject({ emailNotificationsEnabled: true, emailCommunicationConsent: true });
+
+    // Turning it on here wins even when only the agreement looked different on this page.
+    store({ ...base, emailCommunicationConsent: false });
+    page = (await svc.load()).profile!;
+    store({ ...base, emailCommunicationConsent: false, emailNotificationsEnabled: false });
+    page = await svc.saveProfile({ ...page, emailCommunicationConsent: true, emailNotificationsEnabled: true });
+    expect(stored()).toMatchObject({ emailNotificationsEnabled: true, emailCommunicationConsent: true });
+
+    // Removing the address also withdraws the agreement.
+    await svc.saveProfile({ ...page, email: "", emailCommunicationConsent: false });
+    expect(stored()).toMatchObject({ email: "", emailCommunicationConsent: false });
+  }, 20_000);
+
+  it("does not bring a profile back into memory when a load or save finishes after lock", async () => {
+    const { getBytes } = await import("firebase/storage");
+    const remembered = (svc: Accounts) =>
+      (svc as unknown as { lastReadProfile: Profile | null }).lastReadProfile;
+    const pathOf = (uid: string) => `accounts/${uid}/profile.json`;
+    const stored = (uid: string) =>
+      JSON.parse(new TextDecoder().decode(mocks.storageObjects.get(pathOf(uid))));
+    const signIn = async (svc: Accounts, uid: string, username: string) => {
+      const user = {
+        uid,
+        displayName: username,
+        email: `${username}@users.olive.invalid`,
+        getIdTokenResult: vi.fn(async () => ({ claims: { role: "USER" } })),
+        reload: vi.fn(async () => {}),
+      };
+      mocks.currentUser = user;
+      mocks.signInWithEmailAndPassword.mockResolvedValue({ user });
+      return (await svc.authenticate(username, "Pass123!", "USER")).profile!;
+    };
+    const holdNextRead = () => {
+      let release!: () => void;
+      let started!: () => void;
+      const reached = new Promise<void>((resolve) => { started = resolve; });
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      vi.mocked(getBytes).mockImplementationOnce(async (reference) => {
+        const bytes = mocks.storageObjects.get((reference as { fullPath: string }).fullPath)!;
+        started();
+        await gate;
+        return bytes as unknown as ArrayBuffer;
+      });
+      return { reached, release };
+    };
+
+    for (const kind of ["load", "save"] as const) {
+      mocks.storageObjects.clear();
+      const first = {
+        ...emptyProfile("first_user", "USER"),
+        email: "first@example.com",
+        emailCommunicationConsent: true,
+        emailNotificationsEnabled: true,
+      };
+      const second = {
+        ...emptyProfile("second_user", "USER"),
+        email: "second@example.com",
+        emailCommunicationConsent: true,
+        emailNotificationsEnabled: false,
+      };
+      mocks.storageObjects.set(pathOf("uid-a"), new TextEncoder().encode(JSON.stringify(first)));
+      mocks.storageObjects.set(pathOf("uid-b"), new TextEncoder().encode(JSON.stringify(second)));
+
+      const svc = new Accounts();
+      const page = await signIn(svc, "uid-a", "first_user");
+      const held = holdNextRead();
+      const late = kind === "load" ? svc.load() : svc.saveProfile({ ...page, phone: "1" });
+      await held.reached;
+      const queued = svc.saveProfile({ ...page, phone: "queued" });
+      const queuedResult = expect(queued).rejects.toThrow("Unlock your account first.");
+      svc.lock();
+      if (kind === "load") {
+        // Nothing is ahead of the queued save here, so it fails as soon as the account is locked.
+        held.release();
+        await late;
+        expect(remembered(svc), kind).toBeNull();
+        await queuedResult;
+      }
+
+      const next = await signIn(svc, "uid-b", "second_user");
+      if (kind === "save") {
+        held.release();
+        await late;
+        await queuedResult;
+      }
+      expect(remembered(svc)?.username, kind).toBe("second_user");
+
+      // The second account's phone choice still wins over an unrelated save here.
+      await svc.saveProfile({ ...next, phone: "2" });
+      expect(stored("uid-b")).toMatchObject({ username: "second_user", phone: "2", emailNotificationsEnabled: false });
+      expect(stored("uid-a").username).toBe("first_user");
+      expect(stored("uid-a").phone).toBe(kind === "save" ? "1" : "");
+    }
   }, 20_000);
 
   it("decrypts shared private entries via device-wrapped and account-keyset keys", async () => {

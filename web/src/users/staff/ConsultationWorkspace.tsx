@@ -163,7 +163,7 @@ export function ConsultationWorkspace({
           </>
         ) : (
           <Empty title="Select a consultation">
-            Its primary and backup plans will open here.
+            The plan opens here.
           </Empty>
         )}
       </div>

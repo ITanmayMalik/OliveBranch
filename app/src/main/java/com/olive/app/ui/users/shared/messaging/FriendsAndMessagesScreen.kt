@@ -148,13 +148,15 @@ internal fun MessagesScreen(
                 )
                 VerticalDivider()
                 if (active == null) Box(
-                    Modifier.weight(1f).fillMaxHeight(),
+                    Modifier.weight(1f).fillMaxHeight().padding(horizontal = OliveSpace.lg)
+                        .padding(bottom = OlivePrivateLayout.FloatingActionClearance),
                     contentAlignment = Alignment.Center
                 ) {
-                    OliveEmptyState(
-                        Icons.Outlined.Forum,
-                        stringResource(R.string.friends_messages),
-                        stringResource(R.string.select_a_friend_or_conversation_to_start_messaging),
+                    InboxEmptyBlock(
+                        icon = Icons.Outlined.Forum,
+                        title = stringResource(R.string.friends_messages),
+                        message = stringResource(R.string.select_a_friend_or_conversation_to_start_messaging),
+                        tint = OliveTint.Lilac,
                     )
                 } else ChatPane(session, currentUid, session.accountRole == AccountRole.USER, chatExit, Modifier.weight(1f).fillMaxHeight())
             } else if (active == null) MessagingSidebar(

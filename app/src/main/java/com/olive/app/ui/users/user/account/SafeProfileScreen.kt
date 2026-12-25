@@ -61,7 +61,9 @@ import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveChip
 import com.olive.app.ui.shared.OliveFilledTonalButton
 import com.olive.app.ui.shared.OliveHairline
-import com.olive.app.ui.shared.OliveHero
+import com.olive.app.ui.shared.OliveBlock
+import com.olive.app.ui.shared.OliveCurve
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveLargeTitle
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
@@ -144,7 +146,12 @@ private fun ProfileHero(session: SessionViewModel, uid: String?, profile: UserPr
     val displayName = profile.fullName.ifBlank { profile.username }
     val photo = rememberProfilePhoto(uid)
     LaunchedEffect(context) { withContext(Dispatchers.IO) { clearRetiredProfileAvatar(context) } }
-    OliveHero(Modifier.walkthroughTarget("profile_summary_cards").testTag("profile_hero")) {
+    // The coloured header block holds the picture or letters, the name and the way to edit it.
+    OliveBlock(
+        tint = OliveTint.Mint,
+        curve = OliveCurve.BottomEnd,
+        modifier = Modifier.walkthroughTarget("profile_summary_cards").testTag("profile_hero"),
+    ) {
         Column(
             Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,

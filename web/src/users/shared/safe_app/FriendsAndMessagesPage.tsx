@@ -1,6 +1,7 @@
-import { FriendInviteControls } from "./FriendInviteControls";
 // All safe-app roles: shows friends and direct messages in the web safe app.
-import { useEffect, useId, useRef, useState } from "react";
+import { FriendInviteControls } from "./FriendInviteControls";
+import { ChatAvatar, chatDay, ChatRow, InboxMenu } from "./InboxParts";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import {
   ArrowLeft,
   FileLock2,
@@ -17,7 +18,6 @@ import * as messaging from "../../../services/MessagingService";
 import {
   listBrowserDocuments,
   loadBrowserDocumentById,
-  openBrowserDocument,
   type BrowserDocument,
 } from "../../../services/MediaService";
 import { loadSharedPrivateEntry } from "../../../services/SharedPrivateEntryService";
@@ -29,7 +29,9 @@ import {
   NoteAttachmentPreviewGrid,
 } from "../../../components/BlurredDocumentPreview";
 import { sharedMessage } from "./SharedMessageContent";
+import { StaffClockedOutPopup, StaffHandoverBar } from "./StaffHandover";
 import { useChatDeviceKey, useChatTimeline, useMembershipHistory } from "../useChatTimeline";
+import { useDecryptedFile } from "../useDecryptedFile";
 import { useWalkthroughAction } from "./WalkthroughCoachmark";
 import type {
   Friend,
@@ -43,6 +45,10 @@ const chatTabs = [
   { id: "tickets", label: "Ticket chats" },
 ] as const;
 type ChatTab = (typeof chatTabs)[number]["id"];
+type InboxView = "chats" | "archived" | "sent";
+
+const itemTime = (item: ReturnType<typeof useChatTimeline>[number]) =>
+  item.kind === "message" ? item.message.clientSentAt : item.event.createdAt;
 
 export default function Messages() {
   const session = useSession();
@@ -53,8 +59,10 @@ export default function Messages() {
   }>({ friends: [], incoming: [], outgoing: [] });
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [chatTab, setChatTab] = useState<ChatTab>("dms");
+  const [view, setView] = useState<InboxView>("chats");
   const wt = useWalkthroughAction();
   useEffect(() => {
+    if (wt.action?.startsWith("messages_")) setView("chats");
     if (wt.action === "messages_tab_dms" || wt.action === "messages_open_invite") {
       setConversation(null);
       setChatTab("dms");
@@ -75,8 +83,7 @@ export default function Messages() {
   ]) : "";
   const [room, setRoom] = useState<{ scope: string; key: CryptoKey } | null>(null);
   const roomKey = room?.scope === roomScope ? room.key : null;
-  const [viewerDocument, setViewerDocument] = useState<BrowserDocument | null>(null);
-  const [viewerUrl, setViewerUrl] = useState("");
+  const media = useDecryptedFile(JSON.stringify([accounts.identity?.uid, conversation?.id]));
   const [viewerEntry, setViewerEntry] = useState<Entry | null>(null);
   const messageEnd = useRef<HTMLDivElement>(null);
   const identity = accounts.identity;
@@ -100,16 +107,13 @@ export default function Messages() {
     const ticket = conversations.find((item) => item.id === requested.id);
     if (!ticket) return;
     setChatTab(ticket.type === "SUPPORT" ? "tickets" : "dms");
+    setView(ticket.closedAt ? "archived" : "chats");
     setConversation(ticket);
     session.setRequestedConversation(null);
   }, [conversations, identity?.uid, session.requestedConversation, session.setRequestedConversation]);
   useEffect(() => {
     messageEnd.current?.scrollIntoView({ block: "end" });
   }, [timeline, conversation?.id]);
-  useEffect(() => {
-    if (!viewerUrl) return;
-    return () => URL.revokeObjectURL(viewerUrl);
-  }, [viewerUrl]);
   // Restart secure-message listeners when the signed-in account changes.
   useEffect(() => {
     if (!cloudMode || !identity) return;
@@ -160,8 +164,7 @@ export default function Messages() {
     setRows([]);
     setDraft("");
     setRoom(null);
-    setViewerDocument(null);
-    setViewerUrl("");
+    media.close();
     setViewerEntry(null);
     if (!conversation || !identity || conversation.participantIds.length < 2) return;
     let active = true;
@@ -204,11 +207,10 @@ export default function Messages() {
     return (
       <section className="panel compact-empty-card">
         <Empty
-          title="Your conversations, connected."
+          title="Messages need an online account"
           action={<span className="mode-pill">Browser-only account</span>}
         >
-          Live messaging needs a Firebase-connected account. Local accounts stay
-          in this browser and cannot contact other people.
+          This account stays in this browser.
         </Empty>
       </section>
     );
@@ -217,17 +219,15 @@ export default function Messages() {
   const action = (work: () => Promise<void>) => session.perform(work);
   // Opens a shared encrypted file with the same in-app viewer used by the Documents page.
   const openMedia = (id: string, preloaded?: BrowserDocument) =>
-    void action(async () => {
+    void action(() => media.open(async () => {
       const document =
         preloaded ??
         await loadBrowserDocumentById(identity, id).catch(() => null) ??
         (await listBrowserDocuments(identity)).find((item) => item.id === id);
       if (!document)
         throw new Error("This shared file is not available to this account.");
-      const url = await openBrowserDocument(document);
-      setViewerDocument(document);
-      setViewerUrl(url);
-    });
+      return document;
+    }));
   // Opens an incident or note owned by this account or shared through Firestore `privateEntries`.
   const openEntry = (id: string) => {
     const localEntry = session.history.private_entries.find((item) => item.id === id);
@@ -248,13 +248,28 @@ export default function Messages() {
   const activeConversations = tabConversations.filter((item) => !item.closedAt);
   const archivedConversations = tabConversations.filter((item) => item.closedAt);
   function selectTab(tab: ChatTab) {
-    if (tab !== chatTab) setConversation(null);
+    if (tab !== chatTab) {
+      setConversation(null);
+      setView("chats");
+    }
     setChatTab(tab);
   }
+  const showArchived = view === "archived";
+  const showSent = view === "sent" && chatTab === "dms";
+  const listed = showArchived ? archivedConversations : activeConversations;
+  const menuItems = [
+    { label: `Archived chats (${archivedConversations.length})`, onSelect: () => setView("archived") },
+    ...(chatTab === "dms"
+      ? [{ label: `Sent requests (${social.outgoing.length})`, onSelect: () => setView("sent") }] : []),
+  ];
   return (
     <div className={`messages-layout ${conversation ? "chat-open" : ""}`}>
       <aside className="conversation-sidebar">
-        <h2>People you trust.</h2>
+        <div className="inbox-heading">
+          <h2>Chats</h2>
+          <FriendInviteControls showButton={chatTab === "dms"} />
+          <InboxMenu key={chatTab} items={menuItems} />
+        </div>
         <div className="message-tabs" role="tablist" aria-label="Chat type">
           {chatTabs.map(({ id, label }) => (
             <button
@@ -286,15 +301,18 @@ export default function Messages() {
           <div key={id} role="tabpanel" id={`${tabsId}-${id}-panel`} aria-labelledby={`${tabsId}-${id}`} hidden />
         ))}
         <div role="tabpanel" id={`${tabsId}-${chatTab}-panel`} aria-labelledby={`${tabsId}-${chatTab}`} tabIndex={0}>
-          {chatTab === "dms" && <>
-            <FriendInviteControls />
-            {social.incoming.length > 0 && <h3>Friend requests</h3>}
+          {view !== "chats" && (
+            <button type="button" className="inbox-back" onClick={() => setView("chats")}>
+              <ArrowLeft size={18} aria-hidden="true" /> Back to chats
+            </button>
+          )}
+          {chatTab === "dms" && view === "chats" && social.incoming.length > 0 && <>
+            <h3>Friend requests</h3>
             {social.incoming.map((request) => (
               <div className="request-row" key={request.id}>
                 <strong>@{request.senderUsername}</strong>
                 <div>
                   <Button
-                    variant="quiet"
                     onClick={() =>
                       void action(() => messaging.acceptRequest(identity, request))
                     }
@@ -302,7 +320,7 @@ export default function Messages() {
                     Accept
                   </Button>
                   <Button
-                    variant="quiet"
+                    variant="outline"
                     onClick={() =>
                       void action(() => messaging.dismissRequest(request))
                     }
@@ -312,14 +330,14 @@ export default function Messages() {
                 </div>
               </div>
             ))}
+          </>}
+          {showSent && <>
+            <h3>Sent requests</h3>
             {social.outgoing.map((request) => (
               <div className="request-row" key={request.id}>
-                <span>
-                  @{request.recipientUsername}
-                  <small> Request pending</small>
-                </span>
+                <strong>@{request.recipientUsername}</strong>
                 <Button
-                  variant="quiet"
+                  variant="outline"
                   onClick={() =>
                     void action(() => messaging.dismissRequest(request))
                   }
@@ -328,37 +346,23 @@ export default function Messages() {
                 </Button>
               </div>
             ))}
+            {!social.outgoing.length && <p className="help-note">No sent requests.</p>}
           </>}
-          <div className="conversation-list">
-            {activeConversations.map((item) => (
-              <button
-                key={item.id}
-                className={`friend-row ${item.type === "SUPPORT" ? "support-chat-row" : ""} ${conversation?.id === item.id ? "selected" : ""}`}
-                onClick={() => setConversation(item)}
-              >
-                <span className="avatar">{item.type === "SUPPORT" ? "O" : messaging.conversationName(item, identity)[0]?.toUpperCase()}</span>
-                <span>
-                  {item.type !== "SUPPORT" && "@"}{messaging.conversationName(item, identity)}
-                  <small>{item.lastMessage || "New conversation"}</small>
-                </span>
-                <MessageCircle size={17} />
-              </button>
-            ))}
-            {archivedConversations.length > 0 && <h3>Archived chats</h3>}
-            {archivedConversations.map((item) => (
-              <button key={item.id} className={`friend-row ${conversation?.id === item.id ? "selected" : ""}`}
-                onClick={() => setConversation(item)}>
-                <span className="avatar">{item.type === "SUPPORT" ? "O" : messaging.conversationName(item, identity)[0]?.toUpperCase()}</span>
-                <span>{messaging.conversationName(item, identity)}<small>Archived conversation</small></span>
-                <MessageCircle size={17} />
-              </button>
-            ))}
-            {!tabConversations.length && (
-              <p className="help-note">
-                {chatTab === "tickets" ? "No ticket chats yet." : "Find a username and accept a friend request to start a conversation."}
-              </p>
-            )}
-          </div>
+          {!showSent && (
+            <div className="conversation-list">
+              {showArchived && <h3>Archived chats</h3>}
+              {listed.map((item) => (
+                <ChatRow key={item.id} conversation={item} identity={identity}
+                  selected={conversation?.id === item.id} onOpen={() => setConversation(item)} />
+              ))}
+              {!listed.length && (
+                <p className="help-note">
+                  {showArchived ? "No archived chats."
+                    : chatTab === "tickets" ? "No ticket chats yet." : "Add someone you trust to start a chat."}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </aside>
       <section className="chat-panel">
@@ -372,9 +376,10 @@ export default function Messages() {
               >
                 <ArrowLeft size={18} />
               </button>
+              <ChatAvatar conversation={conversation} identity={identity} />
               <div className="chat-heading-title">
-                <small>{conversation.type === "SUPPORT" ? "Support conversation" : "Direct message"}</small>
                 <h2>{messaging.conversationName(conversation, identity)}</h2>
+                <small>{conversation.type === "SUPPORT" ? "Support conversation" : "Direct message"}</small>
               </div>
               {ownsOpenTicket && (
                 <Button type="button" variant="outline" className="chat-heading-action"
@@ -404,92 +409,104 @@ export default function Messages() {
                 ))}
               </div>
             )}
+            <StaffHandoverBar conversation={conversation} identity={identity} />
             <div
               className="chat-messages"
               aria-label="Conversation messages"
               role="log"
               aria-live="polite"
             >
-              {timeline.map((item) => {
+              {timeline.map((item, index) => {
+                const previous = timeline[index - 1];
+                const day = chatDay(itemTime(item));
+                const newDay = !previous || chatDay(itemTime(previous)) !== day;
+                const dayLabel = newDay && <p className="chat-day">{day}</p>;
                 if (item.kind === "membership") return (
-                  <p key={`membership-${item.event.id}`} className="chat-membership-event">
-                    {messaging.membershipEventText(conversation, item.event, identity.role)}
-                  </p>
+                  <Fragment key={`membership-${item.event.id}`}>
+                    {dayLabel}
+                    <p className="chat-membership-event">
+                      {messaging.membershipEventText(conversation, item.event, identity.role)}
+                    </p>
+                  </Fragment>
                 );
                 const { message } = item;
+                const own = message.senderUid === identity.uid;
+                // A run of messages from one person shows the name once.
+                const sameSender = !newDay && previous.kind === "message" && previous.message.senderUid === message.senderUid;
                 const shared = !message.deleted ? sharedMessage(message.body) : null;
                 const icon = shared?.kind === "media" ? <FileLock2 />
                   : shared?.kind === "incident" ? <ShieldCheck />
                     : shared?.kind === "location" ? <MapPin /> : <FileText />;
                 return (
-                  <article
-                    key={message.id}
-                    className={`chat-bubble ${message.senderUid === identity.uid ? "own" : ""}`}
-                  >
-                    <small>{messaging.chatSenderName(conversation, message, identity.role)}</small>
-                    {shared?.kind === "voice" ? (
-                      <VoiceMessageBubble key={identity.uid + shared.id} mediaId={shared.id} identity={identity} />
-                    ) : shared ? (
-                      <button
-                        type="button"
-                        className={`shared-message-card ${shared.kind === "media" ? "with-preview" : ""}`}
-                        onClick={() => {
-                          if (shared.kind === "media") openMedia(shared.id);
-                          else if (shared.kind === "incident" || shared.kind === "note") openEntry(shared.id);
-                          else if (shared.kind === "safety-plan") session.setPage("SafetyPlan");
-                          else session.setPage("Location");
-                        }}
-                      >
-                        {shared.kind === "media" && (
-                          <BlurredDocumentPreview
-                            documentId={shared.id}
-                            identity={identity}
-                            className="shared-message-preview"
-                          />
-                        )}
-                        <div className="shared-message-row">
-                          {icon}
-                          <span>
-                            <small>{shared.kind.replace("-", " ")}</small>
-                            <strong>{shared.title}</strong>
-                            <span>Open securely</span>
-                          </span>
-                        </div>
-                        {(shared.kind === "note" || shared.kind === "incident") && (() => {
-                          const linked = session.history.private_entries.find((e) => e.id === shared.id);
-                          return linked?.attachmentIds?.length ? (
-                            <NoteAttachmentPreviewGrid
-                              attachmentIds={linked.attachmentIds}
-                              identity={identity}
-                              compact
-                            />
-                          ) : null;
-                        })()}
-                      </button>
-                    ) : (
-                      <p>{message.deleted ? "Message unsent" : message.body}</p>
-                    )}
-                    <footer className="chat-message-meta">
-                      <time>
-                        {new Date(message.clientSentAt).toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </time>
-                      {message.senderUid === identity.uid && !message.deleted && (
+                  <Fragment key={message.id}>
+                    {dayLabel}
+                    <article className={`chat-bubble ${own ? "own" : ""} ${sameSender ? "follows" : ""}`}>
+                      <small className={own || sameSender ? "sr-only" : undefined}>{messaging.chatSenderName(conversation, message, identity.role, messaging.formerStaffUids(timeline))}</small>
+                      {shared?.kind === "voice" ? (
+                        <VoiceMessageBubble key={identity.uid + shared.id} mediaId={shared.id} identity={identity} />
+                      ) : shared ? (
                         <button
-                          className="text-link"
-                          onClick={() =>
-                            void action(() =>
-                              messaging.unsendMessage(conversation.id, message, identity),
-                            )
-                          }
+                          type="button"
+                          className={`shared-message-card ${shared.kind === "media" ? "with-preview" : ""}`}
+                          onClick={() => {
+                            if (shared.kind === "media") openMedia(shared.id);
+                            else if (shared.kind === "incident" || shared.kind === "note") openEntry(shared.id);
+                            else if (shared.kind === "safety-plan") session.setPage("SafetyPlan");
+                            else session.setPage("Location");
+                          }}
                         >
-                          Unsend
+                          {shared.kind === "media" && (
+                            <BlurredDocumentPreview
+                              documentId={shared.id}
+                              identity={identity}
+                              className="shared-message-preview"
+                            />
+                          )}
+                          <div className="shared-message-row">
+                            {icon}
+                            <span>
+                              <small>{shared.kind.replace("-", " ")}</small>
+                              <strong>{shared.title}</strong>
+                              <span>Open</span>
+                            </span>
+                          </div>
+                          {(shared.kind === "note" || shared.kind === "incident") && (() => {
+                            const linked = session.history.private_entries.find((e) => e.id === shared.id);
+                            return linked?.attachmentIds?.length ? (
+                              <NoteAttachmentPreviewGrid
+                                attachmentIds={linked.attachmentIds}
+                                identity={identity}
+                                compact
+                              />
+                            ) : null;
+                          })()}
                         </button>
+                      ) : (
+                        <p>{message.deleted ? "Message unsent" : message.body}</p>
                       )}
-                    </footer>
-                  </article>
+                      <footer className="chat-message-meta">
+                        <time>
+                          {new Date(message.clientSentAt).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </time>
+                        {own && !message.deleted && (
+                          <button
+                            type="button"
+                            className="text-link"
+                            onClick={() =>
+                              void action(() =>
+                                messaging.unsendMessage(conversation.id, message, identity),
+                              )
+                            }
+                          >
+                            Unsend
+                          </button>
+                        )}
+                      </footer>
+                    </article>
+                  </Fragment>
                 );
               })}
               {!rows.length && (
@@ -532,14 +549,15 @@ export default function Messages() {
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     maxLength={2000}
-                    placeholder="A message, at your pace…"
+                    rows={1}
+                    placeholder="Message"
                     required
                   />
                   <Button
                     type="submit"
                     disabled={session.busy || !draft.trim() || !roomKey || Boolean(conversation.closedAt) || conversation.participantIds.length < 2}
                   >
-                    <Send size={18} />
+                    <Send size={18} aria-hidden="true" />
                     <span className="sr-only">Send message</span>
                   </Button>
                 </Form>
@@ -547,9 +565,9 @@ export default function Messages() {
             )}
           </>
         ) : (
-          <Empty title={chatTab === "tickets" ? "Select a ticket chat" : "A conversation starts with connection."}>
+          <Empty title={chatTab === "tickets" ? "Select a ticket chat" : "Your chats"}>
             {chatTab === "tickets" ? "Choose a ticket from the list to open it."
-              : "Choose a trusted person or find an exact username to send a friend request."}
+              : "Choose a chat, or add someone you trust."}
           </Empty>
         )}
       </section>
@@ -558,15 +576,13 @@ export default function Messages() {
           {feedback}
         </p>
       )}
-      {viewerDocument && viewerUrl && (
+      {!wt.stepId && <StaffClockedOutPopup conversations={conversations} identity={identity} />}
+      {media.file && (
         <SafeMediaViewer
-          document={viewerDocument}
-          url={viewerUrl}
+          document={media.file.document}
+          url={media.file.url}
           allowAudioPlayback
-          onClose={() => {
-            setViewerDocument(null);
-            setViewerUrl("");
-          }}
+          onClose={media.close}
         />
       )}
       {viewerEntry && (

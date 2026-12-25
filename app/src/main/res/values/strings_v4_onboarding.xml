@@ -8,7 +8,7 @@
     <string name="wt4_home_header_shortcuts">Your picture opens My profile. The gear opens Settings.</string>
     <string name="wt4_home_profile_activity">Account activity, this tour and sign out.</string>
     <string name="wt4_home_feature_grid">Safety plan, messages, notes and documents.</string>
-    <string name="wt4_quick_exit_fab">Quick exit, at the top corner, locks and shows your cover.</string>
+    <string name="wt4_quick_exit_fab">Quick exit is at the bottom end, or at the top in a chat or call. It locks and shows your cover.</string>
     <string name="wt4_support_menu_quick_links">Shortcuts to the map, hotlines, safe contacts and help.</string>
     <string name="wt4_support_menu_staff">Ask for a staff member. You can cancel while waiting.</string>
     <string name="wt4_support_menu_emergency">Saves a private location report and alerts admins when online.</string>

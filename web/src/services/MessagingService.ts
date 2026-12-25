@@ -44,9 +44,13 @@ export interface Message {
   clientSentAt: number;
 }
 
+const membershipActions = [
+  "ADDED", "REMOVED", "ADMIN_HELP_REQUESTED", "STAFF_CLOCKED_OUT", "STAFF_RETURNED", "STAFF_REPLACED",
+] as const;
+
 export interface ChatMembershipEvent {
   id: string;
-  action: "ADDED" | "REMOVED" | "ADMIN_HELP_REQUESTED";
+  action: (typeof membershipActions)[number];
   actorUid: string;
   actorName: string;
   participantUid: string;
@@ -68,13 +72,20 @@ export interface Conversation {
   supportTag: "" | "PLAN_CONSULT" | "SUPPORT" | "NEEDS_ADMIN";
   closedAt: number;
   ticketNumber?: number;
+  // Server-written: 0 or absent while the assigned staff member is on duty.
+  staffClockedOutAt?: number;
+  staffHandoverChoice?: "" | "WAIT";
 }
 
 export function chatSenderName(
   conversation: Conversation, message: Pick<Message, "senderUid" | "senderUsername">, viewerRole: Identity["role"],
+  formerStaffUids?: ReadonlySet<string>,
 ): string {
   if (conversation.type === "SUPPORT") {
     if (conversation.adminUid && message.senderUid === conversation.adminUid) return "Olive Admin";
+    // After a handover the earlier staff member stays anonymous rather than looking like a friend.
+    if (message.senderUid !== conversation.ownerUid && message.senderUid !== conversation.staffUid &&
+        formerStaffUids?.has(message.senderUid)) return "Olive Staff";
     if ((viewerRole === "STAFF" || viewerRole === "ADMIN") &&
         message.senderUid !== conversation.staffUid && message.senderUid !== conversation.adminUid) {
       return message.senderUid === conversation.ownerUid
@@ -87,8 +98,18 @@ export function chatSenderName(
   return message.senderUsername;
 }
 
+// Staff who clocked out of a chat earlier, read from its history, so their replies keep the staff label.
+export function formerStaffUids(timeline: readonly ({ kind: "message" } | { kind: "membership"; event: ChatMembershipEvent })[]) {
+  return new Set(timeline.flatMap((item) => item.kind === "membership" &&
+    (item.event.action === "STAFF_CLOCKED_OUT" || item.event.action === "STAFF_RETURNED")
+    ? [item.event.actorUid] : []));
+}
+
 export function membershipEventText(conversation: Conversation, event: ChatMembershipEvent, role: Identity["role"]): string {
   if (event.action === "ADMIN_HELP_REQUESTED") return "Admin help requested";
+  if (event.action === "STAFF_CLOCKED_OUT") return "Olive Staff clocked out";
+  if (event.action === "STAFF_RETURNED") return "Olive Staff is back";
+  if (event.action === "STAFF_REPLACED") return "A new Olive Staff member joined the chat";
   const action = event.action === "ADDED" ? "added" : "removed";
   if (conversation.type === "SUPPORT" && (role === "STAFF" || role === "ADMIN")) {
     const ticket = conversation.ticketNumber === undefined ? "Ticket" : `Ticket #${conversation.ticketNumber}`;
@@ -109,10 +130,13 @@ export async function subscribeMembershipEvents(
       if (snapshot.metadata.fromCache) return;
       onUpdate(snapshot.docs.flatMap((row) => {
         const { action, actorUid, actorName, participantUid, participantName, createdAt } = row.data();
-        if ((action !== "ADDED" && action !== "REMOVED" && action !== "ADMIN_HELP_REQUESTED") || typeof actorUid !== "string" ||
-            typeof participantUid !== "string" || !createdAt?.toMillis) return [];
+        // Actions added by newer servers are skipped instead of breaking the chat.
+        if (!membershipActions.includes(action) || typeof actorUid !== "string" ||
+            (typeof participantUid !== "string" && !String(action).startsWith("STAFF_")) ||
+            !createdAt?.toMillis) return [];
         return [{ id: row.id, action, actorUid, actorName: String(actorName ?? ""),
-          participantUid, participantName: String(participantName ?? ""), createdAt: createdAt.toMillis() }];
+          participantUid: String(participantUid ?? ""), participantName: String(participantName ?? ""),
+          createdAt: createdAt.toMillis() }];
       }));
     },
     () => onUpdate([]),
@@ -388,6 +412,8 @@ export async function subscribeConversations(
           supportOrigin: data.supportOrigin ?? "",
           supportTag: data.supportTag ?? "",
           closedAt: data.closedAt?.toMillis?.() ?? 0,
+          staffClockedOutAt: Number(data.staffClockedOutAt) || 0,
+          staffHandoverChoice: data.staffHandoverChoice === "WAIT" ? "WAIT" : "",
           ticketNumber: Number.isSafeInteger(data.ticketNumber) && data.ticketNumber >= 0 ? data.ticketNumber : undefined,
         } as Conversation;
       }).sort((a, b) => b.updatedAt - a.updatedAt));

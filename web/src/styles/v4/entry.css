@@ -1,0 +1,123 @@
+/* Styles the sign-in, account setup, PIN and download pages. */
+
+/* Fields: always visibly outlined. */
+.access-page :is(.field input:not([type="radio"], [type="checkbox"]), .field textarea, .field select),
+.setup-page :is(.field input:not([type="radio"], [type="checkbox"]), .field textarea, .field select),
+.pin-card .pin-entry {
+  border: 1px solid var(--control-outline);
+  border-radius: var(--radius-control, 14px);
+  background: var(--white);
+}
+.access-page .access-card {
+  border-radius: var(--radius-card, 20px);
+}
+
+/* Account type: the chosen card is unmistakable. */
+.signup-role {
+  border-color: var(--control-outline);
+  border-radius: var(--radius-control, 14px);
+  background: var(--white);
+}
+.signup-role:has(input:checked) {
+  border-color: var(--olive);
+  background: var(--olive-soft);
+  box-shadow: inset 0 0 0 1px var(--olive), var(--shadow-sm);
+}
+
+/* Profile picture. */
+.profile-photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 46rem;
+  min-inline-size: 0;
+  margin: 0 auto 1.25rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card, 20px);
+  background: var(--white);
+}
+.profile-photo legend { padding-inline: 0.4rem; font-weight: 600; }
+.profile-photo-preview {
+  width: 5.5rem;
+  height: 5.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--olive-soft);
+  color: var(--olive);
+  font-size: 1.6rem;
+  font-weight: 650;
+}
+.profile-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.profile-photo-actions .button { min-height: 2.75rem; cursor: pointer; }
+.profile-photo-actions .button:focus-within { outline: 2px solid var(--olive); outline-offset: 2px; }
+.profile-photo small { color: var(--muted); }
+
+/* Address suggestions under the city field. */
+.city-field { min-width: 0; }
+.city-field > .field { margin-bottom: 0.4rem; }
+.city-field > :last-child { margin-bottom: 1.1rem; }
+.city-suggestions {
+  margin-top: 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control, 14px);
+  background: var(--white);
+  box-shadow: var(--shadow-md);
+}
+.city-suggestions button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.city-suggestions button:is(:hover, :focus-visible) { background: var(--olive-soft); }
+.city-suggestions svg { flex: none; color: var(--olive); }
+
+.setup-page .checkbox-field {
+  padding: 0.75rem;
+  border: 1px solid var(--control-outline);
+  border-radius: var(--radius-control, 14px);
+  background: var(--white);
+}
+.setup-page .checkbox-field:has(input:checked) {
+  border-color: var(--olive);
+  background: var(--olive-soft);
+}
+.setup-page .access-header-actions { margin-left: auto; }
+
+.pin-keypad > button {
+  border-color: var(--control-outline);
+  border-radius: var(--radius-control, 14px);
+  background: var(--white);
+}
+.install-android { border-top-width: 1px; }
+
+:root .setup-page .invite-code-entry { width: min(100%, 46rem); margin-inline: auto; }
+:root .setup-page :is(h1, h2),
+:root .access-page :is(h1, h2),
+:root .pin-page h1 { font-family: inherit; font-weight: 700; letter-spacing: -0.025em; }
+/* The chain hangs at the right edge, so narrow pages keep their controls clear of it. */
+@media (max-width: 48rem) {
+  .setup-page .site-header { flex-wrap: wrap; gap: 0.5rem; padding-inline-end: 4rem; }
+  .setup-page .access-header-actions { flex-wrap: wrap; justify-content: flex-start; margin-left: 0; }
+  .setup-page .setup-progress,
+  .setup-page .step-progress { padding-inline-end: 3.5rem; }
+}

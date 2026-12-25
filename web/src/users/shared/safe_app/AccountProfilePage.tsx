@@ -1,19 +1,32 @@
 // All safe-app roles: shows profile details for signed-in users.
 import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Mail } from "lucide-react";
 import { BirthdayField } from "../../../components/BirthdayField";
-import { validEmail } from "../../../domain/DomainModels";
+import { emailNotificationsOn, validEmail } from "../../../domain/DomainModels";
 import { useSession } from "../../../session/SessionProvider";
+import { accounts } from "../../../services/AccountService";
+import { ProfilePhotoPicker } from "../auth/ProfilePhoto";
 import { Button, Field, Form, shakeNamedFields } from "../../../components/SharedComponents";
 export default function Profile() {
   const s = useSession();
   const p = s.profile!;
   const [email, setEmail] = useState(p.email);
-  const [emailConsent, setEmailConsent] = useState(Boolean(p.emailCommunicationConsent));
-  useEffect(() => {
-    setEmail(p.email);
-    setEmailConsent(Boolean(p.emailCommunicationConsent));
-  }, [p.email, p.emailCommunicationConsent]);
+  useEffect(() => setEmail(p.email), [p.email]);
+  const uid = accounts.identity?.uid;
+  const emailsOn = emailNotificationsOn(p);
+  const hasEmail = Boolean(p.email.trim());
+  // Saves straight away. Turning it on also records that the person agrees to receive email.
+  const toggleEmails = () =>
+    void s.perform(() =>
+      s.saveProfile(
+        {
+          ...p,
+          emailNotificationsEnabled: !emailsOn,
+          emailCommunicationConsent: !emailsOn || p.emailCommunicationConsent,
+        },
+        "Changed email notifications",
+      ),
+    );
   return (
     <Form
       className="panel profile-form"
@@ -35,7 +48,7 @@ export default function Profile() {
             throw new Error("Enter a valid email address.");
           }
           next.email = cleanEmail;
-          next.emailCommunicationConsent = Boolean(cleanEmail && emailConsent);
+          next.emailCommunicationConsent = Boolean(cleanEmail && p.emailCommunicationConsent);
           for (const key of [
             "line1",
             "line2",
@@ -66,6 +79,7 @@ export default function Profile() {
         });
       }}
     >
+      {uid && <ProfilePhotoPicker uid={uid} name={p.fullName || p.username} />}
       <h2>Personal details</h2>
       <div className="form-grid">
         <Field
@@ -93,11 +107,7 @@ export default function Profile() {
           name="email"
           type="email"
           value={email}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-            const value = e.target.value;
-            setEmail(value);
-            if (!value.trim()) setEmailConsent(false);
-          }}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
           maxLength={254}
         />
         <Field
@@ -106,18 +116,31 @@ export default function Profile() {
           defaultValue={p.phone}
           maxLength={40}
         />
-        {email.trim().length > 0 && (
-          <label className="checkbox-field full">
-            <input
-              type="checkbox"
-              name="emailCommunicationConsent"
-              checked={emailConsent}
-              onChange={(e) => setEmailConsent(e.target.checked)}
-            />
-            <span>I agree to receive email notifications and communications from Olive Branch.</span>
-          </label>
-        )}
       </div>
+      <label className="settings-item profile-email-switch">
+        <span className="settings-icon" data-tone="info"><Mail size={22} aria-hidden="true" /></span>
+        <span className="settings-copy">
+          <strong id="email-switch-label">Email notifications</strong>
+          <small id="email-switch-note">
+            {!hasEmail
+              ? "Save an email address first."
+              : emailsOn
+                ? "On. We email you about updates."
+                : p.emailCommunicationConsent
+                  ? "Off. You still get security emails."
+                  : "Off. You get no emails."}
+          </small>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={emailsOn}
+          aria-labelledby="email-switch-label"
+          aria-describedby="email-switch-note"
+          disabled={!hasEmail}
+          onChange={toggleEmails}
+        />
+      </label>
       <label className="field">
         <span>Your situation (optional)</span>
         <textarea

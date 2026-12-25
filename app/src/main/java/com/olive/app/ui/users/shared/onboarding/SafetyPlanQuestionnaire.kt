@@ -313,7 +313,7 @@ private fun IntakeOption(
     else Modifier.selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
     Row(
         Modifier.fillMaxWidth().clip(shape).background(ElevatedPaper)
-            .border(if (selected) 2.dp else 1.dp, if (selected) scheme.primary else scheme.outline, shape)
+            .then(if (selected) Modifier.border(2.dp, scheme.primary, shape) else Modifier)
             .then(choice)
             .testTag(tag)
             .heightIn(min = 52.dp)

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="documents_idea_offline">احتفظ بنسخة دون اتصال حتى تفتح الملف بدون إشارة.</string>
+    <string name="documents_idea_share">شارك فقط مع الأشخاص الذين تثق بهم، وأوقف المشاركة في أي وقت.</string>
+</resources>

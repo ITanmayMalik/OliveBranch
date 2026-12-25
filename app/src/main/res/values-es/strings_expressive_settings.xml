@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_check_attention_count">%1$d por revisar</string>
+    <string name="settings_ideas_title">Buenas personas para añadir</string>
+    <string name="settings_idea_close">Alguien cercano</string>
+    <string name="settings_idea_stay">Alguien con quien podrías quedarte</string>
+    <string name="settings_idea_doctor">Tu médico o tu clínica</string>
+    <string name="settings_idea_lawyer">Tu abogado o tu persona de apoyo</string>
+</resources>

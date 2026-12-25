@@ -56,6 +56,7 @@ private val cornerButtonTags = listOf("quick_exit", "support_menu_toggle")
 
 /**
  * Scrolls [node] into view, then further when Quick Exit or the menu button floats over the point a tap would hit.
+ * Both sit at the bottom of a private page, so the page scrolls up until the target clears them.
  * Without this a test tap on a control beneath one of them would press the floating button instead.
  */
 internal fun ComposeTestRule.scrollClearOfCornerButtons(node: SemanticsNodeInteraction): SemanticsNodeInteraction {
@@ -71,7 +72,7 @@ internal fun ComposeTestRule.scrollClearOfCornerButtons(node: SemanticsNodeInter
                 hasAnyDescendant(SemanticsMatcher("is the control to press") { it.id == target.id }),
         )
         if (pages.fetchSemanticsNodes().isEmpty()) return node
-        // Quick Exit floats at the top, so its page scrolls back. The menu button floats at the bottom.
+        // Both corner buttons float at the bottom, so the page scrolls up. A button above the centre would scroll it down.
         val button = covering.first().boundsInRoot
         val distance = if (button.center.y < onRoot().fetchSemanticsNode().boundsInRoot.center.y) {
             target.boundsInRoot.top - button.bottom

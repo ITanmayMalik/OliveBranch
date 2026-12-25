@@ -1,0 +1,240 @@
+/* The one place that decides colours, corners, shadows and motion. */
+:root {
+  --paper: #f8f9fa;
+  --white: #ffffff;
+  --soft: #f3f4f6;
+  --line: #d5d9de;
+  --control-outline: #5f6b75;
+  --ink: #16201b;
+  --muted: #3b4650;
+  --olive: #175438;
+  --olive-hover: #0f412a;
+  --olive-soft: #edf2ef;
+  --on-olive: #ffffff;
+  --danger: #8a1c1c;
+  --danger-hover: #6f1414;
+  --danger-soft: #ffe8e5;
+  --on-danger: #ffffff;
+  --note-surface: #f3faf6;
+  --incident-surface: #ffeedc;
+  --incident-accent: #7a3406;
+  --warning-soft: #fff4db;
+  --info: #1f5a99;
+  --plum: #93285c;
+  --gold: #7a4b00;
+  --focus-ring: #175438;
+  --scrim: rgba(17, 22, 26, 0.48);
+  --workspace-rail: #1c2321;
+  --hotline-accent: #175438;
+  --radius-control: 14px;
+  --radius-card: 20px;
+  --radius-sheet: 28px;
+  --radius-pill: 999px;
+  --radius-sm: 10px;
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-card);
+  --radius: var(--radius-card);
+  --shadow-xs: 0 1px 2px rgba(22, 27, 34, 0.08);
+  --shadow-sm: 0 2px 8px rgba(22, 27, 34, 0.08), 0 1px 2px rgba(22, 27, 34, 0.06);
+  --shadow-md: 0 10px 28px rgba(22, 27, 34, 0.12), 0 2px 6px rgba(22, 27, 34, 0.06);
+  --shadow-lg: 0 22px 48px rgba(22, 27, 34, 0.18), 0 4px 12px rgba(22, 27, 34, 0.08);
+  --motion-fast: 140ms;
+  --motion-medium: 240ms;
+}
+
+/* appearance.css already sets the dark paper, ink, olive, line, outline and shadows. */
+:root[data-theme="dark"] {
+  --olive-hover: #c2e0b1;
+  --olive-soft: #29322b;
+  --on-olive: #1d1e20;
+  --danger: #ffb4ab;
+  --danger-hover: #ffcdc7;
+  --danger-soft: #3a2320;
+  --on-danger: #3a0f0c;
+  --note-surface: #1f2621;
+  --incident-surface: #33271c;
+  --incident-accent: #ffc08a;
+  --warning-soft: #332c1a;
+  --info: #a5c9f5;
+  --plum: #f2b0cf;
+  --gold: #f0c878;
+  --focus-ring: #d4eac6;
+  --scrim: rgba(0, 0, 0, 0.64);
+}
+
+/*
+ * Older style sheets name a colour by its old hex value. In the light theme each old green or
+ * cream tint now points at a neutral or at the one green. The dark theme sets its own values
+ * for the same names in appearance.css.
+ */
+:root:not([data-theme="dark"]) {
+  /* Dark green text becomes ink. */
+  --tone-14261c: var(--ink);
+  --tone-193024: var(--ink);
+  --tone-1d352a: var(--ink);
+  --tone-202c25: var(--ink);
+  --tone-223026: var(--ink);
+  --tone-223e32: var(--ink);
+  --tone-233c2e: var(--ink);
+  --tone-243321: var(--ink);
+  --tone-283e31: var(--ink);
+  --tone-294437: var(--ink);
+  --tone-2d4636: var(--ink);
+  --tone-345644: var(--ink);
+  /* Softer green text becomes the muted grey. */
+  --tone-44513a: var(--muted);
+  --tone-4a5a42: var(--muted);
+  --tone-526057: var(--muted);
+  --tone-55654b: var(--muted);
+  --tone-59694a: var(--muted);
+  /* Mid green accents become the one green. */
+  --tone-214025: var(--olive);
+  --tone-284b3c: var(--olive);
+  --tone-354e2c: var(--olive);
+  --tone-426048: var(--olive);
+  --tone-5b6d43: var(--olive);
+  --tone-6f8d4e: var(--olive);
+  --tone-809562: var(--olive);
+  --tone-a1b18a: var(--olive);
+  /* Hover and pressed green. */
+  --tone-2b4324: var(--olive-hover);
+  /* Dark panels. */
+  --tone-283d22: #1c2321;
+  /* Raised parts of dark panels. */
+  --tone-2b4c3d: #2d3633;
+  --tone-335647: #2d3633;
+  --tone-345848: #2d3633;
+  /* Outlines on dark panels. */
+  --tone-486858: #66727c;
+  --tone-587165: #66727c;
+  --tone-739480: #66727c;
+  /* Strong outlines. */
+  --tone-65776b: var(--control-outline);
+  --tone-718279: var(--control-outline);
+  --tone-8ca392: var(--control-outline);
+  --tone-93aa98: var(--control-outline);
+  --tone-93ad96: var(--control-outline);
+  --tone-aebb99: var(--control-outline);
+  /* Decorative line art. */
+  --tone-7f9160: #6f7a84;
+  --tone-81936a: #6f7a84;
+  --tone-849963: #6f7a84;
+  --tone-899970: #6f7a84;
+  --tone-8a9a72: #6f7a84;
+  --tone-96a87d: #6f7a84;
+  --tone-9aa77d: #6f7a84;
+  --tone-9cac7e: #6f7a84;
+  --tone-a1af84: #6f7a84;
+  /* Pale text on dark panels. */
+  --tone-bfcec3: #d5dade;
+  --tone-c1ceaf: #d5dade;
+  --tone-c8d9ce: #d5dade;
+  --tone-cbd5cb: #d5dade;
+  --tone-d6e4da: #d5dade;
+  --tone-e1ebd4: #d5dade;
+  --tone-e1ebe0: #d5dade;
+  /* Near white text on dark panels. */
+  --tone-f2f6ee: #f8f9fa;
+  --tone-f6faf3: #f8f9fa;
+  /* Dividers. */
+  --tone-bacdbb: var(--line);
+  --tone-bdcbbb: var(--line);
+  --tone-c5cbb8: var(--line);
+  --tone-cbd3be: var(--line);
+  --tone-cbd9bc: var(--line);
+  --tone-ccdacb: var(--line);
+  --tone-d2d8c8: var(--line);
+  --tone-d2ded0: var(--line);
+  --tone-d6dccb: var(--line);
+  --tone-d6dfd0: var(--line);
+  --tone-d9decd: var(--line);
+  --tone-d9e1d9: var(--line);
+  --tone-e1e3d6: var(--line);
+  --tone-e2e5d7: var(--line);
+  /* Pressed surfaces. */
+  --tone-cde0cb: #dfe3e7;
+  /* Hovered surfaces. */
+  --tone-dce5ce: #e8ebee;
+  --tone-dce7d8: #e8ebee;
+  --tone-dce8d9: #e8ebee;
+  --tone-dfe8dc: #e8ebee;
+  --tone-e3e9d7: #e8ebee;
+  --tone-e4e8d7: #e8ebee;
+  --tone-dfe7dd: #e8ebee;
+  /* Selected tint. */
+  --tone-d9e8d5: var(--olive-soft);
+  --tone-dce5cc: var(--olive-soft);
+  --tone-dce8ce: var(--olive-soft);
+  --tone-dceacb: var(--olive-soft);
+  --tone-dceacd: var(--olive-soft);
+  --tone-e4efde: var(--olive-soft);
+  /* Quiet surfaces. */
+  --tone-e4eed8: var(--soft);
+  --tone-e6eddb: var(--soft);
+  --tone-e8eddd: var(--soft);
+  --tone-e8edde: var(--soft);
+  --tone-e8efe1: var(--soft);
+  --tone-e9ede8: var(--soft);
+  --tone-e9eee6: var(--soft);
+  --tone-e9efe6: var(--soft);
+  --tone-eaf0e2: var(--soft);
+  --tone-eceee2: var(--soft);
+  --tone-eceee4: var(--soft);
+  --tone-edf0e4: var(--soft);
+  --tone-edf0e5: var(--soft);
+  --tone-edf1e9: var(--soft);
+  --tone-eef0e2: var(--soft);
+  --tone-eef2ea: var(--soft);
+  --tone-eef3ea: var(--soft);
+  --tone-eef3ec: var(--soft);
+  --tone-f0f3e8: var(--soft);
+  --tone-f1ede4: var(--soft);
+  /* Page surfaces. */
+  --tone-f4f4ea: var(--paper);
+  --tone-f4f5ef: var(--paper);
+  --tone-f4f8ef: var(--paper);
+  --tone-f5f6ee: var(--paper);
+  --tone-f5f6ef: var(--paper);
+  --tone-f7f7ef: var(--paper);
+  --tone-f7faf4: var(--paper);
+  --tone-f8f9f4: var(--paper);
+  --tone-fafaf3: var(--paper);
+  --tone-fafaf5: var(--paper);
+  --tone-fafbf8: var(--paper);
+  /* Cards. */
+  --tone-fbfaf0: var(--white);
+  --tone-fcfdf7: var(--white);
+  /* Green outline of a success message. */
+  --tone-b7cfb0: #8fb3a1;
+  /* Red text and outlines. */
+  --tone-7c3127: var(--danger);
+  --tone-8b3b30: var(--danger);
+  --tone-8c2c20: var(--danger);
+  --tone-946552: var(--danger);
+  --tone-9c4337: var(--danger);
+  --tone-b43c2e: var(--danger);
+  --tone-c96a5d: var(--danger);
+  /* Red tints. */
+  --tone-faebe5: var(--danger-soft);
+  --tone-fbe5e2: var(--danger-soft);
+  /* Red tint outline. */
+  --tone-e3b9ad: #e0a29c;
+  /* Waiting. */
+  --tone-7e5113: var(--gold);
+  /* Focus ring on dark panels. */
+  --tone-f0e1aa: #ffd98a;
+  /* Quick Exit. */
+  --tone-f6e6de: var(--olive);
+  --tone-dfc0b2: var(--olive);
+  /* Quick Exit, hovered. */
+  --tone-eed5ca: var(--olive-hover);
+  /* Quick Exit text. */
+  --tone-663527: var(--on-olive);
+}
+
+/* The merge game needs its own steps of colour so tiles stay easy to tell apart. */
+:root:not([data-theme="dark"]) .merge-board-wrap {
+  --tone-fbfaf0: #fbfaf0;
+  --tone-e9efe6: #e9efe6;
+  --tone-dceacb: #dceacb;
+}

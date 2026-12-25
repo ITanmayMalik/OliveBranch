@@ -1,6 +1,7 @@
 // Shows conversation members and shared items away from the message timeline.
 package com.olive.app.ui.users.shared.messaging
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
@@ -155,7 +156,7 @@ internal fun ChatInfoDialog(
 
     val title = stringResource(if (showAddPeople) R.string.chat_add_people else R.string.chat_info)
     BackHandler { if (showAddPeople) showAddPeople = false else onClose() }
-    ChatInfoSheet(title, onClose) {
+    ChatInfoSheet(title, onClose, quickExit) {
         Box(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth()) {
                 Row(
@@ -180,8 +181,6 @@ internal fun ChatInfoDialog(
                             Text(stringResource(R.string.cancel))
                         }
                     }
-                    // Top corner of the sheet, so it never covers the list or the bottom actions.
-                    if (quickExit != null) FloatingQuickExit(quickExit, Modifier.padding(start = 4.dp), compact = true)
                 }
                 if (!showAddPeople && canLeave) TextButton(
                     onClick = { confirmLeave = true }, enabled = session.staffSupport.saving == 0,
@@ -283,7 +282,6 @@ internal fun ChatInfoDialog(
                         Surface(
                             shape = MaterialTheme.shapes.large,
                             color = ElevatedPaper,
-                            border = BorderStroke(0.5.dp, OliveHairline),
                         ) {
                             Column {
                                 conversation.participantIds.forEachIndexed { index, uid ->
@@ -462,10 +460,11 @@ internal fun ChatInfoDialog(
  *
  * @param title The accessibility pane title.
  * @param onClose Dismisses the panel when the scrim is pressed.
+ * @param quickExit Leaves the private area. Shown at the bottom end of the panel, or null to hide it.
  * @param content The details or contact picker.
  */
 @Composable
-private fun ChatInfoSheet(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+private fun ChatInfoSheet(title: String, onClose: () -> Unit, quickExit: (() -> Unit)?, content: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sheetHeight = maxHeight * 0.94f
         Box(
@@ -483,8 +482,15 @@ private fun ChatInfoSheet(title: String, onClose: () -> Unit, content: @Composab
                 .semantics { paneTitle = title },
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             color = Cream,
-            border = BorderStroke(0.5.dp, OliveHairline),
-            content = content,
-        )
+        ) {
+            // Quick Exit sits at the bottom end, under the content, so it never covers the list or the actions.
+            Column(Modifier.fillMaxWidth()) {
+                Box(Modifier.weight(1f, fill = false)) { content() }
+                if (quickExit != null) Row(
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) { FloatingQuickExit(quickExit, compact = true) }
+            }
+        }
     }
 }

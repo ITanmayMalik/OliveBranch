@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="documents_idea_offline">Keep a copy offline so it opens without signal.</string>
+    <string name="documents_idea_share">Share only with people you trust, and stop sharing any time.</string>
+</resources>

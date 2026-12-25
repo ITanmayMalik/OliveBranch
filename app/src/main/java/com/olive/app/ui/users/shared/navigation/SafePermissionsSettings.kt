@@ -529,7 +529,9 @@ internal fun FormColumn(
     }
     Column(
         Modifier.fillMaxSize().oliveScrollbar(scrollState).verticalScroll(scrollState)
-            .padding(horizontal = OlivePrivateLayout.ScreenPadding).padding(top = 16.dp, bottom = 112.dp),
+            .padding(horizontal = OlivePrivateLayout.ScreenPadding)
+            // Setup pages already end above the strip that holds Quick Exit.
+            .padding(top = 16.dp, bottom = if (com.olive.app.ui.shared.LocalPrivateFrame.current) 112.dp else 40.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp), content = content
     )
 }
