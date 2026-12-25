@@ -3,24 +3,34 @@ package com.olive.app.wear
 
 import android.content.ComponentName
 import android.content.Context
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.wear.protolayout.ActionBuilders.launchAction
+import androidx.wear.protolayout.ColorBuilders.argb
+import androidx.wear.protolayout.DimensionBuilders.degrees
+import androidx.wear.protolayout.DimensionBuilders.dp
 import androidx.wear.protolayout.DimensionBuilders.expand
+import androidx.wear.protolayout.LayoutElementBuilders.ARC_ANCHOR_START
+import androidx.wear.protolayout.LayoutElementBuilders.Arc
+import androidx.wear.protolayout.LayoutElementBuilders.ArcLine
+import androidx.wear.protolayout.LayoutElementBuilders.Box
+import androidx.wear.protolayout.LayoutElementBuilders.Column
 import androidx.wear.protolayout.LayoutElementBuilders.LayoutElement
+import androidx.wear.protolayout.ModifiersBuilders.Background
+import androidx.wear.protolayout.ModifiersBuilders.Modifiers
+import androidx.wear.protolayout.ModifiersBuilders.Padding
+import androidx.wear.protolayout.ModifiersBuilders.Semantics
 import androidx.wear.protolayout.TimelineBuilders.Timeline
-import androidx.wear.protolayout.material3.CardDefaults.filledVariantCardColors
-import androidx.wear.protolayout.material3.CircularProgressIndicatorDefaults.filledTonalProgressIndicatorColors
-import androidx.wear.protolayout.material3.GraphicDataCardStyle.Companion.largeGraphicDataCardStyle
+import androidx.wear.protolayout.TypeBuilders.StringProp
 import androidx.wear.protolayout.material3.MaterialScope
 import androidx.wear.protolayout.material3.Typography.BODY_MEDIUM
-import androidx.wear.protolayout.material3.Typography.DISPLAY_MEDIUM
+import androidx.wear.protolayout.material3.Typography.BODY_SMALL
 import androidx.wear.protolayout.material3.Typography.LABEL_MEDIUM
-import androidx.wear.protolayout.material3.graphicDataCard
-import androidx.wear.protolayout.material3.primaryLayout
-import androidx.wear.protolayout.material3.segmentedCircularProgressIndicator
+import androidx.wear.protolayout.material3.Typography.NUMERAL_LARGE
+import androidx.wear.protolayout.material3.Typography.NUMERAL_MEDIUM
 import androidx.wear.protolayout.material3.text
-import androidx.wear.protolayout.modifiers.LayoutModifier
 import androidx.wear.protolayout.modifiers.clickable
-import androidx.wear.protolayout.modifiers.contentDescription
+import androidx.wear.protolayout.types.argb
 import androidx.wear.protolayout.types.layoutString
 import androidx.wear.tiles.Material3TileService
 import androidx.wear.tiles.RequestBuilders.TileRequest
@@ -58,7 +68,7 @@ internal object WatchTileData {
     }
 }
 
-class OliveActivityTileService : Material3TileService() {
+class OliveActivityTileService : Material3TileService(allowDynamicTheme = false) {
     /**
      * Builds the glanceable step, distance, and calorie tile shown outside the watch app.
      *
@@ -75,41 +85,81 @@ class OliveActivityTileService : Material3TileService() {
  * @param data Activity snapshot used to render the watch tile.
  * @return The layout element for the activity tile.
  */
-internal fun MaterialScope.activityTileLayout(data: WatchTileSnapshot): LayoutElement {
-    val progress = (data.steps.toFloat() / data.stepGoal).coerceIn(0f, 1f)
-    return primaryLayout(
-        titleSlot = { text("Olive Activity".layoutString, typography = LABEL_MEDIUM) },
-        mainSlot = {
-            graphicDataCard(
-                onClick = openWatchApp("open_activity"),
-                modifier = LayoutModifier.contentDescription(
-                    "${data.steps} of ${data.stepGoal} steps, ${data.caloriesBurned} calories burned"
-                ),
-                height = expand(),
-                colors = filledVariantCardColors(),
-                style = largeGraphicDataCardStyle(),
-                title = {
-                    text("${data.steps}".layoutString, typography = DISPLAY_MEDIUM)
-                },
-                content = {
-                    text(
-                        "${data.stepGoal} goal · ${data.caloriesBurned} kcal".layoutString,
-                        typography = BODY_MEDIUM,
-                    )
-                },
-                graphic = {
-                    segmentedCircularProgressIndicator(
-                        segmentCount = 10,
-                        staticProgress = progress,
-                        colors = filledTonalProgressIndicatorColors(),
-                    )
-                },
-            )
-        },
-    )
+internal fun MaterialScope.activityTileLayout(data: WatchTileSnapshot): LayoutElement = ringTile(
+    id = "open_activity",
+    description = "${data.steps} of ${data.stepGoal} steps, ${data.caloriesBurned} calories burned",
+    progress = (data.steps.toFloat() / data.stepGoal).coerceIn(0f, 1f),
+    color = WatchAccent,
+    lines = listOf(
+        tileText("Olive Activity", LABEL_MEDIUM, WatchAccent),
+        tileText("${data.steps}", if (data.steps > 9_999) NUMERAL_MEDIUM else NUMERAL_LARGE, WatchText),
+        tileText("of ${data.stepGoal} steps", BODY_MEDIUM, WatchSubtle),
+        tileText("${data.caloriesBurned} kcal", LABEL_MEDIUM, WatchBurned),
+    ),
+)
+
+/**
+ * Lays out a tile like the app: a neutral screen, a progress ring at its edge, and a few centred lines.
+ *
+ * @param id Name of the tap action.
+ * @param description Words spoken for the whole tile.
+ * @param progress Filled share of the ring, from 0 to 1.
+ * @param color Colour of the filled part of the ring.
+ * @param lines Text shown inside the ring, from top to bottom.
+ * @return The finished tile layout, which opens the app when tapped.
+ */
+private fun MaterialScope.ringTile(
+    id: String,
+    description: String,
+    progress: Float,
+    color: Color,
+    lines: List<LayoutElement>,
+): LayoutElement {
+    val content = Column.Builder().apply { lines.forEach(::addContent) }.build()
+    return Box.Builder().setWidth(expand()).setHeight(expand())
+        .setModifiers(
+            Modifiers.Builder()
+                .setClickable(openWatchApp(id))
+                .setSemantics(
+                    Semantics.Builder().setContentDescription(StringProp.Builder(description).build()).build(),
+                )
+                .setBackground(Background.Builder().setColor(argb(WatchBackground.toArgb())).build())
+                .setPadding(Padding.Builder().setAll(dp(5f)).build())
+                .build(),
+        )
+        .addContent(tileRing(1f, WatchTrack))
+        .apply { if (progress > 0f) addContent(tileRing(progress, color)) }
+        .addContent(content)
+        .build()
 }
 
-class OliveVitalsTileService : Material3TileService() {
+/**
+ * Draws one part of the ring, clockwise from the top.
+ *
+ * @param share Length of the line as a share of the full circle.
+ * @param color Colour of the line.
+ * @return The ring line.
+ */
+private fun tileRing(share: Float, color: Color): LayoutElement = Arc.Builder()
+    .setAnchorAngle(degrees(0f))
+    .setAnchorType(ARC_ANCHOR_START)
+    .addContent(
+        ArcLine.Builder().setLength(degrees(360f * share)).setThickness(dp(9f)).setColor(argb(color.toArgb())).build(),
+    )
+    .build()
+
+/**
+ * Builds one centred line of tile text.
+ *
+ * @param value Words to show.
+ * @param typography Text style from the watch type scale.
+ * @param color Colour of the text.
+ * @return The text element.
+ */
+private fun MaterialScope.tileText(value: String, typography: Int, color: Color): LayoutElement =
+    text(value.layoutString, typography = typography, color = color.toArgb().argb, maxLines = 1)
+
+class OliveVitalsTileService : Material3TileService(allowDynamicTheme = false) {
     /**
      * Builds the glanceable heart-rate tile and its no-reading state.
      *
@@ -134,33 +184,21 @@ internal fun MaterialScope.vitalsTileLayout(data: WatchTileSnapshot): LayoutElem
         "No heart-rate data yet"
     }
     val average = data.averageHeartRate?.let { "Avg $it bpm" } ?: "Waiting for readings"
+    val hasReading = data.currentHeartRate != null
     val heartProgress = ((data.currentHeartRate ?: 0) / 200f).coerceIn(0f, 1f)
-    return primaryLayout(
-        titleSlot = { text("Olive Vitals".layoutString, typography = LABEL_MEDIUM) },
-        mainSlot = {
-            graphicDataCard(
-                onClick = openWatchApp("open_vitals"),
-                modifier = LayoutModifier.contentDescription(
-                    "Current heart rate $current beats per minute. $range. $average"
-                ),
-                height = expand(),
-                colors = filledVariantCardColors(),
-                style = largeGraphicDataCardStyle(),
-                title = {
-                    text("$current bpm".layoutString, typography = DISPLAY_MEDIUM)
-                },
-                content = {
-                    text("$range · $average".layoutString, typography = BODY_MEDIUM)
-                },
-                graphic = {
-                    segmentedCircularProgressIndicator(
-                        segmentCount = 8,
-                        staticProgress = heartProgress,
-                        colors = filledTonalProgressIndicatorColors(),
-                    )
-                },
-            )
-        },
+    val detail = if (data.averageHeartRate == null) BODY_SMALL else BODY_MEDIUM
+    return ringTile(
+        id = "open_vitals",
+        description = "Current heart rate $current beats per minute. $range. $average",
+        progress = heartProgress,
+        color = WatchHeart,
+        lines = listOf(
+            tileText("Olive Vitals", LABEL_MEDIUM, WatchAccent),
+            tileText(current, if (hasReading) NUMERAL_LARGE else NUMERAL_MEDIUM, if (hasReading) WatchHeart else WatchSubtle),
+            tileText("bpm", LABEL_MEDIUM, WatchText),
+            tileText(range, detail, WatchSubtle),
+            tileText(average, detail, WatchSubtle),
+        ),
     )
 }
 

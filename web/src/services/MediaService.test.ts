@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { importKey, toBase64 } from "./EncryptionService";
-import { listBrowserDocuments, observeBrowserDocuments, observeDocumentRecipientDevices, openBrowserDocument, openVoiceMessage, prepareVoiceMessage, publishVoiceMessage, setBrowserDocumentEvidence, shareBrowserPlanDocument, uploadBrowserDocument, type BrowserDocument } from "./MediaService";
+import { listBrowserDocuments, observeBrowserDocuments, observeDocumentRecipientDevices, openBrowserDocument, openVoiceMessage, prepareVoiceMessage, publishVoiceMessage, setBrowserDocumentEvidence, shareBrowserDocument, shareBrowserPlanDocument, uploadBrowserDocument, type BrowserDocument } from "./MediaService";
 
 const mocks = vi.hoisted(() => ({
   rows: vi.fn(),
@@ -244,6 +244,33 @@ it("adds plan access for available recipients, keeps existing device access and 
   await expect(shareBrowserPlanDocument("document", { ...owner, uid: "other" }, [{ uid: "existing", username: "existing" }])).rejects.toThrow("document owner");
   file.wrapped_keys[owner.uid] = "";
   await expect(shareBrowserPlanDocument("document", owner, [{ uid: "existing", username: "existing" }])).rejects.toThrow("encrypted copy");
+});
+
+it("shares an owned file with a new friend and removes an unchecked one without touching other readers", async () => {
+  const { publicKey } = await configureUpload("SINGLE");
+  const file = { owner_id: owner.uid,
+    wrapped_keys: { [owner.uid]: "owner-envelope", staff: "staff-envelope", former: "former-envelope" },
+    device_wrapped_keys: { "staff--phone": "staff-phone", "former--phone": "former-phone" } };
+  mocks.serverRow.mockReturnValue({ data: () => file });
+  mocks.getDoc.mockImplementation(async () => ({
+    get: (field: string) => ({
+      uid: "friend", ownerUid: "friend", keyId: ACCOUNT_KEY_ID, epoch: 1, algorithm: "RSA-OAEP-256", publicKey,
+    })[field],
+  }));
+  mocks.rows.mockReturnValue([{ data: () => ({ uid: "friend", publicKey, deviceId: "phone", mgf1Digest: "SHA-256" }) }]);
+  mocks.unwrap.mockImplementation(async () => crypto.getRandomValues(new Uint8Array(32)));
+  mocks.callable.mockResolvedValue({ data: { allowedUsers: [owner.uid, "staff", "friend", "former"] } });
+  await expect(shareBrowserDocument("document", owner, [{ uid: "friend", username: "friend" }], ["former"]))
+    .resolves.toEqual([owner.uid, "staff", "friend", "former"]);
+  expect(mocks.callable).toHaveBeenLastCalledWith("mediaUpdateAccess", {
+    mediaId: "document",
+    wrappedKeys: { [owner.uid]: "owner-envelope", staff: "staff-envelope", friend: expect.any(String) },
+    deviceWrappedKeys: { "staff--phone": "staff-phone", "friend--phone": expect.any(String) },
+    accountWrappedKeys: { friend: expect.objectContaining({ keyId: ACCOUNT_KEY_ID, epoch: 1, algorithm: "RSA-OAEP-256" }) },
+    grantIndependentRecipients: ["friend"],
+    revokeIndependentRecipients: ["former"],
+  });
+  await expect(shareBrowserDocument("document", { ...owner, uid: "other" }, [], [])).rejects.toThrow("document owner");
 });
 
 it("discards superseded document snapshots, cleans up listeners and saves evidence separately", async () => {

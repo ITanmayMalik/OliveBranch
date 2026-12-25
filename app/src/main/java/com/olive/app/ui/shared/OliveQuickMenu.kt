@@ -87,7 +87,7 @@ internal data class OliveQuickMenuItem(
 /**
  * Renders the circular '+' trigger and its ultra-round pop-up menu card.
  * Item rows are composed only while [expanded] is true so closed overlays never duplicate tags.
- * Both sit at the bottom start. Quick Exit keeps the top end.
+ * Both sit at the bottom start. Quick Exit keeps the bottom end.
  *
  * @param bottomOffset Space above the navigation bar, less the 4dp the button adds itself.
  * @param topClearance Space the open menu leaves at the top for a control that floats there.
@@ -158,18 +158,17 @@ internal fun BoxScope.OliveQuickMenuOverlay(
             transformOrigin = TransformOrigin(if (ltr) 0f else 1f, 1f),
         ) else ExitTransition.None,
     ) {
-        val cardShape = oliveCorners(24.dp)
+        val cardShape = oliveCorners(32.dp)
         Surface(
             // Closing rows leave the accessibility tree at once, even while the exit animation finishes.
-            modifier = Modifier.oliveLayer(OliveLevel.Floating, cardShape)
-                .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {}),
+            modifier = Modifier.then(if (expanded) Modifier else Modifier.clearAndSetSemantics {}),
             shape = cardShape,
-            color = RaisedPaper,
+            color = ElevatedPaper,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items.forEachIndexed { index, item ->
                     OliveQuickMenuRow(item, if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier) {
@@ -188,11 +187,12 @@ internal fun BoxScope.OliveQuickMenuOverlay(
         shape = CircleShape,
         containerColor = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
+        // Flat, like the rest of the Expressive look: no shadow on the trigger either.
         elevation = FloatingActionButtonDefaults.elevation(
-            defaultElevation = 10.dp,
-            pressedElevation = 4.dp,
-            focusedElevation = 10.dp,
-            hoveredElevation = 12.dp,
+            defaultElevation = 0.dp,
+            pressedElevation = 0.dp,
+            focusedElevation = 0.dp,
+            hoveredElevation = 0.dp,
         ),
         modifier = Modifier.align(Alignment.BottomStart)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
@@ -213,32 +213,29 @@ internal fun BoxScope.OliveQuickMenuOverlay(
 @Composable
 private fun OliveQuickMenuRow(item: OliveQuickMenuItem, modifier: Modifier = Modifier, onActivate: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val container = if (item.emergency) scheme.errorContainer else RaisedPaper
+    // Each row is a colour block of its feature's family, with the matching playful shape behind its icon.
+    val family = if (item.emergency) OliveTint.Rose else oliveTintOf(item.tint) ?: OliveTint.Lilac
+    val shape = if (item.emergency) OliveShapes.Burst else oliveShapeOf(item.tint)
+    val container = if (item.enabled) family.soft else ElevatedPaper
     val content = when {
         !item.enabled -> scheme.onSurfaceVariant
-        item.emergency -> scheme.onErrorContainer
         else -> scheme.onSurface
-    }
-    val badgeTint = when {
-        !item.enabled -> scheme.onSurfaceVariant
-        item.emergency -> scheme.error
-        else -> item.tint
     }
     Surface(
         onClick = onActivate,
         enabled = item.enabled,
-        shape = oliveCorners(16.dp),
+        shape = oliveCorners(24.dp),
         color = container,
         contentColor = content,
         modifier = modifier.fillMaxWidth().walkthroughTarget(item.testTag).testTag(item.testTag),
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 50.dp)
+            Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 .padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            OliveIconBadge(item.icon, badgeTint, 42.dp, filled = true)
+            OliveShapeIcon(item.icon, family, shape, size = 44.dp, solid = item.enabled)
             Text(
                 stringResource(item.labelRes),
                 Modifier.weight(1f),
@@ -250,7 +247,7 @@ private fun OliveQuickMenuRow(item: OliveQuickMenuItem, modifier: Modifier = Mod
                 Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 null,
                 Modifier.size(20.dp),
-                tint = if (item.emergency) content else scheme.onSurfaceVariant,
+                tint = content,
             )
         }
     }

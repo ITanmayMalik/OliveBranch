@@ -1,6 +1,12 @@
 // Shared small parts: avatars, chips, notices, segmented choices, empty states, and secure sheets.
 package com.olive.app.ui.shared
 
+import com.olive.app.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -290,7 +296,8 @@ internal fun OliveEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
-        Box(Modifier.size(80.dp).oliveLayer(OliveLevel.Card, CircleShape).clip(CircleShape).background(wash), contentAlignment = Alignment.Center) {
+        if (!LocalOliveCover.current) OliveShapeIcon(icon, OliveTint.Mint, OliveShapes.Flower, size = 104.dp)
+        else Box(Modifier.size(80.dp).oliveLayer(OliveLevel.Card, CircleShape).clip(CircleShape).background(wash), contentAlignment = Alignment.Center) {
             Icon(icon, null, Modifier.size(32.dp), tint = oliveReadableTint(tint, wash))
         }
         Text(
@@ -314,6 +321,7 @@ internal fun OliveEmptyState(
  * Bottom sheet whose separate window always blocks screenshots and recents previews.
  *
  * The content does not scroll by itself, so callers can use either a lazy list or their own scroll state.
+ * Pass [quickExit] on private User pages, because the sheet covers the page's own Quick Exit.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -321,6 +329,7 @@ internal fun OliveSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     title: String? = null,
+    quickExit: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
@@ -343,7 +352,23 @@ internal fun OliveSheet(
             if (!title.isNullOrBlank()) {
                 Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
             }
-            content()
+            if (quickExit == null) content() else {
+                // The content shrinks first, so Quick Exit always keeps its place at the bottom end.
+                Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg), content = content)
+                OliveSheetQuickExit(quickExit)
+            }
+        }
+    }
+}
+
+/** Quick Exit at the bottom end of a sheet that covers the page's own button. */
+@Composable
+internal fun OliveSheetQuickExit(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        OliveButton(onClick = onClick, modifier = Modifier.testTag("sheet_quick_exit")) {
+            Icon(Icons.AutoMirrored.Outlined.ExitToApp, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(OliveSpace.sm))
+            Text(stringResource(R.string.quick_exit))
         }
     }
 }

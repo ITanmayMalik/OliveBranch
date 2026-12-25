@@ -1,0 +1,403 @@
+/*
+ * Shared buttons, fields, tabs, chips, switches, cards and dialogs.
+ * A page can recolour a button by setting --btn-bg, --btn-fg, --btn-line and --btn-hover on it.
+ */
+
+/* Buttons */
+.button {
+  --btn-bg: var(--olive);
+  --btn-fg: var(--on-olive);
+  --btn-line: var(--olive);
+  --btn-hover: var(--olive-hover);
+}
+.button.outline {
+  --btn-bg: var(--white);
+  --btn-fg: var(--ink);
+  --btn-line: var(--control-outline);
+  --btn-hover: var(--olive-soft);
+}
+.button.quiet {
+  --btn-bg: var(--soft);
+  --btn-fg: var(--olive);
+  --btn-line: var(--line);
+  --btn-hover: var(--olive-soft);
+}
+.button.light {
+  --btn-bg: var(--white);
+  --btn-fg: var(--olive);
+  --btn-line: var(--line);
+  --btn-hover: var(--olive-soft);
+}
+.button.danger {
+  --btn-bg: var(--danger);
+  --btn-fg: var(--on-danger);
+  --btn-line: var(--danger);
+  --btn-hover: var(--danger-hover);
+}
+.button.emergency,
+.button.danger:is(.outline, .quiet) {
+  --btn-bg: var(--danger-soft);
+  --btn-fg: var(--danger);
+  --btn-line: var(--danger);
+  --btn-hover: color-mix(in srgb, var(--danger) 10%, var(--danger-soft));
+}
+.button.danger.outline {
+  --btn-bg: var(--white);
+  --btn-hover: var(--danger-soft);
+}
+.safe-plan-feature .button,
+.landing-cta > .button {
+  --btn-bg: var(--white);
+  --btn-fg: var(--ink);
+  --btn-line: var(--white);
+  --btn-hover: var(--olive-soft);
+}
+:root .button {
+  border: 1px solid var(--btn-line);
+  border-radius: var(--radius-pill);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  box-shadow: var(--shadow-sm);
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+:root .button.button {
+  min-height: 2.75rem;
+}
+:root .button.exit.exit,
+:root .button.outline.danger {
+  border-color: var(--btn-line);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+}
+:root .button.quiet {
+  box-shadow: none;
+}
+:root .button:hover:not(:disabled) {
+  background: var(--btn-hover);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+:root .button.button.exit:hover:not(:disabled) {
+  background: var(--btn-hover);
+}
+:root .button.quiet:hover:not(:disabled) {
+  box-shadow: var(--shadow-xs);
+}
+:root .button:active:not(:disabled) {
+  box-shadow: var(--shadow-xs);
+  transform: scale(0.97);
+}
+:root .button:disabled {
+  box-shadow: none;
+}
+/* The dark theme gives every filled button dark text, so Emergency states its own. */
+:root[data-theme="dark"] .button.emergency:not(:disabled) {
+  border-color: var(--danger);
+  color: var(--danger) !important;
+}
+:root .chat-compose > .button {
+  width: 2.75rem;
+  min-width: 2.75rem;
+}
+
+/* Round icon buttons */
+:root :is(.icon-button, .safe-icon-button) {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow-xs);
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+:root :is(.icon-button, .safe-icon-button):hover:not(:disabled) {
+  background: var(--olive-soft);
+}
+:root :is(.icon-button, .safe-icon-button):active:not(:disabled) {
+  transform: scale(0.94);
+}
+:root .input-wrap > .icon-button {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Fields */
+:where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+  select,
+  textarea
+) {
+  min-height: 3rem;
+  border: 1px solid var(--control-outline);
+  border-radius: var(--radius-control);
+  background: var(--white);
+}
+:root .access-card :is(input:not([type="radio"]), select) {
+  border-radius: var(--radius-control);
+}
+:root .field.field-invalid :is(input, select, textarea):not([type="checkbox"], [type="radio"]),
+:root .field.field :is(input, select, textarea)[aria-invalid="true"],
+:root .birthday-field.field-invalid > .button {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+:root .form-error {
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-control);
+}
+
+/* Switches: any checkbox with role="switch" */
+:root input[type="checkbox"][role="switch"] {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 3.25rem;
+  height: 2rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--control-outline);
+  border-radius: var(--radius-pill);
+  background: var(--soft);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-medium) var(--ease-out),
+    border-color var(--motion-medium) var(--ease-out);
+}
+:root input[type="checkbox"][role="switch"]::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0.3rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background: var(--control-outline);
+  transform: translateY(-50%);
+  transition:
+    background-color var(--motion-medium) var(--ease-out),
+    transform var(--motion-medium) var(--ease-out);
+}
+:root input[type="checkbox"][role="switch"]:checked {
+  border-color: var(--olive);
+  background: var(--olive);
+}
+:root input[type="checkbox"][role="switch"]:checked::before {
+  background: var(--on-olive);
+  transform: translate(1.25rem, -50%);
+}
+
+/*
+ * Segmented tabs: equal parts in one track. The green pill slides behind the labels, and the
+ * selected button takes its own green once the pill arrives.
+ */
+:where(.segmented, .cover-account-tabs, .filter-row, .entry-type-tabs) {
+  width: fit-content;
+}
+:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row, .cover-account-tabs) {
+  --tab-count: 2;
+  --tab-index: 0;
+  --tab-gap: 0.25rem;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--tab-gap);
+  max-width: 100%;
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--soft);
+}
+:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row, .cover-account-tabs)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: 0.25rem;
+  left: 0.25rem;
+  width: calc((100% - 0.5rem - (var(--tab-count) - 1) * var(--tab-gap)) / var(--tab-count));
+  border-radius: var(--radius-pill);
+  background: var(--olive);
+  box-shadow: var(--shadow-sm);
+  opacity: 0;
+  transform: translateX(calc(var(--tab-index) * (100% + var(--tab-gap))));
+  transition: transform var(--motion-medium) var(--ease-out);
+}
+:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row, .cover-account-tabs) > button {
+  min-height: 2.75rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  box-shadow: none;
+  transition: color var(--motion-medium) var(--ease-out);
+}
+:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row, .cover-account-tabs) > button:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row, .cover-account-tabs) > button:is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"]) {
+  background: var(--olive);
+  color: var(--on-olive);
+  transition:
+    color var(--motion-medium) var(--ease-out),
+    background-color 0s linear var(--motion-medium);
+}
+:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row, .cover-account-tabs):has(> [aria-selected="true"], > [aria-pressed="true"], > [aria-checked="true"])::before {
+  opacity: 1;
+}
+:root:root :is(.segmented, .entry-type-tabs, .message-tabs, .filter-row):has(> button:nth-child(3):last-child) {
+  --tab-count: 3;
+}
+:root:root :is(.segmented, .message-tabs, .filter-row):has(> button:nth-child(4):last-child) {
+  --tab-count: 4;
+}
+:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row, .cover-account-tabs):has(> button:nth-child(2):is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"])) {
+  --tab-index: 1;
+}
+:root:root :is(.segmented, .message-tabs, .entry-type-tabs, .filter-row):has(> button:nth-child(3):is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"])) {
+  --tab-index: 2;
+}
+:root:root :is(.segmented, .message-tabs, .filter-row):has(> button:nth-child(4):is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"])) {
+  --tab-index: 3;
+}
+
+/* Chips: separate choices that wrap or scroll */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+:root :is(.chip, .organization-ticket-tabs button, .org-map-filters button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.95rem;
+  border: 1px solid var(--control-outline);
+  border-radius: var(--radius-pill);
+  background: var(--white);
+  color: var(--ink);
+  font-weight: 600;
+  transition:
+    background-color var(--motion-medium) var(--ease-out),
+    border-color var(--motion-medium) var(--ease-out),
+    color var(--motion-medium) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+:root :is(.chip, .organization-ticket-tabs button, .org-map-filters button):hover:not(:disabled) {
+  background: var(--olive-soft);
+}
+:root :is(.chip, .organization-ticket-tabs button, .org-map-filters button):active:not(:disabled) {
+  transform: scale(0.96);
+}
+:root:root :is(.chip, .organization-ticket-tabs button, .org-map-filters button):is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) {
+  border-color: var(--olive);
+  background: var(--olive);
+  color: var(--on-olive);
+}
+
+/* Cards */
+:root :is(.panel, .access-card) {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
+}
+:root .status-banner {
+  border-radius: var(--radius-control);
+}
+
+/* Dialogs, which become bottom sheets on a narrow screen */
+:root .modal {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  background: var(--white);
+  overscroll-behavior: contain;
+}
+/* The title and Close stay in view while the dialog scrolls, and so does Quick Exit below. */
+.modal-top {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  align-items: center;
+  gap: 0.6rem;
+  padding-block: 0.6rem;
+  background: inherit;
+}
+.modal-top h2 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.modal-exit-bar {
+  position: sticky;
+  z-index: 5;
+  bottom: 0;
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  padding-block: 0.6rem;
+  background: inherit;
+}
+.modal-exit-bar > .modal-exit { margin: 0; }
+:root .modal-top h2,
+:root .empty h3 {
+  font-family: inherit;
+  font-size: 1.35rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+dialog.modal[open] {
+  animation: dialog-in var(--motion-medium) var(--ease-out);
+}
+dialog::backdrop {
+  background: var(--scrim);
+  backdrop-filter: none;
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(0.75rem) scale(0.98); }
+}
+@keyframes sheet-in {
+  from { transform: translateY(100%); }
+}
+@media (max-width: 40rem) {
+  :root dialog.modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 1.5rem);
+    margin-block: auto 0;
+    border-width: 1px 0 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    padding-bottom: calc(1.35rem + env(safe-area-inset-bottom));
+  }
+  dialog.modal[open] {
+    animation-name: sheet-in;
+  }
+}
+
+/* Scroll bars */
+:root {
+  scrollbar-color: color-mix(in srgb, var(--control-outline) 70%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+@media (forced-colors: active) {
+  button:is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

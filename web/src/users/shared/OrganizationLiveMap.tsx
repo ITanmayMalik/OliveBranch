@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GeoJSONSource, Map as MapboxMap, Popup } from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { Crosshair, ExternalLink, LocateFixed, MapPin, Search } from "lucide-react";
+import { Crosshair, ExternalLink, Scan } from "lucide-react";
 import { Button, Empty } from "../../components/SharedComponents";
 import type { AdminLiveLocation } from "../../services/EmergencyResponseService";
 import {
@@ -11,6 +11,7 @@ import {
   toLocationFeatureCollection,
   type LocationStatusFilter,
 } from "./OrganizationLiveMapModel";
+import { MapFrame, MapSearchField, MapSheet, MapZoomButtons, type SheetSnap } from "./MapFrame";
 import { mapboxStyleForTheme, useIsDarkTheme } from "./mapTheme";
 
 const DEFAULT_CENTER: [number, number] = [-113.4938, 53.5461];
@@ -53,6 +54,7 @@ export function OrganizationLiveMap({
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<LocationStatusFilter>("all");
+  const [snap, setSnap] = useState<SheetSnap>("half");
   const [selectedUid, setSelectedUid] = useState<string | null>(initialFollowUid);
   const [following, setFollowing] = useState<boolean>(Boolean(initialFollowUid));
   const [mapStatus, setMapStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -212,6 +214,8 @@ export function OrganizationLiveMap({
         lastFollowedRef.current = { uid: fresh.uid, lat: fresh.latitude, lng: fresh.longitude };
         setSelectedUid(fresh.uid);
         setFollowing(true);
+        setSearch("");
+        setSnap("half");
         map.flyTo({
           center: [fresh.longitude, fresh.latitude],
           zoom: Math.max(map.getZoom(), 14),
@@ -267,7 +271,6 @@ export function OrganizationLiveMap({
         }));
         mapRef.current = map;
         attachInteractions(map, mapbox);
-        map.addControl(new mapbox.NavigationControl({ showCompass: false }), "top-right");
         const markReady = () => {
           if (!active) return;
           ensureLayers(map);
@@ -387,6 +390,8 @@ export function OrganizationLiveMap({
     lastFollowedRef.current = { uid: point.uid, lat: point.latitude, lng: point.longitude };
     setSelectedUid(point.uid);
     setFollowing(true);
+    setSearch("");
+    setSnap("half");
     if (mapRef.current) {
       mapRef.current.flyTo({
         center: [point.longitude, point.latitude],
@@ -396,136 +401,22 @@ export function OrganizationLiveMap({
     }
   }
 
+  function searchPeople(value: string) {
+    setSearch(value);
+    setSnap(value.trim() ? "full" : "half");
+  }
+
   return (
-    <section className="org-map-workspace" aria-label="Organization live location map">
-      <aside className="panel org-map-sidebar">
-        <div className="org-map-sidebar-head">
-          <div>
-            <h2>User locations</h2>
-            <p>
-              {liveCount} live · {lastKnownCount} last known
-            </p>
-          </div>
-        </div>
-        <label className="org-map-search">
-          <Search size={16} aria-hidden="true" />
-          <input
-            type="search"
-            value={search}
-            aria-label="Search tracked users"
-            placeholder="Search by name…"
-            onChange={(event) => setSearch(event.currentTarget.value)}
-          />
-        </label>
-        <div className="org-map-filters" role="group" aria-label="Filter tracked locations">
-          {(
-            [
-              ["all", `All (${allPoints.length})`],
-              ["live", `Live (${liveCount})`],
-              ["last-known", `Last known (${lastKnownCount})`],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={filter === id}
-              onClick={() => setFilter(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {error && (
-          <p role="alert" className="form-error">
-            {error}
-          </p>
-        )}
-
-        {loading && allPoints.length === 0 ? (
-          <p role="status" className="help-note">
-            Loading live location feed…
-          </p>
-        ) : visiblePoints.length === 0 ? (
-          <Empty
-            title={
-              allPoints.length === 0
-                ? "No shared locations yet."
-                : "No matching users."
-            }
-          >
-            {allPoints.length === 0
-              ? "Users who share live location or trigger an emergency alert appear here."
-              : "Try clearing the search or filter."}
-          </Empty>
-        ) : (
-          <div className="org-map-list" role="list" aria-label="Tracked accounts">
-            {visiblePoints.map((point) => {
-              const isSelected = point.uid === selectedUid;
-              return (
-                <button
-                  key={point.uid}
-                  type="button"
-                  role="listitem"
-                  aria-pressed={isSelected}
-                  className={`org-map-user${isSelected ? " selected" : ""}`}
-                  onClick={() => selectUser(point)}
-                >
-                  <span
-                    className={`org-map-dot ${point.active ? "live" : "last-known"}`}
-                    aria-hidden="true"
-                  />
-                  <span className="org-map-user-copy">
-                    <strong>{point.name}</strong>
-                    <small>
-                      {point.active ? "Live" : "Last known"} ·{" "}
-                      {new Date(point.updatedAt).toLocaleString()}
-                    </small>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </aside>
-
-      <div className="org-map-stage">
-        <div className="panel org-map-canvas-card">
-          <div className="faded-map-shell org-map-canvas-shell">
+    <section className="map-page org-map-page" aria-label="Organization live location map">
+      <MapFrame
+        map={
+          <div className="faded-map-shell map-canvas">
             <div
               ref={mapContainerRef}
               className="faded-map-canvas"
               role="region"
               aria-label="Organization location map canvas"
             />
-            {mapStatus === "ready" && (
-              <div className="org-map-overlay-controls">
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setFollowing(false);
-                    if (mapRef.current && mapboxRef.current) {
-                      fitPoints(
-                        mapRef.current,
-                        mapboxRef.current,
-                        visiblePoints.length > 0 ? visiblePoints : allPoints,
-                      );
-                    }
-                  }}
-                >
-                  <LocateFixed size={15} aria-hidden="true" /> Fit all
-                </Button>
-                {selectedPoint && (
-                  <Button
-                    variant={following ? "" : "outline"}
-                    onClick={() => selectUser(selectedPoint)}
-                  >
-                    <Crosshair size={15} aria-hidden="true" />{" "}
-                    {following ? `Following ${selectedPoint.name}` : "Recenter"}
-                  </Button>
-                )}
-              </div>
-            )}
             {mapStatus === "loading" && (
               <div className="faded-map-status" role="status">
                 Loading map…
@@ -533,62 +424,144 @@ export function OrganizationLiveMap({
             )}
             {mapStatus === "error" && (
               <div className="faded-map-status" role="status">
-                <span>
-                  Interactive map preview is unavailable in this browser session. Select any user on the left to inspect
-                  coordinates or open in OpenStreetMap.
-                </span>
-                <button
-                  type="button"
-                  className="text-link"
+                <span>Interactive map preview is unavailable. You can still pick a person from the list.</span>
+                <Button
+                  variant="outline"
                   onClick={() => {
                     setMapStatus("loading");
                     setAttempt((value) => value + 1);
                   }}
                 >
                   Retry map
-                </button>
+                </Button>
               </div>
             )}
           </div>
-        </div>
-
-        {selectedPoint ? (
-          <article className="panel org-map-detail" aria-label="Selected user location details">
-            <div className="org-map-detail-head">
-              <div>
-                <h3>
-                  <MapPin size={17} aria-hidden="true" /> {selectedPoint.name}
-                </h3>
-                <p>
-                  {selectedPoint.active ? "Live sharing active" : "Last known location"} · Updated{" "}
-                  {new Date(selectedPoint.updatedAt).toLocaleString()}
-                </p>
-              </div>
-              <span className={`tag ${selectedPoint.active ? "emergency-badge" : ""}`}>
-                {selectedPoint.active ? "Live" : "Last known"}
-              </span>
-            </div>
-            <p className="org-map-coords">
-              Coordinates: {selectedPoint.latitude.toFixed(5)}, {selectedPoint.longitude.toFixed(5)}
-              {selectedPoint.accuracy !== null
-                ? ` (±${Math.round(selectedPoint.accuracy)} m)`
-                : ""}
-            </p>
-            <a
-              className="text-link"
-              href={openStreetMapUrl(selectedPoint.latitude, selectedPoint.longitude)}
-              target="_blank"
-              rel="noopener noreferrer"
+        }
+        search={
+          <MapSearchField
+            label="Search tracked users"
+            placeholder="Search by name"
+            value={search}
+            onChange={searchPeople}
+            onEnter={() => {
+              if (search.trim() && visiblePoints[0]) selectUser(visiblePoints[0]);
+            }}
+          />
+        }
+        controls={mapStatus === "ready" && (
+          <>
+            {selectedPoint && (
+              <button
+                type="button"
+                className="map-button map-follow"
+                aria-pressed={following}
+                onClick={() => selectUser(selectedPoint)}
+              >
+                <Crosshair size={20} aria-hidden="true" />
+                <span>{following ? `Following ${selectedPoint.name}` : "Recenter"}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="map-button"
+              aria-label="Fit all"
+              title="Fit all"
+              onClick={() => {
+                setFollowing(false);
+                if (mapRef.current && mapboxRef.current) {
+                  fitPoints(
+                    mapRef.current,
+                    mapboxRef.current,
+                    visiblePoints.length > 0 ? visiblePoints : allPoints,
+                  );
+                }
+              }}
             >
-              Open in OpenStreetMap <ExternalLink size={14} aria-hidden="true" />
-            </a>
-          </article>
-        ) : (
-          <article className="panel org-map-detail">
-            <p>Select a user from the list or click a marker on the map to view live coordinates.</p>
-          </article>
+              <Scan size={20} aria-hidden="true" />
+            </button>
+            <MapZoomButtons
+              onZoomIn={() => mapRef.current?.zoomIn()}
+              onZoomOut={() => mapRef.current?.zoomOut()}
+            />
+          </>
         )}
-      </div>
+        sheet={
+          <MapSheet
+            title="User locations"
+            note={`${liveCount} live · ${lastKnownCount} last known`}
+            snap={snap}
+            onSnap={setSnap}
+          >
+            {error && (
+              <p role="alert" className="form-error">
+                {error}
+              </p>
+            )}
+            {selectedPoint && !search.trim() && (
+              <article className="map-place" aria-label="Selected user location details">
+                <div className="map-place-head">
+                  <h3>{selectedPoint.name}</h3>
+                  <span className={`map-tag${selectedPoint.active ? " live" : ""}`}>
+                    {selectedPoint.active ? "Live" : "Last known"}
+                  </span>
+                </div>
+                <p>Updated {new Date(selectedPoint.updatedAt).toLocaleString()}</p>
+                <p>
+                  {selectedPoint.latitude.toFixed(5)}, {selectedPoint.longitude.toFixed(5)}
+                  {selectedPoint.accuracy !== null ? ` (±${Math.round(selectedPoint.accuracy)} m)` : ""}
+                </p>
+                <a
+                  className="button outline"
+                  href={openStreetMapUrl(selectedPoint.latitude, selectedPoint.longitude)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink size={16} aria-hidden="true" /> Open in OpenStreetMap
+                </a>
+              </article>
+            )}
+            <div className="map-filters" role="group" aria-label="Filter tracked locations">
+              {(
+                [
+                  ["all", `All (${allPoints.length})`],
+                  ["live", `Live (${liveCount})`],
+                  ["last-known", `Last known (${lastKnownCount})`],
+                ] as const
+              ).map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {loading && allPoints.length === 0 ? (
+              <p role="status">Loading live location feed…</p>
+            ) : visiblePoints.length === 0 ? (
+              <Empty title={allPoints.length === 0 ? "No shared locations yet." : "No matching users."}>
+                {allPoints.length === 0
+                  ? "People who share their location appear here."
+                  : "Try another name or filter."}
+              </Empty>
+            ) : (
+              <ul className="map-results" aria-label="Tracked accounts">
+                {visiblePoints.map((point) => (
+                  <li key={point.uid}>
+                    <button type="button" aria-pressed={point.uid === selectedUid} onClick={() => selectUser(point)}>
+                      <span className={`map-dot${point.active ? " live" : ""}`} aria-hidden="true" />
+                      <span>
+                        <strong>{point.name}</strong>
+                        <small>
+                          {point.active ? "Live" : "Last known"} · {new Date(point.updatedAt).toLocaleString()}
+                        </small>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </MapSheet>
+        }
+      />
     </section>
   );
 }

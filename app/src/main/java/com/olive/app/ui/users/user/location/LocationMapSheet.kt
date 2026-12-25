@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -180,7 +179,7 @@ internal fun rememberMapSheetState(): MapSheetState {
  * @param state Height and resting place.
  * @param availableHeight Height of the area that holds the sheet.
  * @param topReserve Space kept free above the full sheet for the search bar.
- * @param bottomClearance Space under the content for a button that floats over the bottom edge.
+ * @param bottomClearance Space left under the sheet for a button that floats over the bottom edge.
  * @param peek Content that stays visible when the sheet is down.
  * @param content The rest of the sheet, or null when the peek content is everything.
  */
@@ -231,18 +230,20 @@ internal fun MapSheet(
         }
     }
     val drag = rememberDraggableState { state.dragBy(it) }
-    val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    val shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
     val handleLabel = stringResource(if (state.stop == MapSheetStop.Full) R.string.map4_show_less else R.string.map4_show_more)
     Surface(
         modifier = modifier.fillMaxWidth().layout { measurable, constraints ->
             val height = state.height.roundToInt().coerceIn(0, constraints.maxHeight)
-            val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+            // The paper stops above the bottom clearance, so the buttons that float there sit on the map, not on the sheet.
+            val paperHeight = (height - bottomClearance.roundToPx()).coerceAtLeast(0)
+            val placeable = measurable.measure(constraints.copy(minHeight = paperHeight, maxHeight = paperHeight))
             layout(placeable.width, height) { placeable.place(0, 0) }
         }.testTag("map_sheet"),
         shape = shape,
         color = RaisedPaper,
         contentColor = Ink,
-        shadowElevation = 12.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(Modifier.fillMaxWidth()) {
             Box(
@@ -283,7 +284,6 @@ internal fun MapSheet(
                     content = content,
                 )
             }
-            Spacer(Modifier.height(bottomClearance))
         }
     }
 }

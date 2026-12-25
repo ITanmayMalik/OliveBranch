@@ -1,10 +1,10 @@
 // Draws the date grouped timeline used by account activity.
 package com.olive.app.ui.users.user.dashboard
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,7 +14,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -23,9 +26,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.shared.ElevatedPaper
+import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveHairline
+import com.olive.app.ui.shared.OliveShapeIcon
 import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveTint
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -92,7 +98,6 @@ internal fun ActivityTimelineRow(
             shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom),
             color = ElevatedPaper,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(0.5.dp, OliveHairline),
         ) {
             Column {
                 Column(
@@ -118,22 +123,38 @@ internal fun ActivityTimelineRow(
 }
 
 /**
- * Heading for one history category.
+ * Heading for one history category, with a playful coloured icon so each category is easy to spot.
  *
  * @param title Category name.
+ * @param icon Icon shown on the category shape.
+ * @param tint Colour family of the category.
+ * @param shape Playful outline behind the icon.
  */
 @Composable
-internal fun ActivitySectionTitle(title: String, modifier: Modifier = Modifier) {
-    Text(
-        title,
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.SemiBold,
-        modifier = modifier.padding(top = OliveSpace.xxl).semantics { heading() },
-    )
+internal fun ActivitySectionTitle(
+    title: String,
+    icon: ImageVector,
+    tint: OliveTint,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier.fillMaxWidth().padding(top = OliveSpace.xxl),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+    ) {
+        OliveShapeIcon(icon, tint, shape, size = 44.dp, solid = true)
+        Text(
+            title,
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
 }
 
 /**
- * Quiet card shown when a category has nothing to list.
+ * Soft sky card shown when a category has nothing to list.
  *
  * @param message Explanation that the category is empty.
  */
@@ -141,11 +162,10 @@ internal fun ActivitySectionTitle(title: String, modifier: Modifier = Modifier) 
 internal fun ActivityEmptyRow(message: String) {
     Surface(
         Modifier.fillMaxWidth().padding(top = OliveSpace.sm),
-        shape = RoundedCornerShape(16.dp),
-        color = ElevatedPaper,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(0.5.dp, OliveHairline),
+        shape = RoundedCornerShape(28.dp),
+        color = OliveTint.Sky.soft,
+        contentColor = Ink,
     ) {
-        Text(message, Modifier.padding(OliveSpace.lg), color = Muted)
+        Text(message, Modifier.padding(OliveSpace.lg), style = MaterialTheme.typography.bodyLarge)
     }
 }

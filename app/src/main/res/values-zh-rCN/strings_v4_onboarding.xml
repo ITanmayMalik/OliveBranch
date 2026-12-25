@@ -8,7 +8,7 @@
     <string name="wt4_home_header_shortcuts">点头像打开我的个人资料，点齿轮打开设置。</string>
     <string name="wt4_home_profile_activity">账户活动、本导览和退出登录。</string>
     <string name="wt4_home_feature_grid">安全计划、消息、笔记和文件。</string>
-    <string name="wt4_quick_exit_fab">顶部角落的快速退出会锁定并显示伪装应用。</string>
+    <string name="wt4_quick_exit_fab">快速退出在底部，聊天或通话中在顶部。点击后会锁定并显示伪装应用。</string>
     <string name="wt4_support_menu_quick_links">地图、求助热线、安全联系人和帮助的快捷入口。</string>
     <string name="wt4_support_menu_staff">可请求工作人员，等待时可以取消。</string>
     <string name="wt4_support_menu_emergency">保存私密位置报告，联网时通知管理员。</string>

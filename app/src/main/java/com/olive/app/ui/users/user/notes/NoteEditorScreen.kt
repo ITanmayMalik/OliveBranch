@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -74,6 +76,7 @@ import com.olive.app.data.location.MapLocationPoint
 import com.olive.app.data.safety.SafetyDocument
 import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.LARGE_TEXT_SCALE
+import com.olive.app.ui.shared.LocalBottomEndReserve
 import com.olive.app.ui.shared.LocalTopEndReserve
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.Muted
@@ -420,11 +423,15 @@ private fun EditorToolbar(
         }
     }
     val perRow = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) 3 else tools.size
+    // Without the keyboard the frame's strip sits under this bar. With it open, Quick Exit sits over the bar's end.
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val endPad = if (typing) LocalBottomEndReserve.current.coerceAtLeast(OliveSpace.md) else OliveSpace.md
     Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column {
             HorizontalDivider(color = OliveHairline)
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm)
+                Modifier.fillMaxWidth()
+                    .padding(start = OliveSpace.md, end = endPad, top = OliveSpace.sm, bottom = OliveSpace.sm)
                     .testTag("private_editor_toolbar"),
                 verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
@@ -509,7 +516,7 @@ private fun EditorTool(
             else -> ElevatedPaper
         },
         contentColor = content,
-        border = BorderStroke(1.dp, if (active) scheme.primary else scheme.outline),
+        border = BorderStroke(1.dp, if (enabled) scheme.primary else scheme.outline),
     ) {
         Column(
             Modifier.heightIn(min = 56.dp).padding(horizontal = OliveSpace.xs, vertical = 6.dp),

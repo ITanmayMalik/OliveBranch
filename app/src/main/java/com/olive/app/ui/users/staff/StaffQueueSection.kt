@@ -2,7 +2,6 @@
 package com.olive.app.ui.users.staff
 
 import com.olive.app.ui.shared.OliveTextButton as TextButton
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -16,7 +15,6 @@ import androidx.compose.material.icons.outlined.MarkChatUnread
 import androidx.compose.material.icons.outlined.PendingActions
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -179,21 +177,9 @@ private fun StaffQueueGroup(
         OliveSection(title = groupTitle, content = rows)
         return
     }
-    // People waiting for a reply get a larger heading and an outlined group of their own.
-    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-        Text(
-            groupTitle,
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = OliveSpace.xs).semantics { heading() },
-        )
-        val waitingShape = oliveCorners(26.dp)
-        Surface(
-            modifier = Modifier.fillMaxWidth().oliveLayer(OliveLevel.Card, waitingShape),
-            shape = waitingShape,
-            color = ElevatedPaper,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(2.dp, oliveReadableTint(reason.tint(), ElevatedPaper)),
-        ) { Column(content = rows) }
+    // People waiting for a reply get a colour block of their own, with their rows on white cards.
+    OliveBlock(tint = OliveTint.Sun, title = groupTitle, curve = OliveCurve.TopEnd) {
+        OliveCard(modifier = Modifier.fillMaxWidth()) { Column(content = rows) }
     }
 }
 

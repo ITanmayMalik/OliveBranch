@@ -1,9 +1,12 @@
 package com.olive.app.ui.users.shared.messaging
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Forum
@@ -18,12 +21,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
@@ -33,12 +42,95 @@ import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.users.shared.navigation.Field
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
+import java.util.Locale
 
 internal val LocalInboxQuickExit = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 internal fun InboxHeading(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    Text(
+        text,
+        modifier.semantics { heading() },
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.ExtraBold,
+        color = MaterialTheme.colorScheme.onBackground,
+    )
+}
+
+/** Tints and shapes that person-avatars rotate through. The same name always gets the same pair. */
+private val InboxAvatarTints = listOf(OliveTint.Mint, OliveTint.Sun, OliveTint.Rose, OliveTint.Sky, OliveTint.Lilac)
+private val InboxAvatarShapes = listOf(
+    OliveShapes.Flower, OliveShapes.Cookie, OliveShapes.Burst, OliveShapes.Clover, OliveShapes.Circle, OliveShapes.Square,
+)
+
+/**
+ * Coloured playful shape with the person's letters, or the symbol of a support or group chat.
+ * Chats and friends have no photo here, so the shape always carries the colour.
+ *
+ * @param solid Fills the shape with the strong colour for unread or highlighted chats, and a soft wash otherwise.
+ */
+@Composable
+internal fun InboxShapeAvatar(
+    name: String,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    solid: Boolean = false,
+    symbol: ImageVector? = null,
+) {
+    val hash = name.trim().lowercase(Locale.ROOT).hashCode()
+    val tint = InboxAvatarTints[Math.floorMod(hash, InboxAvatarTints.size)]
+    val shape = InboxAvatarShapes[Math.floorMod(hash / InboxAvatarTints.size, InboxAvatarShapes.size)]
+    val ink = if (solid) tint.onSolid else tint.solid
+    Box(
+        modifier.size(size).background(if (solid) tint.solid else tint.soft, shape).clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
+        if (symbol != null || oliveInitials(name).isEmpty()) {
+            Icon(symbol ?: Icons.Outlined.Person, null, Modifier.size(size * .5f), tint = ink)
+        } else {
+            val fontSize = with(LocalDensity.current) { (size * .38f).toSp() }
+            Text(
+                oliveInitials(name),
+                color = ink,
+                maxLines = 1,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = fontSize, lineHeight = fontSize),
+            )
+        }
+    }
+}
+
+/**
+ * Coloured empty state: a big playful shape, one bold title and one short line on a block of colour.
+ *
+ * @param tint The block colour, chosen for the kind of empty list.
+ */
+@Composable
+internal fun InboxEmptyBlock(
+    icon: ImageVector,
+    title: String,
+    message: String,
+    tint: OliveTint,
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null,
+) {
+    OliveBlock(tint = tint, modifier = modifier) {
+        Column(
+            Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        ) {
+            OliveShapeIcon(icon, tint, OliveShapes.Flower, size = 88.dp, solid = true)
+            Text(
+                title,
+                Modifier.padding(top = OliveSpace.sm).semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+            )
+            Text(message, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+            if (action != null) Box(Modifier.padding(top = OliveSpace.sm)) { action() }
+        }
+    }
 }
 
 @Composable
@@ -85,13 +177,20 @@ internal fun InboxEmpty(
     hasContacts: Boolean = false,
     onAdd: (() -> Unit)? = null,
 ) {
-    OliveEmptyState(
+    InboxEmptyBlock(
         icon = when {
             queryActive -> Icons.Outlined.Search
             unreadFiltered -> Icons.Outlined.TaskAlt
             archived -> Icons.Outlined.Archive
             tickets || organization -> Icons.Outlined.SupportAgent
             else -> Icons.Outlined.Forum
+        },
+        tint = when {
+            queryActive -> OliveTint.Sky
+            unreadFiltered -> OliveTint.Mint
+            archived -> OliveTint.Lilac
+            tickets || organization -> OliveTint.Rose
+            else -> OliveTint.Sun
         },
         title = stringResource(when {
             queryActive -> R.string.chat_no_search_results
@@ -199,21 +298,21 @@ internal fun InboxReconnect(session: SessionViewModel, actionError: String?) {
 internal fun InboxSheet(title: String, onDismiss: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
     val quickExit = LocalInboxQuickExit.current
     OliveSheet(onDismiss = onDismiss) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-        ) {
-            Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-            quickExit?.let { exit ->
-                OliveIconButton(
+        Text(title, Modifier.fillMaxWidth().semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+        // The body shrinks first, so tall content or the keyboard never pushes Quick Exit out of the sheet.
+        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg)) { body() }
+        // Quick Exit sits at the bottom end of every sheet, where it is always in reach under the content.
+        quickExit?.let { exit ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                OliveFilledTonalButton(
                     onClick = { onDismiss(); exit() },
                     modifier = Modifier.testTag("inbox_sheet_quick_exit"),
                 ) {
-                    Icon(Icons.AutoMirrored.Outlined.ExitToApp, stringResource(R.string.quick_exit))
+                    Icon(Icons.AutoMirrored.Outlined.ExitToApp, null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(OliveSpace.sm))
+                    Text(stringResource(R.string.quick_exit))
                 }
             }
         }
-        body()
     }
 }

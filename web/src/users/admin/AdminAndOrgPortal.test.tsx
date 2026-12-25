@@ -214,6 +214,20 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
   });
 
+  it("drops an emergency report that finishes opening after the page closes", async () => {
+    const revoke = vi.spyOn(URL, "revokeObjectURL");
+    let finish!: (opened: { document: BrowserDocument; url: string }) => void;
+    mocks.openEmergencyReportPdf.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const { unmount } = renderWithSession(
+      <AdminEmergencyResponsePanel alerts={alertsFixture} locations={locationsFixture} loading={false} error="" />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Open report PDF/i }));
+    unmount();
+    finish({ document: {} as BrowserDocument, url: "blob:late-report" });
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith("blob:late-report"));
+    revoke.mockRestore();
+  });
+
   it("drives AdminEmergencyResponsePanel active/resolved tabs, PDF open/error, inline tracking, and resolve toggle", async () => {
     renderWithSession(
       <AdminEmergencyResponsePanel
@@ -234,7 +248,11 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
 
     fireEvent.click(screen.getByRole("button", { name: /Open report PDF/i }));
     await waitFor(() => expect(screen.getByTitle("report.pdf")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+    // The DOM emulator can mark native dialogs hidden even when their contents have rendered.
+    const viewerDialog = screen.getByTitle("report.pdf").closest("dialog")!;
+    await waitFor(() => expect(viewerDialog.open).toBe(true));
+    fireEvent.click(within(viewerDialog).getByRole("button", { name: "Close dialog", hidden: true }));
+    expect(screen.queryByTitle("report.pdf")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Track live location/i }));
     expect(screen.getByText(/Live sharing active/i)).toBeTruthy();
@@ -325,6 +343,30 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
     mocks.cloudMode = false;
     renderWithSession(<AdminPortal />, { profile });
     await waitFor(() => expect(screen.getByText("Open tickets")).toBeTruthy());
+  });
+
+  it("marks active emergencies in the navigation and closes the small-screen menu after a choice", async () => {
+    const profile = { ...emptyProfile("admin_one", "ADMIN"), fullName: "Admin One", dob: "1990-01-01", email: "a@b.ca" };
+    renderWithSession(<AdminPortal />, { profile });
+    await waitFor(() => expect(screen.getByTestId("admin-emergency-alert-modal")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    const navigation = within(screen.getByRole("navigation", { name: "Administrator workspace" }));
+    expect(navigation.getByRole("button", { name: /^Emergencies/ }).textContent).toContain("1 active");
+    expect(navigation.getByRole("button", { name: "Accounts" })).toBeTruthy();
+
+    const menu = screen.getByRole("button", { name: "Menu" });
+    expect(menu.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(menu);
+    expect(menu.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.keyDown(menu, { key: "Escape" });
+    expect(menu.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(menu);
+    fireEvent.click(navigation.getByRole("button", { name: "Accounts" }));
+    expect(menu.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Accounts" }));
+    expect(screen.getByRole("table", { name: "Users managed accounts" })).toBeTruthy();
   });
 
   it("opens the admin emergency popup for unacknowledged alerts and supports Dismiss, Track, and Review actions", async () => {

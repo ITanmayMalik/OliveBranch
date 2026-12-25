@@ -1,6 +1,7 @@
 // Draws one support directory entry and the labels shared with the map screens.
 package com.olive.app.ui.users.user.dashboard
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -31,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -49,8 +51,10 @@ import com.olive.app.ui.shared.OliveEmptyState
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveFilledTonalButton
 import com.olive.app.ui.shared.OliveOutlinedButton
+import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 
@@ -156,19 +160,23 @@ internal fun HotlineResourceCard(
                     }
                 }
                 if (resource.hours.isNotBlank()) {
+                    // Opening hours sit in a sky pill so they are easy to spot before a call.
                     Row(
-                        verticalAlignment = Alignment.Top,
+                        Modifier.clip(OlivePill).background(OliveTint.Sky.soft).padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
                             Icons.Outlined.Schedule,
                             contentDescription = null,
-                            tint = Muted,
-                            modifier = Modifier.size(18.dp).padding(top = 2.dp),
+                            tint = OliveTint.Sky.solid,
+                            modifier = Modifier.size(18.dp),
                         )
                         Text(
                             stringResource(R.string.resource_hours, resource.hours),
                             style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = OliveTint.Sky.solid,
                         )
                     }
                 }

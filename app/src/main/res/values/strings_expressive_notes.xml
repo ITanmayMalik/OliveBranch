@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notes_expressive_heading">Worth writing down</string>
+    <string name="notes_expressive_when">The date and time</string>
+    <string name="notes_expressive_said">What was said or done</string>
+    <string name="notes_expressive_saw">Who saw or heard it</string>
+    <string name="notes_expressive_photos">Photos of damage or injuries</string>
+</resources>

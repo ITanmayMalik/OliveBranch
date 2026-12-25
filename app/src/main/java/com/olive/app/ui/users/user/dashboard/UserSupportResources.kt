@@ -99,6 +99,14 @@ import com.olive.app.ui.shared.OliveRow
 import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.OliveBlock
+import com.olive.app.ui.shared.OliveCurve
+import com.olive.app.ui.shared.OliveIdea
+import com.olive.app.ui.shared.OliveIdeas
+import com.olive.app.ui.shared.OliveShapes
+import com.olive.app.ui.shared.OliveTint
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.automirrored.outlined.Message
 
 internal val LocalHotlineLocationLookup =
     staticCompositionLocalOf<suspend (Context) -> DeliveryAddress?> { DeviceLocation::address }
@@ -213,10 +221,12 @@ internal fun SafeResourcesScreen(
         item {
             if (onBack == null) SafeBack(session)
             else TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
-            SupportPageTitle(
-                stringResource(R.string.support_hotlines),
-                stringResource(R.string.resources_hotlines_subtitle),
-            )
+            OliveBlock(tint = OliveTint.Rose, curve = OliveCurve.BottomEnd) {
+                SupportPageTitle(
+                    stringResource(R.string.support_hotlines),
+                    stringResource(R.string.resources_hotlines_subtitle),
+                )
+            }
         }
         if (catalog == null) item {
             if (directory == null) LoadingSkeleton(SkeletonLayout.HotlineDirectory) else {
@@ -415,6 +425,14 @@ internal fun SafeResourcesScreen(
                 }
             }
 
+            item {
+                OliveIdeas(
+                    listOf(
+                        OliveIdea(stringResource(R.string.support_idea_favourites), Icons.Outlined.FavoriteBorder, OliveTint.Rose, OliveShapes.Clover),
+                        OliveIdea(stringResource(R.string.support_idea_text), Icons.AutoMirrored.Outlined.Message, OliveTint.Sky, OliveShapes.Flower),
+                    ),
+                )
+            }
             item {
                 val date = LocalDate.parse(catalog.checkedOn)
                     .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))

@@ -8,7 +8,7 @@
     <string name="wt4_home_header_shortcuts">Su foto abre Mi perfil. El engranaje abre Configuración.</string>
     <string name="wt4_home_profile_activity">Actividad, este recorrido y cerrar sesión.</string>
     <string name="wt4_home_feature_grid">Plan de seguridad, mensajes, notas y documentos.</string>
-    <string name="wt4_quick_exit_fab">Salida rápida, en la esquina superior, bloquea y muestra su portada.</string>
+    <string name="wt4_quick_exit_fab">Salida rápida está abajo, o arriba en un chat o una llamada. Bloquea y muestra su portada.</string>
     <string name="wt4_support_menu_quick_links">Accesos al mapa, líneas de ayuda, contactos y ayuda.</string>
     <string name="wt4_support_menu_staff">Pida personal de apoyo. Puede cancelar mientras espera.</string>
     <string name="wt4_support_menu_emergency">Guarda un informe privado de ubicación y avisa a los administradores.</string>

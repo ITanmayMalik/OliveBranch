@@ -112,6 +112,9 @@ internal fun SafetyConflictDialog(key: String, mine: String, incoming: String, e
     var keepMine by remember(key, mine, incoming) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = {},
+        // A sun block with white choices, like the rest of the plan.
+        containerColor = OliveTint.Sun.soft,
+        shape = oliveBlockShape(),
         title = { Text(stringResource(R.string.safety_conflicts_title)) },
         text = {
             Column(
@@ -132,12 +135,11 @@ internal fun SafetyConflictDialog(key: String, mine: String, incoming: String, e
                             onClick = { keepMine = isMine },
                         ),
                         shape = MaterialTheme.shapes.medium,
-                        color = if (keepMine == isMine) PaleOlive else ElevatedPaper,
+                        color = ElevatedPaper,
                         contentColor = Ink,
-                        border = androidx.compose.foundation.BorderStroke(
-                            if (keepMine == isMine) 1.dp else 0.5.dp,
-                            if (keepMine == isMine) MaterialTheme.colorScheme.primary else OliveHairline,
-                        ),
+                        border = if (keepMine == isMine) androidx.compose.foundation.BorderStroke(
+                            2.dp, MaterialTheme.colorScheme.primary,
+                        ) else null,
                     ) {
                         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             RadioButton(selected = keepMine == isMine, onClick = null)

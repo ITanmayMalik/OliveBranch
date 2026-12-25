@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_check_attention_count">%1$d 项需要查看</string>
+    <string name="settings_ideas_title">可以添加的可靠的人</string>
+    <string name="settings_idea_close">附近的一个人</string>
+    <string name="settings_idea_stay">可以让你暂住的人</string>
+    <string name="settings_idea_doctor">你的医生或诊所</string>
+    <string name="settings_idea_lawyer">你的律师或支持工作者</string>
+</resources>

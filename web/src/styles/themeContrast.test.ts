@@ -150,17 +150,30 @@ function extractTsxVarFallbackHex(source: string, varName: string): string {
   return match[1].toLowerCase();
 }
 
+const SHARED_TOKENS = ["--paper", "--white", "--soft", "--ink", "--muted", "--olive", "--control-outline"] as const;
+const ADDED_TOKENS = [
+  "--olive-hover", "--olive-soft", "--on-olive", "--danger", "--danger-hover", "--danger-soft", "--on-danger",
+  "--note-surface", "--incident-surface", "--incident-accent", "--warning-soft", "--info", "--plum", "--gold",
+  "--focus-ring",
+] as const;
+
 function loadWebTokens() {
   const baseCss = readFileSync(resolve(process.cwd(), "src/styles/base.css"), "utf8");
   const appearanceCss = readFileSync(resolve(process.cwd(), "src/styles/appearance.css"), "utf8");
+  const v4Css = readFileSync(resolve(process.cwd(), "src/styles/v4/tokens.css"), "utf8");
   const coachmarkTsx = readFileSync(
     resolve(process.cwd(), "src/users/shared/safe_app/WalkthroughCoachmark.tsx"),
     "utf8",
   );
 
-  const baseRoot = extractRuleBlock(baseCss, ":root");
-  const appearanceLightRoot = extractRuleBlock(appearanceCss, ":root");
+  // v4/tokens.css is imported last, so its values are the ones people see.
+  const v4Root = extractRuleBlock(v4Css, ":root");
+  const v4DarkRoot = extractRuleBlock(v4Css, ':root[data-theme="dark"]');
+  const baseRoot = v4Root + extractRuleBlock(baseCss, ":root");
+  const appearanceLightRoot = v4Root + extractRuleBlock(appearanceCss, ":root");
   const darkRoot = extractRuleBlock(appearanceCss, ':root[data-theme="dark"]');
+  const readAll = (block: string, names: readonly string[]) =>
+    Object.fromEntries(names.map((name) => [name, extractCssVarHex(block, name)]));
 
   const focusVisibleBlock = extractRuleBlock(
     appearanceCss,
@@ -197,6 +210,10 @@ function loadWebTokens() {
   );
 
   return {
+    v4: {
+      light: readAll(v4Root, [...SHARED_TOKENS, ...ADDED_TOKENS]),
+      dark: { ...readAll(darkRoot, SHARED_TOKENS), ...readAll(v4DarkRoot, ADDED_TOKENS) },
+    },
     light: {
       paper: extractCssVarHex(baseRoot, "--paper"),
       white: extractCssVarHex(baseRoot, "--white"),
@@ -485,5 +502,63 @@ describe("web theme WCAG 2.1 & colorblind contrast", () => {
     expect(hotlinesTsx).toContain('className="hotline-name"');
     expect(hotlineRule).toContain("text-decoration-line: underline;");
     expect(hotlineRule).toContain("text-decoration-color: var(--hotline-accent);");
+  });
+
+  for (const theme of ["light", "dark"] as const) {
+    it(`keeps every ${theme} token pair readable across CVD modes`, () => {
+      const token = tokens.v4[theme];
+      const check = (fg: string, bg: string, minimum: number) =>
+        assertCvdContrast(token[fg], token[bg], minimum, `${theme} ${fg} on ${bg}`);
+
+      const surfaces = [
+        "--paper", "--white", "--soft", "--olive-soft", "--danger-soft",
+        "--note-surface", "--incident-surface", "--warning-soft",
+      ];
+      for (const surface of surfaces) {
+        for (const text of ["--ink", "--muted", "--olive"]) check(text, surface, 4.5);
+        check("--control-outline", surface, 3);
+        check("--focus-ring", surface, 3);
+      }
+      for (const surface of ["--paper", "--white", "--soft"]) {
+        for (const text of ["--danger", "--info", "--plum", "--gold", "--incident-accent"]) check(text, surface, 4.5);
+      }
+      check("--on-olive", "--olive", 4.5);
+      check("--on-olive", "--olive-hover", 4.5);
+      check("--on-danger", "--danger", 4.5);
+      check("--on-danger", "--danger-hover", 4.5);
+      check("--danger", "--danger-soft", 4.5);
+      check("--incident-accent", "--incident-surface", 4.5);
+      check("--gold", "--warning-soft", 4.5);
+      // The selected pill and a switched-on switch must stand out from the track.
+      check("--olive", "--soft", 3);
+    });
+  }
+
+  it("keeps light page surfaces neutral instead of green or cream", () => {
+    for (const name of ["--paper", "--white", "--soft", "--olive-soft"]) {
+      const channels = parseHexRgb(tokens.v4.light[name]);
+      expect(Math.max(...channels) - Math.min(...channels), name).toBeLessThan(0.025);
+    }
+  });
+
+  it("sends every old green or cream tint to a neutral outside the cover games", () => {
+    const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
+    const remapped = extractRuleBlock(read("src/styles/v4/tokens.css"), ':root:not([data-theme="dark"])');
+    const sheets = [
+      "src/styles.css",
+      ...["access-pages", "base", "landing", "landing-account", "organization-workspace", "private-workspace",
+        "safe-app", "safe-app-messaging", "safe-app-security"].map((name) => `src/styles/${name}.css`),
+    ];
+    // White, the document viewer's black and the map's red dot are not green or cream.
+    const kept = ["ffffff", "151713", "c7352b"];
+    const leftover = sheets.flatMap((sheet) => [...read(sheet).matchAll(/--tone-([0-9a-f]{6})/g)].map((match) => match[1]))
+      .filter((tone) => !kept.includes(tone) && !remapped.includes(`--tone-${tone}:`));
+    expect([...new Set(leftover)]).toEqual([]);
+  });
+
+  it("lets the dark theme keep its own values for the old colour names", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/styles/v4/tokens.css"), "utf8");
+    expect(extractRuleBlock(css, ":root")).not.toContain("--tone-");
+    expect(extractRuleBlock(css, ':root[data-theme="dark"]')).not.toContain("--tone-");
   });
 });

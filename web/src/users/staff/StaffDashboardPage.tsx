@@ -23,6 +23,7 @@ import {
   type SafetyPlan,
 } from "../../services/SafetyPlanService";
 import { ConsultationWorkspace } from "./ConsultationWorkspace";
+import { StaffShiftCard } from "./StaffShiftCard";
 import { OrganizationLiveMap } from "../shared/OrganizationLiveMap";
 import { OrganizationSettingsPanel } from "../shared/OrganizationSettingsPanel";
 import {
@@ -39,36 +40,39 @@ const pages: WorkspacePage<StaffView>[] = [
     label: "Overview",
     title: "Staff overview",
     description:
-      "Manage your consultation availability, respond to assigned tickets, and view tracked user locations.",
+      "Your shift and the people waiting on you.",
     icon: LayoutDashboard,
   },
   {
     id: "plans",
     label: "Consultations",
     title: "Safety-plan consultations",
-    description: "Review and update the plans assigned to you.",
+    description: "Plans assigned to you.",
     icon: ShieldCheck,
+    tone: "olive",
   },
   {
     id: "messages",
     label: "Support chats",
-    description: "Read and reply to your assigned tickets.",
+    description: "Read and reply to your tickets.",
     icon: MessageCircle,
+    tone: "info",
   },
   {
     id: "map",
     label: "Live map",
     title: "Organization live map",
-    description:
-      "Monitor live and last-known user locations shared with support staff.",
+    description: "Live and last-known shared locations.",
     icon: MapPin,
+    tone: "gold",
   },
   {
     id: "settings",
     label: "Settings",
     title: "Account settings",
-    description: "Update your staff contact details and password.",
+    description: "Your details and password.",
     icon: SettingsIcon,
+    tone: "plum",
   },
 ];
 
@@ -152,7 +156,7 @@ export default function StaffPortal() {
     <section className="panel organization-toolbar">
       <div>
         <h2>Consultation availability</h2>
-        <p>{available ? "Available for new requests" : "Not accepting new requests"}</p>
+        <p className="organization-status" data-on={available}>{available ? "Available for new requests" : "Not accepting new requests"}</p>
       </div>
       <Button
         variant="outline"
@@ -169,6 +173,8 @@ export default function StaffPortal() {
     </section>
   );
 
+  const shiftCard = <StaffShiftCard onChange={(shift) => setAvailable(shift.available)} />;
+
   const navigate = (next: StaffView) => {
     if (next !== "plans") setPlan(null);
     setView(next);
@@ -178,12 +184,20 @@ export default function StaffPortal() {
     <OrganizationWorkspace role="Staff" pages={pages} view={view} onNavigate={navigate}>
       {view === "home" && (
         <>
+          {shiftCard}
           {availability}
-          <WorkspaceShortcuts pages={pages.slice(1)} onNavigate={navigate} />
+          <h2 className="organization-section-title">Your work</h2>
+          <WorkspaceShortcuts
+            pages={pages.slice(1).map((item) => item.id === "plans" && consultations.length > 0
+              ? { ...item, description: `${consultations.length} assigned to you. ${item.description}` }
+              : item)}
+            onNavigate={navigate}
+          />
         </>
       )}
       {view === "plans" && (
         <>
+          {shiftCard}
           {availability}
           <ConsultationWorkspace
             role="STAFF"

@@ -128,7 +128,6 @@ internal fun Trash(
                 Card(
                     Modifier.animateItem().fillMaxWidth().testTag("scratchpad_entry"),
                     colors = CardDefaults.cardColors(containerColor = noteShade(entry.kind), contentColor = Ink),
-                    border = BorderStroke(1.dp, noteAccent(entry.kind).copy(alpha = .35f)),
                 ) {
                     Column(
                         Modifier.padding(start = OliveSpace.lg, end = OliveSpace.xs, top = OliveSpace.md, bottom = OliveSpace.sm),
@@ -137,7 +136,8 @@ internal fun Trash(
                         NoteKindLine(entry.kind, entry.attachmentIds.size, "trash_entry_attachment_icon")
                         Text(
                             entry.title.ifBlank { uiText(R.string.untitled_entry) },
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(end = OliveSpace.md),
                         )
                         ConcealedNotePreviewRow(
@@ -146,6 +146,7 @@ internal fun Trash(
                             toggleTag = "trash_preview_toggle",
                             onToggle = { bodyRevealed = !bodyRevealed },
                             maxLines = 3,
+                            accent = noteAccent(entry.kind),
                         )
                         if (bodyRevealed && entry.attachmentIds.isNotEmpty() && documentsController != null) {
                             NoteAttachmentPreviewStrip(

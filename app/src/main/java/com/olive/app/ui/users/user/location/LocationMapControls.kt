@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Add
@@ -124,7 +123,6 @@ internal fun LocationMapControls(
                     shape = OlivePill,
                     color = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shadowElevation = 4.dp,
                 ) {
                     Row(
                         Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
@@ -144,7 +142,7 @@ internal fun LocationMapControls(
     }
 }
 
-/** One 48dp button: white with a neutral shadow, or solid green while switched on. */
+/** One 48dp round button: white, or solid green while switched on. */
 @Composable
 private fun MapControl(
     icon: ImageVector,
@@ -156,10 +154,9 @@ private fun MapControl(
     Surface(
         onClick = onClick,
         modifier = Modifier.size(48.dp).testTag(tag),
-        shape = RoundedCornerShape(14.dp),
+        shape = OlivePill,
         color = if (selected) MaterialTheme.colorScheme.primary else RaisedPaper,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else Ink,
-        shadowElevation = 4.dp,
     ) {
         Box(contentAlignment = Alignment.Center) { Icon(icon, description, Modifier.size(26.dp)) }
     }
@@ -288,7 +285,7 @@ internal fun DirectoryMapFilterRow(
             }
         }
         if (showSavedOnly && visibleCount == 0) {
-            Surface(shape = RoundedCornerShape(16.dp), color = RaisedPaper, contentColor = Ink, shadowElevation = 2.dp) {
+            Surface(shape = OlivePill, color = RaisedPaper, contentColor = Ink) {
                 Text(
                     stringResource(R.string.support_map_saved_empty),
                     style = MaterialTheme.typography.bodyMedium,

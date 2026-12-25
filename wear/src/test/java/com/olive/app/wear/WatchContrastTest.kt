@@ -13,8 +13,28 @@ class WatchContrastTest {
         for (surface in surfaces) for (foreground in foregrounds) {
             assertSimContrast(foreground, surface, 4.5, "Watch text/accent")
         }
+        for (surface in surfaces) for (measure in listOf(WatchProtein, WatchCarbs, WatchFat, WatchHeart, WatchBurned)) {
+            assertSimContrast(measure, surface, 4.5, "Watch measure text")
+        }
+        for (measure in listOf(WatchAccent, WatchProtein, WatchCarbs, WatchFat, WatchHeart)) {
+            assertSimContrast(measure, WatchTrack, 3.0, "Watch progress")
+        }
         assertSimContrast(WatchSurface, WatchAccent, 4.5, "Watch primary button")
         assertSimContrast(WatchSurface, WatchRed, 4.5, "Watch stop button")
+    }
+
+    @Test
+    fun blackFitnessPageMeetsContrastAcrossColorVisionSimulations() {
+        val pages = listOf(WatchNight, WatchNightCard, WatchNightTrack)
+        val inks = listOf(WatchInk, WatchInkSubtle, WatchAccentLight, WatchHeartLight, WatchBurnedLight)
+        for (page in pages) for (ink in inks) {
+            assertSimContrast(ink, page, 4.5, "Watch black page text")
+        }
+        for (block in listOf(WatchAccent, WatchProtein, WatchCarbs, WatchFat, WatchHeart, WatchBurned)) {
+            assertSimContrast(WatchSurface, block, 4.5, "Watch colour block text")
+        }
+        assertSimContrast(WatchNight, WatchAccentLight, 4.5, "Watch selected tab and start button")
+        assertSimContrast(WatchAccentLight, WatchAccent, 3.0, "Watch step ring on its block")
     }
 
     private fun assertSimContrast(foreground: Color, background: Color, minimum: Double, label: String) {

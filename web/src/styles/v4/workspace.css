@@ -1,0 +1,374 @@
+/* Styles the staff and admin workspace. */
+.organization-workspace {
+  --safe-control-h: 2.75rem;
+  --safe-text-sm: 0.88rem;
+  --safe-text-base: 0.94rem;
+}
+
+/* Shared small pieces: tinted icons, status pills, and segmented tabs. */
+.organization-workspace :is([data-tone], .organization-icon) { --tone: var(--muted); }
+.organization-workspace [data-tone="olive"] { --tone: var(--olive); }
+.organization-workspace [data-tone="info"] { --tone: var(--info); }
+.organization-workspace [data-tone="plum"] { --tone: var(--plum); }
+.organization-workspace [data-tone="gold"] { --tone: var(--gold); }
+.organization-workspace [data-tone="danger"] { --tone: var(--danger); }
+.organization-workspace :is(.organization-icon, .safe-task-icon[data-tone]) {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-control);
+  background: var(--soft);
+  background: color-mix(in srgb, var(--tone) 13%, var(--white));
+  color: var(--tone);
+}
+.organization-workspace .organization-pill {
+  --tone: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  max-width: 100%;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--tone);
+  border-radius: var(--radius-pill);
+  background: var(--white);
+  color: var(--tone);
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.organization-workspace .organization-pill[data-tone="olive"] { --tone: var(--olive); }
+.organization-workspace .organization-pill[data-tone="gold"] { --tone: var(--gold); }
+.organization-workspace :is(.organization-segments, .organization-ticket-tabs) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--radius-sheet);
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+.organization-workspace :is(.organization-segments, .organization-ticket-tabs) button {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 600;
+  transition: background var(--motion-medium) var(--ease-out), color var(--motion-medium) var(--ease-out);
+}
+.organization-workspace :is(.organization-segments, .organization-ticket-tabs) button:hover { background: var(--white); }
+.organization-workspace :is(.organization-segments, .organization-ticket-tabs) button:is([aria-selected="true"], [aria-pressed="true"]) {
+  border-color: var(--olive);
+  background: var(--olive);
+  color: var(--on-olive);
+  box-shadow: var(--shadow-xs);
+}
+
+/* Navigation. */
+.organization-workspace .organization-rail {
+  border-right: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+}
+.organization-workspace .organization-rail :focus-visible { outline-color: var(--focus-ring); }
+.organization-workspace .organization-brand .safe-brand-mark { background: var(--olive); color: var(--on-olive); }
+.organization-workspace .organization-brand strong { font-family: system-ui, sans-serif; font-weight: 700; letter-spacing: -0.02em; }
+.organization-workspace .organization-brand small { color: var(--muted); font-size: 0.8rem; }
+.organization-workspace .safe-nav-group { gap: 0.3rem; }
+.organization-workspace .safe-nav-group > button {
+  min-height: 2.75rem;
+  border-radius: var(--radius-control);
+  font-size: 0.94rem;
+  font-weight: 550;
+}
+.organization-workspace .safe-nav-group > button:hover { background: var(--soft); }
+.organization-workspace .safe-nav-group > button[aria-current="page"] {
+  background: var(--olive);
+  color: var(--on-olive);
+  box-shadow: var(--shadow-xs);
+}
+.organization-nav-alert {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  margin-left: auto;
+  padding-inline: 0.4rem;
+  border-radius: var(--radius-pill);
+  background: var(--danger);
+  color: var(--on-danger);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.organization-workspace .organization-session { border-top-color: var(--line); color: var(--muted); }
+.organization-workspace :is(.organization-session button, .organization-menu-toggle) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.95rem;
+  border: 1px solid var(--control-outline);
+  border-radius: var(--radius-pill);
+  background: var(--white);
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.organization-workspace :is(.organization-session button, .organization-menu-toggle):hover { background: var(--soft); text-decoration: none; }
+.organization-workspace .organization-menu-toggle { display: none; }
+
+/* Page frame. */
+.organization-workspace .organization-header { border-bottom: 0; padding-block: 1.1rem 0.75rem; }
+.organization-workspace .organization-header h1 { font-size: clamp(1.45rem, 2.4vw, 1.95rem); }
+.organization-workspace .organization-main > main { gap: 1rem; }
+.organization-workspace .organization-main h2 { font-size: 1.1rem; }
+.organization-workspace .organization-section-title { margin-top: 0.4rem; }
+.organization-workspace .panel:not([class*="org-map"]) {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--white);
+  box-shadow: var(--shadow-xs);
+}
+
+/* Overview. */
+.organization-workspace .organization-attention { display: grid; gap: 0.75rem; }
+.organization-workspace .organization-attention[data-active="true"] { border-color: var(--danger); background: var(--danger-soft); }
+.organization-workspace .organization-attention[data-active="true"] h2 { color: var(--danger); }
+.organization-workspace :is(.organization-counts, .organization-ticket-counts) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+}
+.organization-workspace :is(.organization-counts, .organization-ticket-counts) article {
+  gap: 0.3rem;
+  padding: 0.95rem;
+  border-radius: var(--radius-control);
+  background: var(--white);
+}
+.organization-workspace :is(.organization-counts, .organization-ticket-counts) strong {
+  color: var(--ink);
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+.organization-workspace .safe-task { border-radius: var(--radius-card); }
+.organization-workspace .safe-task:hover { background: var(--white); border-color: var(--control-outline); }
+.organization-workspace .safe-task-copy > strong { font-size: 1rem; }
+.organization-workspace .safe-task-copy > span { font-size: 0.88rem; }
+.organization-workspace .safe-task-arrow { color: var(--muted); }
+.organization-status { display: flex; align-items: center; gap: 0.5rem; }
+.organization-status::before {
+  content: "";
+  width: 0.6rem;
+  height: 0.6rem;
+  flex: 0 0 auto;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+.organization-status[data-on="true"]::before { border-color: var(--olive); background: var(--olive); }
+
+/* Staff shift. */
+.organization-workspace .staff-shift-card { border-color: var(--line); box-shadow: var(--shadow-sm); }
+.organization-workspace .staff-shift-head { flex-wrap: wrap; }
+.organization-workspace .staff-shift-copy { flex: 1 1 12rem; min-width: 0; }
+.organization-workspace .staff-shift-icon {
+  border-radius: var(--radius-control);
+  background: var(--soft);
+  background: color-mix(in srgb, var(--info) 13%, var(--white));
+  color: var(--info);
+}
+.organization-workspace .staff-shift-left { font-size: 1.3rem; }
+.organization-workspace .staff-shift-card .button { min-height: 3rem; }
+
+/* Accounts, staff, and consultations. */
+.organization-workspace .account-role-toggle > span { gap: 0.7rem; }
+.organization-workspace :is(.account-role-toggle, .consultation-group-toggle) { min-height: 3rem; }
+.organization-workspace .organization-account-table { border-radius: var(--radius-control); }
+.organization-workspace .organization-account-table th { letter-spacing: 0; text-transform: none; }
+.organization-workspace .staff-workload-row dd { color: var(--ink); }
+.organization-workspace .organization-ticket {
+  min-height: 3.75rem;
+  border-radius: var(--radius-control);
+  background: var(--white);
+}
+.organization-workspace .organization-ticket:hover { border-color: var(--control-outline); background: var(--soft); }
+.organization-workspace .organization-ticket[aria-pressed="true"] {
+  border-color: var(--olive);
+  background: var(--olive-soft);
+  box-shadow: inset 4px 0 0 var(--olive);
+}
+.organization-workspace .organization-ticket :is(small, span > span) { font-size: 0.82rem; }
+.organization-workspace .organization-ticket-icon {
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--info) 13%, var(--white));
+  color: var(--info);
+}
+
+/* Support inbox. */
+.organization-workspace .organization-inbox { border-radius: var(--radius-card); background: var(--white); }
+.organization-workspace .organization-ticket-tabs { margin-block: 0.9rem; }
+.organization-workspace .organization-chat-heading { background: var(--white); }
+.organization-workspace .organization-chat-heading .eyebrow { color: var(--muted); }
+.organization-workspace .organization-ticket-chat .workspace-list-back { min-height: 2.75rem; align-items: center; }
+
+/* Emergencies are the only red surfaces in the workspace. */
+.organization-workspace .emergency-card { border-radius: var(--radius-card); }
+.organization-workspace .panel.emergency-card-urgent { border: 2px solid var(--danger); background: var(--danger-soft); }
+.organization-workspace .emergency-actions { display: grid; gap: 0.6rem; }
+.organization-workspace .emergency-card .emergency-badge { border-color: var(--danger); background: var(--danger); color: var(--on-danger); }
+.organization-workspace .emergency-card .emergency-badge-resolved { border-color: var(--olive); background: var(--olive-soft); color: var(--olive); }
+.organization-workspace .emergency-waiting {
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-control);
+  background: var(--warning-soft);
+  color: var(--gold);
+}
+.organization-workspace .emergency-location-box { border-radius: var(--radius-control); background: var(--white); }
+.organization-workspace .panel > h2 + .emergency-grid { margin-top: 0.75rem; }
+.organization-workspace .emergency-alert-modal-actions { display: grid; }
+.organization-workspace .emergency-alert-modal-actions .button { margin: 0; }
+
+/* Settings: one readable column of grouped rows. */
+.organization-settings { display: grid; gap: 1rem; width: 100%; max-width: 46rem; }
+.organization-identity { display: flex; align-items: center; gap: 0.9rem; padding: 0.25rem; }
+.organization-identity > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.organization-identity strong { font-size: 1.1rem; }
+.organization-identity div > span { color: var(--muted); }
+.organization-avatar {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--plum);
+  color: var(--white);
+  font-weight: 700;
+}
+.organization-settings .panel { display: grid; gap: 0.75rem; }
+.organization-settings .panel h2 { display: flex; align-items: center; gap: 0.75rem; }
+.organization-settings form { display: grid; }
+.organization-settings form > .button { justify-self: end; margin-top: 1rem; }
+.organization-settings :is(.field, .birthday-field) {
+  margin: 0;
+  padding-block: 0.8rem;
+  border-top: 1px solid var(--line);
+}
+@media (min-width: 40rem) {
+  .organization-settings .field {
+    display: grid;
+    grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.3rem 1rem;
+  }
+  .organization-settings .field > small { grid-column: 2; }
+}
+
+:root[data-theme="dark"] .organization-workspace .panel:not(.emergency-card-urgent, .organization-attention[data-active="true"]) {
+  border-color: var(--line);
+}
+:root[data-theme="dark"] .organization-workspace .panel:is(.emergency-card-urgent, .organization-attention[data-active="true"]) {
+  border-color: var(--danger);
+}
+
+/* The theme pull chain hangs below the header, so keep controls out from under it. */
+@media (min-width: 60.01rem) {
+  .organization-workspace .organization-main > main { padding-right: 3.5rem; }
+}
+@media (max-width: 60rem) {
+  .organization-workspace .organization-main > main > :first-child:not(.organization-settings, .organization-inbox, .org-map-workspace),
+  .organization-workspace :is(.organization-identity, .organization-inbox-heading, .organization-ticket-tabs) { margin-right: 3.25rem; }
+  .organization-workspace :is(.organization-chat-heading, .organization-ticket-actions) { padding-right: 3.5rem; }
+  .organization-workspace .organization-rail {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.5rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 0.6rem 0.75rem;
+    overflow: visible;
+  }
+  .organization-workspace .organization-brand { flex: 1 1 9rem; min-width: 0; }
+  .organization-workspace .organization-menu-toggle { display: inline-flex; }
+  .organization-workspace .organization-rail nav { display: none; order: 1; flex: 1 0 100%; }
+  .organization-workspace .organization-rail[data-menu-open="true"] nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  }
+  /* The inbox shows either the list or one chat. */
+  .organization-workspace .organization-ticket-list { height: auto; max-height: none; border: 0; }
+  .organization-workspace .organization-inbox { min-height: 0; }
+  .organization-workspace .organization-inbox[data-detail-open="true"] .organization-ticket-list,
+  .organization-workspace .organization-inbox[data-detail-open="false"] .organization-ticket-chat:not(:has(.message-feedback)),
+  .organization-workspace .organization-inbox[data-detail-open="false"] .organization-ticket-chat > .empty { display: none; }
+  .organization-workspace .organization-inbox[data-detail-open="false"] .organization-ticket-chat { height: auto; min-height: 0; }
+  .organization-workspace .organization-inbox[data-detail-open="true"] .organization-ticket-chat {
+    height: calc(100svh - 11rem);
+    min-height: 26rem;
+  }
+  .organization-workspace .organization-ticket-chat .workspace-list-back { display: inline-flex; margin: 0.25rem 0.85rem; align-self: flex-start; }
+}
+
+/* Account tables become stacked cards, so nothing scrolls sideways. */
+@media (max-width: 48rem) {
+  .organization-workspace .organization-account-table { border: 0; overflow: visible; box-shadow: none; }
+  .organization-workspace .organization-account-table table { display: block; min-width: 0; }
+  .organization-workspace .organization-account-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .organization-workspace .organization-account-table tbody { display: grid; gap: 0.75rem; }
+  .organization-workspace .organization-account-table tbody tr {
+    display: grid;
+    gap: 0.55rem;
+    padding: 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+  }
+  .organization-workspace .organization-account-table tbody :is(th, td) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem 1rem;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .organization-workspace .organization-account-table tbody th { font-size: 1rem; }
+  .organization-workspace .organization-account-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  .organization-workspace .organization-account-table td .button { width: 100%; }
+}
+@media (max-width: 30rem) {
+  .organization-workspace :is(.toolbar-actions, .staff-shift-options, .staff-shift-clock-out) > .button { flex: 1 1 100%; }
+  .organization-workspace .organization-brand small { display: none; }
+  .organization-workspace .organization-brand strong { font-size: 1rem; }
+  .organization-settings form > .button { justify-self: stretch; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .organization-workspace :is(.organization-segments, .organization-ticket-tabs) button { transition: none; }
+}
+
+/* Wide screens always show the pages, so the Menu button is not needed. */
+@media (min-width: 60.01rem) {
+  :root .organization-workspace .organization-rail .organization-menu-toggle { display: none; }
+}
+/* Short pages keep their cards at natural height. */
+.organization-workspace .organization-main > main,
+.organization-workspace .organization-main > main > * { align-content: start; }
+.organization-workspace .organization-main > main { grid-auto-rows: max-content; }

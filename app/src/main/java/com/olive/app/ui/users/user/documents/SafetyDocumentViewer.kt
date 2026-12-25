@@ -15,7 +15,6 @@ import android.view.ViewGroup
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -271,9 +270,9 @@ private fun ImageViewer(file: File, name: String, back: State<Float>, onBack: ()
             onReset = { scale = 1f; offsetX = 0f; offsetY = 0f },
             onZoomIn = { scale = (scale * 1.25f).coerceAtMost(5f) },
             onRotate = { rotation = (rotation + 90) % 360 },
-            // High enough to stay clear of buttons that other pages keep in the bottom corners.
+            // Stays above the bottom-end Quick Exit, which sits in the corner.
             modifier = Modifier.align(Alignment.BottomCenter).padding(safeArea)
-                .padding(start = OliveSpace.md, end = OliveSpace.md, bottom = 88.dp),
+                .padding(start = OliveSpace.md, end = OliveSpace.md, bottom = ViewerQuickExitClearance),
         )
     }
 }
@@ -321,7 +320,7 @@ private fun VideoViewer(file: File) {
         }, update = { view ->
             view.alpha = if (ready && !failed) 1f else 0f
             view.isEnabled = ready && !failed
-        }, modifier = Modifier.fillMaxSize().graphicsLayer(
+        }, modifier = Modifier.fillMaxSize().padding(bottom = ViewerQuickExitClearance).graphicsLayer(
             scaleX = scale,
             scaleY = scale,
             rotationZ = rotation.toFloat(),
@@ -338,6 +337,12 @@ private fun VideoViewer(file: File) {
         )
     }
 }
+
+/**
+ * Space kept above the safe bottom edge in the viewer, so its bottom controls and page or video never sit under
+ * the bottom-end Quick Exit (12 dp gap, 56 dp button, and a margin).
+ */
+private val ViewerQuickExitClearance = 88.dp
 
 private data class PdfPage(val bitmap: Bitmap, val count: Int, val index: Int)
 
@@ -376,8 +381,8 @@ private fun PdfViewer(file: File) {
             Surface(
                 modifier = Modifier.padding(top = OliveSpace.sm, bottom = OliveSpace.xs),
                 shape = OlivePill,
-                color = ElevatedPaper,
-                border = BorderStroke(0.5.dp, OliveHairline),
+                color = OliveTint.Sky.soft,
+                contentColor = Ink,
             ) {
                 Row(
                     Modifier.padding(horizontal = 4.dp),
@@ -400,7 +405,8 @@ private fun PdfViewer(file: File) {
                 }
             }
             Box(
-                Modifier.weight(1f).fillMaxWidth().clipToBounds().testTag("pdf_page_content").pointerInput(file, page, result.count) {
+                Modifier.weight(1f).fillMaxWidth().padding(bottom = ViewerQuickExitClearance).clipToBounds()
+                    .testTag("pdf_page_content").pointerInput(file, page, result.count) {
                     val swipeThreshold = 72.dp.toPx()
                     awaitEachGesture {
                         awaitFirstDown()
@@ -524,7 +530,7 @@ private fun TextViewer(file: File, docx: Boolean) {
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth().oliveScrollbar(listState),
             state = listState,
-            contentPadding = PaddingValues(20.dp),
+            contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = ViewerQuickExitClearance),
         ) {
             item {
                 Text(content?.getOrNull().orEmpty(), fontSize = (16f * scale).sp)
@@ -559,8 +565,6 @@ private fun ZoomControls(
         shape = OlivePill,
         color = ElevatedPaper.copy(alpha = 0.94f),
         contentColor = Ink,
-        // A hairline keeps the controls visible over photos without a heavy shadow.
-        border = BorderStroke(0.5.dp, OliveHairline),
     ) {
         FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
             if (onRotate != null) IconButton(

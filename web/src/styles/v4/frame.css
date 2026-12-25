@@ -1,0 +1,153 @@
+/* Styles the safe app frame and home. */
+/* .user-shell marks the private app only; staff and admin pages share .safe-shell. */
+.safe-shell.user-shell { --workspace-header-height: 4rem; }
+
+/* Side menu: a plain light panel with one selected colour. The dark theme keeps its own rail. */
+:root:not([data-theme="dark"]) .user-shell .safe-sidebar {
+  border-right: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+}
+:root:not([data-theme="dark"]) .user-shell .safe-sidebar :is(small, .safe-nav-group > p) { color: var(--muted); }
+:root:not([data-theme="dark"]) .user-shell .safe-brand .safe-brand-mark { background: var(--olive); color: var(--on-olive); }
+:root:not([data-theme="dark"]) .user-shell .safe-sidebar-bottom { border-top-color: var(--line); }
+:root:not([data-theme="dark"]) .user-shell .safe-nav-group > button:hover,
+:root:not([data-theme="dark"]) .user-shell .safe-menu-toggle:hover { background: var(--soft); }
+:root:not([data-theme="dark"]) .user-shell .safe-nav-group > button[aria-current="page"] {
+  background: var(--olive);
+  color: var(--on-olive);
+  box-shadow: var(--shadow-xs);
+}
+.user-shell .safe-sidebar :focus-visible { outline-color: var(--focus-ring); }
+.safe-shell.user-shell .safe-brand > span:last-child {
+  font: 650 1.1rem/1.2 system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+.safe-shell.user-shell .safe-nav-group > p { letter-spacing: 0; text-transform: none; font-size: 0.8rem; }
+.safe-shell.user-shell .safe-nav-group > button {
+  min-height: 2.75rem;
+  border-radius: var(--radius-control);
+  font-size: 0.95rem;
+  white-space: normal;
+}
+
+/* Profile picture or initials. */
+.user-shell .avatar {
+  overflow: hidden;
+  background: var(--plum);
+  color: var(--white);
+  font: 650 0.95rem system-ui, sans-serif;
+}
+.user-shell .avatar > img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Quick Exit is at the bottom right of every page. Only an open chat moves it to the top bar. */
+.user-shell .safe-main { position: relative; }
+.user-shell .safe-header[data-settings-header="true"] {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+}
+.user-shell .safe-heading { flex: 1 1 12rem; }
+.user-shell .safe-open-settings { margin-left: auto; }
+.user-shell .safe-exit-actions { gap: 0.6rem; }
+.user-shell .safe-exit-actions .button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.05rem;
+  font-size: 0.95rem;
+}
+
+.user-shell .safe-main:has(.messages-layout.chat-open) .safe-exit-actions .floating-quick-exit { position: static; }
+.user-shell .safe-exit-actions .floating-quick-exit { min-height: 3rem; box-shadow: var(--shadow-md); }
+/* Room below the page, so its last control is never under Quick Exit. */
+.safe-shell.user-shell .safe-main:not(:has(.messages-layout.chat-open)):has(.floating-quick-exit) { padding-bottom: 4.5rem; }
+
+/* The theme chain hangs below the top bar, so the page leaves a column free for it. */
+.user-shell .safe-theme-chain {
+  position: absolute;
+  top: 0;
+  right: var(--safe-pad-x);
+  z-index: 21;
+}
+@media (min-width: 60.01rem) {
+  .safe-shell.user-shell .safe-main > main { padding-right: 3.75rem; }
+}
+
+/* Home */
+.user-shell .safe-plan-feature,
+:root[data-theme="dark"] .user-shell .safe-plan-feature {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
+}
+.safe-shell.user-shell .safe-plan-feature { min-height: 0; padding: clamp(1.25rem, 2.4vw, 2rem); }
+.safe-shell.user-shell .safe-plan-feature h2 {
+  color: var(--ink);
+  font: 700 clamp(1.4rem, 2.4vw, 1.9rem)/1.2 system-ui, sans-serif;
+}
+.safe-shell.user-shell .safe-plan-feature p { color: var(--muted); font-size: 1rem; }
+.user-shell .safe-plan-feature .button {
+  --btn-bg: var(--olive);
+  --btn-fg: var(--on-olive);
+  --btn-line: var(--olive);
+  --btn-hover: var(--olive-hover);
+}
+.user-shell .safe-plan-feature .button:focus-visible { outline-color: var(--focus-ring); }
+.safe-shell.user-shell .safe-plan-feature-mark {
+  width: clamp(5rem, 9vw, 7rem);
+  border: 0;
+  border-radius: var(--radius-sheet);
+  background: var(--olive-soft);
+  color: var(--olive);
+}
+.safe-shell.user-shell .safe-shortcuts {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+}
+.safe-shell.user-shell .safe-task {
+  min-height: 5.25rem;
+  padding: 1rem;
+  border-radius: var(--radius-card);
+}
+.user-shell .safe-task:hover { border-color: var(--control-outline); background: var(--white); }
+.user-shell .safe-task > strong { font-size: 1.02rem; line-height: 1.3; }
+.user-shell .safe-task-arrow { color: var(--muted); }
+.safe-shell.user-shell .safe-task-icon { width: 3.25rem; height: 3.25rem; border-radius: var(--radius-control); }
+.safe-shell.user-shell .safe-task-icon svg { width: 28px; height: 28px; }
+
+/* Each kind of tool keeps one colour, with a light tint of it behind the icon. */
+.user-shell :is(.safe-task-icon, .settings-icon)[data-tone] {
+  --tone: var(--olive);
+  background: color-mix(in srgb, var(--tone) 12%, var(--white));
+  color: var(--tone);
+}
+.user-shell :is(.safe-task-icon, .settings-icon)[data-tone="info"] { --tone: var(--info); }
+.user-shell :is(.safe-task-icon, .settings-icon)[data-tone="plum"] { --tone: var(--plum); }
+.user-shell :is(.safe-task-icon, .settings-icon)[data-tone="gold"] { --tone: var(--gold); }
+
+@media (max-width: 60rem) {
+  :root:not([data-theme="dark"]) .user-shell .safe-sidebar { border-right: 0; border-bottom: 1px solid var(--line); }
+  /* Small screens have no spare column, so the chain is on Settings only, as on the phone. */
+  .user-shell .safe-main:not([data-page="Settings"]) .safe-theme-chain { display: none; }
+  .user-shell .safe-main:not([data-page="Settings"]) .safe-header { padding-right: 0; }
+  .user-shell .safe-main[data-page="Settings"] > main > .status-banner,
+  .user-shell .settings-screen > :is(.status-banner, .settings-profile-card) { width: auto; margin-right: 3.5rem; }
+}
+@media (max-width: 40rem) {
+  .user-shell .safe-heading { flex: 1 1 auto; min-height: 2.75rem; }
+  .user-shell .safe-header .safe-heading h1 { font-size: 1.2rem; }
+  .user-shell .safe-exit-actions .button { padding-inline: 0.8rem; font-size: 0.88rem; }
+  .user-shell .safe-main:has(.messages-layout.chat-open) {
+    /* The chat names itself, so the page title gives its room to the messages. */
+    .safe-header[data-settings-header="true"]:has(.safe-exit-actions) .safe-heading { position: absolute; clip-path: inset(50%); }
+    .safe-exit-actions { flex: 1 1 100%; gap: 0.5rem; }
+    .safe-exit-actions .button { flex: 1 1 auto; }
+  }
+}
+@media (max-width: 37rem) {
+  .safe-shell.user-shell .safe-main { padding-inline: 0.75rem; }
+  .user-shell .safe-theme-chain { right: 0.75rem; }
+}
+
+/* One typeface inside the safe app. */
+.safe-shell { --serif: "Avenir Next", "SF Pro Text", "Segoe UI Variable", system-ui, -apple-system, sans-serif; }
+:root .safe-shell :is(h1, h2, h3, h4, legend, h3 a) { font-family: inherit; }

@@ -185,7 +185,6 @@ internal fun VoiceMessageComposer(
         if (active || draft != null || feedback != 0) {
             Surface(
                 color = OliveTrack,
-                border = BorderStroke(0.5.dp, OliveHairline),
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.padding(horizontal = OliveSpace.sm).padding(top = OliveSpace.sm).fillMaxWidth(),
             ) {

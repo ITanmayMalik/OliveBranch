@@ -1,7 +1,6 @@
 // Search for the map: the floating field, results that update while typing, and the chosen place.
 package com.olive.app.ui.users.user.location
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -69,6 +68,7 @@ import com.olive.app.data.safety.HotlineResource
 import com.olive.app.ui.shared.AccessibleMessage
 import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.Muted
+import com.olive.app.ui.shared.OliveBlock
 import com.olive.app.ui.shared.OliveButton
 import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveIconBadge
@@ -78,6 +78,7 @@ import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveSegmented
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.RaisedPaper
 import com.olive.app.ui.shared.walkthroughTarget
 import java.util.Locale
@@ -250,8 +251,6 @@ internal fun MapSearchBar(
         shape = OlivePill,
         color = RaisedPaper,
         contentColor = Ink,
-        border = BorderStroke(1.dp, OliveHairline),
-        shadowElevation = 6.dp,
     ) {
         Row(Modifier.padding(start = OliveSpace.xs), verticalAlignment = Alignment.CenterVertically) {
             OliveIconButton(onClick = onBack, modifier = Modifier.size(48.dp).testTag("location_back")) {
@@ -374,7 +373,7 @@ internal fun MapPlaceCard(
     onDetails: (() -> Unit)?,
     onClose: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().testTag("map_place_card"), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+    OliveBlock(OliveTint.Sky, Modifier.testTag("map_place_card")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             MapPlaceBadge(place.kind)
             Column(Modifier.weight(1f)) {

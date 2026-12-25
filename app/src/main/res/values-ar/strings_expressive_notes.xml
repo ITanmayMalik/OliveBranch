@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notes_expressive_heading">يستحق التدوين</string>
+    <string name="notes_expressive_when">التاريخ والوقت</string>
+    <string name="notes_expressive_said">ما الذي قيل أو فُعل</string>
+    <string name="notes_expressive_saw">من رأى أو سمع</string>
+    <string name="notes_expressive_photos">صور للضرر أو الإصابات</string>
+</resources>

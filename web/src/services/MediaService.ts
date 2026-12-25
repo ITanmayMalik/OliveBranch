@@ -55,6 +55,7 @@ export type BrowserDocument = {
   evidence: boolean;
   tags?: string[];
   chatOnly?: boolean;
+  allowedUsers?: string[];
 };
 
 // Turns stored Base64 text back into bytes before a file is decrypted.
@@ -570,6 +571,56 @@ export async function shareBrowserPlanDocument(
   }
 }
 
+// Gives the chosen friends their own key to an owned file, and takes it back from friends who were unchecked.
+// People who can open it for another reason, such as assigned plan staff, are left as they are.
+// Returns everyone who can open the file afterwards, or null if the server did not say.
+export async function shareBrowserDocument(
+  mediaId: string,
+  identity: Identity,
+  chosen: { uid: string; username: string }[],
+  removedUids: string[],
+): Promise<string[] | null> {
+  const { db } = await firebase();
+  const value = (await getDocFromServer(doc(db, "files", mediaId))).data() as StoredMedia | undefined;
+  if (!value || value.owner_id !== identity.uid) throw new Error("Only the document owner can share it.");
+  const savedKeys = (value.wrapped_keys as Record<string, string>) ?? {};
+  if (!savedKeys[identity.uid]) throw new Error("Upload a new copy of this file before sharing it.");
+  const removed = new Set(removedUids);
+  const wrappedKeys = Object.fromEntries(Object.entries(savedKeys).filter(([uid]) => !removed.has(uid)));
+  const deviceWrappedKeys = Object.fromEntries(
+    Object.entries((value.device_wrapped_keys as Record<string, string>) ?? {}).filter(([id]) =>
+      Object.keys(wrappedKeys).some((uid) => id.startsWith(`${uid}--`)),
+    ),
+  );
+  const accountWrappedKeys: Record<string, AccountWrappedKey> = {};
+  const added = chosen.filter(({ uid }) => !wrappedKeys[uid]);
+  if (added.length) {
+    const device = await messageDevice(identity.uid);
+    const raw = await resolveDocumentKey(identity, device.deviceId, value);
+    try {
+      for (const recipient of added) {
+        const keys = await wrapForDocumentRecipient(raw, recipient);
+        wrappedKeys[recipient.uid] = keys.accountKey;
+        Object.assign(deviceWrappedKeys, keys.deviceKeys);
+        accountWrappedKeys[recipient.uid] = keys.accountKeysetKey;
+      }
+    } finally {
+      raw.fill(0);
+    }
+  }
+  const updated = (await callProtectedMedia("mediaUpdateAccess", {
+    mediaId,
+    wrappedKeys,
+    deviceWrappedKeys,
+    accountWrappedKeys,
+    grantIndependentRecipients: added.map(({ uid }) => uid),
+    revokeIndependentRecipients: removedUids,
+  })) as { allowedUsers?: unknown } | undefined;
+  return Array.isArray(updated?.allowedUsers)
+    ? updated.allowedUsers.filter((uid): uid is string => typeof uid === "string")
+    : null;
+}
+
 export async function observeDocumentRecipientDevices(
   recipients: { username: string }[],
   onChange: () => void,
@@ -731,6 +782,9 @@ async function resolveBrowserDocuments(
         evidence: value.evidence === true,
         tags,
         chatOnly,
+        allowedUsers: Array.isArray(value.allowed_users)
+          ? value.allowed_users.filter((uid): uid is string => typeof uid === "string")
+          : [],
       };
     }),
   ).then((rows) => rows.sort((a, b) => b.createdAt - a.createdAt));

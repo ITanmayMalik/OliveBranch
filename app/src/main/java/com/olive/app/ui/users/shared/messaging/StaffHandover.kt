@@ -81,11 +81,7 @@ internal fun StaffHandoverBar(
         modifier = modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm)
             .testTag("staff_handover_bar"),
         shape = MaterialTheme.shapes.large,
-        color = oliveTintWash(OliveTileColor.Honey, ElevatedPaper, 0.12f),
-        border = androidx.compose.foundation.BorderStroke(
-            0.5.dp,
-            oliveTintWash(OliveTileColor.Honey, OliveHairline, 0.35f),
-        ),
+        color = OliveTint.Sun.soft,
     ) {
         // Only the message scrolls when the chat page caps the height, so the button always stays in view.
         Column(

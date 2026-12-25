@@ -1,6 +1,6 @@
 // All safe-app roles: opens the safe-app entry page from a private link.
 import { useState } from "react";
-import { Copy, Check, ArrowRight } from "lucide-react";
+import { Copy, Check, ArrowRight, LogOut } from "lucide-react";
 import { ThemePullChain } from "../../../components/AppearanceSettings";
 import { Button, Logo, Branch } from "../../../components/SharedComponents";
 import { useSession } from "../../../session/SessionProvider";
@@ -12,16 +12,19 @@ export default function EntryLink() {
     <div className="access-page access-page-link">
       <header className="access-header" data-settings-header="true">
         <Logo small />
+        <div className="access-header-actions">
+          <Button variant="exit floating-quick-exit" onClick={session.quickExit}>
+            <LogOut size={17} aria-hidden="true" /> Quick Exit
+          </Button>
+        </div>
         <ThemePullChain />
       </header>
       <main id="main" className="link-page">
       <div className="panel personal-link-panel">
         <Branch />
-        <span className="eyebrow">KEEP THIS SOMEWHERE YOU TRUST</span>
         <h1>Your own doorway.</h1>
         <p>
-          This link opens your account’s entry screen. You’ll still need to sign
-          in or enter your browser PIN. The plain website opens Little Grove.
+          Keep it somewhere you trust. It still asks for your sign-in or PIN.
         </p>
         <label className="field">
           <span>Your personal link</span>
@@ -51,9 +54,8 @@ export default function EntryLink() {
         </div>
         {copyError && <p role="status">Select and copy the link above.</p>}
         <p className="help-note">
-          Treat this link as private. Creating a replacement link invalidates
-          the previous one. Browser history, bookmarks, and anyone with access
-          to your device may still reveal that you visited the site.
+          A new link replaces this one. History, bookmarks or anyone using your
+          device may show you visited.
         </p>
         <Button variant="quiet" onClick={session.quickExit}>
           Continue to my cover <ArrowRight size={17} />

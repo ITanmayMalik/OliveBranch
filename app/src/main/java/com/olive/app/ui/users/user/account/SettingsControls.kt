@@ -109,7 +109,8 @@ internal fun SettingsChoiceCard(
         shape = MaterialTheme.shapes.large,
         color = ElevatedPaper,
         contentColor = scheme.onSurface,
-        border = BorderStroke(if (selected) 2.dp else 1.dp, edge),
+        // Only the chosen card gets an outline. The others are plain white cards, with no grey border.
+        border = if (selected) BorderStroke(2.dp, edge) else null,
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 72.dp)

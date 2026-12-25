@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_good_to_know">小贴士</string>
+    <string name="home_idea_quick_exit">快速退出可在任何页面离开此应用。</string>
+    <string name="home_idea_hidden">笔记和计划在你打开之前会保持隐藏。</string>
+    <string name="home_recent_chats">最近的聊天</string>
+    <string name="home_recent_empty">你的聊天会显示在这里。</string>
+    <string name="home_all_chats">全部聊天</string>
+    <string name="home_call_911">拨打 911</string>
+    <string name="home_quick_note">快速笔记</string>
+    <string name="home_quick_note_body">趁你还记得的时候写下来。</string>
+    <string name="staff_ideas_title">你可以咨询的事项</string>
+    <string name="staff_idea_plan">制定你的安全计划</string>
+    <string name="staff_idea_stay">寻找可以暂住的地方</string>
+    <string name="staff_idea_next">讨论接下来的步骤</string>
+    <string name="staff_idea_help">还有谁可以提供帮助</string>
+</resources>

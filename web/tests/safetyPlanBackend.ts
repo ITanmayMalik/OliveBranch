@@ -143,3 +143,4 @@ export async function setBrowserDocumentEvidence(id: string, evidence: boolean) 
 export async function firebase() { throw new Error("Unexpected call to Firebase"); }
 export { readSafetyChecklist, writeSafetyChecklist };
 export { olderSafetySections, safetyChecklistConflictPreview, safetyChecklistText, safetySections, safetySectionLabels } from "../src/services/SafetyChecklistCodec";
+export async function shareBrowserDocument() {}

@@ -43,7 +43,7 @@ function EncryptedAccessRecovery() {
   return (
     <Modal title="Unlock encrypted access">
       <p>
-        Enter your Olive Branch account password (the same password you sign in with) to unlock encrypted documents and messages in this browser.
+        Enter your account password to open your documents and messages.
       </p>
       <form
         onSubmit={(event) => {
@@ -85,7 +85,7 @@ function EncryptedAccessRecovery() {
           <Button type="submit" disabled={s.busy || !password}>
             {s.busy ? "Unlocking…" : "Unlock"}
           </Button>
-          {s.profile?.role === "USER" && (
+          {s.profile?.role === "USER" && s.phase !== "safe" && (
             <Button type="button" variant="exit" onClick={s.quickExit}>
               Quick Exit
             </Button>
