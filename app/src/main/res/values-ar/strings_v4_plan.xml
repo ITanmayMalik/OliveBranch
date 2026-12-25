@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Safety plan question sheets, short help lines and contact checks. -->
+<resources>
+    <string name="plan4_intro">اختياري وخاص. يمكنك تغييره في أي وقت.</string>
+    <string name="plan4_abuse">نوع الإساءة</string>
+    <string name="plan4_immigration">وضع الهجرة</string>
+    <string name="plan4_dependants">من سيغادر معك؟</string>
+    <string name="plan4_money">الوصول إلى المال</string>
+    <string name="plan4_needs">الشؤون القانونية والصحة والسكن</string>
+    <string name="plan4_pick_any">اختر كل ما ينطبق.</string>
+    <string name="plan4_pick_one">اختر إجابة واحدة.</string>
+    <string name="plan4_step">%1$d من %2$d</string>
+    <string name="plan4_previous">السؤال السابق</string>
+    <string name="plan4_next">السؤال التالي</string>
+    <string name="plan4_answer">إجابتك</string>
+    <string name="plan4_edit">تعديل الإجابة</string>
+    <string name="plan4_suggestions">اقتراحات</string>
+    <string name="plan4_more_info">مزيد من المعلومات</string>
+    <string name="plan4_ask_title">هل تريد حفظ إجاباتك؟</string>
+    <string name="plan4_discard">تجاهل</string>
+    <string name="plan4_documents_hint">اجمعها فقط عندما يكون ذلك آمنًا.</string>
+    <string name="plan4_share_hint">يمكن فقط لمن تختارهم فتح هذه الخطة.</string>
+    <string name="plan4_consult_hint">يمكن للموظفين رؤية الخطتين وتعديلهما.</string>
+    <string name="plan4_contact_format">تحقق من رقم الهاتف أو البريد الإلكتروني.</string>
+</resources>

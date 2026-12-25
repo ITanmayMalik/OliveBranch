@@ -60,6 +60,8 @@ internal class SessionMessaging(private val runtime: SessionRuntime) {
         loadingIndex = waitingForSocial || waitingForConversations
     }
     private var cacheIndexUpdate: Job? = null
+    /** The open account's invite, kept in memory only. */
+    val friendInvites = FriendInviteCache({ runtime.scope })
 
     /**
      * Checks whether the current screen can keep messaging listeners active.
@@ -94,7 +96,11 @@ internal class SessionMessaging(private val runtime: SessionRuntime) {
             with(state) {
                 val repository = messagingRepository
                 val device = enrollment
-                stopMessaging(clearRows = device == null || device.uid != rowsOwner)
+                stopMessaging(
+                    clearRows = device == null || device.uid != rowsOwner,
+                    // The invite cache checks its own account, so an early lookup survives the first start.
+                    keepInvite = device != null,
+                )
                 if (repository == null || device == null) {
                     if (showFeedback) message =
                         runtime.application.getString(R.string.messaging_needs_a_firebase_connected_build)
@@ -373,8 +379,12 @@ internal class SessionMessaging(private val runtime: SessionRuntime) {
 
     /**
      * Removes friend and conversation listeners when messaging is no longer needed.
+     *
+     * @param clearRows Whether to empty the lists on screen.
+     * @param keepInvite Whether listeners are only restarting, so the invite may stay in memory.
      */
-    fun stopMessaging(clearRows: Boolean = true) {
+    fun stopMessaging(clearRows: Boolean = true, keepInvite: Boolean = false) {
+        if (!keepInvite) friendInvites.clear()
         listenerGeneration++
         if (clearRows) rowsOwner = null
         identityCheck?.cancel()

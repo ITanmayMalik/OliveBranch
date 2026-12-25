@@ -60,12 +60,10 @@
     </string-array>
 
     <string name="onboarding_safety_questionnaire">Safety plan questionnaire</string>
-    <string name="safety_intake_intro">These optional questions tailor your starting safety-plan documents and checklist items. Everything stays encrypted in your private profile and can be updated anytime.</string>
     <string name="safety_intake_prefer_not_to_say">Prefer not to say</string>
     <string name="safety_intake_update_plan">Tailor plan from questionnaire</string>
     <string name="safety_intake_dialog_apply">Save and update plan</string>
 
-    <string name="safety_intake_immigration_title">Immigration or residency status</string>
     <string name="safety_intake_immigration_subtitle">Helps list the identification, permit, and legal support documents relevant to you.</string>
     <string name="safety_intake_immigration_citizen">Citizen</string>
     <string name="safety_intake_immigration_pr">Permanent resident</string>
@@ -73,25 +71,21 @@
     <string name="safety_intake_immigration_refugee">Refugee or claimant</string>
     <string name="safety_intake_immigration_uncertain">Undocumented or unsure of status</string>
 
-    <string name="safety_intake_dependants_title">Dependants leaving with you</string>
     <string name="safety_intake_dependants_subtitle">Select everyone who needs to leave safely with you.</string>
     <string name="safety_intake_dependant_children">Children</string>
     <string name="safety_intake_dependant_adult">Elderly or adult dependant</string>
     <string name="safety_intake_dependant_pets">Pets or assistance animals</string>
 
-    <string name="safety_intake_financial_title">Financial access &amp; independence</string>
     <string name="safety_intake_financial_subtitle">Tailors money access, banking records, and emergency financial aid steps.</string>
     <string name="safety_intake_financial_independent">I have my own money or account</string>
     <string name="safety_intake_financial_shared">Accounts are shared or monitored</string>
     <string name="safety_intake_financial_none">No independent access to money</string>
 
-    <string name="safety_intake_transport_title">Transportation when leaving</string>
     <string name="safety_intake_transport_subtitle">Shapes your quick-grab and travel planning checklists.</string>
     <string name="safety_intake_transport_vehicle">Own or primary vehicle</string>
     <string name="safety_intake_transport_transit">Public transit or walking</string>
     <string name="safety_intake_transport_ride_support">Need a ride from a trusted contact or service</string>
 
-    <string name="safety_intake_circumstances_title">Legal, health &amp; housing needs</string>
     <string name="safety_intake_circumstances_subtitle">Select any that apply so those documents and follow-up steps appear in your plan.</string>
     <string name="safety_intake_circumstance_legal">Active court, custody, or protection orders</string>
     <string name="safety_intake_circumstance_marriage">Marriage, separation, or parenting records needed</string>
@@ -179,7 +173,6 @@
     <string name="safety_after_housing">Explore transitional housing support, utility changes, or tenant protection options.</string>
     <string name="safety_after_support_services">Identify support services you may want to contact.</string>
 
-    <string name="safety_intake_abuse_title">Type of abuse experienced</string>
     <string name="safety_intake_abuse_subtitle">Select any that apply to tailor safety, digital security, evidence, and support steps.</string>
     <string name="safety_intake_abuse_physical">Physical abuse</string>
     <string name="safety_intake_abuse_emotional">Emotional, verbal, or psychological abuse</string>

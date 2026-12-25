@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="notes_keep_take_note">Escribe una nota…</string>
-    <string name="notes_keep_new_checklist">Nueva lista</string>
-    <string name="notes_keep_new_attachment">Nueva nota con foto o archivo</string>
-    <string name="notes_keep_new_incident">Nuevo registro de incidente</string>
     <string name="notes_keep_others">Otras</string>
     <string name="notes_keep_all">Todas</string>
     <string name="notes_keep_sort">Ordenar notas</string>
@@ -12,9 +9,6 @@
     <string name="notes_keep_select">Seleccionar</string>
     <string name="notes_keep_clear_selection">Borrar selección</string>
     <string name="notes_keep_edited_at">Editado: %1$s</string>
-    <string name="notes_keep_add">Añadir a esta entrada</string>
-    <string name="notes_keep_add_file">Foto o archivo</string>
-    <string name="notes_keep_add_incident">Detalles del incidente</string>
     <string name="notes_keep_show_boxes">Convertir en lista</string>
     <string name="notes_keep_hide_boxes">Ocultar casillas</string>
     <string name="notes_keep_item">Elemento de la lista</string>

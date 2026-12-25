@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Safety plan question sheets, short help lines and contact checks. -->
+<resources>
+    <string name="plan4_intro">Facultatif et privé. Modifiable à tout moment.</string>
+    <string name="plan4_abuse">Type de violence</string>
+    <string name="plan4_immigration">Statut d’immigration</string>
+    <string name="plan4_dependants">Qui part avec vous ?</string>
+    <string name="plan4_money">Accès à l’argent</string>
+    <string name="plan4_needs">Droit, santé et logement</string>
+    <string name="plan4_pick_any">Choisissez tout ce qui s’applique.</string>
+    <string name="plan4_pick_one">Choisissez une réponse.</string>
+    <string name="plan4_step">%1$d sur %2$d</string>
+    <string name="plan4_previous">Question précédente</string>
+    <string name="plan4_next">Question suivante</string>
+    <string name="plan4_answer">Votre réponse</string>
+    <string name="plan4_edit">Modifier la réponse</string>
+    <string name="plan4_suggestions">Suggestions</string>
+    <string name="plan4_more_info">Plus d’informations</string>
+    <string name="plan4_ask_title">Enregistrer vos réponses ?</string>
+    <string name="plan4_discard">Ne pas enregistrer</string>
+    <string name="plan4_documents_hint">À rassembler seulement si c’est sans danger.</string>
+    <string name="plan4_share_hint">Seules les personnes choisies peuvent ouvrir ce plan.</string>
+    <string name="plan4_consult_hint">Le personnel peut voir et modifier les deux plans.</string>
+    <string name="plan4_contact_format">Vérifiez le numéro de téléphone ou l’adresse e-mail.</string>
+</resources>

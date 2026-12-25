@@ -209,6 +209,7 @@ private fun ConsultationGroup(
     OliveSection {
         OliveRow(
             title = "$title (${consultations.size})",
+            icon = Icons.Outlined.HealthAndSafety,
             divider = expanded,
             trailing = {
                 Icon(

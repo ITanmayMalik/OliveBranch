@@ -11,7 +11,6 @@
     <string name="entry_recommended">%1$s · Recommended</string>
     <string name="entry_recommend_pin">Use a separate app PIN that the person causing harm does not know. Device lock can also be opened with your phone’s PIN, pattern or password.</string>
     <string name="entry_recommend_device">Device lock is recommended if the person causing harm cannot unlock your phone.</string>
-    <string name="entry_new_pin_description">Create a separate 4–6 digit app PIN. Avoid using your phone’s PIN.</string>
     <string name="entry_device_description">Use Android’s fingerprint, supported face recognition, or phone PIN, pattern or password. No separate app PIN is needed.</string>
     <string name="entry_device_unavailable">Set up a screen lock in Android Settings to use Device lock, or choose New PIN.</string>
     <string name="entry_confirm_setup">Confirm your identity to set up safe entry.</string>

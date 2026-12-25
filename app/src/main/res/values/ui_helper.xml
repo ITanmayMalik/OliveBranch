@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="helper_title">Private helper</string>
-    <string name="helper_disclaimer">Runs on this phone. Nothing you type is saved. It can be wrong.</string>
     <string name="helper_greeting">Ask how to do something, or where to get help.</string>
     <string name="helper_input_hint">Ask a question</string>
     <string name="helper_send">Send</string>
@@ -29,8 +28,6 @@
     <string name="helper_open_page">Open page</string>
     <string name="helper_open_page_for">Open page for %1$s</string>
     <string name="helper_settings_title">Helper settings</string>
-    <string name="helper_model_adds">The helper already works without a download. An optional AI download adds more natural answers, written on this phone.</string>
-    <string name="helper_model_size">Download size: %1$s MB. It uses the same space on your phone until you delete it. Wi-Fi is best.</string>
     <string name="helper_model_unsupported">This phone cannot run the AI download. The helper still works.</string>
     <string name="helper_model_downloading">Downloading: %1$d%%</string>
     <string name="helper_model_verifying">Checking the download…</string>
@@ -49,7 +46,6 @@
     <string name="helper_failed_checksum">The download was damaged and has not been used. Try again.</string>
     <string name="helper_failed_load">The AI could not start on this phone. The helper still works.</string>
     <string name="helper_model_keep_open">The download pauses if you leave this page, and continues next time from where it stopped.</string>
-    <string name="helper_model_source">The file (about %1$s MB) comes from a public website, huggingface.co. That site sees your phone\'s internet address. It does not see Olive, your account or any question you ask. The download uses data and shows up as app storage.</string>
     <string name="helper_try_again">Try again</string>
     <string name="helper_delete_partial">Remove partial download</string>
     <string name="helper_delete_partial_title">Remove the partial download?</string>

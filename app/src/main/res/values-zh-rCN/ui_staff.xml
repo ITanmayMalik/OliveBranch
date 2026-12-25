@@ -57,7 +57,6 @@
     <string name="staff_queue_empty_message">目前没有人在等您。新消息会显示在这里。</string>
     <string name="staff_queue_disconnected">聊天未连接，可能有人在等待。请输入密码重新连接。</string>
     <string name="staff_queue_reconnect">重新连接</string>
-    <string name="staff_resources_help">查找可分享的热线和庇护所。</string>
     <string name="staff_account_title">您的账户</string>
     <string name="staff_group_open">已展开</string>
     <string name="staff_group_closed">已收起</string>

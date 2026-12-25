@@ -1,181 +1,85 @@
-// Shows live location sharing, directory map places, free use GPS routing, and compass view.
+// The map page: search, live location sharing, support places and guidance over one map.
 package com.olive.app.ui.users.user.location
 
-import androidx.compose.ui.text.style.TextAlign
-import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveIconButton as IconButton
-import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Navigation
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.account.AccountRole
+import com.olive.app.data.location.DestinationAutocompleteClient
+import com.olive.app.data.location.DestinationSuggestion
+import com.olive.app.data.location.DestinationSuggestionKind
 import com.olive.app.data.location.MapLocationPoint
 import com.olive.app.data.location.NearbySupportService
+import com.olive.app.data.location.RouteProfile
+import com.olive.app.data.location.drivingHeading
 import com.olive.app.data.location.supportDistanceMeters
 import com.olive.app.data.messaging.Friend
 import com.olive.app.data.safety.HotlineDirectory
 import com.olive.app.data.safety.HotlineResource
 import com.olive.app.data.safety.SavedHotlineStore
 import com.olive.app.data.safety.hotlineDialNumber
-import com.olive.app.ui.shared.AccessibleMessage
-import com.olive.app.ui.shared.Ink
-import com.olive.app.ui.shared.LoadingSkeleton
+import com.olive.app.ui.shared.LocalTopEndReserve
 import com.olive.app.ui.shared.LocalWalkthroughDirective
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveAvatar
-import com.olive.app.ui.shared.OliveHairline
-import com.olive.app.ui.shared.OliveLargeTitle
-import com.olive.app.ui.shared.OliveRow
-import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
-import com.olive.app.ui.shared.OliveTileColor
-import com.olive.app.ui.shared.RaisedPaper
-import com.olive.app.ui.shared.SkeletonLayout
 import com.olive.app.ui.shared.oliveScrollbar
-import com.olive.app.ui.shared.walkthroughTarget
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.user.dashboard.LocalBackgroundLocationPermissionRequest
 import com.olive.app.ui.users.user.dashboard.LocalLocationPermissionRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/**
- * Renders the active route progress card with full screen and stop-navigation controls.
- *
- * @param controller Map controller that holds the active route and stops navigation.
- * @param state The current state used to render the component.
- * @param displayedOwn The current user's location point shown on the map, if available.
- * @param onOpenFullScreen Runs when the user requests the full screen map.
- */
-@Composable
-private fun PrivateRouteControls(
-    controller: LocationMapController,
-    state: LocationMapState,
-    displayedOwn: MapLocationPoint?,
-    onOpenFullScreen: () -> Unit,
-) {
-    if (!state.navigating) return
-    OliveSection(Modifier.fillMaxWidth().testTag("active_route_card")) {
-        Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val progress = state.route?.let { r -> displayedOwn?.let { r.progress(it.latitude, it.longitude) } }
-            TripSummaryMetrics(
-                route = state.route,
-                progress = progress,
-                destinationName = state.privateDestination?.name.orEmpty(),
-                routeProfile = state.routeProfile,
-            )
-            state.route?.let { route ->
-                displayedOwn?.let { origin -> route.nextDirection(origin.latitude, origin.longitude) }
-                    ?.let {
-                        Text(
-                            stringResource(R.string.location_next_direction, it.text),
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-            }
-            if (state.routeWorking) LoadingSkeleton(SkeletonLayout.Directions)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
-                    onClick = onOpenFullScreen,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("location_full_screen_navigation"),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                ) {
-                    Icon(Icons.Outlined.Fullscreen, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        stringResource(R.string.location_full_screen_navigation),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Button(
-                    onClick = controller::stopNavigation,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                ) {
-                    Icon(Icons.Outlined.Close, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        stringResource(R.string.location_stop_navigation),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-}
 
 /**
  * Shows the user and trusted contact map, sharing controls, directory places, and route tools.
@@ -245,13 +149,22 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
     DisposableEffect(controller) { onDispose(controller::closeMap) }
 
     val state = controller.state
+    val sheetState = rememberMapSheetState()
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val displayedOwn = state.displayedOwn(profile.role)
     val points = listOfNotNull(displayedOwn, state.privateDestination) + state.contacts
     val liveUsers = state.contacts.filter { it.live }
     val origin = state.ownPoint
 
+    // Guidance opens in the driving view and the page returns when it ends. Leaving full screen keeps it running.
+    var wasNavigating by rememberSaveable(uid) { mutableStateOf(false) }
     LaunchedEffect(state.navigating) {
+        if (state.navigating == wasNavigating) return@LaunchedEffect
+        wasNavigating = state.navigating
         headingUp = state.navigating
+        fullScreenMap = state.navigating
+        if (state.navigating) focusManager.clearFocus()
     }
 
     LaunchedEffect(origin != null, state.privateDestination) {
@@ -267,6 +180,16 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         gpsBearing = state.ownBearing,
         gpsSpeedMetersPerSecond = state.ownSpeedMps,
     )
+    val latestState by rememberUpdatedState(state)
+    val mapHeadingState = remember(liveHeadingState) {
+        derivedStateOf {
+            val now = latestState
+            if (now.navigating && now.routeProfile == RouteProfile.DRIVING) drivingHeading(
+                now.route, now.ownPoint?.latitude, now.ownPoint?.longitude, now.ownBearing, now.ownSpeedMps,
+                liveHeadingState.value,
+            ) else liveHeadingState.value
+        }
+    }
 
     val directory by produceState<HotlineDirectory?>(null, context) {
         value = withContext(Dispatchers.IO) {
@@ -323,7 +246,6 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         else if (wtPopup != null) { showDirectoryList = false; durationDialog = false; wtPopup = null }
     }
 
-    if (wt?.action != null) { /* handled below after Column */ }
     selectedResource?.let { resource ->
         DirectoryPlaceDetailDialog(
             resource = resource,
@@ -348,299 +270,246 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         )
     }
 
-    val selectSupportMarker: (NearbySupportService) -> Unit = { service ->
-        selectedResource = visibleDirectoryPlaces.firstOrNull { it.id == service.id }
-    }
-    val navigationTarget = state.privateDestination ?: liveUsers.firstOrNull { it.uid == state.navigationTargetUid }
-    val contactNames = profile.contacts.associate { it.linkedUid to it.name }
-    val sharingNames = session.messages.friends.filter { it.uid in state.selected }
-        .map { friend -> contactNames[friend.uid]?.takeIf(String::isNotBlank) ?: friend.username }
-    if (fullScreenMap) {
-        BackHandler { fullScreenMap = false }
-        FullScreenLocationMap(
-            points = points,
-            ownPoint = displayedOwn,
-            route = state.route,
-            destinationName = navigationTarget?.name.orEmpty(),
-            routeWorking = state.routeWorking,
-            routeError = state.routeError,
-            navigating = state.navigating,
-            showOwnPointInBlue = state.navigating || profile.role == AccountRole.SAFE_CONTACT,
-            onExitFullScreen = { fullScreenMap = false },
-            onStopNavigation = controller::stopNavigation,
-            supportServices = supportServices,
-            onSupportSelected = selectSupportMarker,
-            headingUp = headingUp,
-            headingState = liveHeadingState,
-            onToggleHeadingUp = { headingUp = !headingUp },
-            showSavedOnly = showSavedOnly,
-            savedCount = savedMappedCount,
-            onToggleSavedOnly = if (profile.role == AccountRole.USER) ({ showSavedOnly = !showSavedOnly }) else null,
-            routeProfile = state.routeProfile,
-            onUserGesture = { if (headingUp) headingUp = false },
-            showFollowButton = profile.role != AccountRole.USER,
-            sharing = if (profile.role == AccountRole.USER && state.liveActive) {
-                FullScreenSharing(sharingNames, state.expiresAt, controller::stopSharing)
-            } else null,
-        )
-        return
+    val isUser = profile.role == AccountRole.USER
+    val searchPlaces = if (isUser) directoryPlaces else emptyList()
+    val search = rememberMapSearch(uid, origin)
+    val results = rememberMapResults(search, searchPlaces)
+    var sharingOpen by rememberSaveable(uid) { mutableStateOf(false) }
+
+    fun choose(place: DestinationSuggestion) {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        sharingOpen = false
+        search.choose(place)
+        controller.selectPrivateDestination(place.title, place.latitude, place.longitude)
     }
 
-    Column(
-        Modifier.fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm)
-            .padding(bottom = if (profile.role == AccountRole.USER) 88.dp else 16.dp),
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
-    ) {
-        // The title has its own line so it stays whole with large text and long translations.
-        IconButton(onClick = session.navigation::back, modifier = Modifier.testTag("location_back")) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.ui_previous_safe_page))
+    fun editSearch(text: String) {
+        search.edit(text)
+        controller.clearPrivateDestination()
+        if (search.searching && sheetState.stop == MapSheetStop.Peek) sheetState.moveTo(MapSheetStop.Half)
+    }
+
+    fun submitSearch() {
+        if (search.chosen != null) return
+        keyboard?.hide()
+        val first = results.firstOrNull()
+        // Results for older text can still be listed while the newest lookup runs.
+        if (first != null && !search.loading) choose(first)
+        else search.resolve(
+            find = { text ->
+                DestinationAutocompleteClient.resolveFreeText(
+                    context = context,
+                    query = text,
+                    directoryPlaces = searchPlaces,
+                    proximityLatitude = origin?.latitude,
+                    proximityLongitude = origin?.longitude,
+                )
+            },
+            onFound = ::choose,
+        )
+    }
+
+    fun directionsTo(place: DestinationSuggestion) {
+        controller.stopNavigation()
+        if (controller.state.ownPoint != null) {
+            controller.selectPrivateDestination(place.title, place.latitude, place.longitude)
+            controller.startNavigation(routeNotConfigured, routeUnavailable, routeFailed)
+        } else {
+            // Guidance starts by itself once the first position arrives. Selecting drops older queued directions.
+            controller.selectPrivateDestination(place.title, place.latitude, place.longitude)
+            controller.queuePrivateDestination(place.title, place.latitude, place.longitude, autoStart = true)
         }
-        OliveLargeTitle(
-            title = stringResource(R.string.location_map),
-            subtitle = stringResource(
-                if (profile.role == AccountRole.USER) R.string.location_map_user_help else R.string.location_map_contact_help,
+    }
+
+    fun openSharing() {
+        fullScreenMap = false
+        sharingOpen = true
+        sheetState.moveTo(MapSheetStop.Half)
+    }
+
+    // The typed text outlives the choice when the activity is recreated, so match them up again.
+    LaunchedEffect(search) {
+        val kept = controller.state.privateDestination
+        if (search.searching && kept != null && kept.name == search.query) search.choose(kept.asPlace())
+    }
+
+    val destination = state.privateDestination
+    val chosen = search.chosen
+    val place = chosen ?: destination?.asPlace()
+    val routeToChosen = chosen == null ||
+        (destination != null && chosen.latitude == destination.latitude && chosen.longitude == destination.longitude)
+    val content = when {
+        search.searching -> MapSheetContent.Results
+        state.navigating && routeToChosen -> MapSheetContent.Route
+        sharingOpen || place == null -> MapSheetContent.Home
+        else -> MapSheetContent.Place
+    }
+    LaunchedEffect(content, sharingOpen) {
+        val open = content == MapSheetContent.Results || (sharingOpen && content == MapSheetContent.Home)
+        sheetState.moveTo(if (open) MapSheetStop.Half else MapSheetStop.Peek)
+    }
+    LaunchedEffect(sheetState.stop) { if (sheetState.stop == MapSheetStop.Peek) sharingOpen = false }
+
+    val selectSupportMarker: (NearbySupportService) -> Unit = { service ->
+        if (state.navigating) selectedResource = visibleDirectoryPlaces.firstOrNull { it.id == service.id }
+        else choose(
+            DestinationSuggestion(
+                id = "dir:${service.id}",
+                title = service.name,
+                subtitle = service.address,
+                latitude = service.latitude,
+                longitude = service.longitude,
+                kind = DestinationSuggestionKind.DirectoryPlace,
             ),
         )
-        if (profile.role == AccountRole.USER) LocationSharingStatus(
-            active = state.liveActive,
-            names = sharingNames,
-            expiresAt = state.expiresAt,
-            onStop = controller::stopSharing,
-        )
-        if (foregroundDenied) Button(
-            onClick = { permissionScope.launch { if (requestMapAccess(retry = true)) controller.open(configuration) { true } } },
-            modifier = Modifier.fillMaxWidth().testTag("map_allow_location"),
-        ) { Text(stringResource(R.string.app_permissions_request, stringResource(R.string.app_permissions_location)), textAlign = TextAlign.Center) }
-        if (profile.role == AccountRole.USER && requestBackgroundPermission != null) BackgroundLocationButton(
-            requestBackgroundPermission, explainBackground, { explainBackground = false },
-        )
-        FreeUseGpsDestinationCard(
-            controller = controller,
-            state = state,
-            directoryPlaces = if (profile.role == AccountRole.USER) directoryPlaces else emptyList(),
-            routeNotConfigured = routeNotConfigured,
-            routeUnavailable = routeUnavailable,
-            routeFailed = routeFailed,
-        )
-        Surface(
-            Modifier.fillMaxWidth().height(if (profile.role == AccountRole.USER) 390.dp else 260.dp).walkthroughTarget("location_map_card"),
-            shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(0.5.dp, OliveHairline),
-        ) {
-            Box(Modifier.fillMaxSize()) {
-                InteractiveLocationMap(
-                    points = points,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)),
-                    ownPointUid = displayedOwn?.uid,
-                    showOwnPointInBlue = profile.role == AccountRole.SAFE_CONTACT,
-                    route = state.route,
-                    navigationActive = state.navigating,
-                    supportServices = supportServices,
-                    onSupportSelected = selectSupportMarker,
-                    headingUp = headingUp,
-                    headingState = liveHeadingState,
-                    onToggleHeadingUp = { headingUp = !headingUp },
-                    fitSupportServices = showSavedOnly && savedMappedCount > 0,
-                    onUserGesture = { if (headingUp) headingUp = false },
-                    showFollowButton = profile.role != AccountRole.USER,
-                )
-                IconButton(
-                    onClick = { fullScreenMap = true },
-                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
-                        .size(48.dp).shadow(4.dp, CircleShape)
-                        .testTag("location_expand_map"),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = RaisedPaper,
-                        contentColor = Ink,
-                    ),
-                ) {
-                    Icon(Icons.Outlined.Fullscreen, stringResource(R.string.location_expand_map))
-                }
-            }
-        }
-        if (profile.role == AccountRole.USER) {
-            DirectoryMapFilterRow(
-                visibleCount = visibleDirectoryPlaces.size,
-                savedMappedCount = savedMappedCount,
-                showSavedOnly = showSavedOnly,
-                headingUp = headingUp,
-                onToggleSavedOnly = { showSavedOnly = !showSavedOnly },
-                onToggleHeadingUp = { headingUp = !headingUp },
-                onOpenDirectoryList = { showDirectoryList = true },
-            )
-            PrivateRouteControls(
-                controller = controller,
-                state = state,
-                displayedOwn = displayedOwn,
-                onOpenFullScreen = { fullScreenMap = true },
-            )
-            OliveSection(title = stringResource(R.string.share_live_location_with)) {
-                Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-                    Text(
-                        stringResource(R.string.location_contacts_selected, state.selected.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted,
-                    )
-                    if (session.messages.loadingIndex) LoadingSkeleton(SkeletonLayout.Contacts, rows = 1)
-                    else LocationShareFriendPicker(
-                        accountId = uid,
-                        friends = session.messages.friends,
-                        contactNames = contactNames,
-                        selected = state.selected,
-                        enabled = !state.liveActive && !state.working,
-                        onSelectionChange = controller::selectContact,
-                    )
-                    // The status card at the top also stops sharing; this one stays in reach after scrolling.
-                    if (state.liveActive) OutlinedButton(
-                        onClick = controller::stopSharing,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) { Text(stringResource(R.string.stop_sharing_location)) }
-                    else Button(
-                        onClick = { durationDialog = true },
-                        enabled = state.selected.isNotEmpty() && !state.working && !session.localMode,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("start_location_sharing"),
-                    ) {
-                        Icon(Icons.Outlined.LocationOn, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.start_sharing_location))
-                    }
-                    if (session.localMode) Text(
-                        stringResource(R.string.location_firebase_required),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted,
-                    )
-                }
-            }
-        } else {
-            OliveSection {
-                Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.safe_contact_live_location),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Text(stringResource(R.string.safe_contact_live_location_help), style = MaterialTheme.typography.bodySmall, color = Muted)
-                    state.privateDestination?.let { destination ->
-                        Text(
-                            destination.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (liveUsers.isEmpty() && state.privateDestination == null) Text(
-                        stringResource(R.string.location_no_shared_users),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted,
-                    ) else if (liveUsers.isNotEmpty()) {
-                        Text(stringResource(R.string.location_navigation_destination), style = MaterialTheme.typography.labelLarge)
-                        Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            liveUsers.forEach { point ->
-                                FilterChip(
-                                    selected = state.privateDestination == null && point.uid == state.navigationTargetUid,
-                                    onClick = { controller.selectNavigationTarget(point.uid) },
-                                    label = { Text(point.name) },
-                                    enabled = !state.navigating,
-                                )
-                            }
-                        }
-                    }
-                    state.route?.takeIf { state.navigating }?.let { route ->
-                        val progress = displayedOwn?.let { route.progress(it.latitude, it.longitude) }
-                        TripSummaryMetrics(
-                            route = route,
-                            progress = progress,
-                            destinationName = navigationTarget?.name.orEmpty(),
-                            routeProfile = state.routeProfile,
-                        )
-                        displayedOwn?.let { route.nextDirection(it.latitude, it.longitude) }?.let { direction ->
-                            Text(
-                                stringResource(R.string.location_next_direction, direction.text),
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    if (state.routeWorking) LoadingSkeleton(SkeletonLayout.Directions)
-                    if (state.navigating) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(
-                                onClick = { fullScreenMap = true },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("location_full_screen_navigation"),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                            ) {
-                                Icon(Icons.Outlined.Fullscreen, null, Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    stringResource(R.string.location_full_screen_navigation),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Button(
-                                onClick = controller::stopNavigation,
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("location_navigate"),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                            ) {
-                                Icon(Icons.Outlined.Close, null, Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    stringResource(R.string.location_stop_navigation),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    } else {
-                        Button(
-                            onClick = { controller.startNavigation(routeNotConfigured, routeUnavailable, routeFailed) },
-                            enabled = !state.routeWorking && state.ownPoint != null && (state.navigationTargetUid != null || state.privateDestination != null),
-                            modifier = Modifier.fillMaxWidth().testTag("location_navigate"),
-                        ) {
-                            Icon(Icons.Outlined.Navigation, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.location_start_navigation))
-                        }
-                    }
-                    Text(stringResource(R.string.location_route_privacy), style = MaterialTheme.typography.bodySmall, color = Muted)
-                }
-            }
-            OliveSection {
-                OliveRow(
-                    title = stringResource(R.string.share_saved_location),
-                    subtitle = stringResource(R.string.share_saved_location_help),
-                    icon = Icons.Outlined.LocationOn,
-                    iconTint = OliveTileColor.Teal,
-                    divider = false,
-                    trailing = {
-                        Switch(
-                            state.staticSharing,
-                            { controller.updateStaticSharing(configuration, it) },
-                            enabled = !state.working && !session.localMode,
-                            modifier = Modifier.testTag("share_saved_location"),
-                        )
-                    },
-                )
-            }
-        }
-        state.error?.let { AccessibleMessage(it) }
-        state.routeError?.let { AccessibleMessage(it) }
     }
+    val navigationTarget = destination ?: liveUsers.firstOrNull { it.uid == state.navigationTargetUid }
+    val contactNames = profile.contacts.associate { it.linkedUid to it.name }
+    val sharing = if (!isUser) null else FullScreenSharing(
+        names = session.messages.friends.filter { it.uid in state.selected }
+            .map { friend -> contactNames[friend.uid]?.takeIf(String::isNotBlank) ?: friend.username },
+        expiresAt = state.expiresAt,
+        onStop = controller::stopSharing,
+        active = state.liveActive,
+        onShare = ::openSharing,
+    )
+    val guiding = state.navigating && fullScreenMap
+
+    // The last enabled handler wins: lower the sheet, then clear the search, then leave full screen.
+    BackHandler(fullScreenMap) { fullScreenMap = false }
+    BackHandler(!guiding && (search.searching || chosen != null)) { editSearch("") }
+    BackHandler(!guiding && !fullScreenMap && content != MapSheetContent.Results && sheetState.stop != MapSheetStop.Peek) {
+        sheetState.moveTo(MapSheetStop.Peek)
+    }
+
+    val showSheet = !fullScreenMap || content == MapSheetContent.Results || content == MapSheetContent.Place
+    FullScreenLocationMap(
+        points = points,
+        ownPoint = displayedOwn,
+        route = state.route,
+        routeError = state.routeError,
+        navigating = state.navigating,
+        showOwnPointInBlue = state.navigating || !isUser,
+        onExitFullScreen = { fullScreenMap = false },
+        onStopNavigation = controller::stopNavigation,
+        supportServices = supportServices,
+        onSupportSelected = selectSupportMarker,
+        headingUp = headingUp,
+        headingState = mapHeadingState,
+        onToggleHeadingUp = { headingUp = !headingUp },
+        showSavedOnly = showSavedOnly,
+        savedCount = savedMappedCount,
+        onUserGesture = { if (headingUp) headingUp = false },
+        sharing = sharing,
+        fullScreen = fullScreenMap,
+        onEnterFullScreen = { fullScreenMap = true },
+        focusPlace = chosen?.let { it.latitude to it.longitude },
+        sheetPeek = with(LocalDensity.current) { sheetState.heights.peek.toDp() },
+        topBar = {
+            Column(
+                Modifier.fillMaxWidth().padding(top = OliveSpace.sm),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+            ) {
+                MapSearchBar(
+                    query = search.query,
+                    onEdit = ::editSearch,
+                    onSubmit = ::submitSearch,
+                    onBack = session.navigation::back,
+                    modifier = Modifier.padding(start = 12.dp, end = LocalTopEndReserve.current + 12.dp)
+                        .widthIn(max = 560.dp).fillMaxWidth(),
+                )
+                if (isUser && !fullScreenMap && content != MapSheetContent.Results) Box(Modifier.padding(horizontal = 12.dp)) {
+                    DirectoryMapFilterRow(
+                        visibleCount = visibleDirectoryPlaces.size,
+                        savedMappedCount = savedMappedCount,
+                        showSavedOnly = showSavedOnly,
+                        headingUp = headingUp,
+                        onToggleSavedOnly = { showSavedOnly = !showSavedOnly },
+                        onToggleHeadingUp = { headingUp = !headingUp },
+                        onOpenDirectoryList = { showDirectoryList = true },
+                    )
+                }
+            }
+        },
+        sheet = if (!showSheet) null else ({ space ->
+            MapSheet(
+                state = sheetState,
+                availableHeight = space.available,
+                topReserve = space.topReserve,
+                bottomClearance = space.bottomClearance,
+                peek = {
+                    if (sharing != null && (state.liveActive || content == MapSheetContent.Home)) LocationSharingBar(sharing)
+                    MapProblems(state, foregroundDenied) {
+                        permissionScope.launch {
+                            if (requestMapAccess(retry = true)) controller.open(configuration) { true }
+                        }
+                    }
+                    when (content) {
+                        MapSheetContent.Results -> Text(
+                            stringResource(R.string.map4_results),
+                            Modifier.semantics { heading() },
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        MapSheetContent.Route -> ActiveRouteCard(
+                            state = state,
+                            own = displayedOwn,
+                            destinationName = navigationTarget?.name.orEmpty(),
+                            onFullScreen = { fullScreenMap = true; headingUp = true },
+                            onStop = controller::stopNavigation,
+                        )
+                        MapSheetContent.Place -> if (place != null) MapPlaceCard(
+                            place = place,
+                            ownPoint = origin,
+                            routeProfile = state.routeProfile,
+                            busy = state.routeWorking && !state.navigating,
+                            onRouteProfile = controller::setRouteProfile,
+                            onDirections = { directionsTo(place) },
+                            onShare = if (isUser) ::openSharing else null,
+                            onDetails = allDirectoryPlaces.firstOrNull { isUser && "dir:${it.id}" == place.id }
+                                ?.let { resource -> { selectedResource = resource } },
+                            onClose = { editSearch("") },
+                        ) else Unit
+                        MapSheetContent.Home -> if (!isUser) ContactNavigationChoices(
+                            state = state,
+                            liveUsers = liveUsers,
+                            onTarget = controller::selectNavigationTarget,
+                            onRouteProfile = controller::setRouteProfile,
+                            onStart = { controller.startNavigation(routeNotConfigured, routeUnavailable, routeFailed) },
+                        ) else Unit
+                    }
+                },
+                content = {
+                    if (content == MapSheetContent.Results) MapSearchResults(results, search.loading, origin, ::choose)
+                    else if (isUser) {
+                        if (requestBackgroundPermission != null) BackgroundLocationButton(
+                            requestBackgroundPermission, explainBackground, { explainBackground = false },
+                        )
+                        MapSharingChoices(
+                            accountId = uid,
+                            state = state,
+                            friends = session.messages.friends,
+                            contactNames = contactNames,
+                            loadingFriends = session.messages.loadingIndex,
+                            canShare = !session.localMode,
+                            onSelect = controller::selectContact,
+                            onStart = { durationDialog = true },
+                            onStop = controller::stopSharing,
+                        )
+                    } else {
+                        Text(
+                            stringResource(R.string.safe_contact_live_location_help),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Muted,
+                        )
+                        SavedLocationSharingRow(state.staticSharing, !state.working && !session.localMode) {
+                            controller.updateStaticSharing(configuration, it)
+                        }
+                    }
+                },
+            )
+        }),
+    )
     if (profile.role == AccountRole.USER && durationDialog) {
         ShareDurationDialog(
             inWindow = wtPopup == "dur",
@@ -665,6 +534,19 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         )
     }
 }
+
+/** What the map sheet is about at the moment. */
+private enum class MapSheetContent { Home, Results, Place, Route }
+
+/** Shows a destination that did not come from the search as a place. */
+private fun MapLocationPoint.asPlace() = DestinationSuggestion(
+    id = uid,
+    title = name,
+    subtitle = "",
+    latitude = latitude,
+    longitude = longitude,
+    kind = DestinationSuggestionKind.Address,
+)
 
 /**
  * Renders the searchable friend picker used to choose live location recipients.

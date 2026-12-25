@@ -29,8 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -43,6 +41,7 @@ import androidx.core.content.edit
 import com.olive.app.R
 import com.olive.app.data.location.CoverLocation
 import com.olive.app.data.news.*
+import com.olive.app.ui.covers.rememberCoverSearchSubmit
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveIconButton as IconButton
@@ -234,12 +233,7 @@ internal fun NewsCover(
         }
         completedRequest = request
     }
-    LaunchedEffect(query) {
-        if (session.account.interceptSearchAsync(query)) query = ""
-    }
-    LaunchedEffect(locationEditorOpen, locationDraft) {
-        if (locationEditorOpen && session.account.interceptSearchAsync(locationDraft)) locationDraft = ""
-    }
+    val submitSearch = rememberCoverSearchSubmit(session, interactive) { query = "" }
     val locationSaveScope = rememberCoroutineScope()
     var savingLocation by remember { mutableStateOf(false) }
     if (locationEditorOpen) NewsLocationDialog(locationDraft, { value ->
@@ -250,9 +244,10 @@ internal fun NewsCover(
             savingLocation = true
             locationSaveScope.launch {
                 try {
-                    if (!session.account.interceptSearchAsync(candidate) &&
-                        locationEditorOpen && locationDraft == candidate
-                    ) {
+                    if (session.account.interceptSearchAsync(candidate)) {
+                        locationDraft = ""
+                        locationEditorOpen = false
+                    } else if (locationEditorOpen && locationDraft == candidate) {
                         customPlace = candidate.trim()
                         currentPlace = customPlace
                         locationPreferences.edit { putString(locationPreferenceKey, customPlace) }
@@ -272,8 +267,6 @@ internal fun NewsCover(
         refresh++
     })
     val reading = selected != null
-    // Narrow screens and large text give the edition switch its own line so the masthead stays whole.
-    val scopeBelow = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE || LocalConfiguration.current.screenWidthDp < 400
     Box(Modifier.fillMaxSize().clipToBounds()) {
         Scaffold(
             modifier = if (reading) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier,
@@ -283,45 +276,37 @@ internal fun NewsCover(
                 Column {
                     TopAppBar(
                         title = {
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        Icons.Outlined.Newspaper,
-                                        null,
-                                        Modifier.size(22.dp).testTag("cover_brand_news"),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        uiText(R.string.ui_daily_digest),
-                                        fontFamily = FontFamily.Serif,
-                                        fontSize = 21.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                                if (tab == "Today") Text(
-                                    if (scope == NewsScope.LOCAL) uiText(R.string.local_edition)
-                                    else uiText(R.string.global_edition),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Muted,
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Outlined.Newspaper,
+                                    null,
+                                    Modifier.size(30.dp).testTag("cover_brand_news"),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    uiText(R.string.ui_daily_digest),
+                                    fontFamily = FontFamily.Serif,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Ink,
                                 )
                             }
                         },
                         actions = {
                             if (tab == "Today") {
-                                if (!scopeBelow) NewsScopeToggle(scope, { scope = it }, Modifier.padding(end = 2.dp))
                                 IconButton(
                                     onClick = { refresh++ },
                                     enabled = !loading,
                                     modifier = Modifier.size(48.dp),
-                                ) { Icon(Icons.Outlined.Refresh, uiText(R.string.refresh), Modifier.size(20.dp)) }
+                                ) { Icon(Icons.Outlined.Refresh, uiText(R.string.refresh), Modifier.size(26.dp)) }
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = Cream),
                     )
-                    if (scopeBelow && tab == "Today") NewsScopeToggle(
-                        scope, { scope = it }, Modifier.padding(start = OliveSpace.lg, bottom = OliveSpace.sm),
+                    if (tab == "Today") NewsScopeToggle(
+                        scope, { scope = it },
+                        Modifier.padding(start = OliveSpace.lg, end = OliveSpace.lg, bottom = OliveSpace.sm),
                     )
                     HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
                 }
@@ -331,7 +316,7 @@ internal fun NewsCover(
                     HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
                     NavigationBar(
                         modifier = Modifier.testTag("cover_navigation"),
-                        containerColor = Cream,
+                        containerColor = ElevatedPaper,
                         tonalElevation = 0.dp,
                     ) {
                     listOf("Today", "Saved", "Account").forEach { choice ->
@@ -360,9 +345,16 @@ internal fun NewsCover(
                                         "Today" -> Icons.AutoMirrored.Outlined.Article
                                         "Saved" -> if (tab == choice) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder
                                         else -> Icons.Outlined.PersonOutline
-                                    }, null
+                                    }, null, Modifier.size(26.dp)
                                 )
                             },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                                indicatorColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = Muted,
+                                unselectedTextColor = Muted,
+                            ),
                             label = {
                                 Text(
                                     // Opens the selected news section or saved-article view.
@@ -396,6 +388,7 @@ internal fun NewsCover(
                                 search = { value ->
                                     query = value
                                 },
+                                submitSearch = { submitSearch(query) },
                                 changeScope = { scope = it },
                                 editLocation = {
                                     locationDraft = currentPlace
@@ -421,6 +414,7 @@ internal fun NewsCover(
                 }
             }
         }
+        // Hangs from the top edge of the bar. The Account page has no bar buttons at that end.
         if (tab == "Account" && !reading) {
             com.olive.app.ui.shared.AppearancePullChain(
                 modifier = Modifier.align(Alignment.TopEnd)

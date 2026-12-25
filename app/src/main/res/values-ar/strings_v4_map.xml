@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Map search, place card, sharing status and driving view. -->
+<resources>
+    <string name="map4_search_hint">ابحث هنا</string>
+    <string name="map4_clear_search">مسح البحث</string>
+    <string name="map4_results">النتائج</string>
+    <string name="map4_no_results">لم يتم العثور على أماكن</string>
+    <string name="map4_distance_away">على بُعد %1$s</string>
+    <string name="map4_directions">الاتجاهات</string>
+    <string name="map4_share_location">مشاركة الموقع</string>
+    <string name="map4_details">التفاصيل</string>
+    <string name="map4_show_more">عرض المزيد</string>
+    <string name="map4_show_less">عرض أقل</string>
+    <string name="map4_stop">إيقاف</string>
+    <string name="map4_share">مشاركة</string>
+    <string name="map4_left_hours">متبقٍ %1$d س %2$d د</string>
+    <string name="map4_left_minutes">متبقٍ %1$d د</string>
+    <string name="map4_left_moment">متبقٍ أقل من دقيقة</string>
+    <string name="map4_exit_full_screen">الخروج من ملء الشاشة</string>
+    <string name="map4_recenter">إعادة التوسيط</string>
+    <string name="map4_finding_route">جارٍ البحث عن مسارك…</string>
+    <string name="map4_resume">استئناف</string>
+    <string name="map4_end">إنهاء</string>
+</resources>

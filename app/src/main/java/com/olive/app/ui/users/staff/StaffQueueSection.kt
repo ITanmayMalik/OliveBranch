@@ -179,7 +179,7 @@ private fun StaffQueueGroup(
         OliveSection(title = groupTitle, content = rows)
         return
     }
-    // People waiting for a reply get a larger heading and an outlined, tinted group of their own.
+    // People waiting for a reply get a larger heading and an outlined group of their own.
     Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         Text(
             groupTitle,
@@ -190,8 +190,9 @@ private fun StaffQueueGroup(
         Surface(
             modifier = Modifier.fillMaxWidth().oliveLayer(OliveLevel.Card, waitingShape),
             shape = waitingShape,
-            color = oliveTintWash(reason.tint(), ElevatedPaper, if (LocalOliveDark.current) .16f else .09f),
+            color = ElevatedPaper,
             contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(2.dp, oliveReadableTint(reason.tint(), ElevatedPaper)),
         ) { Column(content = rows) }
     }
 }

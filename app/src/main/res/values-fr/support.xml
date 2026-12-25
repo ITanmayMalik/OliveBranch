@@ -51,8 +51,6 @@
     <string name="support_open_failed">Aucune application ne peut ouvrir ce lien.</string>
     <string name="support_open_dialer">Ouvrir le composeur</string>
     <string name="support_dial_label">Ouvrir le composeur pour %1$s, %2$s</string>
-    <string name="support_service_details">Détails du service</string>
-    <string name="support_details_label">Voir les détails du service %1$s</string>
     <string name="support_canada">Partout au Canada</string>
     <string name="support_region_ab">Alberta</string>
     <string name="support_region_bc">Colombie-Britannique</string>

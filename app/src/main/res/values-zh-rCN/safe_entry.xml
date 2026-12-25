@@ -11,7 +11,6 @@
     <string name="entry_recommended">%1$s · 推荐</string>
     <string name="entry_recommend_pin">请使用此人不知道的独立应用 PIN 码。设备锁也可通过手机的 PIN 码、图案或密码打开。</string>
     <string name="entry_recommend_device">如果此人无法解锁您的手机，建议使用设备锁。</string>
-    <string name="entry_new_pin_description">创建独立的 4 至 6 位应用 PIN 码。请勿使用手机的 PIN 码。</string>
     <string name="entry_device_description">使用 Android 指纹、受支持的人脸识别，或手机的 PIN 码、图案或密码。无需独立的应用 PIN 码。</string>
     <string name="entry_device_unavailable">请在 Android 设置中设置屏幕锁定以使用设备锁，或选择新 PIN 码。</string>
     <string name="entry_confirm_setup">确认您的身份以设置安全进入方式。</string>

@@ -105,8 +105,6 @@ internal class SessionConversations(
             state.activeConversation = conversation
             state.message = null
             conversationActions.markConversationRead(conversation)
-            state.chatQuickExitHintVisible = state.accountRole == AccountRole.USER && !chatQuickExitHintShown
-            if (state.chatQuickExitHintVisible) chatQuickExitHintShown = true
 
             if (secureChatRepository == null || (conversation.type == "SUPPORT" && conversation.participantIds.size < 2)) {
                 activeRoomKey = null
@@ -558,17 +556,6 @@ internal class SessionConversations(
                     }
                         .unsend(conversation.id, chat, device.uid)
                 }
-            }
-        }
-    }
-
-    /**
-     * Hides the quick exit hint in the current chat.
-     */
-    fun dismissChatQuickExitHint() {
-        with(runtime) {
-            with(state) {
-                chatQuickExitHintVisible = false
             }
         }
     }

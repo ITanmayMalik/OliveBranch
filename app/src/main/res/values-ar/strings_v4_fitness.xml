@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitness_v4_no_match">لم نعثر على هذا الطعام.</string>
+    <string name="fitness_v4_search_down">البحث عن الطعام لا يعمل الآن.</string>
+    <string name="fitness_v4_add_yourself">أضِفه بنفسك</string>
+    <!-- Same order as commonFoodFacts. The first part is the name; the rest are extra search words. -->
+    <string-array name="fitness_v4_common_foods">
+        <item>بيتزا بالجبن</item>
+        <item>همبرغر|برغر</item>
+        <item>بطاطس مقلية</item>
+        <item>صدر دجاج مطبوخ</item>
+        <item>لحم بقري مفروم مطبوخ</item>
+        <item>سلمون مطبوخ</item>
+        <item>تونة معلبة بالماء</item>
+        <item>بيض مسلوق</item>
+        <item>أرز أبيض مطبوخ</item>
+        <item>أرز بني مطبوخ</item>
+        <item>معكرونة مطبوخة|سباغيتي</item>
+        <item>خبز أبيض|توست</item>
+        <item>خبز القمح الكامل|خبز أسمر</item>
+        <item>شوفان مطبوخ|عصيدة</item>
+        <item>بطاطس مسلوقة</item>
+        <item>موز</item>
+        <item>تفاح</item>
+        <item>برتقال</item>
+        <item>فراولة</item>
+        <item>عنب</item>
+        <item>أفوكادو</item>
+        <item>طماطم|بندورة</item>
+        <item>جزر</item>
+        <item>بروكلي مطبوخ</item>
+        <item>خيار</item>
+        <item>خس|سلطة خضراء</item>
+        <item>حليب قليل الدسم</item>
+        <item>زبادي سادة|لبن</item>
+        <item>جبن شيدر</item>
+        <item>زبدة مملحة</item>
+        <item>زبدة الفول السوداني</item>
+        <item>لوز|مكسرات</item>
+        <item>عدس مطبوخ</item>
+        <item>فاصوليا حمراء مطبوخة</item>
+        <item>حمص مطبوخ</item>
+        <item>توفو</item>
+        <item>قهوة سوداء</item>
+        <item>عصير برتقال</item>
+        <item>كولا|مشروب غازي</item>
+        <item>شوكولاتة بالحليب</item>
+        <item>آيس كريم فانيليا|بوظة</item>
+        <item>كرواسون</item>
+    </string-array>
+</resources>

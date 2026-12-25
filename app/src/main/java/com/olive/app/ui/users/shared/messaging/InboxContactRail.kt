@@ -20,8 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -196,15 +194,14 @@ private fun RailItem(
 private fun AddAvatar() {
     val scheme = MaterialTheme.colorScheme
     Box(
-        Modifier.size(RailAvatarSize).clip(CircleShape).background(scheme.primaryContainer)
-            .border(2.dp, scheme.primary, CircleShape),
+        Modifier.size(RailAvatarSize).clip(CircleShape).background(scheme.primary),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Outlined.Add, null, Modifier.size(30.dp), tint = scheme.primary)
+        Icon(Icons.Outlined.Add, null, Modifier.size(34.dp), tint = scheme.onPrimary)
     }
 }
 
-/** Avatar inside a green ring. The ring is bright and thick for unread chats and quiet for the rest. */
+/** Avatar inside a ring. The ring is thick and green for unread chats and neutral for the rest. */
 @Composable
 internal fun InboxRingAvatar(
     name: String,
@@ -213,9 +210,7 @@ internal fun InboxRingAvatar(
     highlighted: Boolean = false,
     symbol: ImageVector? = null,
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val ring = if (highlighted) Brush.linearGradient(listOf(OliveDepth.mint, primary, OliveTileColor.Sky))
-    else SolidColor(primary.copy(alpha = .34f))
+    val ring = if (highlighted) MaterialTheme.colorScheme.primary else OliveHairline
     Box(
         modifier.size(size).border(if (highlighted) 3.dp else 1.5.dp, ring, CircleShape),
         contentAlignment = Alignment.Center,

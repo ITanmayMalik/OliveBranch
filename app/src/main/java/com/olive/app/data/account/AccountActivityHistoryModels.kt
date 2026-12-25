@@ -311,8 +311,8 @@ fun profileChanges(before: UserProfile, after: UserProfile): List<FieldChange> =
     changed("Email", before.email, after.email)
     changed(
         "Email notifications",
-        if (before.emailCommunicationConsent) "Enabled" else "Disabled",
-        if (after.emailCommunicationConsent) "Enabled" else "Disabled",
+        if (before.emailCommunicationConsent && before.emailNotificationsEnabled) "Enabled" else "Disabled",
+        if (after.emailCommunicationConsent && after.emailNotificationsEnabled) "Enabled" else "Disabled",
     )
     changed("Cover app", before.coverType.title, after.coverType.title)
     if (before.triggerHash != after.triggerHash) add(

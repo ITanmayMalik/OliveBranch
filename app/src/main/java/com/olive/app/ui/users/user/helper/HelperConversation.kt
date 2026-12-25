@@ -2,6 +2,7 @@
 package com.olive.app.ui.users.user.helper
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -38,7 +39,10 @@ internal class HelperTurn(
     val pause: suspend (Int) -> Unit = {},
 )
 
-/** Holds the messages for one visit. Nothing here is written to disk or logged. */
+/**
+ * Holds the chats for one visit: the open one and the earlier ones listed at the side. Nothing here is written to disk
+ * or logged, and [clear] forgets all of them.
+ */
 internal class HelperConversation(private val scope: CoroutineScope, private val model: HelperModel) {
     val messages = mutableStateListOf<HelperMessage>()
     var busy by mutableStateOf(false)
@@ -49,6 +53,53 @@ internal class HelperConversation(private val scope: CoroutineScope, private val
     private var job: Job? = null
     private var actionJob: Job? = null
     private var nextId = 0
+
+    /** The open chat. It joins [chats] with its first question. */
+    var current by mutableIntStateOf(0)
+        private set
+    private var lastChat = 0
+
+    /** Chats with at least one question, newest first. */
+    val chats = mutableStateListOf<Int>()
+    // Messages of the chats that are not open.
+    private val kept = mutableMapOf<Int, List<HelperMessage>>()
+
+    /** The first question of a chat, used as its title. */
+    fun title(chat: Int): String =
+        (if (chat == current) messages else kept[chat].orEmpty()).firstOrNull { it.fromUser }?.text.orEmpty()
+
+    /** Starts an empty chat and keeps the one that was open in the list. */
+    fun newChat() {
+        if (messages.isEmpty()) return
+        leave()
+        current = ++lastChat
+    }
+
+    /** Shows an earlier chat again. */
+    fun open(chat: Int) {
+        if (chat == current || chat !in chats) return
+        leave()
+        current = chat
+        messages.addAll(kept.remove(chat).orEmpty())
+    }
+
+    fun delete(chat: Int) {
+        if (chat == current) {
+            leave()
+            current = ++lastChat
+        }
+        chats.remove(chat)
+        kept.remove(chat)
+    }
+
+    /** Puts the open chat away. A reply still being written stops, and nothing typed or waiting follows to the next one. */
+    private fun leave() {
+        stop()
+        if (messages.isNotEmpty()) kept[current] = messages.toList()
+        messages.clear()
+        input = ""
+        pending = null
+    }
 
     /**
      * Returns false when the question was not accepted. While a reply is being written only an urgent
@@ -65,6 +116,7 @@ internal class HelperConversation(private val scope: CoroutineScope, private val
             if (!HelperSafety.isUrgent(asked)) return false
             stop()
         }
+        if (current !in chats) chats.add(0, current)
         messages += HelperMessage(nextId++, fromUser = true, text = asked)
         busy = true
         if (turn != null) {
@@ -91,9 +143,12 @@ internal class HelperConversation(private val scope: CoroutineScope, private val
         engine: HelperEngine, asked: String, modelReady: Boolean, languageTag: String, turn: HelperTurn,
     ) {
         val source = turn.source()
+        // The last answer lets a follow-up such as "what about hers?" work, but only for the same account.
+        val earlier = messages.lastOrNull { !it.fromUser && it.reply != null }
         val (reply, owner) = withContext(Dispatchers.Default) {
             val context = source?.let { buildHelperContext(it, asked) }
-            turn.assistant.reply(asked, context) to context?.ownerUid
+            val previous = earlier?.reply?.takeIf { context != null && earlier.ownerUid == context.ownerUid }
+            turn.assistant.reply(asked, context, previous) to context?.ownerUid
         }
         // Someone in danger never waits for a typing effect.
         if (!reply.answer.urgent) turn.pause(reply.answer.text.length)
@@ -115,8 +170,14 @@ internal class HelperConversation(private val scope: CoroutineScope, private val
     /** Runs one confirmed action at a time and adds its result, such as whether a plan step was saved. */
     fun act(perform: suspend () -> String?) {
         if (actionJob?.isActive == true) return
+        val asked = current
         actionJob = scope.launch {
-            perform()?.let { messages += HelperMessage(nextId++, fromUser = false, text = it) }
+            perform()?.let {
+                val result = HelperMessage(nextId++, fromUser = false, text = it)
+                // The result belongs to the chat it was confirmed in, and is dropped if that chat was deleted.
+                if (asked == current) messages += result
+                else kept[asked]?.let { earlier -> kept[asked] = earlier + result }
+            }
         }
     }
 
@@ -162,12 +223,14 @@ internal class HelperConversation(private val scope: CoroutineScope, private val
         busy = false
     }
 
-    /** Forgets the messages, the typed words and any action waiting for a yes. */
+    /** Forgets every chat, the typed words and any action waiting for a yes. */
     fun clear() {
         stop()
         actionJob?.cancel()
         actionJob = null
         messages.clear()
+        chats.clear()
+        kept.clear()
         input = ""
         pending = null
     }

@@ -13,6 +13,4 @@
     <string name="inbox_rail_request_caption">想与您建立联系</string>
     <string name="inbox_rail_note_for">关于%1$s的私密备注</string>
     <string name="inbox_rail_invite_prompt">分享邀请</string>
-    <string name="inbox_rail_add_title">建立您信任的圈子</string>
-    <string name="inbox_rail_add_message">由您决定添加谁，不必着急。</string>
 </resources>

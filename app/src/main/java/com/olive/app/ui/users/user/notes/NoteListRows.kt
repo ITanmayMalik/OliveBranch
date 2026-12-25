@@ -62,11 +62,8 @@ import com.olive.app.ui.shared.OliveLevel
 import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton as TextButton
-import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.oliveCorners
 import com.olive.app.ui.shared.oliveLayer
-import com.olive.app.ui.shared.oliveReadableTint
-import com.olive.app.ui.shared.oliveTintWash
 import com.olive.app.ui.users.user.documents.NoteAttachmentPreviewStrip
 import com.olive.app.ui.users.user.documents.SafetyDocumentsController
 import java.time.Instant
@@ -74,23 +71,24 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** Small tinted kind chip with optional attachment mark, shared by board and trash cards. */
+/** Kind chip with its own icon and name, plus an optional attachment mark. Shared by board and trash cards. */
 @Composable
 internal fun NoteKindLine(kind: PrivateEntryKind, attachments: Int, attachmentTag: String) {
     val isIncident = kind == PrivateEntryKind.Incident
-    val tint = if (isIncident) OliveTileColor.Rose else OliveTileColor.Honey
-    // Incident cards are already tinted, so their chip needs a stronger wash to stay visible.
-    val wash = oliveTintWash(tint, ElevatedPaper, if (isIncident) .26f else .14f)
-    val content = oliveReadableTint(tint, wash)
+    val accent = noteAccent(kind)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-        Box(
-            modifier = Modifier.clip(OlivePill).background(wash)
-                .padding(horizontal = 10.dp, vertical = 3.dp),
+        Row(
+            modifier = Modifier.clip(OlivePill).background(ElevatedPaper)
+                .border(1.dp, accent.copy(alpha = .5f), OlivePill)
+                .padding(horizontal = 10.dp, vertical = OliveSpace.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            Icon(noteKindIcon(kind), contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
             Text(
                 stringResource(if (isIncident) R.string.incident else R.string.note),
                 style = MaterialTheme.typography.labelMedium,
-                color = content,
+                color = accent,
                 fontWeight = FontWeight.SemiBold,
             )
         }
@@ -102,7 +100,7 @@ internal fun NoteKindLine(kind: PrivateEntryKind, attachments: Int, attachmentTa
                 Icons.Outlined.AttachFile,
                 contentDescription = stringResource(R.string.note_attachment_count, attachments),
                 tint = Muted,
-                modifier = Modifier.size(16.dp).testTag(attachmentTag),
+                modifier = Modifier.size(20.dp).testTag(attachmentTag),
             )
             Text(attachments.toString(), style = MaterialTheme.typography.labelSmall, color = Muted)
         }
@@ -112,7 +110,7 @@ internal fun NoteKindLine(kind: PrivateEntryKind, attachments: Int, attachmentTa
 /** Soft bars standing in for hidden words. Their widths are fixed, so they say nothing about the real text. */
 @Composable
 private fun HiddenLines() {
-    val ink = MaterialTheme.colorScheme.primary.copy(alpha = .2f)
+    val ink = Muted.copy(alpha = .22f)
     Column(
         Modifier.fillMaxWidth().padding(vertical = OliveSpace.xs),
         verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
@@ -156,7 +154,7 @@ internal fun ConcealedNotePreviewRow(
                     if (revealed) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                     contentDescription = null,
                     tint = accent,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(20.dp),
                 )
                 Text(
                     stringResource(if (revealed) R.string.notes_keep_hide else R.string.notes_keep_show),
@@ -185,7 +183,7 @@ private fun RevealedIncidentLine(entry: PrivateEntry) {
     )
 }
 
-/** Raised green paper that opens on tap and, when [onSelect] is given, selects on a long press. */
+/** Raised paper in the colour of its kind. It opens on tap and, when [onSelect] is given, selects on a long press. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NotePaper(
@@ -203,8 +201,8 @@ private fun NotePaper(
             modifier.fillMaxWidth()
                 .oliveLayer(OliveLevel.Card, shape)
                 .clip(shape)
-                .background(noteShade(entry.id, entry.kind))
-                .border(if (chosen) 3.dp else 1.dp, if (chosen) primary else primary.copy(alpha = .22f), shape)
+                .background(noteShade(entry.kind))
+                .border(if (chosen) 3.dp else 1.dp, if (chosen) primary else noteAccent(entry.kind).copy(alpha = .35f), shape)
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onSelect,
@@ -279,7 +277,7 @@ internal fun PrivateNoteCard(
                         if (entry.pinned) Icons.Filled.FilledPushPin else Icons.Outlined.PushPin,
                         stringResource(if (entry.pinned) R.string.ui_unpin_entry else R.string.ui_pin_entry),
                         tint = if (entry.pinned) MaterialTheme.colorScheme.primary else Muted,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
@@ -288,9 +286,7 @@ internal fun PrivateNoteCard(
             Modifier.fillMaxWidth().padding(end = 10.dp, bottom = OliveSpace.sm),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (entry.kind == PrivateEntryKind.Incident || entry.attachmentIds.isNotEmpty()) {
-                NoteKindLine(entry.kind, entry.attachmentIds.size, "private_entry_attachment_icon")
-            }
+            NoteKindLine(entry.kind, entry.attachmentIds.size, "private_entry_attachment_icon")
             if (revealed) RevealedIncidentLine(entry)
             ConcealedNotePreviewRow(
                 body = entry.body,
@@ -387,7 +383,7 @@ internal fun SharedPrivateNoteCard(
                     Icons.Outlined.FolderShared,
                     null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(20.dp),
                 )
                 Text(
                     sharedByLabel,

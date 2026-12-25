@@ -39,22 +39,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.shared.BurnedOrange
-import com.olive.app.ui.shared.CarbohydrateBlue
 import com.olive.app.ui.shared.CarbohydrateGold
 import com.olive.app.ui.shared.DistanceGreen
 import com.olive.app.ui.shared.EatenBrown
 import com.olive.app.ui.shared.FatPlum
-import com.olive.app.ui.shared.FatPlumLight
 import com.olive.app.ui.shared.FitnessAccent
-import com.olive.app.ui.shared.FitnessDarkCard
 import com.olive.app.ui.shared.FitnessSurface
 import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.LightSage
 import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.Muted
-import com.olive.app.ui.shared.Paper
+import com.olive.app.ui.shared.OliveProgressTrack
 import com.olive.app.ui.shared.ProteinGreen
-import com.olive.app.ui.shared.ProteinLime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.ceil
@@ -353,7 +349,7 @@ private fun HistoryLegendItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Spacer(Modifier.size(9.dp).background(series.color, CircleShape))
+        Spacer(Modifier.size(12.dp).background(series.color, CircleShape))
         Column {
             Text(series.name, color = Ink, style = MaterialTheme.typography.labelMedium)
             Text(
@@ -583,7 +579,8 @@ internal fun FitnessActivityDashboard(snapshot: FitnessSnapshot) {
             contentDescription = description
         },
         shape = FitnessCardShape,
-        colors = CardDefaults.cardColors(containerColor = FitnessDarkCard),
+        colors = CardDefaults.cardColors(containerColor = FitnessSurface, contentColor = Ink),
+        border = FitnessCardBorder,
         elevation = FitnessCardElevation,
     ) {
         Column(
@@ -592,7 +589,7 @@ internal fun FitnessActivityDashboard(snapshot: FitnessSnapshot) {
         ) {
             Text(
                 stringResource(R.string.daily_activity),
-                color = Paper,
+                color = Ink,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -608,17 +605,17 @@ internal fun FitnessActivityDashboard(snapshot: FitnessSnapshot) {
                     DashboardMetric(
                         snapshot.stepsToday.toString(),
                         stringResource(R.string.fitness_steps_unit),
-                        ProteinLime,
+                        FitnessAccent,
                     )
                     DashboardMetric(
                         String.format(Locale.ROOT, "%.2f", distance),
                         stringResource(R.string.fitness_kilometres_unit),
-                        CarbohydrateBlue,
+                        DistanceGreen,
                     )
                     DashboardMetric(
                         burned.roundToInt().toString(),
                         stringResource(R.string.fitness_kilocalories_unit),
-                        FatPlumLight,
+                        BurnedOrange,
                     )
                 }
                 ActivityProgressRings(progress)
@@ -639,8 +636,8 @@ private fun DashboardMetric(value: String, label: String, color: Color) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Spacer(Modifier.size(13.dp).background(color, CircleShape))
-        Text(value, color = Paper, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(label, color = Paper)
+        Text(value, color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(label, color = Muted)
     }
 }
 
@@ -649,14 +646,15 @@ private fun DashboardMetric(value: String, label: String, color: Color) {
  */
 @Composable
 private fun ActivityProgressRings(progress: Float) {
+    val colours = listOf(FitnessAccent, DistanceGreen, BurnedOrange)
+    val track = OliveProgressTrack
     Canvas(Modifier.size(142.dp)) {
         val centre = Offset(size.width / 2f, size.height / 2f)
         val widths = floatArrayOf(11.dp.toPx(), 10.dp.toPx(), 9.dp.toPx())
         val radii = floatArrayOf(size.minDimension * 0.43f, size.minDimension * 0.32f, size.minDimension * 0.21f)
-        val colours = listOf(ProteinLime, CarbohydrateBlue, FatPlumLight)
         radii.indices.forEach { index ->
             drawCircle(
-                color = Paper.copy(alpha = 0.12f),
+                color = track,
                 radius = radii[index],
                 center = centre,
                 style = Stroke(widths[index]),

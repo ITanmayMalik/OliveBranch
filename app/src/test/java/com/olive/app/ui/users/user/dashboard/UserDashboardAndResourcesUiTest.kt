@@ -28,6 +28,7 @@ import com.olive.app.support.OliveUiTestHost
 import com.olive.app.support.createUiTestSession
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -110,6 +111,7 @@ class UserDashboardAndResourcesUiTest {
             var screenStage by mutableIntStateOf(0)
             var kindLabel = ""
             var regionLabel = ""
+            val opened = mutableListOf<Pair<String, Boolean>>()
             val sampleHotline = HotlineResource(
                 id = "h1",
                 region = "AB",
@@ -135,7 +137,7 @@ class UserDashboardAndResourcesUiTest {
                             resource = sampleHotline,
                             saved = true,
                             onToggleSave = {},
-                            onOpen = { _, _ -> },
+                            onOpen = { value, dial -> opened += value to dial },
                         )
                     }
                 }
@@ -149,6 +151,13 @@ class UserDashboardAndResourcesUiTest {
             screenStage = 2
             compose.waitForIdle()
             compose.onNodeWithText("24/7 Hope Helpline").assertIsDisplayed()
+            listOf("hotline_call_h1", "hotline_text_h1", "hotline_website_h1").forEach { compose.onNodeWithTag(it).performClick() }
+            compose.runOnIdle {
+                assertEquals(
+                    listOf("tel:18005550123" to true, "smsto:686868" to false, "https://example.org" to false),
+                    opened.toList(),
+                )
+            }
             assertTrue(kindLabel.isNotBlank())
             assertTrue(regionLabel.isNotBlank())
         }

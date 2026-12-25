@@ -871,17 +871,44 @@ internal class FoodNutritionRepository(
     }
 
     /**
-     * Looks up barcode.
+     * Looks up barcode. Without an account the public packaged-food source answers instead.
      */
     override suspend fun lookupBarcode(barcode: String): FoodSearchResult = try {
         fatSecret(mapOf("barcode" to barcode.trim()))
     } catch (error: kotlinx.coroutines.CancellationException) {
         throw error
     } catch (error: Exception) {
-        FoodSearchResult(providerFailures = 2, needsIpApproval =
-            (error as? com.google.firebase.functions.FirebaseFunctionsException)?.code ==
-                com.google.firebase.functions.FirebaseFunctionsException.Code.FAILED_PRECONDITION)
+        val code = (error as? com.google.firebase.functions.FirebaseFunctionsException)?.code
+        val packaged = if (code == com.google.firebase.functions.FirebaseFunctionsException.Code.UNAUTHENTICATED) {
+            providerResult { openFoodFactsBarcode(barcode.trim()) }.getOrNull()
+        } else null
+        packaged ?: FoodSearchResult(providerFailures = 2, needsIpApproval =
+            code == com.google.firebase.functions.FirebaseFunctionsException.Code.FAILED_PRECONDITION)
     }
+
+    /**
+     * Finds one packaged product in Open Food Facts by its barcode.
+     */
+    private suspend fun openFoodFactsBarcode(barcode: String): FoodSearchResult = withContext(Dispatchers.IO) {
+        val encoded = URLEncoder.encode(barcode, StandardCharsets.UTF_8.toString())
+        val request = openFoodFactsRequest("https://world.openfoodfacts.org/api/v2/product/$encoded" +
+            "?fields=code,product_name,brands,nutriments")
+        client.newCall(request).execute().use { response ->
+            // An unknown barcode is an ordinary empty answer.
+            if (response.code == 404) return@use FoodSearchResult()
+            check(response.isSuccessful) { "Open Food Facts returned ${response.code}" }
+            val product = JSONObject(response.body.string()).optJSONObject("product")
+            FoodSearchResult(foods = listOfNotNull(parseOpenFoodFactsProduct(product)))
+        }
+    }
+
+    /**
+     * Builds a request that identifies this app to Open Food Facts.
+     */
+    private fun openFoodFactsRequest(url: String): Request = Request.Builder()
+        .url(url)
+        .header("User-Agent", "OliveBranchSchoolProject/1.0 (yourolivebranch.ca)")
+        .build()
 
     /**
      * Searches fat secret.
@@ -928,11 +955,7 @@ internal class FoodNutritionRepository(
             val url = "https://world.openfoodfacts.org/cgi/search.pl" +
                     "?search_terms=$encoded&search_simple=1&action=process&json=1&page_size=20" +
                     "&page=${page + 1}&fields=code,product_name,brands,nutriments"
-            val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", "OliveBranchSchoolProject/1.0 (yourolivebranch.ca)")
-                .build()
-            client.newCall(request).execute().use { response ->
+            client.newCall(openFoodFactsRequest(url)).execute().use { response ->
                 check(response.isSuccessful) { "Open Food Facts returned ${response.code}" }
                 val body = response.body.string()
                 val payload = JSONObject(body)

@@ -86,6 +86,7 @@ class SettingsFlowTest : OliveUiTestBase() {
         compose.activityRule.scenario.recreate()
         waitCover()
         fill("news_search", "new secret")
+        compose.onNodeWithTag("news_search").performImeAction()
         waitFor("unlock_pin")
         enterPin("1234")
         waitFor("safe_home_content")

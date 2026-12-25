@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="docs_v4_add_file">Ajouter un fichier</string>
+    <string name="docs_v4_filter_files">Fichiers</string>
+    <string name="docs_v4_preparing">Préparation de votre fichier</string>
+    <string name="docs_v4_empty_help">Ajoutez un fichier pour le garder ici en sécurité.</string>
+    <string name="docs_v4_saved_list">Affichage de la liste enregistrée sur ce téléphone.</string>
+    <string name="docs_v4_keep_offline">Garder hors ligne</string>
+    <string name="docs_v4_private_file">Fichier privé</string>
+    <string name="docs_v4_shared_with">Partagé avec %1$d</string>
+    <string name="docs_v4_shared">Fichier partagé.</string>
+    <string name="docs_v4_share_stopped">Ce fichier n’est plus partagé.</string>
+    <string name="docs_v4_stop_sharing">Arrêter le partage</string>
+    <string name="docs_v4_share_failed">Ce fichier n’a pas pu être partagé. Vérifiez votre connexion et réessayez.</string>
+    <string name="docs_v4_share_help">Seules les personnes choisies pourront l’ouvrir.</string>
+    <string name="docs_v4_share_need_contact">Il vous faut un contact pour partager ce fichier. Ajoutez quelqu’un dans Messages et attendez son accord.</string>
+    <string name="docs_v4_add_contact">Ajouter un contact</string>
+    <string name="docs_v4_contacts_loading">Chargement de vos contacts</string>
+    <string name="docs_v4_save_phone">Enregistrer sur le téléphone</string>
+    <string name="docs_v4_save_title">Enregistrer une copie sur votre téléphone ?</string>
+    <string name="docs_v4_save_warning">La copie sera hors de votre espace privé. Toute personne utilisant ce téléphone pourrait la voir.</string>
+    <string name="docs_v4_save_confirm">Choisir l’emplacement</string>
+    <string name="docs_v4_saving">Enregistrement de votre copie</string>
+    <string name="docs_v4_saved">Copie enregistrée sur votre téléphone.</string>
+    <string name="docs_v4_save_failed">La copie n’a pas pu être enregistrée. Réessayez.</string>
+    <string name="docs_v4_open_failed">Ce fichier n’a pas pu être ouvert.</string>
+    <string name="docs_v4_download_failed">Ce fichier n’a pas pu être téléchargé. Réessayez.</string>
+</resources>

@@ -33,11 +33,13 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.messaging.DirectoryUser
 import com.olive.app.data.messaging.Friend
 import com.olive.app.data.messaging.FriendRequest
+import com.olive.app.ui.session.inviteLimitReached
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.users.shared.navigation.SessionMessages
@@ -343,6 +345,9 @@ private fun LazyItemScope.FriendRow(
 internal fun AddSomeoneSheet(session: SessionViewModel, onDismiss: () -> Unit) {
     var sharing by remember { mutableStateOf(false) }
     val uid = session.coverAccountId.orEmpty()
+    val invites = session.runtime.messaging.friendInvites
+    // Opening Add shows intent, so the code is usually ready before Invite is tapped.
+    LaunchedEffect(uid, session.localMode) { if (!session.localMode) invites.prepare(uid) }
     InboxSheet(
         title = stringResource(if (sharing) R.string.friend_invite else R.string.inbox_add_someone),
         onDismiss = onDismiss,
@@ -350,11 +355,12 @@ internal fun AddSomeoneSheet(session: SessionViewModel, onDismiss: () -> Unit) {
         if (sharing) {
             FriendInviteContent(
                 uid,
-                createInvite = { refresh -> session.messages.createFriendInvite(uid, refresh) },
+                createInvite = { refresh -> invites.get(uid, refresh) },
                 observeUnavailable = { code, onUnavailable ->
                     session.messages.observeFriendInviteUnavailable(uid, code, onUnavailable)
                 },
                 modifier = Modifier.weight(1f, fill = false),
+                cachedInvite = invites.cached(uid),
             )
             com.olive.app.ui.shared.OliveTextButton(onClick = { sharing = false }) { Text(stringResource(R.string.back)) }
         } else {
@@ -362,7 +368,6 @@ internal fun AddSomeoneSheet(session: SessionViewModel, onDismiss: () -> Unit) {
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
-                AddSomeoneIntro()
                 if (session.localMode) OliveNotice(stringResource(R.string.inbox_offline), icon = Icons.Outlined.CloudOff)
                 AddSomeonePanel {
                     Text(stringResource(R.string.inbox_rail_invite_prompt), style = MaterialTheme.typography.titleSmall)
@@ -371,7 +376,7 @@ internal fun AddSomeoneSheet(session: SessionViewModel, onDismiss: () -> Unit) {
                         enabled = !session.localMode,
                         modifier = Modifier.fillMaxWidth().testTag("friend_invite").walkthroughTarget("friend_invite"),
                     ) {
-                        Icon(Icons.Outlined.PersonAdd, null, Modifier.size(20.dp))
+                        Icon(Icons.Outlined.PersonAdd, null, Modifier.size(24.dp))
                         Spacer(Modifier.width(OliveSpace.sm))
                         Text(stringResource(R.string.friend_invite))
                     }
@@ -387,26 +392,6 @@ internal fun AddSomeoneSheet(session: SessionViewModel, onDismiss: () -> Unit) {
                 }
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.friend_invite_done)) }
             }
-        }
-    }
-}
-
-/** Warm opening line. It stays short so both ways to connect fit on the first screen. */
-@Composable
-private fun AddSomeoneIntro() {
-    Row(
-        Modifier.fillMaxWidth().oliveGlass(oliveCorners(24.dp), elevation = 4.dp).padding(OliveSpace.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
-    ) {
-        OliveIconBadge(Icons.Outlined.Groups, OliveTileColor.Leaf, 48.dp)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                stringResource(R.string.inbox_rail_add_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(stringResource(R.string.inbox_rail_add_message), style = MaterialTheme.typography.bodyMedium, color = Muted)
         }
     }
 }
@@ -457,22 +442,25 @@ internal fun InviteCodeEntry(
     val focus = remember { FocusRequester() }
     var code by remember(accountUid) { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var fieldError by remember { mutableStateOf(false) }
-    var actionError by remember { mutableStateOf(false) }
+    var fieldError by remember { mutableStateOf<Int?>(null) }
+    var actionError by remember { mutableStateOf<Int?>(null) }
+    // New codes are numbers only. Codes shared before that may have letters.
+    var letters by remember(accountUid) { mutableStateOf(false) }
     var connected by remember { mutableStateOf<String?>(null) }
     var shakeAttempt by remember { mutableIntStateOf(0) }
-    val required = stringResource(R.string.inbox_invite_required)
-    val effectiveShake = rememberFieldErrorShakeTrigger(required.takeIf { fieldError }, shakeAttempt)
+    val fieldMessage = fieldError?.let { stringResource(it) }
+    val effectiveShake = rememberFieldErrorShakeTrigger(fieldMessage, shakeAttempt)
 
     fun submit() {
-        if (code.isBlank()) {
-            fieldError = true
+        // A code that cannot be real is stopped here, so it does not use up a try on the server.
+        if (!isInviteCode(code)) {
+            fieldError = if (code.isBlank()) R.string.inbox_invite_required else R.string.messages_v4_code_incomplete
             shakeAttempt += 1
             focus.requestFocusSafely()
             return
         }
         busy = true
-        actionError = false
+        actionError = null
         connected = null
         scope.launch {
             try {
@@ -481,8 +469,9 @@ internal fun InviteCodeEntry(
                 onConnected()
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                actionError = true
+            } catch (error: Exception) {
+                actionError = if (inviteLimitReached(error)) R.string.messages_v4_code_too_many
+                else R.string.inbox_invite_claim_failed
             } finally {
                 busy = false
             }
@@ -501,18 +490,37 @@ internal fun InviteCodeEntry(
                 OutlinedTextField(
                     value = code,
                     onValueChange = {
-                        code = it.take(32)
-                        fieldError = false
+                        code = cleanInviteCode(it).take(32)
+                        fieldError = null
                     },
                     label = { Text(stringResource(R.string.friend_invite_code)) },
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium,
-                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
+                    textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
+                    visualTransformation = InviteCodeGrouping,
+                    keyboardOptions = KeyboardOptions(
+                        autoCorrectEnabled = false,
+                        keyboardType = if (letters) KeyboardType.Ascii else KeyboardType.Number,
+                    ),
+                    trailingIcon = {
+                        OliveIconButton(
+                            onClick = { letters = !letters },
+                            enabled = enabled && !busy,
+                            modifier = Modifier.testTag("friend_invite_keyboard"),
+                        ) {
+                            Icon(
+                                if (letters) Icons.Outlined.Dialpad else Icons.Outlined.Keyboard,
+                                stringResource(
+                                    if (letters) R.string.messages_v4_number_keyboard else R.string.messages_v4_letter_keyboard,
+                                ),
+                            )
+                        }
+                    },
                     enabled = enabled && !busy,
-                    isError = fieldError,
-                    supportingText = if (fieldError) {
-                        { AccessibleMessage(required, color = MaterialTheme.colorScheme.error) }
-                    } else null,
+                    isError = fieldMessage != null,
+                    supportingText = fieldMessage?.let { text ->
+                        { AccessibleMessage(text, color = MaterialTheme.colorScheme.error) }
+                    },
                     colors = oliveTextFieldColors(),
                     modifier = fieldMod.testTag("friend_invite_code")
                         .focusRequester(focus).oliveErrorShake(effectiveShake).keepVisibleWhileTyping(),
@@ -548,10 +556,7 @@ internal fun InviteCodeEntry(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            if (actionError) InboxFailure(
-                stringResource(R.string.inbox_invite_claim_failed),
-                onDismiss = { actionError = false },
-            )
+            actionError?.let { InboxFailure(stringResource(it), onDismiss = { actionError = null }) }
         }
     }
     if (inSheet) content()

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_v4_needs_contact">Primero agrega un contacto en Mensajes y luego podrás compartir esto.</string>
+    <string name="share_v4_share">Compartir</string>
+</resources>

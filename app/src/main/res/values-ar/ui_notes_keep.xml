@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="notes_keep_take_note">اكتب ملاحظة…</string>
-    <string name="notes_keep_new_checklist">قائمة مهام جديدة</string>
-    <string name="notes_keep_new_attachment">ملاحظة جديدة مع صورة أو ملف</string>
-    <string name="notes_keep_new_incident">سجل حادثة جديد</string>
     <string name="notes_keep_others">أخرى</string>
     <string name="notes_keep_all">الكل</string>
     <string name="notes_keep_sort">ترتيب الملاحظات</string>
@@ -12,9 +9,6 @@
     <string name="notes_keep_select">تحديد</string>
     <string name="notes_keep_clear_selection">إلغاء التحديد</string>
     <string name="notes_keep_edited_at">آخر تعديل: %1$s</string>
-    <string name="notes_keep_add">إضافة إلى هذا الإدخال</string>
-    <string name="notes_keep_add_file">صورة أو ملف</string>
-    <string name="notes_keep_add_incident">تفاصيل الحادثة</string>
     <string name="notes_keep_show_boxes">تحويل إلى قائمة مهام</string>
     <string name="notes_keep_hide_boxes">إخفاء مربعات الاختيار</string>
     <string name="notes_keep_item">عنصر في القائمة</string>

@@ -11,7 +11,6 @@
     <string name="entry_recommended">%1$s · Recommandé</string>
     <string name="entry_recommend_pin">Utilisez un code PIN distinct que cette personne ne connaît pas. Le verrouillage de l’appareil accepte aussi le code, le schéma ou le mot de passe du téléphone.</string>
     <string name="entry_recommend_device">Le verrouillage de l’appareil est recommandé si cette personne ne peut pas déverrouiller votre téléphone.</string>
-    <string name="entry_new_pin_description">Créez un code PIN distinct de 4 à 6 chiffres. Évitez le code de votre téléphone.</string>
     <string name="entry_device_description">Utilisez l’empreinte digitale, la reconnaissance faciale compatible ou le code, schéma ou mot de passe Android. Aucun code PIN distinct n’est nécessaire.</string>
     <string name="entry_device_unavailable">Configurez un verrouillage dans les paramètres Android ou choisissez Nouveau code PIN.</string>
     <string name="entry_confirm_setup">Confirmez votre identité pour configurer l’accès sécurisé.</string>

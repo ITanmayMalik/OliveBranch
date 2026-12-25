@@ -94,29 +94,20 @@ internal fun SafetyDocumentUploadFlow(
         onCameraOpened = { onCameraOpened?.invoke() },
     )
     if (visible) {
+        val scroll = rememberScrollState()
+        val inset = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
         val sheetContent: @Composable ColumnScope.() -> Unit = {
             Column(
                 // The guided tour's sheet already scrolls, and nesting a second scroll area crashes.
                 Modifier.fillMaxWidth()
-                    .then(if (inWindowSheet) Modifier else Modifier.verticalScroll(rememberScrollState()))
-                    .padding(horizontal = 20.dp).padding(bottom = if (inWindowSheet) 18.dp else 32.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .then(if (inWindowSheet) Modifier else Modifier.oliveScrollbar(scroll).verticalScroll(scroll))
+                    .padding(bottom = if (inWindowSheet) 18.dp else 32.dp),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.md)
             ) {
                 Text(
-                    stringResource(
-                        if (showOliveStorage) R.string.olive_storage
-                        else R.string.documents_choose_source
-                    ),
+                    stringResource(if (showOliveStorage) R.string.olive_storage else R.string.docs_v4_add_file),
                     style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.semantics { heading() })
-                Text(
-                    stringResource(
-                        if (showOliveStorage) R.string.olive_storage_help
-                        else R.string.documents_choose_source_help
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Muted
-                )
+                    modifier = inset.semantics { heading() })
                 if (showOliveStorage) {
                     val ownerUid = session.coverAccountId
                     LaunchedEffect(showOliveStorage, ownerUid) {
@@ -128,69 +119,54 @@ internal fun SafetyDocumentUploadFlow(
                     if (available.isEmpty()) {
                         OliveEmptyState(
                             icon = Icons.Outlined.FolderOpen,
-                            title = stringResource(R.string.olive_storage),
+                            title = stringResource(R.string.documents_empty),
                             message = stringResource(R.string.attachments_empty_help),
                         )
                     } else {
                         OliveStoragePreviewGrid(
                             documents = available,
                             controller = controller,
+                            contentPadding = PaddingValues(horizontal = 20.dp),
                             onSelect = { document ->
                                 onSelectExisting?.invoke(document)
                                 onDismiss()
                             },
                         )
                     }
-                    TextButton(
-                        onClick = { showOliveStorage = false },
-                        modifier = Modifier.align(Alignment.End),
-                    ) { Text(stringResource(R.string.back)) }
+                    OutlinedButton(onClick = { showOliveStorage = false }, modifier = inset) {
+                        Text(stringResource(R.string.back))
+                    }
                     return@Column
                 }
-                val camera: @Composable (Modifier) -> Unit = { size ->
-                    DocumentSourceTile(
-                        label = stringResource(R.string.documents_camera),
-                        icon = Icons.Outlined.PhotoCamera,
-                        tint = OliveTileColor.Leaf,
-                        onClick = sources.camera,
-                        modifier = size.walkthroughTarget("documents_choose_camera").testTag("documents_choose_camera"),
-                    )
-                }
-                val media: @Composable (Modifier) -> Unit = { size ->
-                    DocumentSourceTile(
-                        label = stringResource(R.string.documents_choose_media),
-                        icon = Icons.Outlined.PermMedia,
-                        tint = OliveTileColor.Sky,
-                        onClick = sources.media,
-                        modifier = size.walkthroughTarget("documents_choose_media").testTag("documents_choose_media"),
-                    )
-                }
-                val document: @Composable (Modifier) -> Unit = { size ->
-                    DocumentSourceTile(
-                        label = stringResource(R.string.documents_choose_document),
-                        icon = Icons.Outlined.Description,
-                        tint = OliveTileColor.Honey,
-                        onClick = sources.document,
-                        modifier = size.walkthroughTarget("documents_choose_document").testTag("documents_choose_document"),
-                    )
-                }
-                val storage: @Composable (Modifier) -> Unit = { size ->
-                    DocumentSourceTile(
-                        label = stringResource(R.string.olive_storage),
-                        icon = Icons.Outlined.FolderSpecial,
-                        tint = OliveTileColor.Plum,
-                        onClick = { showOliveStorage = true },
-                        modifier = size.testTag("documents_choose_olive_storage"),
-                    )
-                }
-                DocumentSourceTiles(
-                    if (onSelectExisting != null) listOf(camera, media, document, storage)
-                    else listOf(camera, media, document),
+                DocumentSourceTile(
+                    label = stringResource(R.string.files_upload_camera),
+                    icon = Icons.Outlined.PhotoCamera,
+                    tint = OliveTileColor.Leaf,
+                    onClick = sources.camera,
+                    modifier = inset.walkthroughTarget("documents_choose_camera").testTag("documents_choose_camera"),
                 )
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.End)
-                ) { Text(stringResource(R.string.cancel)) }
+                DocumentSourceTile(
+                    label = stringResource(R.string.files_upload_photos_videos),
+                    icon = Icons.Outlined.PermMedia,
+                    tint = OliveTileColor.Sky,
+                    onClick = sources.media,
+                    modifier = inset.walkthroughTarget("documents_choose_media").testTag("documents_choose_media"),
+                )
+                DocumentSourceTile(
+                    label = stringResource(R.string.files_upload_documents),
+                    icon = Icons.Outlined.Description,
+                    tint = OliveTileColor.Honey,
+                    onClick = sources.document,
+                    modifier = inset.walkthroughTarget("documents_choose_document").testTag("documents_choose_document"),
+                )
+                if (onSelectExisting != null) DocumentSourceTile(
+                    label = stringResource(R.string.olive_storage),
+                    icon = Icons.Outlined.FolderSpecial,
+                    tint = OliveTileColor.Plum,
+                    onClick = { showOliveStorage = true },
+                    modifier = inset.testTag("documents_choose_olive_storage"),
+                )
+                OutlinedButton(onClick = onDismiss, modifier = inset) { Text(stringResource(R.string.cancel)) }
             }
         }
         if (inWindowSheet) {
@@ -200,7 +176,18 @@ internal fun SafetyDocumentUploadFlow(
                 content = sheetContent,
             )
         } else {
-            ModalBottomSheet(onDismissRequest = onDismiss, sheetGesturesEnabled = true, content = sheetContent)
+            // Opens fully at once, so every choice is visible without dragging.
+            ModalBottomSheet(
+                onDismissRequest = onDismiss,
+                sheetGesturesEnabled = true,
+                sheetState = rememberBottomSheetState(
+                    initialValue = SheetValue.Hidden,
+                    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+                ),
+                containerColor = RaisedPaper,
+                contentColor = Ink,
+                content = sheetContent,
+            )
         }
     }
 }

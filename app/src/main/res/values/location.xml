@@ -7,8 +7,6 @@
     <string name="organization_map_accuracy">Accuracy ±%1$.1f m</string>
     <string name="organization_map_updated">Updated %s</string>
     <string name="location_last_known">Last known location</string>
-    <string name="location_map_user_help">Your location and shared pins.</string>
-    <string name="location_map_contact_help">Locations shared with you.</string>
     <string name="location_map_accessibility">Interactive location map. Drag to move, pinch to zoom, or select a marker for its name.</string>
     <string name="location_map_unavailable">The map could not load. Check your connection and try again.</string>
     <string name="location_zoom_in">Zoom in</string>
@@ -16,7 +14,6 @@
     <string name="you">You</string>
     <string name="your_saved_location">Your saved location</string>
     <string name="share_live_location_with">Share live location with</string>
-    <string name="location_contacts_selected">Selected friends: %1$d</string>
     <string name="location_search_friends">Search friends</string>
     <string name="location_no_matching_friends">No friends match your search.</string>
     <string name="location_no_friends">Add and accept a friend before sharing location.</string>
@@ -43,18 +40,13 @@
     <string name="location_custom_hours">Custom hours</string>
     <string name="location_custom_range">Enter 1 to 72 hours.</string>
     <string name="location_share_for_custom">Share</string>
-    <string name="location_sharing_until">Sharing until %1$s</string>
     <string name="location_ten_seconds_testing">10 seconds (testing)</string>
     <string name="location_notification_sharing_text">Your live location share is active.</string>
     <string name="location_notification_fitness_text">Tracking your steps.</string>
     <string name="location_notification_news_text">Finding local news near you.</string>
     <string name="location_gps_destination_title">Free-use GPS destination</string>
-    <string name="location_gps_destination_hint">Search places, addresses, or coordinates</string>
-    <string name="location_gps_start_route">Start route</string>
-    <string name="location_gps_clear_destination">Clear destination</string>
     <string name="location_gps_coordinates_label">Coordinates: %1$s</string>
     <string name="location_gps_coordinates_hint">Route directly to these coordinates</string>
-    <string name="location_gps_no_match">No matching destination. Try a place name, address, or coordinates.</string>
     <string name="location_gps_searching">Searching for places…</string>
     <string name="location_route_driving">Driving</string>
     <string name="location_route_walking">Walking</string>

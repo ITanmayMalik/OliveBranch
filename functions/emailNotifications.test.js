@@ -21,7 +21,7 @@ function createEmailFixture(params = { SMTP_USER: "donotreply@yourolivebranch.ca
   return { ...f, sent, emailService, accountPolicy, notifications };
 }
 
-function seedAccount(f, uid, role, { username = uid, email = "", consent = false, disabled = false } = {}) {
+function seedAccount(f, uid, role, { username = uid, email = "", consent = false, disabled = false, notifications } = {}) {
   f.users.set(uid, { uid, displayName: username, disabled, customClaims: { role } });
   f.profiles.set(uid, {
     username,
@@ -32,6 +32,7 @@ function seedAccount(f, uid, role, { username = uid, email = "", consent = false
     role,
     email,
     emailCommunicationConsent: consent,
+    ...(notifications === undefined ? {} : { emailNotificationsEnabled: notifications }),
   });
   f.records.set(`accountDirectory/${username}`, { uid, username, role });
 }
@@ -377,6 +378,42 @@ test("cross-device sign-in alerts User showing App vs Web and password warning",
   assert.equal(secondPhone.alerted, true);
   assert.equal(f.sent.length, 2);
   assert.match(f.sent[1].mail.text, /App \(Android\)/);
+});
+
+test("turning email notifications off stops optional emails but not the new-device alert", async () => {
+  const f = createEmailFixture();
+  seedAccount(f, "off", "USER", { email: "off@example.com", consent: true, notifications: false });
+  seedAccount(f, "on", "USER", { email: "on@example.com", consent: true, notifications: true });
+  seedAccount(f, "older", "USER", { email: "older@example.com", consent: true });
+  seedAccount(f, "safe_off", "SAFE_CONTACT", { email: "safe@example.com", consent: true, notifications: false });
+  seedAccount(f, "no_consent", "USER", { email: "none@example.com", consent: false, notifications: true });
+  seedAccount(f, "staff_off", "STAFF", { email: "staff@yourolivebranch.ca", notifications: false });
+  seedAccount(f, "claimant", "USER");
+  for (const ownerUid of ["off", "on", "older", "safe_off", "no_consent"]) {
+    await f.notifications.emailOnFriendInviteClaimed({
+      params: { codeHash: `hash-${ownerUid}` },
+      data: {
+        before: { data: () => ({ ownerUid, claimedBy: "" }) },
+        after: { data: () => ({ ownerUid, claimedBy: "claimant" }) },
+      },
+    });
+  }
+  assert.deepEqual(f.sent.map(({ mail }) => mail.to), ["on@example.com", "older@example.com"]);
+  // The switch belongs to people using the app; work emails are not affected by it.
+  assert.equal((await f.emailService.resolveEmailRecipient("staff_off", ["STAFF"])).uid, "staff_off");
+
+  const signIn = (uid, deviceId, registerOnly) => f.notifications.recordDeviceSignIn({
+    auth: { uid },
+    data: { deviceId, platform: "WEB", registerOnly },
+  });
+  f.setCaller({ uid: "off", role: "USER" });
+  await signIn("off", "web_browser_00000001", true);
+  assert.equal((await signIn("off", "web_browser_00000002", false)).alerted, true);
+  assert.equal(f.sent.at(-1).mail.to, "off@example.com");
+  f.setCaller({ uid: "no_consent", role: "USER" });
+  await signIn("no_consent", "web_browser_00000003", true);
+  assert.equal((await signIn("no_consent", "web_browser_00000004", false)).alerted, false);
+  assert.equal(f.sent.length, 3);
 });
 
 test("emergency creation emails every active Admin with no user payload", async () => {

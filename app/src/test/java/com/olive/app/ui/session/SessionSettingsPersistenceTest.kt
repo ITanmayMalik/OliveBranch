@@ -136,6 +136,46 @@ class SessionSettingsPersistenceTest {
     }
 
     @Test
+    fun emailNotificationSwitchChangesOnlyAfterTheCloudAcceptsIt() = runBlocking<Unit> {
+        fixture().use { f ->
+            val start = profile.copy(email = "user@example.com", emailCommunicationConsent = true)
+            f.runtime.store.cacheProfile("owner", start, pending = false)
+            f.runtime.state.profile = start
+            assertTrue(start.emailNotificationsOn)
+            val off = start.copy(emailNotificationsEnabled = false)
+
+            `when`(f.accounts.saveProfile(identity, off)).thenAnswer { error("Synthetic offline failure") }
+            f.runtime.settings.setEmailNotifications(false)
+            f.await { !f.runtime.state.busy }
+            assertTrue(f.runtime.settings.emailPreferenceFailed)
+            assertFalse(f.runtime.settings.emailPreferenceSaving)
+            assertEquals(start, f.runtime.state.profile)
+            assertEquals(start, f.runtime.store.profile("owner"))
+            assertFalse(f.runtime.store.pendingSync("owner"))
+
+            doAnswer { Unit }.`when`(f.accounts).saveProfile(identity, off)
+            f.runtime.settings.setEmailNotifications(false)
+            f.await { !f.runtime.state.busy }
+            assertFalse(f.runtime.settings.emailPreferenceFailed)
+            assertEquals(off, f.runtime.state.profile)
+            assertEquals(off, f.runtime.store.profile("owner"))
+            assertTrue(off.emailCommunicationConsent)
+            assertFalse(off.emailNotificationsOn)
+
+            f.runtime.settings.setEmailNotifications(true)
+            f.await { !f.runtime.state.busy }
+            assertEquals(start, f.runtime.store.profile("owner"))
+        }
+    }
+
+    @Test
+    fun profilesSavedBeforeTheEmailSwitchCountAsOn() {
+        val older = profile.copy(email = "user@example.com", emailCommunicationConsent = true).toJson()
+        older.remove("emailNotificationsEnabled")
+        assertTrue(UserProfile.fromJson(older).emailNotificationsOn)
+    }
+
+    @Test
     fun emailSettingsValidateNormalizePersistConsentAndAllowOptOut() = runBlocking<Unit> {
         fixture().use { f ->
             f.runtime.settings.saveSettings(

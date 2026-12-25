@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="notes_keep_take_note">写条笔记…</string>
-    <string name="notes_keep_new_checklist">新建清单</string>
-    <string name="notes_keep_new_attachment">新建带照片或文件的笔记</string>
-    <string name="notes_keep_new_incident">新建事件记录</string>
     <string name="notes_keep_others">其他</string>
     <string name="notes_keep_all">全部</string>
     <string name="notes_keep_sort">笔记排序</string>
@@ -12,9 +9,6 @@
     <string name="notes_keep_select">选择</string>
     <string name="notes_keep_clear_selection">清除选择</string>
     <string name="notes_keep_edited_at">编辑于 %1$s</string>
-    <string name="notes_keep_add">添加到此条目</string>
-    <string name="notes_keep_add_file">照片或文件</string>
-    <string name="notes_keep_add_incident">事件详情</string>
     <string name="notes_keep_show_boxes">转换为清单</string>
     <string name="notes_keep_hide_boxes">隐藏复选框</string>
     <string name="notes_keep_item">清单项目</string>

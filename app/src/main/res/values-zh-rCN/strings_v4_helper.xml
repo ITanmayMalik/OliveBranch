@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helper_v4_hello">你好，需要什么帮助？</string>
+    <string name="helper_v4_chats">对话</string>
+    <string name="helper_v4_show_chats">显示对话</string>
+    <string name="helper_v4_hide_chats">隐藏对话</string>
+    <string name="helper_v4_new_chat">新对话</string>
+    <string name="helper_v4_cleared_note">离开后对话会被清除。</string>
+    <string name="helper_v4_delete_for">删除对话：%1$s</string>
+    <string name="helper_v4_delete_title">删除这个对话？</string>
+    <string name="helper_v4_delete_message">删除后无法恢复。</string>
+    <string name="helper_v4_delete">删除</string>
+    <string name="helper_v4_about">可选下载的 AI，回答更自然。它只保存在本手机上。</string>
+    <string name="helper_v4_size">约 %1$s MB</string>
+    <string name="helper_v4_wifi_line">来自 huggingface.co，该网站可以看到你的网络地址。</string>
+    <string name="helper_v4_mobile_line">会使用你的流量套餐，并可能出现在账单上。</string>
+    <string name="helper_v4_partial_line">释放已占用的空间。</string>
+    <string name="helper_v4_delete_line">释放约 %1$s MB。</string>
+</resources>

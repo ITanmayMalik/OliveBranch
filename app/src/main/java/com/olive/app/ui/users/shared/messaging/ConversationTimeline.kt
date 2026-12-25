@@ -321,14 +321,14 @@ private fun MessageBubbleRow(
                     mine && dark -> OliveDepth.chatSentDark
                     mine -> OliveDepth.petrol
                     dark -> OliveDepth.slate
-                    else -> OliveDepth.pearl
+                    else -> ChatIncomingBubble
                 }
                 Surface(
                     color = bubbleColor,
                     contentColor = if (mine) Paper else Ink,
                     shape = shape,
-                    shadowElevation = if (dark) 0.dp else 1.5.dp,
-                    border = if (mine) null else BorderStroke(0.5.dp, OliveHairline),
+                    // Grey already stands out on the light page. The dark page needs a thin edge.
+                    border = if (dark && !mine) BorderStroke(1.dp, OliveHairline) else null,
                     modifier = Modifier.widthIn(max = 320.dp).then(
                         if (mine && !chat.unsent) Modifier.heightIn(min = 48.dp).clip(shape).combinedClickable(
                             onClickLabel = uiText(R.string.a11y_message_actions),

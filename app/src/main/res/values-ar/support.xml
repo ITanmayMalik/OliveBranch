@@ -51,8 +51,6 @@
     <string name="support_open_failed">لا يوجد تطبيق لفتح هذا الرابط.</string>
     <string name="support_open_dialer">فتح لوحة الاتصال</string>
     <string name="support_dial_label">فتح لوحة الاتصال لـ %1$s، %2$s</string>
-    <string name="support_service_details">تفاصيل الخدمة</string>
-    <string name="support_details_label">عرض تفاصيل خدمة %1$s</string>
     <string name="support_canada">جميع أنحاء كندا</string>
     <string name="support_region_ab">ألبرتا</string>
     <string name="support_region_bc">كولومبيا البريطانية</string>

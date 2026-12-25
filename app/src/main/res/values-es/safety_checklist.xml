@@ -59,12 +59,10 @@
     </string-array>
 
     <string name="onboarding_safety_questionnaire">Cuestionario del plan de seguridad</string>
-    <string name="safety_intake_intro">Estas preguntas opcionales personalizan tus documentos y apartados iniciales del plan de seguridad. Todo se guarda cifrado en tu perfil privado y puedes cambiarlo en cualquier momento.</string>
     <string name="safety_intake_prefer_not_to_say">Prefiero no decirlo</string>
     <string name="safety_intake_update_plan">Ajustar el plan con el cuestionario</string>
     <string name="safety_intake_dialog_apply">Guardar y actualizar plan</string>
 
-    <string name="safety_intake_immigration_title">Estatus migratorio o de residencia</string>
     <string name="safety_intake_immigration_subtitle">Ayuda a incluir las identificaciones, permisos y apoyos legales que te correspondan.</string>
     <string name="safety_intake_immigration_citizen">Ciudadanía</string>
     <string name="safety_intake_immigration_pr">Residencia permanente</string>
@@ -72,25 +70,21 @@
     <string name="safety_intake_immigration_refugee">Persona refugiada o solicitante de asilo</string>
     <string name="safety_intake_immigration_uncertain">Indocumentado o estatus incierto</string>
 
-    <string name="safety_intake_dependants_title">Personas dependientes que salen contigo</string>
     <string name="safety_intake_dependants_subtitle">Selecciona a quienes necesiten salir a salvo contigo.</string>
     <string name="safety_intake_dependant_children">Menores / hijos</string>
     <string name="safety_intake_dependant_adult">Adulto mayor o persona dependiente</string>
     <string name="safety_intake_dependant_pets">Mascotas o animales de asistencia</string>
 
-    <string name="safety_intake_financial_title">Acceso e independencia financiera</string>
     <string name="safety_intake_financial_subtitle">Personaliza los pasos de efectivo de emergencia, cuentas y ayuda económica.</string>
     <string name="safety_intake_financial_independent">Tengo dinero o cuenta propia</string>
     <string name="safety_intake_financial_shared">Cuentas compartidas o vigiladas</string>
     <string name="safety_intake_financial_none">Sin acceso independiente a dinero</string>
 
-    <string name="safety_intake_transport_title">Transporte al momento de salir</string>
     <string name="safety_intake_transport_subtitle">Ajusta tus listas de artículos rápidos y planificación del traslado.</string>
     <string name="safety_intake_transport_vehicle">Vehículo propio o principal</string>
     <string name="safety_intake_transport_transit">Transporte público o a pie</string>
     <string name="safety_intake_transport_ride_support">Necesito traslado con un contacto de confianza o servicio</string>
 
-    <string name="safety_intake_circumstances_title">Necesidades legales, médicas y de vivienda</string>
     <string name="safety_intake_circumstances_subtitle">Marca las que apliquen para añadir esos documentos y pasos de seguimiento.</string>
     <string name="safety_intake_circumstance_legal">Órdenes judiciales, de custodia o de protección</string>
     <string name="safety_intake_circumstance_marriage">Registros de matrimonio, separación o crianza</string>
@@ -178,7 +172,6 @@
     <string name="safety_after_housing">Explorar vivienda de transición, cambio de servicios y derechos de arrendamiento.</string>
     <string name="safety_after_support_services">Identificar los servicios de apoyo con los que quieras contactar.</string>
 
-    <string name="safety_intake_abuse_title">Tipo de maltrato sufrido</string>
     <string name="safety_intake_abuse_subtitle">Marca todo lo que aplique para adaptar medidas de seguridad digital, pruebas y apoyos.</string>
     <string name="safety_intake_abuse_physical">Violencia física</string>
     <string name="safety_intake_abuse_emotional">Maltrato emocional, verbal o psicológico</string>

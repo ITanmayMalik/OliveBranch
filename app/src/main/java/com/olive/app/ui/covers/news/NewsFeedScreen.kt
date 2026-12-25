@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.outlined.*
@@ -30,6 +32,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,6 +41,7 @@ import com.olive.app.data.news.*
 import com.olive.app.data.news.NewsArticle
 import com.olive.app.data.news.NewsScope
 import com.olive.app.ui.covers.CoverAccountPanel
+import com.olive.app.ui.covers.CoverSegmented
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveCard as Card
@@ -84,6 +88,7 @@ internal data class NewsFeedActions(
     val changeCategory: (String) -> Unit = {},
     val toggleHistory: (Boolean) -> Unit = {},
     val clearHistory: () -> Unit = {},
+    val submitSearch: () -> Unit = {},
 )
 /**
  * Shows loading, error, and article-list states for the Daily Digest.
@@ -105,6 +110,7 @@ internal fun NewsFeed(
     val languageTag = systemLocale().toLanguageTag()
     val shareTitle = uiText(R.string.news_share_article)
     with(feed) {
+        if (tab == "Today") NewsPicturePrefetch(articles, listState)
         PullToRefreshBox(isRefreshing = loading && articles.isNotEmpty(), onRefresh = actions.refresh, modifier = modifier) {
             key(tab) {
                 LazyColumn(
@@ -123,7 +129,9 @@ internal fun NewsFeed(
                     "Account" -> {
                         item {
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(end = 60.dp),
+                                modifier = Modifier.fillMaxWidth().padding(end = 60.dp)
+                                    // The lamp cord ends above the card below.
+                                    .heightIn(min = PULL_CHAIN_LENGTH_DP - 20.dp),
                                 verticalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 Text(
@@ -162,18 +170,24 @@ internal fun NewsFeed(
                                         Text(
                                             if (tab == "Saved") uiText(R.string.search_saved_stories) else uiText(
                                                 R.string.search_headlines
-                                            ),
-                                            fontSize = 14.sp
+                                            )
                                         )
                                     },
-                                    leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(20.dp)) },
+                                    leadingIcon = {
+                                        IconButton(
+                                            onClick = actions.submitSearch,
+                                            modifier = Modifier.size(48.dp).testTag("news_search_submit"),
+                                        ) { Icon(Icons.Outlined.Search, uiText(R.string.search), Modifier.size(26.dp)) }
+                                    },
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                    keyboardActions = KeyboardActions(onSearch = { actions.submitSearch() }),
                                     trailingIcon = if (query.isNotBlank()) {
                                         {
                                             IconButton(onClick = { actions.search("") }, modifier = Modifier.size(48.dp)) {
                                                 Icon(
                                                     Icons.Outlined.Close,
                                                     uiText(R.string.clear_search),
-                                                    Modifier.size(18.dp),
+                                                    Modifier.size(24.dp),
                                                 )
                                             }
                                         }
@@ -182,18 +196,7 @@ internal fun NewsFeed(
                                     shape = OlivePill,
                                     modifier = Modifier.fillMaxWidth().testTag("news_search")
                                         .keepVisibleWhileTyping(),
-                                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = ElevatedPaper,
-                                        unfocusedContainerColor = ElevatedPaper,
-                                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                                        disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        disabledBorderColor = MaterialTheme.colorScheme.outline,
-                                        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        disabledPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                    colors = oliveTextFieldColors(),
                                 )
                                 if (tab == "Today") {
                                     NewsDateHeader(
@@ -343,65 +346,18 @@ private fun NewsSavedToggle(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = OliveTrack,
-            border = BorderStroke(0.6.dp, OliveHairline),
+        CoverSegmented(
+            options = listOf(uiText(R.string.news_bookmarks), uiText(R.string.news_history)),
+            tags = listOf("news_saved_bookmarks", "news_saved_history"),
+            selectedIndex = if (showHistory) 1 else 0,
+            onSelect = { onToggle(it == 1) },
             modifier = Modifier.weight(1f),
-        ) {
-            Row(
-                modifier = Modifier.padding(2.dp).fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(
-                    onClick = { onToggle(false) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (!showHistory) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    contentColor = if (!showHistory) MaterialTheme.colorScheme.onPrimary else Ink,
-                    modifier = Modifier.weight(1f).heightIn(min = 40.dp).testTag("news_saved_bookmarks"),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(Icons.Outlined.Bookmark, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            uiText(R.string.news_bookmarks),
-                            fontSize = 13.sp,
-                            fontWeight = if (!showHistory) FontWeight.Bold else FontWeight.SemiBold,
-                        )
-                    }
-                }
-                Surface(
-                    onClick = { onToggle(true) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (showHistory) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    contentColor = if (showHistory) MaterialTheme.colorScheme.onPrimary else Ink,
-                    modifier = Modifier.weight(1f).heightIn(min = 40.dp).testTag("news_saved_history"),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(Icons.Outlined.History, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            uiText(R.string.news_history),
-                            fontSize = 13.sp,
-                            fontWeight = if (showHistory) FontWeight.Bold else FontWeight.SemiBold,
-                        )
-                    }
-                }
-            }
-        }
+        )
         if (showHistory && hasHistory) IconButton(
             onClick = onClear,
             modifier = Modifier.size(48.dp).testTag("news_clear_history"),
         ) {
-            Icon(Icons.Outlined.DeleteOutline, uiText(R.string.news_clear_history), tint = Muted, modifier = Modifier.size(20.dp))
+            Icon(Icons.Outlined.DeleteOutline, uiText(R.string.news_clear_history), tint = Muted, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -473,25 +429,21 @@ internal fun NewsCategoryChips(
     ) {
         items(NEWS_TOPIC_CATEGORIES, key = { it }) { category ->
             val isSelected = selectedCategory == category
-            Surface(
+            FilterChip(
+                selected = isSelected,
                 onClick = { onSelectCategory(category) },
-                shape = OlivePill,
-                color = if (isSelected) MaterialTheme.colorScheme.primary else ElevatedPaper,
-                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else Ink,
-                border = BorderStroke(if (isSelected) 0.dp else 0.7.dp, if (isSelected) MaterialTheme.colorScheme.primary else OliveHairline),
-                modifier = Modifier.heightIn(min = 36.dp).testTag("news_category_$category"),
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                ) {
+                label = {
                     Text(
                         text = newsTopicLabel(category),
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     )
-                }
-            }
+                },
+                shape = OlivePill,
+                colors = oliveFilterChipColors(),
+                border = oliveFilterChipBorder(isSelected),
+                modifier = Modifier.heightIn(min = 40.dp).testTag("news_category_$category"),
+            )
         }
     }
 }

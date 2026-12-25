@@ -28,7 +28,6 @@
     <string name="no_food_logged">No food logged.</string>
     <string name="find_food">Find a food</string>
     <string name="search_foods">Search foods and brands</string>
-    <string name="no_food_results">No matching foods were found. Try another name.</string>
     <string name="food_search_unavailable">Food search is unavailable. Check your connection and try again.</string>
     <string name="some_food_sources_unavailable">One food source is temporarily unavailable. Results from the other source are shown.</string>
     <string name="add_to_diary">Add to diary</string>

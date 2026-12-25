@@ -1,13 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 <string name="safe_contact_home_help">Restez en contact et répondez lorsqu’une personne de confiance vous contacte.</string>
-<string name="safe_contact_messages_help">Trouvez vos contacts de confiance et regroupez vos conversations.</string>
-<string name="safe_contact_notes_help">Conservez vos notes privées et vos rapports d’incident.</string>
 <string name="safe_contact_changes_waiting">Les modifications sont enregistrées sur cet appareil et attendent la synchronisation.</string>
-    <string name="safe_contact_profile_intro">Consultez les renseignements associés à votre compte de contact de confiance.</string>
     <string name="safe_contact_edit_profile">Modifier le profil et les paramètres</string>
-    <string name="safe_contact_safety_plan_help">Consultez les plans de sécurité que des utilisateurs ont partagés avec vous.</string>
-    <string name="safe_contact_documents_help">Stockez vos fichiers et ouvrez les documents partagés avec vous.</string>
     <string name="safe_contact_shared_plans_intro">Ouvrez les plans que des utilisateurs ont explicitement partagés avec votre compte.</string>
     <string name="safe_contact_no_shared_plans">Aucun plan de sécurité partagé</string>
     <string name="safe_contact_no_shared_plans_help">Un plan apparaît ici lorsqu’un utilisateur connecté choisit de le partager avec vous.</string>
@@ -18,7 +13,6 @@
     <string name="safety_save_sharing">Enregistrer les accès</string>
     <string name="documents_storage_help">Conservez ensemble photos, vidéos et documents importants.</string>
     <string name="documents_add">Téléverser un fichier</string>
-    <string name="documents_camera">Appareil photo</string>
     <string name="camera_title">Appareil photo privé</string>
     <string name="camera_photo">Photo</string>
     <string name="camera_video">Vidéo</string>
@@ -40,8 +34,6 @@
     <string name="documents_upload_failed">Le fichier n’a pas pu être téléversé.</string>
     <string name="documents_video_memory_failed">Cette vidéo nécessite plus de mémoire que cet appareil ne peut en utiliser en toute sécurité. Enregistrez-la en 1080p à 30 i/s ou choisissez une vidéo plus courte.</string>
     <string name="documents_media_memory_failed">Ce fichier nécessite plus de mémoire que cet appareil ne peut en utiliser en toute sécurité. Choisissez un fichier plus petit et réessayez.</string>
-    <string name="documents_preparing_upload">Préparation du téléversement chiffré</string>
-    <string name="documents_preparing_upload_help">Le fichier sélectionné est traité et chiffré sur cet appareil.</string>
     <string name="documents_upload_queued">En attente d’une connexion</string>
     <string name="documents_upload_waiting_retry">Téléversement en pause — nouvelle tentative automatique</string>
     <string name="documents_upload_starting">Démarrage du téléversement sécurisé</string>
@@ -63,23 +55,16 @@
     <string name="documents_account_required">Le stockage de fichiers exige un compte en ligne connecté.</string>
     <string name="documents_all">Tout</string>
     <string name="documents_empty">Aucun fichier pour le moment</string>
-    <string name="documents_empty_help">Téléversez un fichier ou demandez à un utilisateur connecté d’en partager un.</string>
-    <string name="documents_yours">Votre fichier</string>
     <string name="documents_shared_by">Partagé par %1$s</string>
-<string name="documents_private_viewer">Visionneuse privée intégrée</string>
     <string name="documents_pdf_page">Page %1$d sur %2$d</string>
     <string name="documents_preview_unavailable">Aperçu indisponible</string>
     <string name="documents_preview_supported">Les images, vidéos, PDF, fichiers texte et documents Word .docx s’ouvrent en privé dans Olive Branch.</string>
-    <string name="documents_choose_source">Choisir le type de fichier</string>
-    <string name="documents_choose_source_help">Ouvrez l’appareil photo privé pour prendre une photo, enregistrer une vidéo ou numériser un document, ou sélectionnez un fichier existant sur votre appareil.</string>
     <string name="documents_choose_media">Photo ou vidéo</string>
     <string name="documents_choose_document">Parcourir les fichiers (PNG, MP4, PDF, docs)</string>
     <string name="camera_flip">Changer de caméra avant ou arrière</string>
-    <string name="location_share_in_chat_help">Partagez votre position en direct chiffrée avec ce contact.</string>
     <string name="shared_live_location">Position en direct partagée</string>
     <string name="open_location_map">Ouvrir la carte</string>
     <string name="documents_share_title">Partager ce fichier</string>
-    <string name="documents_share_help">Choisissez jusqu’à 10 amis acceptés. Seuls les comptes sélectionnés peuvent ouvrir ce fichier.</string>
     <string name="open">Ouvrir</string>
     <string name="share">Partager</string>
     <string name="documents_offline_index">Affichage de votre index hors ligne chiffré. Les modifications seront synchronisées à la reconnexion.</string>
@@ -90,7 +75,6 @@
     <string name="documents_available_offline">Disponible hors ligne</string>
     <string name="documents_recently_cached">Mis en cache récemment et susceptible d’être supprimé automatiquement</string>
     <string name="documents_recent_cache_title">Cache des fichiers récents</string>
-    <string name="documents_recent_cache_help">Conserve automatiquement hors ligne les fichiers chiffrés récemment ouverts. Les copies automatiques partagent une limite de 250 Mo et cette option est désactivée par défaut.</string>
     <string name="documents_offline_revalidation_required">Reconnectez-vous pour confirmer l’accès avant d’ouvrir ce fichier partagé.</string>
     <string name="documents_network_required">Connectez-vous à Internet pour accéder à ce fichier.</string>
     <string name="documents_access_revoked">Vous n’avez plus accès à ce fichier. Sa copie hors ligne a été supprimée.</string>
@@ -103,8 +87,6 @@
     <string name="documents_ciphertext_authentication_failed">Le fichier chiffré n’a pas pu être authentifié. Il est peut-être endommagé ou utilise une autre clé de récupération.</string>
     <string name="documents_account_mismatch">Cette copie hors ligne appartient à un autre compte.</string>
     <string name="documents_storage_full">L’espace de stockage est insuffisant pour cette copie hors ligne.</string>
-    <string name="documents_download_failed">Le fichier chiffré n’a pas pu être téléchargé. Réessayez.</string>
     <string name="documents_device_verification_failed">Cette installation n’a pas pu être vérifiée. Rouvrez l’application et réessayez.</string>
-    <string name="documents_open_failed">Le fichier chiffré n’a pas pu être ouvert.</string>
     <string name="documents_opening_securely">Ouverture sécurisée…</string>
 </resources>

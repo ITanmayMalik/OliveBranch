@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings pages. -->
+<resources>
+    <string name="settings_password_info">Password, PIN and trigger word</string>
+    <string name="settings_lock_after">Locks after %1$s</string>
+    <string name="settings_permissions_info">Camera, location and more</string>
+    <string name="settings_update_app">Update app</string>
+    <string name="settings_update_ready">A new version is ready.</string>
+    <string name="settings_email_on">On. We email you about updates.</string>
+    <string name="settings_email_off">Off. You still get security emails.</string>
+    <string name="settings_email_none">Off. You get no emails.</string>
+    <string name="settings_email_missing">Add an email address first.</string>
+    <string name="settings_email_saving">Saving…</string>
+    <string name="settings_email_failed">Could not confirm this change. Check your connection and try again.</string>
+    <string name="settings_entry_hint">Keep both set up so you always have a way in.</string>
+    <string name="settings_entry_device_info">Fingerprint, face or phone PIN</string>
+    <string name="settings_cache_hint">Keeps recently opened files for offline use, up to 250 MB.</string>
+    <string name="settings_contact_empty">Fill in at least one box.</string>
+</resources>

@@ -70,7 +70,7 @@ internal fun ConversationActionsDialog(
                     else -> R.string.archive_chat
                 }))
             }
-            if (targets.isNotEmpty()) OliveTextButton(
+            if (targets.isNotEmpty()) OliveOutlinedButton(
                 onClick = { onNotes(targets) },
                 modifier = Modifier.fillMaxWidth(),
             ) {

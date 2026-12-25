@@ -103,6 +103,7 @@ class LocationWorkspaceUiTest {
                 }
             }
         }
+        compose.onNodeWithTag("open_location_sharing").performClick()
         val start = compose.onNodeWithTag("start_location_sharing")
         start.performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag("background_location").performScrollTo().performClick()
@@ -160,8 +161,11 @@ class LocationWorkspaceUiTest {
         val nextTurn = compose.onNodeWithText("Turn right at the fixture landmark", substring = true)
         nextTurn.assertIsDisplayed()
         compose.runOnIdle { assertEquals("first", controller.state.navigationTargetUid) }
-        val fullScreen = compose.onNodeWithTag("location_full_screen_navigation")
-        fullScreen.performClick()
+        // Guidance opens in the driving view. Leaving it keeps the route running on the page.
+        compose.onNodeWithTag("full_screen_navigation").assertIsDisplayed()
+        compose.onNodeWithTag("exit_full_screen_navigation").performClick()
+        nextTurn.assertIsDisplayed()
+        compose.onNodeWithTag("location_full_screen_navigation").performClick()
         compose.onNodeWithTag("full_screen_navigation").assertIsDisplayed()
         compose.onNodeWithTag("exit_full_screen_navigation").performClick()
         navigate.performClick()

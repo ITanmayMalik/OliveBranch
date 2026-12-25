@@ -35,7 +35,11 @@ class SafetyDocumentViewerUiTest {
             listOf("owner")
         )
         compose.activity.setContent { OliveTheme { SafetyDocumentViewer(document, file) {} } }
-        compose.onNodeWithText("Private in-app viewer").assertExists()
+        val viewer = compose.onNodeWithTag("image_viewer_full_screen").fetchSemanticsNode()
+        val window = compose.activity.window.decorView
+        org.junit.Assert.assertEquals(window.width, viewer.size.width)
+        org.junit.Assert.assertEquals(window.height, viewer.size.height)
+        compose.onNodeWithText("Private photo.png").assertExists()
         compose.onNodeWithContentDescription("Private photo.png").assertExists()
         compose.onNode(
             SemanticsMatcher("has zoom accessibility actions") {

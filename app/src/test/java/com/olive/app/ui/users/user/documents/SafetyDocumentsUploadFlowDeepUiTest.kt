@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.safety.SafetyDocument
@@ -60,14 +61,14 @@ class SafetyDocumentsUploadFlowDeepUiTest {
             compose.waitForIdle()
 
             // Open Olive Storage (empty), then go Back
-            compose.onNodeWithTag("documents_choose_olive_storage").performClick()
+            compose.onNodeWithTag("documents_choose_olive_storage").performScrollTo().performClick()
             compose.waitForIdle()
             compose.onNodeWithText(context.getString(R.string.attachments_empty_help)).assertExists()
-            compose.onNodeWithText(context.getString(R.string.back)).performClick()
+            compose.onNodeWithText(context.getString(R.string.back)).performScrollTo().performClick()
             compose.waitForIdle()
 
             // Click camera source -> opens the camera and dismisses, but nothing is uploaded yet
-            compose.onNodeWithTag("documents_choose_camera").performClick()
+            compose.onNodeWithTag("documents_choose_camera").performScrollTo().performClick()
             compose.waitForIdle()
             assertTrue(cameraOpened && queuedUploads == 0 && dismissedCount == 1 && selectedDoc == null)
         }

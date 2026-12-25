@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.olive.app.R
@@ -60,6 +61,14 @@ class FitnessOutdoorAndManualDeepUiTest {
             }
         }
         compose.mainClock.advanceTimeBy(350)
+
+        // Open the full screen map and leave it again; the workout stays active.
+        compose.onNodeWithTag("fitness_map_full_screen").performClick()
+        compose.mainClock.advanceTimeBy(350)
+        compose.onNodeWithTag("fitness_map_exit_full_screen").performClick()
+        compose.mainClock.advanceTimeBy(350)
+        compose.onNodeWithTag("fitness_map_exit_full_screen").assertDoesNotExist()
+        assertEquals(true, store.snapshot().active)
 
         // Pause -> advance -> Resume -> advance -> Finish
         compose.onNodeWithText(context.getString(R.string.fitness_pause)).performClick()

@@ -13,6 +13,4 @@
     <string name="inbox_rail_request_caption">يرغب في التواصل معك</string>
     <string name="inbox_rail_note_for">ملاحظة خاصة عن %1$s</string>
     <string name="inbox_rail_invite_prompt">مشاركة دعوة</string>
-    <string name="inbox_rail_add_title">كوّن دائرة من تثق بهم</string>
-    <string name="inbox_rail_add_message">أنت من يختار من تضيف. لا داعي للعجلة.</string>
 </resources>

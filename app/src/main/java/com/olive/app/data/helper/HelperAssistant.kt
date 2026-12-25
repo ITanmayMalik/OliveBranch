@@ -21,6 +21,7 @@ internal data class HelperProgress(val done: Int, val total: Int)
  * @property askModel Whether the on-phone model, when installed, should answer with its own words.
  * @property modelIntro Shown instead of the answer while the model is writing.
  * @property closing Line that points to a person who can help, always written here and never by the model.
+ * @property asked What the answer was about, for a short follow-up. Null when it was not about one saved fact.
  */
 internal data class HelperReply(
     val intent: HelperIntent,
@@ -34,6 +35,7 @@ internal data class HelperReply(
     val closing: String? = null,
     val askModel: Boolean = false,
     val modelIntro: String? = null,
+    val asked: HelperAsked? = null,
 )
 
 private const val MAX_PEOPLE = 4
@@ -67,14 +69,16 @@ internal class HelperAssistant(
     now: () -> LocalDateTime = { LocalDateTime.now() },
 ) {
     private val sums = HelperSums(locale, now)
+    private val facts = HelperFactReplies(text, locale, now)
 
     /**
      * Answers one message.
      *
      * @param question What the person typed.
      * @param context Their own data, or null for roles that have none. It is not kept after this call.
+     * @param previous The answer before this one, for the same account only, so "and hers?" or "yes" can be understood.
      */
-    fun reply(question: String, context: HelperContext?): HelperReply {
+    fun reply(question: String, context: HelperContext?, previous: HelperReply? = null): HelperReply {
         val base = engine.answer(question)
         // Personal data is only ever read for a User, whatever the caller passed in.
         val known = context.takeIf { role == AccountRole.USER }
@@ -83,11 +87,15 @@ internal class HelperAssistant(
         // Numbers inside words to send or keep belong to those words.
         val message = known?.let { HelperCommands.send(question, it.contacts + it.friends) }
         val dictated = message != null || (known != null && HelperCommands.note(question) != null)
+        val folded = HelperMatching.normalize(question)
+        if (known != null && !dictated) {
+            followUp(folded, previous)?.let { return it }
+            HelperFacts.read(question, folded, known, previous)?.let { facts.reply(it, folded, known, previous) }?.let { return it }
+        }
         if (!dictated) sums.answer(question)?.let {
             return HelperReply(HelperIntent.EVERYDAY, HelperAnswer(text.get(it.text, *it.values.toTypedArray())))
         }
 
-        val folded = HelperMatching.normalize(question)
         val concepts = HelperConcept.of(folded, typos = true)
         val advice = HelperIntents.advice(folded)
         val kind = HelperEveryday.kind(folded)?.takeIf { HelperEveryday.fits(it, folded, advice) }
@@ -116,6 +124,24 @@ internal class HelperAssistant(
         return if (advice != null) advise(advice, question, base, known) else general(folded, concepts, base, known)
     }
 
+    /** A bare yes brings back what was offered, and still asks before anything happens. A bare no ends it. */
+    private fun followUp(folded: String, previous: HelperReply?): HelperReply? {
+        if (previous == null) return null
+        val agrees = HelperFacts.agrees(folded)
+        return when {
+            // The emergency options stay in view.
+            previous.answer.urgent -> previous.takeIf { agrees }
+            agrees && previous.actions.isNotEmpty() -> HelperReply(
+                HelperIntent.ACTION, HelperAnswer(text.get(R.string.assist_action_ready)), actions = previous.actions, asked = previous.asked,
+            )
+            agrees || HelperFacts.refuses(folded) -> words(R.string.brain_no_problem, previous)
+            else -> null
+        }
+    }
+
+    private fun words(id: Int, previous: HelperReply? = null) =
+        HelperReply(HelperIntent.EVERYDAY, HelperAnswer(text.get(id)), asked = previous?.asked)
+
     // Urgent answers are plain: lines first, then people, then the plan. No praise and no small talk.
     // Words the person asked to send or keep are still offered, after the people who can help.
     private fun urgent(question: String, base: HelperAnswer, known: HelperContext?) = HelperReply(
@@ -139,7 +165,6 @@ internal class HelperAssistant(
 
     /** Everyday help that works without a model. Lists can be kept as a note, and only after a yes. */
     private fun everyday(kind: HelperEverydayKind, question: String, folded: String, known: HelperContext?): HelperReply {
-        fun words(id: Int) = HelperReply(HelperIntent.EVERYDAY, HelperAnswer(text.get(id)))
         fun list(intro: Int, title: Int, rows: Int): HelperReply {
             val lines = text.get(rows).split('\n').filter(String::isNotBlank)
             return HelperReply(
@@ -151,8 +176,8 @@ internal class HelperAssistant(
             )
         }
         return when (kind) {
-            HelperEverydayKind.GREETING -> words(R.string.assist2_hello)
-            HelperEverydayKind.THANKS -> words(R.string.assist2_welcome)
+            HelperEverydayKind.GREETING -> words(helperWording(folded, R.string.assist2_hello, R.string.brain_hello_2, R.string.brain_hello_3))
+            HelperEverydayKind.THANKS -> words(helperWording(folded, R.string.assist2_welcome, R.string.brain_welcome_2, R.string.brain_welcome_3))
             HelperEverydayKind.CAN_DO -> words(if (known == null) R.string.assist2_can_do_general else R.string.assist2_can_do)
             HelperEverydayKind.PACK -> list(R.string.assist2_pack_intro, R.string.assist2_pack_title, R.string.assist2_pack_rows)
             HelperEverydayKind.BUDGET -> list(R.string.assist2_budget_intro, R.string.assist2_budget_title, R.string.assist2_budget_rows)
@@ -208,8 +233,7 @@ internal class HelperAssistant(
                 hotlines = if (base.confident) base.hotlines.take(2) else emptyList(),
             ),
             people = shown,
-            actions = listOf(if (shown.isEmpty()) HelperAction.OpenPage("Contacts") else HelperAction.RequestStaff),
-            closing = closing(),
+            actions = listOfNotNull(HelperAction.OpenPage("Contacts").takeIf { shown.isEmpty() }, HelperAction.RequestStaff),
         )
     }
 
@@ -233,9 +257,14 @@ internal class HelperAssistant(
 
     private fun about(person: HelperPerson) = HelperReply(
         HelperIntent.LOOKUP, HelperAnswer(text.get(R.string.assist_person_found, person.name)), people = listOf(person),
+        asked = HelperAsked(null, person.key),
     )
 
     private fun plan(base: HelperAnswer, howTo: Boolean, known: HelperContext): HelperReply {
+        // Someone who asks how it works gets the steps, not a report on their own plan.
+        if (howTo && base.confident && base.hotlines.isEmpty()) return HelperReply(
+            HelperIntent.PLAN_HELP, HelperAnswer(base.text), actions = listOf(HelperAction.OpenPage("SafetyPlan")),
+        )
         val steps = known.planSteps
         val left = steps.orEmpty().filterNot { it.done }
         val done = steps.orEmpty().size - left.size
@@ -248,7 +277,7 @@ internal class HelperAssistant(
         }
         return HelperReply(
             HelperIntent.PLAN_HELP,
-            HelperAnswer(if (howTo && base.confident && base.hotlines.isEmpty()) "${base.text}\n$status" else status),
+            HelperAnswer(status),
             steps = left.take(MAX_STEPS),
             progress = if (steps.isNullOrEmpty()) null else HelperProgress(done, steps.size),
             cheer = when {
@@ -257,7 +286,6 @@ internal class HelperAssistant(
                 else -> text.get(R.string.assist_cheer_some)
             },
             actions = listOf(HelperAction.OpenPage("SafetyPlan"), HelperAction.RequestStaff),
-            closing = closing(),
         )
     }
 
@@ -275,21 +303,12 @@ internal class HelperAssistant(
                 "Documents",
             )
             HelperLookup.MESSAGES -> found(
-                if (known.unreadChats.isEmpty()) text.get(R.string.assist_unread_none)
-                else text.get(R.string.assist_unread_some, known.unreadChats.size.toString()) + "\n" +
-                    bullets(known.unreadChats.map { it.ifBlank { text.get(R.string.support_chat_name) } }),
-                "Messages",
+                facts.unread(known), "Messages",
             )
             HelperLookup.CONTACTS -> found(
                 if (known.contacts.isEmpty()) text.get(R.string.assist_who_none) else text.get(R.string.assist_who_trusted),
                 "Contacts", people = known.contacts.sortedByDescending { it.safeToStay }.take(MAX_PEOPLE),
             )
-            HelperLookup.ADDRESS -> found(
-                if (known.address.isBlank()) text.get(R.string.assist_address_none)
-                else text.get(R.string.assist_address, known.address),
-                "Profile",
-            )
-            HelperLookup.PROFILE -> found(profile(known), "Profile")
             HelperLookup.ACTIVITY -> found(
                 text.get(
                     R.string.assist_activity, known.failedPinAttempts.toString(),
@@ -322,20 +341,8 @@ internal class HelperAssistant(
             return if (matches.isEmpty()) text.get(R.string.assist_note_no_match) to emptyList()
             else text.get(R.string.assist_note_matches) to matches.take(MAX_NOTES)
         }
-        return text.get(R.string.assist_notes_found, known.notes.size.toString()) to known.notes.take(MAX_NOTES)
+        return text.get(R.string.brain_notes_shown) to known.notes.take(MAX_NOTES)
     }
-
-    private fun profile(known: HelperContext) = listOfNotNull(
-        text.get(R.string.assist_profile_intro),
-        line(R.string.assist_profile_name, known.fullName),
-        line(R.string.assist_profile_username, known.username),
-        line(R.string.assist_profile_email, known.email),
-        line(R.string.assist_profile_situation, known.situation),
-        line(R.string.assist_profile_affected, known.affectedNames),
-        line(R.string.assist_profile_concern, known.personOfConcern),
-    ).joinToString("\n")
-
-    private fun line(id: Int, value: String) = value.takeIf(String::isNotBlank)?.let { "• " + text.get(id, it) }
 
     private fun bullets(names: List<String>) = names.take(MAX_NAMES).joinToString("\n") { "• $it" }
 
@@ -379,7 +386,7 @@ internal class HelperAssistant(
             first.page == "Notes" -> HelperAction.StartNote(incident = false)
             else -> null
         }
-        return HelperReply(HelperIntent.APP_HELP, base, actions = listOfNotNull(action))
+        return HelperReply(HelperIntent.APP_HELP, base.copy(pages = base.pages.take(1)), actions = listOfNotNull(action))
     }
 
     /** Things the person asked the app to do. Nothing happens here; the reply only offers a button. */
@@ -422,9 +429,12 @@ internal fun helperChat(person: HelperPerson): HelperAction.OpenChat? =
 internal fun helperDistanceText(distanceKm: Double?, text: HelperStrings): String = when {
     distanceKm == null -> text.get(R.string.assist_distance_unknown)
     distanceKm < 1 -> text.get(R.string.assist_distance_near)
-    distanceKm < 10 -> text.get(R.string.assist_distance_km, String.format(Locale.ROOT, "%.1f", distanceKm))
-    else -> text.get(R.string.assist_distance_km, distanceKm.roundToInt().toString())
+    else -> text.get(R.string.assist_distance_km, helperKilometres(distanceKm))
 }
+
+/** One decimal below ten kilometres and whole numbers after that. */
+internal fun helperKilometres(distanceKm: Double): String =
+    if (distanceKm < 10) String.format(Locale.ROOT, "%.1f", distanceKm) else distanceKm.roundToInt().toString()
 
 internal fun adviceText(topic: HelperAdvice): Int = when (topic) {
     HelperAdvice.LEAVING -> R.string.assist_advice_leaving

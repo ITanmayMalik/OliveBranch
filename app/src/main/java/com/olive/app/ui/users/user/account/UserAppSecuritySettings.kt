@@ -2,6 +2,7 @@
 package com.olive.app.ui.users.user.account
 
 
+import androidx.compose.foundation.layout.FlowRow
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveCard as Card
@@ -24,6 +25,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.Pin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -57,7 +60,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
-import com.olive.app.data.account.SafeContact
 import com.olive.app.data.account.UserProfile
 import com.olive.app.security.InputPolicy
 import com.olive.app.security.SafeEntryMethod
@@ -81,6 +83,8 @@ import com.olive.app.ui.users.shared.onboarding.OnboardingNavigation
 import com.olive.app.ui.users.shared.onboarding.OnboardingProgress
 import com.olive.app.ui.users.shared.onboarding.RequirementBullet
 import com.olive.app.ui.users.shared.safetyplan.TrustedContactLinkPicker
+import com.olive.app.ui.users.shared.safetyplan.contactDetailsValid
+import com.olive.app.ui.users.shared.safetyplan.partialSafeContact
 import java.util.UUID
 
 /**
@@ -324,34 +328,39 @@ internal fun SafeEntryMethodSettings(session: SessionViewModel) {
         stringResource(R.string.entry_choose_method),
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.semantics { heading() })
-    val currentLabel =
-        stringResource(if (session.account.preferredEntryMethod == SafeEntryMethod.DEVICE_LOCK) R.string.entry_device_lock else R.string.entry_new_pin)
-    OliveChip(
-        stringResource(R.string.entry_current_method, currentLabel),
-        modifier = Modifier.testTag("entry_current_method")
-            .semantics { liveRegion = LiveRegionMode.Polite },
-        tint = OliveTileColor.Leaf,
-    )
     Text(
-        stringResource(R.string.entry_backup_description),
+        stringResource(R.string.settings_entry_hint),
         style = MaterialTheme.typography.bodySmall,
         color = Muted,
     )
-    Button(
-        onClick = { select(SafeEntryMethod.DEVICE_LOCK) },
-        enabled = !session.busy && session.account.phoneHasLock,
-        modifier = Modifier.fillMaxWidth().testTag("entry_use_device")
+    val current = session.account.preferredEntryMethod
+    val phoneHasLock = session.account.phoneHasLock
+    Column(
+        Modifier.fillMaxWidth().selectableGroup().testTag("entry_current_method"),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
-        Text(stringResource(R.string.entry_use_device))
-    }
-    if (!session.account.phoneHasLock) Text(
-        stringResource(R.string.entry_device_unavailable),
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-    if (session.account.hasAppPin && session.account.preferredEntryMethod != SafeEntryMethod.APP_PIN) {
-        OutlinedButton(
-            onClick = { select(SafeEntryMethod.APP_PIN) }, enabled = !session.busy,
-            modifier = Modifier.fillMaxWidth().testTag("entry_use_pin")
-        ) { Text(stringResource(R.string.entry_use_pin)) }
+        SettingsChoiceCard(
+            title = stringResource(R.string.entry_device_lock),
+            icon = Icons.Outlined.Fingerprint,
+            tint = OliveTileColor.Plum,
+            selected = current == SafeEntryMethod.DEVICE_LOCK,
+            enabled = !session.busy && phoneHasLock,
+            onSelect = { if (current != SafeEntryMethod.DEVICE_LOCK) select(SafeEntryMethod.DEVICE_LOCK) },
+            modifier = Modifier.testTag("entry_use_device"),
+            subtitle = stringResource(
+                if (phoneHasLock) R.string.settings_entry_device_info else R.string.entry_device_unavailable
+            ),
+        )
+        // Without a saved PIN there is nothing to switch to; the Password page is where one is made.
+        if (session.account.hasAppPin || current == SafeEntryMethod.APP_PIN) SettingsChoiceCard(
+            title = stringResource(R.string.profile_pin_title),
+            icon = Icons.Outlined.Pin,
+            tint = OliveTileColor.Honey,
+            selected = current == SafeEntryMethod.APP_PIN,
+            enabled = !session.busy,
+            onSelect = { if (current != SafeEntryMethod.APP_PIN) select(SafeEntryMethod.APP_PIN) },
+            modifier = Modifier.testTag("entry_use_pin"),
+        )
     }
     pendingMethod?.let { method ->
         var pin by remember { mutableStateOf("") }
@@ -541,6 +550,10 @@ internal fun ContactEditor(session: SessionViewModel, profile: UserProfile) {
     var linkedUid by remember { mutableStateOf("") }
     var showErrors by remember { mutableStateOf(false) }
     var shakeAttempt by remember { mutableIntStateOf(0) }
+    val empty = listOf(name, details, relationship).all(String::isBlank)
+    // Details saved under an earlier rule must not stop the name or relationship from being changed.
+    val detailsValid = contactDetailsValid(details) ||
+            (editing != null && details == profile.contacts.firstOrNull { it.id == editing }?.details)
     FormColumn {
         IconButton(onClick = session.navigation::back, modifier = Modifier.testTag("trusted_contacts_back")) {
             Icon(
@@ -565,6 +578,11 @@ internal fun ContactEditor(session: SessionViewModel, profile: UserProfile) {
                 safeToStay.forEach { Text("• ${it.name}") }
             }
         }
+        if (profile.contacts.isNotEmpty()) Text(
+            stringResource(R.string.safe_to_stay_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = Muted,
+        )
         profile.contacts.forEach { contact ->
             val safeStayDescription = stringResource(R.string.safe_to_stay_for, contact.name)
             OliveSection {
@@ -577,8 +595,11 @@ internal fun ContactEditor(session: SessionViewModel, profile: UserProfile) {
                         OliveAvatar(contact.name, size = 40.dp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(contact.name, style = MaterialTheme.typography.titleMedium)
-                            Text(contact.details, style = MaterialTheme.typography.bodyMedium)
-                            if (contact.relationship.isNotBlank()) Text(
+                            // A contact saved without a name uses its details as the name, so those are not repeated.
+                            if (contact.details.isNotBlank() && contact.details.take(120) != contact.name) {
+                                Text(contact.details, style = MaterialTheme.typography.bodyMedium)
+                            }
+                            if (contact.relationship.isNotBlank() && contact.relationship != contact.name) Text(
                                 contact.relationship,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Muted,
@@ -602,16 +623,12 @@ internal fun ContactEditor(session: SessionViewModel, profile: UserProfile) {
                             modifier = Modifier.testTag("safe_to_stay_${contact.id}")
                                 .semantics { contentDescription = safeStayDescription })
                     }
-                    Text(
-                        stringResource(R.string.safe_to_stay_description),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted
-                    )
-                    TrustedContactLinkPicker(
+                    // Without friends there is nothing to link, and the form below already says so once.
+                    if (session.messages.friends.isNotEmpty() || contact.linkedUid.isNotBlank()) TrustedContactLinkPicker(
                         session.messages.friends, contact.linkedUid,
                         profile.contacts.filterNot { it.id == contact.id }
                             .mapNotNull { it.linkedUid.takeIf(String::isNotBlank) }.toSet(),
-                        !session.busy, "trusted_link_${contact.id}"
+                        !session.busy, "trusted_link_${contact.id}", showHelp = false,
                     ) { selectedUid ->
                         session.saveContacts(profile.contacts.map {
                             if (it.id == contact.id) it.copy(
@@ -620,21 +637,24 @@ internal fun ContactEditor(session: SessionViewModel, profile: UserProfile) {
                         })
                         if (editing == contact.id) linkedUid = selectedUid
                     }
-                    Row {
-                        TextButton(onClick = {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                        OutlinedButton(onClick = {
                             session.recordSettingsInteraction(
                                 "Olive Branch",
                                 "Opened contact editor"
                             )
                             editing = contact.id
-                            name = contact.name
+                            // A name that was only filled in for the user is left blank, as saving fills it in again.
+                            name = contact.name.takeUnless {
+                                it == partialSafeContact(contact.id, "", contact.relationship, contact.details)?.name
+                            }.orEmpty()
                             details =
                                 contact.details
                             linkedUid = contact.linkedUid
                             relationship = contact.relationship
                             showErrors = false
                         }, enabled = !session.busy) { Text(stringResource(R.string.edit)) }
-                        TextButton(onClick = {
+                        OutlinedButton(onClick = {
                             session.recordSettingsInteraction(
                                 "Olive Branch",
                                 "Selected remove contact"
@@ -664,11 +684,10 @@ internal fun ContactEditor(session: SessionViewModel, profile: UserProfile) {
             modifier = Modifier.walkthroughTarget("contacts_add_form"),
         )
         Field(
-            uiText(R.string.contact_name),
+            uiText(R.string.ui_contact_name_optional),
             name,
             "contact_name",
             enabled = !session.busy,
-            error = if (showErrors && name.isBlank()) uiText(R.string.ui_name_required) else null,
             shakeTrigger = shakeAttempt,
             onFocus = {
                 session.recordSettingsInteraction(
@@ -680,11 +699,16 @@ internal fun ContactEditor(session: SessionViewModel, profile: UserProfile) {
                 showErrors = false
             }
         Field(
-            uiText(R.string.phone_or_email),
+            uiText(R.string.ui_phone_or_email_optional),
             details,
             "contact_details",
             enabled = !session.busy,
-            error = if (showErrors && details.isBlank()) uiText(R.string.enter_a_name_and_a_phone_number_or_email) else null,
+            error = when {
+                !showErrors -> null
+                empty -> uiText(R.string.settings_contact_empty)
+                !detailsValid -> uiText(R.string.plan4_contact_format)
+                else -> null
+            },
             shakeTrigger = shakeAttempt,
             onFocus = {
                 session.recordSettingsInteraction(
@@ -696,7 +720,10 @@ internal fun ContactEditor(session: SessionViewModel, profile: UserProfile) {
                 showErrors = false
             }
         Field(uiText(R.string.contact_relationship), relationship, "contact_relationship",
-            enabled = !session.busy) { relationship = it.take(120) }
+            enabled = !session.busy) {
+            relationship = it.take(120)
+            showErrors = false
+        }
         TrustedContactLinkPicker(
             session.messages.friends, linkedUid,
             profile.contacts.filterNot { it.id == editing }
@@ -706,21 +733,20 @@ internal fun ContactEditor(session: SessionViewModel, profile: UserProfile) {
         Status(session)
         Button(
             onClick = {
-                // A trusted contact needs both a name and a phone number or email.
-                if (name.isBlank() || details.isBlank()) {
+                // Like in setup, any one of the name, relationship or phone and email is enough.
+                val typed = partialSafeContact(editing ?: UUID.randomUUID().toString(), name, relationship, details)
+                if (typed == null || !detailsValid) {
                     showErrors = true
                     shakeAttempt += 1
-                    session.account.showError(uiText(R.string.enter_a_name_and_a_phone_number_or_email))
+                    session.account.showError(
+                        uiText(if (typed == null) R.string.settings_contact_empty else R.string.plan4_contact_format)
+                    )
                 } else if (editing == null && profile.contacts.size >= 100) {
                     session.account.showError(uiText(R.string.you_can_save_up_to_25_contacts))
                 } else {
-                    val contact = SafeContact(
-                        editing ?: UUID.randomUUID().toString(),
-                        name.trim(),
-                        details.trim(),
-                        profile.contacts.firstOrNull { it.id == editing }?.safeToStay ?: false,
-                        linkedUid,
-                        relationship.trim()
+                    val contact = typed.copy(
+                        safeToStay = profile.contacts.firstOrNull { it.id == editing }?.safeToStay ?: false,
+                        linkedUid = linkedUid,
                     )
                     session.saveContacts(if (editing == null) profile.contacts + contact else profile.contacts.map { if (it.id == editing) contact else it })
                     editing = null

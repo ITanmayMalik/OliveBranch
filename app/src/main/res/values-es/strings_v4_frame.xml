@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="v4_activity_triggers">Activadores</string>
+    <string name="v4_activity_pin">Intentos de PIN</string>
+    <string name="v4_activity_privacy">Privacidad</string>
+    <string name="v4_resource_call">Llamar</string>
+    <string name="v4_resource_call_label">Llamar a %1$s, %2$s</string>
+    <string name="v4_resource_text">Enviar SMS</string>
+    <string name="v4_resource_text_label">Enviar SMS a %1$s, %2$s</string>
+    <string name="v4_resource_website">Sitio web</string>
+    <string name="v4_resource_website_label">Sitio web de %1$s</string>
+</resources>

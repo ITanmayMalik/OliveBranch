@@ -1,13 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 <string name="safe_contact_home_help">保持联系，并在您信任的人联系时及时回应。</string>
-<string name="safe_contact_messages_help">查找可信联系人，并集中管理对话。</string>
-<string name="safe_contact_notes_help">保存您自己的私人笔记和事件记录。</string>
 <string name="safe_contact_changes_waiting">个人资料更改已保存在此设备上，正在等待同步。</string>
-    <string name="safe_contact_profile_intro">查看与您的安全联系人账户关联的信息。</string>
     <string name="safe_contact_edit_profile">编辑个人资料和账户设置</string>
-    <string name="safe_contact_safety_plan_help">查看用户与您分享的安全计划。</string>
-    <string name="safe_contact_documents_help">保存自己的文件，并打开与您分享的文档。</string>
     <string name="safe_contact_shared_plans_intro">打开用户明确分享给您账户的计划。</string>
     <string name="safe_contact_no_shared_plans">没有共享的安全计划</string>
     <string name="safe_contact_no_shared_plans_help">连接的用户选择与您分享计划后，计划会显示在这里。</string>
@@ -18,7 +13,6 @@
     <string name="safety_save_sharing">保存分享权限</string>
     <string name="documents_storage_help">集中保存照片、视频和重要文档。</string>
     <string name="documents_add">上传文件</string>
-    <string name="documents_camera">相机</string>
     <string name="camera_title">私人相机</string>
     <string name="camera_photo">照片</string>
     <string name="camera_video">视频</string>
@@ -40,8 +34,6 @@
     <string name="documents_upload_failed">无法上传文件。</string>
     <string name="documents_video_memory_failed">此视频所需内存超出本设备的安全处理能力。请使用 1080p/30 FPS 录制，或选择更短的视频。</string>
     <string name="documents_media_memory_failed">此文件所需内存超出本设备的安全处理能力。请选择较小的文件后重试。</string>
-    <string name="documents_preparing_upload">正在准备加密上传</string>
-    <string name="documents_preparing_upload_help">正在此设备上处理并加密所选文件。</string>
     <string name="documents_upload_queued">正在等待网络连接</string>
     <string name="documents_upload_waiting_retry">上传已暂停 — 将自动重试</string>
     <string name="documents_upload_starting">正在开始安全上传</string>
@@ -63,23 +55,16 @@
     <string name="documents_account_required">文件存储需要登录在线账户。</string>
     <string name="documents_all">全部</string>
     <string name="documents_empty">这里还没有文件</string>
-    <string name="documents_empty_help">上传自己的文件，或请连接的用户与您分享文件。</string>
-    <string name="documents_yours">您的文件</string>
     <string name="documents_shared_by">由 %1$s 分享</string>
-<string name="documents_private_viewer">应用内私密查看器</string>
     <string name="documents_pdf_page">第 %1$d 页，共 %2$d 页</string>
     <string name="documents_preview_unavailable">无法预览</string>
     <string name="documents_preview_supported">图片、视频、PDF、文本文件和 Word .docx 文件会在 Olive Branch 内私密打开。</string>
-    <string name="documents_choose_source">选择要上传的内容</string>
-    <string name="documents_choose_source_help">打开私人相机拍照、录制视频或扫描文档，或者从设备中选择现有文件。</string>
     <string name="documents_choose_media">照片或视频</string>
     <string name="documents_choose_document">浏览文件（PNG、MP4、PDF、文档）</string>
     <string name="camera_flip">切换前置或后置摄像头</string>
-    <string name="location_share_in_chat_help">与此联系人共享加密的实时位置。</string>
     <string name="shared_live_location">已共享实时位置</string>
     <string name="open_location_map">打开位置地图</string>
     <string name="documents_share_title">分享此文件</string>
-    <string name="documents_share_help">最多选择 10 位已接受好友。只有所选账户才能打开此文件。</string>
     <string name="open">打开</string>
     <string name="share">分享</string>
     <string name="documents_offline_index">正在显示加密的离线索引。连接网络后将同步更改。</string>
@@ -90,7 +75,6 @@
     <string name="documents_available_offline">可离线使用</string>
     <string name="documents_recently_cached">最近已缓存，可能会被自动移除</string>
     <string name="documents_recent_cache_title">最近文件缓存</string>
-    <string name="documents_recent_cache_help">自动离线保留最近打开的加密文件。自动副本共用 250 MB 上限，此设置默认关闭。</string>
     <string name="documents_offline_revalidation_required">请重新连接以确认访问权限，然后再打开此共享文件。</string>
     <string name="documents_network_required">请连接互联网以访问此文件。</string>
     <string name="documents_access_revoked">你已无法访问此文件。其离线副本已被移除。</string>
@@ -103,8 +87,6 @@
     <string name="documents_ciphertext_authentication_failed">无法验证加密文件。它可能已损坏，或使用了不同的恢复密钥。</string>
     <string name="documents_account_mismatch">此离线副本属于其他账户。</string>
     <string name="documents_storage_full">设备存储空间不足，无法保存此离线副本。</string>
-    <string name="documents_download_failed">无法下载加密文件。请重试。</string>
     <string name="documents_device_verification_failed">无法验证此应用安装。请重新打开应用后重试。</string>
-    <string name="documents_open_failed">无法打开加密文件。</string>
     <string name="documents_opening_securely">正在安全打开…</string>
 </resources>

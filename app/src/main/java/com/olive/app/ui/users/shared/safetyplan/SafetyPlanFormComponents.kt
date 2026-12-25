@@ -10,6 +10,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,8 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
@@ -38,6 +37,7 @@ import androidx.compose.material.icons.outlined.Backpack
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FamilyRestroom
@@ -62,9 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -110,8 +108,6 @@ import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.OliveTrack
 import com.olive.app.ui.shared.isMotionEnabled
-import com.olive.app.ui.shared.keepVisibleWhileTyping
-import com.olive.app.ui.shared.oliveTintWash
 import java.util.UUID
 
 /** Icon representing each safety plan checklist section. */
@@ -133,11 +129,11 @@ internal fun safetySectionTint(section: String): Color = when (section) {
     "travel" -> OliveTileColor.Teal
     "contacts" -> OliveTileColor.Plum
     "documents" -> OliveTileColor.Honey
-    "grab" -> OliveTileColor.Leaf
-    "finances" -> OliveTileColor.Teal
-    "essentials" -> OliveTileColor.Leaf
-    "dependants" -> OliveTileColor.Rose
-    else -> OliveTileColor.Plum
+    "grab" -> OliveTileColor.Rose
+    "finances" -> OliveTileColor.Leaf
+    "essentials" -> OliveTileColor.Honey
+    "dependants" -> OliveTileColor.Plum
+    else -> OliveTileColor.Rose
 }
 
 /**
@@ -184,7 +180,7 @@ internal fun SafetyChecklistProgress(prepared: Int, total: Int, summary: Boolean
         }
         if (summary || total > 0) LinearProgressIndicator(
             progress = { fraction },
-            modifier = Modifier.fillMaxWidth().height(if (summary) 8.dp else 5.dp).clip(CircleShape),
+            modifier = Modifier.fillMaxWidth().height(if (summary) 10.dp else 6.dp).clip(CircleShape),
             color = MaterialTheme.colorScheme.primary,
             trackColor = OliveProgressTrack,
             strokeCap = StrokeCap.Round,
@@ -208,6 +204,7 @@ internal fun SafetyChecklistProgress(prepared: Int, total: Int, summary: Boolean
  * @param onUploadDocument Called when the user starts uploading a document for an item.
  * @param documents Vault documents available for linking.
  * @param onOpenDocument Called when the user opens an attached document.
+ * @param suggestions Existing prompts for this section, offered as one-tap answers.
  */
 @Composable
 internal fun SafetyChecklistSection(
@@ -223,6 +220,7 @@ internal fun SafetyChecklistSection(
     onUploadDocument: ((String) -> Unit)? = null,
     documents: List<SafetyDocument> = emptyList(),
     onOpenDocument: ((SafetyDocument) -> Unit)? = null,
+    suggestions: List<String> = emptyList(),
 ) {
     val field = plan.fields[fieldKey] ?: return
     val items = remember(field.value) { readSafetyChecklist(field.value) }
@@ -236,6 +234,7 @@ internal fun SafetyChecklistSection(
     val collapsedLabel = stringResource(R.string.support_collapsed)
     var expanded by rememberSaveable(plan.ownerUid, fieldKey) { mutableStateOf(true) }
     var full by remember(fieldKey) { mutableStateOf(false) }
+    var openItemId by remember(plan.ownerUid, fieldKey) { mutableStateOf<String?>(null) }
     val prepared = items.count { it.checked }
     val update: (List<SafetyChecklistItem>) -> Unit = { changed ->
         val encoded = writeSafetyChecklist(changed)
@@ -254,7 +253,7 @@ internal fun SafetyChecklistSection(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            OliveIconBadge(icon, tint, 34.dp)
+            OliveIconBadge(icon, tint, 44.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     title,
@@ -270,6 +269,12 @@ internal fun SafetyChecklistSection(
                     )
                 }
             }
+            if (items.isNotEmpty() && prepared == items.size && section != "contacts") Icon(
+                Icons.Filled.CheckCircle,
+                contentDescription = stringResource(R.string.safety_conflict_complete),
+                modifier = Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
             Icon(
                 if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                 contentDescription = null,
@@ -302,22 +307,17 @@ internal fun SafetyChecklistSection(
                     onContactsChange,
                 )
                 if (section == "documents") {
-                    Text(
-                        stringResource(R.string.safety_document_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted,
-                    )
-                    if (attachmentsEditable) Text(
-                        stringResource(R.string.safety_document_upload_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted,
+                    val hint = stringResource(R.string.safety_document_hint)
+                    val upload = stringResource(R.string.safety_document_upload_hint)
+                    SafetyHelpLine(
+                        text = stringResource(R.string.plan4_documents_hint),
+                        detail = if (attachmentsEditable) "$hint\n$upload" else hint,
                     )
                 }
                 if (section != "contacts") items.forEachIndexed { index, item ->
                     key(item.id) {
                         ChecklistRow(
                             item = item,
-                            heading = title,
                             sectionKey = fieldKey,
                             index = index,
                             editable = editable,
@@ -325,12 +325,14 @@ internal fun SafetyChecklistSection(
                                 update(items.map { if (it.id == item.id) it.copy(checked = checked) else it })
                                 onSyncNow()
                             },
-                            onText = { value -> update(items.map { if (it.id == item.id) it.copy(text = value) else it }) },
+                            onOpen = {
+                                full = false
+                                openItemId = item.id
+                            },
                             onRemove = {
                                 update(items.filterNot { it.id == item.id })
                                 onSyncNow()
                             },
-                            onSyncNow = onSyncNow,
                             attachments = safetyChecklistAttachments(fieldKey, item, documents),
                             attachmentsEditable = attachmentsEditable,
                             onOpenAttachment = onOpenDocument,
@@ -359,13 +361,15 @@ internal fun SafetyChecklistSection(
                     val addDescription = stringResource(R.string.safety_add_to_section, title)
                     TextButton(
                         onClick = {
-                            update(items + SafetyChecklistItem(UUID.randomUUID().toString(), ""))
+                            val added = SafetyChecklistItem(UUID.randomUUID().toString(), "")
+                            update(items + added)
+                            openItemId = added.id
                             onSyncNow()
                         },
                         modifier = Modifier.testTag("safety_add_$fieldKey")
                             .semantics { contentDescription = addDescription },
                     ) {
-                        Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Add, null, Modifier.size(24.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.safety_add_item))
                     }
@@ -374,6 +378,28 @@ internal fun SafetyChecklistSection(
             }
         }
     }
+    val openItem = items.firstOrNull { it.id == openItemId }
+    if (editable && openItem != null) SafetyAnswerSheet(
+        section = title,
+        question = safetySectionHint(section)?.let { stringResource(it) } ?: title,
+        icon = icon,
+        tint = tint,
+        items = items,
+        item = openItem,
+        full = full,
+        suggestions = suggestions,
+        onText = { value -> update(items.map { if (it.id == openItem.id) it.copy(text = value) else it }) },
+        onMove = { id ->
+            full = false
+            openItemId = id
+            onSyncNow()
+        },
+        onDone = {
+            full = false
+            openItemId = null
+            onSyncNow()
+        },
+    )
 }
 
 /**
@@ -396,6 +422,7 @@ private fun ReminderCheck(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)
         Icon(
             if (checked) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
             contentDescription = null,
+            modifier = Modifier.size(28.dp),
             tint = if (checked) MaterialTheme.colorScheme.primary else Muted,
         )
     }
@@ -407,14 +434,12 @@ private fun ReminderCheck(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)
 @Composable
 private fun ChecklistRow(
     item: SafetyChecklistItem,
-    heading: String,
     sectionKey: String,
     index: Int,
     editable: Boolean,
     onChecked: (Boolean) -> Unit,
-    onText: (String) -> Unit,
+    onOpen: () -> Unit,
     onRemove: () -> Unit,
-    onSyncNow: () -> Unit,
     attachments: List<SafetyDocument>,
     onRemoveAttachment: (SafetyDocument) -> Unit,
     attachmentsEditable: Boolean,
@@ -430,37 +455,44 @@ private fun ChecklistRow(
             modifier = Modifier.testTag("safety_check_${sectionKey}_$index")
                 .semantics { contentDescription = name },
         )
-        Column(Modifier.weight(1f).padding(bottom = OliveSpace.xs)) {
-            BasicTextField(
-                value = item.text,
-                onValueChange = onText,
-                readOnly = !editable,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = if (item.checked) Muted else Ink,
-                    textDecoration = if (item.checked) TextDecoration.LineThrough else null,
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 10.dp)
+        Column(
+            Modifier.weight(1f).padding(vertical = OliveSpace.xs),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+        ) {
+            val shape = MaterialTheme.shapes.medium
+            val open = if (editable) Modifier.clip(shape)
+                .border(1.dp, MaterialTheme.colorScheme.outline, shape)
+                .clickable(
+                    onClickLabel = stringResource(R.string.plan4_edit),
+                    role = Role.Button,
+                    onClick = onOpen,
+                ) else Modifier.semantics(mergeDescendants = true) {}
+            Row(
+                Modifier.fillMaxWidth()
                     .testTag(if (index == 0) "safety_$sectionKey" else "safety_${sectionKey}_${item.id}")
-                    .semantics { contentDescription = heading }
-                    .onFocusChanged { if (!it.isFocused) onSyncNow() }
-                    .keepVisibleWhileTyping(),
-                decorationBox = { input ->
-                    Box {
-                        if (item.text.isEmpty()) Text(empty, color = Muted)
-                        input()
-                    }
-                },
-            )
+                    .then(open)
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = if (editable) OliveSpace.md else 0.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            ) {
+                Text(
+                    name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (item.checked || item.text.isBlank()) Muted else Ink,
+                    textDecoration = if (item.checked) TextDecoration.LineThrough else null,
+                    modifier = Modifier.weight(1f),
+                )
+                if (editable) Icon(Icons.Outlined.Edit, null, Modifier.size(20.dp), tint = Muted)
+            }
             // Editable document rows offer a compact attachment pill.
             if (sectionKey.substringAfter('_') == "documents" && attachmentsEditable && onUploadDocument != null) {
                 val uploadDescription = stringResource(R.string.safety_upload_for, name)
                 Surface(
                     onClick = onUploadDocument,
                     shape = OlivePill,
-                    color = oliveTintWash(OliveTileColor.Honey, ElevatedPaper, 0.12f),
-                    border = BorderStroke(0.5.dp, OliveHairline),
+                    color = ElevatedPaper,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.heightIn(min = 48.dp)
                         .testTag("safety_upload_${sectionKey}_$index")
                         .semantics { contentDescription = uploadDescription },
@@ -470,7 +502,7 @@ private fun ChecklistRow(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Icon(Icons.Outlined.Attachment, null, Modifier.size(16.dp), tint = Ink)
+                        Icon(Icons.Outlined.Attachment, null, Modifier.size(20.dp), tint = Ink)
                         Text(
                             stringResource(R.string.safety_upload_document),
                             style = MaterialTheme.typography.labelMedium,
@@ -491,7 +523,7 @@ private fun ChecklistRow(
                         modifier = Modifier.weight(1f)
                             .testTag("safety_attachment_${item.id}_${document.id}"),
                     ) {
-                        Icon(Icons.Outlined.Attachment, null, Modifier.size(16.dp))
+                        Icon(Icons.Outlined.Attachment, null, Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
                             document.name,
@@ -507,7 +539,7 @@ private fun ChecklistRow(
                         Icon(
                             Icons.Outlined.Close,
                             stringResource(R.string.safety_remove_attachment, document.name),
-                            Modifier.size(16.dp),
+                            Modifier.size(20.dp),
                             tint = Muted,
                         )
                     }
@@ -521,7 +553,7 @@ private fun ChecklistRow(
                 onClick = onRemove,
                 modifier = Modifier.testTag("safety_remove_${sectionKey}_$index"),
             ) {
-                Icon(Icons.Outlined.Close, removeLabel, Modifier.size(16.dp), tint = Muted)
+                Icon(Icons.Outlined.Close, removeLabel, Modifier.size(22.dp), tint = Muted)
             }
         }
     }

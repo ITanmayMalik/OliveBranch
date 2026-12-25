@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -118,7 +119,7 @@ internal fun BlurredDocumentPreviewSurface(
     Surface(
         modifier = modifier.clip(shape),
         shape = shape,
-        color = LightSage,
+        color = ElevatedPaper,
         border = BorderStroke(0.5.dp, OliveHairline),
     ) {
         Box(Modifier.fillMaxSize()) {
@@ -140,19 +141,14 @@ internal fun BlurredDocumentPreviewSurface(
                     ),
                 )
             } else {
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.linearGradient(
-                            listOf(Color.Transparent, documentTypeTint(mimeType).copy(alpha = .28f)),
-                        ),
-                    ),
-                )
+                val typeWash = oliveTintWash(documentTypeTint(mimeType), ElevatedPaper)
+                Box(Modifier.fillMaxSize().background(typeWash))
                 // The play button already marks a video.
                 if (!isVideo) Icon(
                     imageVector = previewFallbackIcon(mimeType, name),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(34.dp).align(Alignment.Center),
+                    tint = oliveReadableTint(documentTypeTint(mimeType), typeWash),
+                    modifier = Modifier.size(40.dp).align(Alignment.Center),
                 )
                 if (loading) {
                     CircularProgressIndicator(
@@ -256,17 +252,22 @@ internal fun BlurredDocumentPreviewSurface(
  *
  * @param documents List of saved encrypted [SafetyDocument] entries to display.
  * @param controller Documents controller supplying preview generation and cached bitmaps.
+ * @param contentPadding Space around the tiles, inside the scroll bar.
  * @param onSelect Callback invoked when the user taps a document tile.
  */
 @Composable
 internal fun OliveStoragePreviewGrid(
     documents: List<SafetyDocument>,
     controller: SafetyDocumentsController,
+    contentPadding: PaddingValues = PaddingValues(),
     onSelect: (SafetyDocument) -> Unit,
 ) {
+    val gridState = rememberLazyGridState()
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
-        modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp).oliveScrollbar(gridState),
+        state = gridState,
+        contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -498,7 +499,7 @@ internal fun SharedEntryAttachmentsSection(
                                 }
                             }
                             Text(
-                                text = document?.name ?: stringResource(R.string.encrypted_document),
+                                text = document?.name ?: stringResource(R.string.docs_v4_private_file),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 2,
@@ -528,6 +529,10 @@ internal fun SharedEntryAttachmentsSection(
  * @param friends Verified friends eligible to receive encrypted access.
  * @param contacts Emergency safe contacts registered on the account.
  * @param onDismiss Callback invoked when the dialog is cancelled or dismissed.
+ * @param loadingContacts Whether accepted contacts are still being loaded.
+ * @param busy Whether the last choice is still being saved.
+ * @param error Reason the last attempt failed. It is shown here because the dialog covers the page.
+ * @param onAddContact Opens the page where a contact can be added.
  * @param onSave Callback invoked with the selected recipient UID-to-username map.
  */
 @Composable
@@ -537,11 +542,15 @@ internal fun DocumentSharingDialog(
     friends: List<Friend>,
     contacts: List<SafeContact>,
     onDismiss: () -> Unit,
+    loadingContacts: Boolean = false,
+    busy: Boolean = false,
+    error: String? = null,
+    onAddContact: () -> Unit = {},
     onSave: (Map<String, String>) -> Unit,
 ) {
-    var selected by remember(file.id) {
-        mutableStateOf(file.allowedUsers.filterNot { it == currentUid }.toSet())
-    }
+    val current = remember(file.id) { file.allowedUsers.filterNot { it == currentUid }.toSet() }
+    var selected by remember(file.id) { mutableStateOf(current) }
+    val needsContact = friends.isEmpty()
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.Share, null, tint = MaterialTheme.colorScheme.primary) },
@@ -557,9 +566,17 @@ internal fun DocumentSharingDialog(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(stringResource(R.string.documents_share_help), style = MaterialTheme.typography.bodySmall)
-                if (friends.isEmpty()) Text(stringResource(R.string.location_no_friends), color = Muted)
-                else OliveChip(stringResource(R.string.files_upload_selected, selected.size, 10))
+                if (needsContact) Text(
+                    stringResource(
+                        if (loadingContacts) R.string.docs_v4_contacts_loading else R.string.docs_v4_share_need_contact
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag("document_share_no_contacts"),
+                )
+                else {
+                    Text(stringResource(R.string.docs_v4_share_help), style = MaterialTheme.typography.bodyMedium)
+                    OliveChip(stringResource(R.string.files_upload_selected, selected.size, 10))
+                }
                 friends.forEach { friend ->
                     val trusted = contacts.firstOrNull { it.linkedUid == friend.uid }
                     val displayName = trusted?.name ?: friend.username
@@ -571,7 +588,7 @@ internal fun DocumentSharingDialog(
                             .border(oliveFilterChipBorder(checked), shape)
                             .toggleable(
                                 value = checked,
-                                enabled = checked || selected.size < 10,
+                                enabled = !busy && (checked || selected.size < 10),
                                 role = Role.Checkbox,
                                 onValueChange = { on ->
                                     selected = if (on) selected + friend.uid else selected - friend.uid
@@ -593,14 +610,28 @@ internal fun DocumentSharingDialog(
                         }
                     }
                 }
+                if (error != null) AccessibleMessage(error, color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
-            OliveButton(onClick = {
+            if (needsContact) {
+                if (!loadingContacts) OliveButton(
+                    onClick = onAddContact,
+                    modifier = Modifier.testTag("document_share_add_contact"),
+                ) { Text(stringResource(R.string.docs_v4_add_contact)) }
+            } else OliveButton(onClick = {
                 val namedRecipients = friends.filter { it.uid in selected }.associate { it.uid to it.username }
                 val existingHidden = selected.filter { it in file.allowedUsers && it !in namedRecipients }.associateWith { "" }
                 onSave(existingHidden + namedRecipients)
-            }) { Text(stringResource(R.string.save)) }
+            }, enabled = !busy && selected != current, modifier = Modifier.testTag("document_share_save")) {
+                if (busy) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(stringResource(
+                    if (selected.isEmpty() && current.isNotEmpty()) R.string.docs_v4_stop_sharing else R.string.share
+                ))
+            }
         },
         dismissButton = { OliveTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )

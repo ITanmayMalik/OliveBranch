@@ -5,6 +5,7 @@ import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.oliveErrorShake
+import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.shared.rememberFieldErrorShakeTrigger
 import android.Manifest
 import android.content.pm.PackageManager
@@ -25,11 +26,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.*
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
@@ -95,7 +94,7 @@ internal fun ManualFoodEntryDialog(onDismiss: () -> Unit, onContinue: (Nutrition
     var extras by rememberSaveable { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var scanMessage by remember { mutableStateOf<Int?>(null) }
-    // Empty labels stay visually lighter than entered values. The outline identifies missing inputs.
+    // Empty labels stay visually lighter than entered values. The outline marks missing inputs once the user tries to continue.
     val hintColor = Muted
     val fieldColors = OutlinedTextFieldDefaults.colors(
         unfocusedBorderColor = MaterialTheme.colorScheme.outline,
@@ -144,13 +143,13 @@ internal fun ManualFoodEntryDialog(onDismiss: () -> Unit, onContinue: (Nutrition
                     val nameShake = rememberFieldErrorShakeTrigger(if (draft.name.isBlank()) "name" else null, manualShake)
                     OutlinedTextField(draft.name, { draft = draft.copy(name = it.take(160)) },
                         label = { Text(stringResource(R.string.nutrition_food_name)) }, singleLine = true,
-                        colors = fieldColors, isError = draft.name.isBlank(),
+                        colors = fieldColors, isError = manualShake > 0 && draft.name.isBlank(),
                         enabled = !scanning, modifier = Modifier.fillMaxWidth().testTag("manual_food_name").oliveErrorShake(nameShake))
                     val servingShake = rememberFieldErrorShakeTrigger(if (draft.serving.isBlank()) "serving" else null, manualShake)
                     OutlinedTextField(draft.serving, { draft = draft.copy(serving = it.take(120)) },
                         label = { Text(stringResource(R.string.nutrition_serving_short)) },
                         placeholder = { Text("1 bar (40 g)") }, singleLine = true,
-                        colors = fieldColors, isError = draft.serving.isBlank(),
+                        colors = fieldColors, isError = manualShake > 0 && draft.serving.isBlank(),
                         enabled = !scanning, modifier = Modifier.fillMaxWidth().testTag("manual_food_serving").oliveErrorShake(servingShake))
                     HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
                     Text(stringResource(R.string.nutrition_label_short), style = MaterialTheme.typography.bodyMedium,
@@ -166,7 +165,7 @@ internal fun ManualFoodEntryDialog(onDismiss: () -> Unit, onContinue: (Nutrition
                                 OutlinedTextField(value, { draft = draft.copy(nutrients = draft.nutrients + (field to it.take(24))) },
                                     label = { Text(stringResource(field.label), style = MaterialTheme.typography.bodySmall) },
                                     suffix = { Text(field.unit) }, singleLine = true, enabled = !scanning,
-                                    colors = fieldColors, isError = fieldInvalid,
+                                    colors = fieldColors, isError = fieldInvalid && (manualShake > 0 || value.isNotBlank()),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     modifier = Modifier.weight(1f).testTag("manual_${field.name}").oliveErrorShake(fieldShake))
                             }
@@ -455,8 +454,8 @@ internal fun AddFoodDialog(
                 }
                 if (custom) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (servingUnits(food) + "serving").forEach { unit ->
-                        FilterChip(selected = customUnit == unit, onClick = { customUnit = unit },
-                            label = { Text(if (unit == "serving") stringResource(R.string.servings) else unit) })
+                        FitnessChoiceChip(if (unit == "serving") stringResource(R.string.servings) else unit,
+                            selected = customUnit == unit, onClick = { customUnit = unit })
                     }
                 }
                 Surface(
@@ -487,19 +486,23 @@ internal fun AddFoodDialog(
                     label = { Text(if (custom) stringResource(R.string.nutrition_amount) + " ($customUnit)" else stringResource(R.string.servings)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
+                    colors = oliveTextFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
-                MealType.entries.forEach { option ->
-                    FilterChip(
-                        selected = meal == option,
-                        onClick = { meal = option },
-                        label = { Text(option.localizedName()) },
-                        leadingIcon = if (meal == option) {
-                            { com.olive.app.ui.shared.LocalizedIcon(Icons.Outlined.Check, null) }
-                        } else null,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    )
+                val mealColumns = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) 1 else 2
+                MealType.entries.chunked(mealColumns).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                        pair.forEach { option ->
+                            FitnessChoiceChip(
+                                option.localizedName(),
+                                selected = meal == option,
+                                onClick = { meal = option },
+                                modifier = Modifier.weight(1f),
+                                icon = option.icon,
+                            )
+                        }
+                    }
                 }
             }
         },

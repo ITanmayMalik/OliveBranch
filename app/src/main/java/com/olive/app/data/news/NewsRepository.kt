@@ -514,18 +514,19 @@ internal class NewsMetadataRepository(
                 article.summary,
                 article.wordCount
             )
+        // The bundled offline stories open a search page, which has no publisher or photo to look up.
+        if (article.link.startsWith("https://news.google.com/search?")) return NewsArticleMetadata()
         return articleLocks[(article.link.hashCode() and Int.MAX_VALUE) % articleLocks.size].withLock {
             cached(article.link)?.let { return@withLock it }
             val result = try {
-                networkSlots.withPermit {
-                    val url = article.publisherUrl.takeIf(::isSecureNewsUrl)
-                        ?: cached(
-                            article.link,
-                            allowStale = true
-                        )?.publisherUrl?.takeIf(::isSecureNewsUrl)
-                        ?: resolvePublisher(article.link)
-                    url?.let { withContext(Dispatchers.IO) { fetch(it) } }
-                }
+                // Slow redirects wait in their own queue, so they never hold back a ready publisher page.
+                val url = article.publisherUrl.takeIf(::isSecureNewsUrl)
+                    ?: cached(
+                        article.link,
+                        allowStale = true
+                    )?.publisherUrl?.takeIf(::isSecureNewsUrl)
+                    ?: resolvePublisher(article.link)
+                url?.let { networkSlots.withPermit { withContext(Dispatchers.IO) { fetch(it) } } }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) { // One malformed metadata source should be skipped so the remaining article fallbacks can still be tried.
@@ -580,6 +581,8 @@ internal class NewsMetadataRepository(
                             // warning remains visible. HTTPS-only navigation, no native bridge and no file access limit exposure.
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            // Only the final address is needed, so skip the pictures on the redirect page.
+                            settings.blockNetworkImage = true
                             settings.allowFileAccess = false
                             settings.allowContentAccess = false
                             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -691,8 +694,8 @@ internal class NewsMetadataRepository(
     private companion object {
         // Lock stripes deduplicate simultaneous requests for a story without retaining every feed URL.
         val articleLocks = Array(64) { Mutex() }
-        val networkSlots = Semaphore(3)
-        val redirectSlots = Semaphore(2)
+        val networkSlots = Semaphore(6)
+        val redirectSlots = Semaphore(3)
         /**
          * Detects Google News links that need their publisher address resolved.
          *

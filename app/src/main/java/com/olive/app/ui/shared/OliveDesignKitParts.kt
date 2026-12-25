@@ -65,14 +65,14 @@ import androidx.compose.ui.window.SecureFlagPolicy
 
 // White initials stay at or above 4.5:1 on both ends of every pair.
 internal val oliveAvatarPalette: List<Pair<Color, Color>> = listOf(
-    Color(0xFF4A7332) to Color(0xFF2B471C),
-    Color(0xFF2F7A5B) to Color(0xFF1B4A37),
-    Color(0xFF66751F) to Color(0xFF3E4812),
-    Color(0xFF3F6B48) to Color(0xFF23402A),
-    Color(0xFF55793F) to Color(0xFF304A22),
-    Color(0xFF287568) to Color(0xFF174B42),
-    Color(0xFF6B7A3A) to Color(0xFF404B1F),
-    Color(0xFF576652) to Color(0xFF364233),
+    Color(0xFF1F7A50) to Color(0xFF175438),
+    Color(0xFF2A6BB0) to Color(0xFF1B4A80),
+    Color(0xFF9A5B0A) to Color(0xFF6E3F04),
+    Color(0xFF7A4CA8) to Color(0xFF553078),
+    Color(0xFFA83A6E) to Color(0xFF7A234D),
+    Color(0xFF14737C) to Color(0xFF0C4E55),
+    Color(0xFFB0472E) to Color(0xFF7E2D1A),
+    Color(0xFF56646F) to Color(0xFF38434B),
 )
 
 /** Returns up to two initials, or an empty string when the name has no letters or digits. */
@@ -123,14 +123,13 @@ internal fun OliveAvatar(
 /** Colours that make the selected filter chip stand out in both themes. */
 @Composable
 internal fun oliveFilterChipColors(): androidx.compose.material3.SelectableChipColors {
-    val dark = LocalOliveDark.current
     val scheme = MaterialTheme.colorScheme
-    val selected = if (dark) scheme.primary else scheme.onPrimaryContainer
     return androidx.compose.material3.FilterChipDefaults.filterChipColors(
         containerColor = RaisedPaper,
-        selectedContainerColor = if (dark) OliveDepth.segmentActiveDark else scheme.primaryContainer,
-        selectedLabelColor = selected,
-        selectedLeadingIconColor = selected,
+        selectedContainerColor = scheme.primary,
+        selectedLabelColor = scheme.onPrimary,
+        selectedLeadingIconColor = scheme.onPrimary,
+        selectedTrailingIconColor = scheme.onPrimary,
     )
 }
 
@@ -138,7 +137,7 @@ internal fun oliveFilterChipColors(): androidx.compose.material3.SelectableChipC
 @Composable
 internal fun oliveFilterChipBorder(selected: Boolean): androidx.compose.foundation.BorderStroke =
     if (selected) androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-    else androidx.compose.foundation.BorderStroke(1.dp, OliveHairline)
+    else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
 
 /** Short status label on a soft wash of its accent colour. */
 @Composable
@@ -210,11 +209,7 @@ internal fun OliveSegmented(
         dark -> OliveDepth.segmentTrackDark
         else -> OliveDepth.segmentTrackLight
     }
-    val thumbColor = when {
-        cover -> OliveSegmentThumb
-        dark -> OliveDepth.segmentActiveDark
-        else -> OliveLight.Paper
-    }
+    val thumbColor = MaterialTheme.colorScheme.primary
     val thumbShape = OlivePill
     val trackBorder = if (!cover && dark) Modifier.border(1.dp, OliveHairline, OlivePill) else Modifier
     val group = modifier.fillMaxWidth().clip(OlivePill).then(trackBorder).background(trackColor)
@@ -224,12 +219,7 @@ internal fun OliveSegmented(
             options.forEachIndexed { index, option ->
                 val active = index == selectedIndex
                 val thumb = if (active) {
-                    Modifier.background(thumbColor, thumbShape).then(
-                        if (!cover) Modifier.border(
-                            BorderStroke(if (dark) 1.5.dp else 1.dp, if (dark) OliveDepth.mint else OliveDepth.petrol.copy(alpha = .24f)),
-                            thumbShape,
-                        ) else Modifier,
-                    )
+                    Modifier.background(thumbColor, thumbShape)
                 } else Modifier
                 Segment(option, active, { onSelect(index) }, Modifier.fillMaxWidth().then(thumb))
             }
@@ -243,23 +233,12 @@ internal fun OliveSegmented(
         if (motion) spring(dampingRatio = .82f, stiffness = Spring.StiffnessMediumLow) else snap(),
         label = "Olive segment",
     )
-    val thumbBorderColor = if (dark) OliveDepth.mint else OliveDepth.petrol.copy(alpha = .24f)
-    val thumbBorderPx = if (dark) 1.5f else 1f
     Row(
         group.height(IntrinsicSize.Min).drawBehind {
             val width = size.width / options.size
             val x = if (layoutDirection == LayoutDirection.Ltr) position * width else size.width - (position + 1f) * width
             val outline = thumbShape.createOutline(Size(width, size.height), layoutDirection, this)
-            translate(left = x) {
-                drawOutline(outline, thumbColor)
-                if (!cover) {
-                    drawOutline(
-                        outline,
-                        thumbBorderColor,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = thumbBorderPx.dp.toPx()),
-                    )
-                }
-            }
+            translate(left = x) { drawOutline(outline, thumbColor) }
         },
     ) {
         options.forEachIndexed { index, option ->
@@ -272,6 +251,13 @@ internal fun OliveSegmented(
 @Composable
 private fun Segment(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val motion = remember(context) { isMotionEnabled(context) }
+    val labelColor by androidx.compose.animation.animateColorAsState(
+        if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+        if (motion) androidx.compose.animation.core.tween(180) else snap(),
+        label = "Olive segment label",
+    )
     Box(
         modifier.clip(OlivePill)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
@@ -282,7 +268,7 @@ private fun Segment(text: String, selected: Boolean, onClick: () -> Unit, modifi
             text,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
+            color = labelColor,
             textAlign = TextAlign.Center,
         )
     }

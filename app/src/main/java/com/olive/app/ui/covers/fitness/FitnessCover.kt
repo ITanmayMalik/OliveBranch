@@ -26,12 +26,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -80,6 +82,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -488,22 +491,23 @@ private fun FitnessHeader(
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            FitnessMark()
             Text(
                 appLabel,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.testTag("fitness_page_title").focusRequester(pageFocus).focusable(enabled).semantics {
+                modifier = Modifier.weight(1f).testTag("fitness_page_title").focusRequester(pageFocus).focusable(enabled).semantics {
                     heading()
                     paneTitle = pageLabel
                     contentDescription = "$pageLabel, $appLabel"
                 },
             )
             Box(
-                Modifier.size(48.dp).clip(CircleShape)
-                    .background(if (LocalOliveDark.current) MaterialTheme.colorScheme.surfaceContainerHighest else PaleOlive),
+                Modifier.size(48.dp).clip(CircleShape).background(ElevatedPaper)
+                    .border(1.dp, OliveHairline, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 IconButton(
@@ -564,6 +568,16 @@ private fun FitnessHeader(
     }
 }
 
+/** The launcher mark beside the app name, cropped the same way a launcher crops it. */
+@Composable
+private fun FitnessMark() {
+    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+        listOf(R.drawable.ic_launcher_fitness_background, R.drawable.ic_launcher_fitness_foreground).forEach { layer ->
+            Image(painterResource(layer), contentDescription = null, modifier = Modifier.requiredSize(60.dp))
+        }
+    }
+}
+
 /**
  * Draws one fitness navigation tab and marks it selected when active.
  *
@@ -590,9 +604,7 @@ private fun FitnessTab(
             .shadow(if (selected && enabled) 2.dp else 0.dp, FitnessTabShape)
             .clip(FitnessTabShape)
             .background(
-                if (selected) {
-                    if (LocalOliveDark.current) MaterialTheme.colorScheme.surfaceContainerHighest else Paper
-                } else Color.Transparent
+                if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
             )
             .selectable(
                 selected = selected,
@@ -614,7 +626,7 @@ private fun FitnessTab(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         CompositionLocalProvider(
-            LocalContentColor provides if (selected) DarkOlive else Muted
+            LocalContentColor provides if (selected) MaterialTheme.colorScheme.onPrimary else Muted
         ) {
             icon()
             Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,

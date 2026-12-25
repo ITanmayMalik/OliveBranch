@@ -14,11 +14,6 @@
     <string name="nav_tools">أدوات شخصية</string>
     <string name="nav_test_help">استخدم بيانات وهمية. الرسائل والخدمات السحابية غير متاحة.</string>
     <string name="nav_plan_continue">تابع خطتك</string>
-    <string name="nav_home_default_hint">أدوات الدعم والأمان جاهزة</string>
-    <string name="nav_tile_plan_hint">قائمة وخطوات</string>
-    <string name="nav_tile_notes_hint">خاصة ومخفية</string>
-    <string name="nav_tile_docs_hint">خزنة مشفّرة</string>
-    <string name="nav_tile_hotlines_hint">طوارئ ودعم محلي</string>
     <string name="nav_appearance_cord_hint">اسحب السلسلة للتبديل</string>
     <string name="nav_people">الأشخاص</string>
     <string name="nav_queue">القائمة</string>

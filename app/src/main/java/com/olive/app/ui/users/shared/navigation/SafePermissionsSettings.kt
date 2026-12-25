@@ -277,7 +277,7 @@ internal fun SafePermissionsSettings() {
                 else -> true
             }
         }.forEachIndexed { index, entry ->
-            if (index > 0) SettingsDivider(Modifier.padding(start = 40.dp))
+            if (index > 0) SettingsDivider(Modifier.padding(start = 54.dp))
             val status = remember(entry, resumed, actions.revision, health) { status(entry) }
             PermissionExplanation(entry.title, entry.reason, entry.icon, status, permissionAction(entry, status), id = entry.name)
         }
@@ -290,7 +290,7 @@ internal fun SafePermissionsSettings() {
     }
     SettingsSection(stringResource(R.string.app_permissions_automatic), targetId = "settings_perm_automatic_card") {
         automaticPermissions.forEachIndexed { index, entry ->
-            if (index > 0) SettingsDivider(Modifier.padding(start = 40.dp))
+            if (index > 0) SettingsDivider(Modifier.padding(start = 54.dp))
             PermissionExplanation(entry.first, entry.second, entry.third, PermissionStatus.Automatic)
         }
     }
@@ -355,7 +355,7 @@ private fun PermissionExplanation(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
-        OliveIconBadge(icon, permissionBadgeTint(status), 32.dp)
+        OliveIconBadge(icon, permissionBadgeTint(status), 42.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
             Text(stringResource(reason), style = MaterialTheme.typography.bodySmall, color = Muted)
@@ -479,16 +479,14 @@ internal fun rememberSafeAppUpdate(
 }
 
 /**
- * Shows a badged download button when a newer release is available.
+ * Shows a badged download button only when a release must be installed. Ordinary updates wait quietly in Settings.
  *
  * @param tonal When `true`, renders with a filled-tonal icon button container instead of a plain icon button.
  */
 @Composable
 internal fun SafeAppUpdateReminder(tonal: Boolean = false) {
-    val update = LocalSafeUpdateReminder.current ?: return
-    val status = stringResource(
-        if (update.required) R.string.app_update_required else R.string.ui_a_new_update_is_available
-    )
+    val update = LocalSafeUpdateReminder.current?.takeIf { it.required } ?: return
+    val status = stringResource(R.string.app_update_required)
     val content: @Composable () -> Unit = {
         BadgedBox(badge = { Badge(Modifier.testTag("safe_update_badge")) }) {
             Icon(Icons.Outlined.FileDownload, contentDescription = status)

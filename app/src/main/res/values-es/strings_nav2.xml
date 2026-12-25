@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- User role, the single Home page that replaced the bottom tabs. -->
 <resources>
-    <string name="nav2_messages_hint">Habla con personas de confianza</string>
     <string name="nav2_tools">Herramientas y apoyo</string>
     <string name="nav2_account">Tu cuenta</string>
     <plurals name="nav2_saved_count">

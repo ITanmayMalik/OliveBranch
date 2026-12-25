@@ -4,10 +4,13 @@ import android.Manifest
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.camera.view.PreviewView
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -75,8 +78,18 @@ class CameraAndAttachmentsUiTest {
             }
             compose.waitForIdle()
             compose.onNodeWithTag("camera_mode_video").performClick()
+            compose.onNodeWithTag("camera_mode_video").assertIsSelected()
+            compose.onNodeWithTag("camera_document_guide").assertDoesNotExist()
             compose.onNodeWithTag("camera_mode_document").performClick()
+            compose.onNodeWithTag("camera_mode_document").assertIsSelected()
+            compose.onNodeWithTag("camera_document_guide").assertExists()
             compose.onNodeWithTag("camera_mode_photo").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithTag("camera_document_guide").assertDoesNotExist()
+            compose.onNodeWithTag("camera_mode_photo").performTouchInput { swipeLeft() }
+            compose.onNodeWithTag("camera_mode_video").assertIsSelected()
+            compose.onNodeWithTag("camera_back").assertExists()
+            compose.onNodeWithTag("camera_flip").assertExists()
             compose.onNodeWithTag("camera_shutter").assertExists()
         }
     }
@@ -159,6 +172,9 @@ class CameraAndAttachmentsUiTest {
             }
             compose.waitForIdle()
             compose.onNodeWithText(context.getString(R.string.share_attachment)).assertExists()
+            listOf("notes", "incidents", "media", "location").forEach {
+                compose.onNodeWithTag("attachment_category_$it").assertExists()
+            }
         }
     }
 }

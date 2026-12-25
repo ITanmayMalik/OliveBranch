@@ -14,11 +14,6 @@
     <string name="nav_tools">Personal tools</string>
     <string name="nav_test_help">Use fictional information. Messages and cloud services are unavailable.</string>
     <string name="nav_plan_continue">Continue your plan</string>
-    <string name="nav_home_default_hint">Support and safety tools ready</string>
-    <string name="nav_tile_plan_hint">Checklist and steps</string>
-    <string name="nav_tile_notes_hint">Private and hidden</string>
-    <string name="nav_tile_docs_hint">Encrypted vault</string>
-    <string name="nav_tile_hotlines_hint">Crisis and local help</string>
     <string name="nav_appearance_cord_hint">Pull cord to switch</string>
     <string name="nav_people">People</string>
     <string name="nav_queue">Queue</string>

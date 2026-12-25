@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings pages. -->
+<resources>
+    <string name="settings_password_info">Mot de passe, NIP et mot déclencheur</string>
+    <string name="settings_lock_after">Verrouillage après %1$s</string>
+    <string name="settings_permissions_info">Caméra, position et plus</string>
+    <string name="settings_update_app">Mettre l’application à jour</string>
+    <string name="settings_update_ready">Une nouvelle version est prête.</string>
+    <string name="settings_email_on">Activé. Nous vous écrivons quand il y a du nouveau.</string>
+    <string name="settings_email_off">Désactivé. Vous recevez encore les e-mails de sécurité.</string>
+    <string name="settings_email_none">Désactivé. Vous ne recevez aucun e-mail.</string>
+    <string name="settings_email_missing">Ajoutez d’abord une adresse e-mail.</string>
+    <string name="settings_email_saving">Enregistrement…</string>
+    <string name="settings_email_failed">Impossible de confirmer ce changement. Vérifiez votre connexion et réessayez.</string>
+    <string name="settings_entry_hint">Gardez les deux configurés pour toujours pouvoir entrer.</string>
+    <string name="settings_entry_device_info">Empreinte, visage ou code du téléphone</string>
+    <string name="settings_cache_hint">Garde les fichiers ouverts récemment hors ligne, jusqu’à 250 Mo.</string>
+    <string name="settings_contact_empty">Remplissez au moins un champ.</string>
+</resources>
