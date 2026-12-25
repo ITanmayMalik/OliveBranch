@@ -1,16 +1,15 @@
 /* Home: the plan, people to call, chats, a quick note and every tool. */
+.home-greeting { margin: 0 0 -1.25rem; font-size: clamp(1.35rem, 3vw, 1.9rem); font-weight: 800; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+/* Documents, the plan, chats and a quick note: an even two by two at every width. */
 .home-grid {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 1rem;
 }
-.home-grid > * { grid-column: 1 / -1; min-width: 0; }
-@media (min-width: 60.01rem) {
-  .home-grid > .safe-plan-feature { grid-column: span 7; }
-  .home-grid > .home-call { grid-column: span 5; }
-  .home-grid > .home-chats { grid-column: span 7; }
-  .home-grid > .home-note { grid-column: span 5; }
-}
+.home-grid > * { min-width: 0; }
+.home-documents { background: var(--tint-sky); }
+.home-documents .button { align-self: flex-start; margin-top: auto; }
 .home-card { display: flex; flex-direction: column; gap: 0.75rem; padding: clamp(1.15rem, 2vw, 1.6rem); border-radius: 2.25rem; color: var(--ink); }
 :root .home-card h2, :root .home-page .safe-dashboard-section > h2 { margin: 0; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
 .home-card ul { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
@@ -157,3 +156,28 @@
   :root .home-page .safe-task:nth-child(odd) { border-end-end-radius: 4rem; }
   :root .home-page .safe-task:nth-child(even) { border-start-end-radius: 4rem; }
 }
+
+@media (max-width: 40rem) {
+  .home-grid { gap: 0.6rem; grid-auto-rows: auto; }
+  .home-grid > .home-card, :root .safe-shell.user-shell .home-page .home-grid > .safe-plan-feature {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0.5rem;
+    padding: 0.8rem;
+    border-radius: 1.4rem;
+  }
+  :root .home-grid h2, :root .safe-shell.user-shell .home-page .home-grid > .safe-plan-feature h2 { font-size: 1.05rem; overflow-wrap: anywhere; }
+  .home-grid p, :root .safe-shell.user-shell .home-page .home-grid > .safe-plan-feature p { font-size: 0.9rem; }
+  :root .safe-shell .home-grid .button { padding-inline: 0.7rem; font-size: 0.85rem; white-space: normal; }
+  .home-grid .safe-plan-feature-copy { display: flex; flex: 1; flex-direction: column; align-items: flex-start; }
+  .home-grid .safe-plan-feature .button { margin-top: auto; }
+  :root .safe-shell.user-shell .home-page .home-grid .safe-plan-feature-mark,
+  .home-grid .home-plan-sections, .home-grid .home-chats .avatar, .home-grid .home-chats time { display: none; }
+  .home-grid .home-chats li button { min-height: 2.75rem; padding: 0.3rem 0.6rem; }
+  :root .safe-shell .home-grid .home-note textarea { min-height: 4.5rem; padding: 0.6rem 0.7rem; border-radius: 1rem; }
+}
+/* Checklist chips stay small. */
+.home-grid .home-plan-sections { gap: 0.3rem; padding: 0; }
+.home-grid .home-plan-sections li { padding: 0.15rem 0.55rem; font-size: 0.75rem; }

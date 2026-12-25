@@ -45,11 +45,13 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
      * @param entry The full note or incident report that the recipient will read.
      * @param ownerUid The UID of the creator.
      * @param recipientPublicKeys Map of UID -> RSA PublicKey for everyone who needs access (including the owner).
+     * @param freshKeys Replaces every wrapped key with a new one, in the same single write.
      */
     suspend fun saveMultiRecipientEntry(
         entry: PrivateEntry,
         ownerUid: String,
-        recipientPublicKeys: Map<String, PublicKey>
+        recipientPublicKeys: Map<String, PublicKey>,
+        freshKeys: Boolean = false,
     ) {
         // Encrypt the full report so chat recipients see its date, time, location, body, and links.
         val payload = entry.toJson().toString()
@@ -63,9 +65,10 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
             if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) null else throw error
         }
 
-        val existingWrapped = existing?.get("wrappedKeys").cloudStringMap().orEmpty()
-        val existingDevices = existing?.get("deviceWrappedKeys").cloudStringMap().orEmpty()
-        val existingAccounts = parseAccountWrappedKeys(existing?.get("accountWrappedKeys"))
+        val reused = existing.takeUnless { freshKeys }
+        val existingWrapped = reused?.get("wrappedKeys").cloudStringMap().orEmpty()
+        val existingDevices = reused?.get("deviceWrappedKeys").cloudStringMap().orEmpty()
+        val existingAccounts = parseAccountWrappedKeys(reused?.get("accountWrappedKeys"))
         val documentKey: SecretKey = existingWrapped[ownerUid]?.let { runCatching { KeyManager.unwrapKey(it) }.getOrNull() }
             ?: EncryptionUtils.generateSymmetricKey()
 

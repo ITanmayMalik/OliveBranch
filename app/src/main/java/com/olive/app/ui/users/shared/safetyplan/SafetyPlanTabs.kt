@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -44,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -93,20 +96,34 @@ internal fun SafetyPlanSegmentedTabs(
         animationSpec = if (motion) spring(dampingRatio = .82f, stiffness = Spring.StiffnessMediumLow) else snap(),
         label = "Safety plan segment",
     )
+    val trackColor = if (dark) OliveDepth.segmentTrackDark else OliveDepth.segmentTrackLight
+    val hairline = OliveHairline
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(OlivePill)
-            .then(if (dark) Modifier.border(1.dp, OliveHairline, OlivePill) else Modifier)
-            .background(if (dark) OliveDepth.segmentTrackDark else OliveDepth.segmentTrackLight)
-            .padding(4.dp)
             .selectableGroup()
             .height(IntrinsicSize.Min)
             .drawBehind {
-                val width = size.width / 2f
-                val x = if (layoutDirection == LayoutDirection.Ltr) position * width else size.width - (position + 1f) * width
-                val outline = OlivePill.createOutline(Size(width, size.height), layoutDirection, this)
-                translate(left = x) { drawOutline(outline, thumbColor) }
+                // Draw a sleek 38dp visual segmented pill centered inside the 48dp touch height.
+                val verticalInset = 5.dp.toPx()
+                val trackHeight = (size.height - verticalInset * 2f).coerceAtLeast(28.dp.toPx())
+                val trackTop = (size.height - trackHeight) / 2f
+                val trackOutline = OlivePill.createOutline(Size(size.width, trackHeight), layoutDirection, this)
+                translate(top = trackTop) {
+                    drawOutline(trackOutline, trackColor)
+                    if (dark) drawOutline(trackOutline, hairline, style = Stroke(1.dp.toPx()))
+                }
+                val pad = 3.dp.toPx()
+                val innerWidth = (size.width - pad * 2f).coerceAtLeast(0f)
+                val halfWidth = innerWidth / 2f
+                val thumbHeight = (trackHeight - pad * 2f).coerceAtLeast(22.dp.toPx())
+                val x = if (layoutDirection == LayoutDirection.Ltr) {
+                    pad + position * halfWidth
+                } else {
+                    size.width - pad - (position + 1f) * halfWidth
+                }
+                val thumbOutline = OlivePill.createOutline(Size(halfWidth, thumbHeight), layoutDirection, this)
+                translate(left = x, top = trackTop + pad) { drawOutline(thumbOutline, thumbColor) }
             },
     ) {
         listOf(
@@ -127,29 +144,30 @@ internal fun SafetyPlanSegmentedTabs(
                     .clip(OlivePill)
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(isBackup) })
                     .heightIn(min = 48.dp)
-                    .padding(horizontal = OliveSpace.sm, vertical = OliveSpace.xs)
+                    .padding(horizontal = OliveSpace.sm, vertical = OliveSpace.sm)
                     .walkthroughTarget(tag)
                     .testTag(tag)
                     .semantics { if (complete) stateDescription = completeLabel },
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
             ) {
                 Text(
                     stringResource(labelRes),
                     modifier = Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     color = content,
                     textAlign = TextAlign.Center,
                 )
-                if (complete) Icon(Icons.Outlined.Check, null, Modifier.size(20.dp), tint = content)
+                if (complete) Icon(Icons.Outlined.Check, null, Modifier.size(16.dp), tint = content)
             }
         }
     }
 }
 
 /**
- * Scrollable section tabs. The solid green tab is the section on screen, and a check marks a finished one.
+ * Scrollable compact section tabs with a 48dp touch area. The solid green tab is the section on screen,
+ * and a check marks a finished one.
  *
  * @param selected Index of the section being shown.
  * @param complete Whether every item of a section is ticked.
@@ -169,7 +187,7 @@ internal fun SafetySectionTabs(
     val completeLabel = stringResource(R.string.safety_conflict_complete)
     Row(
         modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SAFETY_CHECKLIST_SECTIONS.forEachIndexed { index, section ->
@@ -192,19 +210,28 @@ internal fun SafetySectionTabs(
             )
             val requester = remember { BringIntoViewRequester() }
             LaunchedEffect(active) { if (active) requester.bringIntoView() }
-            Row(
-                Modifier.bringIntoViewRequester(requester).clip(OlivePill).background(fill)
-                    .border(1.dp, if (active) scheme.primary else scheme.outline, OlivePill)
+            Box(
+                Modifier
+                    .bringIntoViewRequester(requester)
+                    .heightIn(min = 48.dp)
+                    .widthIn(min = 48.dp)
                     .selectable(selected = active, enabled = enabled, role = Role.Tab, onClick = { onSelect(index) })
                     .testTag("safety_jump_$section")
-                    .semantics { if (done) stateDescription = completeLabel }
-                    .heightIn(min = 48.dp)
-                    .padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .semantics { if (done) stateDescription = completeLabel },
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(if (done) Icons.Outlined.Check else safetySectionIcon(section), null, Modifier.size(20.dp), tint = content)
-                Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
+                Row(
+                    Modifier
+                        .clip(OlivePill)
+                        .background(fill)
+                        .border(1.dp, if (active) scheme.primary else scheme.outline, OlivePill)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(if (done) Icons.Outlined.Check else safetySectionIcon(section), null, Modifier.size(15.dp), tint = content)
+                    Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = content, maxLines = 1)
+                }
             }
         }
     }
@@ -228,14 +255,14 @@ internal fun SafetySyncStatus(saving: Boolean, syncing: Boolean, waiting: Boolea
         val content = oliveReadableTint(tint, wash)
         Row(
             modifier = Modifier.clip(OlivePill).background(wash)
-                .padding(horizontal = 10.dp, vertical = OliveSpace.xs),
+                .padding(horizontal = 8.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = content)
+            Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = content)
             Text(
                 stringResource(label),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 color = content,
                 modifier = Modifier.testTag("safety_save_status"),
             )

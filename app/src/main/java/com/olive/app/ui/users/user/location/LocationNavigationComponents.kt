@@ -29,7 +29,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Navigation
@@ -79,6 +78,8 @@ import com.olive.app.data.location.RouteProfile
 import com.olive.app.data.location.supportDistanceMeters
 import com.olive.app.data.safety.HotlineResource
 import com.olive.app.ui.shared.Ink
+import com.olive.app.ui.shared.LocalPrivateBottomClearance
+import com.olive.app.ui.shared.LocalPrivateFrame
 import com.olive.app.ui.shared.LocalTopEndReserve
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveButton
@@ -150,6 +151,7 @@ internal fun FullScreenLocationMap(
     onEnterFullScreen: () -> Unit = {},
     focusPlace: Pair<Double, Double>? = null,
     sheetPeek: Dp = 0.dp,
+    freezeTopChrome: Boolean = false,
     topBar: (@Composable () -> Unit)? = null,
     sheet: (@Composable (MapSheetSpace) -> Unit)? = null,
 ) {
@@ -157,7 +159,9 @@ internal fun FullScreenLocationMap(
     val view = LocalView.current
     val density = LocalDensity.current
     // Quick Exit floats over the bottom end and the support menu over the bottom start, also while typing.
-    val clearance = if (LocalQuickExit.current != null) OlivePrivateLayout.FloatingActionClearance else 12.dp
+    val clearance = if (LocalPrivateFrame.current || LocalQuickExit.current != null) {
+        LocalPrivateBottomClearance.current
+    } else 12.dp
     val exitReserve = LocalTopEndReserve.current
     var bottomCardHeight by remember { mutableStateOf(0.dp) }
     var topHeight by remember { mutableStateOf(0.dp) }
@@ -263,7 +267,8 @@ internal fun FullScreenLocationMap(
                 }
             }
             if (topBar != null) Box(
-                Modifier.align(Alignment.TopStart).onSizeChanged { topHeight = with(density) { it.height.toDp() } },
+                Modifier.align(Alignment.TopStart).imePadding()
+                    .onSizeChanged { if (!freezeTopChrome) topHeight = with(density) { it.height.toDp() } },
             ) { topBar() }
         }
     }
@@ -352,10 +357,9 @@ internal fun TripSummaryMetrics(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
-            imageVector = if (routeProfile == RouteProfile.WALKING) Icons.AutoMirrored.Outlined.DirectionsWalk
-            else Icons.Outlined.DirectionsCar,
+            imageVector = Icons.AutoMirrored.Outlined.DirectionsWalk,
             contentDescription = null,
-            tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(16.dp),
         )
         Text(

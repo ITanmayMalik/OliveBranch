@@ -392,6 +392,7 @@ describe("SafetyPlanPage, StaffHelpPage, LocationPage, and DocumentsPage", () =>
     fireEvent.click(screen.getAllByLabelText("Evidence")[0]);
     await waitFor(() => expect(mocks.setBrowserDocumentEvidence).toHaveBeenCalledWith("doc-1", true));
 
+    fireEvent.click(screen.getByRole("button", { name: "More options for id-scan.jpg" }));
     fireEvent.click(screen.getByRole("button", { name: "Open document" }));
     await waitFor(() => expect(screen.getByAltText("id-scan.jpg")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));

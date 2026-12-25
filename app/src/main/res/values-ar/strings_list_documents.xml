@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="list_documents_more_options">خيارات إضافية</string>
+    <string name="list_documents_details">التفاصيل</string>
+    <string name="list_documents_detail_name">الاسم</string>
+    <string name="list_documents_detail_type">النوع</string>
+    <string name="list_documents_detail_size">الحجم</string>
+    <string name="list_documents_detail_date">التاريخ</string>
+    <string name="list_documents_detail_sharing">المشاركة</string>
+    <string name="list_documents_detail_offline">دون اتصال</string>
+</resources>

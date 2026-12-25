@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
+import com.olive.app.ui.users.user.helper.savedHelperChats
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.onboarding.ProfilePhotoAvatar
 import com.olive.app.ui.users.shared.onboarding.rememberProfilePhoto
@@ -70,14 +72,21 @@ internal fun PrivateFrame(session: SessionViewModel, exit: () -> Unit, body: @Co
     var settingsUp by remember { mutableStateOf<(() -> Unit)?>(null) }
     var quickMenuOpen by remember { mutableStateOf(false) }
     LaunchedEffect(page, chat, session.coverReset) { quickMenuOpen = false }
+    // Helper chats deleted while offline are removed from the account as soon as the private area opens again.
+    val context = LocalContext.current
+    LaunchedEffect(session.coverAccountId) { savedHelperChats(session, context)?.sendWaitingDeletions() }
     val register = remember { { value: (() -> Unit)? -> settingsUp = value } }
     // The label makes the button wider in some languages, so docked bars leave room for its real width.
     var exitWidth by remember { mutableIntStateOf(0) }
     val exitReserve = maxOf(QuickExitMinWidth, with(density) { exitWidth.toDp() }) + OliveSpace.lg + OliveSpace.sm
+    val navigationBar = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+    val clearance = if (typing) OliveSpace.lg else navigationBar + OlivePrivateLayout.FloatingActionClearance + OliveSpace.md
     CompositionLocalProvider(
         LocalPrivateFrame provides true,
         LocalSettingsUp provides register,
-        LocalBottomEndReserve provides if (hideChrome) 0.dp else exitReserve,
+        LocalBottomEndReserve provides if (hideChrome || typing) 0.dp else exitReserve,
+        LocalTopEndReserve provides if (typing && !hideChrome) exitReserve else 0.dp,
+        LocalPrivateBottomClearance provides clearance,
     ) {
         EmergencyActions(session) { report, busy, result, dismiss ->
             // Messages has its own actions, so the menu button stays away from it.
@@ -118,10 +127,11 @@ internal fun PrivateFrame(session: SessionViewModel, exit: () -> Unit, body: @Co
                         }
                         if (!ownBar) footer()
                     }
+                    // Pages draw to the bottom edge, so the floating buttons sit over the page instead of on a strip.
                     // Notes keep a bar at the bottom, which stays above the menu button. That button hides while typing.
-                    val bottom = if (hideChrome) Modifier else Modifier
+                    val bottom = if (hideChrome || page != SafePage.Notes) Modifier else Modifier
                         .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                        .padding(bottom = if (page == SafePage.Notes && !typing) MenuButtonStrip else 0.dp)
+                        .padding(bottom = if (typing) 0.dp else MenuButtonStrip)
                     Box(Modifier.weight(1f).fillMaxWidth().then(bottom)) {
                         CompositionLocalProvider(
                             LocalPrivateBarFooter provides if (!hideChrome && ownBar) footer else null,
@@ -131,7 +141,7 @@ internal fun PrivateFrame(session: SessionViewModel, exit: () -> Unit, body: @Co
                 if (!hideChrome) {
                     val topEnd = Modifier.align(Alignment.TopEnd)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                    if (page == SafePage.Settings) AppearancePullChain(
+                    if (page == SafePage.Settings && !typing) AppearancePullChain(
                         topEnd.padding(end = OliveSpace.lg)
                             .then(if (menuOpen) Modifier.clearAndSetSemantics {} else Modifier),
                     )
@@ -146,9 +156,11 @@ internal fun PrivateFrame(session: SessionViewModel, exit: () -> Unit, body: @Co
                     FloatingQuickExit(
                         onClick = { quickMenuOpen = false; exit() },
                         compact = !exitLabelled,
-                        modifier = Modifier.align(Alignment.BottomEnd)
+                        // Beside the keyboard it could be tapped instead of Enter, so it moves to the top while typing.
+                        modifier = (if (typing) topEnd.padding(end = OliveSpace.lg, top = OliveSpace.xs)
+                        else Modifier.align(Alignment.BottomEnd)
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                            .padding(end = OliveSpace.lg, bottom = QuickExitBottomGap)
+                            .padding(end = OliveSpace.lg, bottom = QuickExitBottomGap))
                             .onSizeChanged { exitWidth = it.width }
                             .accessibilityTraversal(AccessibilityTraversalOrder.PersistentActions),
                     )

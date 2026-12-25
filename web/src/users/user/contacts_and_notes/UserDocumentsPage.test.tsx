@@ -73,6 +73,8 @@ it("filters files and offers one way to add a file", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Files" }));
   expect(names()).toEqual(["lease.pdf"]);
   // A file that belongs to someone else cannot be passed on or copied out.
+  fireEvent.click(screen.getByRole("button", { name: "More options for lease.pdf" }));
+  expect(screen.getByRole("button", { name: "Open document" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Share lease.pdf" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Save lease.pdf" })).toBeNull();
   const input = screen.getByLabelText("Add a file");
@@ -81,10 +83,16 @@ it("filters files and offers one way to add a file", async () => {
   await waitFor(() => expect(mocks.upload).toHaveBeenCalledOnce());
 });
 
+// The less used actions sit behind a file's three dots.
+async function chooseFromMenu(file: string, action: string) {
+  fireEvent.click(await screen.findByRole("button", { name: `More options for ${file}` }));
+  fireEvent.click(screen.getByRole("button", { name: action }));
+}
+
 it("explains what to do when there is no friend to share with", async () => {
   const setPage = vi.fn();
   renderWithSession(<DocumentsPage />, { setPage });
-  fireEvent.click(await screen.findByRole("button", { name: "Share door.jpg" }));
+  await chooseFromMenu("door.jpg", "Share door.jpg");
   expect(await screen.findByText(/You need a friend before you can share/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Add a friend" }));
@@ -98,7 +106,7 @@ it("shares with a chosen friend and takes access back from an unchecked one", as
   ];
   mocks.documents = [file("photo", "door.jpg", "image/jpeg", { allowedUsers: ["uid-1", "maya", "staff"] })];
   renderWithSession(<DocumentsPage />);
-  fireEvent.click(await screen.findByRole("button", { name: "Share door.jpg" }));
+  await chooseFromMenu("door.jpg", "Share door.jpg");
   const share = await screen.findByRole("button", { name: "Share" });
   expect((share as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByLabelText("alex_safe"));
@@ -120,7 +128,7 @@ it.each([
   mocks.documents = [file("photo", "door.jpg", "image/jpeg", { allowedUsers: ["uid-1", "maya"] })];
   mocks.share.mockResolvedValueOnce(allowed);
   renderWithSession(<DocumentsPage />);
-  fireEvent.click(await screen.findByRole("button", { name: "Share door.jpg" }));
+  await chooseFromMenu("door.jpg", "Share door.jpg");
   fireEvent.click(await screen.findByLabelText("maya_friend"));
   fireEvent.click(screen.getByRole("button", { name: "Stop sharing" }));
   expect(await screen.findByText(message)).toBeTruthy();
@@ -130,7 +138,7 @@ it("revokes a saved copy as soon as the page closes", async () => {
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
   renderWithSession(<DocumentsPage />);
-  fireEvent.click(await screen.findByRole("button", { name: "Save door.jpg" }));
+  await chooseFromMenu("door.jpg", "Save door.jpg");
   fireEvent.click(screen.getByRole("button", { name: "Save copy" }));
   await screen.findByText(/browser’s downloads/);
   expect(revoke).not.toHaveBeenCalled();
@@ -144,7 +152,7 @@ it("warns before saving a copy, then downloads it under its own name", async () 
     saved.push(`${this.getAttribute("href")} ${this.download}`);
   });
   renderWithSession(<DocumentsPage />);
-  fireEvent.click(await screen.findByRole("button", { name: "Save door.jpg" }));
+  await chooseFromMenu("door.jpg", "Save door.jpg");
   expect(screen.getByText(/outside your private area/)).toBeTruthy();
   expect(mocks.open).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Save copy" }));
@@ -157,7 +165,7 @@ it("drops the decrypted copy if the page closes while it is opening", async () =
   const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
   renderWithSession(<DocumentsPage />);
-  fireEvent.click(await screen.findByRole("button", { name: "Save door.jpg" }));
+  await chooseFromMenu("door.jpg", "Save door.jpg");
   fireEvent.click(screen.getByRole("button", { name: "Save copy" }));
   await waitFor(() => expect(mocks.open).toHaveBeenCalled());
   cleanup();

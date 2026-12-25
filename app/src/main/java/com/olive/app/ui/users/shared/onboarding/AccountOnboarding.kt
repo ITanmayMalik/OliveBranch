@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -176,26 +177,42 @@ internal fun OnboardingProgress(
             val stepOffsets =
                 naturalStepOffsets.map { it / naturalStepOffsets.last() * availableSpan }
             Box(Modifier.fillMaxWidth().height(88.dp)) {
-                // One accent: grown parts are primary, everything ahead stays neutral.
-                val accent = MaterialTheme.colorScheme.primary
-                val neutralStem = MaterialTheme.colorScheme.outline
-                val neutralLeaf = MaterialTheme.colorScheme.outlineVariant
-                val drawLeafVein = MaterialTheme.colorScheme.surface.copy(alpha = .6f)
+                // Botanical palette: green-to-brown branch, brown-to-green stems, light green leaves, dark green olives.
+                // Unreached parts use a faded, partly transparent version of their real colour, never grey.
+                val dark = LocalOliveDark.current
+                val palette = oliveBranchPalette(dark)
                 val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+                val allDone = pageComplete.lastOrNull() == true && page >= pages - 1
                 Canvas(Modifier.fillMaxSize().graphicsLayer { scaleX = if (rtl) -1f else 1f }) {
                     val inset = 24.dp.toPx()
                     val middle = size.height / 2
+                    val branchReachedBrush = Brush.linearGradient(
+                        colors = listOf(palette.branchStart, palette.branchMid, palette.branchEnd),
+                        start = Offset(0f, middle),
+                        end = Offset(size.width, middle),
+                    )
+                    val branchUnreachedBrush = Brush.linearGradient(
+                        colors = listOf(
+                            palette.branchStart.copy(alpha = palette.unreachedAlpha),
+                            palette.branchMid.copy(alpha = palette.unreachedAlpha),
+                            palette.branchEnd.copy(alpha = palette.unreachedAlpha),
+                        ),
+                        start = Offset(0f, middle),
+                        end = Offset(size.width, middle),
+                    )
                     drawLine(
-                        neutralStem, Offset(5.dp.toPx(), middle),
-                        Offset(inset, middle), 2.dp.toPx(), StrokeCap.Round
+                        brush = branchReachedBrush,
+                        start = Offset(5.dp.toPx(), middle),
+                        end = Offset(inset, middle),
+                        strokeWidth = 2.2.dp.toPx(),
+                        cap = StrokeCap.Round,
                     )
                     repeat(pages - 1) { index ->
                         val start = inset + stepOffsets[index].dp.toPx()
                         val spacing = (stepOffsets[index + 1] - stepOffsets[index]).dp.toPx()
                         val end = start + spacing
                         val grown = index < page
-                        val stemColor = if (grown) accent else neutralStem
-                        val leafColor = if (grown) accent else neutralLeaf
+                        val alpha = if (grown) 1f else palette.unreachedAlpha
                         val stem = Path().apply {
                             moveTo(start, middle)
                             cubicTo(
@@ -205,8 +222,8 @@ internal fun OnboardingProgress(
                         }
                         drawPath(
                             stem,
-                            stemColor,
-                            style = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
+                            brush = if (grown) branchReachedBrush else branchUnreachedBrush,
+                            style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round),
                         )
                         sprigs[index].forEach { sprig ->
                             val fraction = sprig.start
@@ -216,13 +233,13 @@ internal fun OnboardingProgress(
                                 Offset(start + spacing * fraction, middle + bend),
                                 (naturalStepOffsets[index + 1] - naturalStepOffsets[index]).dp.toPx(),
                                 sprig,
-                                stemColor,
-                                leafColor,
-                                drawLeafVein,
+                                palette,
+                                alpha,
                             )
                         }
                     }
                     val tipStart = inset + stepOffsets.last().dp.toPx()
+                    val tipAlpha = if (allDone) 1f else palette.unreachedAlpha
                     val tip = Path().apply {
                         moveTo(tipStart, middle)
                         cubicTo(
@@ -236,31 +253,43 @@ internal fun OnboardingProgress(
                     }
                     drawPath(
                         tip,
-                        neutralStem,
-                        style = Stroke(1.3.dp.toPx(), cap = StrokeCap.Round)
+                        brush = if (allDone) branchReachedBrush else branchUnreachedBrush,
+                        style = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round),
                     )
                     drawOnboardingLeaf(
                         Offset(size.width - 20.dp.toPx(), middle - 4.dp.toPx()),
                         Offset(size.width - 5.dp.toPx(), middle - 26.dp.toPx()),
-                        neutralLeaf,
-                        drawLeafVein,
+                        palette,
+                        tipAlpha,
                     )
-                    // Short curved stalks attach each numbered olive to the main branch.
+                    // Short curved stems shading from brown to green attach each numbered olive to the main branch.
                     repeat(pages) { index ->
                         val center = inset + stepOffsets[index].dp.toPx()
                         val side = if (index % 2 == 0) 1f else -1f
+                        val stalkStart = Offset(center + 10.dp.toPx(), middle)
+                        val stalkEnd = Offset(center - 6.dp.toPx(), middle + side * 16.dp.toPx())
+                        val reached = index <= page || pageComplete.getOrElse(index) { false }
+                        val stalkAlpha = if (reached) 1f else palette.unreachedAlpha
                         val stalk = Path().apply {
-                            moveTo(center + 10.dp.toPx(), middle)
+                            moveTo(stalkStart.x, stalkStart.y)
                             cubicTo(
                                 center + 4.dp.toPx(), middle + side * 5.dp.toPx(),
                                 center - 6.dp.toPx(), middle + side * 10.dp.toPx(),
-                                center - 6.dp.toPx(), middle + side * 16.dp.toPx()
+                                stalkEnd.x, stalkEnd.y
                             )
                         }
+                        val stalkBrush = Brush.linearGradient(
+                            colors = listOf(
+                                palette.stemStart.copy(alpha = stalkAlpha),
+                                palette.stemEnd.copy(alpha = stalkAlpha),
+                            ),
+                            start = stalkStart,
+                            end = stalkEnd,
+                        )
                         drawPath(
                             stalk,
-                            neutralStem,
-                            style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round)
+                            brush = stalkBrush,
+                            style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round),
                         )
                     }
                 }
@@ -268,7 +297,7 @@ internal fun OnboardingProgress(
                     val done =
                         index < page || (index == page && pageComplete.getOrElse(index) { false })
                     val active = index == page
-                    OnboardingOlive(index, done, active, stepOffsets[index])
+                    OnboardingOlive(index, done, active, stepOffsets[index], palette, dark)
                 }
             }
         }
@@ -290,23 +319,18 @@ internal fun OnboardingProgress(
  * Offshoots and leaf tips lean right, giving the branch a clear direction of growth.
  *
  * @receiver The Compose drawing scope and its coordinate system.
- * @param stemColor Color used to stroke the main branch stem.
- * @param leafColor Fill color used for the olive leaves along the branch.
- * @param veinColor Accent color used for leaf center veins.
+ * @param palette Botanical colour palette shared with the olive branch artwork.
+ * @param alpha Opacity applied to reached (`1f`) or unreached (`unreachedAlpha`) offshoots.
  */
 private fun DrawScope.drawOnboardingSprig(
     base: Offset,
     spacing: Float,
     sprig: OnboardingSprig,
-    stemColor: Color,
-    leafColor: Color,
-    veinColor: Color,
+    palette: OliveBranchPalette,
+    alpha: Float,
 ) {
     val reach = spacing * sprig.reach
     val rise = sprig.rise.dp.toPx()
-    /**
-     * Converts an address map point into the account's stored coordinate format.
-     */
     fun point(x: Float, y: Float) = base + Offset(reach * x, rise * y)
     val tip = point(1f, 1f)
     val sprigPath = Path().apply {
@@ -315,25 +339,40 @@ private fun DrawScope.drawOnboardingSprig(
         val second = point(.55f, 1.05f)
         cubicTo(first.x, first.y, second.x, second.y, tip.x, tip.y)
     }
-    drawPath(sprigPath, stemColor, style = Stroke(1.dp.toPx(), cap = StrokeCap.Round))
-    drawOnboardingLeaf(point(.3f, .42f), point(.55f + sprig.lean, 1.3f), leafColor, veinColor)
-    drawOnboardingLeaf(point(.58f, .83f), point(1.03f, .96f + sprig.lean), leafColor, veinColor)
+    val stemBrush = Brush.linearGradient(
+        colors = listOf(
+            palette.stemStart.copy(alpha = alpha),
+            palette.stemEnd.copy(alpha = alpha),
+        ),
+        start = base,
+        end = tip,
+    )
+    drawPath(sprigPath, brush = stemBrush, style = Stroke(1.1.dp.toPx(), cap = StrokeCap.Round))
+    drawOnboardingLeaf(point(.3f, .42f), point(.55f + sprig.lean, 1.3f), palette, alpha)
+    drawOnboardingLeaf(point(.58f, .83f), point(1.03f, .96f + sprig.lean), palette, alpha)
     if (sprig.leafCount == 3) drawOnboardingLeaf(
         point(.74f, .95f),
         point(.94f + sprig.lean, .35f),
-        leafColor,
-        veinColor,
+        palette,
+        alpha,
     )
 }
 
 /**
- * Two curved edges form a narrow olive leaf. Its vein points back to the stem.
+ * Two curved edges form a narrow light-green olive leaf. Its vein points back to the stem.
  *
  * @receiver The Compose drawing scope and its coordinate system.
  */
-private fun DrawScope.drawOnboardingLeaf(base: Offset, tip: Offset, color: Color, veinColor: Color) {
+private fun DrawScope.drawOnboardingLeaf(
+    base: Offset,
+    tip: Offset,
+    palette: OliveBranchPalette,
+    alpha: Float,
+) {
     val direction = tip - base
-    val side = Offset(-direction.y, direction.x) / direction.getDistance() * 4.dp.toPx()
+    val distance = direction.getDistance()
+    if (distance < 0.5f) return
+    val side = Offset(-direction.y, direction.x) / distance * 4.dp.toPx()
     val leaf = Path().apply {
         moveTo(base.x, base.y)
         val first = base + direction * .35f + side
@@ -344,9 +383,18 @@ private fun DrawScope.drawOnboardingLeaf(base: Offset, tip: Offset, color: Color
         cubicTo(third.x, third.y, fourth.x, fourth.y, base.x, base.y)
         close()
     }
-    drawPath(leaf, color)
+    val leafBrush = Brush.linearGradient(
+        colors = listOf(
+            palette.leafBase.copy(alpha = alpha),
+            palette.leafMid.copy(alpha = alpha),
+            palette.leafTip.copy(alpha = alpha),
+        ),
+        start = base,
+        end = tip,
+    )
+    drawPath(leaf, brush = leafBrush)
     drawLine(
-        veinColor,
+        palette.leafVein.copy(alpha = alpha * .7f),
         base,
         base + direction * .8f,
         .6.dp.toPx(),
@@ -394,32 +442,43 @@ internal class OnboardingBranchLayout(pages: Int) {
  * @param index Zero based item index.
  */
 @Composable
-private fun OnboardingOlive(index: Int, done: Boolean, active: Boolean, stepOffset: Float) {
+private fun OnboardingOlive(
+    index: Int,
+    done: Boolean,
+    active: Boolean,
+    stepOffset: Float,
+    palette: OliveBranchPalette,
+    dark: Boolean,
+) {
     val context = LocalContext.current
     val motion = remember(context) { isMotionEnabled(context) }
     val colorSpec = if (motion) tween<Color>(300) else snap()
     val dpSpec = if (motion) tween<androidx.compose.ui.unit.Dp>(250) else snap()
-    // Finished steps are solid, the current one is outlined, later ones are neutral.
-    val scheme = MaterialTheme.colorScheme
+    // Dark green olives when reached; unreached olives are a faded, partly transparent version of that same dark green.
     val oliveColor by animateColorAsState(
-        if (done) scheme.primary else scheme.surface,
+        when {
+            done -> palette.oliveMid
+            active -> palette.oliveMid.copy(alpha = if (dark) 0.52f else 0.44f)
+            else -> palette.oliveMid.copy(alpha = palette.unreachedAlpha)
+        },
         colorSpec,
         label = "step_fill_$index"
     )
     val borderColor by animateColorAsState(
         when {
-            done && active -> scheme.onBackground
-            done || active -> scheme.primary
-            else -> scheme.outlineVariant
+            done && active -> if (dark) palette.leafTip else palette.oliveShadow
+            done -> palette.oliveShadow
+            active -> if (dark) palette.oliveHighlight else palette.oliveMid
+            else -> palette.oliveMid.copy(alpha = (palette.unreachedAlpha + 0.16f).coerceAtMost(0.6f))
         },
         colorSpec,
         label = "step_border_$index"
     )
     val numberColor by animateColorAsState(
         when {
-            done -> scheme.onPrimary
-            active -> scheme.primary
-            else -> scheme.onSurfaceVariant
+            done -> Color.White
+            active -> if (dark) Color.White else palette.oliveShadow
+            else -> if (dark) palette.leafTip.copy(alpha = 0.72f) else palette.oliveShadow.copy(alpha = 0.78f)
         },
         colorSpec,
         label = "step_number_$index"

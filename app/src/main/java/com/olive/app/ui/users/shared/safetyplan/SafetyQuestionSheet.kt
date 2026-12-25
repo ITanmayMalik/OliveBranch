@@ -9,8 +9,11 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -21,6 +24,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,7 +34,10 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -44,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -51,11 +60,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import com.olive.app.R
 import com.olive.app.data.safety.SafetyChecklistItem
 import com.olive.app.ui.shared.AccessibleMessage
@@ -63,14 +76,17 @@ import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveButton
+import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveIconButton
 import com.olive.app.ui.shared.OliveOutlinedIconButton
 import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveSheet
 import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveTextButton
 import com.olive.app.ui.shared.isMotionEnabled
 import com.olive.app.ui.shared.keepVisibleWhileTyping
+import com.olive.app.ui.shared.oliveScrollbar
 import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.shared.rememberEntryFocus
 import com.olive.app.ui.users.shared.navigation.LocalQuickExit
@@ -135,10 +151,12 @@ internal fun SafetyQuestionSheet(
             }
             key(step) {
                 val fade = remember { Animatable(if (motion) 0f else 1f) }
+                val questionScroll = rememberScrollState()
                 LaunchedEffect(Unit) { fade.animateTo(1f, if (motion) tween(180) else snap()) }
                 Column(
                     Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = fade.value }
-                        .verticalScroll(rememberScrollState()),
+                        .oliveScrollbar(questionScroll)
+                        .verticalScroll(questionScroll),
                     verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
                 ) {
                     Text(
@@ -182,23 +200,29 @@ internal fun SafetyQuestionSheet(
     }
 }
 
-/** Quick Exit for a question sheet. Its own pill, so the page's Quick Exit tag stays unique. */
+/** Compact Quick Exit for a question sheet. Keeps a 48dp touch area and its own unique tag. */
 @Composable
 private fun SheetQuickExit(onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = OlivePill,
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        modifier = Modifier.heightIn(min = 48.dp).testTag("safety_question_quick_exit"),
+    Box(
+        Modifier
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .testTag("safety_question_quick_exit"),
+        contentAlignment = Alignment.Center,
     ) {
-        Row(
-            Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        Surface(
+            shape = OlivePill,
+            color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
         ) {
-            Icon(Icons.AutoMirrored.Outlined.ExitToApp, null, Modifier.size(22.dp))
-            Text(stringResource(R.string.quick_exit), style = MaterialTheme.typography.labelLarge)
+            Row(
+                Modifier.padding(horizontal = OliveSpace.md, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.ExitToApp, null, Modifier.size(18.dp))
+                Text(stringResource(R.string.quick_exit), style = MaterialTheme.typography.labelMedium)
+            }
         }
     }
 }
@@ -210,10 +234,12 @@ private fun SheetQuickExit(onClick: () -> Unit) {
  * @param items Every answer in the section, in order.
  * @param item Answer being edited.
  * @param full Whether the last change was refused because the section has no room left.
- * @param suggestions Existing prompts for this section that can be added with one tap.
+ * @param suggestions Existing prompts for this section that can be added, edited, or removed.
  * @param onText Called with the new text of [item].
  * @param onMove Called with the ID of the answer to show next.
  * @param onDone Called when the user saves or closes the sheet.
+ * @param onEditSuggestion Optional callback persisting an edited suggestion for this section.
+ * @param onRemoveSuggestion Optional callback persisting a removed suggestion for this section.
  */
 @Composable
 internal fun SafetyAnswerSheet(
@@ -228,10 +254,16 @@ internal fun SafetyAnswerSheet(
     onText: (String) -> Unit,
     onMove: (String) -> Unit,
     onDone: () -> Unit,
+    onEditSuggestion: ((String, String) -> Unit)? = null,
+    onRemoveSuggestion: ((String) -> Unit)? = null,
 ) {
     val index = items.indexOfFirst { it.id == item.id }
     val previous = items.getOrNull(index - 1)
     val next = items.getOrNull(index + 1)
+    var localRemoved by remember(section) { mutableStateOf(emptySet<String>()) }
+    var localEdited by remember(section) { mutableStateOf(emptyMap<String, String>()) }
+    var editingTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var editingDraft by remember { mutableStateOf("") }
     SafetyQuestionSheet(
         label = section,
         question = question,
@@ -266,35 +298,153 @@ internal fun SafetyAnswerSheet(
             color = MaterialTheme.colorScheme.error,
         )
         val used = items.mapTo(mutableSetOf()) { it.text.trim() }
-        val offered = suggestions.filter { it.trim() !in used && it !in item.text }.take(MAX_SUGGESTIONS)
-        if (offered.isNotEmpty()) {
+        val activeEntries = suggestions
+            .filterNot { it in localRemoved }
+            .map { original -> original to (localEdited[original] ?: original) }
+            .filter { (_, display) -> display.isNotBlank() && display.trim() !in used && display !in item.text }
+            .distinctBy { it.second }
+            .take(MAX_SUGGESTIONS)
+        val allSuggestionTexts = suggestions.toSet() + localEdited.values
+        if (activeEntries.isNotEmpty()) {
             Text(
                 stringResource(R.string.plan4_suggestions),
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.semantics { heading() },
             )
-            offered.forEach { suggestion ->
-                Surface(
-                    onClick = {
-                        // Starter prompts are replaced. The user's own words are always kept.
-                        val replace = item.text.isBlank() || item.text.trim() in suggestions
-                        onText(if (replace) suggestion else item.text.trimEnd() + "\n" + suggestion)
-                    },
-                    shape = MaterialTheme.shapes.large,
-                    color = ElevatedPaper,
-                    contentColor = Ink,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-                    ) {
-                        Icon(Icons.Outlined.Add, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                        Text(suggestion, style = MaterialTheme.typography.bodyMedium)
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                activeEntries.forEachIndexed { suggestionIndex, (original, display) ->
+                    SafetySuggestionChip(
+                        text = display,
+                        index = suggestionIndex,
+                        onApply = {
+                            // Starter prompts are replaced. The user's own words are always kept.
+                            val replace = item.text.isBlank() || item.text.trim() in allSuggestionTexts
+                            onText(if (replace) display else item.text.trimEnd() + "\n" + display)
+                        },
+                        onEdit = {
+                            editingTarget = original to display
+                            editingDraft = display
+                        },
+                        onRemove = {
+                            localRemoved = localRemoved + original
+                            onRemoveSuggestion?.invoke(original)
+                        },
+                    )
                 }
+            }
+        }
+    }
+    editingTarget?.let { (original, _) ->
+        AlertDialog(
+            onDismissRequest = { editingTarget = null },
+            properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+            title = { Text(stringResource(R.string.list_homeplan_edit_suggestion_title)) },
+            text = {
+                OutlinedTextField(
+                    value = editingDraft,
+                    onValueChange = { editingDraft = it.take(240) },
+                    label = { Text(stringResource(R.string.list_homeplan_suggestion_field)) },
+                    minLines = 2,
+                    maxLines = 4,
+                    colors = oliveTextFieldColors(),
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                    modifier = Modifier.fillMaxWidth().testTag("safety_suggestion_edit_input"),
+                )
+            },
+            confirmButton = {
+                OliveButton(
+                    onClick = {
+                        val cleaned = editingDraft.trim()
+                        if (cleaned.isEmpty()) {
+                            localRemoved = localRemoved + original
+                            onRemoveSuggestion?.invoke(original)
+                        } else {
+                            localEdited = localEdited + (original to cleaned)
+                            onEditSuggestion?.invoke(original, cleaned)
+                        }
+                        editingTarget = null
+                    },
+                    modifier = Modifier.testTag("safety_suggestion_edit_save"),
+                ) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                OliveTextButton(onClick = { editingTarget = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+}
+
+/**
+ * Compact suggestion pill with full 48dp touch targets for applying, editing (pencil), and removing.
+ */
+@Composable
+private fun SafetySuggestionChip(
+    text: String,
+    index: Int,
+    onApply: () -> Unit,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val editDescription = stringResource(R.string.list_homeplan_edit_suggestion, text)
+    val removeDescription = stringResource(R.string.list_homeplan_remove_suggestion, text)
+    val pillShape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.fillMaxWidth().testTag("safety_suggestion_$index"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Box(
+            Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClick = onApply),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Row(
+                Modifier
+                    .clip(pillShape)
+                    .background(ElevatedPaper)
+                    .border(1.dp, OliveHairline, pillShape)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(Icons.Outlined.Add, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(text, style = MaterialTheme.typography.bodySmall, color = Ink)
+            }
+        }
+        Box(
+            Modifier
+                .size(48.dp)
+                .testTag("safety_suggestion_edit_$index")
+                .clickable(role = Role.Button, onClick = onEdit)
+                .semantics { contentDescription = editDescription },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier.size(30.dp).clip(CircleShape).background(ElevatedPaper)
+                    .border(1.dp, OliveHairline, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.Edit, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        Box(
+            Modifier
+                .size(48.dp)
+                .testTag("safety_suggestion_remove_$index")
+                .clickable(role = Role.Button, onClick = onRemove)
+                .semantics { contentDescription = removeDescription },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier.size(30.dp).clip(CircleShape).background(ElevatedPaper)
+                    .border(1.dp, OliveHairline, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(15.dp), tint = Muted)
             }
         }
     }

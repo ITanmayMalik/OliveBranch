@@ -1,5 +1,5 @@
 // All app roles: draws Olive Branch logos and page decoration.
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, Leaf } from "lucide-react";
 
 // Draws the olive branch used beside the website name.
@@ -39,5 +39,41 @@ export function External({ href, children }: { href: string; children: ReactNode
     <a className="text-link" href={href} target="_blank" rel="noopener noreferrer">
       {children}<ArrowUpRight size={16} aria-hidden="true" />
     </a>
+  );
+}
+
+/**
+ * An olive branch that fills in step by step. Parts not reached yet keep their own colours, only faded.
+ * It is decoration: the step is always also said in words.
+ */
+export function OliveProgress({ reached, total = 3 }: { reached: number; total?: number }) {
+  const uid = useId().replace(/:/g, "");
+  const width = 320 / total;
+  return (
+    <svg className="olive-progress" viewBox="0 0 320 76" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id={`branch-${uid}`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="320" y2="0">
+          <stop offset="0" stopColor="var(--branch-green)" />
+          <stop offset="1" stopColor="var(--branch-brown)" />
+        </linearGradient>
+        <linearGradient id={`stem-${uid}`} gradientUnits="userSpaceOnUse" x1="0" y1="44" x2="0" y2="14">
+          <stop offset="0" stopColor="var(--branch-brown)" />
+          <stop offset="1" stopColor="var(--branch-green)" />
+        </linearGradient>
+      </defs>
+      {Array.from({ length: total }, (_, index) => {
+        const x = width * index;
+        const middle = x + width / 2;
+        return (
+          <g key={index} className="olive-part" data-reached={index < reached}>
+            <path d={`M${x + 4} 42 Q${middle} 36 ${x + width - 4} 42`} fill="none" stroke={`url(#branch-${uid})`} strokeWidth="5" strokeLinecap="round" />
+            <path d={`M${middle - 16} 40 Q${middle - 14} 28 ${middle - 8} 20 M${middle + 6} 39 Q${middle + 12} 30 ${middle + 20} 24 M${middle + 2} 40 L${middle + 4} 50`}
+              fill="none" stroke={`url(#stem-${uid})`} strokeWidth="2.5" strokeLinecap="round" />
+            <path className="olive-leaf" d={`M${middle - 8} 20 q-4 -16 14 -18 q4 16 -14 18z M${middle + 20} 24 q4 -13 20 -9 q-5 14 -20 9z M${middle - 16} 40 q-18 2 -20 -13 q17 -2 20 13z`} />
+            <ellipse className="olive-fruit" cx={middle + 5} cy="60" rx="8" ry="11" transform={`rotate(-14 ${middle + 5} 60)`} />
+          </g>
+        );
+      })}
+    </svg>
   );
 }

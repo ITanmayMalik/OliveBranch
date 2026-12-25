@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="list_account_photo_sheet_title">个人头像</string>
+    <string name="list_account_take_photo">拍一张照片</string>
+    <string name="list_account_use_photo">使用照片</string>
+    <string name="list_account_download">下载</string>
+    <string name="list_account_camera_info">拍摄私密照片、视频或扫描文档</string>
+</resources>

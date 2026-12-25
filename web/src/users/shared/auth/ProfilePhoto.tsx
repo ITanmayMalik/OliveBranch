@@ -1,7 +1,6 @@
 // All roles: shows the optional profile picture, or initials when there is none.
 import { useEffect, useState } from "react";
-import { Camera, Trash2 } from "lucide-react";
-import { Button } from "../../../components/SharedComponents";
+import { Pencil, Trash2 } from "lucide-react";
 import { onPhotoChange, preparePhoto, readPhoto, removePhoto, savePhoto } from "./profilePhotoStore";
 
 export function initials(name: string): string {
@@ -36,15 +35,17 @@ export function ProfileAvatar({ uid, name }: { uid?: string; name: string }) {
   );
 }
 
-/** Lets the user add, change or remove a picture that is never uploaded. */
-export function ProfilePhotoPicker({ uid, name }: { uid: string; name: string }) {
+/** The picture with a pencil button on it, which chooses a new one. */
+export function ProfilePhotoPicker({ uid, name, bare = false }: { uid: string; name: string; bare?: boolean }) {
   const [photo, setPhoto] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-    readPhoto(uid).then((saved) => { if (active) setPhoto(saved); }).catch(() => undefined);
-    return () => { active = false; };
+    const refresh = () => void readPhoto(uid).then((saved) => { if (active) setPhoto(saved); }).catch(() => undefined);
+    refresh();
+    const stop = onPhotoChange(refresh);
+    return () => { active = false; stop(); };
   }, [uid]);
 
   async function change(action: () => Promise<void>) {
@@ -57,15 +58,16 @@ export function ProfilePhotoPicker({ uid, name }: { uid: string; name: string })
     }
   }
 
-  return (
-    <fieldset className="profile-photo">
-      <legend>Your picture (optional)</legend>
-      {photo
-        ? <img className="profile-photo-preview" src={photo} alt="Your picture" />
-        : <span className="profile-photo-preview" aria-hidden="true">{initials(name)}</span>}
-      <div className="profile-photo-actions">
-        <label className="button outline">
-          <Camera size={17} aria-hidden="true" /> {photo ? "Change picture" : "Choose a picture"}
+  const label = photo ? "Change picture" : "Choose a picture";
+  const body = (
+    <>
+      <div className="profile-photo-frame">
+        {photo
+          ? <img className="profile-photo-preview" src={photo} alt="Your picture" />
+          : <span className="profile-photo-preview" aria-hidden="true">{initials(name)}</span>}
+        <label className="profile-photo-edit" title={label}>
+          <Pencil size={17} aria-hidden="true" />
+          <span className="sr-only">{label}</span>
           <input
             className="sr-only"
             type="file"
@@ -77,14 +79,20 @@ export function ProfilePhotoPicker({ uid, name }: { uid: string; name: string })
             }}
           />
         </label>
-        {photo && (
-          <Button variant="outline" onClick={() => void change(() => removePhoto(uid))}>
-            <Trash2 size={17} aria-hidden="true" /> Remove picture
-          </Button>
-        )}
       </div>
-      <small>Stays in this browser.</small>
+      {photo && (
+        <button type="button" className="text-link" onClick={() => void change(() => removePhoto(uid))}>
+          <Trash2 size={17} aria-hidden="true" /> Remove picture
+        </button>
+      )}
+      {!bare && <small>Stays in this browser.</small>}
       {error && <p className="form-error" role="alert">{error}</p>}
+    </>
+  );
+  return bare ? <div className="profile-photo bare">{body}</div> : (
+    <fieldset className="profile-photo">
+      <legend>Your picture (optional)</legend>
+      {body}
     </fieldset>
   );
 }

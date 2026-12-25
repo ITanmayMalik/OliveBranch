@@ -321,3 +321,19 @@ dialog.modal:has(.safe-document-viewer) .modal-exit-bar { grid-area: exit; paddi
 @media (max-width: 40rem) {
   :root .user-shell .messages-layout.chat-open > .chat-panel { height: calc(100dvh - 9.75rem); min-height: 22rem; }
 }
+
+/* The add-someone sheet is small. */
+:root .modal:has(> .invite-sheet) { width: min(100% - 2rem, 22rem); padding: 0.9rem 1rem; }
+:root .modal:has(> .invite-sheet) > .modal-top { margin-bottom: 0.6rem; padding-block: 0.2rem 0.4rem; }
+:root .modal:has(> .invite-sheet) > .modal-top h2 { font-size: 1.15rem; }
+.modal > .invite-sheet, .modal .invite-sheet > section { gap: 0.5rem; }
+:root .modal .invite-sheet .invite-code-display { padding: 0.5rem; }
+:root .modal .invite-sheet .invite-code-display strong { font-size: 1.45rem; }
+:root .modal .invite-sheet .invite-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; }
+:root .modal .invite-sheet .invite-actions > :first-child { grid-column: auto; }
+:root .modal .invite-sheet .invite-actions .button { flex-direction: column; gap: 0.15rem; min-height: 3.25rem; padding: 0.35rem 0.2rem; border-radius: 1rem; font-size: 0.78rem; line-height: 1.2; white-space: normal; }
+:root .modal .invite-sheet .button { margin: 0; min-height: 2.75rem; }
+:root .modal .invite-sheet .invite-qr { width: min(100%, 11rem); margin-inline: auto; }
+:root .modal .invite-sheet .invite-code-entry form { gap: 0.4rem; }
+.modal .invite-sheet .invite-code-entry form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.modal .invite-sheet .invite-code-entry form > p { grid-column: 1 / -1; }

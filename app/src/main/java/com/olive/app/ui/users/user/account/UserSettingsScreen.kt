@@ -3,11 +3,11 @@ package com.olive.app.ui.users.user.account
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,14 +37,17 @@ import com.olive.app.ui.shared.AppVersionFooter
 import com.olive.app.ui.shared.BirthdayPicker
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OlivePrivateLayout
+import com.olive.app.ui.shared.OliveRow
 import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton as TextButton
+import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.rememberBirthdayInput
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.walkthroughTarget
 import com.olive.app.ui.users.shared.navigation.Field
 import com.olive.app.ui.users.shared.navigation.FormColumn
+import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SafePermissionsSettings
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.navigation.Status
@@ -141,51 +144,54 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             if (!grouped) {
-            Box(Modifier.padding(horizontal = 8.dp)) { SafeBack(session) }
-            // The title has its own line so it stays whole with large text and long translations.
-            SettingsHeading(
-                Modifier.fillMaxWidth().padding(horizontal = OlivePrivateLayout.ScreenPadding)
-                    .padding(top = OliveSpace.xs, bottom = OliveSpace.sm),
-            )
-            // Safe contacts have the appearance cord beside these tabs, so its end of the row stays free.
-            SettingsTabs(
-                tabs,
-                activeTab,
-                Modifier.padding(start = 12.dp, end = if (userRole) 12.dp else 62.dp, bottom = OliveSpace.sm),
-            ) { tab ->
-                if (tab != activeTab) {
-                    keyboard?.hide()
-                    focus.clearFocus()
-                    selectedTab = tab
+                Box(Modifier.padding(horizontal = 8.dp)) { SafeBack(session) }
+                // The title has its own line so it stays whole with large text and long translations.
+                SettingsHeading(
+                    Modifier.fillMaxWidth().padding(horizontal = OlivePrivateLayout.ScreenPadding)
+                        .padding(bottom = OliveSpace.xs),
+                )
+                // Safe contacts have the appearance cord beside these tabs, so its end of the row stays free.
+                SettingsTabs(
+                    tabs,
+                    activeTab,
+                    Modifier.padding(start = 12.dp, end = if (userRole) 12.dp else 62.dp, bottom = OliveSpace.xs),
+                ) { tab ->
+                    if (tab != activeTab) {
+                        keyboard?.hide()
+                        focus.clearFocus()
+                        selectedTab = tab
+                    }
                 }
-            }
             } else {
-                Text(uiText(activeTab.label), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    .testTag(activeTab.tag).walkthroughTarget(activeTab.tag).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge)
+                Text(
+                    uiText(activeTab.label),
+                    modifier = Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs)
+                        .testTag(activeTab.tag).walkthroughTarget(activeTab.tag).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                )
             }
             key(activeTab) {
-                FormColumn {
+                FormColumn(topPadding = OliveSpace.sm, itemSpacing = OliveSpace.md) {
+                    if (!grouped) UpdateAppSection()
                     when (activeTab) {
                         SettingsCategory.Profile -> {
                             if (userRole) Column(
                                 Modifier.fillMaxWidth().walkthroughTarget("settings_card_cover_entry"),
                                 verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
                             ) {
-                            // Change the visible app and launcher icon here. Add new covers to CoverType and CoverLauncher.
-                            CoverPicker(
-                                session.coverType,
-                                !session.busy && !session.runtime.settings.coverChangeInProgress,
-                            ) { type ->
-                                session.recordSettingsInteraction(
-                                    "Olive Branch",
-                                    "Selected cover app"
-                                )
-                                session.changeCover(type)
+                                // Change the visible app and launcher icon here. Add new covers to CoverType and CoverLauncher.
+                                CoverPicker(
+                                    session.coverType,
+                                    !session.busy && !session.runtime.settings.coverChangeInProgress,
+                                ) { type ->
+                                    session.recordSettingsInteraction(
+                                        "Olive Branch",
+                                        "Selected cover app"
+                                    )
+                                    session.changeCover(type)
+                                }
+                                SafeEntryMethodSettings(session)
                             }
-                            Spacer(Modifier.height(OliveSpace.xs))
-                            SafeEntryMethodSettings(session)
-                        }
                         SettingsSection(uiText(R.string.settings_category_profile), headerTargetId = "settings_card_profile_header") {
                             Field(
                                 uiText(R.string.full_name_required),
@@ -478,10 +484,24 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                         }
                     }
                     SettingsCategory.Privacy -> PrivacySettings(session)
-                    SettingsCategory.Permissions -> SafePermissionsSettings()
+                    SettingsCategory.Permissions -> {
+                        if (!grouped && profile.role in setOf(AccountRole.USER, AccountRole.SAFE_CONTACT)) {
+                            OliveSection {
+                                OliveRow(
+                                    title = uiText(R.string.camera_title),
+                                    modifier = Modifier.testTag("settings_camera"),
+                                    subtitle = uiText(R.string.list_account_camera_info),
+                                    icon = Icons.Outlined.PhotoCamera,
+                                    iconTint = OliveTileColor.Leaf,
+                                    divider = false,
+                                    onClick = { session.navigation.openSafePage(SafePage.Camera) },
+                                )
+                            }
+                        }
+                        SafePermissionsSettings()
+                    }
                 }
                 Status(session)
-                if (!grouped) UpdateAppSection()
                 AppVersionFooter()
             }
         }

@@ -60,7 +60,7 @@ class LocationMapAssetsTest {
         assertTrue(html.contains("""html[data-theme="light"],html[data-theme="light"] body,html[data-theme="light"] #map{background:#f1ede4}"""))
         assertTrue(js.contains("'#7DD3FC'"))
         assertTrue(js.contains("'line-emissive-strength'"))
-        assertTrue(js.contains("window.oliveRecenter = function (resumeNavigation)"))
+        assertTrue(js.contains("window.oliveRecenter = function (resumeNavigation, resumeHeading)"))
         assertTrue(js.contains("window.oliveRecenter(true)"))
     }
 

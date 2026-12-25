@@ -14,6 +14,19 @@ it("keeps older longer codes, including their dashes", () => {
   expect(isInviteCode("<script>")).toBe(false);
 });
 
+it("accepts new 6 to 8 character codes and keeps their case", () => {
+  for (const code of ["aB3dE4", "aB3dE4f", "aB3dE4fG"]) {
+    for (const typed of [code, ` ${code.slice(0, 3)} ${code.slice(3)}\n`, `\u200B${code}\uFEFF`,
+      `Join me: https://yourolivebranch.ca/get/?invite=${code} today`])
+      expect(cleanInviteCode(typed)).toBe(code);
+    expect(isInviteCode(code)).toBe(true);
+    expect(groupedInviteCode(code)).toBe(code);
+    expect(spokenInviteCode(code)).toBe(code.split("").join(" "));
+  }
+  for (const code of ["aB3dE", "abcde4", "ABCDE4", "aBcDeF", "aB3-E4", "aB3_E4f", "a".repeat(33)])
+    expect(isInviteCode(code)).toBe(false);
+});
+
 it("groups only eight digit codes for reading", () => {
   expect(groupedInviteCode("01234567")).toBe("0123 4567");
   expect(groupedInviteCode("OldCode1")).toBe("OldCode1");

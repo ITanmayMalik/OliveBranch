@@ -1,6 +1,7 @@
 // Search for the map: the floating field, results that update while typing, and the chosen place.
 package com.olive.app.ui.users.user.location
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,8 +13,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Clear
@@ -73,6 +77,7 @@ import com.olive.app.ui.shared.OliveButton
 import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveIconButton
+import com.olive.app.ui.shared.OliveLevel
 import com.olive.app.ui.shared.OliveOutlinedButton
 import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveSegmented
@@ -80,6 +85,7 @@ import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.RaisedPaper
+import com.olive.app.ui.shared.oliveLayer
 import com.olive.app.ui.shared.walkthroughTarget
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
@@ -233,10 +239,11 @@ internal fun rememberMapResults(search: MapSearch, directoryPlaces: List<Hotline
 }
 
 /**
- * White search field that floats over the map, with the back button inside it.
+ * Search field that floats over the map, with the back button inside it and an optional attached dropdown.
  *
  * @param onEdit Receives every change to the text.
  * @param onSubmit Runs when the keyboard's search key is pressed.
+ * @param dropdown Attached search results shown directly beneath the field while searching, or null when closed.
  */
 @Composable
 internal fun MapSearchBar(
@@ -245,47 +252,70 @@ internal fun MapSearchBar(
     onSubmit: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    dropdown: (@Composable () -> Unit)? = null,
 ) {
+    val open = dropdown != null
+    val shape = if (open) RoundedCornerShape(28.dp) else OlivePill
     Surface(
-        modifier = modifier.walkthroughTarget("map_gps_destination_card").testTag("map_gps_destination_card"),
-        shape = OlivePill,
+        modifier = modifier
+            .walkthroughTarget("map_gps_destination_card")
+            .testTag("map_gps_destination_card")
+            .then(if (open) Modifier.oliveLayer(OliveLevel.Floating, shape) else Modifier),
+        shape = shape,
         color = RaisedPaper,
         contentColor = Ink,
+        border = if (open) BorderStroke(1.dp, OliveHairline) else null,
     ) {
-        Row(Modifier.padding(start = OliveSpace.xs), verticalAlignment = Alignment.CenterVertically) {
-            OliveIconButton(onClick = onBack, modifier = Modifier.size(48.dp).testTag("location_back")) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), Modifier.size(24.dp))
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(start = OliveSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+                OliveIconButton(onClick = onBack, modifier = Modifier.size(48.dp).testTag("location_back")) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), Modifier.size(24.dp))
+                }
+                TextField(
+                    value = query,
+                    onValueChange = onEdit,
+                    placeholder = {
+                        Text(
+                            stringResource(R.string.map4_search_hint),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Muted,
+                        )
+                    },
+                    trailingIcon = if (query.isEmpty()) null else ({
+                        OliveIconButton(
+                            onClick = { onEdit("") },
+                            modifier = Modifier.size(48.dp).testTag("map_search_clear"),
+                        ) { Icon(Icons.Outlined.Clear, stringResource(R.string.map4_clear_search), Modifier.size(24.dp)) }
+                    }),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
+                    modifier = Modifier.weight(1f).testTag("map_gps_destination_input"),
+                )
             }
-            TextField(
-                value = query,
-                onValueChange = onEdit,
-                placeholder = {
-                    Text(
-                        stringResource(R.string.map4_search_hint),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Muted,
-                    )
-                },
-                trailingIcon = if (query.isEmpty()) null else ({
-                    OliveIconButton(
-                        onClick = { onEdit("") },
-                        modifier = Modifier.size(48.dp).testTag("map_search_clear"),
-                    ) { Icon(Icons.Outlined.Clear, stringResource(R.string.map4_clear_search), Modifier.size(24.dp)) }
-                }),
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-                modifier = Modifier.weight(1f).testTag("map_gps_destination_input"),
-            )
+            if (dropdown != null) {
+                HorizontalDivider(color = OliveHairline)
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs)
+                        .testTag("map_search_dropdown"),
+                ) {
+                    dropdown()
+                }
+            }
         }
     }
 }
@@ -365,9 +395,9 @@ internal fun MapSearchResults(
 internal fun MapPlaceCard(
     place: DestinationSuggestion,
     ownPoint: MapLocationPoint?,
-    routeProfile: RouteProfile,
+    routeProfile: RouteProfile = RouteProfile.WALKING,
     busy: Boolean,
-    onRouteProfile: (RouteProfile) -> Unit,
+    onRouteProfile: (RouteProfile) -> Unit = {},
     onDirections: () -> Unit,
     onShare: (() -> Unit)?,
     onDetails: (() -> Unit)?,
@@ -398,7 +428,6 @@ internal fun MapPlaceCard(
                 Icon(Icons.Outlined.Close, stringResource(R.string.close), Modifier.size(24.dp))
             }
         }
-        MapRouteProfileSwitch(routeProfile, onRouteProfile)
         FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
@@ -417,14 +446,13 @@ internal fun MapPlaceCard(
     }
 }
 
-/** Switches between driving and walking directions. */
+/** Walking-only route mode control retained for existing callers; driving mode is no longer offered. */
 @Composable
 internal fun MapRouteProfileSwitch(selected: RouteProfile, onSelect: (RouteProfile) -> Unit) {
-    val profiles = listOf(RouteProfile.DRIVING, RouteProfile.WALKING)
     OliveSegmented(
-        options = listOf(stringResource(R.string.location_route_driving), stringResource(R.string.location_route_walking)),
-        selectedIndex = profiles.indexOf(selected),
-        onSelect = { onSelect(profiles[it]) },
+        options = listOf(stringResource(R.string.location_route_walking)),
+        selectedIndex = 0,
+        onSelect = { onSelect(RouteProfile.WALKING) },
         modifier = Modifier.testTag("map_route_profile"),
     )
 }

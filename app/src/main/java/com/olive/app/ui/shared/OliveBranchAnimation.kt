@@ -1,18 +1,7 @@
 package com.olive.app.ui.shared
 
-import android.content.Context
 import android.content.res.Resources
-import android.graphics.Canvas as AndroidCanvas
-import android.graphics.Color as AndroidColor
-import android.graphics.Matrix as AndroidMatrix
-import android.graphics.Paint as AndroidPaint
-import android.graphics.Path as AndroidPath
 import android.graphics.PathMeasure
-import android.graphics.RadialGradient as AndroidRadialGradient
-import android.graphics.RectF
-import android.graphics.Shader as AndroidShader
-import android.util.AttributeSet
-import android.view.View
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -69,8 +58,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.toColorInt
-import androidx.core.graphics.withRotation
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.CoverType
@@ -141,6 +128,7 @@ internal fun OliveBranchAnimationContent(
     onOliveDropPosition: ((x: Float, y: Float, progress: Float) -> Unit)? = null
 ) {
     if (progress <= 0f || progress >= 1f) return
+    val palette = oliveBranchPalette(LocalOliveDark.current)
 
     // 1. Branch Growth (0f..1f over first 38% of timeline)
     val branchGrowth = (progress / 0.38f).coerceIn(0f, 1f)
@@ -187,51 +175,49 @@ internal fun OliveBranchAnimationContent(
             val pathMeasure = PathMeasure(androidPath, false)
             val totalLength = pathMeasure.length
             val currentLength = totalLength * FastOutSlowInEasing.transform(branchGrowth)
+            val branchStroke = Stroke(width = 4.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            fun branchBrush(alpha: Float) = Brush.linearGradient(
+                colors = listOf(
+                    palette.branchStart.copy(alpha = alpha),
+                    palette.branchMid.copy(alpha = alpha),
+                    palette.branchEnd.copy(alpha = alpha),
+                ),
+                start = Offset(0f, h * 0.12f),
+                end = Offset(w, h * 0.18f),
+            )
+
+            // Unreached branch portion uses a faded, partly transparent real green-to-brown gradient.
+            if (currentLength < totalLength) {
+                val remainderPath = android.graphics.Path()
+                pathMeasure.getSegment(currentLength, totalLength, remainderPath, true)
+                drawPath(remainderPath.asComposePath(), branchBrush(branchAlpha * palette.unreachedAlpha), style = branchStroke)
+            }
 
             val subAndroidPath = android.graphics.Path()
             pathMeasure.getSegment(0f, currentLength, subAndroidPath, true)
+            drawPath(subAndroidPath.asComposePath(), branchBrush(branchAlpha), style = branchStroke)
 
-            // Draw branch stem
-            drawPath(
-                path = subAndroidPath.asComposePath(),
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        BranchBarkDark.copy(alpha = branchAlpha),
-                        BranchBarkMid.copy(alpha = branchAlpha),
-                        BranchBarkLight.copy(alpha = branchAlpha)
-                    ),
-                    start = Offset(0f, 0f),
-                    end = Offset(w, h * 0.25f)
-                ),
-                style = Stroke(
-                    width = 4.2.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
-                )
-            )
-
-            // Draw leaves along branch nodes
+            // Draw leaves along branch nodes (unreached nodes appear in faded light green).
             val leafFractions = floatArrayOf(0.18f, 0.32f, 0.46f, 0.60f, 0.74f, 0.88f)
             val pos = FloatArray(2)
             val tan = FloatArray(2)
             for ((i, frac) in leafFractions.withIndex()) {
-                if (branchGrowth >= frac * 0.82f) {
-                    val leafGrowth = ((branchGrowth - frac * 0.82f) / 0.22f).coerceIn(0f, 1f)
-                    // Only continue when path measure get pos tan total length * frac, pos, tan.
-                    if (pathMeasure.getPosTan(totalLength * frac, pos, tan)) {
-                        val baseAngle = Math.toDegrees(atan2(tan[1].toDouble(), tan[0].toDouble())).toFloat()
-                        val side = if (i % 2 == 0) -1f else 1f
-                        val leafAngle = baseAngle + (side * 42f)
-
-                        drawOliveLeaf(
-                            center = Offset(pos[0], pos[1]),
-                            angle = leafAngle,
-                            scale = leafGrowth,
-                            length = 26.dp.toPx(),
-                            width = 11.dp.toPx(),
-                            alpha = branchAlpha
-                        )
-                    }
+                if (pathMeasure.getPosTan(totalLength * frac, pos, tan)) {
+                    val baseAngle = Math.toDegrees(atan2(tan[1].toDouble(), tan[0].toDouble())).toFloat()
+                    val side = if (i % 2 == 0) -1f else 1f
+                    val leafAngle = baseAngle + (side * 42f)
+                    val reached = branchGrowth >= frac * 0.82f
+                    val leafGrowth = if (reached) ((branchGrowth - frac * 0.82f) / 0.22f).coerceIn(0f, 1f) else 0.85f
+                    val leafAlpha = if (reached) branchAlpha else branchAlpha * palette.unreachedAlpha
+                    drawOliveLeaf(
+                        center = Offset(pos[0], pos[1]),
+                        angle = leafAngle,
+                        scale = leafGrowth,
+                        length = 26.dp.toPx(),
+                        width = 11.dp.toPx(),
+                        alpha = leafAlpha,
+                        palette = palette,
+                    )
                 }
             }
         }
@@ -271,14 +257,22 @@ internal fun OliveBranchAnimationContent(
                     currentOliveY = anchorY + (16.dp.toPx() * budScale)
                     oliveRotation = 12f
 
-                    // Thin connecting stem
+                    // Connecting stem shading from brown at the branch to green at the olive.
                     if (branchAlpha > 0.01f) {
+                        val stemEnd = Offset(currentOliveX, currentOliveY - (oliveRadius * 0.7f * budScale))
                         drawLine(
-                            color = BranchBarkMid.copy(alpha = branchAlpha),
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    palette.stemStart.copy(alpha = branchAlpha),
+                                    palette.stemEnd.copy(alpha = branchAlpha),
+                                ),
+                                start = Offset(anchorX, anchorY),
+                                end = stemEnd,
+                            ),
                             start = Offset(anchorX, anchorY),
-                            end = Offset(currentOliveX, currentOliveY - (oliveRadius * 0.7f * budScale)),
+                            end = stemEnd,
                             strokeWidth = 1.8.dp.toPx(),
-                            cap = StrokeCap.Round
+                            cap = StrokeCap.Round,
                         )
                     }
                 } else {
@@ -293,12 +287,13 @@ internal fun OliveBranchAnimationContent(
 
                 onOliveDropPosition?.invoke(currentOliveX, currentOliveY, progress)
 
-                // Draw Olive Fruit (fades away as oliveAlpha decreases)
+                // Draw Olive Fruit (dark green, fades away as oliveAlpha decreases)
                 drawOliveFruit(
                     center = Offset(currentOliveX, currentOliveY),
                     radius = oliveRadius * budScale,
                     rotationDegrees = oliveRotation,
-                    alpha = oliveAlpha
+                    alpha = oliveAlpha,
+                    palette = palette,
                 )
 
                 // Draw Ground Ripple
@@ -310,7 +305,7 @@ internal fun OliveBranchAnimationContent(
                     // Skip the ripple once it is too transparent to see.
                     if (rAlpha > 0.01f) {
                         drawCircle(
-                            color = LeafRippleOlive.copy(alpha = rAlpha * 0.45f),
+                            color = palette.oliveMid.copy(alpha = rAlpha * 0.45f),
                             radius = currentRadius,
                             center = Offset(currentOliveX, h * 0.92f),
                             style = Stroke(width = 2.dp.toPx())
@@ -323,7 +318,7 @@ internal fun OliveBranchAnimationContent(
 }
 
 /**
- * Draws an olive leaf with silvery-green gradient and central vein
+ * Draws a light-green olive leaf with subtle gradient and central vein.
  *
  * @receiver The Compose drawing scope and its coordinate system.
  * @param width Width of the leaf to draw, in pixels.
@@ -334,7 +329,8 @@ private fun DrawScope.drawOliveLeaf(
     scale: Float,
     length: Float,
     width: Float,
-    alpha: Float
+    alpha: Float,
+    palette: OliveBranchPalette,
 ) {
     if (scale <= 0.01f || alpha <= 0.01f) return
 
@@ -361,9 +357,9 @@ private fun DrawScope.drawOliveLeaf(
             path = leafPath,
             brush = Brush.linearGradient(
                 colors = listOf(
-                    LeafBodyDark.copy(alpha = alpha),
-                    LeafBodyMid.copy(alpha = alpha),
-                    LeafBodyLight.copy(alpha = alpha)
+                    palette.leafBase.copy(alpha = alpha),
+                    palette.leafMid.copy(alpha = alpha),
+                    palette.leafTip.copy(alpha = alpha)
                 ),
                 start = center,
                 end = Offset(center.x + sLength, center.y)
@@ -371,7 +367,7 @@ private fun DrawScope.drawOliveLeaf(
         )
 
         drawLine(
-            color = LeafShadowTint.copy(alpha = 0.4f * alpha),
+            color = palette.leafVein.copy(alpha = 0.4f * alpha),
             start = center,
             end = Offset(center.x + sLength * 0.82f, center.y),
             strokeWidth = 1.dp.toPx(),
@@ -381,7 +377,7 @@ private fun DrawScope.drawOliveLeaf(
 }
 
 /**
- * Draws a plump botanical olive with 3D radial shading and specular gloss
+ * Draws a plump dark-green botanical olive with radial shading and specular highlight.
  *
  * @receiver The Compose drawing scope and its coordinate system.
  */
@@ -389,7 +385,8 @@ private fun DrawScope.drawOliveFruit(
     center: Offset,
     radius: Float,
     rotationDegrees: Float,
-    alpha: Float
+    alpha: Float,
+    palette: OliveBranchPalette,
 ) {
     if (alpha <= 0.01f) return
 
@@ -400,9 +397,9 @@ private fun DrawScope.drawOliveFruit(
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    FruitHighlight.copy(alpha = alpha),
-                    FruitMid.copy(alpha = alpha),
-                    FruitShadow.copy(alpha = alpha)
+                    palette.oliveHighlight.copy(alpha = alpha),
+                    palette.oliveMid.copy(alpha = alpha),
+                    palette.oliveShadow.copy(alpha = alpha)
                 ),
                 center = Offset(center.x - radius * 0.35f, center.y - radius * 0.35f),
                 radius = radius * 1.4f
@@ -506,210 +503,6 @@ internal fun CoverType.localizedTitle(text: ResourceText) = text(
     }
 )
 
-
-/**
- * Pure Android Canvas Custom View.
- *
- * Runs the botanical olive branch growth, olive drop, and fade away
- * without any screen or layout coupling.
- */
-internal class OliveAnimationView @JvmOverloads constructor(
-    context: Context,
-    attrs: AttributeSet? = null,
-    defStyleAttr: Int = 0
-) : View(context, attrs, defStyleAttr) {
-
-    var progress: Float = 0f
-        set(value) {
-            field = value.coerceIn(0f, 1f)
-            invalidate()
-        }
-
-    var onOlivePositionChanged: ((x: Float, y: Float) -> Unit)? = null
-
-    // Paints
-    private val branchPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
-        style = AndroidPaint.Style.STROKE
-        strokeWidth = 12f
-        strokeCap = AndroidPaint.Cap.ROUND
-        strokeJoin = AndroidPaint.Join.ROUND
-        color = "#5D4037".toColorInt()
-    }
-
-    private val leafPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
-        style = AndroidPaint.Style.FILL
-        color = "#556B2F".toColorInt()
-    }
-
-    private val olivePaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
-        style = AndroidPaint.Style.FILL
-    }
-
-    private val highlightPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
-        style = AndroidPaint.Style.FILL
-        color = AndroidColor.argb(140, 255, 255, 255)
-    }
-
-    private val ripplePaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
-        style = AndroidPaint.Style.STROKE
-        strokeWidth = 5f
-        color = "#6B8E23".toColorInt()
-    }
-
-    private val branchPath = AndroidPath()
-    private val subPath = AndroidPath()
-    private val pathMeasure = PathMeasure()
-    private val pos = FloatArray(2)
-    private val tan = FloatArray(2)
-    private val leafFractions = floatArrayOf(0.18f, 0.32f, 0.46f, 0.60f, 0.74f, 0.88f)
-    private val leafPath = AndroidPath()
-    private val oliveOval = RectF()
-    private val highlightOval = RectF()
-    private val gradientMatrix = AndroidMatrix()
-    private val oliveGradient = AndroidRadialGradient(
-        -11.4f,
-        -11.4f,
-        53.2f,
-        "#7A933B".toColorInt(),
-        "#2C3E14".toColorInt(),
-        AndroidShader.TileMode.CLAMP,
-    )
-
-    /**
-     * Rebuilds the branch path when the animation view changes size.
-     */
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        branchPath.reset()
-        branchPath.moveTo(0f, h * 0.12f)
-        branchPath.cubicTo(
-            w * 0.28f, h * 0.08f,
-            w * 0.65f, h * 0.24f,
-            w * 1.05f, h * 0.18f
-        )
-        pathMeasure.setPath(branchPath, false)
-    }
-
-    /**
-     * Draws the growing branch, leaves, falling olive, and ripple for this frame.
-     */
-    override fun onDraw(canvas: AndroidCanvas) {
-        super.onDraw(canvas)
-        if (progress <= 0f || progress >= 1f) return
-
-        val h = height.toFloat()
-
-        val branchGrowth = (progress / 0.38f).coerceIn(0f, 1f)
-        val oliveGrowth = if (progress < 0.32f) 0f else ((progress - 0.32f) / 0.20f).coerceIn(0f, 1f)
-        val oliveDrop = if (progress < 0.52f) 0f else {
-            val d = ((progress - 0.52f) / 0.36f).coerceIn(0f, 1f)
-            d.toDouble().pow(1.75).toFloat()
-        }
-        val ripple = if (progress < 0.86f) 0f else ((progress - 0.86f) / 0.14f).coerceIn(0f, 1f)
-
-        // Alphas, fade away as animation progresses
-        val branchAlpha = if (progress < 0.50f) 1f else (1f - (progress - 0.50f) / 0.26f).coerceIn(0f, 1f)
-        val oliveAlpha = if (progress < 0.58f) 1f else (1f - (progress - 0.58f) / 0.28f).coerceIn(0f, 1f)
-
-        branchPaint.alpha = (branchAlpha * 255).toInt()
-        leafPaint.alpha = (branchAlpha * 255).toInt()
-        olivePaint.alpha = (oliveAlpha * 255).toInt()
-        highlightPaint.alpha = (oliveAlpha * 140).toInt()
-
-        // 1. Draw Trimmed Branch Path
-        if (branchAlpha > 0.005f && branchGrowth > 0f) {
-            subPath.reset()
-            val totalLen = pathMeasure.length
-            pathMeasure.getSegment(0f, totalLen * branchGrowth, subPath, true)
-            canvas.drawPath(subPath, branchPaint)
-
-            // 2. Draw Leaves
-            for (i in leafFractions.indices) {
-                val frac = leafFractions[i]
-                // Draw each leaf only after the growing branch reaches its attachment point.
-                if (branchGrowth >= frac * 0.82f) {
-                    val leafProgress = ((branchGrowth - frac * 0.82f) / 0.22f).coerceIn(0f, 1f)
-                    // Run this part only when path measure get pos tan total len * frac, pos, tan.
-                    if (pathMeasure.getPosTan(totalLen * frac, pos, tan)) {
-                        val baseAngle = Math.toDegrees(atan2(tan[1].toDouble(), tan[0].toDouble())).toFloat()
-                        val side = if (i % 2 == 0) -1f else 1f
-                        canvas.withRotation(baseAngle + side * 42f, pos[0], pos[1]) {
-                            drawLeaf(canvas, pos[0], pos[1], leafProgress)
-                        }
-                    }
-                }
-            }
-        }
-
-        // 3. Draw Olive
-        if (oliveGrowth > 0f && oliveAlpha > 0.005f && pathMeasure.getPosTan(pathMeasure.length * 0.68f, pos, tan)) {
-            val anchorX = pos[0]
-            val anchorY = pos[1]
-            val baseRadius = 38f
-            val budScale = oliveGrowth.coerceIn(0f, 1f)
-
-            val oliveX: Float
-            val oliveY: Float
-            var rot = 12f
-
-            // Keep the olive attached to its stem until the falling stage begins.
-            if (oliveDrop == 0f) {
-                oliveX = anchorX + 4f
-                oliveY = anchorY + (40f * budScale)
-                if (branchAlpha > 0.01f) {
-                    canvas.drawLine(anchorX, anchorY, oliveX, oliveY - baseRadius * 0.6f * budScale, branchPaint)
-                }
-            } else {
-                val dropStart = anchorY + 40f
-                val floorY = h * 0.92f
-                oliveX = anchorX + (sin(oliveDrop * Math.PI.toFloat() * 1.5f) * 20f)
-                oliveY = dropStart + ((floorY - dropStart) * oliveDrop)
-                rot = 12f + (oliveDrop * 160f)
-            }
-
-            onOlivePositionChanged?.invoke(oliveX, oliveY)
-
-            gradientMatrix.setTranslate(oliveX, oliveY)
-            oliveGradient.setLocalMatrix(gradientMatrix)
-            olivePaint.shader = oliveGradient
-            oliveOval.set(
-                oliveX - baseRadius * 0.8f * budScale,
-                oliveY - baseRadius * 1.1f * budScale,
-                oliveX + baseRadius * 0.8f * budScale,
-                oliveY + baseRadius * 1.1f * budScale
-            )
-            highlightOval.set(
-                oliveX - baseRadius * 0.4f,
-                oliveY - baseRadius * 0.6f,
-                oliveX,
-                oliveY - baseRadius * 0.1f,
-            )
-            canvas.withRotation(rot, oliveX, oliveY) {
-                drawOval(oliveOval, olivePaint)
-                drawOval(highlightOval, highlightPaint)
-            }
-
-            // 4. Ground Ripple
-            if (ripple > 0f) {
-                ripplePaint.alpha = ((1f - ripple) * 180 * oliveAlpha).toInt()
-                canvas.drawCircle(oliveX, h * 0.92f, 120f * ripple, ripplePaint)
-            }
-        }
-    }
-
-    /**
-     * Draws one growing leaf on the animated olive branch.
-     */
-    private fun drawLeaf(canvas: AndroidCanvas, x: Float, y: Float, scale: Float) {
-        leafPath.reset()
-        val len = 65f * scale
-        val wid = 26f * scale
-        leafPath.moveTo(x, y)
-        leafPath.cubicTo(x + len * 0.4f, y - wid, x + len * 0.85f, y - wid * 0.6f, x + len, y)
-        leafPath.cubicTo(x + len * 0.85f, y + wid * 0.6f, x + len * 0.4f, y + wid, x, y)
-        canvas.drawPath(leafPath, leafPaint)
-    }
-}
 
 /**
  * Active live-walkthrough directive broadcast to screens so they can switch tabs, auto-scroll,

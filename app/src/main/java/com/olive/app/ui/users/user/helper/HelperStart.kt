@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,10 +33,12 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.OliveActionSurface
+import com.olive.app.ui.shared.OliveCurve
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.OliveTint
+import com.olive.app.ui.shared.oliveBlockShape
 import com.olive.app.ui.shared.isMotionEnabled
 
 private const val SUGGESTION_LIMIT = 4
@@ -73,12 +76,18 @@ internal fun HelperStart(
     onAsk: (String) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-        HelperLeafAvatar(56.dp)
-        Text(
-            stringResource(R.string.helper_v4_hello),
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.semantics { heading() },
-        )
+        // One solid colour block with the leaf and the greeting.
+        Column(
+            Modifier.fillMaxWidth().background(OliveTint.Lilac.soft, oliveBlockShape(OliveCurve.TopEnd)).padding(OliveSpace.xl),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        ) {
+            HelperLeafAvatar(56.dp)
+            Text(
+                stringResource(R.string.helper_v4_hello),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
         Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
             (starters + suggestions).distinct().take(SUGGESTION_LIMIT).forEachIndexed { index, id ->
                 val question = stringResource(id)

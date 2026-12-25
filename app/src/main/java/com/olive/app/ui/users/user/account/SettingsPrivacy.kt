@@ -3,16 +3,19 @@ package com.olive.app.ui.users.user.account
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cached
 import androidx.compose.material.icons.outlined.LockClock
 import androidx.compose.material.icons.outlined.ScreenLockPortrait
 import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -23,12 +26,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.security.IdlePolicy
 import com.olive.app.security.ScreenCapturePreferences
+import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveNotice
 import com.olive.app.ui.shared.OliveRow
 import com.olive.app.ui.shared.OliveSection
@@ -37,6 +43,7 @@ import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.walkthroughTarget
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
+import kotlin.math.roundToInt
 
 /**
  * Lists every privacy choice for this phone, with the reminder about the emergency gesture.
@@ -48,7 +55,7 @@ internal fun PrivacySettings(session: SessionViewModel) {
     val uid = session.coverAccountId
     Column(
         Modifier.fillMaxWidth().walkthroughTarget("settings_privacy_capture_group"),
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
         OliveSection { ScreenCaptureSetting(uid) }
         OliveNotice(
@@ -76,18 +83,22 @@ internal fun PrivacySettings(session: SessionViewModel) {
 }
 
 /**
- * Lets the person pick how long the private area stays open without being touched.
+ * Lets the person drag a 1-minute step slider for how long the private area stays open without being touched.
  *
  * @param session Shared session view model owning application state and actions.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun IdleTimeoutSetting(session: SessionViewModel) {
     val uiText = rememberResourceText()
-    var timeout by remember(session.coverAccountId) { mutableIntStateOf(session.idleTimeoutSeconds()) }
+    val options = IdlePolicy.timeoutOptions
+    val initialSeconds = IdlePolicy.normalizeTimeout(session.idleTimeoutSeconds())
+    var selectedIndex by remember(session.coverAccountId) {
+        mutableIntStateOf(options.indexOf(initialSeconds).coerceAtLeast(0))
+    }
+    val timeout = options[selectedIndex.coerceIn(options.indices)]
     val title = uiText(R.string.idle_lock_setting)
 
-    /** Formats a delay for its pill and for the current value. */
+    /** Formats a delay for the current value and range endpoints. */
     fun duration(seconds: Int): String =
         if (seconds % 60 == 0) uiText(R.string.idle_lock_minutes, seconds / 60)
         else uiText(R.string.idle_lock_minutes_seconds, seconds / 60, seconds % 60)
@@ -101,24 +112,60 @@ private fun IdleTimeoutSetting(session: SessionViewModel) {
             iconTint = OliveTileColor.Honey,
             divider = false,
         )
-        FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg).padding(bottom = OliveSpace.lg)
-                .testTag("idle_timeout").selectableGroup().semantics {
-                    contentDescription = title
-                    stateDescription = currentLabel
-                },
-            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        Column(
+            Modifier.fillMaxWidth()
+                .padding(horizontal = OliveSpace.lg)
+                .padding(bottom = OliveSpace.md),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
-            IdlePolicy.timeoutOptions.forEach { seconds ->
-                SettingsChoicePill(
-                    duration(seconds),
-                    selected = seconds == timeout,
-                    onSelect = {
-                        timeout = seconds
-                        if (seconds != session.idleTimeoutSeconds()) session.setIdleTimeoutSeconds(seconds)
+            Slider(
+                value = selectedIndex.toFloat(),
+                onValueChange = { raw ->
+                    val next = raw.roundToInt().coerceIn(options.indices)
+                    if (next != selectedIndex) {
+                        selectedIndex = next
+                        val seconds = options[next]
+                        if (seconds != session.idleTimeoutSeconds()) {
+                            session.setIdleTimeoutSeconds(seconds)
+                        }
+                    }
+                },
+                onValueChangeFinished = {
+                    val seconds = options[selectedIndex.coerceIn(options.indices)]
+                    if (seconds != session.idleTimeoutSeconds()) {
+                        session.setIdleTimeoutSeconds(seconds)
+                    }
+                },
+                valueRange = 0f..options.lastIndex.toFloat(),
+                steps = (options.size - 2).coerceAtLeast(0),
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    activeTickColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
+                    inactiveTickColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                ),
+                modifier = Modifier.fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("idle_timeout")
+                    .semantics {
+                        contentDescription = title
+                        stateDescription = currentLabel
                     },
-                    modifier = Modifier.testTag("idle_timeout_$seconds"),
+            )
+            Row(
+                Modifier.fillMaxWidth().clearAndSetSemantics {},
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    duration(options.first()),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Muted,
+                )
+                Text(
+                    duration(options.last()),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Muted,
                 )
             }
         }
