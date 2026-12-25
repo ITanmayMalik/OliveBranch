@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
+import com.olive.app.ui.users.user.helper.savedHelperChats
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.onboarding.ProfilePhotoAvatar
 import com.olive.app.ui.users.shared.onboarding.rememberProfilePhoto
@@ -70,6 +72,9 @@ internal fun PrivateFrame(session: SessionViewModel, exit: () -> Unit, body: @Co
     var settingsUp by remember { mutableStateOf<(() -> Unit)?>(null) }
     var quickMenuOpen by remember { mutableStateOf(false) }
     LaunchedEffect(page, chat, session.coverReset) { quickMenuOpen = false }
+    // Helper chats deleted while offline are removed from the account as soon as the private area opens again.
+    val context = LocalContext.current
+    LaunchedEffect(session.coverAccountId) { savedHelperChats(session, context)?.sendWaitingDeletions() }
     val register = remember { { value: (() -> Unit)? -> settingsUp = value } }
     // The label makes the button wider in some languages, so docked bars leave room for its real width.
     var exitWidth by remember { mutableIntStateOf(0) }

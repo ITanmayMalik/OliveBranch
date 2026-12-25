@@ -2,6 +2,4 @@
 <resources>
     <string name="messages_v4_code_incomplete">请输入完整的邀请码。</string>
     <string name="messages_v4_code_too_many">尝试次数过多。请稍后再试。</string>
-    <string name="messages_v4_letter_keyboard">使用字母</string>
-    <string name="messages_v4_number_keyboard">使用数字</string>
 </resources>

@@ -38,7 +38,7 @@ class HelperHistoryTest {
 
         chat.askAndWait("second question")
         val second = chat.current
-        assertEquals(listOf(second, first), chat.chats.toList())
+        assertEquals(listOf(second, first), chat.chats.map { it.id })
         assertEquals("first question", chat.title(first))
 
         chat.open(first)
@@ -48,7 +48,7 @@ class HelperHistoryTest {
 
         chat.delete(first)
         assertTrue(chat.messages.isEmpty())
-        assertEquals(listOf(second), chat.chats.toList())
+        assertEquals(listOf(second), chat.chats.map { it.id })
 
         chat.open(second)
         chat.clear()

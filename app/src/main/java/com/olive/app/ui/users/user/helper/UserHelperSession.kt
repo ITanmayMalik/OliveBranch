@@ -18,6 +18,13 @@ import com.olive.app.data.account.PrivateEntryKind
 import com.olive.app.data.account.SafeContact
 import com.olive.app.data.helper.HelperAction
 import com.olive.app.data.helper.HelperActionProblem
+import com.olive.app.data.helper.HelperChatLibrary
+import com.olive.app.data.helper.FirebaseHelperChatRemote
+import com.olive.app.data.helper.SyncedHelperChats
+import com.olive.app.data.helper.helperChatVault
+import com.olive.app.security.AccountRecoveryKeyDeviceProtector
+import com.olive.app.security.AccountRecoveryKeyDeviceRecord
+import com.olive.app.security.UnlockedAccountKeyset
 import com.olive.app.data.helper.HELPER_NOTE_BODY_LIMIT
 import com.olive.app.data.helper.HelperContextSource
 import com.olive.app.data.helper.HelperPendingAction
@@ -28,6 +35,7 @@ import com.olive.app.data.helper.helperPlanTick
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.messaging.Friend
 import com.olive.app.location.LiveLocationController
+import com.olive.app.ui.session.SessionRuntime
 import com.olive.app.ui.shared.AppearanceMode
 import com.olive.app.ui.shared.saveAppearanceMode
 import com.olive.app.ui.users.shared.navigation.SafePage
@@ -49,6 +57,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal interface HelperSession {
     /** Reads the session as it is now. The result is used for one question and dropped. */
     fun source(): HelperContextSource
+
+    /** Saved chats of the signed-in account, or null when chats only last for this visit. */
+    fun chats(): HelperChatLibrary? = null
 
     /** Registers what must be forgotten on Quick Exit, lock, sign-out or a change of account. */
     fun onClear(clear: (() -> Unit)?)
@@ -84,12 +95,27 @@ private const val SHARE_TIMEOUT_MS = 60_000L
 private const val CHAT_OPEN_TIMEOUT_MS = 20_000L
 private const val CHAT_POLL_MS = 150L
 
+/** The signed-in User's saved chats. Other roles keep none. */
+internal fun savedHelperChats(session: SessionViewModel, context: Context): SyncedHelperChats? {
+    val uid = session.coverAccountId?.takeIf(String::isNotBlank) ?: return null
+    if (session.accountRole != AccountRole.USER) return null
+    val runtime = session.runtime
+    val documents = runtime.secureDocumentRepository?.takeUnless { runtime.localMode }
+    return SyncedHelperChats(
+        uid, helperChatVault(context),
+        documents?.let { FirebaseHelperChatRemote(it) { owner -> quietKeyset(runtime, owner) } },
+        runtime.scope,
+    )
+}
+
 private class UserHelperSession(
     private val session: SessionViewModel,
     private val context: Context,
     private val requestLocation: suspend () -> Boolean,
 ) : HelperSession {
     private var registered: (() -> Unit)? = null
+
+    override fun chats(): HelperChatLibrary? = savedHelperChats(session, context)
 
     override fun source(): HelperContextSource {
         val documents = session.documents.state
@@ -339,6 +365,13 @@ private class UserHelperSession(
         plans.flushEdits()
         return done
     }
+}
+
+/** The account keys already kept on this phone. It never shows a password prompt. */
+private fun quietKeyset(runtime: SessionRuntime, uid: String): UnlockedAccountKeyset? {
+    val saved = runtime.accountKeysets.read(uid) ?: return null
+    if (saved.deviceRecord.version != AccountRecoveryKeyDeviceRecord.VERSION_APP_MANAGED) return null
+    return saved.envelope.unlock(uid, AccountRecoveryKeyDeviceProtector().unlock(saved.deviceRecord))
 }
 
 @StringRes

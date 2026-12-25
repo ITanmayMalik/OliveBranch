@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helper_list_search">搜索对话</string>
+    <string name="helper_list_empty">没有对话</string>
+    <string name="helper_list_delete_all">删除所有对话</string>
+    <string name="helper_list_delete_all_title">删除所有对话？</string>
+    <string name="helper_list_delete_all_message">删除后无法恢复。</string>
+    <string name="helper_list_privacy_summary">你的对话仅限你的账户查看。</string>
+    <string name="helper_list_privacy_step">对话会私密保存到你的账户。你可以在历史记录中删除。</string>
+</resources>
