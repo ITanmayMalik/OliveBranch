@@ -1,48 +1,50 @@
 // Document, upload-progress and preparing cards shown in the Documents list.
 package com.olive.app.ui.users.user.documents
 
-import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import com.olive.app.ui.shared.*
-import com.olive.app.ui.shared.OliveFilledTonalIconButton as FilledTonalIconButton
 import android.text.format.Formatter
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import java.text.DateFormat
-import java.util.Date
-import com.olive.app.ui.users.shared.navigation.*
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import com.olive.app.R
+import com.olive.app.data.media.MediaKind
 import com.olive.app.data.media.MediaTransferStatus
 import com.olive.app.data.media.MediaUploadPresentation
 import com.olive.app.data.media.OfflineMediaAvailability
-import com.olive.app.data.safety.SafetyDocument
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
-import com.olive.app.data.media.MediaKind
 import com.olive.app.data.media.pickerMediaKind
 import com.olive.app.data.messaging.Friend
+import com.olive.app.data.safety.SafetyDocument
+import com.olive.app.ui.shared.*
+import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
+import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 import com.olive.app.ui.users.user.notes.ConcealedNotePreviewRow
+import java.text.DateFormat
+import java.util.Date
 
 /** Flat white card used by every item in the Documents list. It has no shadow and no outline. */
 @Composable
@@ -54,19 +56,6 @@ private fun DocumentSurface(modifier: Modifier, content: @Composable () -> Unit)
         contentColor = Ink,
         content = content,
     )
-}
-
-/** Size and date from the stored record, leaving out whatever is unknown. */
-@Composable
-private fun documentFacts(file: SafetyDocument): String {
-    val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    return listOfNotNull(
-        file.ciphertextSize.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) },
-        file.createdAt.takeIf { it > 0 }?.let {
-            DateFormat.getDateInstance(DateFormat.MEDIUM, configuration.locales[0]).format(Date(it))
-        },
-    ).joinToString(" • ")
 }
 
 /** Picks the file-type icon shown beside a document name. */
@@ -103,42 +92,6 @@ internal fun PreparingUploadCard() {
             ActivityBar()
         }
     }
-}
-
-/** Outlined action with its name in words. */
-@Composable
-private fun DocumentAction(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-    ) {
-        Icon(icon, null, Modifier.size(22.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, textAlign = TextAlign.Center)
-    }
-}
-
-/** Icon-only version for narrow cards. The name is read out by TalkBack. */
-@Composable
-private fun DocumentIconAction(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier,
-    destructive: Boolean = false,
-) {
-    val scheme = MaterialTheme.colorScheme
-    FilledTonalIconButton(
-        onClick = onClick,
-        modifier = modifier.height(48.dp)
-            .border(1.dp, (if (destructive) scheme.error else scheme.primary).copy(alpha = .35f), OlivePill),
-        shape = OlivePill,
-        colors = if (destructive) IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = scheme.errorContainer,
-            contentColor = scheme.onErrorContainer,
-        ) else IconButtonDefaults.filledTonalIconButtonColors(),
-    ) { Icon(icon, label, Modifier.size(24.dp)) }
 }
 
 /** Moving bar for work of unknown length. With reduced motion the status words say it instead. */
@@ -250,8 +203,307 @@ internal fun PendingUploadCard(
     }
 }
 
+/** Optional actions shown inside [SafetyDocumentViewer] when opened from Documents. */
+internal data class DocumentViewerActions(
+    val own: Boolean,
+    val ownerName: String? = null,
+    val sharedWithCount: Int = 0,
+    val offline: OfflineMediaAvailability = OfflineMediaAvailability.NOT_CACHED,
+    val evidenceUpdating: Boolean = false,
+    val onEvidenceChange: ((Boolean) -> Unit)? = null,
+    val onShare: (() -> Unit)? = null,
+    val onSave: (() -> Unit)? = null,
+    val onMakeOffline: (() -> Unit)? = null,
+    val onRemoveOffline: (() -> Unit)? = null,
+    val onDelete: (() -> Unit)? = null,
+)
+
+/** Compact pill toggle for marking a file as Evidence inside [SafetyDocumentViewer]. */
+@Composable
+internal fun ViewerEvidencePill(
+    checked: Boolean,
+    updating: Boolean,
+    onDarkPhoto: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val container = when {
+        onDarkPhoto && checked -> OliveTint.Mint.solid
+        onDarkPhoto -> Color.Black.copy(alpha = .76f)
+        checked -> OliveTint.Mint.soft
+        else -> ElevatedPaper
+    }
+    val content = when {
+        onDarkPhoto && checked -> OliveTint.Mint.onSolid
+        onDarkPhoto -> Color.White
+        checked -> OliveTint.Mint.solid
+        else -> Ink
+    }
+    Surface(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(OlivePill)
+            .toggleable(
+                value = checked,
+                enabled = !updating,
+                role = Role.Checkbox,
+                onValueChange = onCheckedChange,
+            ),
+        shape = OlivePill,
+        color = container,
+        contentColor = content,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = OliveSpace.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                if (checked) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                stringResource(R.string.evidence),
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (updating) {
+                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = content)
+            }
+        }
+    }
+}
+
+/** Three-dot overflow menu holding Details, Share, Save to phone, Offline copy, and Remove. */
+@Composable
+internal fun DocumentOverflowMenu(
+    file: SafetyDocument,
+    own: Boolean,
+    offline: OfflineMediaAvailability,
+    onDetails: () -> Unit,
+    onShare: (() -> Unit)? = null,
+    onSave: (() -> Unit)? = null,
+    onMakeOffline: (() -> Unit)? = null,
+    onRemoveOffline: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
+    buttonTag: String = "document_menu_${file.id}",
+    buttonColors: IconButtonColors = IconButtonDefaults.iconButtonColors(),
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember(file.id) { mutableStateOf(false) }
+    val cached = offline in setOf(
+        OfflineMediaAvailability.AVAILABLE,
+        OfflineMediaAvailability.REVALIDATION_REQUIRED,
+    )
+    Box(modifier) {
+        OliveIconButton(
+            onClick = { expanded = true },
+            modifier = Modifier.size(48.dp).testTag(buttonTag),
+            colors = buttonColors,
+        ) {
+            Icon(
+                Icons.Outlined.MoreVert,
+                contentDescription = stringResource(R.string.list_documents_more_options),
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            properties = PopupProperties(focusable = true, securePolicy = SecureFlagPolicy.SecureOn),
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.list_documents_details)) },
+                leadingIcon = { Icon(Icons.Outlined.Info, null) },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("document_details_${file.id}"),
+                onClick = {
+                    expanded = false
+                    onDetails()
+                },
+            )
+            if (own && onShare != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.share)) },
+                    leadingIcon = { Icon(Icons.Outlined.Share, null) },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("document_share_${file.id}"),
+                    onClick = {
+                        expanded = false
+                        onShare()
+                    },
+                )
+            }
+            if (own && onSave != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.docs_v4_save_phone)) },
+                    leadingIcon = { Icon(Icons.Outlined.SaveAlt, null) },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("document_save_${file.id}"),
+                    onClick = {
+                        expanded = false
+                        onSave()
+                    },
+                )
+            }
+            if (file.objectKey.isNotBlank() && onMakeOffline != null && onRemoveOffline != null) {
+                val saving = offline == OfflineMediaAvailability.SAVING
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                when {
+                                    saving -> R.string.documents_saving_offline
+                                    cached -> R.string.documents_remove_offline_copy
+                                    else -> R.string.docs_v4_keep_offline
+                                },
+                            ),
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(if (cached) Icons.Outlined.CloudOff else Icons.Outlined.Download, null)
+                    },
+                    enabled = !saving,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("document_offline_${file.id}"),
+                    onClick = {
+                        expanded = false
+                        if (cached) onRemoveOffline() else onMakeOffline()
+                    },
+                )
+            }
+            if (own && onDelete != null) {
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(R.string.remove),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error)
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("document_delete_${file.id}"),
+                    onClick = {
+                        expanded = false
+                        onDelete()
+                    },
+                )
+            }
+        }
+    }
+}
+
+private data class DocumentDetailEntry(
+    val label: String,
+    val value: String,
+    val isError: Boolean = false,
+)
+
+/** Clean Expressive sheet displaying file name, type, size, date, sharing, and offline status. */
+@Composable
+internal fun DocumentDetailsSheet(
+    file: SafetyDocument,
+    own: Boolean,
+    ownerName: String?,
+    sharedWithCount: Int,
+    offline: OfflineMediaAvailability,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val sizeText = file.ciphertextSize.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) }
+    val dateText = file.createdAt.takeIf { it > 0 }?.let {
+        DateFormat.getDateInstance(DateFormat.MEDIUM, configuration.locales[0]).format(Date(it))
+    }
+    val sharingText = if (!own || sharedWithCount > 0) {
+        if (own) stringResource(R.string.docs_v4_shared_with, sharedWithCount)
+        else stringResource(
+            R.string.documents_shared_by,
+            ownerName ?: stringResource(R.string.safe_contact_shared_user),
+        )
+    } else null
+    val offlineEntry = if (file.objectKey.isNotBlank()) when (offline) {
+        OfflineMediaAvailability.AVAILABLE ->
+            stringResource(R.string.documents_available_offline) to false
+        OfflineMediaAvailability.RECENT_AVAILABLE ->
+            stringResource(R.string.documents_recently_cached) to false
+        OfflineMediaAvailability.SAVING ->
+            stringResource(R.string.documents_saving_offline) to false
+        OfflineMediaAvailability.REVALIDATION_REQUIRED,
+        OfflineMediaAvailability.RECENT_REVALIDATION_REQUIRED ->
+            stringResource(R.string.documents_offline_revalidation_required) to true
+        OfflineMediaAvailability.NOT_CACHED -> null
+    } else null
+    val details = buildList {
+        add(DocumentDetailEntry(stringResource(R.string.list_documents_detail_name), file.name))
+        add(
+            DocumentDetailEntry(
+                stringResource(R.string.list_documents_detail_type),
+                stringResource(previewBadgeLabel(file.mimeType, file.name)),
+            ),
+        )
+        sizeText?.let { add(DocumentDetailEntry(stringResource(R.string.list_documents_detail_size), it)) }
+        dateText?.let { add(DocumentDetailEntry(stringResource(R.string.list_documents_detail_date), it)) }
+        sharingText?.let { add(DocumentDetailEntry(stringResource(R.string.list_documents_detail_sharing), it)) }
+        offlineEntry?.let { (text, isError) ->
+            add(DocumentDetailEntry(stringResource(R.string.list_documents_detail_offline), text, isError))
+        }
+    }
+    OliveSheet(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.list_documents_details),
+        quickExit = LocalQuickExit.current,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("document_details_sheet"),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        ) {
+            OliveSection {
+                details.forEachIndexed { index, entry ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .semantics(mergeDescendants = true) {}
+                            .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                    ) {
+                        if (index == 0) {
+                            OliveIconBadge(
+                                icon = documentTypeIcon(file.mimeType),
+                                tint = documentTypeTint(file.mimeType),
+                                size = 40.dp,
+                            )
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                entry.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                entry.value,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (entry.isError) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                    if (index < details.lastIndex) {
+                        HorizontalDivider(color = OliveHairline)
+                    }
+                }
+            }
+            OutlinedButton(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth().testTag("document_details_close"),
+            ) {
+                Text(stringResource(R.string.close))
+            }
+        }
+    }
+}
+
 /**
- * User safety-document card used to view details and actions.
+ * User safety-document card showing the blurred preview, Evidence toggle, and overflow menu.
  *
  * @param file Local copy of the document used for previews.
  * @param friends List of friend records.
@@ -278,71 +530,33 @@ internal fun SafetyDocumentCard(
 ) {
     val own = file.ownerUid == currentUid
     val owner = friends.firstOrNull { it.uid == file.ownerUid }?.username
+    val sharedWith = file.allowedUsers.count { it != currentUid }
     val isAudio = pickerMediaKind(file.mimeType) == MediaKind.AUDIO
     val cached = offline in setOf(
         OfflineMediaAvailability.AVAILABLE,
         OfflineMediaAvailability.REVALIDATION_REQUIRED,
     )
+    var showDetails by remember(file.id) { mutableStateOf(false) }
+
     DocumentSurface(Modifier.fillMaxWidth().testTag("document_${file.id}")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val previewSurface: @Composable (Modifier) -> Unit = { size ->
-                BlurredDocumentPreviewSurface(
-                    document = file,
-                    preview = preview,
-                    loading = previewLoading,
-                    offlineCached = cached,
-                    opening = opening,
-                    // The small list thumbnail has no room for both badges; the checkbox still shows it.
-                    showEvidenceBadge = !list,
-                    modifier = size.let { base ->
-                        if (isAudio) base
-                        else base.testTag("document_open_${file.id}").clickable(
-                            enabled = !opening,
-                            onClickLabel = stringResource(R.string.open),
-                            onClick = onOpen,
-                        )
-                    },
-                )
-            }
-            val details: @Composable (Modifier) -> Unit = { width ->
-                Row(width, horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm), verticalAlignment = Alignment.CenterVertically) {
-                    // The type icon repeats what the name and preview already say, so it is not announced.
-                    OliveIconBadge(
-                        icon = documentTypeIcon(file.mimeType),
-                        tint = documentTypeTint(file.mimeType),
-                        size = if (list) 42.dp else 36.dp,
+            val previewRatio = if (list) 1.75f else 1.25f
+            BlurredDocumentPreviewSurface(
+                document = file,
+                preview = preview,
+                loading = previewLoading,
+                offlineCached = cached,
+                opening = opening,
+                showEvidenceBadge = true,
+                modifier = Modifier.fillMaxWidth().aspectRatio(previewRatio).let { base ->
+                    if (isAudio) base
+                    else base.testTag("document_open_${file.id}").clickable(
+                        enabled = !opening,
+                        onClickLabel = stringResource(R.string.open),
+                        onClick = onOpen,
                     )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            file.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        val sharedWith = file.allowedUsers.count { it != currentUid }
-                        if (!own || sharedWith > 0) Text(
-                            if (own) stringResource(R.string.docs_v4_shared_with, sharedWith) else stringResource(
-                                R.string.documents_shared_by,
-                                owner ?: stringResource(R.string.safe_contact_shared_user)
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            color = Muted,
-                        )
-                        documentFacts(file).takeIf { it.isNotEmpty() }?.let { facts ->
-                            Text(facts, style = MaterialTheme.typography.labelSmall, color = Muted)
-                        }
-                    }
-                }
-            }
-            if (list) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                previewSurface(Modifier.size(80.dp))
-                details(Modifier.weight(1f))
-            } else {
-                previewSurface(Modifier.fillMaxWidth().aspectRatio(1.3f))
-                details(Modifier.fillMaxWidth())
-            }
+                },
+            )
             file.ocrText?.takeIf { it.isNotBlank() }?.let { text ->
                 // Recognised text is as private as the blurred page, so it stays out of view and semantics.
                 var textRevealed by remember(file.id) { mutableStateOf(false) }
@@ -354,102 +568,84 @@ internal fun SafetyDocumentCard(
                     textModifier = Modifier.testTag("document_ocr_${file.id}"),
                 )
             }
-            // Only the owner may share, save, remove or mark a file. Shared viewers do not see these actions.
-            if (own) {
-                val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
-                val share = stringResource(R.string.share)
-                val save = stringResource(R.string.docs_v4_save_phone)
-                val shareTag = Modifier.testTag("document_share_${file.id}")
-                val saveTag = Modifier.testTag("document_save_${file.id}")
-                val remove: @Composable (Modifier) -> Unit = { size ->
-                    DocumentIconAction(stringResource(R.string.remove), Icons.Outlined.Delete, onDelete, size, destructive = true)
-                }
-                // Full-width rows have room for words. Half-width cards show the same actions as icons.
-                if (list && largeText) {
-                    DocumentAction(share, Icons.Outlined.Share, onShare, shareTag.fillMaxWidth())
-                    if (onSave != null) DocumentAction(save, Icons.Outlined.SaveAlt, onSave, saveTag.fillMaxWidth())
-                } else if (list) Row(
-                    Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-                ) {
-                    DocumentAction(share, Icons.Outlined.Share, onShare, shareTag.weight(1f).fillMaxHeight())
-                    if (onSave != null) {
-                        DocumentAction(save, Icons.Outlined.SaveAlt, onSave, saveTag.weight(1f).fillMaxHeight())
-                    }
-                } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
-                    DocumentIconAction(share, Icons.Outlined.Share, onShare, shareTag.weight(1f))
-                    if (onSave != null) DocumentIconAction(save, Icons.Outlined.SaveAlt, onSave, saveTag.weight(1f))
-                    remove(Modifier.weight(1f))
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+            if (file.objectKey.isNotBlank() && offline in setOf(
+                    OfflineMediaAvailability.REVALIDATION_REQUIRED,
+                    OfflineMediaAvailability.RECENT_REVALIDATION_REQUIRED,
+                )
+            ) {
+                Text(
+                    stringResource(R.string.documents_offline_revalidation_required),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+            ) {
+                if (own) {
+                    val evidenceTint = OliveTint.Mint
                     Row(
-                        Modifier.weight(1f).heightIn(min = 48.dp).testTag("document_evidence_${file.id}")
+                        Modifier.weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(OlivePill)
+                            .background(if (file.evidence) evidenceTint.soft else Color.Transparent)
+                            .testTag("document_evidence_${file.id}")
                             .toggleable(
                                 value = file.evidence,
                                 enabled = !evidenceUpdating,
                                 role = Role.Checkbox,
                                 onValueChange = onEvidenceChange,
-                            ),
+                            )
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Checkbox(
                             checked = file.evidence,
                             onCheckedChange = null,
                             enabled = !evidenceUpdating,
-                            modifier = Modifier.size(32.dp),
+                            modifier = Modifier.size(28.dp),
                         )
-                        Spacer(Modifier.width(4.dp))
                         Text(
                             stringResource(R.string.evidence),
                             style = MaterialTheme.typography.labelLarge,
+                            color = if (file.evidence) evidenceTint.solid else Ink,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        if (evidenceUpdating) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                        if (evidenceUpdating) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        }
                     }
-                    if (list) remove(Modifier.width(64.dp))
+                } else {
+                    Spacer(Modifier.weight(1f))
                 }
-            }
-            if (file.objectKey.isNotBlank()) {
-                OutlinedButton(
-                    onClick = if (cached) onRemoveOffline else onMakeOffline,
-                    enabled = offline != OfflineMediaAvailability.SAVING,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
-                        .testTag("document_offline_${file.id}"),
-                ) {
-                    Icon(if (cached) Icons.Outlined.CloudOff else Icons.Outlined.Download, null, Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        stringResource(when {
-                            offline == OfflineMediaAvailability.SAVING -> R.string.documents_saving_offline
-                            cached -> R.string.documents_remove_offline_copy
-                            else -> R.string.docs_v4_keep_offline
-                        }),
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-                when (offline) {
-                    OfflineMediaAvailability.REVALIDATION_REQUIRED,
-                    OfflineMediaAvailability.RECENT_REVALIDATION_REQUIRED -> Text(
-                        stringResource(R.string.documents_offline_revalidation_required),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                    OfflineMediaAvailability.AVAILABLE -> OliveChip(
-                        text = stringResource(R.string.documents_available_offline),
-                        icon = Icons.Outlined.OfflinePin,
-                    )
-                    OfflineMediaAvailability.RECENT_AVAILABLE -> OliveChip(
-                        text = stringResource(R.string.documents_recently_cached),
-                        icon = Icons.Outlined.OfflinePin,
-                        tint = OliveTileColor.Teal,
-                    )
-                    else -> Unit
-                }
+                DocumentOverflowMenu(
+                    file = file,
+                    own = own,
+                    offline = offline,
+                    onDetails = { showDetails = true },
+                    onShare = onShare,
+                    onSave = onSave,
+                    onMakeOffline = onMakeOffline,
+                    onRemoveOffline = onRemoveOffline,
+                    onDelete = onDelete,
+                )
             }
         }
+    }
+    if (showDetails) {
+        DocumentDetailsSheet(
+            file = file,
+            own = own,
+            ownerName = owner,
+            sharedWithCount = sharedWith,
+            offline = offline,
+            onDismiss = { showDetails = false },
+        )
     }
 }

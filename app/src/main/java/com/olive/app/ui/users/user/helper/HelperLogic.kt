@@ -14,7 +14,7 @@ import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.walkthrough.WalkthroughTopic
 import com.olive.app.ui.users.shared.walkthrough.allWalkthroughTopics
 
-/** One bubble in the conversation. Held in memory only, never saved. */
+/** One bubble in the conversation. */
 internal data class HelperMessage(
     val id: Int,
     val fromUser: Boolean,

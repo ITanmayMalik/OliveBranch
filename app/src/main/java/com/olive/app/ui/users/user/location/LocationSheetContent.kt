@@ -138,7 +138,7 @@ internal fun ContactNavigationChoices(
     state: LocationMapState,
     liveUsers: List<MapLocationPoint>,
     onTarget: (String) -> Unit,
-    onRouteProfile: (com.olive.app.data.location.RouteProfile) -> Unit,
+    onRouteProfile: (com.olive.app.data.location.RouteProfile) -> Unit = {},
     onStart: () -> Unit,
 ) {
     Text(
@@ -167,7 +167,6 @@ internal fun ContactNavigationChoices(
                 )
             }
         }
-        MapRouteProfileSwitch(state.routeProfile, onRouteProfile)
     }
     OliveButton(
         onClick = onStart,

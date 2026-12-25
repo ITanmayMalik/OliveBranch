@@ -89,11 +89,13 @@ class ProfilePhotoUiTest {
     @Test
     fun aPickedPictureIsSavedAndCanBeRemoved() = withSession { session ->
         show(session) { picture() }
+        compose.onNodeWithTag("profile_photo_edit").performClick()
         compose.onNodeWithTag("profile_photo_choose").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("profile_photo_image"), 5_000)
         assertNotNull(store.read("owner"))
         assertFalse(session.externalFilePickerOpen)
 
+        compose.onNodeWithTag("profile_photo_edit").performClick()
         compose.onNodeWithTag("profile_photo_remove").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("profile_photo_letters"), 5_000)
         assertNull(store.read("owner"))
@@ -102,6 +104,7 @@ class ProfilePhotoUiTest {
     @Test
     fun aPictureThatCannotBeProcessedKeepsTheLetters() = withSession { session ->
         show(session) { error("unreadable picture") }
+        compose.onNodeWithTag("profile_photo_edit").performClick()
         compose.onNodeWithTag("profile_photo_choose").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("profile_photo_failed"), 5_000)
         compose.onNodeWithTag("profile_photo_letters").assertExists()

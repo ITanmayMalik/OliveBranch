@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helper_list_search">Buscar chats</string>
+    <string name="helper_list_empty">No hay chats</string>
+    <string name="helper_list_delete_all">Eliminar todos los chats</string>
+    <string name="helper_list_delete_all_title">¿Eliminar todos los chats?</string>
+    <string name="helper_list_delete_all_message">No se podrán recuperar.</string>
+    <string name="helper_list_privacy_summary">Tus chats son privados de tu cuenta.</string>
+    <string name="helper_list_privacy_step">Los chats se guardan de forma privada en tu cuenta. Puedes eliminarlos en el historial.</string>
+</resources>

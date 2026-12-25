@@ -73,7 +73,7 @@ describe("Public cover games, overlays, and download pages", () => {
       "pairs", "flight", "crossing", "breaker", "merge", "tetris",
     ]);
     const icons = buttons.map((button) =>
-      button.querySelector(".grove-game-icon svg")?.getAttribute("class"),
+      button.querySelector(":scope > svg")?.getAttribute("class"),
     );
     expect(new Set(icons).size).toBe(6);
     expect(buttons.filter((button) => button.getAttribute("aria-pressed") === "true"))

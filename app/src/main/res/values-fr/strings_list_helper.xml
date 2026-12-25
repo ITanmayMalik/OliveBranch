@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helper_list_search">Rechercher</string>
+    <string name="helper_list_empty">Aucune discussion</string>
+    <string name="helper_list_delete_all">Supprimer toutes les discussions</string>
+    <string name="helper_list_delete_all_title">Supprimer toutes les discussions ?</string>
+    <string name="helper_list_delete_all_message">Elles ne pourront pas être récupérées.</string>
+    <string name="helper_list_privacy_summary">Vos discussions sont réservées à votre compte.</string>
+    <string name="helper_list_privacy_step">Les discussions sont enregistrées en privé sur votre compte. Vous pouvez les supprimer dans l’historique.</string>
+</resources>

@@ -286,13 +286,14 @@ internal fun SafetyPlanScreen(
                     }
                 } else null,
             )
-            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = OliveSpace.lg)) {
+            Column(Modifier.weight(1f).fillMaxWidth()) {
                 // Allow the controls to scroll vertically in compact windows while the list remains dominant.
                 Column(
                     Modifier.fillMaxWidth().heightIn(max = headerMaxHeight)
                         .verticalScroll(rememberScrollState())
-                        .padding(top = OliveSpace.xs, bottom = OliveSpace.sm),
-                    verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                        .padding(horizontal = OliveSpace.lg)
+                        .padding(top = OliveSpace.xs, bottom = OliveSpace.xs),
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                 ) {
                     SafetyPlanSegmentedTabs(
                         backup = backup,
@@ -316,7 +317,9 @@ internal fun SafetyPlanScreen(
                         modifier = Modifier.walkthroughTarget("safety_section_jumps"),
                     )
                 }
-                if (controller.loadingPlan) LoadingSkeleton(SkeletonLayout.Checklist)
+                if (controller.loadingPlan) Box(Modifier.padding(horizontal = OliveSpace.lg)) {
+                    LoadingSkeleton(SkeletonLayout.Checklist)
+                }
                 // At large text the card scrolls with the list so the checklist keeps enough height.
                 val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
                 val progressCard: @Composable () -> Unit = {
@@ -380,14 +383,18 @@ internal fun SafetyPlanScreen(
                     }
                 }
                 if (plan != null && !largeText) {
-                    progressCard()
+                    Box(Modifier.padding(horizontal = OliveSpace.lg)) { progressCard() }
                     Spacer(Modifier.height(OliveSpace.md))
                 }
                 Box(Modifier.weight(1f).fillMaxWidth().testTag("safety_checklist_note")) {
                 LazyColumn(
                     Modifier.fillMaxSize().oliveScrollbar(state).testTag("safety_plan_page"),
                     state = state,
-                    contentPadding = PaddingValues(bottom = OliveSpace.xxl),
+                    contentPadding = PaddingValues(
+                        start = OliveSpace.lg,
+                        end = OliveSpace.lg,
+                        bottom = LocalPrivateBottomClearance.current,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     // Always present so walkthrough and section jump indices stay stable.

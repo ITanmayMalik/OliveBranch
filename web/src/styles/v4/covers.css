@@ -1,5 +1,5 @@
 /* Public cover: a neutral games site. One green for actions, one colour per game icon. */
-.cover-container.game-cover { background: var(--paper); }
+.cover-container.game-cover { grid-template-columns: minmax(0, 1fr); background: var(--paper); }
 .cover-container.game-cover .cover-top-bar { background: var(--white); border-bottom: 1px solid var(--line); }
 
 /* Tabs: equal pills with a sliding highlight. */
@@ -78,32 +78,16 @@
 
 .cover-container.game-cover .grove-games { gap: 0.4rem; }
 .cover-container.game-cover .grove-games button {
-  --game-hue: var(--olive);
   flex-shrink: 0;
   min-height: clamp(2.75rem, 6svh, 3.5rem);
   gap: 0.7rem;
-  padding: 0.3rem 0.65rem 0.3rem 0.35rem;
+  padding: 0.3rem 0.85rem;
   border: 2px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--white);
   color: var(--ink);
   font-weight: 600;
   transition: background var(--motion-fast), border-color var(--motion-fast), transform var(--motion-fast);
-}
-.cover-container.game-cover .grove-games button[data-game="flight"] { --game-hue: var(--info); }
-.cover-container.game-cover .grove-games button[data-game="crossing"] { --game-hue: var(--gold); }
-.cover-container.game-cover .grove-games button[data-game="breaker"] { --game-hue: var(--incident-accent); }
-.cover-container.game-cover .grove-games button[data-game="merge"] { --game-hue: var(--plum); }
-.cover-container.game-cover .grove-games button[data-game="tetris"] { --game-hue: var(--danger); }
-.cover-container.game-cover .grove-game-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: clamp(2rem, 4.6svh, 2.6rem);
-  aspect-ratio: 1;
-  border-radius: 10px;
-  background: var(--game-hue);
-  color: var(--white);
 }
 .cover-container.game-cover .grove-games button:hover { background: var(--soft); border-color: var(--control-outline); color: var(--ink); transform: translateY(-1px); }
 .cover-container.game-cover .grove-games button[aria-pressed="true"] {
@@ -214,8 +198,6 @@
 
 @media (max-width: 48rem) {
   .cover-container.game-cover .grove-games button { min-height: 44px; border-radius: var(--radius-control); }
-  .cover-container.game-cover .grove-game-icon { width: 2rem; }
-  .cover-container.game-cover .grove-game-icon svg { width: 20px; height: 20px; }
   .cover-container.game-cover .game-score > span { font-size: 0.64rem; letter-spacing: 0.04em; }
   .cover-container.game-cover .game-score strong { font-size: 1.1rem; }
   .cover-container.game-cover .grove-games button[aria-pressed="true"]::after { display: none; }
@@ -227,7 +209,50 @@
   .cover-container.game-cover .cover-account-tabs::before,
   .cover-container.game-cover .grove-games button { transition: none; }
 }
-/* The pull chain hangs at the right edge, so narrow headers leave it room. */
+/* One slim top bar: the name, then the Game and Account switch, then the chain. */
+.cover-container.game-cover .cover-top-bar[data-settings-header="true"] {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3.75rem;
+  padding-block: 0.5rem;
+  padding-inline: clamp(0.75rem, 3vw, 2.5rem) 4rem;
+}
+.cover-container.game-cover .cover-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.cover-container.game-cover .cover-brand .grove-brand-mark { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 10px; }
+.cover-container.game-cover .cover-account-tabs { margin: 0; }
+.cover-container.game-cover .grove-intro-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 0.5rem; }
+.cover-container.game-cover .grove-intro-head > p { grid-column: 1 / -1; }
+.cover-container.game-cover .grove-sound-btn { display: grid; place-items: center; width: 44px; padding: 0; border: 1px solid var(--control-outline); background: var(--white); }
+/* The account page is one small card near the top, not a page-high panel. */
+.cover-container.game-cover .cover-account-panel:not([hidden]) {
+  flex: none;
+  align-self: center;
+  width: min(100% - 2rem, 24rem);
+  min-height: 0;
+  height: auto;
+  margin: 1.5rem auto auto;
+  padding: 2rem 1.25rem;
+}
+@media (max-width: 30rem) {
+  .cover-container.game-cover .cover-account-tabs button { min-width: 4.5rem; padding-inline: 0.6rem; }
+  .cover-container.game-cover .cover-brand { gap: 0.45rem; font-size: 0.95rem; }
+}
+@media (max-width: 23rem) {
+  .cover-container.game-cover .cover-brand { font-size: 0; }
+}
+.cover-container.game-cover .grove { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+/* The chain hangs at the right edge, so the sound button stays clear of it on narrow screens. */
 @media (max-width: 48rem) {
-  .game-cover .grove-header { padding-inline-end: 3.5rem; }
+  .cover-container.game-cover .grove-intro-head { padding-inline-end: 3.25rem; }
 }

@@ -84,28 +84,28 @@ internal fun HotlineResourceCard(
         HotlineResourceKind.CrisisService -> Icons.Outlined.HealthAndSafety to colors.error
     }
     OliveCard(Modifier.fillMaxWidth().testTag("hotline_${resource.id}")) {
-        Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+        Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
-                OliveIconBadge(kindIcon, kindColor, 46.dp)
-                FlowRow(
-                    Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
-                    verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                OliveIconBadge(kindIcon, kindColor, 40.dp)
+                Column(
+                    Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    OliveChip(hotlineKindLabel(resource.kind), tint = kindColor)
-                    if (resource.is247) {
-                        val description = stringResource(R.string.hotline_available_247)
-                        OliveChip(
-                            stringResource(R.string.support_badge_247),
-                            modifier = Modifier.semantics { contentDescription = description },
-                            icon = Icons.Outlined.Schedule,
-                            tint = OliveTileColor.Leaf,
-                        )
-                    }
+                    Text(
+                        resource.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        "${resource.city}, ${hotlineRegionName(resource.region)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Muted,
+                    )
                 }
                 val saveDesc = stringResource(
                     if (saved) R.string.support_unsave_resource else R.string.support_save_resource,
@@ -129,16 +129,55 @@ internal fun HotlineResourceCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    resource.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.semantics { heading() },
+                    resource.phone,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.primary,
                 )
-                Text(
-                    "${resource.city}, ${hotlineRegionName(resource.region)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Muted,
-                )
+                if (resource.textNumber.isNotBlank()) {
+                    Text(
+                        stringResource(R.string.support_text_number, resource.textNumber),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Muted,
+                    )
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                ) {
+                    OliveChip(hotlineKindLabel(resource.kind), tint = kindColor)
+                    if (resource.is247) {
+                        val description = stringResource(R.string.hotline_available_247)
+                        OliveChip(
+                            stringResource(R.string.support_badge_247),
+                            modifier = Modifier.semantics { contentDescription = description },
+                            icon = Icons.Outlined.Schedule,
+                            tint = OliveTileColor.Leaf,
+                        )
+                    }
+                    if (resource.hours.isNotBlank()) {
+                        // Opening hours sit in a sky pill so they are easy to spot before a call.
+                        Row(
+                            Modifier.clip(OlivePill).background(OliveTint.Sky.soft)
+                                .padding(horizontal = 10.dp, vertical = OliveSpace.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                Icons.Outlined.Schedule,
+                                contentDescription = null,
+                                tint = OliveTint.Sky.solid,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                stringResource(R.string.resource_hours, resource.hours),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = OliveTint.Sky.solid,
+                            )
+                        }
+                    }
+                }
                 Text(resource.description, style = MaterialTheme.typography.bodyMedium)
                 if (resource.address.isNotBlank()) {
                     Row(
@@ -159,46 +198,12 @@ internal fun HotlineResourceCard(
                         }
                     }
                 }
-                if (resource.hours.isNotBlank()) {
-                    // Opening hours sit in a sky pill so they are easy to spot before a call.
-                    Row(
-                        Modifier.clip(OlivePill).background(OliveTint.Sky.soft).padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            Icons.Outlined.Schedule,
-                            contentDescription = null,
-                            tint = OliveTint.Sky.solid,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            stringResource(R.string.resource_hours, resource.hours),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = OliveTint.Sky.solid,
-                        )
-                    }
-                }
-                Text(
-                    resource.phone,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.primary,
-                )
-                if (resource.textNumber.isNotBlank()) {
-                    Text(
-                        stringResource(R.string.support_text_number, resource.textNumber),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted,
-                    )
-                }
             }
 
             val callLabel = stringResource(R.string.v4_resource_call_label, resource.name, resource.phone)
             Button(
                 onClick = { onOpen(resource.phoneUri, true) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     .testTag("hotline_call_${resource.id}").semantics { contentDescription = callLabel },
             ) { ResourceAction(Icons.Outlined.Phone, stringResource(R.string.v4_resource_call)) }
             FlowRow(

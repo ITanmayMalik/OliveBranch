@@ -83,7 +83,7 @@ for (const mode of ["LIGHT", "DARK"] as const) {
     if (await skip.isVisible()) await skip.click();
     const navigation = page.getByRole("navigation", {name:"Safe Space navigation"});
     await navigation.getByRole("button", {name:"Settings", exact:true}).click();
-    await page.getByLabel("Idle lock delay").selectOption("450");
+    await page.getByLabel("Idle lock delay").fill("7");
     for (const section of ["Home", "Notes & incidents", "Friends & messages", "Safety plan", "Trusted contacts", "Documents", "Location", "Staff help", "Hotlines", "My profile", "Settings", "Account activity", "Walkthrough"]) {
       await navigation.getByRole("button", {name:section, exact:true}).click();
       await page.waitForTimeout(200);

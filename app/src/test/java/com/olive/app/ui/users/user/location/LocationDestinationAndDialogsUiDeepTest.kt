@@ -86,7 +86,7 @@ class LocationDestinationAndDialogsUiDeepTest {
             LocationMapState(
                 ownerUid = "owner-1",
                 ownPoint = MapLocationPoint("owner-1", "You", 53.5444, -113.4909, 1000L, true),
-                routeProfile = RouteProfile.DRIVING,
+                routeProfile = RouteProfile.WALKING,
             )
         )
         var headingEnabled by mutableStateOf(true)
@@ -154,7 +154,7 @@ class LocationDestinationAndDialogsUiDeepTest {
         compose.mainClock.advanceTimeBy(200)
         compose.onNodeWithTag("map_gps_suggestion_0").assertDoesNotExist()
         compose.onNodeWithTag("map_place_share").assertExists()
-        compose.onNodeWithText(context.getString(R.string.location_route_walking)).performClick()
+        compose.onNodeWithTag("map_route_profile").assertDoesNotExist()
         assertEquals(RouteProfile.WALKING, state.routeProfile)
         compose.onNodeWithTag("map_gps_start_route").performClick()
 

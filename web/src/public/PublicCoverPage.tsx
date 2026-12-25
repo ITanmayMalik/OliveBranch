@@ -1,6 +1,6 @@
 // The public cover owns no private session; private entry opens a fresh document.
 import { useRef, useState } from "react";
-import { Leaf } from "lucide-react";
+import { Leaf, Sprout } from "lucide-react";
 import { ThemePullChain } from "../components/AppearanceSettings";
 import Game from "./covers/OliveGamesCover";
 
@@ -22,6 +22,12 @@ export default function PublicCoverPage({ onPrivateEntry }: { onPrivateEntry: ()
       className="cover-container game-cover"
     >
       <div className="cover-top-bar" data-settings-header="true">
+        <span className="cover-brand">
+          <span className="grove-brand-mark" aria-hidden="true">
+            <Sprout size={20} strokeWidth={1.75} />
+          </span>
+          Little Grove
+        </span>
         <nav
           className="cover-account-tabs"
           role="tablist"
@@ -63,7 +69,6 @@ export default function PublicCoverPage({ onPrivateEntry }: { onPrivateEntry: ()
         aria-label="Account"
         hidden={!accountOpen}
       >
-        <span className="eyebrow">ACCOUNT</span>
         <h1>Your account.</h1>
         <p>Account access and settings.</p>
         <button

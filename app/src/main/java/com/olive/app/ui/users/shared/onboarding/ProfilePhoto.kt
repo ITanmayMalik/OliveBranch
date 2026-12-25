@@ -7,15 +7,20 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -36,6 +42,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -44,13 +52,21 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.ProfilePhotoStore
 import com.olive.app.data.account.prepareProfilePhoto
+import com.olive.app.ui.shared.ElevatedPaper
+import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveAvatar
-import com.olive.app.ui.shared.OliveOutlinedButton
+import com.olive.app.ui.shared.OliveRow
+import com.olive.app.ui.shared.OliveSection
+import com.olive.app.ui.shared.OliveSheet
 import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -114,32 +130,56 @@ internal fun ProfilePhotoAvatar(
 }
 
 /**
- * Choose, change and remove actions for the photo. It uses the system photo picker, so no storage
- * or camera permission is needed.
+ * Draws the profile avatar with a corner pencil button that opens a sheet to take a private photo,
+ * choose a picture from the system picker, or remove the current picture.
  *
- * @param session Keeps the private area open while the system picker is in front.
+ * @param session Keeps the private area open while the system picker or permission prompt is in front.
  * @param photo Photo being edited.
- * @param prepare Crops and re-encodes the picked picture; replaceable in tests.
+ * @param name Name used for the fallback initials avatar.
+ * @param size Diameter of the avatar circle.
+ * @param ringColor Surface colour behind the avatar, used for the pencil badge border.
+ * @param paletteIndex Optional colour index for the initials avatar.
+ * @param symbol Optional symbol for the initials avatar.
+ * @param prepare Crops and re-encodes the picked or captured picture; replaceable in tests.
+ * @param showPrivacyNote Whether to show the short privacy caption beneath the avatar.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ProfilePhotoControls(
+internal fun EditableProfilePhoto(
     session: SessionViewModel,
     photo: ProfilePhotoState,
+    name: String,
+    size: Dp,
+    ringColor: Color = ElevatedPaper,
+    paletteIndex: Int? = null,
+    symbol: ImageVector? = null,
     prepare: ((Uri) -> ByteArray)? = null,
+    showPrivacyNote: Boolean = true,
 ) {
-    val uid = photo.uid ?: return
+    val uid = photo.uid
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
+    val scheme = MaterialTheme.colorScheme
     var working by remember(photo) { mutableStateOf(false) }
     var failed by remember(photo) { mutableStateOf(false) }
+    var sheetOpen by remember(photo) { mutableStateOf(false) }
+    var cameraOpen by remember(photo) { mutableStateOf(false) }
 
     /** Runs one storage change off the main thread and finishes it even if the page is left. */
-    fun change(action: () -> ImageBitmap?) {
+    fun change(cleanup: (() -> Unit)? = null, action: () -> ImageBitmap?) {
+        if (!scope.isActive) {
+            cleanup?.invoke()
+            return
+        }
         working = true
         failed = false
         scope.launch {
-            val result = withContext(NonCancellable + Dispatchers.IO) { runCatching(action) }
+            val result = withContext(NonCancellable + Dispatchers.IO) {
+                try {
+                    runCatching(action)
+                } finally {
+                    cleanup?.invoke()
+                }
+            }
             result.onSuccess { photo.image = it }
             failed = result.isFailure
             working = false
@@ -148,52 +188,77 @@ internal fun ProfilePhotoControls(
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         session.endExternalFilePicker()
+        val owner = uid ?: return@rememberLauncherForActivityResult
         if (uri != null) change {
             val bytes = prepare?.invoke(uri) ?: prepareProfilePhoto(context, uri)
             val image = checkNotNull(decodePhoto(bytes))
-            photo.store.save(uid, bytes)
+            photo.store.save(owner, bytes)
             image
         }
     }
+
+    /** Opens the system photo picker while keeping the private session unlocked. */
+    fun launchPicker() {
+        failed = false
+        session.beginExternalFilePicker()
+        runCatching {
+            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }.onFailure {
+            session.endExternalFilePicker()
+            failed = true
+        }
+    }
+
+    /** Saves a temporary private camera capture into [ProfilePhotoStore] and always deletes the file. */
+    fun saveCapturedFile(tempFile: File) {
+        val owner = uid
+        if (owner == null) {
+            tempFile.delete()
+            return
+        }
+        change(cleanup = { tempFile.delete() }) {
+            val uri = Uri.fromFile(tempFile)
+            val bytes = prepare?.invoke(uri) ?: prepareProfilePhoto(context, uri)
+            val image = checkNotNull(decodePhoto(bytes))
+            photo.store.save(owner, bytes)
+            image
+        }
+    }
+
+    val editDescription = stringResource(
+        if (photo.image == null) R.string.profile_photo_choose else R.string.profile_photo_change,
+    )
     Column(
-        Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
     ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-        ) {
-            OliveOutlinedButton(
-                onClick = {
-                    failed = false
-                    session.beginExternalFilePicker()
-                    runCatching {
-                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }.onFailure {
-                        session.endExternalFilePicker()
-                        failed = true
+        Box(Modifier.size(size + 12.dp), contentAlignment = Alignment.Center) {
+            ProfilePhotoAvatar(photo.image, name, size = size, paletteIndex = paletteIndex, symbol = symbol)
+            if (uid != null) {
+                Box(
+                    Modifier.align(Alignment.BottomEnd)
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(enabled = !working, role = Role.Button) { sheetOpen = true }
+                        .testTag("profile_photo_edit")
+                        .semantics { contentDescription = editDescription },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier.size(38.dp)
+                            .background(scheme.primary, CircleShape)
+                            .border(2.5.dp, ringColor, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Outlined.Edit,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = scheme.onPrimary,
+                        )
                     }
-                },
-                enabled = !working,
-                modifier = Modifier.heightIn(min = 48.dp).testTag("profile_photo_choose"),
-            ) {
-                Text(
-                    stringResource(
-                        if (photo.image == null) R.string.profile_photo_choose else R.string.profile_photo_change
-                    )
-                )
+                }
             }
-            if (photo.image != null) OliveOutlinedButton(
-                onClick = {
-                    change {
-                        photo.store.remove(uid)
-                        null
-                    }
-                },
-                enabled = !working,
-                modifier = Modifier.heightIn(min = 48.dp).testTag("profile_photo_remove"),
-            ) { Text(stringResource(R.string.profile_photo_remove)) }
         }
         if (working) Text(
             stringResource(R.string.profile_photo_working),
@@ -207,11 +272,74 @@ internal fun ProfilePhotoControls(
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )
-        Text(
+        if (showPrivacyNote) Text(
             stringResource(R.string.v4_photo_private),
             color = Muted,
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
+        )
+    }
+
+    if (sheetOpen && uid != null) {
+        OliveSheet(
+            onDismiss = { sheetOpen = false },
+            title = stringResource(R.string.list_account_photo_sheet_title),
+            quickExit = LocalQuickExit.current,
+        ) {
+            OliveSection(footer = stringResource(R.string.v4_photo_private)) {
+                OliveRow(
+                    title = stringResource(R.string.list_account_take_photo),
+                    modifier = Modifier.testTag("profile_photo_take"),
+                    icon = Icons.Outlined.PhotoCamera,
+                    iconTint = OliveTileColor.Leaf,
+                    divider = true,
+                    onClick = {
+                        sheetOpen = false
+                        failed = false
+                        cameraOpen = true
+                    },
+                )
+                OliveRow(
+                    title = stringResource(
+                        if (photo.image == null) R.string.profile_photo_choose else R.string.profile_photo_change,
+                    ),
+                    modifier = Modifier.testTag("profile_photo_choose"),
+                    icon = Icons.Outlined.PhotoLibrary,
+                    iconTint = OliveTileColor.Sky,
+                    divider = photo.image != null,
+                    onClick = {
+                        sheetOpen = false
+                        launchPicker()
+                    },
+                )
+                if (photo.image != null) {
+                    OliveRow(
+                        title = stringResource(R.string.profile_photo_remove),
+                        modifier = Modifier.testTag("profile_photo_remove"),
+                        icon = Icons.Outlined.DeleteOutline,
+                        destructive = true,
+                        divider = false,
+                        onClick = {
+                            sheetOpen = false
+                            change {
+                                photo.store.remove(uid)
+                                null
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    if (cameraOpen && uid != null) {
+        ProfilePhotoCameraDialog(
+            session = session,
+            onCaptured = { tempFile ->
+                cameraOpen = false
+                saveCapturedFile(tempFile)
+            },
+            onDismiss = { cameraOpen = false },
         )
     }
 }
@@ -238,10 +366,16 @@ internal fun ProfilePhotoSection(
         Column(
             Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            ProfilePhotoAvatar(photo.image, name, 112.dp)
-            ProfilePhotoControls(session, photo, prepare)
+            EditableProfilePhoto(
+                session = session,
+                photo = photo,
+                name = name,
+                size = 112.dp,
+                ringColor = ElevatedPaper,
+                prepare = prepare,
+                showPrivacyNote = true,
+            )
         }
     }
 }

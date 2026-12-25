@@ -52,12 +52,14 @@ import kotlinx.coroutines.launch
 
 private const val INVITE_DIGITS = 8
 private const val INVITE_GROUP = 4
-private val InviteCodePattern = Regex("[A-Za-z0-9_-]{8,32}")
+// Eight or more characters covers new codes and every earlier one. Six or seven must be a new code.
+private val InviteCodePattern =
+    Regex("[A-Za-z0-9_-]{8,32}|(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])[A-Za-z0-9]{6,7}")
 
-/** Whether a code could be real. Older, longer codes with letters are still accepted. */
+/** Whether a code could be real. New codes are 6 to 8 letters and digits, and older codes still count. */
 internal fun isInviteCode(code: String): Boolean = InviteCodePattern.matches(code)
 
-/** Writes an eight digit code as two groups. Older codes stay as they are. */
+/** Writes an earlier eight digit code as two groups. Other codes stay as one piece. */
 internal fun groupedInviteCode(code: String): String =
     if (code.length == INVITE_DIGITS && code.all { it in '0'..'9' }) {
         code.take(INVITE_GROUP) + " " + code.drop(INVITE_GROUP)
@@ -78,11 +80,11 @@ internal fun cleanInviteCode(input: String): String {
     }
 }
 
-/** Shows the space between the two groups while someone types. The space is never part of the code. */
+/** Groups a complete eight digit code while it is in the field. The space is never part of the code. */
 internal object InviteCodeGrouping : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val code = text.text
-        if (code.length !in (INVITE_GROUP + 1)..INVITE_DIGITS || !code.all { it in '0'..'9' }) {
+        if (code.length != INVITE_DIGITS || !code.all { it in '0'..'9' }) {
             return TransformedText(text, OffsetMapping.Identity)
         }
         return TransformedText(
@@ -289,13 +291,13 @@ private fun InviteCodeCard(invite: FriendInvite?) {
                     Modifier.size(28.dp).testTag("friend_invite_loading").semantics { contentDescription = loading },
                     strokeWidth = 3.dp,
                 ) else SelectionContainer {
-                    // TalkBack reads single characters instead of two large numbers.
+                    // TalkBack reads single characters instead of a word or a large number.
                     val spoken = invite.code.toList().joinToString(" ")
                     Text(
                         groupedInviteCode(invite.code),
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = spoken },
                         color = scheme.onSurface,
-                        // Left to right in every language, so Arabic never swaps the two groups.
+                        // Left to right in every language, so Arabic never reorders the code.
                         style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Ltr),
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,

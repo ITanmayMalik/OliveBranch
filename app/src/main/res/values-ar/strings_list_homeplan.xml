@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="list_homeplan_greeting_morning_name">صباح الخير، %1$s</string>
+    <string name="list_homeplan_greeting_afternoon_name">مساء الخير، %1$s</string>
+    <string name="list_homeplan_greeting_evening_name">مساء الخير، %1$s</string>
+    <string name="list_homeplan_open_plan">فتح الخطة</string>
+    <string name="list_homeplan_open_safety_plan">فتح خطة الأمان</string>
+    <string name="list_homeplan_edit_suggestion">تعديل الاقتراح: %1$s</string>
+    <string name="list_homeplan_remove_suggestion">إزالة الاقتراح: %1$s</string>
+    <string name="list_homeplan_edit_suggestion_title">تعديل الاقتراح</string>
+    <string name="list_homeplan_suggestion_field">اقتراح</string>
+    <string name="list_homeplan_hide_chats">إخفاء المحادثات</string>
+</resources>

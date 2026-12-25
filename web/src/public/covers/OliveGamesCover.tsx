@@ -1,15 +1,15 @@
 // Cover users: shows the Little Grove cover with 6 botanical games and touch-ready controls.
 import { Suspense, lazy, useEffect, useState, type CSSProperties } from "react";
 import {
-  Bird,
-  BrickWall,
   Cloud,
+  Feather,
   Flower2,
   Footprints,
-  Grid2x2,
+  LayoutGrid,
   Leaf,
   Moon,
   RotateCcw,
+  Sparkles,
   Sprout,
   Sun,
   TreePine,
@@ -76,7 +76,7 @@ const GAME_META: Record<
       "One little olive. A whole grove to explore.",
       "Find your rhythm and flutter between the branches.",
     ],
-    icon: Bird,
+    icon: Feather,
   },
   crossing: {
     label: "Olive Crossing",
@@ -94,7 +94,7 @@ const GAME_META: Record<
       "Bounce the olive off the log paddle.",
       "Clear both brick walls and catch falling power-ups with the paddle.",
     ],
-    icon: BrickWall,
+    icon: Sparkles,
   },
   merge: {
     label: "Grove 2048",
@@ -103,7 +103,7 @@ const GAME_META: Record<
       "Slide tiles across the garden bed to evolve each stage.",
       "Swipe in any direction to grow from Seed up to Ancient Olive.",
     ],
-    icon: Grid2x2,
+    icon: LayoutGrid,
   },
   tetris: {
     label: "Tetris",
@@ -274,38 +274,27 @@ export default function Game({ landing = false }: { landing?: boolean }) {
 
   return (
     <div className={`grove ${landing ? "grove-landing" : ""}`}>
-      <header className="grove-header">
-        <div className="grove-brand">
-          <span className="grove-brand-mark" aria-hidden="true">
-            <Sprout size={20} strokeWidth={1.75} />
-          </span>
-          <span>
-            Little Grove<small>Games</small>
-          </span>
-        </div>
-        <div className="grove-header-tools">
-          <span className="grove-header-pill">{activeCopy.label}</span>
-          <button
-            type="button"
-            className="grove-sound-btn"
-            aria-pressed={!muted}
-            aria-label={muted ? "Unmute game sounds" : "Mute game sounds"}
-            onClick={toggleAudio}
-          >
-            {muted ? (
-              <VolumeX size={16} aria-hidden="true" />
-            ) : (
-              <Volume2 size={16} aria-hidden="true" />
-            )}
-            <span>{muted ? "Sound off" : "Sound on"}</span>
-          </button>
-        </div>
-      </header>
       <Content id={landing ? "main" : undefined} className="grove-main">
         <aside className="grove-intro" aria-label="Little Grove library">
           <div className="grove-intro-head">
-            <span className="eyebrow">{activeCopy.eyebrow}</span>
-            <h1>{activeCopy.label}</h1>
+            <div>
+              <span className="eyebrow">{activeCopy.eyebrow}</span>
+              <h1>{activeCopy.label}</h1>
+            </div>
+            <button
+              type="button"
+              className="grove-sound-btn"
+              aria-pressed={!muted}
+              aria-label={muted ? "Unmute game sounds" : "Mute game sounds"}
+              title={muted ? "Sound off" : "Sound on"}
+              onClick={toggleAudio}
+            >
+              {muted ? (
+                <VolumeX size={20} aria-hidden="true" />
+              ) : (
+                <Volume2 size={20} aria-hidden="true" />
+              )}
+            </button>
             <p>
               {game === "pairs"
                 ? `${pairCount} pairs. ${activeCopy.description[0]}`
@@ -331,9 +320,7 @@ export default function Game({ landing = false }: { landing?: boolean }) {
                       gameSfx.tap();
                     }}
                   >
-                    <span className="grove-game-icon" aria-hidden="true">
-                      <NavIcon size={24} strokeWidth={2} />
-                    </span>
+                    <NavIcon size={17} aria-hidden="true" />
                     <span>{GAME_META[id].label}</span>
                   </button>
                 );

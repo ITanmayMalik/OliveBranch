@@ -12,6 +12,7 @@ import {
   Form,
   Logo,
   Forward,
+  OliveProgress,
   StepProgress,
   shakeNamedFields,
 } from "../../../components/SharedComponents";
@@ -225,6 +226,7 @@ export function AuthPage({
           </button>
         )}
         <section className="access-card" aria-labelledby="account-heading">
+          {!organizationOnly && <OliveProgress reached={create ? 1 : 3} />}
           <h1 id="account-heading">{heading}</h1>
           {create && (
             <p className="access-next">

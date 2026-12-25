@@ -14,9 +14,13 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AccessTime
@@ -25,12 +29,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -204,7 +211,7 @@ internal fun ActivityHistory(session: SessionViewModel) {
     LaunchedEffect(wt?.stepId, wt?.action) {
         if (wt?.action == "activity_scroll_logs") {
             try {
-                listState.animateScrollToItem(3)
+                listState.animateScrollToItem(1)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Throwable) {
@@ -218,159 +225,193 @@ internal fun ActivityHistory(session: SessionViewModel) {
             listState.scrollToItem(0)
         }
     }
-    LazyColumn(
-        Modifier.fillMaxSize().oliveScrollbar(listState).testTag("activity_list"),
-        state = listState,
-        contentPadding = PaddingValues(start = OliveSpace.xl, end = OliveSpace.xl, top = OliveSpace.lg, bottom = 112.dp),
-    ) {
-        item {
-            TextButton(onClick = session::activityBack) {
+    val pageTitle = if (selected == null) uiText(R.string.account_activity) else when (selected) {
+        ActivityCategory.Settings -> uiText(R.string.settings_history)
+        ActivityCategory.Triggers -> uiText(R.string.trigger_history)
+        ActivityCategory.PinAttempts -> uiText(R.string.pin_attempt_history)
+        ActivityCategory.Privacy -> uiText(R.string.privacy_events)
+    }
+    val titleFocus = remember { FocusRequester() }
+    LaunchedEffect(pageTitle) {
+        withFrameNanos { }
+        titleFocus.requestFocusSafely()
+    }
+    Column(Modifier.fillMaxSize()) {
+        // Aligns the back arrow with PrivateFrame's PageTopBar across all private pages.
+        Row(
+            Modifier.fillMaxWidth()
+                .padding(
+                    start = OliveSpace.sm,
+                    end = OliveSpace.lg + LocalTopEndReserve.current,
+                    top = OliveSpace.xs,
+                    bottom = OliveSpace.xs,
+                )
+                .heightIn(min = 52.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+        ) {
+            OliveIconButton(
+                onClick = session::activityBack,
+                modifier = Modifier.testTag("activity_back"),
+            ) {
                 Icon(
                     Icons.AutoMirrored.Outlined.ArrowBack,
-                    null
+                    if (selected == null) uiText(R.string.safe_home) else uiText(R.string.all_activity),
                 )
-                Text(if (selected == null) uiText(R.string.safe_home) else uiText(R.string.all_activity))
             }
-        }
-        item {
-            SupportPageTitle(
-                // Show the account summary until the user opens one history category.
-                if (selected == null) uiText(R.string.account_activity) else when (selected) {
-                    ActivityCategory.Settings -> uiText(R.string.settings_history)
-                    ActivityCategory.Triggers -> uiText(
-                        R.string.trigger_history
-                    )
-
-                    ActivityCategory.PinAttempts -> uiText(R.string.pin_attempt_history)
-                    ActivityCategory.Privacy -> uiText(R.string.privacy_events)
-                },
+            Text(
+                pageTitle,
+                Modifier.weight(1f).focusRequester(titleFocus).focusable().semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
-        }
-        if (session.loadingHistory || session.historyLoadFailed) {
-            item {
-                if (session.loadingHistory) LoadingSkeleton(SkeletonLayout.History, rows = 3)
-                else AccessibleMessage(stringResource(R.string.account_history_load_failed))
-            }
-            return@LazyColumn
-        }
-        item {
-            ActivityCategoryChips(selected) { if (it == null) session.activityBack() else session.showActivityCategory(it) }
-            if (selected == null) OliveIdeas(
-                listOf(OliveIdea(uiText(R.string.activity_idea_private), Icons.Outlined.Visibility, OliveTint.Lilac, OliveShapes.Flower)),
-                Modifier.padding(top = OliveSpace.md),
-            )
-            OliveSection(Modifier.padding(top = OliveSpace.md).walkthroughTarget("activity_date_filters")) {
-                Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-                    ActivityDateTimePicker(uiText(R.string.from), from, "activity_from") { from = it }
-                    ActivityDateTimePicker(uiText(R.string.to), to, "activity_to") { to = it }
+            if (selected != null) {
+                TextButton(onClick = session::activityBack) {
+                    Text(uiText(R.string.all_activity))
                 }
             }
         }
-        if (selected == null || selected == ActivityCategory.Settings) {
-            item {
-                ActivitySectionTitle(
-                    stringResource(R.string.settings_history),
-                    Icons.Outlined.Settings,
-                    OliveTint.Mint,
-                    OliveShapes.Cookie,
-                    Modifier.walkthroughTarget("activity_settings_section"),
-                )
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth().oliveScrollbar(listState).testTag("activity_list"),
+            state = listState,
+            contentPadding = PaddingValues(
+                start = OliveSpace.lg,
+                end = OliveSpace.lg,
+                top = OliveSpace.xs,
+                bottom = LocalPrivateBottomClearance.current,
+            ),
+        ) {
+            if (session.loadingHistory || session.historyLoadFailed) {
+                item {
+                    if (session.loadingHistory) LoadingSkeleton(SkeletonLayout.History, rows = 3)
+                    else AccessibleMessage(stringResource(R.string.account_history_load_failed))
+                }
+                return@LazyColumn
             }
-            if (settings.isEmpty()) item { ActivityEmptyRow(stringResource(R.string.no_settings_activity_yet)) }
-            val shown = visible(ActivityCategory.Settings, settings)
-            val times = shown.map { it.timestamp }
-            itemsIndexed(shown, key = { _, event -> event.id }) { index, event ->
-                ActivityTimelineRow(activityRowPlace(times, index), event.timestamp, "settings_history_row") {
-                    Text("${event.area} · ${event.action}", fontWeight = FontWeight.SemiBold)
-                    event.changes.forEach { change ->
-                        Text(
-                            "${change.field}: ${
-                                change.before.ifBlank {
-                                    uiText(
-                                        R.string.empty
-                                    )
-                                }
-                            } → ${change.after.ifBlank { uiText(R.string.empty) }}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
+            item {
+                ActivityCategoryChips(selected) { if (it == null) session.activityBack() else session.showActivityCategory(it) }
+                if (selected == null) OliveIdeas(
+                    listOf(OliveIdea(uiText(R.string.activity_idea_private), Icons.Outlined.Visibility, OliveTint.Lilac, OliveShapes.Flower)),
+                    Modifier.padding(top = OliveSpace.md),
+                )
+                OliveSection(Modifier.padding(top = OliveSpace.md).walkthroughTarget("activity_date_filters")) {
+                    Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                        ActivityDateTimePicker(uiText(R.string.from), from, "activity_from") { from = it }
+                        ActivityDateTimePicker(uiText(R.string.to), to, "activity_to") { to = it }
                     }
                 }
             }
-            // The summary shows only the five newest setting changes.
-            if (selected == null && settings.size > 5) item {
-                SeeMoreButton { session.showActivityCategory(ActivityCategory.Settings) }
-            }
-        }
-        // Show trigger history on the summary and its full category page.
-        if (selected == null || selected == ActivityCategory.Triggers) {
-            item { ActivitySectionTitle(stringResource(R.string.trigger_history), Icons.Outlined.Warning, OliveTint.Sun, OliveShapes.Burst) }
-            if (triggers.isEmpty()) item { ActivityEmptyRow(stringResource(R.string.no_trigger_activity_yet)) }
-            val shown = visible(ActivityCategory.Triggers, triggers)
-            val times = shown.map { it.timestamp }
-            itemsIndexed(shown, key = { _, event -> event.id }) { index, event ->
-                ActivityTimelineRow(activityRowPlace(times, index), event.timestamp, "trigger_history_row") {
-                    Text(event.source, fontWeight = FontWeight.SemiBold)
-                    if (event.pinAttempts > 0) Text(
-                        "${stringResource(R.string.pin_attempts)}: ${event.pinAttempts} · ${
-                            // Translates the stored result of the last PIN attempt.
-                            when (event.lastResult) {
-                                "Accepted" -> uiText(R.string.accepted); "Incorrect PIN" -> uiText(
-                                R.string.incorrect_pin
-                            ); "No PIN attempt" -> uiText(
-                                R.string.no_pin_attempt
-                            ); else -> event.lastResult
-                            }
-                        }",
-                        style = MaterialTheme.typography.bodySmall,
+            if (selected == null || selected == ActivityCategory.Settings) {
+                item {
+                    ActivitySectionTitle(
+                        stringResource(R.string.settings_history),
+                        Icons.Outlined.Settings,
+                        OliveTint.Mint,
+                        OliveShapes.Cookie,
+                        Modifier.walkthroughTarget("activity_settings_section"),
                     )
                 }
-            }
-            // The summary shows only the five newest trigger events.
-            if (selected == null && triggers.size > 5) item {
-                SeeMoreButton { session.showActivityCategory(ActivityCategory.Triggers) }
-            }
-        }
-        // Show failed PIN attempts on the summary and their full category page.
-        if (selected == null || selected == ActivityCategory.PinAttempts) {
-            item { ActivitySectionTitle(stringResource(R.string.pin_attempt_history), Icons.Outlined.Lock, OliveTint.Rose, OliveShapes.Clover) }
-            // Tell the user when no failed private entry attempts were recorded.
-            if (attempts.isEmpty()) item { ActivityEmptyRow(stringResource(R.string.no_failed_attempts_recorded)) }
-            val shown = visible(ActivityCategory.PinAttempts, attempts)
-            val times = shown.map { it.timestamp }
-            itemsIndexed(shown, key = { _, attempt -> attempt.id }) { index, attempt ->
-                ActivityTimelineRow(activityRowPlace(times, index), attempt.timestamp, "attempt_row") {
-                    Text(stringResource(R.string.incorrect_pin))
+                if (settings.isEmpty()) item { ActivityEmptyRow(stringResource(R.string.no_settings_activity_yet)) }
+                val shown = visible(ActivityCategory.Settings, settings)
+                val times = shown.map { it.timestamp }
+                itemsIndexed(shown, key = { _, event -> event.id }) { index, event ->
+                    ActivityTimelineRow(activityRowPlace(times, index), event.timestamp, "settings_history_row") {
+                        Text("${event.area} · ${event.action}", fontWeight = FontWeight.SemiBold)
+                        event.changes.forEach { change ->
+                            Text(
+                                "${change.field}: ${
+                                    change.before.ifBlank {
+                                        uiText(
+                                            R.string.empty
+                                        )
+                                    }
+                                } → ${change.after.ifBlank { uiText(R.string.empty) }}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+                // The summary shows only the five newest setting changes.
+                if (selected == null && settings.size > 5) item {
+                    SeeMoreButton { session.showActivityCategory(ActivityCategory.Settings) }
                 }
             }
-            // The summary shows only the five newest failed attempts.
-            if (selected == null && attempts.size > 5) item {
-                SeeMoreButton { session.showActivityCategory(ActivityCategory.PinAttempts) }
-            }
-        }
-        if (selected == null || selected == ActivityCategory.Privacy) {
-            item { ActivitySectionTitle(stringResource(R.string.privacy_events), Icons.Outlined.Visibility, OliveTint.Sky, OliveShapes.Flower) }
-            // Tell the user when Android has not reported any screen capture events.
-            if (privacy.isEmpty()) item { ActivityEmptyRow(stringResource(R.string.no_capture_events_reported_by_android)) }
-            val shown = visible(ActivityCategory.Privacy, privacy)
-            val times = shown.map { it.timestamp }
-            itemsIndexed(shown, key = { _, event -> event.id }) { index, event ->
-                ActivityTimelineRow(activityRowPlace(times, index), event.timestamp) {
-                    Text(event.action)
+            // Show trigger history on the summary and its full category page.
+            if (selected == null || selected == ActivityCategory.Triggers) {
+                item { ActivitySectionTitle(stringResource(R.string.trigger_history), Icons.Outlined.Warning, OliveTint.Sun, OliveShapes.Burst) }
+                if (triggers.isEmpty()) item { ActivityEmptyRow(stringResource(R.string.no_trigger_activity_yet)) }
+                val shown = visible(ActivityCategory.Triggers, triggers)
+                val times = shown.map { it.timestamp }
+                itemsIndexed(shown, key = { _, event -> event.id }) { index, event ->
+                    ActivityTimelineRow(activityRowPlace(times, index), event.timestamp, "trigger_history_row") {
+                        Text(event.source, fontWeight = FontWeight.SemiBold)
+                        if (event.pinAttempts > 0) Text(
+                            "${stringResource(R.string.pin_attempts)}: ${event.pinAttempts} · ${
+                                // Translates the stored result of the last PIN attempt.
+                                when (event.lastResult) {
+                                    "Accepted" -> uiText(R.string.accepted); "Incorrect PIN" -> uiText(
+                                    R.string.incorrect_pin
+                                ); "No PIN attempt" -> uiText(
+                                    R.string.no_pin_attempt
+                                ); else -> event.lastResult
+                                }
+                            }",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                // The summary shows only the five newest trigger events.
+                if (selected == null && triggers.size > 5) item {
+                    SeeMoreButton { session.showActivityCategory(ActivityCategory.Triggers) }
                 }
             }
-            // The summary shows only the five newest privacy events.
-            if (selected == null && privacy.size > 5) item {
-                SeeMoreButton { session.showActivityCategory(ActivityCategory.Privacy) }
+            // Show failed PIN attempts on the summary and their full category page.
+            if (selected == null || selected == ActivityCategory.PinAttempts) {
+                item { ActivitySectionTitle(stringResource(R.string.pin_attempt_history), Icons.Outlined.Lock, OliveTint.Rose, OliveShapes.Clover) }
+                // Tell the user when no failed private entry attempts were recorded.
+                if (attempts.isEmpty()) item { ActivityEmptyRow(stringResource(R.string.no_failed_attempts_recorded)) }
+                val shown = visible(ActivityCategory.PinAttempts, attempts)
+                val times = shown.map { it.timestamp }
+                itemsIndexed(shown, key = { _, attempt -> attempt.id }) { index, attempt ->
+                    ActivityTimelineRow(activityRowPlace(times, index), attempt.timestamp, "attempt_row") {
+                        Text(stringResource(R.string.incorrect_pin))
+                    }
+                }
+                // The summary shows only the five newest failed attempts.
+                if (selected == null && attempts.size > 5) item {
+                    SeeMoreButton { session.showActivityCategory(ActivityCategory.PinAttempts) }
+                }
+            }
+            if (selected == null || selected == ActivityCategory.Privacy) {
+                item { ActivitySectionTitle(stringResource(R.string.privacy_events), Icons.Outlined.Visibility, OliveTint.Sky, OliveShapes.Flower) }
+                // Tell the user when Android has not reported any screen capture events.
+                if (privacy.isEmpty()) item { ActivityEmptyRow(stringResource(R.string.no_capture_events_reported_by_android)) }
+                val shown = visible(ActivityCategory.Privacy, privacy)
+                val times = shown.map { it.timestamp }
+                itemsIndexed(shown, key = { _, event -> event.id }) { index, event ->
+                    ActivityTimelineRow(activityRowPlace(times, index), event.timestamp) {
+                        Text(event.action)
+                    }
+                }
+                // The summary shows only the five newest privacy events.
+                if (selected == null && privacy.size > 5) item {
+                    SeeMoreButton { session.showActivityCategory(ActivityCategory.Privacy) }
+                }
             }
         }
     }
 }
 
-/** Shows every category as a chip, so the filter in use is always visible. */
+/** Shows every category on one scrollable row, so the filter stays compact and visible. */
 @Composable
 private fun ActivityCategoryChips(selected: ActivityCategory?, onSelect: (ActivityCategory?) -> Unit) {
-    FlowRow(
-        Modifier.fillMaxWidth().padding(top = OliveSpace.md),
+    Row(
+        Modifier.fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .selectableGroup()
+            .padding(top = OliveSpace.xs),
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
         (listOf<ActivityCategory?>(null) + ActivityCategory.entries).forEach { category ->
@@ -379,13 +420,17 @@ private fun ActivityCategoryChips(selected: ActivityCategory?, onSelect: (Activi
                 selected = active,
                 onClick = { if (!active) onSelect(category) },
                 label = {
-                    Text(stringResource(when (category) {
-                        null -> R.string.support_tab_all
-                        ActivityCategory.Settings -> R.string.settings
-                        ActivityCategory.Triggers -> R.string.v4_activity_triggers
-                        ActivityCategory.PinAttempts -> R.string.v4_activity_pin
-                        ActivityCategory.Privacy -> R.string.v4_activity_privacy
-                    }))
+                    Text(
+                        stringResource(when (category) {
+                            null -> R.string.support_tab_all
+                            ActivityCategory.Settings -> R.string.settings
+                            ActivityCategory.Triggers -> R.string.v4_activity_triggers
+                            ActivityCategory.PinAttempts -> R.string.v4_activity_pin
+                            ActivityCategory.Privacy -> R.string.v4_activity_privacy
+                        }),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                 },
                 colors = oliveFilterChipColors(),
                 shape = OlivePill,

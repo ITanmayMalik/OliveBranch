@@ -1,7 +1,7 @@
 // All safe-app roles: shows account and privacy settings.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ChevronDown, ChevronRight, Copy, KeyRound, Link2, LockKeyhole, RefreshCw, Search, ShieldCheck, Timer,
+  ChevronDown, ChevronRight, Copy, History, KeyRound, Link2, LockKeyhole, Monitor, Moon, RefreshCw, Search, ShieldCheck, Smartphone, Sun, Timer,
 } from "lucide-react";
 import { useSession } from "../../../session/SessionProvider";
 import { idleTimeoutOptions } from "../../../session/useSessionSecurity";
@@ -10,7 +10,9 @@ import { newEvent, passwordExcludesUsername, validPassword, validPin } from "../
 import { accounts, triggerHash } from "../../../services/AccountService";
 import { issueEntryLink, savedEntryLink } from "../../../services/PrivateEntryLinks";
 import { PasswordRecoveryCard } from "../PasswordRecoveryCard";
-import { ProfileAvatar } from "../auth/ProfilePhoto";
+import { ProfilePhotoPicker } from "../auth/ProfilePhoto";
+import { setAppearance, useAppearance } from "../../../components/AppearanceSettings";
+import { siteHref } from "../../../sites/SiteRouting";
 import { useWalkthroughAction } from "./WalkthroughCoachmark";
 type RowProps = {
   title: string;
@@ -56,6 +58,34 @@ function FoldRow({ stepId, walkthroughId, children, ...label }: RowProps & {
     </details>
   );
 }
+const themes = [["SYSTEM", "Auto", Monitor], ["LIGHT", "Light", Sun], ["DARK", "Dark", Moon]] as const;
+const delayText = (seconds: number) =>
+  `${seconds === 450 ? "7 min 30 sec" : `${seconds / 60} min`}${seconds <= 120 ? " (Recommended)" : ""}`;
+
+// Drag to choose the delay. It is saved when the slider is let go, not on every step of the drag.
+function IdleSlider({ value, onSave }: { value: number; onSave: (seconds: number) => void }) {
+  const at = (seconds: number) => Math.max(0, idleTimeoutOptions.findIndex((option) => option === seconds));
+  const [index, setIndex] = useState(() => at(value));
+  const input = useRef<HTMLInputElement>(null);
+  const save = useRef(onSave);
+  save.current = onSave;
+  useEffect(() => setIndex(at(value)), [value]);
+  // The browser's own change event arrives once, when the choice is made.
+  useEffect(() => {
+    const element = input.current!;
+    const commit = () => save.current(idleTimeoutOptions[Number(element.value)]!);
+    element.addEventListener("change", commit);
+    return () => element.removeEventListener("change", commit);
+  }, []);
+  return (
+    <div className="settings-slider">
+      <input ref={input} id="idle-lock-delay" type="range" min={0} max={idleTimeoutOptions.length - 1} step={1}
+        value={index} aria-valuetext={delayText(idleTimeoutOptions[index]!)}
+        onChange={(event) => setIndex(Number(event.currentTarget.value))} />
+      <output htmlFor="idle-lock-delay">{delayText(idleTimeoutOptions[index]!)}</output>
+    </div>
+  );
+}
 export default function Settings() {
   const s = useSession();
   const p = s.profile!;
@@ -63,6 +93,7 @@ export default function Settings() {
   const [confirmRotation, setConfirmRotation] = useState(false);
   const [wtOpened, setWtOpened] = useState(false);
   const wt = useWalkthroughAction();
+  const appearance = useAppearance();
   const [copied, setCopied] = useState(false);
   const [notice, setNotice] = useState("");
   useEffect(() => {
@@ -99,14 +130,26 @@ export default function Settings() {
           <Button variant="quiet" onClick={() => setNotice("")}>Dismiss</Button>
         </div>
       )}
-      <button type="button" className="settings-profile-card" onClick={() => s.setPage("Profile")}>
-        <ProfileAvatar uid={accounts.identity?.uid} name={p.fullName || p.username} />
-        <span className="settings-copy">
-          <strong>{p.fullName.trim() || `@${p.username}`}</strong>
-          <small>My profile</small>
-        </span>
-        <ChevronRight className="settings-chevron" size={20} aria-hidden="true" />
-      </button>
+      <div className="settings-profile-card">
+        {accounts.identity && <ProfilePhotoPicker bare uid={accounts.identity.uid} name={p.fullName || p.username} />}
+        <button type="button" className="settings-profile-open" onClick={() => s.setPage("Profile")}>
+          <span className="settings-copy">
+            <strong>{p.fullName.trim() || `@${p.username}`}</strong>
+            <small>My profile</small>
+          </span>
+          <ChevronRight className="settings-chevron" size={20} aria-hidden="true" />
+        </button>
+      </div>
+      <section className="settings-group" aria-labelledby="settings-look-title">
+        <h2 id="settings-look-title">Appearance</h2>
+        <div className="settings-themes" role="group" aria-label="Light or dark">
+          {themes.map(([mode, label, Icon]) => (
+            <button key={mode} type="button" aria-pressed={appearance === mode} onClick={() => setAppearance(mode)}>
+              <Icon size={18} aria-hidden="true" /> {label}
+            </button>
+          ))}
+        </div>
+      </section>
       <section className="settings-group" aria-labelledby="settings-privacy-title">
         <h2 id="settings-privacy-title">Privacy</h2>
         <div className="settings-card">
@@ -114,22 +157,10 @@ export default function Settings() {
             <div className="settings-item" data-walkthrough-id="settings-privacy">
               <span className="settings-icon" data-tone="olive"><Timer size={22} aria-hidden="true" /></span>
               <label className="settings-copy" htmlFor="idle-lock-delay"><strong>Idle lock delay</strong></label>
-              <select
-                id="idle-lock-delay"
+              <IdleSlider
                 value={s.idleTimeoutSeconds}
-                disabled={s.busy}
-                onChange={(event) => {
-                  const seconds = Number(event.currentTarget.value);
-                  void s.perform(() => s.setIdleTimeoutSeconds(seconds));
-                }}
-              >
-                {idleTimeoutOptions.map((seconds) => (
-                  <option key={seconds} value={seconds}>
-                    {seconds === 450 ? "7 min 30 sec" : `${seconds / 60} min`}
-                    {seconds <= 120 ? " (Recommended)" : ""}
-                  </option>
-                ))}
-              </select>
+                onSave={(seconds) => void s.perform(() => s.setIdleTimeoutSeconds(seconds))}
+              />
             </div>
           )}
           <div data-walkthrough-id="settings-entry-link">
@@ -343,6 +374,19 @@ export default function Settings() {
               Refresh account
             </Button>
           </div>
+        </div>
+      </section>
+      <section className="settings-group" aria-labelledby="settings-more-title">
+        <h2 id="settings-more-title">More</h2>
+        <div className="settings-card">
+          <button type="button" className="settings-item settings-link" onClick={() => s.setPage("Activity")}>
+            <RowLabel title="Account activity" note="Changes and sign-ins." icon={History} tone="plum" />
+            <ChevronRight className="settings-chevron" size={20} aria-hidden="true" />
+          </button>
+          <a className="settings-item settings-link" href={siteHref("/get")}>
+            <RowLabel title="Get the phone app" note="Android, iPhone and iPad." icon={Smartphone} tone="olive" />
+            <ChevronRight className="settings-chevron" size={20} aria-hidden="true" />
+          </a>
         </div>
       </section>
       {confirmRotation && (

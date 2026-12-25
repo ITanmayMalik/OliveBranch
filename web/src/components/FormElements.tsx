@@ -2,6 +2,7 @@
 import { useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, Eye, EyeOff, Leaf, LogOut, X } from "lucide-react";
 import { SessionContext } from "../session/SessionContext";
+import { OliveProgress } from "./BrandElements";
 import {
   clearFieldInvalid,
   shakeFormElement,
@@ -263,6 +264,8 @@ export function StepProgress({
   steps: string[];
 }) {
   return (
+    <>
+    <OliveProgress reached={step + 2} total={steps.length + 1} />
     <ol
       className="step-progress"
       aria-label={`Step ${step + 1} of ${steps.length}: ${steps[step]}`}
@@ -278,5 +281,6 @@ export function StepProgress({
         </li>
       ))}
     </ol>
+    </>
   );
 }

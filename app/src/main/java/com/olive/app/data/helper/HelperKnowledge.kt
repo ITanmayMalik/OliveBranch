@@ -52,8 +52,8 @@ private val curatedEntries = listOf(
         "Hotlines", AccountRole.USER,
     ),
     CuratedEntry(
-        "helper_privacy", R.string.helperfacts_privacy_title, R.string.helperfacts_privacy_summary,
-        listOf(R.string.helperfacts_privacy_step_1, R.string.helperfacts_privacy_step_2),
+        "helper_privacy", R.string.helperfacts_privacy_title, R.string.helper_list_privacy_summary,
+        listOf(R.string.helperfacts_privacy_step_1, R.string.helper_list_privacy_step),
         null, *AccountRole.entries.toTypedArray(),
     ),
     CuratedEntry(

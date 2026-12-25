@@ -24,6 +24,12 @@ internal val LocalTopEndReserve = androidx.compose.runtime.compositionLocalOf { 
 /** Width that a bar docked at the bottom edge keeps free at its end, so the frame's Quick Exit never covers it. */
 internal val LocalBottomEndReserve = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
+/**
+ * Space a scrolling page adds after its last item. Pages draw to the bottom edge of the screen, under Quick Exit and
+ * the menu button, so this lets the last item scroll clear of them. It shrinks while typing, when Quick Exit moves up.
+ */
+internal val LocalPrivateBottomClearance = androidx.compose.runtime.compositionLocalOf { 84.dp }
+
 internal enum class OliveLevel(val elevation: Int) {
     Page(0), Group(1), Card(3), Hero(6), Floating(14)
 }

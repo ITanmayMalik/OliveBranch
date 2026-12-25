@@ -56,6 +56,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -353,15 +355,17 @@ internal fun OliveSheet(
                 Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
             }
             if (quickExit == null) content() else {
-                // The content shrinks first, so Quick Exit always keeps its place at the bottom end.
+                val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                if (typing) OliveSheetQuickExit(quickExit)
+                // The content shrinks first, so Quick Exit always keeps its place.
                 Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg), content = content)
-                OliveSheetQuickExit(quickExit)
+                if (!typing) OliveSheetQuickExit(quickExit)
             }
         }
     }
 }
 
-/** Quick Exit at the bottom end of a sheet that covers the page's own button. */
+/** Quick Exit for a sheet that covers the page's own button: at the bottom end, or at the top while typing. */
 @Composable
 internal fun OliveSheetQuickExit(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

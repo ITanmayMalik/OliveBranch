@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helper_list_search">البحث في المحادثات</string>
+    <string name="helper_list_empty">لا توجد محادثات</string>
+    <string name="helper_list_delete_all">حذف كل المحادثات</string>
+    <string name="helper_list_delete_all_title">حذف كل المحادثات؟</string>
+    <string name="helper_list_delete_all_message">لا يمكن استرجاعها.</string>
+    <string name="helper_list_privacy_summary">محادثاتك خاصة بحسابك.</string>
+    <string name="helper_list_privacy_step">تُحفظ المحادثات بشكل خاص في حسابك. يمكنك حذفها من السجل.</string>
+</resources>

@@ -120,12 +120,12 @@ internal fun AppearancePullChain(
     )
 
     val chainLengthPx = with(density) { chainLength.toPx() }
-    val pivotYPx = with(density) { 4.dp.toPx() }
+    val pivotYPx = with(density) { 3.5.dp.toPx() }
     val restLengthPx = (chainLengthPx - pivotYPx).coerceAtLeast(1f)
-    val beadCount = ((chainLength.value - 8f) / 6.8f).toInt().coerceIn(7, 24)
+    val beadCount = ((chainLength.value - 7f) / 6.2f).toInt().coerceIn(7, 22)
     val thresholdPx = with(density) { PULL_CHAIN_THRESHOLD_DP.dp.toPx() }
-    val maxPullPx = with(density) { PULL_CHAIN_MAX_DP.dp.toPx() }
-    val tapOvershootPx = with(density) { 4.dp.toPx() }
+    val maxPullPx = with(density) { minOf(PULL_CHAIN_MAX_DP, 42f).dp.toPx() }
+    val tapOvershootPx = with(density) { 3.dp.toPx() }
     val maxDragSlopPx = with(density) { 10.dp.toPx() }
 
     /**
@@ -186,7 +186,7 @@ internal fun AppearancePullChain(
     val stateLabel = stringResource(if (dark) R.string.appearance_dark else R.string.appearance_light)
 
     Box(
-        modifier = modifier.size(width = 52.dp, height = chainLength + 44.dp),
+        modifier = modifier.size(width = 48.dp, height = chainLength + 44.dp),
     ) {
         Canvas(Modifier.fillMaxSize()) {
             drawPullChain(
@@ -355,19 +355,19 @@ private fun DrawScope.drawPullChain(
     armed: Boolean,
 ) {
     val centerX = size.width / 2f
-    val pivotY = 4.dp.toPx()
+    val pivotY = 3.5.dp.toPx()
 
     // Fixed ceiling fixture glow (warm sun aura in light mode, subtle cool sage aura in dark mode).
-    val glowRadius = 22.dp.toPx()
+    val glowRadius = 17.dp.toPx()
     val glowColor = lerp(Color(0x55FFD77A), Color(0x2EC9D2DA), darkness)
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(glowColor, glowColor.copy(alpha = 0f)),
-            center = Offset(centerX, 6.dp.toPx()),
+            center = Offset(centerX, 5.dp.toPx()),
             radius = glowRadius,
         ),
         radius = glowRadius,
-        center = Offset(centerX, 6.dp.toPx()),
+        center = Offset(centerX, 5.dp.toPx()),
     )
 
     // Ceiling mount collar.
@@ -375,18 +375,18 @@ private fun DrawScope.drawPullChain(
     val mountHighlight = lerp(Color(0xFFC5CDD4), Color(0xFFC5CDD4), darkness)
     drawRoundRect(
         color = mountColor,
-        topLeft = Offset(centerX - 10.dp.toPx(), 0f),
-        size = Size(20.dp.toPx(), 5.dp.toPx()),
-        cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
+        topLeft = Offset(centerX - 8.dp.toPx(), 0f),
+        size = Size(16.dp.toPx(), 4.2.dp.toPx()),
+        cornerRadius = CornerRadius(2.1.dp.toPx(), 2.1.dp.toPx()),
     )
     drawRoundRect(
         color = mountHighlight.copy(alpha = 0.7f),
-        topLeft = Offset(centerX - 6.dp.toPx(), 3.dp.toPx()),
-        size = Size(12.dp.toPx(), 3.dp.toPx()),
-        cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx()),
+        topLeft = Offset(centerX - 5.dp.toPx(), 2.5.dp.toPx()),
+        size = Size(10.dp.toPx(), 2.4.dp.toPx()),
+        cornerRadius = CornerRadius(1.2.dp.toPx(), 1.2.dp.toPx()),
     )
 
-    val chainTopY = 8.dp.toPx()
+    val chainTopY = 6.5.dp.toPx()
     val fobTopY = chainLengthPx + pullOffsetPx + slackOffsetPx
     val chainColor = lerp(Color(0xFFB08A3C), Color(0xFF8E979F), darkness)
     val beadBase = lerp(Color(0xFFD9AE52), Color(0xFFA5AEB6), darkness)
@@ -409,22 +409,22 @@ private fun DrawScope.drawPullChain(
             drawPath(
                 path = cordPath,
                 color = chainColor,
-                style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round),
+                style = Stroke(width = 1.35.dp.toPx(), cap = StrokeCap.Round),
             )
         } else {
             drawLine(
                 color = chainColor,
                 start = Offset(centerX, chainTopY),
                 end = Offset(centerX, fobTopY),
-                strokeWidth = 1.6.dp.toPx(),
+                strokeWidth = 1.35.dp.toPx(),
                 cap = StrokeCap.Round,
             )
         }
 
         // Evenly spaced metallic chain beads along the cord (following Bezier bow when slack).
-        val beadStartY = chainTopY + 3.dp.toPx()
-        val beadEndY = (fobTopY - 4.dp.toPx()).coerceAtLeast(beadStartY + 1f)
-        val beadRadius = 2.05.dp.toPx()
+        val beadStartY = chainTopY + 2.5.dp.toPx()
+        val beadEndY = (fobTopY - 3.5.dp.toPx()).coerceAtLeast(beadStartY + 1f)
+        val beadRadius = 1.65.dp.toPx()
         for (i in 0 until beadCount) {
             val t = if (beadCount > 1) i.toFloat() / (beadCount - 1) else 0f
             val omt = 1f - t
@@ -449,20 +449,20 @@ private fun DrawScope.drawPullChain(
         // Clasp ring above the lantern fob.
         drawCircle(
             color = chainColor,
-            radius = 2.6.dp.toPx(),
+            radius = 2.1.dp.toPx(),
             center = Offset(centerX, fobTopY),
-            style = Stroke(width = 1.4.dp.toPx()),
+            style = Stroke(width = 1.2.dp.toPx()),
         )
 
         // Teardrop / olive-lantern pull fob.
-        val fobHeight = 22.dp.toPx()
-        val fobWidth = 17.dp.toPx()
+        val fobHeight = 18.dp.toPx()
+        val fobWidth = 14.dp.toPx()
         val fobCenterY = fobTopY + fobHeight * 0.56f
-        val fobScale = if (armed) 1.07f else 1f
+        val fobScale = if (armed) 1.06f else 1f
 
         scale(scale = fobScale, pivot = Offset(centerX, fobTopY)) {
             val fobPath = Path().apply {
-                val top = fobTopY + 1.5.dp.toPx()
+                val top = fobTopY + 1.2.dp.toPx()
                 val bottom = fobTopY + fobHeight
                 val halfW = fobWidth / 2f
                 moveTo(centerX, top)
@@ -490,7 +490,7 @@ private fun DrawScope.drawPullChain(
             }
 
             // Soft drop shadow beneath the fob.
-            val shadowOffsetPx = 1.8.dp.toPx()
+            val shadowOffsetPx = 1.4.dp.toPx()
             withTransform({ translate(left = 0f, top = shadowOffsetPx) }) {
                 drawPath(path = fobPath, color = Color.Black.copy(alpha = 0.18f))
             }
@@ -510,7 +510,7 @@ private fun DrawScope.drawPullChain(
             drawPath(
                 path = fobPath,
                 color = rimColor,
-                style = Stroke(width = 1.35.dp.toPx()),
+                style = Stroke(width = 1.2.dp.toPx()),
             )
 
             // Sun core (light mode) blending to crescent moon (dark mode).
@@ -518,13 +518,13 @@ private fun DrawScope.drawPullChain(
             if (sunAlpha > 0.02f) {
                 drawCircle(
                     color = Color(0xFFFFFADC).copy(alpha = 0.9f * sunAlpha),
-                    radius = 3.2.dp.toPx(),
+                    radius = 2.6.dp.toPx(),
                     center = Offset(centerX, fobCenterY),
                 )
             }
             if (darkness > 0.02f) {
-                val moonCenter = Offset(centerX + 0.4.dp.toPx(), fobCenterY + 0.5.dp.toPx())
-                val moonRadius = 3.8.dp.toPx()
+                val moonCenter = Offset(centerX + 0.35.dp.toPx(), fobCenterY + 0.4.dp.toPx())
+                val moonRadius = 3.1.dp.toPx()
                 val moonPath = Path().apply {
                     addOval(Rect(moonCenter - Offset(moonRadius, moonRadius), Size(moonRadius * 2f, moonRadius * 2f)))
                 }

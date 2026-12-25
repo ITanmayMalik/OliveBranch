@@ -780,7 +780,17 @@ object InputPolicy {
     /**
      * Creates the trigger hash that protects app security.
      */
-    fun triggerHash(value: String): String = SecretVerifier.createTrigger(normalizeTrigger(value))
+    fun triggerHash(value: String): String = normalizeTrigger(value).let { normalized ->
+        SecretVerifier.createTrigger(normalized).also { TriggerShortcut.remember(normalized, it) }
+    }
+
+    /** Answers at once for the known trigger. False means the slow [matchesTrigger] check must decide. */
+    internal fun recognisesTrigger(value: String, stored: String): Boolean =
+        validTrigger(value) && stored.isNotBlank() && TriggerShortcut.matches(normalizeTrigger(value), stored)
+
+    /** Lets the next search with this accepted trigger skip the slow check. */
+    internal fun rememberTrigger(value: String, stored: String) =
+        TriggerShortcut.remember(normalizeTrigger(value), stored)
 
     /**
      * Checks the entered trigger against the stored verifier, including the legacy digest format.

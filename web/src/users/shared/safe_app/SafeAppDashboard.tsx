@@ -210,11 +210,29 @@ export default function Home() {
     StaffHelp: "Chat with Olive staff",
     Hotlines: "Find help near you",
   };
+  const hour = new Date().getHours();
+  const greeting = hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 17 ? "Good afternoon" : "Good evening";
+  // The person's own name only. The username is never used to greet them.
+  const name = session.profile?.fullName.trim();
   return (
     <div className="safe-dashboard home-page">
+      <p className="home-greeting">{name ? `${greeting}, ${name}` : greeting}</p>
       <div className="home-grid">
+        <section className="home-card home-documents" aria-labelledby="home-documents-heading">
+          <h2 id="home-documents-heading">Documents</h2>
+          <p>{details.Documents}</p>
+          <Button variant="outline" onClick={() => session.setPage("Documents")}>
+            <FileLock2 size={17} aria-hidden="true" /> Open files
+          </Button>
+        </section>
         {isUser ? <PlanCard sections={sections} /> : <SharedPlansCard owners={owners} />}
-        {isUser ? <CallCard /> : (
+        <ChatsCard chats={chats} />
+        <section className="home-card home-note" aria-labelledby="home-note-heading">
+          <h2 id="home-note-heading">Quick note</h2>
+          <NoteQuickAdd />
+        </section>
+      </div>
+      {isUser ? <CallCard /> : (
           <section className="home-card home-call" aria-labelledby="home-help-heading">
             <h2 id="home-help-heading">If they are in danger</h2>
             <a className="home-call-urgent" href="tel:911"><Phone size={20} aria-hidden="true" /> Call 911</a>
@@ -223,16 +241,10 @@ export default function Home() {
             </a></li></ul>
           </section>
         )}
-        <ChatsCard chats={chats} />
-        <section className="home-card home-note" aria-labelledby="home-note-heading">
-          <h2 id="home-note-heading">Quick note</h2>
-          <NoteQuickAdd />
-        </section>
-      </div>
       {isUser ? (
         <>
-          <Tools title="Your tools" items={[tool.notes, tool.documents, tool.messages, tool.location]} details={details} />
-          <Tools title="Find support" items={[tool.contacts, tool.staff, tool.hotlines, tool.walkthrough]} details={details} />
+          <Tools title="Your tools" items={[tool.notes, tool.messages, tool.location, tool.contacts]} details={details} />
+          <Tools title="Find support" items={[tool.staff, tool.hotlines, tool.walkthrough]} details={details} />
           <Tips title="Good to know" items={[
             ["Quick Exit does not clear your browser history.", History],
             ["Use a device only you can check.", MonitorSmartphone],
@@ -241,7 +253,7 @@ export default function Home() {
         </>
       ) : (
         <>
-          <Tools title="Stay connected" items={[tool.messages, tool.documents]} details={details} />
+          <Tools title="Stay connected" items={[tool.messages]} details={details} />
           <Tools title="Personal tools" items={[tool.notes, tool.location, tool.walkthrough]} details={details} />
           <Tips title="How to help" items={[
             ["Listen, and believe them.", Ear],

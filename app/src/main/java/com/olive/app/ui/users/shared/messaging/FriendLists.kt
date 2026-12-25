@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
@@ -448,8 +449,6 @@ internal fun InviteCodeEntry(
     var busy by remember { mutableStateOf(false) }
     var fieldError by remember { mutableStateOf<Int?>(null) }
     var actionError by remember { mutableStateOf<Int?>(null) }
-    // New codes are numbers only. Codes shared before that may have letters.
-    var letters by remember(accountUid) { mutableStateOf(false) }
     var connected by remember { mutableStateOf<String?>(null) }
     var shakeAttempt by remember { mutableIntStateOf(0) }
     val fieldMessage = fieldError?.let { stringResource(it) }
@@ -502,24 +501,12 @@ internal fun InviteCodeEntry(
                     shape = MaterialTheme.shapes.medium,
                     textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
                     visualTransformation = InviteCodeGrouping,
+                    // Codes mix letters and digits and capitals matter, so nothing may be changed while typing.
                     keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
                         autoCorrectEnabled = false,
-                        keyboardType = if (letters) KeyboardType.Ascii else KeyboardType.Number,
+                        keyboardType = KeyboardType.Ascii,
                     ),
-                    trailingIcon = {
-                        OliveIconButton(
-                            onClick = { letters = !letters },
-                            enabled = enabled && !busy,
-                            modifier = Modifier.testTag("friend_invite_keyboard"),
-                        ) {
-                            Icon(
-                                if (letters) Icons.Outlined.Dialpad else Icons.Outlined.Keyboard,
-                                stringResource(
-                                    if (letters) R.string.messages_v4_number_keyboard else R.string.messages_v4_letter_keyboard,
-                                ),
-                            )
-                        }
-                    },
                     enabled = enabled && !busy,
                     isError = fieldMessage != null,
                     supportingText = fieldMessage?.let { text ->
