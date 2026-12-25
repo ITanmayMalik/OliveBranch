@@ -1,7 +1,9 @@
-// Reads and writes friend invite codes: eight digits now, longer codes from before still work.
+// Reads and writes friend invite codes: 6 to 8 letters and digits now, older codes still work.
 const shortCode = /^\d{8}$/;
 
-export const isInviteCode = (code: string) => /^[A-Za-z0-9_-]{8,32}$/.test(code);
+// New codes under eight characters have a capital, a small letter and a digit. Anything shorter or plainer is unfinished.
+export const isInviteCode = (code: string) =>
+  /^[A-Za-z0-9_-]{8,32}$/.test(code) || /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)[A-Za-z0-9]{6,7}$/.test(code);
 
 // Takes the code out of typed text or a pasted invite link. Dashes are kept only in older codes, which may contain them.
 export function cleanInviteCode(input: string): string {
@@ -11,9 +13,9 @@ export function cleanInviteCode(input: string): string {
   return shortCode.test(digits) ? digits : code;
 }
 
-// Shows an eight digit code as two groups. Older codes stay as they are.
+// Shows an earlier eight digit code as two groups. Other codes are shown as one piece.
 export const groupedInviteCode = (code: string) =>
   shortCode.test(code) ? `${code.slice(0, 4)} ${code.slice(4)}` : code;
 
-// Lets screen readers say each character instead of two large numbers.
+// Lets screen readers say each character instead of a word or a large number.
 export const spokenInviteCode = (code: string) => [...code].join(" ");

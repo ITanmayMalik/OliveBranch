@@ -52,34 +52,28 @@ export default function HotlinesPage() {
         </div>
       </div>
       <div className="panel form-grid hotlines-filters">
-        {homeRegion && (
-          <div className="full hotline-scope" role="group" aria-label="Area" data-scope={region === homeRegion ? "local" : region ? "other" : "all"}>
-            <button type="button" aria-pressed={region === homeRegion} onClick={() => { setRegion(homeRegion); setCity(""); }}>
-              <MapPin size={17} aria-hidden="true" /> {regions[homeRegion]}
-            </button>
-            <button type="button" aria-pressed={!region} onClick={() => { setRegion(""); setCity(""); }}>
-              <Globe size={17} aria-hidden="true" /> All Canada
-            </button>
-          </div>
-        )}
-        <div className="field">
-          <label htmlFor="hotlines-search">Search resources</label>
-          <input id="hotlines-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="hotlines-region">Province or territory</label>
-          <select id="hotlines-region" value={region} onChange={(event) => { setRegion(event.target.value); setCity(""); }}>
+        <div className="full hotline-where">
+          {homeRegion && (
+            <div className="hotline-scope" role="group" aria-label="Area" data-scope={region === homeRegion ? "local" : region ? "other" : "all"}>
+              <button type="button" aria-pressed={region === homeRegion} onClick={() => { setRegion(homeRegion); setCity(""); }}>
+                <MapPin size={17} aria-hidden="true" /> {regions[homeRegion]}
+              </button>
+              <button type="button" aria-pressed={!region} onClick={() => { setRegion(""); setCity(""); }}>
+                <Globe size={17} aria-hidden="true" /> All Canada
+              </button>
+            </div>
+          )}
+          <select id="hotlines-region" aria-label="Province or territory" value={region} onChange={(event) => { setRegion(event.target.value); setCity(""); }}>
             <option value="">All provinces and territories</option>
             {Object.entries(regions).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
           </select>
         </div>
-        <div className="field">
-          <label htmlFor="hotlines-city">City</label>
-          <select id="hotlines-city" value={city} onChange={(event) => setCity(event.target.value)}>
-            <option value="">All cities</option>
-            {cities.map((name) => <option key={name}>{name}</option>)}
-          </select>
-        </div>
+        <input className="hotline-half" id="hotlines-search" type="search" aria-label="Search resources" placeholder="Search"
+          value={search} onChange={(event) => setSearch(event.target.value)} />
+        <select className="hotline-half" id="hotlines-city" aria-label="City" value={city} onChange={(event) => setCity(event.target.value)}>
+          <option value="">All cities</option>
+          {cities.map((name) => <option key={name}>{name}</option>)}
+        </select>
         <div className="full hotline-chips" role="group" aria-label="Resource type">
           {["", "Hotlines", "Shelters"].map((value) => (
             <button key={value} type="button" aria-pressed={group === value} onClick={() => setGroup(value)}>

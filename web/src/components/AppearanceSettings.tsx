@@ -8,9 +8,9 @@ let temporaryPreference: AppearanceMode | null = null;
 export const PULL_CHAIN_THRESHOLD_PX = 26;
 export const PULL_CHAIN_MAX_PX = 52;
 export const PULL_CHAIN_MAX_ANGLE_DEG = 78;
-const REST_LENGTH_PX = 110;
+const REST_LENGTH_PX = 98;
 // Where the weight hangs, measured from the top edge of the settings bar.
-const WEIGHT_Y_PX = 128;
+const WEIGHT_Y_PX = 110;
 
 export interface PullChainVector {
   angleDeg: number;
@@ -106,7 +106,12 @@ function subscribe(listener: () => void) {
   };
 }
 
-const BEAD_COUNT = 19;
+const BEAD_COUNT = 16;
+
+/** The saved choice, kept in step with the pull chain. */
+export function useAppearance(): AppearanceMode {
+  return useSyncExternalStore(subscribe, readAppearance, () => "SYSTEM");
+}
 
 export function ThemePullChain() {
   const uid = useId().replace(/:/g, "");
@@ -344,7 +349,7 @@ export function ThemePullChain() {
       data-animating={isSimulating ? "true" : undefined}
       data-armed={isArmed ? "true" : undefined}
     >
-      <svg className="pull-chain-svg" viewBox="0 0 48 184" aria-hidden="true">
+      <svg className="pull-chain-svg" viewBox="0 0 48 166" aria-hidden="true">
         <defs>
           <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor={isDark ? "#b4d5a1" : "#f5c85b"} stopOpacity={isDark ? 0.22 : 0.42} />
