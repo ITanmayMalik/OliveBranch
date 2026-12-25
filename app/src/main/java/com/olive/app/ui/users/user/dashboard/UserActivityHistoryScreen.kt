@@ -221,7 +221,7 @@ internal fun ActivityHistory(session: SessionViewModel) {
     LazyColumn(
         Modifier.fillMaxSize().oliveScrollbar(listState).testTag("activity_list"),
         state = listState,
-        contentPadding = PaddingValues(start = OliveSpace.xl, end = OliveSpace.xl, top = OliveSpace.lg, bottom = 112.dp),
+        contentPadding = PaddingValues(start = OliveSpace.xl, end = OliveSpace.xl, top = OliveSpace.lg, bottom = com.olive.app.ui.shared.LocalPrivateBottomClearance.current),
     ) {
         item {
             TextButton(onClick = session::activityBack) {

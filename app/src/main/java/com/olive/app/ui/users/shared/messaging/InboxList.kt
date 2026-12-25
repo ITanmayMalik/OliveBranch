@@ -114,7 +114,7 @@ internal fun MessagingSidebar(
             // The last row clears the Quick Exit button that floats at the bottom end.
             contentPadding = PaddingValues(
                 start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.md,
-                bottom = OlivePrivateLayout.FloatingActionClearance + OliveSpace.md,
+                bottom = com.olive.app.ui.shared.LocalPrivateBottomClearance.current,
             ),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {

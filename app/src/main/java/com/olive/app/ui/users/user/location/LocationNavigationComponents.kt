@@ -157,7 +157,7 @@ internal fun FullScreenLocationMap(
     val view = LocalView.current
     val density = LocalDensity.current
     // Quick Exit floats over the bottom end and the support menu over the bottom start, also while typing.
-    val clearance = if (LocalQuickExit.current != null) OlivePrivateLayout.FloatingActionClearance else 12.dp
+    val clearance = if (LocalQuickExit.current != null) com.olive.app.ui.shared.LocalPrivateBottomClearance.current else 12.dp
     val exitReserve = LocalTopEndReserve.current
     var bottomCardHeight by remember { mutableStateOf(0.dp) }
     var topHeight by remember { mutableStateOf(0.dp) }

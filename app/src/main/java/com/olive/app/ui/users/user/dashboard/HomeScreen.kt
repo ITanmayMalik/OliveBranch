@@ -114,7 +114,7 @@ internal fun SafeHomeScreen(session: SessionViewModel, profile: UserProfile) {
     Column(
         Modifier.fillMaxSize().testTag("safe_home_content").oliveScrollbar(scroll)
             .verticalScroll(scroll).padding(horizontal = OliveSpace.lg)
-            .padding(top = OliveSpace.xs, bottom = OlivePrivateLayout.FloatingActionClearance + OliveSpace.md),
+            .padding(top = OliveSpace.xs, bottom = com.olive.app.ui.shared.LocalPrivateBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
     ) {
         // Priority: staff requested, unread chats, or a started plan. The staff block below holds the staff button.

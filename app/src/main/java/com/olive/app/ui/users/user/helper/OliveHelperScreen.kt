@@ -214,7 +214,7 @@ internal fun OliveHelperScreen(
     // Quick Exit and the menu button float over the bottom corners. The private frame makes room for them by itself
     // while the keyboard is open.
     val floatingClearance =
-        if ((LocalPrivateFrame.current || LocalQuickExit.current != null) && !imeVisible) OlivePrivateLayout.FloatingActionClearance
+        if ((LocalPrivateFrame.current || LocalQuickExit.current != null) && !imeVisible) com.olive.app.ui.shared.LocalPrivateBottomClearance.current
         else OliveSpace.sm
 
     val density = LocalDensity.current

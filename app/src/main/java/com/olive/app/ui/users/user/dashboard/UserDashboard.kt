@@ -197,8 +197,6 @@ private fun StaffHelpScreen(session: SessionViewModel) {
                 OliveIdea(stringResource(R.string.staff_idea_help), Icons.Outlined.PersonOutline, OliveTint.Rose, OliveShapes.Clover),
             ),
         )
-        // Keeps the last idea clear of the Quick Exit and menu buttons.
-        Spacer(Modifier.height(OlivePrivateLayout.FloatingActionClearance))
     }
 }
 

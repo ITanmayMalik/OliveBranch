@@ -387,7 +387,7 @@ internal fun SafetyPlanScreen(
                 LazyColumn(
                     Modifier.fillMaxSize().oliveScrollbar(state).testTag("safety_plan_page"),
                     state = state,
-                    contentPadding = PaddingValues(bottom = OliveSpace.xxl),
+                    contentPadding = PaddingValues(bottom = com.olive.app.ui.shared.LocalPrivateBottomClearance.current),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     // Always present so walkthrough and section jump indices stay stable.
