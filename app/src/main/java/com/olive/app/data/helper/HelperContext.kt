@@ -99,6 +99,11 @@ internal class HelperContext(
     val affectedNames: String,
     val personOfConcern: String,
     val address: String,
+    val phone: String,
+    /** Year, month and day as saved, such as 1990-03-14. */
+    val birthday: String,
+    val city: String,
+    val postalCode: String,
     val contacts: List<HelperPerson>,
     val friends: List<HelperPerson>,
     /** Null means the plan is not loaded, which is not the same as an empty plan. */
@@ -149,6 +154,10 @@ internal fun buildHelperContext(
         personOfConcern = profile.abuserName.oneLine(),
         address = with(profile.address) { listOf(line1, line2, city, province, postalCode) }
             .filter(String::isNotBlank).joinToString(", ").oneLine(200),
+        phone = profile.phone.oneLine(),
+        birthday = profile.dob.oneLine(),
+        city = profile.address.city.oneLine(),
+        postalCode = profile.address.postalCode.oneLine(),
         contacts = contacts,
         friends = source.friends.filter { it.uid !in linked && it.username.isNotBlank() }
             .map { HelperPerson(null, it.username.oneLine(), friendUid = it.uid) },
@@ -196,7 +205,8 @@ private fun planSteps(plan: SafetyPlan): List<HelperPlanStep> = HELPER_PLAN_SECT
         .map { HelperPlanStep(section, it.text.oneLine(200), it.checked, it.id) }
 }
 
-private val numberRuns = Regex("""\+?\(?\d(?:[ \u00a0().\-\u2011]{0,3}\d){6,}""")
+/** Seven or more digits, however they are spaced. */
+internal val helperNumberShape = Regex("""\+?\(?\d(?:[ \u00a0().\-\u2011]{0,3}\d){6,}""")
 
 private val northAmerican = Regex("""\+?(?:1[^\d]{0,3})?\(?[2-9]\d{2}[^\d]{0,3}\d{3}[^\d]{0,3}\d{4}""")
 
@@ -207,7 +217,7 @@ private val northAmerican = Regex("""\+?(?:1[^\d]{0,3})?\(?[2-9]\d{2}[^\d]{0,3}\
  */
 internal fun helperPhone(details: String): String? {
     val ascii = details.map { if (it.isDigit()) '0' + Character.digit(it, 10) else it }.joinToString("")
-    val found = numberRuns.findAll(ascii).map { it.value }.toList()
+    val found = helperNumberShape.findAll(ascii).map { it.value }.toList()
     val number = found.singleOrNull() ?: return null
     val digits = number.filter(Char::isDigit)
     if (northAmerican.matches(number)) return if (number.startsWith("+")) "+$digits" else digits

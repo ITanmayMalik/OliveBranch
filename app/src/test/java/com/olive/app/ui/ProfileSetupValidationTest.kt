@@ -2,6 +2,7 @@
 package com.olive.app.ui
 
 import com.olive.app.ui.users.shared.onboarding.ProfileSetupValidation
+import com.olive.app.ui.users.shared.onboarding.onboardingContact
 
 import com.olive.app.data.account.DeliveryAddress
 import org.junit.Assert.*
@@ -12,11 +13,9 @@ class ProfileSetupValidationTest {
     private fun validation(
         safeContact: Boolean = false,
         trigger: String = "moon garden",
-        name: String = "",
         details: String = "",
         email: String = "",
         emailConsent: Boolean = false,
-        relationship: String = "",
     ) =
         ProfileSetupValidation(
             safeContact,
@@ -24,27 +23,31 @@ class ProfileSetupValidationTest {
             "2000-01-02",
             DeliveryAddress(city = "Edmonton"),
             trigger,
-            name,
             details,
             email,
             emailConsent,
-            contactRelationship = relationship,
         )
 
-    // Inputs: the values shown below. Expected: optional contacts must be complete before finishing user setup.
+    // Inputs: the values shown below. Expected: contacts are optional and only a typed email address is checked.
     @Test
-    fun optionalContactsMustBeCompleteBeforeFinishingUserSetup() {
+    fun optionalContactsNeverBlockSetupExceptForAMalformedEmail() {
         assertTrue(validation().isPageValid(2))
-        assertFalse(validation(name = "Trusted friend").isPageValid(2))
-        assertFalse(validation(details = "friend@example.ca").isPageValid(2))
-        assertFalse(validation(relationship = "Sibling").isPageValid(2))
-        assertTrue(
-            validation(
-                name = "Trusted friend",
-                details = "friend@example.ca"
-            ).isPageValid(2)
-        )
-        assertTrue(validation(name = "Trusted friend", details = "friend@example.ca", relationship = "Sibling").isPageValid(2))
+        assertTrue(validation(details = "friend@example.ca").isPageValid(2))
+        assertTrue(validation(details = "555-0199").isPageValid(2))
+        assertTrue(validation(details = "Call after 5 pm").isPageValid(2))
+        assertFalse(validation(details = "friend@").isPageValid(2))
+        assertFalse(validation(details = "friend@example").isPageValid(2))
+    }
+
+    // Inputs: empty, partial and complete contacts. Expected: nothing typed saves nothing, anything typed is kept.
+    @Test
+    fun partialContactsAreSavedWithALabelAndEmptyOnesAreNot() {
+        assertNull(onboardingContact("", " ", ""))
+        assertEquals("Trusted friend", onboardingContact("Trusted friend", "", "")?.name)
+        assertEquals("555-0199", onboardingContact("", "555-0199", "")?.name)
+        assertEquals("Sibling", onboardingContact("", "", "Sibling")?.name)
+        val full = onboardingContact(" Sam ", " 555-0199 ", " Sister ")!!
+        assertEquals(listOf("Sam", "555-0199", "Sister"), listOf(full.name, full.details, full.relationship))
     }
 
     // Inputs: the values shown below. Expected: safe contact progress does not require private entry credentials.
@@ -62,7 +65,7 @@ class ProfileSetupValidationTest {
     @Test
     fun incompleteIdentityAndLocationCannotAdvance() {
         val incomplete =
-            ProfileSetupValidation(false, "", "invalid", DeliveryAddress(), "moon garden", "", "")
+            ProfileSetupValidation(false, "", "invalid", DeliveryAddress(), "moon garden", "")
         assertFalse(incomplete.isPageValid(0))
         assertFalse(incomplete.isPageValid(1))
     }
@@ -77,7 +80,6 @@ class ProfileSetupValidationTest {
             DeliveryAddress(city = "Edmonton"),
             "moon garden",
             "",
-            "",
         )
         assertFalse(whitespace.isPageValid(0))
 
@@ -88,7 +90,6 @@ class ProfileSetupValidationTest {
             DeliveryAddress(city = "Edmonton"),
             "moon garden",
             "",
-            "",
         )
         assertFalse(impossibleDate.isPageValid(0))
 
@@ -98,7 +99,6 @@ class ProfileSetupValidationTest {
             "2000-01-02",
             DeliveryAddress(city = "x".repeat(161)),
             "moon garden",
-            "",
             "",
         )
         assertFalse(overlongCity.isPageValid(1))

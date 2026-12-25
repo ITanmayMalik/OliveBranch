@@ -2,8 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fixture = require("./test-support/runtime.cjs");
 
-function setup() {
-  const f = fixture();
+function setup(overrides) {
+  const f = fixture(overrides);
   for (const [uid, role] of [["owner", "USER"], ["contact", "SAFE_CONTACT"], ["other", "USER"]]) {
     f.users.set(uid, {uid, displayName: `example_${uid}`, customClaims: {role}});
     f.records.set(`accountDirectory/example_${uid}`, {uid, username: `example_${uid}`, role});
@@ -19,7 +19,7 @@ test("invites are generated only on request, last 48 hours, and refresh revokes 
   assert.equal([...f.records.keys()].some(key => key.startsWith("friendInvite")), false);
   const start = Date.now();
   const first = await f.api.friendInviteCreate({});
-  assert.match(first.code, /^[A-Za-z0-9_-]{12}$/);
+  assert.match(first.code, /^\d{8}$/);
   assert.equal(first.link, `https://yourolivebranch.ca/get/?invite=${first.code}`);
   assert.ok(first.expiresAt >= start + 48 * 60 * 60 * 1000);
   assert.deepEqual(await f.api.friendInviteCreate({}), first);
@@ -84,8 +84,85 @@ test("repeat connections preserve chat history and do not impose a total friend 
 
 test("code guesses are rate limited without consuming an owner's invite", async () => {
   const f = setup();
-  f.records.set("friendInviteAttempts/owner", {windowStart: Date.now(), count: 60});
-  await assert.rejects(f.api.friendInviteClaim({data: {code: "unknowncode"}}), {code: "resource-exhausted"});
+  const invite = await f.api.friendInviteCreate({});
+  const wrong = invite.code === "00000000" ? "00000001" : "00000000";
+  f.setCaller({uid: "contact", role: "SAFE_CONTACT"});
+  for (let guess = 0; guess < 10; guess++) {
+    await assert.rejects(f.api.friendInviteClaim({data: {code: wrong}}), {code: "failed-precondition"});
+  }
+  const limited = {code: "resource-exhausted", message: "Too many attempts. Try again in 15 minutes."};
+  await assert.rejects(f.api.friendInviteClaim({data: {code: wrong}}), limited);
+  await assert.rejects(f.api.friendInviteClaim({data: {code: invite.code}}), limited);
+  assert.equal(f.records.get(`friendInvites/${hash(invite.code)}`).claimedBy, "");
+  f.setCaller({uid: "other", role: "USER"});
+  assert.equal((await f.api.friendInviteClaim({data: {code: invite.code}})).friendshipId, "other--owner");
+});
+
+test("the daily limit outlasts the short window and older attempt records still count", async () => {
+  const f = setup();
+  f.setCaller({uid: "contact", role: "SAFE_CONTACT"});
+  const now = Date.now(), path = "friendInviteAttempts/contact";
+  f.records.set(path, {windowStart: now - 16 * 60 * 1000, count: 10, dayStart: now - 60 * 60 * 1000, dayCount: 30});
+  await assert.rejects(f.api.friendInviteClaim({data: {code: "12345678"}}),
+    {code: "resource-exhausted", message: "Too many attempts. Try again tomorrow."});
+  f.records.set(path, {windowStart: now, count: 60});
+  await assert.rejects(f.api.friendInviteClaim({data: {code: "12345678"}}), {code: "resource-exhausted"});
+  f.records.set(path, {windowStart: now - 16 * 60 * 1000, count: 10, dayStart: now - 25 * 60 * 60 * 1000, dayCount: 30});
+  await assert.rejects(f.api.friendInviteClaim({data: {code: "12345678"}}), {code: "failed-precondition"});
+});
+
+test("a successful claim gives back one attempt but never resets earlier guesses", async () => {
+  const f = setup();
+  const invite = await f.api.friendInviteCreate({});
+  f.setCaller({uid: "contact", role: "SAFE_CONTACT"});
+  const now = Date.now();
+  f.records.set("friendInviteAttempts/contact", {windowStart: now, count: 7, dayStart: now, dayCount: 20});
+  await f.api.friendInviteClaim({data: {code: invite.code}});
+  assert.deepEqual(f.records.get("friendInviteAttempts/contact"), {windowStart: now, count: 7, dayStart: now, dayCount: 20});
+  assert.equal(f.records.get("friendInviteLimits/short-codes").count, 0);
+});
+
+test("short codes share one limit across accounts while longer codes keep working", async () => {
+  const f = setup();
+  const code = "AbCd-12_efGH", now = Date.now();
+  const invite = {ownerUid: "owner", expiresAt: now + 60_000, claimedBy: "", revokedAt: 0};
+  f.records.set(`friendInvites/${hash(code)}`, {...invite});
+  f.records.set("friendInviteOwners/owner", {...invite, code, codeHash: hash(code)});
+  f.records.set("friendInviteLimits/short-codes", {windowStart: now, count: 3000});
+  assert.equal((await f.api.friendInviteCreate({})).code, code);
+  f.setCaller({uid: "contact", role: "SAFE_CONTACT"});
+  await assert.rejects(f.api.friendInviteClaim({data: {code: "12345678"}}), {code: "resource-exhausted"});
+  assert.equal(f.records.has("friendInviteAttempts/contact"), false);
+  assert.equal((await f.api.friendInviteClaim({data: {code}})).friendshipId, "contact--owner");
+});
+
+test("a few accounts at their own limits cannot block invites for everyone", async () => {
+  const f = setup();
+  const invite = await f.api.friendInviteCreate({});
+  // Thirty accounts, each using its whole daily allowance within the same hour.
+  f.records.set("friendInviteLimits/short-codes", {windowStart: Date.now(), count: 30 * 30});
+  f.setCaller({uid: "contact", role: "SAFE_CONTACT"});
+  assert.equal((await f.api.friendInviteClaim({data: {code: invite.code}})).friendshipId, "contact--owner");
+});
+
+test("codes keep leading zeros, accept grouped digits, and skip numbers already issued", async () => {
+  const numbers = [42, 42, 1234567];
+  const f = setup({"node:crypto": {...require("node:crypto"), randomInt: () => numbers.shift()}});
+  const first = await f.api.friendInviteCreate({});
+  assert.equal(first.code, "00000042");
+  f.setCaller({uid: "other", role: "USER"});
+  assert.equal((await f.api.friendInviteCreate({})).code, "01234567");
+  f.setCaller({uid: "contact", role: "SAFE_CONTACT"});
+  assert.equal((await f.api.friendInviteClaim({data: {code: " 0000 0042 "}})).friendshipId, "contact--owner");
+});
+
+test("creation stops safely when every tried number is taken", async () => {
+  const f = setup({"node:crypto": {...require("node:crypto"), randomInt: () => 7}});
+  const first = await f.api.friendInviteCreate({});
+  f.setCaller({uid: "other", role: "USER"});
+  await assert.rejects(f.api.friendInviteCreate({}), {code: "aborted"});
+  assert.equal(f.records.has("friendInviteOwners/other"), false);
+  assert.equal(f.records.get(`friendInvites/${hash(first.code)}`).ownerUid, "owner");
 });
 
 test("unconnected username discovery is denied while group key access is scoped to a conversation", async () => {

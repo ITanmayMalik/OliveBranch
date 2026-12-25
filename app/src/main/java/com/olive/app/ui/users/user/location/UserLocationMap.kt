@@ -3,10 +3,8 @@ package com.olive.app.ui.users.user.location
 
 import android.webkit.WebView
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,22 +21,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CenterFocusStrong
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.LocationSearching
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -59,11 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color as ComposeColor
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -78,9 +64,7 @@ import com.olive.app.data.location.NearbySupportService
 import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.Muted
-import com.olive.app.ui.shared.OliveGreen
 import com.olive.app.ui.shared.OliveHairline
-import com.olive.app.ui.shared.OliveOutline
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveSmallFloatingActionButton as SmallFloatingActionButton
@@ -124,6 +108,11 @@ import org.json.JSONObject
  * @param bottomControlsPadding The extra spacing reserved beneath the map controls.
  * @param onUserGesture Runs when the user manually interacts with the map.
  * @param showControls Whether to render the map controls.
+ * @param mainMap Whether this is the main map page, which stacks its buttons and has a search bar and sheet over it.
+ * @param topChrome Height covered at the top of the main map.
+ * @param fullScreen Whether the main map is in full screen.
+ * @param onToggleFullScreen Enters or leaves full screen on the main map.
+ * @param focusPlace Place the main map should move to when it changes.
  */
 @Composable
 internal fun InteractiveLocationMap(
@@ -151,6 +140,11 @@ internal fun InteractiveLocationMap(
     onUserGesture: (() -> Unit)? = null,
     showControls: Boolean = true,
     showFollowButton: Boolean = false,
+    mainMap: Boolean = false,
+    topChrome: Dp = 0.dp,
+    fullScreen: Boolean = false,
+    onToggleFullScreen: (() -> Unit)? = null,
+    focusPlace: Pair<Double, Double>? = null,
 ) {
     val description = stringResource(R.string.location_map_accessibility)
     val lastKnownLabel = stringResource(R.string.location_last_known)
@@ -344,6 +338,20 @@ internal fun InteractiveLocationMap(
         }
     }
 
+    if (mainMap) {
+        LaunchedEffect(topChrome, bottomControlsPadding, loadState, attempt) {
+            if (loadState == MapLoadState.Ready) webView[0]?.evaluateJavascript(
+                "window.oliveSetChrome(${topChrome.value},${bottomControlsPadding.value});", null,
+            )
+        }
+        LaunchedEffect(focusPlace, loadState, attempt) {
+            if (loadState == MapLoadState.Ready && focusPlace != null && !navigationActive) {
+                following = false
+                webView[0]?.evaluateJavascript("window.oliveShowPlace(${focusPlace.first},${focusPlace.second});", null)
+            }
+        }
+    }
+
     val showCompassControl = compassEnabled || onToggleHeadingUp != null || hasRotatedBearing
 
     /** Renders the compass FAB to reset north or toggle heading-up rotation mode. */
@@ -386,6 +394,16 @@ internal fun InteractiveLocationMap(
                 ),
             )
         }
+    }
+
+    /** Centres on the current position again. During guidance this also locks the map to the direction of travel. */
+    fun recenter() {
+        if (followTargetUid != null) following = true
+        if (navigationActive) {
+            if (usesInternalCompass) internalHeadingUp = true
+            else if (!effectiveHeadingUp) onToggleHeadingUp?.invoke()
+        }
+        webView[0]?.evaluateJavascript("window.oliveRecenter($navigationActive);", null)
     }
 
     val mapSurfaceColor = if (darkTheme) ComposeColor(0xFF0F120F) else ComposeColor(0xFFF1EDE4)
@@ -442,7 +460,12 @@ internal fun InteractiveLocationMap(
                     ).apply {
                         webView[0] = this
                         alpha = 0f
-                        loadOliveMap(darkTheme = darkTheme)
+                        // Opening at the right place avoids a jump from the default city.
+                        val first = points.firstOrNull { it.uid == initialFollowUid } ?: points.firstOrNull()
+                        loadOliveMap(
+                            darkTheme = darkTheme,
+                            startAt = selectedLocation ?: first?.let { it.latitude to it.longitude },
+                        )
                     }
                 },
                 update = { view -> view.alpha = if (loadState == MapLoadState.Ready) 1f else 0f },
@@ -456,7 +479,12 @@ internal fun InteractiveLocationMap(
         }
 
         when {
-            loadState == MapLoadState.Loading -> Box(Modifier.fillMaxSize().background(mapSurfaceColor))
+            loadState == MapLoadState.Loading -> Box(
+                Modifier.fillMaxSize().background(mapSurfaceColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.LocationOn, null, Modifier.size(48.dp), tint = Muted)
+            }
 
             loadState == MapLoadState.Error -> Column(
                 Modifier.align(Alignment.Center).padding(24.dp),
@@ -477,7 +505,7 @@ internal fun InteractiveLocationMap(
                 }
             }
 
-            loadState == MapLoadState.Ready -> if (showControls) {
+            loadState == MapLoadState.Ready -> if (showControls && !mainMap) {
                 val mapFabModifier = Modifier.border(
                     BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     OlivePill,
@@ -529,14 +557,7 @@ internal fun InteractiveLocationMap(
                     fun RecenterFab() {
                         SmallFloatingActionButton(
                             shape = OlivePill,
-                            onClick = {
-                                if (followTargetUid != null) following = true
-                                if (navigationActive) {
-                                    if (usesInternalCompass) internalHeadingUp = true
-                                    else if (!effectiveHeadingUp) onToggleHeadingUp?.invoke()
-                                }
-                                webView[0]?.evaluateJavascript("window.oliveRecenter($navigationActive);", null)
-                            },
+                            onClick = ::recenter,
                             containerColor = if (needsRecenter) MaterialTheme.colorScheme.primary else fabSurfaceColor,
                             contentColor = if (needsRecenter) MaterialTheme.colorScheme.onPrimary else Ink,
                             modifier = Modifier
@@ -595,6 +616,23 @@ internal fun InteractiveLocationMap(
                 }
             }
         }
+
+        if (mainMap) LocationMapControls(
+            ready = loadState == MapLoadState.Ready,
+            guiding = navigationActive && fullScreen,
+            following = following,
+            fullScreen = fullScreen,
+            onZoomIn = { webView[0]?.evaluateJavascript("window.oliveZoomIn();", null) },
+            onZoomOut = { webView[0]?.evaluateJavascript("window.oliveZoomOut();", null) },
+            onRecenter = {
+                // A second tap turns the map to the direction the phone faces.
+                if (following && !effectiveHeadingUp && !navigationActive) onToggleHeadingUp?.invoke() else recenter()
+            },
+            onToggleFullScreen = onToggleFullScreen,
+            // The gap below keeps the map attribution readable.
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = bottomControlsPadding + 28.dp),
+            compass = if (!navigationActive && (effectiveHeadingUp || hasRotatedBearing)) ({ CompassFab() }) else null,
+        )
 
         if (userSearchEnabled && following) {
             points.firstOrNull { it.uid == selectedFollowUid }?.let { point ->
@@ -713,135 +751,3 @@ internal fun InteractiveLocationMap(
 }
 
 private enum class MapLoadState { Loading, Ready, Error }
-
-/**
- * Draws a rotating compass dial with a red north-pointing needle at [bearingDegrees].
- *
- * @param bearingDegrees The direction of travel expressed in degrees.
- * @param contentDescription The accessibility label for the icon or control.
- */
-@Composable
-private fun CompassNeedleIcon(bearingDegrees: Float, contentDescription: String) {
-    Box(
-        modifier = Modifier.size(26.dp).semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center,
-    ) {
-        val needleShade = Muted
-        val needleNorth = MaterialTheme.colorScheme.error
-        val dialOutline = MaterialTheme.colorScheme.outline
-        Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = -bearingDegrees }) {
-            val cx = size.width / 2f; val cy = size.height / 2f
-            val dialRadius = size.minDimension * 0.44f; val needleLength = size.minDimension * 0.36f; val halfWidth = size.minDimension * 0.14f
-            drawCircle(dialOutline, dialRadius, Offset(cx, cy), style = Stroke(width = 1.5.dp.toPx()))
-            drawPath(Path().apply { moveTo(cx, cy - needleLength); lineTo(cx + halfWidth, cy); lineTo(cx - halfWidth, cy); close() }, needleNorth)
-            drawPath(Path().apply { moveTo(cx, cy + needleLength); lineTo(cx + halfWidth, cy); lineTo(cx - halfWidth, cy); close() }, needleShade.copy(alpha = 0.72f))
-            drawCircle(ComposeColor.White, 2.dp.toPx(), Offset(cx, cy))
-            drawCircle(OliveGreen, 1.dp.toPx(), Offset(cx, cy))
-        }
-    }
-}
-
-/**
- * Filter chips below the map for saved-only directory markers, compass rotation mode, and place list.
- *
- * @param visibleCount The number of items currently visible in the list.
- * @param savedMappedCount The number of saved places with coordinates.
- * @param showSavedOnly Whether the list is filtered to saved items.
- * @param headingUp Whether the map rotates to keep the current heading at the top.
- * @param onToggleSavedOnly Runs when the user changes the saved-only filter.
- * @param onToggleHeadingUp Called when the user taps the compass to switch heading mode.
- * @param onOpenDirectoryList Runs when the user opens the support service list.
- */
-@Composable
-internal fun DirectoryMapFilterRow(
-    visibleCount: Int,
-    savedMappedCount: Int,
-    showSavedOnly: Boolean,
-    headingUp: Boolean,
-    onToggleSavedOnly: () -> Unit,
-    onToggleHeadingUp: () -> Unit,
-    onOpenDirectoryList: () -> Unit,
-) {
-    val filterColors = FilterChipDefaults.filterChipColors(
-        containerColor = RaisedPaper,
-        labelColor = Ink,
-        iconColor = MaterialTheme.colorScheme.primary,
-        selectedContainerColor = MaterialTheme.colorScheme.primary,
-        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FilterChip(
-                selected = showSavedOnly,
-                onClick = onToggleSavedOnly,
-                label = {
-                    Text(
-                        stringResource(R.string.support_map_filter_saved_only, savedMappedCount),
-                        maxLines = 2,
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = if (showSavedOnly) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                },
-                colors = filterColors,
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = showSavedOnly,
-                    borderColor = OliveOutline,
-                    selectedBorderColor = MaterialTheme.colorScheme.primary,
-                ),
-                modifier = Modifier.testTag("map_filter_saved_only"),
-            )
-            if (visibleCount > 0) {
-                AssistChip(
-                    onClick = onOpenDirectoryList,
-                    label = {
-                        Text(
-                            stringResource(
-                                if (showSavedOnly) R.string.support_saved_map_locations
-                                else R.string.support_directory_map_locations,
-                                visibleCount,
-                            ),
-                            maxLines = 2,
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Outlined.LocationOn,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    },
-                    colors = AssistChipDefaults.assistChipColors(
-                        containerColor = RaisedPaper,
-                        labelColor = Ink,
-                        leadingIconContentColor = MaterialTheme.colorScheme.primary,
-                    ),
-                    border = AssistChipDefaults.assistChipBorder(
-                        enabled = true,
-                        borderColor = OliveOutline,
-                    ),
-                    modifier = Modifier.testTag("nearby_support_list"),
-                )
-            }
-        }
-        if (showSavedOnly && visibleCount == 0) {
-            Text(
-                stringResource(R.string.support_map_saved_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = Muted,
-                modifier = Modifier.testTag("map_saved_empty_hint"),
-            )
-        }
-    }
-}

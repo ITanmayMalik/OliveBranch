@@ -2,7 +2,6 @@
 package com.olive.app.ui.covers.zen
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Air
 import androidx.compose.material.icons.outlined.Close
@@ -23,7 +24,6 @@ import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -60,6 +61,7 @@ import java.util.Locale
  * @param today Day whose reflection is shown.
  * @param query Text in the search field. The cover owns it and never saves it.
  * @param active Whether the cover is in front.
+ * @param onSearch Runs when Enter or the search button is pressed.
  */
 @Composable
 internal fun ZenTodayPage(
@@ -67,6 +69,7 @@ internal fun ZenTodayPage(
     query: String,
     active: Boolean,
     onQuery: (String) -> Unit,
+    onSearch: () -> Unit,
     onOpen: (ZenPractice) -> Unit,
 ) {
     val text = rememberResourceText()
@@ -92,24 +95,26 @@ internal fun ZenTodayPage(
             onQuery,
             enabled = active,
             placeholder = { Text(stringResource(R.string.zen_search)) },
-            leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(20.dp)) },
+            leadingIcon = {
+                IconButton(
+                    onClick = onSearch,
+                    modifier = Modifier.size(48.dp).testTag("zen_search_submit"),
+                    enabled = active,
+                ) { Icon(Icons.Outlined.Search, stringResource(R.string.search), Modifier.size(26.dp)) }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
             trailingIcon = if (query.isNotBlank()) {
                 {
                     IconButton(onClick = { onQuery("") }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Outlined.Close, stringResource(R.string.clear_search), Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Close, stringResource(R.string.clear_search), Modifier.size(24.dp))
                     }
                 }
             } else null,
             singleLine = true,
             shape = OlivePill,
             modifier = Modifier.fillMaxWidth().testTag("zen_search").keepVisibleWhileTyping(),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = ElevatedPaper,
-                unfocusedContainerColor = ElevatedPaper,
-                disabledContainerColor = ElevatedPaper,
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-            ),
+            colors = oliveTextFieldColors(),
         )
         Text(
             stringResource(R.string.zen_practices),
@@ -129,6 +134,11 @@ internal fun ZenTodayPage(
                     is ZenPractice.Timer -> Icons.Outlined.Timer
                     ZenPractice.Grounding -> Icons.Outlined.Spa
                 },
+                tint = when (practice) {
+                    is ZenPractice.Breathe -> OliveTileColor.Sky
+                    is ZenPractice.Timer -> OliveTileColor.Honey
+                    ZenPractice.Grounding -> OliveTileColor.Leaf
+                },
                 enabled = active,
                 onClick = { onOpen(practice) },
                 modifier = Modifier.testTag("zen_practice_${practice.id}"),
@@ -137,32 +147,31 @@ internal fun ZenTodayPage(
     }
 }
 
-/** Deep green card with the thought for the day. */
+/** Deep blue card with the thought for the day. */
 @Composable
 private fun ZenReflection(reflection: String) {
     val shape = oliveCorners(30.dp)
     Column(
         Modifier.fillMaxWidth()
-            .shadow(if (LocalOliveDark.current) 0.dp else 16.dp, shape, clip = false, spotColor = OliveDepth.pine)
+            .shadow(if (LocalOliveDark.current) 0.dp else 16.dp, shape, clip = false, spotColor = OliveDepth.mulberry)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(OliveDepth.pine, OliveDepth.petrol, OliveDepth.teal)))
+            .background(Brush.linearGradient(listOf(OliveDepth.mulberry, OliveDepth.teal)))
             .drawBehind {
                 val x = if (layoutDirection == LayoutDirection.Ltr) size.width * .94f else size.width * .06f
                 repeat(4) { ring ->
                     drawCircle(
-                        OliveDepth.mint.copy(alpha = .10f - ring * .02f),
+                        Color.White.copy(alpha = .10f - ring * .02f),
                         size.minDimension * (.3f + ring * .24f), Offset(x, size.height * .08f),
                     )
                 }
             }
-            .border(1.2.dp, Brush.verticalGradient(listOf(OliveDepth.mint.copy(alpha = .7f), Color.Transparent)), shape)
             .heightIn(min = 180.dp).padding(OliveSpace.xxl).semantics(mergeDescendants = true) {}.testTag("zen_reflection"),
         verticalArrangement = Arrangement.spacedBy(OliveSpace.md, Alignment.Bottom),
     ) {
         Text(
             stringResource(R.string.zen_reflection_title),
             style = MaterialTheme.typography.labelLarge,
-            color = Color(0xFFDDEFD0),
+            color = Color.White.copy(alpha = .88f),
         )
         Text(reflection, style = MaterialTheme.typography.headlineSmall, color = Color.White)
     }
@@ -305,7 +314,7 @@ private fun zenShare(day: ZenDay, days: List<ZenDay>): Float =
 
 @Composable
 private fun zenBarBrush(day: ZenDay): Brush = if (day.seconds == 0) {
-    Brush.verticalGradient(listOf(SageGreen, SageGreen))
+    Brush.verticalGradient(listOf(OliveProgressTrack, OliveProgressTrack))
 } else {
-    Brush.verticalGradient(listOf(OliveDepth.mint, if (LocalOliveDark.current) OliveDepth.teal else OliveDepth.petrol))
+    Brush.verticalGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary))
 }

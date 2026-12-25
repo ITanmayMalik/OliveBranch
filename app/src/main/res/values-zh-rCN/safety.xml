@@ -45,7 +45,6 @@
     <string name="safety_upload_for">为%1$s上传文件。</string>
 <string name="safety_storage_photos">照片</string>
     <string name="safety_storage_videos">视频</string>
-    <string name="safety_storage_documents">文件图片</string>
     <string name="safety_document_upload_hint">上传的文件也会显示在“文件”中。</string>
     <string name="safety_conflict_step">步骤</string>
     <string name="safety_conflict_text">文字</string>

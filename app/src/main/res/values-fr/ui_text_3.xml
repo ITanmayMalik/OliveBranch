@@ -19,7 +19,6 @@
     <string name="ui_could_not_reconnect_check_your_password_and_try_again">Impossible de se reconnecter. Vérifiez votre mot de passe et réessayez.</string>
 
 
-    <string name="ui_a_new_update_is_available">Une nouvelle mise à jour est disponible.</string>
 
     <string name="ui_call_invitation_notifications">Invitations d’appel</string>
     <string name="ui_speaker">Haut-parleur</string>

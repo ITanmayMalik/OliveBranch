@@ -1,12 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Leave room for launcher masks and shift the artwork slightly left to center the leaf. -->
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:insetLeft="13%"
-    android:insetTop="15%"
-    android:insetRight="17%"
-    android:insetBottom="15%">
-    <bitmap
-        android:filter="true"
-        android:gravity="fill"
-        android:src="@drawable/fitness_launcher_art" />
-</inset>
+<!-- An activity ring around an olive sprig. Everything stays inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M54,28.5a25.5,25.5 0,1 1,0 51a25.5,25.5 0,1 1,0 -51z"
+        android:strokeWidth="6.5"
+        android:strokeColor="#38FFFFFF" />
+    <path
+        android:pathData="M54,28.5 A25.5,25.5 0,1 1,28.89 49.57"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="66"
+                android:startY="28"
+                android:endX="40"
+                android:endY="80"
+                android:type="linear">
+                <item android:color="#FFFFFFFF" android:offset="0" />
+                <item android:color="#FFD5F2C4" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#FFFFC145"
+        android:pathData="M28.89,45.07a4.5,4.5 0,1 1,0 9a4.5,4.5 0,1 1,0 -9z" />
+    <path
+        android:pathData="M51.3,64.5 L51.3,70.2"
+        android:strokeWidth="2.4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <path android:pathData="M50.2,65.2 C41.6,62.6 37.4,55.6 39.4,46 C48.2,48.6 52.4,56 50.2,65.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="40"
+                android:startY="46"
+                android:endX="51"
+                android:endY="66"
+                android:type="linear">
+                <item android:color="#FFC9EFA0" android:offset="0" />
+                <item android:color="#FF8FD36B" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M52.4,65.5 C49.2,54.5 55.2,44 67.5,40.2 C70.4,52.4 64.6,62.8 52.4,65.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="66"
+                android:startY="42"
+                android:endX="52"
+                android:endY="65"
+                android:type="linear">
+                <item android:color="#FFFFFFFF" android:offset="0" />
+                <item android:color="#FFE3F6D8" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M52.6,65 C55.6,57.4 59.4,51.6 63.6,46.6"
+        android:strokeWidth="1.5"
+        android:strokeColor="#FF1C7B50"
+        android:strokeLineCap="round" />
+</vector>

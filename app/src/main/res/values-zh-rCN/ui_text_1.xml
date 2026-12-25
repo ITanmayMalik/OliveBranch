@@ -9,7 +9,6 @@
     <string name="ui_passwords_differ">密码不同</string>
     <string name="ui_create_your_value_account">创建您的 %1$s 帐户</string>
     <string name="ui_value_sign_in">%1$s 登录</string>
-    <string name="ui_use_the_credentials_issued_by_an_administrator">使用管理员颁发的凭据。</string>
     <string name="ui_username_or_email">用户名或电子邮件</string>
     <string name="ui_8_24_characters">8–24 个字符</string>
     <string name="ui_letters_numbers_or">字母、数字或 _</string>
@@ -35,12 +34,9 @@
     <string name="ui_delete">删除</string>
     <string name="ui_temporary_password">临时密码</string>
     <string name="ui_optional_onboarding_details">可选的入职详细信息</string>
-    <string name="ui_leave_required_details_blank_to_have_this_person_finish_them_on_f">将所需详细信息留空，以便此人在首次登录时完成。</string>
     <string name="ui_situation_optional">情况（可选）</string>
     <string name="ui_exit">退出</string>
     <string name="ui_mmm_d_hh_mm">MMM d，HH：mm</string>
-    <string name="ui_quick_exit_moved_here">快速出口移至此处</string>
-    <string name="ui_while_you_are_in_a_chat_use_exit_in_the_top_right_corner">聊天时，快速退出按钮位于屏幕顶部的角落。</string>
     <string name="ui_calls_unavailable_right_now">现在无法拨打通话。请检查网络连接后重试。</string>
     <string name="ui_okay">好的</string>
     <string name="ui_previous_safe_page">上一个安全页面</string>
@@ -79,10 +75,8 @@
     <string name="ui_city_required">城市必填</string>
     <string name="ui_name_and_icon_update_after_leaving_the_app">离开应用程序后名称和图标会更新。</string>
     <string name="ui_safe_contacts_optional">安全接触·可选</string>
-    <string name="ui_add_one_or_more_trusted_people_olive_never_contacts_them_automati">添加一名或多名值得信赖的人。奥利弗从来不会自动联系他们。</string>
     <string name="ui_remove_safe_contact">删除安全接触</string>
     <string name="ui_contact_name_optional">联系人姓名（可选）</string>
-    <string name="ui_complete_both_fields">完成两个字段</string>
     <string name="ui_phone_or_email_optional">电话或电子邮件（可选）</string>
 <string name="ui_use_quick_exit_from_any_page_to_lock_olive_branch">使用从任何页面快速退出来锁定橄榄枝。</string>
     <string name="ui_leaving_the_app_locks_olive_branch">离开应用程序会锁定橄榄枝。</string>

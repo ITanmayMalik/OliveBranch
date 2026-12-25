@@ -171,20 +171,19 @@ internal fun SafetyContactSharingControls(session: SessionViewModel, plan: Safet
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            OliveIconBadge(Icons.Outlined.Share, OliveTileColor.Sky, 32.dp)
+            OliveIconBadge(Icons.Outlined.Share, OliveTileColor.Sky, 42.dp)
             Text(
                 stringResource(R.string.safety_share_safe_contacts),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() },
             )
         }
-        Text(
-            stringResource(R.string.safety_share_safe_contacts_help),
-            style = MaterialTheme.typography.bodySmall,
-            color = Muted,
+        SafetyHelpLine(
+            text = stringResource(R.string.plan4_share_hint),
+            detail = stringResource(R.string.safety_share_safe_contacts_help),
         )
         if (session.messages.friends.isEmpty()) Text(
-            stringResource(R.string.location_no_friends),
+            stringResource(R.string.share_v4_needs_contact),
             color = Muted,
         )
         session.messages.friends.forEach { friend ->
@@ -243,13 +242,17 @@ internal fun SafetyConsultationControls(session: SessionViewModel, plan: SafetyP
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            OliveIconBadge(Icons.Outlined.SupportAgent, OliveTileColor.Teal, 32.dp)
+            OliveIconBadge(Icons.Outlined.SupportAgent, OliveTileColor.Teal, 42.dp)
             Text(
                 stringResource(R.string.safety_consult),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() },
             )
         }
+        SafetyHelpLine(
+            text = stringResource(R.string.plan4_consult_hint),
+            detail = stringResource(R.string.safety_consult_description),
+        )
         val message = when {
             plan.shareAction == "stop" -> stringResource(R.string.safety_share_queued)
             plan.consultationRequested && plan.staffUid.isNotBlank() -> stringResource(R.string.safety_staff_assigned)
@@ -289,10 +292,12 @@ internal fun SafetyConsultationControls(session: SessionViewModel, plan: SafetyP
                     onClick = { controller.setSupportContact(if (selected) "" else uid) },
                     label = { Text(plan.safeContactNames[uid] ?: stringResource(R.string.safe_contact)) },
                     enabled = controller.saving == 0,
+                    shape = OlivePill,
+                    colors = oliveFilterChipColors(),
+                    border = oliveFilterChipBorder(selected),
                 )
             }
             Text(stringResource(R.string.support_chat_contact_help), style = MaterialTheme.typography.bodySmall, color = Muted)
         }
-        Text(stringResource(R.string.safety_consult_description), style = MaterialTheme.typography.bodySmall, color = Muted)
     }
 }

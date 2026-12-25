@@ -160,19 +160,20 @@ class AppearancePullChainUiTest {
                     }
                 }
 
-                compose.onNodeWithTag("appearance_pull_chain").assertExists().assertIsOff()
+                // The private frame draws the chain for this page, so the page itself must not add a second one.
+                compose.onNodeWithTag("appearance_pull_chain").assertDoesNotExist()
                 compose.onNodeWithTag("appearance_light").assertDoesNotExist()
                 compose.onNodeWithTag("appearance_dark").assertDoesNotExist()
                 compose.onNodeWithTag("appearance_system").assertDoesNotExist()
 
-                // Verify the Permissions tab beneath the hanging cord remains clickable and the fob toggles theme.
                 compose.onNodeWithTag("settings_tab_permissions").performClick().assertIsSelected()
-                compose.onNodeWithTag("appearance_pull_chain").performClick().assertIsOn()
 
                 stage = 1
                 compose.waitForIdle()
-                compose.onNodeWithTag("appearance_pull_chain").assertExists().assertIsOn()
+                // Verify the Permissions tab beside the hanging cord remains clickable and the fob toggles theme.
+                compose.onNodeWithTag("appearance_pull_chain").assertExists().assertIsOff()
                 compose.onNodeWithTag("settings_tab_permissions").performClick().assertIsSelected()
+                compose.onNodeWithTag("appearance_pull_chain").performClick().assertIsOn()
                 compose.onNodeWithTag("appearance_pull_chain").performClick().assertIsOff()
                 compose.onNodeWithTag("appearance_light").assertDoesNotExist()
                 compose.onNodeWithTag("appearance_dark").assertDoesNotExist()
@@ -212,9 +213,8 @@ class AppearancePullChainUiTest {
                 compose.setContent {
                     OliveUiTestHost {
                         when (screenStage) {
-                            0 -> SettingsEditor(handle.session, profile)
-                            1 -> OrganizationSettings(handle.session, onBack = {})
-                            2 -> CoverSettingsPage(handle.session, onBack = {})
+                            0 -> OrganizationSettings(handle.session, onBack = {})
+                            1 -> CoverSettingsPage(handle.session, onBack = {})
                             else -> NewsCover(handle.session)
                         }
                     }
@@ -222,15 +222,10 @@ class AppearancePullChainUiTest {
 
                 val expectedBounds = compose.onNodeWithTag("appearance_pull_chain").getUnclippedBoundsInRoot()
 
-                screenStage = 1
-                compose.waitForIdle()
-                val orgBounds = compose.onNodeWithTag("appearance_pull_chain").getUnclippedBoundsInRoot()
-                assertEquals(expectedBounds.top.value, orgBounds.top.value, 0.5f)
-                assertEquals(expectedBounds.right.value, orgBounds.right.value, 0.5f)
-                assertEquals((expectedBounds.bottom - expectedBounds.top).value, (orgBounds.bottom - orgBounds.top).value, 0.5f)
-                assertEquals((expectedBounds.right - expectedBounds.left).value, (orgBounds.right - orgBounds.left).value, 0.5f)
+                // The tag is on the handle, 4dp above the cord's end, so this puts the cord's start at the very top of the bar.
+                assertEquals(PULL_CHAIN_LENGTH_DP.value - 4f, expectedBounds.top.value, 0.5f)
 
-                screenStage = 2
+                screenStage = 1
                 compose.waitForIdle()
                 val fitnessCoverBounds = compose.onNodeWithTag("appearance_pull_chain").getUnclippedBoundsInRoot()
                 assertEquals(expectedBounds.top.value, fitnessCoverBounds.top.value, 0.5f)
@@ -239,7 +234,7 @@ class AppearancePullChainUiTest {
                 assertEquals((expectedBounds.right - expectedBounds.left).value, (fitnessCoverBounds.right - fitnessCoverBounds.left).value, 0.5f)
                 compose.onNodeWithTag("appearance_pull_chain").performClick().assertIsOn()
 
-                screenStage = 3
+                screenStage = 2
                 compose.waitForIdle()
                 compose.onNodeWithText("Account").performClick()
                 compose.waitForIdle()

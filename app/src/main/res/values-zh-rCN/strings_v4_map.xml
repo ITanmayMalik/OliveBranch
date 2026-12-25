@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Map search, place card, sharing status and driving view. -->
+<resources>
+    <string name="map4_search_hint">在此搜索</string>
+    <string name="map4_clear_search">清除搜索</string>
+    <string name="map4_results">结果</string>
+    <string name="map4_no_results">未找到地点</string>
+    <string name="map4_distance_away">距离 %1$s</string>
+    <string name="map4_directions">路线</string>
+    <string name="map4_share_location">共享位置</string>
+    <string name="map4_details">详情</string>
+    <string name="map4_show_more">展开</string>
+    <string name="map4_show_less">收起</string>
+    <string name="map4_stop">停止</string>
+    <string name="map4_share">共享</string>
+    <string name="map4_left_hours">剩余 %1$d 小时 %2$d 分钟</string>
+    <string name="map4_left_minutes">剩余 %1$d 分钟</string>
+    <string name="map4_left_moment">剩余不到一分钟</string>
+    <string name="map4_exit_full_screen">退出全屏</string>
+    <string name="map4_recenter">回到中心</string>
+    <string name="map4_finding_route">正在查找路线…</string>
+    <string name="map4_resume">继续</string>
+    <string name="map4_end">结束</string>
+</resources>

@@ -70,8 +70,8 @@ internal object OliveSpace {
     val chapter = 40.dp
 }
 
-private val RowIconSize = 32.dp
-private val RowIconGap = 12.dp
+private val RowIconSize = 42.dp
+private val RowIconGap = 14.dp
 
 /** Text this large needs stacked layouts instead of side-by-side ones. */
 internal const val LARGE_TEXT_SCALE = 1.3f
@@ -96,12 +96,12 @@ internal fun oliveReadableTint(tint: Color, background: Color): Color {
 
 /** Calm, high-contrast jewel-muted icon colours inspired by iOS Shortcuts/Settings. Titles always carry the same meaning in words. */
 internal object OliveTileColor {
-    val Leaf = Color(0xFF3B662B)
-    val Sky = Color(0xFF2A6B50)
-    val Honey = Color(0xFF5C691C)
-    val Plum = Color(0xFF2D4F33)
-    val Teal = Color(0xFF1D6357)
-    val Rose = Color(0xFF4B6C3A)
+    val Leaf = Color(0xFF175438)
+    val Sky = Color(0xFF1F5A99)
+    val Honey = Color(0xFF7A4B00)
+    val Plum = Color(0xFF6B3E8F)
+    val Teal = Color(0xFF0E5C63)
+    val Rose = Color(0xFF93285C)
 }
 
 /** Soft opaque wash of an accent colour, used behind its icon or label. */
@@ -150,7 +150,8 @@ internal fun OliveTopBar(
     Surface(color = barColor, modifier = modifier.fillMaxWidth(), shadowElevation = if (scrolled) 3.dp else 0.dp) {
         Column {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = OliveSpace.lg),
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = OliveSpace.lg)
+                    .padding(end = LocalTopEndReserve.current),
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -245,7 +246,7 @@ internal fun OliveSection(
     }
 }
 
-/** Apple-inspired rounded-square icon tile: crisp solid fill in light mode, serene deep tint in dark mode. */
+/** Rounded-square icon tile: a clear coloured icon on a soft wash of the same colour. */
 @Composable
 internal fun OliveIconBadge(
     icon: ImageVector,
@@ -255,15 +256,15 @@ internal fun OliveIconBadge(
     filled: Boolean = true,
 ) {
     val dark = LocalOliveDark.current
-    val shape = CircleShape
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(30)
     val background: Color
     val iconColor: Color
     val iconRatio: Float
     when {
         filled && !dark -> {
-            background = tint
-            iconColor = readableOliveContent(tint, Color.White)
-            iconRatio = .56f
+            background = oliveTintWash(tint, ElevatedPaper, .10f)
+            iconColor = oliveReadableTint(tint, background)
+            iconRatio = .60f
         }
         filled && dark -> {
             background = oliveTintWash(tint, ElevatedPaper, .72f)
@@ -328,7 +329,7 @@ internal fun OliveRow(
                     )
                 }
             }
-            .heightIn(min = 52.dp)
+            .heightIn(min = 62.dp)
             .padding(horizontal = OliveSpace.lg, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="helper_title">Assistant privé</string>
-    <string name="helper_disclaimer">Fonctionne sur ce téléphone. Rien de ce que vous écrivez n’est enregistré. Il peut se tromper.</string>
     <string name="helper_greeting">Demandez comment faire quelque chose ou où trouver de l’aide.</string>
     <string name="helper_input_hint">Posez une question</string>
     <string name="helper_send">Envoyer</string>
@@ -29,8 +28,6 @@
     <string name="helper_open_page">Ouvrir la page</string>
     <string name="helper_open_page_for">Ouvrir la page pour %1$s</string>
     <string name="helper_settings_title">Réglages de l’assistant</string>
-    <string name="helper_model_adds">L’assistant fonctionne déjà sans téléchargement. L’IA facultative ajoute des réponses plus naturelles, rédigées sur ce téléphone.</string>
-    <string name="helper_model_size">Taille du téléchargement : %1$s Mo. Il occupe cet espace sur votre téléphone jusqu’à sa suppression. Le Wi-Fi est préférable.</string>
     <string name="helper_model_unsupported">Ce téléphone ne peut pas exécuter l’IA. L’assistant fonctionne quand même.</string>
     <string name="helper_model_downloading">Téléchargement : %1$d %%</string>
     <string name="helper_model_verifying">Vérification du téléchargement…</string>
@@ -49,7 +46,6 @@
     <string name="helper_failed_checksum">Le fichier téléchargé était endommagé et n’a pas été utilisé. Réessayez.</string>
     <string name="helper_failed_load">L’IA n’a pas pu démarrer sur ce téléphone. L’assistant fonctionne toujours.</string>
     <string name="helper_model_keep_open">Le téléchargement se met en pause si vous quittez cette page et reprend la prochaine fois là où il s’est arrêté.</string>
-    <string name="helper_model_source">Le fichier (environ %1$s Mo) vient d’un site public, huggingface.co. Ce site voit l’adresse internet de votre téléphone. Il ne voit ni Olive, ni votre compte, ni vos questions. Le téléchargement consomme des données et apparaît dans le stockage de l’application.</string>
     <string name="helper_try_again">Réessayer</string>
     <string name="helper_delete_partial">Supprimer le téléchargement partiel</string>
     <string name="helper_delete_partial_title">Supprimer le téléchargement partiel ?</string>

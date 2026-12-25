@@ -14,7 +14,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +51,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -89,10 +87,11 @@ internal data class OliveQuickMenuItem(
 /**
  * Renders the circular '+' trigger and its ultra-round pop-up menu card.
  * Item rows are composed only while [expanded] is true so closed overlays never duplicate tags.
- * Both sit at the bottom start, because the bottom end belongs to Quick Exit.
+ * Both sit at the bottom start. Quick Exit keeps the top end.
  *
  * @param bottomOffset Space above the navigation bar, less the 4dp the button adds itself.
- * @param menuClearance Space the open menu leaves above [bottomOffset] for the corner buttons.
+ * @param topClearance Space the open menu leaves at the top for a control that floats there.
+ * @param menuClearance Space the open menu leaves above [bottomOffset] for the menu button.
  */
 @Composable
 internal fun BoxScope.OliveQuickMenuOverlay(
@@ -103,6 +102,7 @@ internal fun BoxScope.OliveQuickMenuOverlay(
     items: List<OliveQuickMenuItem>,
     bottomOffset: Dp = 8.dp,
     menuClearance: Dp = 72.dp,
+    topClearance: Dp = 0.dp,
 ) {
     val context = LocalContext.current
     val motion = remember(context) { isMotionEnabled(context) }
@@ -140,8 +140,8 @@ internal fun BoxScope.OliveQuickMenuOverlay(
     AnimatedVisibility(
         visible = expanded,
         modifier = Modifier.align(Alignment.BottomStart)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-            .padding(end = OliveSpace.lg, start = OliveSpace.lg, bottom = bottomOffset + menuClearance)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(end = OliveSpace.lg, start = OliveSpace.lg, top = topClearance, bottom = bottomOffset + menuClearance)
             .widthIn(min = 248.dp, max = 328.dp)
             .semantics { paneTitle = menuTitle }
             .walkthroughTarget(listTag)
@@ -158,7 +158,7 @@ internal fun BoxScope.OliveQuickMenuOverlay(
             transformOrigin = TransformOrigin(if (ltr) 0f else 1f, 1f),
         ) else ExitTransition.None,
     ) {
-        val cardShape = oliveCorners(30.dp)
+        val cardShape = oliveCorners(24.dp)
         Surface(
             // Closing rows leave the accessibility tree at once, even while the exit animation finishes.
             modifier = Modifier.oliveLayer(OliveLevel.Floating, cardShape)
@@ -198,8 +198,6 @@ internal fun BoxScope.OliveQuickMenuOverlay(
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
             .padding(start = OliveSpace.lg, bottom = bottomOffset + 4.dp)
             .size(56.dp)
-            .oliveGloss(CircleShape)
-            .border(1.5.dp, OliveDepth.mint.copy(alpha = .6f), CircleShape)
             .walkthroughTarget(toggleTag)
             .testTag(toggleTag)
             .accessibilityTraversal(AccessibilityTraversalOrder.PersistentActions)
@@ -208,18 +206,14 @@ internal fun BoxScope.OliveQuickMenuOverlay(
                 stateDescription = toggleState
             },
     ) {
-        Icon(Icons.Outlined.Add, null, Modifier.size(26.dp).rotate(rotation))
+        Icon(Icons.Outlined.Add, null, Modifier.size(30.dp).rotate(rotation))
     }
 }
 
 @Composable
 private fun OliveQuickMenuRow(item: OliveQuickMenuItem, modifier: Modifier = Modifier, onActivate: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val dark = LocalOliveDark.current
-    val container = when {
-        item.emergency -> scheme.errorContainer
-        else -> oliveTintWash(item.tint, RaisedPaper, if (dark) .15f else .07f)
-    }
+    val container = if (item.emergency) scheme.errorContainer else RaisedPaper
     val content = when {
         !item.enabled -> scheme.onSurfaceVariant
         item.emergency -> scheme.onErrorContainer
@@ -233,7 +227,7 @@ private fun OliveQuickMenuRow(item: OliveQuickMenuItem, modifier: Modifier = Mod
     Surface(
         onClick = onActivate,
         enabled = item.enabled,
-        shape = OlivePill,
+        shape = oliveCorners(16.dp),
         color = container,
         contentColor = content,
         modifier = modifier.fillMaxWidth().walkthroughTarget(item.testTag).testTag(item.testTag),
@@ -244,7 +238,7 @@ private fun OliveQuickMenuRow(item: OliveQuickMenuItem, modifier: Modifier = Mod
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            OliveIconBadge(item.icon, badgeTint, 36.dp, filled = true)
+            OliveIconBadge(item.icon, badgeTint, 42.dp, filled = true)
             Text(
                 stringResource(item.labelRes),
                 Modifier.weight(1f),
@@ -252,18 +246,12 @@ private fun OliveQuickMenuRow(item: OliveQuickMenuItem, modifier: Modifier = Mod
                 fontWeight = if (item.emergency) FontWeight.SemiBold else FontWeight.Medium,
                 color = content,
             )
-            Box(
-                Modifier.size(26.dp).clip(CircleShape)
-                    .background(if (item.emergency) content.copy(alpha = .12f) else scheme.surfaceContainerHighest.copy(alpha = .65f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                    null,
-                    Modifier.size(16.dp),
-                    tint = if (item.emergency) content else scheme.onSurfaceVariant,
-                )
-            }
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                null,
+                Modifier.size(20.dp),
+                tint = if (item.emergency) content else scheme.onSurfaceVariant,
+            )
         }
     }
 }

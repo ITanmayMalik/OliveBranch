@@ -1,41 +1,22 @@
 // All safe app roles, shows safety plan content to permitted roles.
 package com.olive.app.ui.users.shared.safetyplan
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.CloudDone
-import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.SupportAgent
-import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -43,23 +24,18 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.SafetyPlanIntake
 import com.olive.app.data.safety.SAFETY_CHECKLIST_SECTIONS
 import com.olive.app.data.safety.SafetyDocument
-import com.olive.app.data.safety.SafetyPlan
-import com.olive.app.data.safety.SharedSafetyPlan
 import com.olive.app.data.safety.readSafetyChecklist
 import com.olive.app.data.safety.safetyChecklistAttachmentTag
+import com.olive.app.data.safety.safetyPlanSectionPrompts
 import com.olive.app.data.safety.writeSafetyChecklist
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.AccessibleMessage
-import com.olive.app.ui.shared.LightSage
 import com.olive.app.ui.shared.LoadingSkeleton
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveButton as Button
@@ -70,8 +46,6 @@ import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.SkeletonLayout
 import com.olive.app.ui.shared.walkthroughTarget
 import com.olive.app.ui.users.shared.navigation.*
-import com.olive.app.ui.users.shared.navigation.FormColumn
-import com.olive.app.ui.users.shared.navigation.Heading
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.onboarding.SafetyPlanQuestionnaireDialog
 import com.olive.app.ui.users.user.documents.SafetyDocumentUploadFlow
@@ -87,152 +61,6 @@ private data class SafetyAttachmentTarget(
 
 private data class ChecklistCompletion(val prepared: Int, val total: Int) {
     val complete get() = total > 0 && prepared == total
-}
-
-/** Segmented Primary / Backup plan switcher matching Olive Design Kit rhythm. */
-@Composable
-private fun SafetyPlanSegmentedTabs(
-    backup: Boolean,
-    primaryComplete: Boolean,
-    backupComplete: Boolean,
-    onSelect: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val context = LocalContext.current
-    val motion = remember(context) { isMotionEnabled(context) }
-    val dark = LocalOliveDark.current
-    val trackColor = if (dark) OliveDepth.segmentTrackDark else OliveDepth.segmentTrackLight
-    val thumbColor = if (dark) OliveDepth.segmentActiveDark else OliveLight.Paper
-    val borderColor = if (dark) OliveDepth.mint else OliveDepth.petrol.copy(alpha = .24f)
-    val thumbShape = OlivePill
-    val position by animateFloatAsState(
-        targetValue = if (backup) 1f else 0f,
-        animationSpec = if (motion) spring(dampingRatio = .82f, stiffness = Spring.StiffnessMediumLow) else snap(),
-        label = "Safety plan segment",
-    )
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(OlivePill)
-            .then(if (dark) Modifier.border(1.dp, OliveHairline, OlivePill) else Modifier)
-            .background(trackColor)
-            .padding(4.dp)
-            .selectableGroup()
-            .height(IntrinsicSize.Min)
-            .drawBehind {
-                val width = size.width / 2f
-                val x = if (layoutDirection == LayoutDirection.Ltr) position * width else size.width - (position + 1f) * width
-                val outline = thumbShape.createOutline(Size(width, size.height), layoutDirection, this)
-                translate(left = x) {
-                    drawOutline(outline, thumbColor)
-                    drawOutline(
-                        outline,
-                        borderColor,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = (if (dark) 1.5f else 1f).dp.toPx()),
-                    )
-                }
-            },
-    ) {
-        listOf(
-            Triple(false, R.string.safety_primary, primaryComplete to "safety_primary"),
-            Triple(true, R.string.safety_backup, backupComplete to "safety_backup"),
-        ).forEach { (isBackup, labelRes, meta) ->
-            val (complete, tag) = meta
-            val selected = backup == isBackup
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(thumbShape)
-                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(isBackup) })
-                    .heightIn(min = 48.dp)
-                    .padding(horizontal = OliveSpace.sm, vertical = OliveSpace.xs)
-                    .walkthroughTarget(tag)
-                    .testTag(tag),
-                contentAlignment = Alignment.Center,
-            ) {
-                SafetyPlanTabLabel(
-                    label = stringResource(labelRes),
-                    complete = complete,
-                    selected = selected,
-                )
-            }
-        }
-    }
-}
-
-/**
- * Composes the safety plan tab label UI element.
- *
- * @param label Accessible label or display caption.
- * @param complete Whether the plan checklist is fully complete.
- * @param selected Whether this segment is currently active.
- */
-@Composable
-private fun SafetyPlanTabLabel(label: String, complete: Boolean, selected: Boolean) {
-    val completeLabel = stringResource(R.string.safety_conflict_complete)
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = if (complete) Modifier.semantics { stateDescription = completeLabel } else Modifier,
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        if (complete) {
-            Icon(
-                Icons.Outlined.Check,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = scheme.primary,
-            )
-        }
-    }
-}
-
-/** Shows where the latest edit is: being saved, syncing, waiting for a connection, or done. */
-@Composable
-private fun SafetySyncStatus(saving: Boolean, syncing: Boolean, waiting: Boolean, hasConflicts: Boolean) {
-    val (label, icon, tint) = when {
-        saving -> Triple(R.string.safety_saving, Icons.Outlined.Sync, OliveTileColor.Sky)
-        syncing -> Triple(R.string.safety_syncing, Icons.Outlined.Sync, OliveTileColor.Sky)
-        waiting -> Triple(R.string.safety_saved_waiting, Icons.Outlined.CloudQueue, OliveTileColor.Honey)
-        else -> Triple(R.string.safety_saved, Icons.Outlined.CloudDone, OliveTileColor.Leaf)
-    }
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        val wash = oliveTintWash(tint, ElevatedPaper, .14f)
-        val content = oliveReadableTint(tint, wash)
-        Row(
-            modifier = Modifier.clip(OlivePill).background(wash)
-                .padding(horizontal = 10.dp, vertical = OliveSpace.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = content)
-            Text(
-                stringResource(label),
-                style = MaterialTheme.typography.labelMedium,
-                color = content,
-                modifier = Modifier.testTag("safety_save_status"),
-            )
-        }
-        if (hasConflicts) {
-            OliveChip(
-                text = stringResource(R.string.safety_conflicts_title),
-                icon = Icons.Outlined.WarningAmber,
-                tint = MaterialTheme.colorScheme.error,
-            )
-        }
-    }
 }
 
 /**
@@ -271,6 +99,13 @@ internal fun SafetyPlanScreen(
     val hasAffectedPeople = ownerUid == session.coverAccountId && !session.profile?.affectedNames.isNullOrBlank()
     val intake = if (ownerUid == session.coverAccountId) session.profile?.safetyIntake ?: SafetyPlanIntake() else SafetyPlanIntake()
     val defaults = remember(context, hasAffectedPeople, intake) { safetyDefaults(context, hasAffectedPeople, intake) }
+    // Prompts the plan already uses, offered again as one-tap answers.
+    val suggestionsBySection = remember(context, hasAffectedPeople, intake) {
+        SAFETY_CHECKLIST_SECTIONS.associateWith { section ->
+            (safetyPlanSectionPrompts(context, section, intake, hasAffectedPeople) +
+                safetyPlanSectionPrompts(context, section)).distinct()
+        }
+    }
     var questionnaireOpen by rememberSaveable(ownerUid) { mutableStateOf(false) }
     // Stop this screen's plan listener when it leaves composition.
     DisposableEffect(lease) { onDispose { controller.close(lease) } }
@@ -385,6 +220,14 @@ internal fun SafetyPlanScreen(
     }
     // Return to the top when switching between primary and backup plans.
     LaunchedEffect(backup) { state.scrollToItem(0) }
+    // The last sections cannot reach the top of the list, so a tapped tab stays selected until the user scrolls.
+    var tappedSection by remember(backup) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(state, backup) {
+        state.interactionSource.interactions.collect { if (it is DragInteraction.Start) tappedSection = null }
+    }
+    val visibleSection by remember {
+        derivedStateOf { (state.firstVisibleItemIndex - 1).coerceIn(SAFETY_CHECKLIST_SECTIONS.indices) }
+    }
     openedDocument?.let { (document, file) ->
         LaunchedEffect(plan, documentController.state.files) {
             if (plan == null || documentController.state.files.none { it.id == document.id }) {
@@ -461,58 +304,17 @@ internal fun SafetyPlanScreen(
                         },
                         modifier = Modifier.walkthroughTarget("safety_plan_tabs").testTag("safety_plan_tabs"),
                     )
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                            .walkthroughTarget("safety_section_jumps"),
-                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SAFETY_CHECKLIST_SECTIONS.forEachIndexed { index, section ->
-                            val complete = sectionsByPlan.getValue(prefix)[section]?.complete == true
-                            val label = when (section) {
-                                "documents" -> R.string.safety_documents_jump
-                                "grab" -> R.string.safety_grab_jump
-                                else -> safetySectionLabel(section)
-                            }
-                            val darkChip = LocalOliveDark.current
-                            Surface(
-                                onClick = { leaveEditor(); scope.launch { state.scrollToItem(index + 1) } },
-                                enabled = plan != null,
-                                shape = OlivePill,
-                                color = when {
-                                    complete && darkChip -> OliveDepth.segmentActiveDark
-                                    complete -> SageGreen
-                                    darkChip -> OliveDepth.slate
-                                    else -> OliveDepth.pearl
-                                },
-                                contentColor = if (complete && darkChip) OliveDepth.mint else MaterialTheme.colorScheme.onSurface,
-                                border = if (complete) BorderStroke(1.dp, if (darkChip) OliveDepth.mint else OliveDepth.petrol) else null,
-                                modifier = Modifier.heightIn(min = 48.dp)
-                                    .testTag("safety_jump_$section")
-                                    .semantics { if (complete) stateDescription = completeLabel },
-                            ) {
-                                Row(
-                                    Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                ) {
-                                    if (complete) {
-                                        Icon(
-                                            Icons.Outlined.Check,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                    Text(
-                                        stringResource(label),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    SafetySectionTabs(
+                        selected = tappedSection ?: visibleSection,
+                        enabled = plan != null,
+                        complete = { sectionsByPlan.getValue(prefix)[it]?.complete == true },
+                        onSelect = { index ->
+                            leaveEditor()
+                            tappedSection = index
+                            scope.launch { state.scrollToItem(index + 1) }
+                        },
+                        modifier = Modifier.walkthroughTarget("safety_section_jumps"),
+                    )
                 }
                 if (controller.loadingPlan) LoadingSkeleton(SkeletonLayout.Checklist)
                 // At large text the card scrolls with the list so the checklist keeps enough height.
@@ -536,65 +338,41 @@ internal fun SafetyPlanScreen(
                                     progressBarRangeInfo = ProgressBarRangeInfo(ratio, 0f..1f)
                                 },
                         ) {
-                            OliveHero(accent = OliveTileColor.Leaf) {
-                                FlowRow(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    itemVerticalAlignment = Alignment.CenterVertically,
+                            OliveSection {
+                                Column(
+                                    Modifier.padding(OliveSpace.lg),
+                                    verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
                                 ) {
-                                    Text(
-                                        stringResource(R.string.safety_checklist_progress),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.semantics { heading() },
-                                    )
-                                    Text(
-                                        stringResource(R.string.safety_prepared_count, selectedCompletion.prepared, selectedCompletion.total),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                                LinearProgressIndicator(
-                                    progress = { ratio.coerceIn(0f, 1f) },
-                                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(OlivePill),
-                                    color = androidx.compose.ui.graphics.Color.White,
-                                    trackColor = androidx.compose.ui.graphics.Color.White.copy(alpha = .24f), drawStopIndicator = {},
-                                )
-                                // A storage failure replaces the status with an error and a retry below.
-                                if (controller.error != R.string.safety_storage_error) {
-                                    val syncLabel = stringResource(
-                                        when {
-                                            controller.saving > 0 -> R.string.safety_saving
-                                            controller.syncing -> R.string.safety_syncing
-                                            plan.hasConflicts -> R.string.safety_conflicts_title
-                                            plan.pending -> R.string.safety_saved_waiting
-                                            else -> R.string.safety_saved
-                                        },
-                                    )
-                                    Row(
-                                        Modifier.clip(OlivePill)
-                                            .background(androidx.compose.ui.graphics.Color.White.copy(alpha = .16f))
-                                            .padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    FlowRow(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        itemVerticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Icon(
-                                            when {
-                                                plan.hasConflicts -> Icons.Outlined.WarningAmber
-                                                plan.pending || controller.saving > 0 -> Icons.Outlined.CloudQueue
-                                                else -> Icons.Outlined.CloudDone
-                                            },
-                                            null,
-                                            Modifier.size(16.dp),
-                                            tint = androidx.compose.ui.graphics.Color.White,
+                                        Text(
+                                            stringResource(R.string.safety_checklist_progress),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            modifier = Modifier.semantics { heading() },
                                         )
                                         Text(
-                                            syncLabel,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = androidx.compose.ui.graphics.Color.White,
-                                            modifier = Modifier.testTag("safety_save_status"),
+                                            stringResource(R.string.safety_prepared_count, selectedCompletion.prepared, selectedCompletion.total),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.primary,
                                         )
                                     }
+                                    LinearProgressIndicator(
+                                        progress = { ratio.coerceIn(0f, 1f) },
+                                        modifier = Modifier.fillMaxWidth().height(10.dp).clip(OlivePill),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        trackColor = OliveProgressTrack,
+                                        drawStopIndicator = {},
+                                    )
+                                    // A storage failure replaces the status with an error and a retry below.
+                                    if (controller.error != R.string.safety_storage_error) SafetySyncStatus(
+                                        saving = controller.saving > 0,
+                                        syncing = controller.syncing,
+                                        waiting = plan.pending,
+                                        hasConflicts = plan.hasConflicts,
+                                    )
                                 }
                             }
                         }
@@ -608,8 +386,7 @@ internal fun SafetyPlanScreen(
                 LazyColumn(
                     Modifier.fillMaxSize().oliveScrollbar(state).testTag("safety_plan_page"),
                     state = state,
-                    // Extra bottom room keeps the last controls clear of Quick Exit.
-                    contentPadding = PaddingValues(bottom = 96.dp),
+                    contentPadding = PaddingValues(bottom = OliveSpace.xxl),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     // Always present so walkthrough and section jump indices stay stable.
@@ -665,6 +442,7 @@ internal fun SafetyPlanScreen(
                                             )
                                         }
                                     } else null,
+                                    suggestions = suggestionsBySection[section].orEmpty(),
                                 ) }
                             }
                         }

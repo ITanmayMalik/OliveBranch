@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="messages_v4_code_incomplete">أدخل الرمز كاملًا.</string>
+    <string name="messages_v4_code_too_many">محاولات كثيرة جدًا. انتظر قليلًا ثم حاول مرة أخرى.</string>
+    <string name="messages_v4_letter_keyboard">استخدام الحروف</string>
+    <string name="messages_v4_number_keyboard">استخدام الأرقام</string>
+</resources>

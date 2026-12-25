@@ -2,6 +2,7 @@
 package com.olive.app.ui.covers.fitness
 
 import com.olive.app.ui.shared.OliveTextButton as TextButton
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -93,9 +95,10 @@ private fun CaloriesOverview(snapshot: FitnessSnapshot) {
             val calorieProgress = (totals.calories / profile.calorieGoal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
             LinearProgressIndicator(
                 progress = { calorieProgress },
-                modifier = Modifier.fillMaxWidth().height(10.dp).clip(CircleShape)
+                modifier = Modifier.fillMaxWidth().height(12.dp).clip(CircleShape)
                     .clearAndSetSemantics { },
                 trackColor = OliveProgressTrack,
+                gapSize = 0.dp,
                 drawStopIndicator = {},
             )
         }
@@ -114,13 +117,13 @@ private fun MacroOverview(snapshot: FitnessSnapshot) {
     FitnessFoodCard {
         Column(
             Modifier.fillMaxWidth().padding(OliveSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         ) {
             NutritionProgress(stringResource(R.string.carbohydrates), totals.carbohydrateGrams,
-                profile.carbohydrateGoal, OliveTileColor.Honey)
-            NutritionProgress(stringResource(R.string.fat), totals.fatGrams, profile.fatGoal, OliveTileColor.Plum)
+                profile.carbohydrateGoal, CarbohydrateGold)
+            NutritionProgress(stringResource(R.string.fat), totals.fatGrams, profile.fatGoal, FatPlum)
             NutritionProgress(stringResource(R.string.protein), totals.proteinGrams, profile.proteinGoal,
-                OliveTileColor.Teal)
+                ProteinGreen)
         }
     }
 }
@@ -183,17 +186,24 @@ private fun NutritionProgress(label: String, value: Float, goal: Int, tint: Colo
         modifier = Modifier.fillMaxWidth().clearAndSetSemantics {
             contentDescription = "$label, ${value.displayAmount()} / $goal g"
         },
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, style = MaterialTheme.typography.labelLarge)
-            Text("${value.displayAmount()} / $goal g", style = MaterialTheme.typography.bodySmall.tabularDigits, color = FitnessSubtle)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            ) {
+                Spacer(Modifier.size(12.dp).background(tint, CircleShape))
+                Text(label, style = MaterialTheme.typography.titleSmall)
+            }
+            Text("${value.displayAmount()} / $goal g", style = MaterialTheme.typography.titleSmall.tabularDigits)
         }
         LinearProgressIndicator(
             progress = { progress },
-            modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).clearAndSetSemantics { },
-            color = oliveReadableTint(tint, ElevatedPaper),
+            modifier = Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).clearAndSetSemantics { },
+            color = tint,
             trackColor = OliveProgressTrack,
+            gapSize = 0.dp,
             drawStopIndicator = {},
         )
     }

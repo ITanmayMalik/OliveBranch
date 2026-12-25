@@ -57,7 +57,6 @@
     <string name="staff_queue_empty_message">Personne ne vous attend pour le moment. Les nouveaux messages apparaîtront ici.</string>
     <string name="staff_queue_disconnected">Les discussions ne sont pas connectées. Des personnes attendent peut-être. Saisissez votre mot de passe pour vous reconnecter.</string>
     <string name="staff_queue_reconnect">Se reconnecter</string>
-    <string name="staff_resources_help">Trouvez des lignes d’aide et des refuges à partager.</string>
     <string name="staff_account_title">Votre compte</string>
     <string name="staff_group_open">Développé</string>
     <string name="staff_group_closed">Réduit</string>

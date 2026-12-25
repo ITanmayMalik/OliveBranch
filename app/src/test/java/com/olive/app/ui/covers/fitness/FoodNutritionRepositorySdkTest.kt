@@ -115,4 +115,18 @@ class FoodNutritionRepositorySdkTest {
         val signedInRepo = FoodNutritionRepository(client, signedIn = { true }) { functions }
         assertFalse(signedInRepo.search("rice").needsSignIn)
     }
+    @Test
+    fun barcodeWithoutAnAccountUsesThePublicPackagedFoodSource() = runBlocking<Unit> {
+        failure = mock(FirebaseFunctionsException::class.java)
+        `when`((failure as FirebaseFunctionsException).code).thenReturn(FirebaseFunctionsException.Code.UNAUTHENTICATED)
+        body = """{"product":{"code":"0049000006346","product_name":"Cola","nutriments":{"energy-kcal_100g":42,"proteins_100g":0,"carbohydrates_100g":10.6,"fat_100g":0}}}"""
+        val found = repo.lookupBarcode("0049000006346")
+        assertEquals("Cola", found.foods.single().name)
+        assertEquals(0, found.providerFailures)
+        assertTrue(http.single().url.encodedPath.endsWith("/product/0049000006346"))
+        status = 404
+        assertEquals(FoodSearchResult(), repo.lookupBarcode("0049000006346"))
+        status = 503
+        assertEquals(2, repo.lookupBarcode("0049000006346").providerFailures)
+    }
 }

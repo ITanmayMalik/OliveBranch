@@ -18,14 +18,12 @@
     <string name="contact_new_message">Mensaje nuevo</string>
     <string name="contact_message_action">Mensaje</string>
     <string name="contact_places_title">Tu espacio</string>
-    <string name="contact_location_help">Ve los lugares que las personas comparten contigo, cuando ellas lo deciden.</string>
     <string name="contact_visibility_title">Qué puedes ver</string>
     <string name="contact_can_see">Puedes ver</string>
     <string name="contact_can_see_help">Los mensajes que te envían, y las notas, archivos, planes de seguridad o lugares que alguien decide compartir contigo.</string>
     <string name="contact_cannot_see">No puedes ver</string>
     <string name="contact_cannot_see_help">Nada que no hayan compartido, incluidos sus otros chats. Pueden dejar de compartir, y es su decisión.</string>
     <string name="contact_help_title">Cómo ayudar con seguridad</string>
-    <string name="contact_help_footer">No tienes que resolverlo todo. Estar disponible y tranquilo ayuda.</string>
     <string name="contact_help_listen">Escucha</string>
     <string name="contact_help_listen_detail">Deja que cuente tanto o tan poco como quiera.</string>
     <string name="contact_help_believe">Cree en esa persona</string>

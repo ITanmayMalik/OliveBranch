@@ -36,6 +36,7 @@ import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.user.dashboard.LocalLocationPermissionRequest
 import com.olive.app.ui.users.user.documents.SafetyDocumentUploadFlow
 import com.olive.app.ui.users.user.documents.SafetyDocumentViewer
+import com.olive.app.ui.users.user.documents.rememberDocumentUploadSources
 import java.io.File
 import java.time.LocalTime
 import java.time.ZoneId
@@ -113,6 +114,10 @@ internal fun PrivateNotes(session: SessionViewModel) {
     var undoVersion by remember { mutableIntStateOf(0) }
     var undoShown by remember { mutableStateOf(false) }
     val notesListState = rememberLazyStaggeredGridState()
+    // Private words, so they stay in memory only and are never written to saved state.
+    // The session keeps them while another page is open, and drops them on exit.
+    val quickNoteDraft = session.runtime.state.quickNoteDraft?.takeIf { it.ownerUid == session.coverAccountId }
+    val quickNote = quickNoteDraft?.text.orEmpty()
     var lastBoardFilter by remember { mutableStateOf(shownKind to newestFirst) }
     LaunchedEffect(shownKind, newestFirst) {
         val current = shownKind to newestFirst
@@ -150,7 +155,7 @@ internal fun PrivateNotes(session: SessionViewModel) {
         selectedAttachments = entry?.attachmentIds.orEmpty().toSet()
         editorOpen = true
     }
-    /** Offers Undo and lets the capture bar step out from under the message. */
+    /** Offers Undo and lets the quick note bar step out from under the message. */
     fun showUndo(message: String, action: () -> Unit) {
         undoVersion++
         offerUndo(message, action)
@@ -184,6 +189,12 @@ internal fun PrivateNotes(session: SessionViewModel) {
     }
     val uid = session.coverAccountId
     val requestLocationPermission = LocalLocationPermissionRequest.current
+    /** Puts the map at the last position the phone knows, before any new fix arrives. */
+    fun showRecentLocation() {
+        if (currentLocationPoint == null) {
+            currentLocationPoint = recentMapPoint(context, uid ?: "current", uiText(R.string.current_location))
+        }
+    }
     /** Displays current location fix on the incident map picker. */
     fun showCurrentLocation() {
         scope.launch {
@@ -198,6 +209,7 @@ internal fun PrivateNotes(session: SessionViewModel) {
                     locationLookupFailed = true
                     return@launch
                 }
+                showRecentLocation()
                 val fix = DeviceLocation.currentCoordinates(context)
                 if (!editorOpen || editorVersion != requestVersion) return@launch
                 locationLookupFailed = fix == null
@@ -331,6 +343,11 @@ internal fun PrivateNotes(session: SessionViewModel) {
     }
     if (editorOpen) {
         val entry = session.privateEntries.firstOrNull { it.id == editingId }
+        val photoSources = rememberDocumentUploadSources(
+            session = session,
+            tags = { emptySet() },
+            onUploadQueued = { awaitedUploads = awaitedUploads + it },
+        )
         NoteEditorScreen(
             session = session,
             entry = entry,
@@ -388,13 +405,17 @@ internal fun PrivateNotes(session: SessionViewModel) {
                 locationSuggestions = emptyList()
             },
             onRetryLocationSearch = { locationSearchRetry++ },
-            onToggleMap = { incidentMapOpen = !incidentMapOpen },
+            onToggleMap = {
+                incidentMapOpen = !incidentMapOpen
+                if (incidentMapOpen) showRecentLocation()
+            },
             onPickMapPoint = { lat, lon ->
                 incidentLatitude = lat
                 incidentLongitude = lon
                 incidentLocation = uiText(R.string.incident_dropped_pin, lat, lon)
                 locationSuggestions = emptyList()
             },
+            onAttachPhotos = photoSources.media,
             onOpenAttachments = { attachmentMenuOpen = true },
             onOpenDocument = { doc ->
                 session.documents.download(doc) { resolved, local -> openedAttachment = resolved to local }
@@ -461,7 +482,8 @@ internal fun PrivateNotes(session: SessionViewModel) {
         filter = NoteBoardFilter(search, shownKind, newestFirst, gridView),
         selectedIds = selectedIds,
         trashedCount = trashed.size,
-        captureLifted = undoShown,
+        quickNote = quickNote,
+        quickNoteLifted = undoShown,
         actions = NoteBoardActions(
             onFilter = {
                 search = it.search
@@ -486,17 +508,25 @@ internal fun PrivateNotes(session: SessionViewModel) {
             },
             onShare = { sharingEntry = it },
             onNewNote = { openEditor(null) },
-            onNewChecklist = {
-                openEditor(null)
-                body = toChecklist("")
-            },
-            onNewAttachment = {
-                openEditor(null)
-                attachmentMenuOpen = true
-            },
             onNewIncident = {
                 openEditor(null)
                 kind = PrivateEntryKind.Incident
+            },
+            onQuickNote = {
+                session.runtime.state.quickNoteDraft = QuickNoteDraft(
+                    uid, quickNoteDraft?.entryId ?: java.util.UUID.randomUUID().toString(), it.take(NOTE_BODY_LIMIT),
+                )
+            },
+            onSaveQuickNote = {
+                val sent = quickNoteDraft ?: QuickNoteDraft(uid, java.util.UUID.randomUUID().toString(), "")
+                session.savePrivateEntry(null, PrivateEntryKind.Note, "", sent.text, newEntryId = sent.entryId) {
+                    val state = session.runtime.state
+                    state.quickNoteDraft?.takeIf { it.entryId == sent.entryId }?.let { left ->
+                        // Text typed while saving stays, under a new ID so it becomes its own note.
+                        state.quickNoteDraft = if (left.text == sent.text) null
+                        else left.copy(entryId = java.util.UUID.randomUUID().toString())
+                    }
+                }
             },
         ),
     )

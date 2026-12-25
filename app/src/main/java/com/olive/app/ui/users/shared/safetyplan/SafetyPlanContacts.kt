@@ -1,6 +1,7 @@
 // Trusted contact selection and explicit account linking controls for safety plans.
 package com.olive.app.ui.users.shared.safetyplan
 
+import android.util.Patterns
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,6 +59,36 @@ import com.olive.app.ui.users.shared.navigation.Field
 import java.util.UUID
 
 /**
+ * Builds a contact from whatever the user gave, or null when every field is empty.
+ *
+ * A missing name falls back to the best value given, so no list shows a blank row. Missing details stay
+ * empty, so nothing is ever shown as a phone number that the user did not type.
+ */
+internal fun partialSafeContact(id: String, name: String, relationship: String, details: String): SafeContact? {
+    val given = listOf(name, details, relationship).map(String::trim).firstOrNull(String::isNotEmpty) ?: return null
+    return SafeContact(
+        id,
+        name.trim().ifEmpty { given }.take(120),
+        details.trim().take(200),
+        relationship = relationship.trim().take(120),
+    )
+}
+
+/** Checks a phone number or email only when something was typed. */
+internal fun contactDetailsValid(details: String): Boolean {
+    val value = details.trim()
+    return when {
+        value.isEmpty() -> true
+        '@' in value -> Patterns.EMAIL_ADDRESS.matcher(value).matches()
+        else -> value.count(Char::isDigit) >= 3
+    }
+}
+
+/** Second line of a contact: relationship and details, without repeating the name. */
+internal fun safeContactSummary(name: String, relationship: String, details: String): String =
+    listOf(relationship, details).filter { it.isNotBlank() && it != name }.distinct().joinToString(" · ")
+
+/**
  * Lets the user choose which trusted contacts may view this safety plan.
  *
  * @param items Current checklist items backing this contacts section.
@@ -93,11 +124,6 @@ internal fun SafetyPlanContactPicker(
     )
     // Only the plan owner can change linked trusted contacts.
     if (editable) {
-        Text(
-            stringResource(R.string.safety_contact_picker_help),
-            style = MaterialTheme.typography.bodySmall,
-            color = Muted,
-        )
         if (contacts.isEmpty()) Text(
             stringResource(R.string.no_contacts_yet_adding_one_is_optional),
             style = MaterialTheme.typography.bodyMedium,
@@ -112,7 +138,8 @@ internal fun SafetyPlanContactPicker(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
                     color = ElevatedPaper,
-                    border = BorderStroke(0.5.dp, OliveHairline),
+                    border = if (contact.id in selectedIds) BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                    else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 ) {
                     Column(
                         Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm),
@@ -135,19 +162,13 @@ internal fun SafetyPlanContactPicker(
                                 modifier = Modifier.testTag("safety_contact_${contact.id}")
                                     .semantics { contentDescription = selectionDescription },
                             )
-                            OliveAvatar(contact.name, size = 34.dp)
+                            OliveAvatar(contact.name, size = 42.dp)
                             Spacer(Modifier.width(OliveSpace.xs))
                             Column(Modifier.weight(1f)) {
                                 Text(contact.name, style = MaterialTheme.typography.titleSmall)
-                                if (contact.relationship.isNotBlank()) {
-                                    Text(
-                                        contact.relationship,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Muted,
-                                    )
-                                }
-                                Text(
-                                    contact.details,
+                                val summary = safeContactSummary(contact.name, contact.relationship, contact.details)
+                                if (summary.isNotBlank()) Text(
+                                    summary,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Muted,
                                 )
@@ -202,25 +223,20 @@ internal fun SafetyPlanContactPicker(
                     modifier = Modifier.semantics { heading() },
                 )
                 Field(
-                    stringResource(R.string.contact_name),
+                    stringResource(R.string.ui_contact_name_optional),
                     name,
                     "safety_contact_name",
-                    error = if (showContactErrors && name.isBlank()) stringResource(R.string.ui_name_required) else null,
-                    shakeTrigger = contactShake,
-                ) {
-                    name = it.take(120)
-                    showContactErrors = false
-                }
+                ) { name = it.take(120) }
                 Field(
                     stringResource(R.string.contact_relationship),
                     relationship,
                     "safety_contact_relationship",
                 ) { relationship = it.take(120) }
                 Field(
-                    stringResource(R.string.phone_or_email),
+                    stringResource(R.string.ui_phone_or_email_optional),
                     details,
                     "safety_contact_details",
-                    error = if (showContactErrors && details.isBlank()) stringResource(R.string.enter_a_name_and_a_phone_number_or_email) else null,
+                    error = if (showContactErrors && !contactDetailsValid(details)) stringResource(R.string.plan4_contact_format) else null,
                     shakeTrigger = contactShake,
                 ) {
                     details = it.take(200)
@@ -228,18 +244,17 @@ internal fun SafetyPlanContactPicker(
                 }
                 Button(
                     onClick = {
-                        if (name.isBlank() || details.isBlank()) {
+                        if (!contactDetailsValid(details)) {
                             showContactErrors = true
                             contactShake += 1
                         } else {
-                            val contact = SafeContact(
-                                UUID.randomUUID().toString(),
-                                name.trim(),
-                                details.trim(),
-                                relationship = relationship.trim(),
-                            )
-                            onContactsChange?.invoke(contacts + contact)
-                            onItemsChange(items + safetyPlanContactItem(contact))
+                            // Nothing typed just closes the form. A contact is never required.
+                            partialSafeContact(
+                                UUID.randomUUID().toString(), name, relationship, details,
+                            )?.let { contact ->
+                                onContactsChange?.invoke(contacts + contact)
+                                onItemsChange(items + safetyPlanContactItem(contact))
+                            }
                             name = ""
                             details = ""
                             relationship = ""
@@ -281,10 +296,11 @@ internal fun SafetyPlanContactPicker(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
-                OliveAvatar(contact.name, size = 34.dp)
+                OliveAvatar(contact.name, size = 42.dp)
                 Column {
                     Text(contact.name, style = MaterialTheme.typography.titleSmall)
-                    Text(contact.details, style = MaterialTheme.typography.bodySmall, color = Muted)
+                    val summary = safeContactSummary(contact.name, "", contact.details)
+                    if (summary.isNotBlank()) Text(summary, style = MaterialTheme.typography.bodySmall, color = Muted)
                 }
             }
         }
@@ -308,6 +324,7 @@ internal fun TrustedContactLinkPicker(
     unavailableUids: Set<String>,
     enabled: Boolean,
     tag: String,
+    showHelp: Boolean = true,
     onSelected: (String) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -318,7 +335,7 @@ internal fun TrustedContactLinkPicker(
             stringResource(R.string.trusted_link_title),
             style = MaterialTheme.typography.labelLarge,
         )
-        Text(
+        if (showHelp) Text(
             stringResource(R.string.trusted_link_help),
             style = MaterialTheme.typography.bodySmall,
             color = Muted,

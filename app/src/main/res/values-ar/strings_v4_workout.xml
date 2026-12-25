@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitness_map_full_screen">خريطة بملء الشاشة</string>
+    <string name="fitness_map_exit_full_screen">إنهاء ملء الشاشة</string>
+    <string name="fitness_map_heading_up">اتجاه السير للأعلى</string>
+    <string name="fitness_map_north_up">الشمال للأعلى</string>
+</resources>

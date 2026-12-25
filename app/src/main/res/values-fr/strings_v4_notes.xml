@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notes_v4_new_note">Nouvelle note</string>
+    <string name="notes_v4_new_incident">Nouvel incident</string>
+    <string name="notes_v4_photos">Photos</string>
+    <string name="notes_v4_checklist">Liste</string>
+    <string name="notes_v4_upload">Importer</string>
+    <string name="notes_v4_pin">Épingler</string>
+    <string name="notes_v4_unpin">Détacher</string>
+    <string name="notes_v4_when">Quand cela s\'est passé</string>
+    <string name="notes_v4_more">Plus</string>
+</resources>

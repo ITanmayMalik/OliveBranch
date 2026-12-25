@@ -34,6 +34,8 @@ import com.olive.app.ui.users.user.location.InteractiveLocationMap
 import com.olive.app.ui.users.user.account.SettingsSection
 import com.olive.app.ui.users.user.account.SettingsCategory
 import com.olive.app.ui.users.user.account.SettingsHeading
+import com.olive.app.ui.users.user.account.SettingsTabs
+import com.olive.app.ui.users.user.account.UpdateAppSection
 import com.olive.app.ui.users.user.account.accountSettingsTabs
 
 
@@ -88,19 +90,19 @@ internal fun OrganizationSettings(
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 OliveTopBar(
-                    title = {},
+                    // The appearance cord hangs from the end of this bar, so the title stops before it.
+                    title = { SettingsHeading(Modifier.padding(end = 44.dp)) },
                     leading = {
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack, uiText(R.string.ui_back))
                         }
                     },
                 )
-                // The appearance cord hangs over the end of the top bar and title, above the tabs.
-                SettingsHeading(
-                    Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg)
-                        .padding(top = OliveSpace.xs, bottom = OliveSpace.sm),
-                )
-                OrganizationSettingsTabs(selectedTab) { selectedTab = it }
+                SettingsTabs(
+                    accountSettingsTabs,
+                    selectedTab,
+                    Modifier.padding(start = 12.dp, end = 62.dp, bottom = OliveSpace.sm),
+                ) { selectedTab = it }
                 FormColumn(scrollResetKey = selectedTab) {
                     when (selectedTab) {
                         SettingsCategory.Permissions -> SafePermissionsSettings()
@@ -229,6 +231,7 @@ internal fun OrganizationSettings(
                     }
                 }
                 Status(session)
+                UpdateAppSection()
                 AppVersionFooter()
                 }
             }
@@ -236,39 +239,6 @@ internal fun OrganizationSettings(
                 modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp),
             )
         }
-    }
-}
-
-/**
- * Equal-width tabs whose labels wrap. Enlarged text stacks them so every label stays in view.
- *
- * @param selected Tab currently shown.
- * @param onSelect Called with the tab the user chooses.
- */
-@Composable
-private fun OrganizationSettingsTabs(selected: SettingsCategory, onSelect: (SettingsCategory) -> Unit) {
-    val uiText = rememberResourceText()
-    val stacked = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
-    val track = OliveTrack
-    val tabs: @Composable () -> Unit = {
-        accountSettingsTabs.forEach { tab ->
-            Tab(
-                selected = selected == tab,
-                onClick = { onSelect(tab) },
-                modifier = Modifier.testTag(tab.tag).then(
-                    if (stacked) {
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .background(if (selected == tab) track else Color.Transparent)
-                    } else Modifier,
-                ),
-                text = { Text(uiText(tab.label), textAlign = TextAlign.Center) },
-            )
-        }
-    }
-    if (stacked) {
-        Column(Modifier.fillMaxWidth().selectableGroup()) { tabs() }
-    } else {
-        SecondaryTabRow(selectedTabIndex = accountSettingsTabs.indexOf(selected).coerceAtLeast(0)) { tabs() }
     }
 }
 

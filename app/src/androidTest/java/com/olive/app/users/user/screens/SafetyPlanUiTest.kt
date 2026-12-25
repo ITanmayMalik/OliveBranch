@@ -70,14 +70,23 @@ class SafetyPlanUiTest : OliveUiTestBase() {
         return session
     }
 
+    // Opens a checklist answer in its large sheet, replaces the text and saves it.
+    private fun answer(tag: String, text: String) {
+        click(tag)
+        waitFor("safety_answer")
+        compose.onNodeWithTag("safety_answer").performTextReplacement(text)
+        compose.onNodeWithTag("safety_answer_save").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+    }
+
     // Checks the primary and backup save separately and remain available after restart step with the test's sample data.
     @Test
     fun primaryAndBackupSaveSeparatelyAndRemainAvailableAfterRestart() {
         val session = setup()
-        fill("safety_primary_documents", "Primary safe place")
+        answer("safety_primary_documents", "Primary safe place")
         click("safety_backup")
         waitFor("safety_backup_documents")
-        fill("safety_backup_documents", "Backup safe place")
+        answer("safety_backup_documents", "Backup safe place")
         compose.waitUntil(10_000) { session.safetyPlans.saving == 0 }
         compose.runOnIdle { session.navigation.quickExit() }
         waitCover()
@@ -188,10 +197,10 @@ class SafetyPlanUiTest : OliveUiTestBase() {
         click("safety_jump_contacts")
         compose.onNodeWithTag("safety_contact_existing_partner").performScrollTo().assertIsOff()
         click("safety_jump_destination")
-        fill("safety_primary_destination", "Stay with my sister")
+        answer("safety_primary_destination", "Stay with my sister")
         click("safety_backup")
         click("safety_jump_destination")
-        fill("safety_backup_destination", "Stay with a friend")
+        answer("safety_backup_destination", "Stay with a friend")
         compose.waitUntil(10_000) { session.safetyPlans.saving == 0 }
         compose.runOnIdle { session.navigation.quickExit() }
         waitCover()
@@ -280,9 +289,10 @@ class SafetyPlanUiTest : OliveUiTestBase() {
         compose.onNodeWithTag("safety_check_primary_documents_0").scrollClear().performClick()
             .assertIsOn()
         compose.onNodeWithTag("safety_add_primary_documents").scrollClear().performClick()
-        compose.onAllNodes(hasSetTextAction() and hasContentDescription("Important documents"))
-            .onLast()
-            .performScrollTo().performTextReplacement("Bring spare keys")
+        waitFor("safety_answer")
+        compose.onNodeWithTag("safety_answer").performTextReplacement("Bring spare keys")
+        compose.onNodeWithTag("safety_answer_save").performClick()
+        compose.waitForIdle()
         click("safety_jump_documents")
         compose.onNodeWithContentDescription("Driver’s licence / government-issued photo ID")
             .performScrollTo().assertExists()
@@ -302,11 +312,11 @@ class SafetyPlanUiTest : OliveUiTestBase() {
         click("safe_safety_plan")
         waitFor("safety_primary_documents")
         compose.onNodeWithTag("safety_check_primary_documents_0").performScrollTo().assertIsOn()
-        compose.onNode(hasSetTextAction() and hasText("Bring spare keys")).performScrollTo()
+        compose.onNode(hasText("Bring spare keys")).performScrollTo()
             .assertExists()
         compose.onNodeWithTag("safety_remove_primary_documents_$originalCount").scrollClear()
             .performClick()
-        compose.onNode(hasSetTextAction() and hasText("Bring spare keys")).assertDoesNotExist()
+        compose.onNode(hasText("Bring spare keys")).assertDoesNotExist()
     }
 
     // Checks the consultation explains local mode and document upload does not open apicker step with the test's sample data.

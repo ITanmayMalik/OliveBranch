@@ -95,8 +95,6 @@ class LocationActiveNavAndDashboardDeepUiTest {
                     points = listOf(own, dest),
                     ownPoint = own,
                     route = route,
-                    destinationName = "Shelter",
-                    routeWorking = false,
                     routeError = null,
                     navigating = true,
                     showOwnPointInBlue = true,

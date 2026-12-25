@@ -198,9 +198,6 @@ class KeyboardVisibilityUiTest : OliveUiTestBase() {
                     mapOf(uid to "keyboard_tester", "peer" to "Test Friend")
                 )
             )
-            // The accessibility suite exercises the separate quick-exit popup. Keep this
-            // fixture in the main window to measure the composer against its own IME insets.
-            session.messages.dismissChatQuickExitHint()
         }
         waitFor("message_body")
         compose.waitUntil(10_000) {

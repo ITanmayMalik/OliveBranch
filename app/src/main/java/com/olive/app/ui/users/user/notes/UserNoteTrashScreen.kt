@@ -103,7 +103,7 @@ internal fun Trash(
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth().oliveScrollbar(listState),
             state = listState,
-            contentPadding = PaddingValues(start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.xs, bottom = 112.dp),
+            contentPadding = PaddingValues(start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.xs, bottom = OliveSpace.xxl),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             item {
@@ -127,8 +127,8 @@ internal fun Trash(
                 var bodyRevealed by remember(entry.id) { mutableStateOf(false) }
                 Card(
                     Modifier.animateItem().fillMaxWidth().testTag("scratchpad_entry"),
-                    colors = CardDefaults.cardColors(containerColor = noteShade(entry.id, entry.kind), contentColor = Ink),
-                    border = BorderStroke(0.5.dp, OliveHairline),
+                    colors = CardDefaults.cardColors(containerColor = noteShade(entry.kind), contentColor = Ink),
+                    border = BorderStroke(1.dp, noteAccent(entry.kind).copy(alpha = .35f)),
                 ) {
                     Column(
                         Modifier.padding(start = OliveSpace.lg, end = OliveSpace.xs, top = OliveSpace.md, bottom = OliveSpace.sm),
@@ -210,7 +210,7 @@ internal fun PrivateEntryEditLog(
     LazyColumn(
         Modifier.fillMaxSize().oliveScrollbar(listState),
         state = listState,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -464,13 +464,13 @@ private fun IncidentPickerField(
     onClear: () -> Unit,
     onClick: () -> Unit,
 ) {
-    val colors = ButtonDefaults.outlinedButtonColors()
+    val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = if (enabled) colors.containerColor else colors.disabledContainerColor,
-        contentColor = if (enabled) colors.contentColor else colors.disabledContentColor,
-        border = ButtonDefaults.outlinedButtonBorder(enabled),
+        shape = OutlinedTextFieldDefaults.shape,
+        color = if (enabled) ElevatedPaper else scheme.surfaceVariant,
+        contentColor = if (enabled) Ink else scheme.onSurfaceVariant,
+        border = BorderStroke(1.dp, scheme.outline),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
@@ -539,7 +539,7 @@ internal fun NoteSharingDialog(
                     style = MaterialTheme.typography.bodySmall,
                 )
                 if (friends.isEmpty()) {
-                    Text(stringResource(R.string.location_no_friends), color = Muted)
+                    Text(stringResource(R.string.share_v4_needs_contact), color = Muted)
                 }
                 friends.forEach { friend ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -569,9 +569,10 @@ internal fun NoteSharingDialog(
         confirmButton = {
             Button(
                 onClick = { onSave(friends.filter { it.uid in selected }) },
+                enabled = selected != currentRecipientUids.toSet(),
                 modifier = Modifier.testTag("note_share_save"),
             ) {
-                Text(stringResource(R.string.save))
+                Text(stringResource(if (currentRecipientUids.isEmpty()) R.string.share_v4_share else R.string.save))
             }
         },
         dismissButton = {

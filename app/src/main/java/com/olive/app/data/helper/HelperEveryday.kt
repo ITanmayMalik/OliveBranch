@@ -13,7 +13,7 @@ internal object HelperEveryday {
             "مرحبا|اهلا|اهلا وسهلا|السلام عليكم|صباح الخير|مساء الخير|هاي|你好|您好|嗨|早上好|晚上好)( (there|you|helper|olive|everyone|a tous|a todos))?( how are you| ca va| comment ca va| que tal| كيف حالك| 你好吗)?$"
     )
     private val thanks = Regex(
-        "^(ok |okay |great |perfect |merci |gracias )?(thanks|thank you|thx|ty|cheers|merci|gracias|muchas gracias|شكرا|شكرا لك|شكرا جزيلا|谢谢|谢谢你|多谢)( (so much|a lot|very much|you|again|beaucoup|bien|por todo|helper|olive))?$"
+        "^(ok |okay |great |perfect |merci |gracias )?(thanks|thank you|thx|ty|cheers|merci|gracias|muchas gracias|شكرا|شكرا لك|شكرا جزيلا|谢谢|谢谢你|谢谢啦|多谢)( (so much|a lot|very much|you|again|for (your|the) help|for that|beaucoup|bien|infiniment|por todo|por tu ayuda|helper|olive))?$"
     )
     private val canDo = Regex(
         "\\bwhat (can|do) you (do|help with|know)\\b|\\bhow can you help\\b|\\bwhat can you help\\b|\\bque (peux tu|pouvez vous|sais tu) faire\\b|\\bcomment (peux tu|pouvez vous) (m )?aider\\b|" +

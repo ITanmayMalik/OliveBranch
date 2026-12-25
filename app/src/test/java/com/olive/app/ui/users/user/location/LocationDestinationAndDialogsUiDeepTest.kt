@@ -14,7 +14,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.olive.app.R
-import com.olive.app.data.location.LocationSharingDataSource
 import com.olive.app.data.location.MapLocationPoint
 import com.olive.app.data.location.RouteProfile
 import com.olive.app.data.safety.HotlineResource
@@ -29,7 +28,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.Mockito.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -81,7 +79,8 @@ class LocationDestinationAndDialogsUiDeepTest {
     fun destinationBarFiltersSuggestionsAndHeadingStateWork() {
         compose.mainClock.autoAdvance = false
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val controller = LocationMapController(context, scope, mock(LocationSharingDataSource::class.java))
+        val search = MapSearch(mutableStateOf(""), scope)
+        val routed = mutableListOf<String>()
         val places = samplePlaces()
         var state by mutableStateOf(
             LocationMapState(
@@ -105,14 +104,23 @@ class LocationDestinationAndDialogsUiDeepTest {
                         gpsBearing = 120f,
                         gpsSpeedMetersPerSecond = 4.5f,
                     )
-                    FreeUseGpsDestinationCard(
-                        controller = controller,
-                        state = state,
-                        directoryPlaces = places,
-                        routeNotConfigured = "Not configured",
-                        routeUnavailable = "Unavailable",
-                        routeFailed = "Failed",
+                    MapSearchBar(search.query, search::edit, onSubmit = {}, onBack = {})
+                    if (search.searching) MapSearchResults(
+                        rememberMapResults(search, places), search.loading, state.ownPoint, search::choose,
                     )
+                    search.chosen?.let { place ->
+                        MapPlaceCard(
+                            place = place,
+                            ownPoint = state.ownPoint,
+                            routeProfile = state.routeProfile,
+                            busy = false,
+                            onRouteProfile = { state = state.copy(routeProfile = it) },
+                            onDirections = { routed += place.title },
+                            onShare = {},
+                            onDetails = null,
+                            onClose = { search.edit("") },
+                        )
+                    }
                     DirectoryMapFilterRow(
                         visibleCount = if (showSavedOnly) 0 else places.size,
                         savedMappedCount = 1,
@@ -131,8 +139,6 @@ class LocationDestinationAndDialogsUiDeepTest {
         }
         compose.mainClock.advanceTimeBy(250)
 
-        compose.onNodeWithTag("map_route_profile_walking").performClick()
-        compose.onNodeWithTag("map_route_profile_driving").performClick()
         compose.onNodeWithTag("map_filter_saved_only").performClick()
         compose.mainClock.advanceTimeBy(150)
         compose.onNodeWithTag("map_saved_empty_hint").assertExists()
@@ -146,11 +152,23 @@ class LocationDestinationAndDialogsUiDeepTest {
         compose.mainClock.advanceTimeBy(100)
         compose.onNodeWithTag("map_gps_suggestion_0").performClick()
         compose.mainClock.advanceTimeBy(200)
+        compose.onNodeWithTag("map_gps_suggestion_0").assertDoesNotExist()
+        compose.onNodeWithTag("map_place_share").assertExists()
+        compose.onNodeWithText(context.getString(R.string.location_route_walking)).performClick()
+        assertEquals(RouteProfile.WALKING, state.routeProfile)
+        compose.onNodeWithTag("map_gps_start_route").performClick()
 
         compose.onNodeWithTag("map_gps_destination_input").performTextReplacement("53.5500, -113.5000")
         compose.mainClock.advanceTimeBy(100)
-        compose.onNodeWithTag("map_gps_start_route").performClick()
+        compose.onNodeWithTag("map_place_card").assertDoesNotExist()
+        compose.onNodeWithTag("map_gps_suggestion_0").performClick()
         compose.mainClock.advanceTimeBy(200)
+        compose.onNodeWithTag("map_gps_start_route").performClick()
+        assertEquals(2, routed.size)
+        assertEquals("Haven Women Shelter", routed.first())
+        compose.onNodeWithTag("map_place_close").performClick()
+        compose.mainClock.advanceTimeBy(100)
+        compose.onNodeWithTag("map_place_card").assertDoesNotExist()
 
         headingEnabled = false
         compose.mainClock.advanceTimeBy(150)

@@ -135,6 +135,34 @@ class SupportAndInviteRepositoryTest {
     }
 
     @Test
+    fun onlyAnInviteThatStillWorksIsReadForTheSignedInAccount() = runBlocking<Unit> {
+        val owner = mock(FirebaseUser::class.java)
+        val auth = mock(FirebaseAuth::class.java)
+        val firestore = FirestoreTestDriver()
+        `when`(owner.uid).thenReturn("owner")
+        `when`(auth.currentUser).thenReturn(owner)
+        mockStatic(FirebaseAuth::class.java).use { authSdk ->
+            authSdk.`when`<FirebaseAuth> { FirebaseAuth.getInstance() }.thenReturn(auth)
+            mockStatic(FirebaseFirestore::class.java).use { dbSdk ->
+                dbSdk.`when`<FirebaseFirestore> { FirebaseFirestore.getInstance() }.thenReturn(firestore.db)
+                assertNull(activeFriendInvite("owner", now = 10L))
+                val row = mapOf<String, Any?>("code" to "01234567", "expiresAt" to 48L, "claimedBy" to "", "revokedAt" to 0L)
+                firestore.records["friendInviteOwners/owner"] = row
+                assertEquals(
+                    FriendInvite("01234567", "https://yourolivebranch.ca/get/?invite=01234567", 48L),
+                    activeFriendInvite("owner", now = 10L),
+                )
+                assertNull(activeFriendInvite("owner", now = 48L))
+                for (change in listOf<Pair<String, Any?>>("claimedBy" to "friend", "revokedAt" to 5L)) {
+                    firestore.records["friendInviteOwners/owner"] = row + change
+                    assertNull(activeFriendInvite("owner", now = 10L))
+                }
+                assertTrue(runCatching { activeFriendInvite("someone-else", now = 10L) }.isFailure)
+            }
+        }
+    }
+
+    @Test
     fun inviteWatcherClosesAndInvalidatesChangedOrClaimedCodes() {
         val firestore = FirestoreTestDriver()
         val path = "friendInviteOwners/owner"

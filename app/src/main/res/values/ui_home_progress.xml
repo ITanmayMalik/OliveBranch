@@ -2,26 +2,18 @@
 <resources>
     <string name="home_steps_title">Your safety steps</string>
     <string name="home_steps_count">%1$d of %2$d in place</string>
-    <string name="home_steps_pace">Go at your own pace. Each step is here when you want it.</string>
     <string name="home_steps_all">These steps are in place. You can change them any time.</string>
     <string name="home_step_done">Done</string>
-    <string name="home_step_todo">When you are ready</string>
     <string name="home_step_unknown">Open to check</string>
     <string name="home_step_plan">Tick one item in your safety plan</string>
     <string name="home_step_contact">Add a safe contact</string>
     <string name="home_step_stay">Mark someone you can stay with</string>
     <string name="home_step_profile">Fill in your profile</string>
     <string name="home_step_saved">Save a note or a file</string>
-    <string name="hub_location">Places and location sharing</string>
-    <string name="hub_camera">Take a photo inside this app</string>
     <string name="hub_camera_unavailable">Needs an online account</string>
     <string name="hub_profile">Your details and picture</string>
-    <string name="hub_activity">Recent account history</string>
-    <string name="hub_contacts">People you trust</string>
     <string name="hub_settings">Privacy, password and appearance</string>
-    <string name="hub_helper">Ask for help finding things</string>
     <string name="hub_breathing">Take a quiet moment</string>
-    <string name="hub_walkthrough">A guided tour of the app</string>
     <string name="home_contact_open_messages">Open messages</string>
     <string name="home_staff_title">In your queue now</string>
     <string name="home_staff_waiting">Waiting for your reply</string>

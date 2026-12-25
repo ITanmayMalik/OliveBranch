@@ -9,7 +9,6 @@
     <string name="ui_passwords_differ">Las contraseñas difieren</string>
     <string name="ui_create_your_value_account">Crea tu cuenta %1$s</string>
     <string name="ui_value_sign_in">%1$s iniciar sesión</string>
-    <string name="ui_use_the_credentials_issued_by_an_administrator">Utilice las credenciales emitidas por un administrador.</string>
     <string name="ui_username_or_email">Nombre de usuario o correo electrónico</string>
     <string name="ui_8_24_characters">8 a 24 caracteres</string>
     <string name="ui_letters_numbers_or">Letras, números o _</string>
@@ -35,12 +34,9 @@
     <string name="ui_delete">Eliminar</string>
     <string name="ui_temporary_password">Contraseña temporal</string>
     <string name="ui_optional_onboarding_details">Detalles de incorporación opcionales</string>
-    <string name="ui_leave_required_details_blank_to_have_this_person_finish_them_on_f">Deje los detalles requeridos en blanco para que esta persona los complete la primera vez que inicie sesión.</string>
     <string name="ui_situation_optional">Situación (opcional)</string>
     <string name="ui_exit">SALIR</string>
     <string name="ui_mmm_d_hh_mm">MMM d,HH:mm</string>
-    <string name="ui_quick_exit_moved_here">Salida rápida movida aquí</string>
-    <string name="ui_while_you_are_in_a_chat_use_exit_in_the_top_right_corner">Mientras estás en un chat, Salida rápida está en la esquina superior de la pantalla.</string>
     <string name="ui_calls_unavailable_right_now">Las llamadas no están disponibles ahora. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="ui_okay">Está bien</string>
     <string name="ui_previous_safe_page">Página segura anterior</string>
@@ -79,10 +75,8 @@
     <string name="ui_city_required">Ciudad requerida</string>
     <string name="ui_name_and_icon_update_after_leaving_the_app">Actualización de nombre e ícono después de salir de la aplicación.</string>
     <string name="ui_safe_contacts_optional">Contactos seguros · opcional</string>
-    <string name="ui_add_one_or_more_trusted_people_olive_never_contacts_them_automati">Agregue una o más personas de confianza. Olive nunca los contacta automáticamente.</string>
     <string name="ui_remove_safe_contact">Eliminar contacto seguro</string>
     <string name="ui_contact_name_optional">Nombre de contacto (opcional)</string>
-    <string name="ui_complete_both_fields">Complete ambos campos</string>
     <string name="ui_phone_or_email_optional">Teléfono o correo electrónico (opcional)</string>
 <string name="ui_use_quick_exit_from_any_page_to_lock_olive_branch">Utilice la salida rápida desde cualquier página para bloquear Olive Branch.</string>
     <string name="ui_leaving_the_app_locks_olive_branch">Al salir de la aplicación se bloquea Olive Branch.</string>

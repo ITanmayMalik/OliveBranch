@@ -27,7 +27,6 @@
     <string name="no_food_logged">لم يتم تسجيل طعام.</string>
     <string name="find_food">البحث عن طعام</string>
     <string name="search_foods">البحث عن الأطعمة والعلامات التجارية</string>
-    <string name="no_food_results">لم يتم العثور على أطعمة مطابقة. جرّب اسماً آخر.</string>
     <string name="food_search_unavailable">البحث عن الطعام غير متاح. تحقق من اتصالك وحاول مرة أخرى.</string>
     <string name="some_food_sources_unavailable">أحد مصادر الطعام غير متاح مؤقتاً. يتم عرض نتائج المصدر الآخر.</string>
     <string name="add_to_diary">إضافة إلى السجل</string>

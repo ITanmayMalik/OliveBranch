@@ -126,7 +126,9 @@ async function sendEmail({ to, subject, text: textBody, html, coverBrand }) {
   return { sent: true, messageId: info?.messageId || "" };
 }
 
-async function resolveEmailRecipient(uid, allowedRoles) {
+// People who never agreed to email get nothing. The "Email notifications" switch only stops optional emails,
+// so callers pass essential for security alerts. Accounts saved before the switch existed count as on.
+async function resolveEmailRecipient(uid, allowedRoles, { essential = false } = {}) {
   if (typeof uid !== "string" || !uid) return null;
   let user;
   try {
@@ -145,6 +147,7 @@ async function resolveEmailRecipient(uid, allowedRoles) {
   if (CONSENT_ROLES.has(role) && profile.emailCommunicationConsent !== true) {
     return null;
   }
+  if (!essential && CONSENT_ROLES.has(role) && profile.emailNotificationsEnabled === false) return null;
   const username = text(profile.username || user.displayName, 24).toLowerCase();
   return { uid, role, email, username };
 }

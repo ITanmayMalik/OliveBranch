@@ -1,6 +1,7 @@
 // Lists their private account activity.
 package com.olive.app.ui.users.user.dashboard
 
+import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.*
@@ -91,7 +92,7 @@ private fun ActivityDateTimePicker(
             modifier = Modifier.weight(1f).testTag(tag),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
         ) {
-            Icon(Icons.Outlined.CalendarMonth, null)
+            Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(24.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                 Text(label, style = MaterialTheme.typography.labelMedium)
@@ -238,7 +239,7 @@ internal fun ActivityHistory(session: SessionViewModel) {
 
                     ActivityCategory.PinAttempts -> uiText(R.string.pin_attempt_history)
                     ActivityCategory.Privacy -> uiText(R.string.privacy_events)
-                }, uiText(R.string.search_activity_between_optional_local_date_and_time_values)
+                },
             )
         }
         if (session.loadingHistory || session.historyLoadFailed) {
@@ -249,7 +250,8 @@ internal fun ActivityHistory(session: SessionViewModel) {
             return@LazyColumn
         }
         item {
-            OliveSection(Modifier.padding(top = OliveSpace.lg).walkthroughTarget("activity_date_filters")) {
+            ActivityCategoryChips(selected) { if (it == null) session.activityBack() else session.showActivityCategory(it) }
+            OliveSection(Modifier.padding(top = OliveSpace.md).walkthroughTarget("activity_date_filters")) {
                 Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                     ActivityDateTimePicker(uiText(R.string.from), from, "activity_from") { from = it }
                     ActivityDateTimePicker(uiText(R.string.to), to, "activity_to") { to = it }
@@ -285,11 +287,7 @@ internal fun ActivityHistory(session: SessionViewModel) {
             }
             // The summary shows only the five newest setting changes.
             if (selected == null && settings.size > 5) item {
-                TextButton(onClick = {
-                    session.showActivityCategory(
-                        ActivityCategory.Settings
-                    )
-                }) { Text(stringResource(R.string.see_more)) }
+                SeeMoreButton { session.showActivityCategory(ActivityCategory.Settings) }
             }
         }
         // Show trigger history on the summary and its full category page.
@@ -318,11 +316,7 @@ internal fun ActivityHistory(session: SessionViewModel) {
             }
             // The summary shows only the five newest trigger events.
             if (selected == null && triggers.size > 5) item {
-                TextButton(onClick = {
-                    session.showActivityCategory(
-                        ActivityCategory.Triggers
-                    )
-                }) { Text(stringResource(R.string.see_more)) }
+                SeeMoreButton { session.showActivityCategory(ActivityCategory.Triggers) }
             }
         }
         // Show failed PIN attempts on the summary and their full category page.
@@ -339,11 +333,7 @@ internal fun ActivityHistory(session: SessionViewModel) {
             }
             // The summary shows only the five newest failed attempts.
             if (selected == null && attempts.size > 5) item {
-                TextButton(onClick = {
-                    session.showActivityCategory(
-                        ActivityCategory.PinAttempts
-                    )
-                }) { Text(stringResource(R.string.see_more)) }
+                SeeMoreButton { session.showActivityCategory(ActivityCategory.PinAttempts) }
             }
         }
         if (selected == null || selected == ActivityCategory.Privacy) {
@@ -359,13 +349,48 @@ internal fun ActivityHistory(session: SessionViewModel) {
             }
             // The summary shows only the five newest privacy events.
             if (selected == null && privacy.size > 5) item {
-                TextButton(onClick = {
-                    session.showActivityCategory(
-                        ActivityCategory.Privacy
-                    )
-                }) { Text(stringResource(R.string.see_more)) }
+                SeeMoreButton { session.showActivityCategory(ActivityCategory.Privacy) }
             }
         }
+    }
+}
+
+/** Shows every category as a chip, so the filter in use is always visible. */
+@Composable
+private fun ActivityCategoryChips(selected: ActivityCategory?, onSelect: (ActivityCategory?) -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(top = OliveSpace.md),
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+    ) {
+        (listOf<ActivityCategory?>(null) + ActivityCategory.entries).forEach { category ->
+            val active = category == selected
+            FilterChip(
+                selected = active,
+                onClick = { if (!active) onSelect(category) },
+                label = {
+                    Text(stringResource(when (category) {
+                        null -> R.string.support_tab_all
+                        ActivityCategory.Settings -> R.string.settings
+                        ActivityCategory.Triggers -> R.string.v4_activity_triggers
+                        ActivityCategory.PinAttempts -> R.string.v4_activity_pin
+                        ActivityCategory.Privacy -> R.string.v4_activity_privacy
+                    }))
+                },
+                colors = oliveFilterChipColors(),
+                shape = OlivePill,
+                border = oliveFilterChipBorder(active),
+                modifier = Modifier.heightIn(min = 48.dp)
+                    .testTag("activity_filter_${category?.name?.lowercase(Locale.ROOT) ?: "all"}"),
+            )
+        }
+    }
+}
+
+/** Opens the full list of one category from the overview. */
+@Composable
+private fun SeeMoreButton(onClick: () -> Unit) {
+    OliveFilledTonalButton(onClick, Modifier.fillMaxWidth().padding(top = OliveSpace.sm)) {
+        Text(stringResource(R.string.see_more))
     }
 }
 
@@ -486,7 +511,7 @@ internal fun EmergencyReadinessCard(accountId: String, localMode: Boolean) {
             issues.forEach { issue ->
                 HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
                 Row(horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-                    OliveIconBadge(issue.icon, MaterialTheme.colorScheme.primary, 32.dp)
+                    OliveIconBadge(issue.icon, OliveTileColor.Sky, 42.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                         Text(stringResource(issue.explanation), style = MaterialTheme.typography.bodyMedium)
                         if (issue == ReadinessIssue.Background && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

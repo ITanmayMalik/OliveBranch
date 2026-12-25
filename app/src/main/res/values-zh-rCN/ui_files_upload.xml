@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="files_upload_add_files">添加文件</string>
     <string name="files_upload_photos_videos">照片和视频</string>
     <string name="files_upload_documents">文档和 PDF</string>
     <string name="files_upload_camera">拍照</string>

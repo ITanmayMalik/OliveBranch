@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.Message
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Balance
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Navigation
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -41,23 +43,24 @@ import com.olive.app.R
 import com.olive.app.data.safety.HotlineResource
 import com.olive.app.data.safety.HotlineResourceKind
 import com.olive.app.ui.shared.Muted
+import com.olive.app.ui.shared.OliveCard
 import com.olive.app.ui.shared.OliveChip
 import com.olive.app.ui.shared.OliveEmptyState
 import com.olive.app.ui.shared.OliveIconBadge
-import com.olive.app.ui.shared.OliveSection
+import com.olive.app.ui.shared.OliveFilledTonalButton
+import com.olive.app.ui.shared.OliveOutlinedButton
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
-import com.olive.app.ui.shared.OliveTextButton as TextButton
 
 /**
- * Shows a support directory entry with its type, availability, contact details and a large call button.
+ * Shows a support directory entry with its type, availability, contact details and clear call, text and website buttons.
  *
  * @param resource The hotline resource to display or act on.
  * @param saved Whether the entry is saved for this account.
  * @param onToggleSave Runs when the user changes whether the item is saved.
- * @param onOpen Opens the dialer (true) or website (false) for the given value.
+ * @param onOpen Opens the dialer (true), or the website or text message (false), for the given value.
  * @param onNavigate Runs when the user chooses to start navigation, or null when there is no address.
  */
 @Composable
@@ -76,14 +79,14 @@ internal fun HotlineResourceCard(
         HotlineResourceKind.Counseling -> Icons.Outlined.Psychology to OliveTileColor.Teal
         HotlineResourceKind.CrisisService -> Icons.Outlined.HealthAndSafety to colors.error
     }
-    com.olive.app.ui.shared.OliveCard(Modifier.fillMaxWidth().testTag("hotline_${resource.id}")) {
+    OliveCard(Modifier.fillMaxWidth().testTag("hotline_${resource.id}")) {
         Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
-                OliveIconBadge(kindIcon, kindColor, 36.dp)
+                OliveIconBadge(kindIcon, kindColor, 46.dp)
                 FlowRow(
                     Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
@@ -184,44 +187,45 @@ internal fun HotlineResourceCard(
                 }
             }
 
-            val dialLabel = stringResource(R.string.support_dial_label, resource.name, resource.phone)
+            val callLabel = stringResource(R.string.v4_resource_call_label, resource.name, resource.phone)
             Button(
                 onClick = { onOpen(resource.phoneUri, true) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                    .semantics { contentDescription = dialLabel },
-            ) {
-                Icon(Icons.Outlined.Phone, null)
-                Spacer(Modifier.width(OliveSpace.sm))
-                Text(stringResource(R.string.support_open_dialer))
-            }
+                    .testTag("hotline_call_${resource.id}").semantics { contentDescription = callLabel },
+            ) { ResourceAction(Icons.Outlined.Phone, stringResource(R.string.v4_resource_call)) }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-                verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
-                val detailsLabel = stringResource(R.string.support_details_label, resource.name)
-                TextButton(
+                if (resource.textNumber.isNotBlank()) {
+                    val textLabel = stringResource(R.string.v4_resource_text_label, resource.name, resource.textNumber)
+                    OliveFilledTonalButton(
+                        onClick = { onOpen("smsto:" + resource.textNumber.filter { it.isDigit() || it == '+' }, false) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("hotline_text_${resource.id}")
+                            .semantics { contentDescription = textLabel },
+                    ) { ResourceAction(Icons.AutoMirrored.Outlined.Message, stringResource(R.string.v4_resource_text)) }
+                }
+                val websiteLabel = stringResource(R.string.v4_resource_website_label, resource.name)
+                OliveOutlinedButton(
                     onClick = { onOpen(resource.website, false) },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                        .semantics { contentDescription = detailsLabel },
-                ) {
-                    Text(stringResource(R.string.support_service_details))
-                    Spacer(Modifier.width(OliveSpace.sm))
-                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, null)
-                }
-                if (onNavigate != null) {
-                    TextButton(
-                        onClick = onNavigate,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                            .testTag("hotline_route_${resource.id}"),
-                    ) {
-                        Icon(Icons.Outlined.Navigation, null)
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.support_route_on_map))
-                    }
-                }
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("hotline_website_${resource.id}")
+                        .semantics { contentDescription = websiteLabel },
+                ) { ResourceAction(Icons.Outlined.Public, stringResource(R.string.v4_resource_website)) }
+                if (onNavigate != null) OliveOutlinedButton(
+                    onClick = onNavigate,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("hotline_route_${resource.id}"),
+                ) { ResourceAction(Icons.Outlined.Navigation, stringResource(R.string.support_route_on_map)) }
             }
         }
     }
+}
+
+/** Icon and label inside one of the entry's buttons. */
+@Composable
+private fun ResourceAction(icon: ImageVector, label: String) {
+    Icon(icon, null, Modifier.size(22.dp))
+    Spacer(Modifier.width(OliveSpace.sm))
+    Text(label)
 }
 
 /** Empty state shown in the Saved tab when the account has not hearted any resources yet. */

@@ -3,7 +3,6 @@ package com.olive.app.ui.covers.fitness
 
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveCard as Card
-import com.olive.app.ui.shared.OliveFilledTonalButton as FilledTonalButton
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,7 +10,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsBike
 import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,11 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.olive.app.R
-import com.olive.app.data.location.LocationRoute
-import com.olive.app.data.location.MapLocationPoint
-import com.olive.app.data.location.RouteCoordinate
 import com.olive.app.ui.shared.*
-import com.olive.app.ui.users.user.location.InteractiveLocationMap
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
@@ -152,28 +150,18 @@ internal fun FitnessOutdoorWorkoutCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val workoutTitle = stringResource(R.string.fitness_outdoor_workout)
-                    val workoutSubtitle = stringResource(R.string.fitness_outdoor_workout_description)
-                    OliveIconBadge(Icons.Outlined.Terrain, OliveTileColor.Leaf, 40.dp, filled = false)
-                    Column(
-                        Modifier.weight(1f).focusRequester(workoutHeadingFocus).focusable()
+                    OliveIconBadge(Icons.Outlined.Terrain, OliveTileColor.Leaf, 44.dp)
+                    Text(
+                        workoutTitle,
+                        color = Ink,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).focusRequester(workoutHeadingFocus).focusable()
                             .clearAndSetSemantics {
-                                contentDescription = "$workoutTitle. $workoutSubtitle"
+                                contentDescription = workoutTitle
                                 heading()
                             },
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            workoutTitle,
-                            color = Ink,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            workoutSubtitle,
-                            color = Muted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
+                    )
                 }
 
                 // Show live controls during a workout. Otherwise show the start choices.
@@ -193,7 +181,7 @@ internal fun FitnessOutdoorWorkoutCard(
                         enabled = enabled,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) {
-                        Icon(Icons.Outlined.PlayArrow, null)
+                        Icon(Icons.Outlined.PlayArrow, null, Modifier.size(28.dp))
                         Spacer(Modifier.size(OliveSpace.sm))
                         Text(stringResource(R.string.fitness_start_outdoor_workout))
                     }
@@ -252,8 +240,8 @@ private fun WorkoutTypeChip(
         selected = selected == type,
         onClick = { onSelected(type) },
         label = { Text(label) },
-        leadingIcon = { Icon(fitnessWorkoutIcon(type), null, Modifier.size(20.dp)) },
-        shape = RoundedCornerShape(12.dp),
+        leadingIcon = { Icon(fitnessWorkoutIcon(type), null, Modifier.size(24.dp)) },
+        shape = com.olive.app.ui.shared.OlivePill,
         colors = com.olive.app.ui.shared.oliveFilterChipColors(),
         border = com.olive.app.ui.shared.oliveFilterChipBorder(selected == type),
         modifier = modifier.heightIn(min = 48.dp),
@@ -269,7 +257,7 @@ private fun fitnessWorkoutIcon(type: OutdoorWorkoutType): ImageVector = when (ty
 }
 
 /**
- * Shows live distance, duration, pace, map, pause, and finish controls.
+ * Shows live distance, duration, pace, map, pause, and finish controls, with an optional full screen map.
  *
  * @param enabled Whether the live workout controls accept input.
  * @param onPause Called when pause is triggered.
@@ -288,14 +276,13 @@ private fun ActiveWorkoutContent(
     val elapsed = workout.elapsedMillis(currentTime)
     val pace = FitnessWorkoutMath.paceMinutesPerKilometre(workout.distanceMeters, elapsed)
     val stacked = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
-    OliveChip(workoutTypeLabel(workout.type), icon = fitnessWorkoutIcon(workout.type))
-    WorkoutLocationMap(workout, elapsed)
-    WorkoutMetric(
-        formatDistance(workout.distanceMeters),
-        stringResource(R.string.distance),
-        MaterialTheme.typography.displayMedium,
-        Modifier.fillMaxWidth(),
-    )
+    val typeLabel = workoutTypeLabel(workout.type)
+    val mapState = remember(workout.startedAt) { FitnessWorkoutMapState() }
+    var fullScreen by rememberSaveable { mutableStateOf(false) }
+
+    val distanceMetric: @Composable (Modifier, TextStyle) -> Unit = { modifier, style ->
+        WorkoutMetric(formatDistance(workout.distanceMeters), stringResource(R.string.distance), style, modifier)
+    }
     val timeMetric: @Composable (Modifier) -> Unit = { modifier ->
         WorkoutMetric(
             formatDuration(elapsed),
@@ -313,12 +300,12 @@ private fun ActiveWorkoutContent(
         )
     }
     val pauseButton: @Composable (Modifier) -> Unit = { modifier ->
-        FilledTonalButton(
+        Button(
             onClick = if (workout.paused) onResume else onPause,
             enabled = enabled,
             modifier = modifier.heightIn(min = 64.dp),
         ) {
-            Icon(if (workout.paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause, null)
+            Icon(if (workout.paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause, null, Modifier.size(28.dp))
             Spacer(Modifier.size(OliveSpace.xs))
             Text(
                 stringResource(
@@ -334,83 +321,65 @@ private fun ActiveWorkoutContent(
             modifier = modifier.heightIn(min = 64.dp),
             colors = ButtonDefaults.buttonColors(containerColor = FitnessStopRed, contentColor = Paper),
         ) {
-            Icon(Icons.Outlined.Stop, null)
+            Icon(Icons.Outlined.Stop, null, Modifier.size(28.dp))
             Spacer(Modifier.size(OliveSpace.xs))
             Text(stringResource(R.string.fitness_finish))
         }
     }
+    val controls: @Composable () -> Unit = {
+        if (stacked) {
+            pauseButton(Modifier.fillMaxWidth())
+            finishButton(Modifier.fillMaxWidth())
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+                pauseButton(Modifier.weight(1f))
+                finishButton(Modifier.weight(1f))
+            }
+        }
+    }
+
+    OliveChip(typeLabel, icon = fitnessWorkoutIcon(workout.type))
+    val mapModifier = Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(16.dp))
+    if (fullScreen) {
+        // Only one map is live at a time; this keeps the card from jumping behind the full screen view.
+        Box(mapModifier.background(OliveTrack))
+    } else {
+        FitnessWorkoutMapSurface(workout, typeLabel, mapState, mapModifier) { fullScreen = true }
+    }
+    distanceMetric(Modifier.fillMaxWidth(), MaterialTheme.typography.displayMedium)
     if (stacked) {
         timeMetric(Modifier.fillMaxWidth())
         paceMetric(Modifier.fillMaxWidth())
-        pauseButton(Modifier.fillMaxWidth())
-        finishButton(Modifier.fillMaxWidth())
     } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
             timeMetric(Modifier.weight(1f))
             paceMetric(Modifier.weight(1f))
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-            pauseButton(Modifier.weight(1f))
-            finishButton(Modifier.weight(1f))
-        }
     }
-}
+    controls()
 
-/**
- * Draws the workout location map for the fitness cover.
- *
- * @param elapsedMillis Elapsed workout time, in milliseconds.
- */
-@Composable
-private fun WorkoutLocationMap(workout: OutdoorWorkoutSnapshot, elapsedMillis: Long) {
-    val points = workout.route
-    Box(
-        modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(16.dp)).background(OliveTrack),
-        contentAlignment = Alignment.Center,
-    ) {
-        // Hide the route map until the workout has at least one GPS point.
-        if (points.isEmpty()) {
+    if (fullScreen) {
+        FitnessWorkoutFullScreen(workout, typeLabel, mapState, onExit = { fullScreen = false }) {
+            // Large text makes the panel scroll instead of pushing the map off the screen.
+            val panel = if (stacked) Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()) else Modifier
             Column(
-                Modifier.padding(OliveSpace.lg),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                Modifier.fillMaxWidth().background(ElevatedPaper).navigationBarsPadding()
+                    .then(panel).padding(OliveSpace.lg),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
-                Icon(Icons.Outlined.GpsNotFixed, null, Modifier.size(32.dp), tint = Muted)
-                Text(
-                    stringResource(R.string.fitness_waiting_for_gps),
-                    color = Muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                )
+                if (stacked) {
+                    timeMetric(Modifier.fillMaxWidth())
+                    distanceMetric(Modifier.fillMaxWidth(), MaterialTheme.typography.headlineMedium)
+                    paceMetric(Modifier.fillMaxWidth())
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                        timeMetric(Modifier.weight(1f))
+                        distanceMetric(Modifier.weight(1f), MaterialTheme.typography.headlineMedium)
+                        paceMetric(Modifier.weight(1f))
+                    }
+                }
+                controls()
             }
-        } else {
-            val latest = points.last()
-            val marker = MapLocationPoint(
-                uid = FITNESS_WORKOUT_MAP_UID,
-                name = workoutTypeLabel(workout.type),
-                latitude = latest.latitude,
-                longitude = latest.longitude,
-                updatedAt = latest.recordedAt,
-                live = workout.active && !workout.paused,
-            )
-            val route = points.takeIf { it.size >= 2 }?.let { routePoints ->
-                LocationRoute(
-                    coordinates = routePoints.map {
-                        RouteCoordinate(it.latitude, it.longitude)
-                    },
-                    distanceMeters = workout.distanceMeters,
-                    durationSeconds = elapsedMillis / 1_000.0,
-                    directions = emptyList(),
-                )
-            }
-            InteractiveLocationMap(
-                points = listOf(marker),
-                ownPointUid = FITNESS_WORKOUT_MAP_UID,
-                showOwnPointInBlue = true,
-                route = route,
-                navigationActive = workout.active && !workout.paused,
-                modifier = Modifier.fillMaxWidth().height(220.dp),
-            )
         }
     }
 }
@@ -524,5 +493,3 @@ private fun formatPace(pace: Double?) = pace?.let {
  */
 private fun formatWorkoutDate(timestamp: Long): String =
     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(timestamp))
-
-private const val FITNESS_WORKOUT_MAP_UID = "private-fitness-workout"

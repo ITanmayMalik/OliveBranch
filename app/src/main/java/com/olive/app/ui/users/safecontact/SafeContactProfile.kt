@@ -60,10 +60,7 @@ internal fun SafeContactProfile(session: SessionViewModel, profile: UserProfile)
             },
         )
         FormColumn {
-            OliveLargeTitle(
-                stringResource(R.string.my_profile),
-                subtitle = stringResource(R.string.safe_contact_profile_intro),
-            )
+            OliveLargeTitle(stringResource(R.string.my_profile))
             SafeContactIdentityCard(profile) { session.navigation.openSafePage(SafePage.Settings) }
             OliveSection {
                 SafeContactProfileRow(uiText(R.string.username), profile.username, Icons.Outlined.AlternateEmail, iconTint = OliveTileColor.Sky)
@@ -99,7 +96,7 @@ internal fun SafeContactIdentityCard(profile: UserProfile, onClick: () -> Unit) 
         shape = MaterialTheme.shapes.large,
         color = ElevatedPaper,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(0.5.dp, OliveHairline),
+        border = BorderStroke(1.dp, OliveHairline),
     ) {
         Row(
             Modifier.padding(OliveSpace.lg), verticalAlignment = Alignment.CenterVertically,

@@ -110,9 +110,9 @@ internal val allWalkthroughTopics: List<WalkthroughTopic> = listOf(
         category = WalkthroughCategory.PRIVACY,
         id = "quick_exit",
         titleRes = R.string.walkthrough_topic_exit_title,
-        summaryRes = R.string.walkthrough_topic_exit_summary,
+        summaryRes = R.string.v4_wt_sum_exit,
         stepResIds = listOf(
-            R.string.walkthrough_topic_exit_step_1,
+            R.string.wt4_quick_exit_fab,
             R.string.walkthrough_topic_exit_step_2,
             R.string.walkthrough_topic_exit_step_3,
         ),
@@ -125,7 +125,7 @@ internal val allWalkthroughTopics: List<WalkthroughTopic> = listOf(
         category = WalkthroughCategory.SUPPORT,
         id = "staff_help",
         titleRes = R.string.walkthrough_topic_staff_title,
-        summaryRes = R.string.walkthrough_topic_staff_summary,
+        summaryRes = R.string.v4_wt_sum_staff,
         stepResIds = listOf(
             R.string.walkthrough_topic_staff_step_1,
             R.string.walkthrough_topic_staff_step_2,
@@ -140,7 +140,7 @@ internal val allWalkthroughTopics: List<WalkthroughTopic> = listOf(
         category = WalkthroughCategory.SUPPORT,
         id = "new_staff",
         titleRes = R.string.maps_topic_newstaff_title,
-        summaryRes = R.string.maps_topic_newstaff_summary,
+        summaryRes = R.string.v4_wt_sum_newstaff,
         stepResIds = listOf(
             R.string.maps_topic_newstaff_step_1,
             R.string.maps_topic_newstaff_step_2,
@@ -155,7 +155,7 @@ internal val allWalkthroughTopics: List<WalkthroughTopic> = listOf(
         category = WalkthroughCategory.SUPPORT,
         id = "private_helper",
         titleRes = R.string.maps_topic_helper_title,
-        summaryRes = R.string.maps_topic_helper_summary,
+        summaryRes = R.string.v4_wt_sum_helper,
         stepResIds = listOf(
             R.string.maps_topic_helper_step_1,
             R.string.maps_topic_helper_step_2,
@@ -170,7 +170,7 @@ internal val allWalkthroughTopics: List<WalkthroughTopic> = listOf(
         category = WalkthroughCategory.SUPPORT,
         id = "emergency_report",
         titleRes = R.string.walkthrough_topic_emergency_title,
-        summaryRes = R.string.walkthrough_topic_emergency_summary,
+        summaryRes = R.string.v4_wt_sum_emergency,
         stepResIds = listOf(
             R.string.walkthrough_topic_emergency_step_1,
             R.string.walkthrough_topic_emergency_step_2,
@@ -185,7 +185,7 @@ internal val allWalkthroughTopics: List<WalkthroughTopic> = listOf(
         category = WalkthroughCategory.TOOLS,
         id = "safety_plan",
         titleRes = R.string.walkthrough_topic_plan_title,
-        summaryRes = R.string.walkthrough_topic_plan_summary,
+        summaryRes = R.string.v4_wt_sum_plan,
         stepResIds = listOf(
             R.string.walkthrough_topic_plan_step_1,
             R.string.walkthrough_topic_plan_step_2,
@@ -199,7 +199,7 @@ internal val allWalkthroughTopics: List<WalkthroughTopic> = listOf(
         category = WalkthroughCategory.TOOLS,
         id = "notes_incidents",
         titleRes = R.string.walkthrough_topic_notes_title,
-        summaryRes = R.string.walkthrough_topic_notes_summary,
+        summaryRes = R.string.v4_wt_sum_notes,
         stepResIds = listOf(
             R.string.walkthrough_topic_notes_step_1,
             R.string.walkthrough_topic_notes_step_2,
@@ -212,8 +212,8 @@ internal val allWalkthroughTopics: List<WalkthroughTopic> = listOf(
     WalkthroughTopic(
         category = WalkthroughCategory.TOOLS,
         id = "documents_ocr",
-        titleRes = R.string.walkthrough_topic_docs_title,
-        summaryRes = R.string.walkthrough_topic_docs_summary,
+        titleRes = R.string.v4_wt_docs_title,
+        summaryRes = R.string.v4_wt_sum_docs,
         stepResIds = listOf(
             R.string.walkthrough_topic_docs_step_1,
             R.string.walkthrough_topic_docs_step_2,
@@ -227,7 +227,7 @@ internal val allWalkthroughTopics: List<WalkthroughTopic> = listOf(
         category = WalkthroughCategory.TOOLS,
         id = "messaging_calls",
         titleRes = R.string.walkthrough_topic_chat_title,
-        summaryRes = R.string.walkthrough_topic_chat_summary,
+        summaryRes = R.string.v4_wt_sum_chat,
         stepResIds = listOf(
             R.string.walkthrough_topic_chat_step_1,
             R.string.walkthrough_topic_chat_step_2,
@@ -241,7 +241,7 @@ internal val allWalkthroughTopics: List<WalkthroughTopic> = listOf(
         category = WalkthroughCategory.TOOLS,
         id = "video_calls",
         titleRes = R.string.maps_topic_video_title,
-        summaryRes = R.string.maps_topic_video_summary,
+        summaryRes = R.string.v4_wt_sum_video,
         stepResIds = listOf(
             R.string.maps_topic_video_step_1,
             R.string.maps_topic_video_step_2,
@@ -255,7 +255,7 @@ internal val allWalkthroughTopics: List<WalkthroughTopic> = listOf(
         category = WalkthroughCategory.TOOLS,
         id = "location_map",
         titleRes = R.string.walkthrough_topic_location_title,
-        summaryRes = R.string.walkthrough_topic_location_summary,
+        summaryRes = R.string.v4_wt_sum_location,
         stepResIds = listOf(
             R.string.walkthrough_topic_location_step_1,
             R.string.walkthrough_topic_location_step_2,
@@ -269,7 +269,7 @@ internal val allWalkthroughTopics: List<WalkthroughTopic> = listOf(
         category = WalkthroughCategory.SUPPORT,
         id = "hotlines_contacts",
         titleRes = R.string.walkthrough_topic_hotlines_title,
-        summaryRes = R.string.walkthrough_topic_hotlines_summary,
+        summaryRes = R.string.v4_wt_sum_hotlines,
         stepResIds = listOf(
             R.string.walkthrough_topic_hotlines_step_1,
             R.string.walkthrough_topic_hotlines_step_2,
@@ -284,7 +284,7 @@ internal val allWalkthroughTopics: List<WalkthroughTopic> = listOf(
         category = WalkthroughCategory.ACCOUNT,
         id = "activity_settings",
         titleRes = R.string.walkthrough_topic_activity_title,
-        summaryRes = R.string.walkthrough_topic_activity_summary,
+        summaryRes = R.string.v4_wt_sum_activity,
         stepResIds = listOf(
             R.string.walkthrough_topic_activity_step_1,
             R.string.walkthrough_topic_activity_step_2,
@@ -299,7 +299,7 @@ internal val allWalkthroughTopics: List<WalkthroughTopic> = listOf(
         category = WalkthroughCategory.ACCOUNT,
         id = "security_checkup",
         titleRes = R.string.maps_topic_security_title,
-        summaryRes = R.string.maps_topic_security_summary,
+        summaryRes = R.string.v4_wt_sum_security,
         stepResIds = listOf(
             R.string.maps_topic_security_step_1,
             R.string.maps_topic_security_step_2,
@@ -314,7 +314,7 @@ internal val allWalkthroughTopics: List<WalkthroughTopic> = listOf(
         category = WalkthroughCategory.PRIVACY,
         id = "cover_entry",
         titleRes = R.string.walkthrough_topic_cover_title,
-        summaryRes = R.string.walkthrough_topic_cover_summary,
+        summaryRes = R.string.v4_wt_sum_cover,
         stepResIds = listOf(
             R.string.walkthrough_topic_cover_step_1,
             R.string.walkthrough_topic_cover_step_2,

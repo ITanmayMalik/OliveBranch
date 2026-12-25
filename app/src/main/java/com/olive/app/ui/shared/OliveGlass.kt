@@ -17,29 +17,28 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Frosted green glass for bars, trays and panels. The fill is opaque underneath, so text keeps its
- * contrast and the shadow stays clean, while the gradient and bright edge give the glass look.
+ * Raised neutral panel for bars, trays and floating controls. It only takes on colour when [tint] is given.
  */
 @Composable
 internal fun Modifier.oliveGlass(shape: Shape, elevation: Dp = 10.dp, tint: Color = Color.Unspecified): Modifier {
     val dark = LocalOliveDark.current
     val base = if (dark) OliveDepth.slate else Color.White
-    val accent = if (tint == Color.Unspecified) OliveDepth.mint else if (dark) tint else oliveFreshTint(tint)
-    val top = accent.copy(alpha = if (dark) .14f else .10f).compositeOver(base)
-    val bottom = accent.copy(alpha = if (dark) .05f else .26f).compositeOver(base)
-    val edge = if (dark) listOf(OliveDepth.mint.copy(alpha = .55f), OliveDepth.mint.copy(alpha = .14f))
-    else listOf(Color.White, OliveDepth.petrol.copy(alpha = .34f))
+    val accent = if (tint == Color.Unspecified) base else if (dark) tint else oliveFreshTint(tint)
+    val top = accent.copy(alpha = if (dark) .10f else .08f).compositeOver(base)
+    val bottom = accent.copy(alpha = if (dark) .06f else .14f).compositeOver(base)
+    val edge = if (dark) listOf(Color.White.copy(alpha = .18f), Color.White.copy(alpha = .08f))
+    else listOf(Color(0xFF1C2430).copy(alpha = .10f), Color(0xFF1C2430).copy(alpha = .16f))
     return shadow(
         if (dark) 0.dp else elevation, shape, clip = false,
-        ambientColor = OliveDepth.pine.copy(alpha = .34f), spotColor = OliveDepth.pine.copy(alpha = .26f),
-    ).clip(shape).background(Brush.verticalGradient(listOf(top, bottom))).border(1.2.dp, Brush.verticalGradient(edge), shape)
+        ambientColor = Color.Black.copy(alpha = .14f), spotColor = Color.Black.copy(alpha = .16f),
+    ).clip(shape).background(Brush.verticalGradient(listOf(top, bottom))).border(1.dp, Brush.verticalGradient(edge), shape)
 }
 
-/** Soft light across the top half of a filled button. It is faint enough to leave label contrast intact. */
+/** Very soft light across a filled button. It is faint enough to leave label contrast intact. */
 internal fun Modifier.oliveGloss(shape: Shape, enabled: Boolean = true): Modifier = if (!enabled) this else drawWithCache {
     val outline = shape.createOutline(size, layoutDirection, this)
     val sheen = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = .16f), .5f to Color.White.copy(alpha = .04f), .52f to Color.Transparent,
+        0f to Color.White.copy(alpha = .07f), 1f to Color.Transparent,
     )
     onDrawWithContent {
         drawContent()

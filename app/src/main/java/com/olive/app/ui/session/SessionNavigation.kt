@@ -102,6 +102,7 @@ internal class SessionNavigation(private val runtime: SessionRuntime) {
                 secureSharing.stopSharedEntriesObservation()
                 privateEntries = emptyList()
                 noteDraft = null
+                quickNoteDraft = null
                 sharedPrivateEntries = emptyList()
                 sharedEntryRecipients = emptyMap()
                 messaging.stopMessaging()

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitness_v4_no_match">Nous n’avons pas trouvé cet aliment.</string>
+    <string name="fitness_v4_search_down">La recherche d’aliments ne fonctionne pas pour le moment.</string>
+    <string name="fitness_v4_add_yourself">Ajoutez-le vous-même</string>
+    <!-- Same order as commonFoodFacts. The first part is the name; the rest are extra search words. -->
+    <string-array name="fitness_v4_common_foods">
+        <item>Pizza au fromage</item>
+        <item>Hamburger|burger</item>
+        <item>Frites</item>
+        <item>Blanc de poulet cuit|poitrine de poulet</item>
+        <item>Bœuf haché cuit</item>
+        <item>Saumon cuit</item>
+        <item>Thon en conserve à l’eau</item>
+        <item>Œuf dur</item>
+        <item>Riz blanc cuit</item>
+        <item>Riz complet cuit|riz brun</item>
+        <item>Pâtes cuites|spaghetti</item>
+        <item>Pain blanc|toast</item>
+        <item>Pain complet|pain de blé entier</item>
+        <item>Flocons d’avoine cuits|porridge|gruau</item>
+        <item>Pomme de terre bouillie</item>
+        <item>Banane</item>
+        <item>Pomme</item>
+        <item>Orange</item>
+        <item>Fraises</item>
+        <item>Raisins</item>
+        <item>Avocat</item>
+        <item>Tomate</item>
+        <item>Carotte</item>
+        <item>Brocoli cuit</item>
+        <item>Concombre</item>
+        <item>Laitue|salade verte</item>
+        <item>Lait demi-écrémé</item>
+        <item>Yaourt nature|yogourt</item>
+        <item>Fromage cheddar</item>
+        <item>Beurre salé</item>
+        <item>Beurre d’arachide|beurre de cacahuète</item>
+        <item>Amandes|noix</item>
+        <item>Lentilles cuites</item>
+        <item>Haricots rouges cuits</item>
+        <item>Pois chiches cuits</item>
+        <item>Tofu ferme</item>
+        <item>Café noir</item>
+        <item>Jus d’orange</item>
+        <item>Cola|boisson gazeuse</item>
+        <item>Chocolat au lait</item>
+        <item>Glace à la vanille|crème glacée</item>
+        <item>Croissant</item>
+    </string-array>
+</resources>

@@ -403,10 +403,17 @@ internal class LocationMapController(
      */
     fun selectPrivateDestination(name: String, latitude: Double, longitude: Double) {
         if (state.navigating) return
+        cancelQueuedDestination()
         state = state.copy(
             privateDestination = MapLocationPoint("private-route-destination", name, latitude, longitude, 0L, false, null),
             routeError = null,
         )
+    }
+
+    /** Drops waiting directions, so guidance never starts to a place the user only looked at or closed. */
+    private fun cancelQueuedDestination() {
+        pendingDestination = null
+        pendingAutoStart = false
     }
 
     /**
@@ -414,6 +421,7 @@ internal class LocationMapController(
      */
     fun clearPrivateDestination() {
         if (state.navigating) return
+        cancelQueuedDestination()
         val restoredTarget = if (state.navigationTargetUid == state.privateDestination?.uid) {
             state.contacts.firstOrNull { it.live }?.uid
         } else {

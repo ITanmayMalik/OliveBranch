@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="v4_activity_triggers">Triggers</string>
+    <string name="v4_activity_pin">PIN tries</string>
+    <string name="v4_activity_privacy">Privacy</string>
+    <string name="v4_resource_call">Call</string>
+    <string name="v4_resource_call_label">Call %1$s, %2$s</string>
+    <string name="v4_resource_text">Text</string>
+    <string name="v4_resource_text_label">Text %1$s, %2$s</string>
+    <string name="v4_resource_website">Website</string>
+    <string name="v4_resource_website_label">Website of %1$s</string>
+</resources>

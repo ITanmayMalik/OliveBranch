@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="docs_v4_add_file">添加文件</string>
+    <string name="docs_v4_filter_files">文档</string>
+    <string name="docs_v4_preparing">正在准备你的文件</string>
+    <string name="docs_v4_empty_help">添加文件，在此安全保存。</string>
+    <string name="docs_v4_saved_list">正在显示保存在此手机上的列表。</string>
+    <string name="docs_v4_keep_offline">离线保留</string>
+    <string name="docs_v4_private_file">私密文件</string>
+    <string name="docs_v4_shared_with">已与 %1$d 人共享</string>
+    <string name="docs_v4_shared">文件已共享。</string>
+    <string name="docs_v4_share_stopped">此文件已停止共享。</string>
+    <string name="docs_v4_stop_sharing">停止共享</string>
+    <string name="docs_v4_share_failed">无法共享此文件。请检查网络连接后重试。</string>
+    <string name="docs_v4_share_help">只有你选择的人才能打开。</string>
+    <string name="docs_v4_share_need_contact">你需要先有联系人才能共享此文件。请在消息中添加对方并等待接受。</string>
+    <string name="docs_v4_add_contact">添加联系人</string>
+    <string name="docs_v4_contacts_loading">正在加载联系人</string>
+    <string name="docs_v4_save_phone">保存到手机</string>
+    <string name="docs_v4_save_title">要将副本保存到手机吗？</string>
+    <string name="docs_v4_save_warning">副本将位于你的私密区域之外。任何能使用此手机的人都可能看到它。</string>
+    <string name="docs_v4_save_confirm">选择保存位置</string>
+    <string name="docs_v4_saving">正在保存副本</string>
+    <string name="docs_v4_saved">副本已保存到手机。</string>
+    <string name="docs_v4_save_failed">无法保存副本。请重试。</string>
+    <string name="docs_v4_open_failed">无法打开此文件。</string>
+    <string name="docs_v4_download_failed">无法下载此文件。请重试。</string>
+</resources>

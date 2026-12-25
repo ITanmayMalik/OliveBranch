@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings pages. -->
+<resources>
+    <string name="settings_password_info">Contraseña, PIN y palabra de activación</string>
+    <string name="settings_lock_after">Se bloquea tras %1$s</string>
+    <string name="settings_permissions_info">Cámara, ubicación y más</string>
+    <string name="settings_update_app">Actualizar la aplicación</string>
+    <string name="settings_update_ready">Hay una nueva versión lista.</string>
+    <string name="settings_email_on">Activado. Le escribimos cuando hay novedades.</string>
+    <string name="settings_email_off">Desactivado. Seguirá recibiendo correos de seguridad.</string>
+    <string name="settings_email_none">Desactivado. No recibe correos.</string>
+    <string name="settings_email_missing">Primero agregue un correo electrónico.</string>
+    <string name="settings_email_saving">Guardando…</string>
+    <string name="settings_email_failed">No se pudo confirmar este cambio. Revise su conexión e inténtelo de nuevo.</string>
+    <string name="settings_entry_hint">Mantenga ambos configurados para poder entrar siempre.</string>
+    <string name="settings_entry_device_info">Huella, rostro o PIN del teléfono</string>
+    <string name="settings_cache_hint">Guarda los archivos abiertos recientemente para usarlos sin conexión, hasta 250 MB.</string>
+    <string name="settings_contact_empty">Complete al menos un campo.</string>
+</resources>

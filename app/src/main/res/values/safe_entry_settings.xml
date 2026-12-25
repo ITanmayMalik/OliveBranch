@@ -4,7 +4,6 @@
     <string name="entry_set_pin_first">Set up an app PIN below before choosing it as your entry method.</string>
     <string name="entry_settings_saved">Safe entry settings saved.</string>
     <string name="entry_current_method">Preferred method: %1$s</string>
-    <string name="entry_backup_description">You can keep both methods configured. Device lock stays preferred, and the backup app PIN gives you another way to enter.</string>
     <string name="entry_use_device">Set up and use device lock</string>
     <string name="entry_use_pin">Use saved app PIN</string>
     <string name="entry_pin_setup">Set up or update app PIN</string>

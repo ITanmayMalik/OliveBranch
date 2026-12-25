@@ -745,7 +745,6 @@ class UiRedesignSnapshotTest {
                         ChatMessage("snapshot-message-1", uid, "sample_user", "Can we talk about my plan?", now - 1_200_000L),
                         ChatMessage("snapshot-message-2", "staff-1", "support_staff", "I will be back tomorrow", now - 900_000L),
                     )
-                    session.runtime.state.chatQuickExitHintVisible = false
                 }
             }
             else -> Unit

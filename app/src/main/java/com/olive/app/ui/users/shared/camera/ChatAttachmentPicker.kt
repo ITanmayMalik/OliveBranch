@@ -7,8 +7,8 @@ import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedCard as OutlinedCard
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.SkeletonLayout
-import com.olive.app.ui.shared.OliveRow
-import com.olive.app.ui.shared.OliveSection
+import com.olive.app.ui.shared.LARGE_TEXT_SCALE
+import com.olive.app.ui.shared.OliveTile
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.requestFocusSafely
 import androidx.compose.foundation.BorderStroke
@@ -33,6 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -51,6 +54,16 @@ import com.olive.app.ui.users.user.location.ShareDurationDialog
 
 
 private enum class AttachmentCategory { Notes, Incidents, Media, SafetyPlan, Location }
+
+/** One large choice on the first step of the picker. */
+private class AttachmentChoice(
+    val title: Int,
+    val icon: ImageVector,
+    val tint: Color,
+    val tag: String,
+    val subtitle: Int? = null,
+    val onClick: () -> Unit,
+)
 
 /**
  * Shows photo, video, document, and camera choices for a chat attachment.
@@ -139,45 +152,52 @@ internal fun AttachmentPicker(
             // STEP 1. Show Categories
             if (selectedCategory == null) {
                 val isUser = session.accountRole == AccountRole.USER
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = OliveSpace.lg)) {
-                    OliveSection {
-                        OliveRow(
-                            title = stringResource(R.string.private_notes),
-                            icon = Icons.Outlined.Edit,
-                            iconTint = OliveTileColor.Honey,
-                            modifier = Modifier.testTag("attachment_category_notes"),
-                            onClick = { selectedCategory = AttachmentCategory.Notes },
-                        )
-                        OliveRow(
-                            title = stringResource(R.string.incident_reports),
-                            icon = Icons.Outlined.Warning,
-                            iconTint = OliveTileColor.Rose,
-                            onClick = { selectedCategory = AttachmentCategory.Incidents },
-                        )
-                        OliveRow(
-                            title = stringResource(R.string.saved_media),
-                            icon = Icons.Outlined.PhotoCamera,
-                            iconTint = OliveTileColor.Sky,
-                            divider = isUser,
-                            onClick = { selectedCategory = AttachmentCategory.Media },
-                        )
-                        if (isUser && session.messages.activeConversation?.type == "SUPPORT") OliveRow(
-                            title = stringResource(R.string.shared_safety_plan),
-                            subtitle = stringResource(R.string.share_safety_plan_support_chat),
-                            icon = Icons.Outlined.HealthAndSafety,
-                            iconTint = OliveTileColor.Leaf,
-                            showChevron = false,
-                            onClick = { session.messages.shareSafetyPlanInChat(); onDismiss() },
-                        )
-                        if (isUser) OliveRow(
-                            title = stringResource(R.string.start_sharing_location),
-                            subtitle = stringResource(R.string.location_share_in_chat_help),
-                            icon = Icons.Outlined.LocationOn,
-                            iconTint = OliveTileColor.Teal,
-                            divider = false,
-                            showChevron = false,
-                            onClick = { locationDuration = true },
-                        )
+                val choices = buildList {
+                    add(AttachmentChoice(R.string.private_notes, Icons.Outlined.Edit, OliveTileColor.Honey, "attachment_category_notes") {
+                        selectedCategory = AttachmentCategory.Notes
+                    })
+                    add(AttachmentChoice(R.string.incident_reports, Icons.Outlined.Warning, OliveTileColor.Rose, "attachment_category_incidents") {
+                        selectedCategory = AttachmentCategory.Incidents
+                    })
+                    add(AttachmentChoice(R.string.saved_media, Icons.Outlined.PhotoCamera, OliveTileColor.Sky, "attachment_category_media") {
+                        selectedCategory = AttachmentCategory.Media
+                    })
+                    if (isUser && session.messages.activeConversation?.type == "SUPPORT") add(
+                        AttachmentChoice(
+                            R.string.shared_safety_plan, Icons.Outlined.HealthAndSafety, OliveTileColor.Leaf,
+                            "attachment_category_safety_plan", R.string.share_safety_plan_support_chat,
+                        ) { session.messages.shareSafetyPlanInChat(); onDismiss() },
+                    )
+                    if (isUser) add(
+                        AttachmentChoice(
+                            R.string.start_sharing_location, Icons.Outlined.LocationOn, OliveTileColor.Teal,
+                            "attachment_category_location",
+                        ) { locationDuration = true },
+                    )
+                }
+                // Enlarged text gets the full width for each choice.
+                val columns = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) 1 else 2
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()).padding(horizontal = OliveSpace.lg),
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                ) {
+                    choices.chunked(columns).forEach { row ->
+                        Row(
+                            Modifier.height(IntrinsicSize.Min),
+                            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                        ) {
+                            row.forEach { choice ->
+                                OliveTile(
+                                    title = stringResource(choice.title),
+                                    icon = choice.icon,
+                                    onClick = choice.onClick,
+                                    modifier = Modifier.weight(1f).fillMaxHeight().testTag(choice.tag),
+                                    subtitle = choice.subtitle?.let { stringResource(it) },
+                                    tint = choice.tint,
+                                )
+                            }
+                            if (row.size < columns) Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
             } else if (selectedCategory == AttachmentCategory.Media) {

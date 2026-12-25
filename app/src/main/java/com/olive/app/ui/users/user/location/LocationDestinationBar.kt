@@ -1,7 +1,9 @@
-// Provides free use GPS destination entry with 50ms/as-you-type autofill suggestions.
+// Provides the device heading, the support place list and the background location prompt for the map.
 package com.olive.app.ui.users.user.location
 
-import android.content.Context
+import com.olive.app.ui.shared.oliveFilterChipBorder
+import com.olive.app.ui.shared.oliveFilterChipColors
+import com.olive.app.ui.shared.OlivePill
 import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -12,13 +14,10 @@ import android.os.SystemClock
 import android.view.Surface as AndroidSurface
 import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -26,32 +25,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.Clear
-import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.MyLocation
-import androidx.compose.material.icons.outlined.Navigation
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -61,401 +44,38 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
-import com.olive.app.ui.shared.OliveHairline
-import com.olive.app.ui.shared.OliveIconBadge
-import com.olive.app.ui.shared.OliveTileColor
-import com.olive.app.data.location.DestinationAutocompleteClient
-import com.olive.app.data.location.DestinationSuggestion
-import com.olive.app.data.location.DestinationSuggestionKind
-import com.olive.app.data.location.RouteProfile
 import com.olive.app.data.location.applyMagneticDeclination
 import com.olive.app.data.location.computeTiltInvariantAzimuthDegrees
-import com.olive.app.data.location.localDestinationSuggestions
-import com.olive.app.data.location.parseCoordinates
 import com.olive.app.data.location.selectPreferredHeading
 import com.olive.app.data.location.shortestAngleDelta
 import com.olive.app.data.location.smoothHeading
 import com.olive.app.data.safety.HotlineResource
 import com.olive.app.data.safety.HotlineResourceKind
-import com.olive.app.ui.shared.AccessibleMessage
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveFilledIconButton as FilledIconButton
+import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
-import com.olive.app.ui.shared.RaisedPaper
 import com.olive.app.ui.shared.WalkthroughInWindowDialog
 import com.olive.app.ui.shared.requestFocusSafely
-import com.olive.app.ui.shared.walkthroughTarget
 import com.olive.app.ui.users.user.dashboard.hotlineKindLabel
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-/**
- * Searches for nearby places, addresses and coordinates and routes to the selected result.
- *
- * @param controller The controller that owns the screen's state and actions.
- * @param state The current state used to render the component.
- * @param directoryPlaces The mapped support resources available for local search.
- * @param routeNotConfigured The message shown when routing credentials are missing.
- * @param routeUnavailable The message shown when no route is available.
- * @param routeFailed The message shown when the route request fails.
- */
-@Composable
-internal fun FreeUseGpsDestinationCard(
-    controller: LocationMapController,
-    state: LocationMapState,
-    directoryPlaces: List<HotlineResource>,
-    routeNotConfigured: String,
-    routeUnavailable: String,
-    routeFailed: String,
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var query by rememberSaveable(state.ownerUid) { mutableStateOf("") }
-    var selectedQuery by remember { mutableStateOf<String?>(null) }
-    var submittedQuery by remember { mutableStateOf<String?>(null) }
-    var routeLookup by remember { mutableStateOf<Job?>(null) }
-    var searchingRemote by remember { mutableStateOf(false) }
-    var suggestions by remember { mutableStateOf<List<DestinationSuggestion>>(emptyList()) }
-    var resolveError by remember { mutableStateOf<String?>(null) }
-    val latestOwnPoint by rememberUpdatedState(state.ownPoint)
-
-    val coordFormat = stringResource(R.string.location_gps_coordinates_label, "%1\$s")
-    val coordSubtitle = stringResource(R.string.location_gps_coordinates_hint)
-    val noMatchMessage = stringResource(R.string.location_gps_no_match)
-
-    /**
-     * Clears transient autocomplete suggestions and begins or queues navigation to ([lat], [lon]).
-     *
-     * @param title The heading displayed for the section or item.
-     * @param lat The latitude in decimal degrees.
-     * @param lon The longitude in decimal degrees.
-     */
-    fun startRouteTo(title: String, lat: Double, lon: Double) {
-        selectedQuery = query
-        suggestions = emptyList()
-        resolveError = null
-        controller.stopNavigation()
-        if (latestOwnPoint != null) {
-            controller.selectPrivateDestination(title, lat, lon)
-            controller.startNavigation(routeNotConfigured, routeUnavailable, routeFailed)
-        } else {
-            controller.queuePrivateDestination(title, lat, lon, autoStart = true)
-            controller.selectPrivateDestination(title, lat, lon)
-        }
-    }
-
-    LaunchedEffect(query, directoryPlaces, selectedQuery, submittedQuery, state.ownPoint != null) {
-        if (query == selectedQuery || query == submittedQuery) {
-            searchingRemote = false
-            suggestions = emptyList()
-            return@LaunchedEffect
-        }
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) {
-            searchingRemote = false
-            suggestions = emptyList()
-            return@LaunchedEffect
-        }
-        val local = localDestinationSuggestions(
-            query = trimmed,
-            directoryPlaces = directoryPlaces,
-            coordinateTitle = { formatted -> String.format(Locale.getDefault(), coordFormat, formatted) },
-            coordinateSubtitle = coordSubtitle,
-        )
-        suggestions = local
-        if (trimmed.length < 2 || parseCoordinates(trimmed) != null) {
-            searchingRemote = false
-            return@LaunchedEffect
-        }
-        delay(450.milliseconds)
-        searchingRemote = true
-        try {
-            val proximity = latestOwnPoint
-            val remote = DestinationAutocompleteClient.suggest(
-                query = trimmed,
-                proximityLatitude = proximity?.latitude,
-                proximityLongitude = proximity?.longitude,
-                includePlaces = true,
-            )
-            val seen = local.map { "${it.latitude},${it.longitude}" }.toMutableSet()
-            val merged = local + remote.filter { seen.add("${it.latitude},${it.longitude}") }
-            if (query.trim() == trimmed && selectedQuery != query && submittedQuery != query) suggestions = merged.take(6)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            // Keep instant local matches if remote lookup fails.
-        } finally {
-            searchingRemote = false
-        }
-    }
-
-    /**
-     * Updates the search text and clears results from the previous request.
-     *
-     * @param value The destination text currently entered by the user.
-     */
-    fun editQuery(value: String) {
-        routeLookup?.cancel()
-        routeLookup = null
-        selectedQuery = null
-        submittedQuery = null
-        suggestions = emptyList()
-        resolveError = null
-        query = value.take(180)
-    }
-
-    /** Resolves and starts routing to the top suggestion or geocoded match for the current query. */
-    fun submitFreeText() {
-        val currentQuery = query.trim()
-        if (currentQuery.isEmpty() || state.navigating || state.routeWorking || routeLookup?.isActive == true) return
-        state.privateDestination?.takeIf { query == selectedQuery }?.let {
-            startRouteTo(it.name, it.latitude, it.longitude)
-            return
-        }
-        val origin = latestOwnPoint
-        resolveError = null
-        suggestions.firstOrNull()?.let { first ->
-            val targetTitle = if (first.kind == DestinationSuggestionKind.Coordinates) currentQuery else first.title
-            startRouteTo(targetTitle, first.latitude, first.longitude)
-            return
-        }
-        submittedQuery = query
-        routeLookup = scope.launch {
-            try {
-                val resolved = DestinationAutocompleteClient.resolveFreeText(
-                    context = context,
-                    query = currentQuery,
-                    directoryPlaces = directoryPlaces,
-                    proximityLatitude = origin?.latitude,
-                    proximityLongitude = origin?.longitude,
-                )
-                if (query.trim() != currentQuery) return@launch
-                if (resolved != null) {
-                    query = resolved.title
-                    startRouteTo(resolved.title, resolved.latitude, resolved.longitude)
-                } else {
-                    resolveError = noMatchMessage
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                if (query.trim() == currentQuery) resolveError = noMatchMessage
-            } finally {
-                if (routeLookup == coroutineContext[Job]) routeLookup = null
-            }
-        }
-    }
-
-    Column(
-        Modifier.fillMaxWidth().walkthroughTarget("map_gps_destination_card").testTag("map_gps_destination_card"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            color = RaisedPaper,
-            border = BorderStroke(0.5.dp, OliveHairline),
-            shadowElevation = 2.dp,
-        ) {
-            TextField(
-                value = query,
-                onValueChange = ::editQuery,
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.location_gps_destination_hint),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Muted,
-                    )
-                },
-                leadingIcon = { Icon(Icons.Outlined.Search, null, tint = Muted) },
-                trailingIcon = {
-                    Row(
-                        modifier = Modifier.padding(end = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        if (query.isNotEmpty()) {
-                            IconButton(
-                                onClick = { editQuery("") },
-                                modifier = Modifier.size(48.dp),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Clear,
-                                    stringResource(R.string.location_gps_clear_destination),
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                        if (query.isNotBlank() && !state.navigating) {
-                            FilledIconButton(
-                                onClick = { submitFreeText() },
-                                enabled = !state.routeWorking && routeLookup?.isActive != true,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
-                                modifier = Modifier.size(48.dp).testTag("map_gps_start_route"),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Navigation,
-                                    stringResource(R.string.location_gps_start_route),
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                    }
-                },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { submitFreeText() }),
-                modifier = Modifier.fillMaxWidth().testTag("map_gps_destination_input"),
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val modeColors = com.olive.app.ui.shared.oliveFilterChipColors()
-            FilterChip(
-                selected = state.routeProfile == RouteProfile.DRIVING,
-                onClick = { controller.setRouteProfile(RouteProfile.DRIVING) },
-                enabled = !state.navigating,
-                label = { Text(stringResource(R.string.location_route_driving), maxLines = 1) },
-                leadingIcon = { Icon(Icons.Outlined.DirectionsCar, null, Modifier.size(16.dp)) },
-                colors = modeColors,
-                border = com.olive.app.ui.shared.oliveFilterChipBorder(state.routeProfile == RouteProfile.DRIVING),
-                modifier = Modifier.testTag("map_route_profile_driving"),
-            )
-            FilterChip(
-                selected = state.routeProfile == RouteProfile.WALKING,
-                onClick = { controller.setRouteProfile(RouteProfile.WALKING) },
-                enabled = !state.navigating,
-                label = { Text(stringResource(R.string.location_route_walking), maxLines = 1) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DirectionsWalk, null, Modifier.size(16.dp)) },
-                colors = modeColors,
-                border = com.olive.app.ui.shared.oliveFilterChipBorder(state.routeProfile == RouteProfile.WALKING),
-                modifier = Modifier.testTag("map_route_profile_walking"),
-            )
-            Spacer(Modifier.weight(1f))
-            if (state.privateDestination != null && !state.navigating) {
-                TextButton(
-                    onClick = {
-                        editQuery("")
-                        controller.clearPrivateDestination()
-                    },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                ) {
-                    Text(stringResource(R.string.location_gps_clear_destination), maxLines = 2)
-                }
-            }
-        }
-
-        if ((searchingRemote || routeLookup?.isActive == true) && suggestions.isEmpty()) {
-            Text(
-                stringResource(R.string.location_gps_searching),
-                style = MaterialTheme.typography.bodySmall,
-                color = Muted,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-        }
-
-        if (suggestions.isNotEmpty()) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = RaisedPaper,
-                border = BorderStroke(0.5.dp, OliveHairline),
-                shadowElevation = 2.dp,
-            ) {
-                Column {
-                    suggestions.forEachIndexed { index, item ->
-                        if (index > 0) HorizontalDivider(
-                            Modifier.padding(start = 56.dp),
-                            thickness = 0.5.dp,
-                            color = OliveHairline,
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    query = item.title
-                                    startRouteTo(item.title, item.latitude, item.longitude)
-                                }
-                                .padding(horizontal = 14.dp, vertical = 10.dp)
-                                .testTag("map_gps_suggestion_$index"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            val (sIcon, sTint) = when (item.kind) {
-                                DestinationSuggestionKind.Coordinates -> Icons.Outlined.MyLocation to OliveTileColor.Sky
-                                DestinationSuggestionKind.DirectoryPlace -> Icons.Outlined.LocationOn to OliveTileColor.Teal
-                                DestinationSuggestionKind.BusinessOrLandmark -> Icons.Outlined.Storefront to OliveTileColor.Honey
-                                DestinationSuggestionKind.Address -> Icons.Outlined.Navigation to OliveTileColor.Leaf
-                            }
-                            OliveIconBadge(sIcon, sTint, 32.dp)
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    item.title,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (item.subtitle.isNotBlank()) {
-                                    Text(
-                                        item.subtitle,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Muted,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        resolveError?.let { AccessibleMessage(it) }
-    }
-}
 
 /**
  * Observes tilt invariant true north compass orientation and GPS movement bearing while [enabled] is true,
@@ -676,6 +296,9 @@ internal fun DirectoryPlacesListDialog(
                     selected = selectedKind == null,
                     onClick = { selectedKind = null },
                     label = { Text(stringResource(R.string.support_tab_all)) },
+                    shape = OlivePill,
+                    colors = oliveFilterChipColors(),
+                    border = oliveFilterChipBorder(selectedKind == null),
                     modifier = Modifier.testTag("map_directory_filter_all"),
                 )
                 HotlineResourceKind.entries.forEach { kind ->
@@ -683,6 +306,9 @@ internal fun DirectoryPlacesListDialog(
                         selected = selectedKind == kind,
                         onClick = { selectedKind = kind },
                         label = { Text(hotlineKindLabel(kind)) },
+                        shape = OlivePill,
+                        colors = oliveFilterChipColors(),
+                        border = oliveFilterChipBorder(selectedKind == kind),
                         modifier = Modifier.testTag("map_directory_filter_${kind.name.lowercase()}"),
                     )
                 }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="v4_activity_triggers">触发记录</string>
+    <string name="v4_activity_pin">PIN 尝试</string>
+    <string name="v4_activity_privacy">隐私</string>
+    <string name="v4_resource_call">拨打电话</string>
+    <string name="v4_resource_call_label">拨打电话给 %1$s，%2$s</string>
+    <string name="v4_resource_text">发短信</string>
+    <string name="v4_resource_text_label">发短信给 %1$s，%2$s</string>
+    <string name="v4_resource_website">网站</string>
+    <string name="v4_resource_website_label">网站：%1$s</string>
+</resources>

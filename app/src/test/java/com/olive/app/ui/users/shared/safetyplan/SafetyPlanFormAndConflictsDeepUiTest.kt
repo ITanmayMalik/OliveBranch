@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -90,12 +91,16 @@ class SafetyPlanFormAndConflictsDeepUiTest {
         }
         compose.waitForIdle()
 
-        // Contacts picker: toggle check, safe_to_stay, open add form, fail empty, add contact
+        // Contacts picker: toggle check, safe_to_stay, open add form, an empty form just closes, add contact
         compose.onNodeWithTag("safety_contact_sc-1").performScrollTo().performClick()
         compose.onNodeWithTag("safety_contact_stay_sc-1").performScrollTo().performClick()
         compose.onNodeWithTag("safety_add_contact").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("safety_save_contact").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertTrue(contacts.size == 1)
+        compose.onNodeWithTag("safety_add_contact").performScrollTo().performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag("safety_contact_name").performScrollTo().performTextReplacement("Sam Helper")
         compose.onNodeWithTag("safety_contact_relationship").performScrollTo().performTextReplacement("Friend")
         compose.onNodeWithTag("safety_contact_details").performScrollTo().performTextReplacement("sam@example.com")
@@ -106,6 +111,14 @@ class SafetyPlanFormAndConflictsDeepUiTest {
         compose.onNodeWithTag("safety_attachment_it-doc_doc-att-1").performScrollTo().performClick()
         compose.onNodeWithTag("safety_remove_attachment_doc-att-1").performScrollTo().performClick()
         compose.onNodeWithTag("safety_add_primary_documents").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("safety_answer").performTextReplacement("Birth certificate")
+        compose.onNodeWithTag("safety_question_previous").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("safety_answer").assertTextContains("Copy ID")
+        compose.onNodeWithTag("safety_answer_save").performClick()
+        compose.waitForIdle()
+        assertTrue(fields.getValue("primary_documents").value.contains("Birth certificate"))
         compose.waitForIdle()
         compose.onNodeWithTag("safety_remove_primary_documents_1").performScrollTo().performClick()
         compose.waitForIdle()

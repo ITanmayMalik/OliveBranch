@@ -3,8 +3,6 @@
     <string name="app_name">Aplicación</string>
     <string name="local">locales</string>
     <string name="global">Mundial</string>
-    <string name="local_edition">Edición local</string>
-    <string name="global_edition">Edición global</string>
     <string name="search_headlines">Titulares de búsqueda</string>
     <string name="search_saved_stories">Buscar historias guardadas</string>
     <string name="latest_stories">Últimas historias</string>
@@ -73,9 +71,6 @@
     <string name="access_remains_locked_your_existing_data_has_not_been_replaced">El acceso permanece bloqueado. Sus datos existentes no han sido reemplazados.</string>
     <string name="retry">Reintentar</string>
     <string name="local_test_mode_accounts_stay_on_this_installation_firebase_is_not_connected_use_fictional_information_while_testing">Modo de prueba local: las cuentas permanecen en esta instalación. Firebase no está conectado. Utilice información ficticia durante la prueba.</string>
-<string name="use_these_credentials_when_setting_up_another_device">Utilice estas credenciales cuando configure otro dispositivo.</string>
-    <string name="sign_in_with_your_existing_username_and_password_next_create_a_pin_for_this_device">Inicie sesión con su nombre de usuario y contraseña existentes. A continuación, cree un PIN para este dispositivo.</string>
-    <string name="sign_in_with_your_existing_username_and_password">Inicie sesión con su nombre de usuario y contraseña existentes.</string>
     <string name="username">Nombre de usuario</string>
 <string name="confirm_password">Confirmar contraseña</string>
 <string name="create_account">Crear cuenta</string>
@@ -101,7 +96,6 @@
 <string name="sign_out_on_this_device">Cerrar sesión en este dispositivo</string>
 <string name="private_features">Funciones privadas</string>
     <string name="all_activity">Toda la actividad</string>
-    <string name="search_activity_between_optional_local_date_and_time_values">Actividad de búsqueda entre valores de fecha y hora locales opcionales.</string>
     <string name="see_more">Ver más</string>
     <string name="notes_incidents">Notas e incidencias</string>
 <string name="deleted_notes_stay_here_for_30_days_then_their_private_contents_are_permanently_erased">Las notas eliminadas permanecen aquí durante 30 días y luego su contenido privado se borra permanentemente.</string>
@@ -138,8 +132,6 @@
     <string name="no_contacts_yet_adding_one_is_optional">Aún no hay contactos. Agregar uno es opcional.</string>
     <string name="add_a_contact">Agregar un contacto</string>
     <string name="edit_contact">Editar contacto</string>
-    <string name="phone_or_email">Teléfono o correo electrónico</string>
-    <string name="enter_a_name_and_a_phone_number_or_email">Introduzca un nombre y un número de teléfono o correo electrónico.</string>
     <string name="you_can_save_up_to_25_contacts">Puede guardar hasta 100 contactos.</string>
     <string name="save_contact">Guardar contacto</string>
 <string name="save_settings">Guardar configuración</string>
@@ -185,7 +177,6 @@
 <string name="sign_out">¿Desconectar?</string>
 <string name="cancel">Cancelar</string>
 <string name="leaving_the_app_locks_this_area_a_cover_app_does_not_make_olive_branch_impossible_to_discover">Al salir de la aplicación se bloquea esta área. Una aplicación de portada no hace que Olive Branch sea imposible de descubrir.</string>
-    <string name="use_quick_exit_from_any_page_to_lock_this_area_and_return_to_your_cover_app">Utilice Salida rápida desde cualquier página para bloquear esta área y regresar a su aplicación de portada.</string>
 <string name="today">hoy</string>
 <string name="back">Volver</string>
 <string name="home">Inicio</string>
@@ -275,7 +266,7 @@
     <string name="private_notes">Notas privadas</string><string name="incident_reports">Informes de incidentes</string><string name="saved_media">Contenido guardado</string>
     <string name="no_private_notes_found">No se encontraron notas.</string><string name="untitled_note">Nota sin título</string><string name="no_incident_reports_found">No se encontraron informes de incidentes.</string>
 <string name="secure_shared_entry">Elemento compartido seguro</string><string name="close_shared_entry">Cerrar elemento compartido</string>
-    <string name="attach_secure_entry">Adjuntar una nota o informe seguro</string><string name="encrypted_document">Documento cifrado</string><string name="shared_private_note">Nota privada compartida</string><string name="shared_incident_report">Informe de incidente compartido</string>
+    <string name="attach_secure_entry">Adjuntar una nota o informe seguro</string><string name="shared_private_note">Nota privada compartida</string><string name="shared_incident_report">Informe de incidente compartido</string>
     <string name="private_entry_shared">Elemento privado compartido de forma segura.</string><string name="unable_to_share_private_entry">No se pudo compartir este elemento privado.</string><string name="unable_to_open_shared_entry">No se pudo abrir este elemento compartido.</string><string name="unable_to_open_secure_conversation">No se pudo preparar esta conversación cifrada. Comprueba tu conexión e inténtalo de nuevo.</string>
     <string name="secure_message">Mensaje seguro</string><string name="encrypted_message_unavailable">Mensaje cifrado no disponible</string>
 <string name="news_near_location">Noticias cerca de %1$s</string>
@@ -312,7 +303,6 @@
     <string name="support_chat_contact">Contacto seguro en el chat de apoyo</string>
     <string name="support_chat_contact_help">Elige un contacto seguro que ya tenga acceso a este plan de seguridad.</string>
     <string name="organization_live_map">Mapa de ubicación en vivo</string>
-    <string name="organization_live_map_admin_description">Ver todas las ubicaciones.</string>
     <string name="organization_location_feed_empty">Todavía no se ha informado ninguna ubicación de usuario.</string>
     <string name="support_conversations">Conversaciones de apoyo</string>
     <string name="assigned_users_count">Usuarios asignados: %1$d</string>
@@ -320,10 +310,6 @@
     <string name="share_safety_plan_support_chat">Compártelo con el personal asignado y el contacto seguro.</string>
     <string name="shared_safety_plan">Plan de seguridad compartido</string>
     <string name="safety_admin_intro">Ver planes de seguridad.</string>
-    <string name="staff_conversations_assigned_help">Ver chats de apoyo asignados.</string>
-    <string name="staff_safety_plans_description">Ver planes asignados.</string>
-    <string name="admin_safety_plans_description">Ver planes de usuarios.</string>
-    <string name="admin_accounts_description">Ver y administrar cuentas.</string>
 
     <string name="steps_today">Pasos de hoy</string>
     <string name="calories">Calorías</string>
@@ -368,18 +354,13 @@
     <string name="safe_contact_live_location">Tu ubicación en vivo</string>
     <string name="safe_contact_live_location_help">El punto azul parpadeante muestra tu ubicación actual. Se mantiene privada y no se muestra al usuario.</string>
     <string name="location_no_shared_users">Ningún usuario comparte su ubicación en vivo contigo ahora.</string>
-    <string name="location_navigation_destination">Navegar hacia</string>
     <string name="location_route_summary">%1$s · aproximadamente %2$s</string>
-    <string name="location_next_direction">Siguiente: %1$s</string>
     <string name="location_start_navigation">Navegar</string>
-    <string name="location_stop_navigation">Detener navegación</string>
-    <string name="location_route_privacy">Tu ubicación actual se envía al proveedor de mapas solo para calcular esta ruta. No se comparte con el usuario.</string>
     <string name="location_route_unavailable">Activa el acceso a la ubicación y espera la ubicación en vivo del usuario antes de navegar.</string>
     <string name="location_route_failed">No se pudo encontrar una ruta. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="private_note_friends_only">Solo puedes añadir notas privadas para tus amigos.</string>
     <string name="location_route_not_configured">La navegación de Mapbox no está configurada para esta versión.</string>
     <string name="location_full_screen_navigation">Navegación a pantalla completa</string>
-    <string name="location_exit_full_screen">Salir de la navegación a pantalla completa</string>
     <string name="location_finding_route">Buscando la mejor ruta…</string>
     <string name="location_navigating_to">Navegando hacia %1$s</string>
     <string name="location_map_view">Vista del mapa</string>
@@ -428,13 +409,10 @@
     <string name="shared_location_active_until">Ubicación en vivo compartida hasta las %1$s</string>
     <string name="shared_location_ended">Terminó el uso compartido de la ubicación en vivo</string>
     <string name="olive_storage">Almacenamiento OLIVE</string>
-    <string name="olive_storage_help">Elige un archivo que ya guardaste en Olive. Se vinculará sin subir otra copia.</string>
-    <string name="add_attachment">Añadir archivo adjunto</string>
     <string name="note_content">Nota</string>
     <string name="note_attachments_help">Añade un archivo nuevo o elige uno que ya guardaste en el almacenamiento OLIVE.</string>
     <string name="ui_group_voice_call">Llamada de voz grupal</string>
     <string name="ui_group_call_status">%1$d conectados • %2$s</string>
-    <string name="organization_live_map_staff_description">Ver todas las ubicaciones.</string>
     <string name="safety_mark_consultation_complete">Marcar como completado</string>
     <string name="safety_plans_completed">Tu plan de seguridad y tu plan alternativo están completos.</string>
     <string name="safety_staff_assigned">Un miembro del equipo de apoyo está trabajando contigo.</string>
@@ -449,7 +427,6 @@
     <string name="safety_open_anonymous_plan">Abrir el plan de seguridad compartido</string>
     <string name="admin_no_accounts_in_category">No hay cuentas en esta categoría.</string>
     <string name="admin_staff_management">Gestión del personal</string>
-    <string name="admin_staff_management_description">Ver cargas de trabajo.</string>
     <string name="admin_escalation_chats">Chats escalados</string>
     <string name="admin_escalation_chats_description">Ver chats escalados.</string>
     <string name="admin_open_tickets">Solicitudes abiertas</string>
@@ -482,7 +459,6 @@
     <string name="voice_sending">Subiendo el mensaje de voz…</string>
     <string name="voice_send_failed">No se pudo enviar este mensaje de voz.</string>
     <string name="voice_playback_speed">Velocidad de reproducción %1$s</string>
-    <string name="incident_optional_fields">La fecha, la hora y el lugar son opcionales, pero se recomienda indicarlos.</string>
     <string name="incident_clear_date">Borrar fecha</string>
     <string name="incident_body_required">Detalles del incidente (obligatorios)</string>
     <string name="note_content_required">Nota (obligatoria)</string>
@@ -513,10 +489,7 @@
     <string name="email_communication_consent">Acepto recibir notificaciones y comunicaciones por correo electrónico de Olive Branch.</string>
     <string name="email_consent_required">Marca la casilla para aceptar comunicaciones por correo electrónico o borra el campo de correo.</string>
     <string name="email_notifications_label">Notificaciones por correo electrónico</string>
-    <string name="email_notifications_enabled">Activadas</string>
-    <string name="email_notifications_disabled">Desactivadas</string>
     <string name="email_invalid_message">Ingresa una dirección de correo electrónico válida.</string>
-    <string name="password_recovery_title">Recuperación de cuenta</string>
     <string name="password_recovery_help">Usa la contraseña de tu cuenta de Olive Branch para restaurar chats y archivos cifrados en un dispositivo nuevo. Las claves de recuperación permanecen en tu dispositivo; Firebase Authentication verifica por separado tu contraseña de inicio de sesión.</string>
     <string name="password_recovery_warning">Una vez activada, la recuperación con contraseña permanece habilitada permanentemente para proteger tu acceso a los datos cifrados entre dispositivos.</string>
     <string name="password_recovery_dialog_prompt">Introduce la contraseña de tu cuenta de Olive Branch para activar la recuperación de cuenta.</string>

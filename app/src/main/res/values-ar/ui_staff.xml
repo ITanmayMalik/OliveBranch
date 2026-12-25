@@ -57,7 +57,6 @@
     <string name="staff_queue_empty_message">لا أحد ينتظرك الآن. ستظهر الرسائل الجديدة هنا.</string>
     <string name="staff_queue_disconnected">المحادثات غير متصلة، وقد يكون هناك من ينتظر. أدخل كلمة المرور لإعادة الاتصال.</string>
     <string name="staff_queue_reconnect">إعادة الاتصال</string>
-    <string name="staff_resources_help">ابحث عن خطوط مساعدة وملاجئ لمشاركتها.</string>
     <string name="staff_account_title">حسابك</string>
     <string name="staff_group_open">موسّع</string>
     <string name="staff_group_closed">مطوي</string>

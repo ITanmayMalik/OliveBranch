@@ -3,21 +3,13 @@ package com.olive.app.ui.users.user.account
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Cached
-import androidx.compose.material.icons.outlined.LockClock
-import androidx.compose.material.icons.outlined.ScreenLockPortrait
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SecondaryScrollableTabRow
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderState
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,37 +20,26 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.UserProfile
-import com.olive.app.security.IdlePolicy
 import com.olive.app.security.InputPolicy
-import com.olive.app.security.ScreenCapturePreferences
 import com.olive.app.ui.shared.AddressFields
 import com.olive.app.ui.shared.AppVersionFooter
 import com.olive.app.ui.shared.BirthdayPicker
-import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OlivePrivateLayout
+import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton as TextButton
-import com.olive.app.ui.shared.OliveTileColor
-import com.olive.app.ui.shared.OliveTrack
 import com.olive.app.ui.shared.rememberBirthdayInput
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.walkthroughTarget
@@ -69,7 +50,6 @@ import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.navigation.Status
 import com.olive.app.ui.users.shared.onboarding.EmailConsentSection
 import com.olive.app.ui.users.shared.walkthrough.LocalWalkthroughSettingsTab
-import kotlin.math.roundToInt
 
 /**
  * Saves profile and situation edits from the user settings screen.
@@ -155,12 +135,7 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
     }
     androidx.activity.compose.BackHandler(grouped && selectedTab != null && requestedTourTab == null) { up() }
     if (grouped && selectedTab == null) {
-        Box(Modifier.fillMaxSize()) {
-            SettingsGroups(session) { selectedTab = it }
-            com.olive.app.ui.shared.AppearancePullChain(
-                modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp),
-            )
-        }
+        SettingsGroups(session, profile) { selectedTab = it }
         return
     }
     Box(Modifier.fillMaxSize()) {
@@ -172,31 +147,16 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                 Modifier.fillMaxWidth().padding(horizontal = OlivePrivateLayout.ScreenPadding)
                     .padding(top = OliveSpace.xs, bottom = OliveSpace.sm),
             )
-            SecondaryScrollableTabRow(
-                selectedTabIndex = tabs.indexOf(activeTab),
-                containerColor = OliveTrack,
-                edgePadding = OliveSpace.sm,
-                divider = { SettingsDivider() },
-            ) {
-                tabs.forEach { tab ->
-                    Tab(
-                        selected = tab == activeTab,
-                        onClick = {
-                            if (tab != activeTab) {
-                                keyboard?.hide()
-                                focus.clearFocus()
-                                selectedTab = tab
-                            }
-                        },
-                        modifier = Modifier.walkthroughTarget(tab.tag).testTag(tab.tag),
-                        text = {
-                            Text(
-                                uiText(tab.label),
-                                fontWeight = if (tab == activeTab) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (tab == activeTab) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    )
+            // Safe contacts have the appearance cord beside these tabs, so its end of the row stays free.
+            SettingsTabs(
+                tabs,
+                activeTab,
+                Modifier.padding(start = 12.dp, end = if (userRole) 12.dp else 62.dp, bottom = OliveSpace.sm),
+            ) { tab ->
+                if (tab != activeTab) {
+                    keyboard?.hide()
+                    focus.clearFocus()
+                    selectedTab = tab
                 }
             }
             } else {
@@ -208,7 +168,10 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                 FormColumn {
                     when (activeTab) {
                         SettingsCategory.Profile -> {
-                            if (userRole) SettingsSection(uiText(R.string.settings_category_cover_entry), targetId = "settings_card_cover_entry") {
+                            if (userRole) Column(
+                                Modifier.fillMaxWidth().walkthroughTarget("settings_card_cover_entry"),
+                                verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                            ) {
                             // Change the visible app and launcher icon here. Add new covers to CoverType and CoverLauncher.
                             CoverPicker(
                                 session.coverType,
@@ -220,7 +183,7 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                                 )
                                 session.changeCover(type)
                             }
-                            SettingsDivider()
+                            Spacer(Modifier.height(OliveSpace.xs))
                             SafeEntryMethodSettings(session)
                         }
                         SettingsSection(uiText(R.string.settings_category_profile), headerTargetId = "settings_card_profile_header") {
@@ -292,6 +255,7 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                                     )
                                 }) { situation = it.take(2000) }
                         }
+                        if (!userRole) OliveSection { EmailNotificationsRow(session, profile) }
                         SettingsSection(uiText(R.string.ui_location_city_required)) {
                             AddressFields(
                                 address,
@@ -513,142 +477,15 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                             }
                         }
                     }
-                    SettingsCategory.Privacy ->
-                        SettingsSection(uiText(R.string.settings_category_privacy)) {
-                            Column(Modifier.fillMaxWidth().walkthroughTarget("settings_privacy_capture_group"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(uiText(R.string.cover_emergency_help_title), style = MaterialTheme.typography.titleMedium)
-                                Text(uiText(R.string.cover_emergency_help), style = MaterialTheme.typography.bodySmall)
-                                SettingsDivider()
-                                ScreenCaptureSetting(session.coverAccountId)
-                            }
-                            SettingsDivider()
-                            Column(Modifier.fillMaxWidth().walkthroughTarget("settings_privacy_idle_group")) { IdleTimeoutSetting(session) }
-                            SettingsDivider()
-                            Column(Modifier.fillMaxWidth().walkthroughTarget("settings_privacy_cache_group"), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
-                            ) {
-                                OliveIconBadge(Icons.Outlined.Cached, OliveTileColor.Sky, 32.dp)
-                                Text(
-                                    stringResource(R.string.documents_recent_cache_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.weight(1f).semantics { heading() },
-                                )
-                                Switch(
-                                    checked = session.media?.recentCachingEnabled == true,
-                                    onCheckedChange = { enabled ->
-                                        cacheUid?.let { session.media?.setRecentCachingPreference(it, enabled) }
-                                    },
-                                    enabled = cacheUid != null,
-                                    modifier = Modifier.testTag("recent_file_caching"),
-                                )
-                            }
-                            Text(
-                                stringResource(R.string.documents_recent_cache_help),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Muted,
-                            )
-                            }
-                        }
+                    SettingsCategory.Privacy -> PrivacySettings(session)
                     SettingsCategory.Permissions -> SafePermissionsSettings()
                 }
                 Status(session)
+                if (!grouped) UpdateAppSection()
                 AppVersionFooter()
             }
         }
         }
-        com.olive.app.ui.shared.AppearancePullChain(
-            modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp),
-        )
-    }
-
-}
-
-/**
- * Composes the idle timeout setting UI element.
- *
- * @param session Shared session view model owning application state and actions.
- */
-@Composable
-private fun IdleTimeoutSetting(session: SessionViewModel) {
-    val uiText = rememberResourceText()
-    val options = IdlePolicy.timeoutOptions
-    var timeout by remember(session.coverAccountId) { mutableIntStateOf(session.idleTimeoutSeconds()) }
-    val title = uiText(R.string.idle_lock_setting)
-    /**
-     * Computes duration.
-     */
-    fun duration(seconds: Int): String =
-        if (seconds % 60 == 0) uiText(R.string.idle_lock_minutes, seconds / 60)
-        else uiText(R.string.idle_lock_minutes_seconds, seconds / 60, seconds % 60)
-
-    val currentDuration = duration(timeout)
-    val selectedLabel = if (timeout <= 120) uiText(R.string.idle_lock_recommended, currentDuration) else currentDuration
-    // Preserve the value-based overload's state lifecycle and discrete timeout choices.
-    val sliderState = remember(options) {
-        SliderState(
-            options.indexOf(timeout).coerceAtLeast(0).toFloat(),
-            options.size - 2,
-            0f..options.lastIndex.toFloat(),
-        )
-    }
-    sliderState.value = options.indexOf(timeout).coerceAtLeast(0).toFloat()
-    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
-        ) {
-            OliveIconBadge(Icons.Outlined.LockClock, OliveTileColor.Honey, 32.dp)
-            Column(Modifier.weight(1f)) {
-                Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                Text(selectedLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-            }
-        }
-        Slider(
-            state = sliderState,
-            onValueChange = { timeout = options[it.roundToInt().coerceIn(options.indices)] },
-            onValueChangeFinished = {
-                if (timeout != session.idleTimeoutSeconds()) session.setIdleTimeoutSeconds(timeout)
-            },
-            modifier = Modifier.fillMaxWidth().testTag("idle_timeout").semantics {
-                contentDescription = title
-                stateDescription = selectedLabel
-            },
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(duration(options.first()), style = MaterialTheme.typography.labelMedium, color = Muted)
-            Text(duration(options.last()), style = MaterialTheme.typography.labelMedium, color = Muted)
-        }
-        Text(uiText(R.string.idle_lock_recommended_hint), style = MaterialTheme.typography.bodySmall, color = Muted)
-    }
-}
-
-/**
- * Composes the screen capture setting UI element.
- *
- * @param uid Firebase UID whose screen capture preference is edited, or null when no account is signed in.
- */
-@Composable
-internal fun ScreenCaptureSetting(uid: String?) {
-    val context = LocalContext.current
-    val label = stringResource(R.string.privacy_block_captures)
-    var enabled by remember(uid) { mutableStateOf(ScreenCapturePreferences.enabled(context, uid)) }
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
-    ) {
-        OliveIconBadge(Icons.Outlined.ScreenLockPortrait, OliveTileColor.Leaf, 32.dp)
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.privacy_block_captures_help), style = MaterialTheme.typography.bodySmall, color = Muted)
-        }
-        Switch(checked = enabled, enabled = !uid.isNullOrBlank(), onCheckedChange = { value ->
-            uid?.let { ScreenCapturePreferences.setEnabled(context, it, value); enabled = value }
-        }, modifier = Modifier.testTag("block_screen_captures").semantics { contentDescription = label })
     }
 }
 

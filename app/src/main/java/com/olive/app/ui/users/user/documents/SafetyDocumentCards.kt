@@ -21,6 +21,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -41,7 +44,7 @@ import com.olive.app.data.media.pickerMediaKind
 import com.olive.app.data.messaging.Friend
 import com.olive.app.ui.users.user.notes.ConcealedNotePreviewRow
 
-/** Raised green-edged card used by every item in the Documents list. */
+/** White card used by every item in the Documents list. */
 @Composable
 private fun DocumentSurface(modifier: Modifier, content: @Composable () -> Unit) {
     val shape = MaterialTheme.shapes.large
@@ -50,7 +53,7 @@ private fun DocumentSurface(modifier: Modifier, content: @Composable () -> Unit)
         shape = shape,
         color = ElevatedPaper,
         contentColor = Ink,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .28f)),
+        border = BorderStroke(1.dp, OliveHairline),
         content = content,
     )
 }
@@ -77,13 +80,13 @@ internal fun documentTypeIcon(mimeType: String) = when {
     else -> Icons.Outlined.Description
 }
 
-/** A shade of green for each document category. */
+/** A distinct accent for each document category. */
 internal fun documentTypeTint(mimeType: String) = when {
     mimeType.startsWith("image/") -> OliveTileColor.Sky
     mimeType.startsWith("video/") -> OliveTileColor.Plum
     mimeType.startsWith("audio/") -> OliveTileColor.Teal
-    mimeType == "application/pdf" -> OliveTileColor.Honey
-    else -> OliveTileColor.Leaf
+    mimeType == "application/pdf" -> OliveTileColor.Rose
+    else -> OliveTileColor.Honey
 }
 
 /**
@@ -91,24 +94,53 @@ internal fun documentTypeTint(mimeType: String) = when {
  */
 @Composable
 internal fun PreparingUploadCard() {
-    val title = stringResource(R.string.documents_preparing_upload)
-    val help = stringResource(R.string.documents_preparing_upload_help)
+    val title = stringResource(R.string.docs_v4_preparing)
     DocumentSurface(Modifier.fillMaxWidth().testTag("document_upload_preparing")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.clearAndSetSemantics {
-                    contentDescription = "$title. $help"
+                    contentDescription = title
                     liveRegion = LiveRegionMode.Polite
                 })
             ActivityBar()
-            Text(
-                help,
-                style = MaterialTheme.typography.bodySmall,
-                color = Muted,
-                modifier = Modifier.clearAndSetSemantics {}
-            )
         }
     }
+}
+
+/** Outlined action with its name in words. */
+@Composable
+private fun DocumentAction(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        Icon(icon, null, Modifier.size(22.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, textAlign = TextAlign.Center)
+    }
+}
+
+/** Icon-only version for narrow cards. The name is read out by TalkBack. */
+@Composable
+private fun DocumentIconAction(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    destructive: Boolean = false,
+) {
+    val scheme = MaterialTheme.colorScheme
+    FilledTonalIconButton(
+        onClick = onClick,
+        modifier = modifier.height(48.dp)
+            .border(1.dp, (if (destructive) scheme.error else scheme.primary).copy(alpha = .35f), OlivePill),
+        shape = OlivePill,
+        colors = if (destructive) IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = scheme.errorContainer,
+            contentColor = scheme.onErrorContainer,
+        ) else IconButtonDefaults.filledTonalIconButtonColors(),
+    ) { Icon(icon, label, Modifier.size(24.dp)) }
 }
 
 /** Moving bar for work of unknown length. With reduced motion the status words say it instead. */
@@ -173,7 +205,7 @@ internal fun PendingUploadCard(
                         else -> documentTypeIcon(upload.mimeType)
                     },
                     tint = if (retryable) MaterialTheme.colorScheme.error else documentTypeTint(upload.mimeType),
-                    size = 40.dp,
+                    size = 42.dp,
                 )
                 Column(Modifier.weight(1f)) {
                     Text(upload.name, style = MaterialTheme.typography.titleMedium, maxLines = 2,
@@ -227,6 +259,7 @@ internal fun PendingUploadCard(
  * @param friends List of friend records.
  * @param onOpen Called when the user opens the document.
  * @param onShare Called when the user shares the document.
+ * @param onSave Called when the user wants a copy outside the private area.
  * @param onDelete Called when deletion is requested.
  * @param onMakeOffline Called when the user keeps the document available offline.
  * @param onRemoveOffline Called when the user removes the offline copy.
@@ -243,6 +276,7 @@ internal fun SafetyDocumentCard(
     preview: DocumentPreview? = null,
     previewLoading: Boolean = false,
     list: Boolean = false,
+    onSave: (() -> Unit)? = null,
 ) {
     val own = file.ownerUid == currentUid
     val owner = friends.firstOrNull { it.uid == file.ownerUid }?.username
@@ -252,7 +286,7 @@ internal fun SafetyDocumentCard(
         OfflineMediaAvailability.REVALIDATION_REQUIRED,
     )
     DocumentSurface(Modifier.fillMaxWidth().testTag("document_${file.id}")) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val previewSurface: @Composable (Modifier) -> Unit = { size ->
                 BlurredDocumentPreviewSurface(
                     document = file,
@@ -273,13 +307,12 @@ internal fun SafetyDocumentCard(
                 )
             }
             val details: @Composable (Modifier) -> Unit = { width ->
-                Row(width, horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm), verticalAlignment = Alignment.Top) {
+                Row(width, horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm), verticalAlignment = Alignment.CenterVertically) {
                     // The type icon repeats what the name and preview already say, so it is not announced.
                     OliveIconBadge(
                         icon = documentTypeIcon(file.mimeType),
                         tint = documentTypeTint(file.mimeType),
-                        size = 28.dp,
-                        filled = false,
+                        size = if (list) 42.dp else 36.dp,
                     )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
@@ -288,8 +321,9 @@ internal fun SafetyDocumentCard(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            if (own) stringResource(R.string.documents_yours) else stringResource(
+                        val sharedWith = file.allowedUsers.count { it != currentUid }
+                        if (!own || sharedWith > 0) Text(
+                            if (own) stringResource(R.string.docs_v4_shared_with, sharedWith) else stringResource(
                                 R.string.documents_shared_by,
                                 owner ?: stringResource(R.string.safe_contact_shared_user)
                             ),
@@ -301,21 +335,11 @@ internal fun SafetyDocumentCard(
                         documentFacts(file).takeIf { it.isNotEmpty() }?.let { facts ->
                             Text(facts, style = MaterialTheme.typography.labelSmall, color = Muted)
                         }
-                        file.ocrConfidence?.let { confidence ->
-                            OliveChip(
-                                text = stringResource(
-                                    R.string.camera_ocr_confidence,
-                                    (confidence * 100).toInt(),
-                                ),
-                                tint = documentTypeTint(file.mimeType),
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
                     }
                 }
             }
             if (list) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                previewSurface(Modifier.size(72.dp))
+                previewSurface(Modifier.size(80.dp))
                 details(Modifier.weight(1f))
             } else {
                 previewSurface(Modifier.fillMaxWidth().aspectRatio(1.3f))
@@ -332,56 +356,61 @@ internal fun SafetyDocumentCard(
                     textModifier = Modifier.testTag("document_ocr_${file.id}"),
                 )
             }
-            // Only the owner may change evidence status. Shared viewers do not see this action.
-            if (own) Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("document_evidence_${file.id}")
-                    .toggleable(
-                        value = file.evidence,
-                        enabled = !evidenceUpdating,
-                        role = Role.Checkbox,
-                        onValueChange = onEvidenceChange,
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(
-                    checked = file.evidence,
-                    onCheckedChange = null,
-                    enabled = !evidenceUpdating,
-                    modifier = Modifier.size(32.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    stringResource(R.string.evidence),
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (evidenceUpdating) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-            }
-            // Owners can share or remove the document via compact icon actions.
-            if (own) Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FilledTonalIconButton(
-                    onClick = onShare,
-                    modifier = Modifier.weight(1f).height(48.dp).border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .35f), OlivePill),
-                    shape = OlivePill,
-                ) {
-                    Icon(Icons.Outlined.Share, stringResource(R.string.share), Modifier.size(20.dp))
+            // Only the owner may share, save, remove or mark a file. Shared viewers do not see these actions.
+            if (own) {
+                val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+                val share = stringResource(R.string.share)
+                val save = stringResource(R.string.docs_v4_save_phone)
+                val shareTag = Modifier.testTag("document_share_${file.id}")
+                val saveTag = Modifier.testTag("document_save_${file.id}")
+                val remove: @Composable (Modifier) -> Unit = { size ->
+                    DocumentIconAction(stringResource(R.string.remove), Icons.Outlined.Delete, onDelete, size, destructive = true)
                 }
-                FilledTonalIconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.weight(1f).height(48.dp).border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = .35f), OlivePill),
-                    shape = OlivePill,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    ),
+                // Full-width rows have room for words. Half-width cards show the same actions as icons.
+                if (list && largeText) {
+                    DocumentAction(share, Icons.Outlined.Share, onShare, shareTag.fillMaxWidth())
+                    if (onSave != null) DocumentAction(save, Icons.Outlined.SaveAlt, onSave, saveTag.fillMaxWidth())
+                } else if (list) Row(
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 ) {
-                    Icon(Icons.Outlined.Delete, stringResource(R.string.remove), Modifier.size(20.dp))
+                    DocumentAction(share, Icons.Outlined.Share, onShare, shareTag.weight(1f).fillMaxHeight())
+                    if (onSave != null) {
+                        DocumentAction(save, Icons.Outlined.SaveAlt, onSave, saveTag.weight(1f).fillMaxHeight())
+                    }
+                } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+                    DocumentIconAction(share, Icons.Outlined.Share, onShare, shareTag.weight(1f))
+                    if (onSave != null) DocumentIconAction(save, Icons.Outlined.SaveAlt, onSave, saveTag.weight(1f))
+                    remove(Modifier.weight(1f))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                    Row(
+                        Modifier.weight(1f).heightIn(min = 48.dp).testTag("document_evidence_${file.id}")
+                            .toggleable(
+                                value = file.evidence,
+                                enabled = !evidenceUpdating,
+                                role = Role.Checkbox,
+                                onValueChange = onEvidenceChange,
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = file.evidence,
+                            onCheckedChange = null,
+                            enabled = !evidenceUpdating,
+                            modifier = Modifier.size(32.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            stringResource(R.string.evidence),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (evidenceUpdating) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                    }
+                    if (list) remove(Modifier.width(64.dp))
                 }
             }
             if (file.objectKey.isNotBlank()) {
@@ -392,13 +421,13 @@ internal fun SafetyDocumentCard(
                     modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
                         .testTag("document_offline_${file.id}"),
                 ) {
-                    Icon(if (cached) Icons.Outlined.CloudOff else Icons.Outlined.Download, null, Modifier.size(15.dp))
-                    Spacer(Modifier.width(4.dp))
+                    Icon(if (cached) Icons.Outlined.CloudOff else Icons.Outlined.Download, null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         stringResource(when {
                             offline == OfflineMediaAvailability.SAVING -> R.string.documents_saving_offline
                             cached -> R.string.documents_remove_offline_copy
-                            else -> R.string.documents_make_available_offline
+                            else -> R.string.docs_v4_keep_offline
                         }),
                         style = MaterialTheme.typography.labelMedium,
                     )

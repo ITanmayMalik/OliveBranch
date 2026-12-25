@@ -3,6 +3,9 @@ package com.olive.app.ui.users.admin
 
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveTextButton as TextButton
+import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
+import androidx.compose.ui.platform.testTag
+import com.olive.app.data.account.DeliveryAddress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -87,7 +90,7 @@ internal fun AdminAccounts(
             onBack = onBack,
             scrolled = listState.canScrollBackward,
             actions = {
-                TextButton(onClick = session::refreshAdminAccounts, enabled = !session.busy) {
+                OutlinedButton(onClick = session::refreshAdminAccounts, enabled = !session.busy) {
                     Text(stringResource(R.string.refresh))
                 }
             },
@@ -106,7 +109,7 @@ internal fun AdminAccounts(
                     enabled = !session.busy,
                     modifier = Modifier.fillMaxWidth().padding(top = OliveSpace.md).heightIn(min = 48.dp),
                 ) {
-                    Icon(Icons.Outlined.PersonAdd, contentDescription = null, Modifier.size(18.dp))
+                    Icon(Icons.Outlined.PersonAdd, contentDescription = null, Modifier.size(24.dp))
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(stringResource(R.string.create_account))
                 }
@@ -234,18 +237,20 @@ private fun AccountRoleHeader(
     onExpandedChange: (Boolean) -> Unit,
 ) {
     val uiText = rememberResourceText()
-    TextButton(
-        onClick = { onExpandedChange(!expanded) },
-        modifier = Modifier.fillMaxWidth().padding(top = OliveSpace.sm).heightIn(min = 48.dp),
-    ) {
-        Text(
-            "${role.localizedTitle(uiText)} ($accountCount)",
-            modifier = Modifier.weight(1f).semantics { heading() },
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Icon(
-            if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-            contentDescription = null,
+    OliveSection(Modifier.padding(top = OliveSpace.md, bottom = OliveSpace.xs)) {
+        OliveRow(
+            title = "${role.localizedTitle(uiText)} ($accountCount)",
+            icon = role.icon(),
+            iconTint = role.chipTint(),
+            divider = false,
+            trailing = {
+                Icon(
+                    if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = null,
+                )
+            },
+            onClick = { onExpandedChange(!expanded) },
+            modifier = Modifier.semantics { heading() },
         )
     }
 }
@@ -263,7 +268,8 @@ internal fun AccountCountGrid(counts: AccountCounts) {
         uiText(R.string.ui_admins) to counts.admins
     )
     Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-        values.chunked(2).forEach { AdminStatRow(it) }
+        values.chunked(2).zip(listOf(AccountRole.USER, AccountRole.SAFE_CONTACT, AccountRole.STAFF, AccountRole.ADMIN)
+            .map { it.icon() to it.chipTint() }.chunked(2)).forEach { (row, styles) -> AdminStatRow(row, styles) }
     }
 }
 
@@ -359,14 +365,13 @@ private fun AccountRow(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.End),
                 ) {
-                    if (onNote != null) TextButton(
+                    if (onNote != null) OutlinedButton(
                         onClick = onNote,
                         enabled = enabled,
                     ) { Text(stringResource(R.string.private_note)) }
-                    if (!account.protected) TextButton(
+                    if (!account.protected) OliveDestructiveButton(
                         onClick = onDelete,
                         enabled = enabled,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     ) { Text(uiText(R.string.ui_delete)) }
                 }
             }
@@ -389,6 +394,14 @@ private fun Modifier.groupedCardEdge(shape: Shape, color: Color, first: Boolean,
     clipRect {
         translate(stroke / 2, top) { drawOutline(outline, color, style = Stroke(stroke)) }
     }
+}
+
+/** Same role, same icon. */
+private fun AccountRole.icon() = when (this) {
+    AccountRole.USER -> Icons.Outlined.Person
+    AccountRole.SAFE_CONTACT -> Icons.Outlined.People
+    AccountRole.STAFF -> Icons.Outlined.Badge
+    AccountRole.ADMIN -> Icons.Outlined.AdminPanelSettings
 }
 
 /** Same role, same chip colour. */
@@ -459,6 +472,7 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                             readOnly = true,
                             label = { Text(stringResource(R.string.account_type)) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(roleOpen) },
+                            colors = oliveTextFieldColors(),
                             modifier = Modifier.fillMaxWidth()
                                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                         )
@@ -531,13 +545,16 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                         Field(uiText(R.string.ui_phone_optional), phone, "admin_phone") {
                             phone = it.take(40)
                         }
-                        Text(
-                            uiText(R.string.ui_leave_required_details_blank_to_have_this_person_finish_them_on_f),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Muted
-                        )
                     } else {
-                        Field(uiText(R.string.city), city, "admin_city") { city = it.take(160) }
+                        // Suggestions appear as the city is typed; only the city name is saved.
+                        Column(Modifier.testTag("admin_city"), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+                            AddressAutocomplete(
+                                current = DeliveryAddress(city = city),
+                                label = uiText(R.string.city),
+                                cityOnly = true,
+                                onChange = { city = it.city },
+                            )
+                        }
                         if (role == AccountRole.USER) {
                             Field(
                                 uiText(R.string.names_of_people_experiencing_abuse_optional),

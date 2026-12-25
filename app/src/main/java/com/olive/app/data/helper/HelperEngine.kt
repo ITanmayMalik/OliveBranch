@@ -159,8 +159,7 @@ internal class HelperEngine(
         val best = ranked.firstOrNull()
             ?: return HelperAnswer(texts.unknown, supportLines(question, region, city?.city, null).take(1), confident = false)
         val pages = ranked.map { it.topic }.filter { it.page != null }.distinctBy { it.page }.take(MAX_PAGES)
-        val body = describe(best.topic)
-        return HelperAnswer(if (best.curated) body else "${texts.topicIntro}\n$body", pages = pages)
+        return HelperAnswer(describe(best.topic), pages = pages)
     }
 
     /**

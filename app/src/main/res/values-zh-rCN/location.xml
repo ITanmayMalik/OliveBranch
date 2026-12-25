@@ -3,8 +3,6 @@
     <string name="location_last_known">最后已知位置</string>
     <string name="powered_by_geoapify">由 Geoapify 提供支持</string>
     <string name="location_map">位置地图</string>
-    <string name="location_map_user_help">查看您的当前位置以及安全联系人分享的已保存位置。只有在下方选择联系人后，才会开始实时共享。</string>
-    <string name="location_map_contact_help">查看好友与您分享的实时位置。您自己的标记使用创建账户时保存的位置。</string>
     <string name="location_map_accessibility">交互式位置地图。拖动可移动地图，双指缩放，或选择标记查看名称。</string>
     <string name="location_map_unavailable">无法加载地图。请检查网络连接后重试。</string>
     <string name="location_zoom_in">放大</string>
@@ -15,7 +13,6 @@
     <string name="you">您</string>
     <string name="your_saved_location">您保存的位置</string>
     <string name="share_live_location_with">实时位置共享对象</string>
-    <string name="location_contacts_selected">已选择 %1$d 位好友</string>
     <string name="location_search_friends">搜索好友</string>
     <string name="location_no_matching_friends">没有匹配的好友。</string>
     <string name="location_no_friends">请先添加并接受好友，再共享位置。</string>
@@ -38,18 +35,13 @@
     <string name="location_custom_hours">自定义小时数</string>
     <string name="location_custom_range">请输入 1 到 72 小时。</string>
     <string name="location_share_for_custom">共享</string>
-    <string name="location_sharing_until">共享至 %1$s</string>
     <string name="location_ten_seconds_testing">10 秒（测试）</string>
     <string name="location_notification_sharing_text">您的实时位置共享正在进行。</string>
     <string name="location_notification_fitness_text">正在记录您的步数。</string>
     <string name="location_notification_news_text">正在查找您附近的本地新闻。</string>
     <string name="location_gps_destination_title">自由 GPS 目的地</string>
-    <string name="location_gps_destination_hint">搜索地点、地址或坐标</string>
-    <string name="location_gps_start_route">开始导航</string>
-    <string name="location_gps_clear_destination">清除目的地</string>
     <string name="location_gps_coordinates_label">坐标：%1$s</string>
     <string name="location_gps_coordinates_hint">直接导航至此坐标</string>
-    <string name="location_gps_no_match">未找到匹配的目的地。请尝试输入地点名称、地址或坐标。</string>
     <string name="location_gps_searching">正在搜索地点…</string>
     <string name="location_route_driving">驾车</string>
     <string name="location_route_walking">步行</string>

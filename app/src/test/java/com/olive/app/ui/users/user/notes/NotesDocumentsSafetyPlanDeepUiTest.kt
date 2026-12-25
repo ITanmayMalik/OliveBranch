@@ -201,7 +201,7 @@ class NotesDocumentsSafetyPlanDeepUiTest {
 
             stage = 1
             compose.waitForIdle()
-            compose.onNodeWithText(context.getString(R.string.save)).performClick()
+            compose.onNodeWithTag("document_share_save").performClick()
             assertTrue(savedRecipients >= 0)
 
             stage = 2

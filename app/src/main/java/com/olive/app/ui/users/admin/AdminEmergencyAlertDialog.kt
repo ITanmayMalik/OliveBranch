@@ -136,7 +136,7 @@ internal fun EmergencyAlertDialog(
                             onClick = onTrack,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
-                            Icon(Icons.Outlined.MyLocation, null, Modifier.size(18.dp))
+                            Icon(Icons.Outlined.MyLocation, null, Modifier.size(24.dp))
                             Spacer(Modifier.width(OliveSpace.sm))
                             Text(stringResource(R.string.emergency_response_track))
                         }
@@ -144,7 +144,7 @@ internal fun EmergencyAlertDialog(
                             onClick = onOpenResponse,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
-                            Icon(Icons.Outlined.Description, null, Modifier.size(18.dp))
+                            Icon(Icons.Outlined.Description, null, Modifier.size(24.dp))
                             Spacer(Modifier.width(OliveSpace.sm))
                             Text(stringResource(R.string.emergency_response_title))
                         }
@@ -193,7 +193,7 @@ internal fun EmergencyLocationPreview(session: SessionViewModel, ownerUid: Strin
                 Icon(
                     Icons.Outlined.LocationSearching,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(24.dp),
                     tint = Muted,
                 )
                 Text(

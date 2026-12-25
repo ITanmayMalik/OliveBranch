@@ -406,7 +406,6 @@ internal class SessionMessages(private val runtime: SessionRuntime) {
     val restoredClosedConversationIds get() = runtime.state.restoredClosedConversationIds
     val privateContactNotes get() = runtime.state.privateContactNotes
     val activeConversation get() = runtime.state.activeConversation
-    val chatQuickExitHintVisible get() = runtime.state.chatQuickExitHintVisible
     val chatMessages get() = runtime.state.chatMessages
     val loadingIndex get() = runtime.messaging.loadingIndex
     val loadingConversation get() = runtime.conversationActions.loadingConversation
@@ -607,7 +606,6 @@ internal class SessionMessages(private val runtime: SessionRuntime) {
     /**
      * Dismisses the quick exit tip shown inside a chat.
      */
-    fun dismissChatQuickExitHint() = runtime.conversationActions.dismissChatQuickExitHint()
 
     /**
      * Encrypts a private note and shares it with the current chat.

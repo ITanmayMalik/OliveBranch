@@ -57,7 +57,6 @@
     <string name="staff_queue_empty_message">Nobody is waiting for you right now. New messages will show here.</string>
     <string name="staff_queue_disconnected">Chats are not connected, so people may be waiting. Enter your password to reconnect.</string>
     <string name="staff_queue_reconnect">Reconnect</string>
-    <string name="staff_resources_help">Find hotlines and shelters to share.</string>
     <string name="staff_account_title">Your account</string>
     <string name="staff_group_open">Expanded</string>
     <string name="staff_group_closed">Collapsed</string>

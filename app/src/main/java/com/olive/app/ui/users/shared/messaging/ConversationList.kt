@@ -2,6 +2,7 @@
 package com.olive.app.ui.users.shared.messaging
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -104,7 +105,7 @@ internal fun ChatTabSegments(
     }
 }
 
-/** One switcher choice. The selected pill is solid green and the others are glass. */
+/** One switcher choice. The selected pill is solid green and the others are white with an outline. */
 @Composable
 internal fun InboxPill(
     label: String,
@@ -114,9 +115,8 @@ internal fun InboxPill(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val finish = if (selected) {
-        Modifier.oliveLayer(OliveLevel.Group, OlivePill).clip(OlivePill).background(scheme.primary).oliveGloss(OlivePill)
-    } else Modifier.oliveGlass(OlivePill, elevation = 3.dp)
+    val finish = if (selected) Modifier.clip(OlivePill).background(scheme.primary)
+    else Modifier.clip(OlivePill).background(ElevatedPaper).border(1.dp, scheme.outline, OlivePill)
     Row(
         finish.selectable(selected = selected, role = Role.Tab, onClick = onClick).then(modifier)
             .heightIn(min = 48.dp).padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs),
@@ -219,7 +219,9 @@ internal fun ConversationRow(
     val interaction = remember { MutableInteractionSource() }
     val shape = MaterialTheme.shapes.large
     // Only the open chat gets a surface. Other rows rest directly on the page.
-    val surface = if (selected) Modifier.oliveGlass(shape, elevation = 4.dp) else Modifier.clip(shape)
+    val surface = if (selected) Modifier.clip(shape).background(ElevatedPaper)
+        .border(2.dp, MaterialTheme.colorScheme.primary, shape)
+    else Modifier.clip(shape)
     Box(modifier.olivePress(interaction, enabled = true, depth = .017f).then(surface)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 76.dp)

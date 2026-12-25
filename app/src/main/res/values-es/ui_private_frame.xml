@@ -14,11 +14,6 @@
     <string name="nav_tools">Herramientas personales</string>
     <string name="nav_test_help">Usa datos ficticios. Los mensajes y los servicios en la nube no están disponibles.</string>
     <string name="nav_plan_continue">Continúa tu plan</string>
-    <string name="nav_home_default_hint">Apoyo y herramientas listos</string>
-    <string name="nav_tile_plan_hint">Lista y pasos</string>
-    <string name="nav_tile_notes_hint">Privado y oculto</string>
-    <string name="nav_tile_docs_hint">Bóveda cifrada</string>
-    <string name="nav_tile_hotlines_hint">Ayuda y líneas locales</string>
     <string name="nav_appearance_cord_hint">Tira del cordón para cambiar</string>
     <string name="nav_people">Personas</string>
     <string name="nav_queue">Cola</string>

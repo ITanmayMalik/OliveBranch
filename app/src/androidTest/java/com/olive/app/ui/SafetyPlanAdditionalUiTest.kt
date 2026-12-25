@@ -216,7 +216,7 @@ class SafetyPlanAdditionalUiTest {
         compose.runOnIdle { assertTrue(contacts.value.single().safeToStay) }
         compose.onNodeWithTag("safety_add_contact").performClick()
         compose.onNodeWithTag("safety_contact_name").performTextInput("Another fixture contact")
-        compose.onNodeWithTag("safety_contact_details").performTextInput("New synthetic number")
+        compose.onNodeWithTag("safety_contact_details").performTextInput("555-0102")
         compose.runOnUiThread { compose.activity.dismissTestKeyboard() }
         compose.onNodeWithTag("safety_save_contact").performScrollTo().performClick()
         compose.runOnIdle {

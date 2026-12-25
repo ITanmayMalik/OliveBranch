@@ -48,7 +48,6 @@ import com.olive.app.ui.shared.OliveIconButton as IconButton
  */
 internal class RoleHubTile(
     val titleRes: Int,
-    val subtitleRes: Int,
     val icon: ImageVector,
     val tint: Color,
     val testTag: String,
@@ -80,12 +79,13 @@ internal fun OliveRoleTileGrid(tiles: List<RoleHubTile>, modifier: Modifier = Mo
                 row.forEach { tile ->
                     OliveTile(
                         title = stringResource(tile.titleRes),
-                        subtitle = stringResource(tile.subtitleRes),
                         icon = tile.icon,
                         tint = tile.tint,
                         badge = tile.badge,
                         enabled = tile.enabled,
                         minHeight = 104.dp,
+                        // White cards on a neutral page; only the icon tile carries the accent.
+                        tintedSurface = false,
                         onClick = tile.onClick,
                         modifier = Modifier.weight(1f).fillMaxHeight().testTag(tile.testTag),
                     )
@@ -126,7 +126,8 @@ internal fun OliveRoleTopBar(
         Column(
             Modifier.fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)))
-                .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs),
+                .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs)
+                .padding(end = LocalTopEndReserve.current),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
             Row(

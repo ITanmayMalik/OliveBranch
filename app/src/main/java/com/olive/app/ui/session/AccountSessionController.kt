@@ -66,6 +66,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
         secureSharing.stopSharedEntriesObservation()
         state.privateEntries = emptyList()
         state.noteDraft = null
+        state.quickNoteDraft = null
         state.sharedPrivateEntries = emptyList()
         state.sharedEntryRecipients = emptyMap()
         state.viewedSharedEntry = null

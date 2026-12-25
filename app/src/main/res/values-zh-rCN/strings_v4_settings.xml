@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings pages. -->
+<resources>
+    <string name="settings_password_info">密码、PIN 和触发词</string>
+    <string name="settings_lock_after">%1$s后锁定</string>
+    <string name="settings_permissions_info">相机、位置等</string>
+    <string name="settings_update_app">更新应用</string>
+    <string name="settings_update_ready">新版本已准备好。</string>
+    <string name="settings_email_on">已开启。有更新时我们会发邮件给您。</string>
+    <string name="settings_email_off">已关闭。您仍会收到安全邮件。</string>
+    <string name="settings_email_none">已关闭。您不会收到任何邮件。</string>
+    <string name="settings_email_missing">请先添加电子邮箱。</string>
+    <string name="settings_email_saving">正在保存…</string>
+    <string name="settings_email_failed">无法确认此更改。请检查网络连接后重试。</string>
+    <string name="settings_entry_hint">两种方式都设置好，确保随时可以进入。</string>
+    <string name="settings_entry_device_info">指纹、面容或手机 PIN</string>
+    <string name="settings_cache_hint">保留最近打开的文件以便离线使用，最多 250 MB。</string>
+    <string name="settings_contact_empty">请至少填写一项。</string>
+</resources>

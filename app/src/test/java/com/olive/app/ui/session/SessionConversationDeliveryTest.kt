@@ -52,8 +52,6 @@ class SessionConversationDeliveryTest {
             t.f.await { t.r.state.chatMessages==listOf(remote) }
             t.failure("Synthetic transient failure")
             assertNull(t.r.state.message)
-            t.r.conversationActions.dismissChatQuickExitHint()
-            assertFalse(t.r.state.chatQuickExitHintVisible)
             t.r.conversationActions.closeConversation()
             assertTrue(t.r.state.chatMessages.isEmpty())
             assertNull(t.r.activeRoomKey)

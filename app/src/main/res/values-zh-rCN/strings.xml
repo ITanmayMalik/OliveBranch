@@ -3,8 +3,6 @@
     <string name="app_name">应用</string>
     <string name="local">本地</string>
     <string name="global">全球</string>
-    <string name="local_edition">本地版</string>
-    <string name="global_edition">全球版</string>
     <string name="search_headlines">搜索头条新闻</string>
     <string name="search_saved_stories">搜索已保存的故事</string>
     <string name="latest_stories">最新故事</string>
@@ -73,9 +71,6 @@
     <string name="access_remains_locked_your_existing_data_has_not_been_replaced">访问保持锁定状态。您的现有数据尚未被替换。</string>
     <string name="retry">重试</string>
     <string name="local_test_mode_accounts_stay_on_this_installation_firebase_is_not_connected_use_fictional_information_while_testing">本地测试模式：帐户保留在此安装上。 Firebase 未连接。测试时使用虚构信息。</string>
-<string name="use_these_credentials_when_setting_up_another_device">设置其他设备时使用这些凭据。</string>
-    <string name="sign_in_with_your_existing_username_and_password_next_create_a_pin_for_this_device">使用您现有的用户名和密码登录。接下来，为此设备创建 PIN。</string>
-    <string name="sign_in_with_your_existing_username_and_password">使用您现有的用户名和密码登录。</string>
     <string name="username">用户名</string>
 <string name="confirm_password">确认密码</string>
 <string name="create_account">创建帐户</string>
@@ -101,7 +96,6 @@
 <string name="sign_out_on_this_device">在此设备上注销</string>
 <string name="private_features">私人特色</string>
     <string name="all_activity">所有活动</string>
-    <string name="search_activity_between_optional_local_date_and_time_values">在可选的本地日期和时间值之间搜索活动。</string>
     <string name="see_more">查看更多</string>
     <string name="notes_incidents">笔记和事件</string>
 <string name="deleted_notes_stay_here_for_30_days_then_their_private_contents_are_permanently_erased">已删除的笔记将在此处保留 30 天，然后其私人内容将被永久删除。</string>
@@ -138,8 +132,6 @@
     <string name="no_contacts_yet_adding_one_is_optional">还没有联系方式。添加一项是可选的。</string>
     <string name="add_a_contact">添加联系人</string>
     <string name="edit_contact">编辑联系人</string>
-    <string name="phone_or_email">电话或电子邮件</string>
-    <string name="enter_a_name_and_a_phone_number_or_email">输入姓名和电话号码或电子邮件。</string>
     <string name="you_can_save_up_to_25_contacts">您最多可以保存 100 个联系人。</string>
     <string name="save_contact">保存联系方式</string>
 <string name="save_settings">保存设置</string>
@@ -185,7 +177,6 @@
 <string name="sign_out">登出？</string>
 <string name="cancel">取消</string>
 <string name="leaving_the_app_locks_this_area_a_cover_app_does_not_make_olive_branch_impossible_to_discover">离开应用程序会锁定该区域。封面应用程序并不会让橄榄枝无法被发现。</string>
-    <string name="use_quick_exit_from_any_page_to_lock_this_area_and_return_to_your_cover_app">使用从任何页面快速退出来锁定该区域并返回到您的封面应用程序。</string>
 <string name="today">今天</string>
 <string name="back">返回</string>
 <string name="home">首页</string>
@@ -275,7 +266,7 @@
     <string name="private_notes">私人笔记</string><string name="incident_reports">事件报告</string><string name="saved_media">已保存的媒体</string>
     <string name="no_private_notes_found">未找到笔记。</string><string name="untitled_note">无标题笔记</string><string name="no_incident_reports_found">未找到事件报告。</string>
 <string name="secure_shared_entry">安全共享内容</string><string name="close_shared_entry">关闭共享内容</string>
-    <string name="attach_secure_entry">附加安全笔记或事件报告</string><string name="encrypted_document">加密文档</string><string name="shared_private_note">共享的私人笔记</string><string name="shared_incident_report">共享的事件报告</string>
+    <string name="attach_secure_entry">附加安全笔记或事件报告</string><string name="shared_private_note">共享的私人笔记</string><string name="shared_incident_report">共享的事件报告</string>
     <string name="private_entry_shared">私人内容已安全共享。</string><string name="unable_to_share_private_entry">无法分享此私人内容。</string><string name="unable_to_open_shared_entry">无法打开此共享内容。</string><string name="unable_to_open_secure_conversation">无法准备此加密对话。请检查网络连接，然后重新打开。</string>
     <string name="secure_message">安全消息</string><string name="encrypted_message_unavailable">加密消息不可用</string>
 <string name="news_near_location">%1$s 附近的新闻</string>
@@ -312,7 +303,6 @@
     <string name="support_chat_contact">支持聊天中的安全联系人</string>
     <string name="support_chat_contact_help">选择一位已经可以查看此安全计划的安全联系人。</string>
     <string name="organization_live_map">实时位置地图</string>
-    <string name="organization_live_map_admin_description">查看所有用户位置。</string>
     <string name="organization_location_feed_empty">尚未收到任何用户位置。</string>
     <string name="support_conversations">支持对话</string>
     <string name="assigned_users_count">已分配用户：%1$d</string>
@@ -320,10 +310,6 @@
     <string name="share_safety_plan_support_chat">与分配的工作人员和安全联系人共享。</string>
     <string name="shared_safety_plan">已共享的安全计划</string>
     <string name="safety_admin_intro">查看用户安全计划。</string>
-    <string name="staff_conversations_assigned_help">查看已分配的支持聊天。</string>
-    <string name="staff_safety_plans_description">查看已分配的安全计划。</string>
-    <string name="admin_safety_plans_description">查看用户安全计划。</string>
-    <string name="admin_accounts_description">查看和管理账号。</string>
 
     <string name="steps_today">今日步数</string>
     <string name="calories">卡路里</string>
@@ -368,18 +354,13 @@
     <string name="safe_contact_live_location">你的实时位置</string>
     <string name="safe_contact_live_location_help">闪烁的蓝点是你的当前位置。该位置保持私密，不会显示给用户。</string>
     <string name="location_no_shared_users">目前没有用户与你共享实时位置。</string>
-    <string name="location_navigation_destination">导航至</string>
     <string name="location_route_summary">%1$s · 约 %2$s</string>
-    <string name="location_next_direction">下一步：%1$s</string>
     <string name="location_start_navigation">导航</string>
-    <string name="location_stop_navigation">停止导航</string>
-    <string name="location_route_privacy">你的当前位置只会发送给地图服务商用于计算路线，不会与用户共享。</string>
     <string name="location_route_unavailable">请开启位置权限，并等待用户的实时位置后再开始导航。</string>
     <string name="location_route_failed">无法找到路线。请检查网络连接后重试。</string>
     <string name="private_note_friends_only">你只能为好友添加私人备注。</string>
     <string name="location_route_not_configured">此版本尚未配置 Mapbox 导航。</string>
     <string name="location_full_screen_navigation">全屏导航</string>
-    <string name="location_exit_full_screen">退出全屏导航</string>
     <string name="location_finding_route">正在查找最佳路线…</string>
     <string name="location_navigating_to">正在导航至 %1$s</string>
     <string name="location_map_view">地图视图</string>
@@ -424,13 +405,10 @@
     <string name="shared_location_active_until">实时位置共享至 %1$s</string>
     <string name="shared_location_ended">实时位置共享已结束</string>
     <string name="olive_storage">OLIVE 存储</string>
-    <string name="olive_storage_help">选择已保存在 Olive 中的文件。系统会直接关联该文件，不会重复上传。</string>
-    <string name="add_attachment">添加附件</string>
     <string name="note_content">备注</string>
     <string name="note_attachments_help">添加新文件，或选择已保存在 OLIVE 存储中的文件。</string>
     <string name="ui_group_voice_call">群组语音通话</string>
     <string name="ui_group_call_status">%1$d 人已连接 • %2$s</string>
-    <string name="organization_live_map_staff_description">查看所有用户位置。</string>
     <string name="safety_mark_consultation_complete">标记为已完成</string>
     <string name="safety_plans_completed">您的安全计划和备用计划已完成。</string>
     <string name="safety_staff_assigned">一名支持人员正在协助您。</string>
@@ -445,7 +423,6 @@
     <string name="safety_open_anonymous_plan">打开共享安全计划</string>
     <string name="admin_no_accounts_in_category">此类别中没有账户。</string>
     <string name="admin_staff_management">员工管理</string>
-    <string name="admin_staff_management_description">查看员工工作量。</string>
     <string name="admin_escalation_chats">升级聊天</string>
     <string name="admin_escalation_chats_description">查看升级的支持聊天。</string>
     <string name="admin_open_tickets">开放工单</string>
@@ -476,7 +453,6 @@
     <string name="voice_sending">正在上传语音消息…</string>
     <string name="voice_send_failed">无法发送这条语音消息。</string>
     <string name="voice_playback_speed">播放速度 %1$s</string>
-    <string name="incident_optional_fields">日期、时间和地点均为选填，但建议填写。</string>
     <string name="incident_clear_date">清除日期</string>
     <string name="incident_body_required">事件详情（必填）</string>
     <string name="note_content_required">笔记（必填）</string>
@@ -507,10 +483,7 @@
     <string name="email_communication_consent">我同意接收来自 Olive Branch 的电子邮件通知与通信。</string>
     <string name="email_consent_required">请勾选同意接收电子邮件通信，或清空邮箱栏。</string>
     <string name="email_notifications_label">电子邮件通知</string>
-    <string name="email_notifications_enabled">已启用</string>
-    <string name="email_notifications_disabled">已停用</string>
     <string name="email_invalid_message">请输入有效的电子邮箱地址。</string>
-    <string name="password_recovery_title">账户恢复</string>
     <string name="password_recovery_help">使用您的 Olive Branch 账户密码在新设备上恢复加密聊天和文件。恢复密钥保留在您的设备上；Firebase Authentication 会单独验证您的登录密码。</string>
     <string name="password_recovery_warning">一旦启用，密码恢复将保持永久开启，以便您在更换设备时随时恢复对加密数据的访问权限。</string>
     <string name="password_recovery_dialog_prompt">输入您的 Olive Branch 账户密码以启用账户恢复。</string>

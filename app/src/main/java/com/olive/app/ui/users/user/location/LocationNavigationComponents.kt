@@ -10,14 +10,16 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,7 +32,6 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.Navigation
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.RoundaboutRight
@@ -42,10 +43,7 @@ import androidx.compose.material.icons.outlined.TurnSlightLeft
 import androidx.compose.material.icons.outlined.TurnSlightRight
 import androidx.compose.material.icons.outlined.UTurnLeft
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -61,7 +59,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -72,6 +69,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.location.LocationRoute
@@ -80,22 +78,18 @@ import com.olive.app.data.location.RouteDirection
 import com.olive.app.data.location.RouteProfile
 import com.olive.app.data.location.supportDistanceMeters
 import com.olive.app.data.safety.HotlineResource
-import com.olive.app.ui.shared.OliveProgressTrack
 import com.olive.app.ui.shared.Ink
-import com.olive.app.ui.shared.LARGE_TEXT_SCALE
+import com.olive.app.ui.shared.LocalTopEndReserve
 import com.olive.app.ui.shared.Muted
+import com.olive.app.ui.shared.OliveButton
 import com.olive.app.ui.shared.OliveChip
-import com.olive.app.ui.shared.OliveGreen
 import com.olive.app.ui.shared.OliveIconButton as IconButton
-import com.olive.app.ui.shared.OliveOutline
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OlivePrivateLayout
+import com.olive.app.ui.shared.OliveProgressTrack
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.PaleOlive
-import com.olive.app.ui.shared.Paper
-import com.olive.app.ui.shared.RaisedPaper
-import com.olive.app.ui.shared.SkeletonLayout
 import com.olive.app.ui.shared.WalkthroughInWindowDialog
 import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.users.shared.navigation.LocalQuickExit
@@ -104,7 +98,9 @@ import com.olive.app.ui.users.user.dashboard.hotlineRegionName
 import kotlin.math.ceil
 
 /**
- * Expands the same map for browsing or route guidance.
+ * Draws the main map edge to edge with whatever belongs on top of it: the search bar and sheet while
+ * browsing, or the next turn and trip figures during guidance. The map itself stays in place across
+ * these states, so it never reloads.
  *
  * @param showOwnPointInBlue Whether to show own point in blue.
  * @param onExitFullScreen Called when the user leaves full screen mode.
@@ -118,18 +114,20 @@ import kotlin.math.ceil
  * @param onToggleHeadingUp Runs when the user changes the map's heading mode.
  * @param showSavedOnly Whether the list is filtered to saved items.
  * @param savedCount The number of currently saved items.
- * @param onToggleSavedOnly Runs when the user changes the saved-only filter.
- * @param routeProfile The travel mode used to request directions.
  * @param onUserGesture Runs when the user manually interacts with the map.
- * @param sharing Who can see the live location, until when, and how to stop it; null when not sharing.
+ * @param sharing Whether the live location is shared, with whom and until when; null when it cannot be shared.
+ * @param fullScreen Whether the sheet is hidden. Guidance only takes over the screen in this mode.
+ * @param onEnterFullScreen Called when the user asks for full screen.
+ * @param focusPlace Place the map should move to when it changes.
+ * @param sheetPeek Height of the resting sheet.
+ * @param topBar Search bar and filters drawn over the top of the map.
+ * @param sheet Sheet drawn over the bottom of the map. It receives the space it may use.
  */
 @Composable
 internal fun FullScreenLocationMap(
     points: List<MapLocationPoint>,
     ownPoint: MapLocationPoint?,
     route: LocationRoute?,
-    destinationName: String,
-    routeWorking: Boolean,
     routeError: String?,
     navigating: Boolean,
     showOwnPointInBlue: Boolean,
@@ -146,26 +144,24 @@ internal fun FullScreenLocationMap(
     onToggleHeadingUp: (() -> Unit)? = null,
     showSavedOnly: Boolean = false,
     savedCount: Int = 0,
-    onToggleSavedOnly: (() -> Unit)? = null,
-    routeProfile: RouteProfile = RouteProfile.DRIVING,
     onUserGesture: (() -> Unit)? = null,
-    showFollowButton: Boolean = false,
     sharing: FullScreenSharing? = null,
+    fullScreen: Boolean = true,
+    onEnterFullScreen: () -> Unit = {},
+    focusPlace: Pair<Double, Double>? = null,
+    sheetPeek: Dp = 0.dp,
+    topBar: (@Composable () -> Unit)? = null,
+    sheet: (@Composable (MapSheetSpace) -> Unit)? = null,
 ) {
-    val direction = ownPoint?.let { route?.nextDirection(it.latitude, it.longitude) }
-    val upcoming = route?.let { upcomingRouteDirection(it, direction) }
-    val distanceToNextTurn = if (route != null && ownPoint != null && direction != null) {
-        distanceToDirectionMeters(route, ownPoint.latitude, ownPoint.longitude, direction)
-    } else null
-    val progress = ownPoint?.let { route?.progress(it.latitude, it.longitude) }
+    val guiding = navigating && fullScreen
     val view = LocalView.current
     val density = LocalDensity.current
-    val hasFloatingChrome = LocalQuickExit.current != null
-    val bottomCardClearance = if (hasFloatingChrome) OlivePrivateLayout.FloatingActionClearance else 14.dp
-    val showBottomCard = navigating || loadingMoreSupport || onLoadMoreSupport != null || routeError != null ||
-        sharing != null
-    val largeText = density.fontScale >= LARGE_TEXT_SCALE
-    var bottomOverlayHeight by remember { mutableStateOf(0.dp) }
+    val typing = WindowInsets.ime.getBottom(density) > 0
+    // The support menu button floats over the bottom start corner, except while typing.
+    val clearance = if (LocalQuickExit.current != null && !typing) OlivePrivateLayout.FloatingActionClearance else 12.dp
+    val exitReserve = LocalTopEndReserve.current
+    var bottomCardHeight by remember { mutableStateOf(0.dp) }
+    var topHeight by remember { mutableStateOf(0.dp) }
     DisposableEffect(view, navigating) {
         val previous = view.keepScreenOn
         if (navigating) view.keepScreenOn = true
@@ -175,12 +171,25 @@ internal fun FullScreenLocationMap(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .testTag(if (navigating) "full_screen_navigation" else "full_screen_location_map")
+            .testTag(
+                when {
+                    guiding -> "full_screen_navigation"
+                    fullScreen -> "full_screen_location_map"
+                    else -> "location_map_page"
+                }
+            )
     ) {
-        // Landscape puts the panel and the instruction side by side so the map stays visible between them.
+        // Landscape keeps everything on the start half so the map stays visible beside it.
         val wide = maxWidth > maxHeight
-        val short = maxHeight < 560.dp
-        val panelMaxHeight = maxHeight * PANEL_HEIGHT_FRACTION
+        val cardMaxHeight = maxHeight * PANEL_HEIGHT_FRACTION
+        val showStatusCard = !guiding && sheet == null &&
+            (sharing != null || routeError != null || loadingMoreSupport || onLoadMoreSupport != null)
+        val covered = when {
+            wide -> 0.dp
+            guiding || showStatusCard -> bottomCardHeight
+            sheet != null -> sheetPeek
+            else -> 0.dp
+        }
         InteractiveLocationMap(
             points = points,
             modifier = Modifier.fillMaxSize(),
@@ -195,161 +204,83 @@ internal fun FullScreenLocationMap(
             headingDegrees = headingDegrees,
             headingState = headingState,
             onToggleHeadingUp = onToggleHeadingUp,
-            fitSupportServices = (onLoadMoreSupport == null && ownPoint == null) || (showSavedOnly && savedCount > 0),
-            bottomControlsPadding = if (showBottomCard && !wide) (bottomOverlayHeight + 8.dp)
-            else if (hasFloatingChrome) OlivePrivateLayout.FloatingActionClearance else 28.dp,
+            fitSupportServices = (sheet == null && topBar == null && onLoadMoreSupport == null && ownPoint == null) ||
+                (showSavedOnly && savedCount > 0),
+            bottomControlsPadding = covered,
             onUserGesture = onUserGesture,
-            showFollowButton = showFollowButton,
+            mainMap = true,
+            topChrome = topHeight,
+            fullScreen = fullScreen,
+            onToggleFullScreen = if (fullScreen) onExitFullScreen else onEnterFullScreen,
+            focusPlace = focusPlace,
         )
-        IconButton(
-            onClick = onExitFullScreen,
-            modifier = Modifier.statusBarsPadding().padding(12.dp).align(Alignment.TopStart)
-                .shadow(4.dp, CircleShape)
-                .testTag("exit_full_screen_navigation"),
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = RaisedPaper,
-                contentColor = Ink,
-            ),
-        ) {
-            Icon(Icons.Outlined.FullscreenExit, stringResource(R.string.location_exit_full_screen))
-        }
-        if (!navigating && onToggleSavedOnly != null) {
-            FilterChip(
-                selected = showSavedOnly,
-                onClick = onToggleSavedOnly,
-                label = {
-                    Text(
-                        stringResource(R.string.support_map_filter_saved_only, savedCount),
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        if (showSavedOnly) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = RaisedPaper,
-                    labelColor = Ink,
-                    iconColor = MaterialTheme.colorScheme.primary,
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = showSavedOnly,
-                    borderColor = OliveOutline,
-                    selectedBorderColor = MaterialTheme.colorScheme.primary,
-                    borderWidth = 1.dp,
-                    selectedBorderWidth = 1.dp,
-                ),
-                elevation = FilterChipDefaults.elevatedFilterChipElevation(elevation = 4.dp),
-                modifier = Modifier.statusBarsPadding().padding(start = 68.dp, top = 12.dp)
-                    .align(Alignment.TopStart).testTag("full_screen_saved_filter"),
+        if (guiding) {
+            val direction = ownPoint?.let { route?.nextDirection(it.latitude, it.longitude) }
+            val distance = if (route != null && ownPoint != null && direction != null) {
+                distanceToDirectionMeters(route, ownPoint.latitude, ownPoint.longitude, direction)
+            } else null
+            // On a narrow screen the card goes under Quick Exit, so the instruction keeps the full width.
+            val besideExit = wide || maxWidth - exitReserve >= 300.dp
+            Column(
+                Modifier.fillMaxHeight().fillMaxWidth(if (wide) 0.5f else 1f),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                // Without a route the trip bar explains why, so an endless "finding" message would be wrong.
+                if (route == null && routeError != null) Spacer(Modifier) else GuidanceTurnCard(
+                    direction, distance,
+                    Modifier.onSizeChanged { topHeight = with(density) { it.height.toDp() } }
+                        .padding(
+                            start = 12.dp,
+                            end = if (besideExit && !wide) maxOf(12.dp, exitReserve) else 12.dp,
+                            top = if (besideExit) 8.dp else 64.dp,
+                        ).fillMaxWidth(),
+                )
+                GuidanceTripBar(
+                    route = route,
+                    progress = ownPoint?.let { route?.progress(it.latitude, it.longitude) },
+                    routeError = routeError,
+                    sharing = sharing,
+                    onEnd = onStopNavigation,
+                    modifier = Modifier.onSizeChanged { bottomCardHeight = with(density) { it.height.toDp() } }
+                        .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = clearance)
+                        .then(if (wide) Modifier else Modifier.heightIn(max = cardMaxHeight)),
+                )
+            }
+        } else {
+            if (showStatusCard) MapStatusCard(
+                sharing, routeError, loadingMoreSupport, onLoadMoreSupport,
+                Modifier.align(if (wide) Alignment.BottomStart else Alignment.BottomCenter)
+                    .fillMaxWidth(if (wide) 0.5f else 1f)
+                    .onSizeChanged { bottomCardHeight = with(density) { it.height.toDp() } }
+                    .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = clearance)
+                    .heightIn(max = cardMaxHeight),
             )
-        }
-        if (navigating) Surface(
-            modifier = if (wide) Modifier.align(Alignment.TopEnd).statusBarsPadding()
-                .fillMaxWidth(0.5f).padding(start = 8.dp, end = 64.dp, top = 10.dp)
-            else Modifier.statusBarsPadding().padding(start = 64.dp, end = 64.dp, top = 10.dp)
-                .fillMaxWidth().align(Alignment.TopCenter),
-            shape = RoundedCornerShape(20.dp),
-            color = OliveGreen,
-            contentColor = Paper,
-            shadowElevation = 8.dp,
-        ) {
-            Column {
-                Row(
-                    Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Paper.copy(alpha = 0.16f),
-                        contentColor = Paper,
-                        modifier = Modifier.size(42.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(maneuverIconFor(direction?.text), null, Modifier.size(26.dp))
-                        }
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        if (routeWorking) com.olive.app.ui.shared.LoadingSkeleton(SkeletonLayout.Directions)
-                        else {
-                            if (distanceToNextTurn != null && distanceToNextTurn >= 15.0) Text(
-                                formatRouteDistance(distanceToNextTurn),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = Paper,
-                            )
-                            Text(
-                                direction?.text ?: stringResource(R.string.location_finding_route),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = if (largeText) 4 else 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-                if (!routeWorking && upcoming != null && !wide && !short) {
-                    Row(
-                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.18f))
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            maneuverIconFor(upcoming.text),
-                            null,
-                            Modifier.size(16.dp),
-                            tint = Paper,
-                        )
-                        Text(
-                            stringResource(R.string.location_next_direction, upcoming.text),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Paper,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+            if (sheet != null) BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+                val available = maxHeight
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(if (wide) 0.5f else 1f)) {
+                    // In landscape the sheet only shares its half with the search bar, not with the filters.
+                    val top = if (wide) minOf(topHeight, 72.dp) else topHeight
+                    sheet(MapSheetSpace(available, top + 8.dp, if (typing) 0.dp else clearance))
                 }
             }
-        }
-        if (showBottomCard) Box(
-            modifier = (if (wide) Modifier.align(Alignment.BottomStart).statusBarsPadding()
-                // Leaves the exit and saved filter controls at the top uncovered.
-                .padding(top = 68.dp).fillMaxWidth(0.5f)
-            else Modifier.align(Alignment.BottomCenter).fillMaxWidth())
-                .onSizeChanged { bottomOverlayHeight = with(density) { it.height.toDp() } }
-                .navigationBarsPadding()
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = bottomCardClearance),
-        ) {
-            LocationNavigationPanel(
-                modifier = if (wide) Modifier else Modifier.heightIn(max = panelMaxHeight),
-                sharing = sharing,
-                navigating = navigating,
-                sideBySideActions = wide || short,
-                route = route,
-                progress = progress,
-                destinationName = destinationName,
-                routeProfile = routeProfile,
-                routeError = routeError,
-                loadingMoreSupport = loadingMoreSupport,
-                onLoadMoreSupport = onLoadMoreSupport,
-                onExitFullScreen = onExitFullScreen,
-                onStopNavigation = onStopNavigation,
-            )
+            if (topBar != null) Box(
+                Modifier.align(Alignment.TopStart).onSizeChanged { topHeight = with(density) { it.height.toDp() } },
+            ) { topBar() }
         }
     }
 }
 
-/** The most of the portrait screen height that the full screen bottom panel may cover. */
-private const val PANEL_HEIGHT_FRACTION = 0.45f
+/**
+ * Space the map gives its sheet.
+ *
+ * @property available Height of the area above the keyboard.
+ * @property topReserve Height kept free for the search bar.
+ * @property bottomClearance Height kept free under the content for the support menu button.
+ */
+internal class MapSheetSpace(val available: Dp, val topReserve: Dp, val bottomClearance: Dp)
+
+/** The most of the portrait screen height that the bottom card may cover. */
+private const val PANEL_HEIGHT_FRACTION = 0.5f
 
 /**
  * Shared trip summary metrics showing ETA duration, remaining distance, arrival clock badge,
@@ -527,7 +458,7 @@ internal fun formatArrivalTime(
  * @param instruction The navigation instruction whose maneuver icon is needed.
  * @return The icon matching the maneuver described by the instruction.
  */
-private fun maneuverIconFor(instruction: String?): ImageVector {
+internal fun maneuverIconFor(instruction: String?): ImageVector {
     val text = instruction?.lowercase().orEmpty()
     return when {
         text.isBlank() -> Icons.Outlined.Navigation
@@ -739,18 +670,14 @@ internal fun DirectoryPlaceDetailDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onStartNavigation) {
-                Icon(Icons.Outlined.Navigation, null, Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(stringResource(R.string.location_start_navigation))
+            OliveButton(onClick = onStartNavigation) {
+                MapButtonLabel(Icons.Outlined.Navigation, stringResource(R.string.location_start_navigation))
             }
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onDial) {
-                    Icon(Icons.Outlined.Phone, null, Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.support_open_dialer))
+                OutlinedButton(onClick = onDial) {
+                    MapButtonLabel(Icons.Outlined.Phone, stringResource(R.string.support_open_dialer))
                 }
                 TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.cancel))

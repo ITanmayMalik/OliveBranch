@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="messages_v4_code_incomplete">Enter the whole code.</string>
+    <string name="messages_v4_code_too_many">Too many tries. Wait a while, then try again.</string>
+    <string name="messages_v4_letter_keyboard">Use letters</string>
+    <string name="messages_v4_number_keyboard">Use numbers</string>
+</resources>

@@ -59,12 +59,10 @@
     </string-array>
 
     <string name="onboarding_safety_questionnaire">安全计划问卷</string>
-    <string name="safety_intake_intro">这些可选问题将定制你初始安全计划的文件清单与各分项内容。所有回答均加密保存在你的私人资料中，可随时更新。</string>
     <string name="safety_intake_prefer_not_to_say">不愿透露</string>
     <string name="safety_intake_update_plan">通过问卷更新安全计划</string>
     <string name="safety_intake_dialog_apply">保存并更新计划</string>
 
-    <string name="safety_intake_immigration_title">移民或居留身份</string>
     <string name="safety_intake_immigration_subtitle">帮助列出与你情况匹配的身份证件、许可文件及法律支持信息。</string>
     <string name="safety_intake_immigration_citizen">公民</string>
     <string name="safety_intake_immigration_pr">永久居民</string>
@@ -72,25 +70,21 @@
     <string name="safety_intake_immigration_refugee">难民或庇护申请人</string>
     <string name="safety_intake_immigration_uncertain">无身份或不确定当前身份</string>
 
-    <string name="safety_intake_dependants_title">随你一同离开的受抚养人</string>
     <string name="safety_intake_dependants_subtitle">选择所有需要与你一同安全离开的对象。</string>
     <string name="safety_intake_dependant_children">子女／未成年人</string>
     <string name="safety_intake_dependant_adult">年长或成年受照护者</string>
     <string name="safety_intake_dependant_pets">宠物或辅助动物</string>
 
-    <string name="safety_intake_financial_title">财务独立性与资金渠道</string>
     <string name="safety_intake_financial_subtitle">定制应急资金、银行记录和紧急经济援助步骤。</string>
     <string name="safety_intake_financial_independent">我有自己的资金或个人账户</string>
     <string name="safety_intake_financial_shared">账户为联名或受到监控</string>
     <string name="safety_intake_financial_none">无法独立支配资金</string>
 
-    <string name="safety_intake_transport_title">离开时的交通方式</string>
     <string name="safety_intake_transport_subtitle">定制随身必备物品和出行路线计划。</string>
     <string name="safety_intake_transport_vehicle">自有或主要使用车辆</string>
     <string name="safety_intake_transport_transit">公共交通或步行</string>
     <string name="safety_intake_transport_ride_support">需要可信赖的联系人或服务提供乘车协助</string>
 
-    <string name="safety_intake_circumstances_title">法律、医疗与住房情况</string>
     <string name="safety_intake_circumstances_subtitle">勾选所有适用项，以在计划中添加对应文件和后续安排。</string>
     <string name="safety_intake_circumstance_legal">现有法院命令、监护令或保护令</string>
     <string name="safety_intake_circumstance_marriage">需要婚姻、分居或育儿协议记录</string>
@@ -178,7 +172,6 @@
     <string name="safety_after_housing">了解过渡性住房支持、水电账户变更或租户保护权益。</string>
     <string name="safety_after_support_services">确定您可能想联系的支持服务。</string>
 
-    <string name="safety_intake_abuse_title">经历的虐待类型</string>
     <string name="safety_intake_abuse_subtitle">勾选所有适用项，以定制数字安全、证据留存和专项支持步骤。</string>
     <string name="safety_intake_abuse_physical">身体虐待</string>
     <string name="safety_intake_abuse_emotional">情感、言语或心理虐待</string>

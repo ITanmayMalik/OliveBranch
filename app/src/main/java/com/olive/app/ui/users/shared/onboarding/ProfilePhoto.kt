@@ -208,7 +208,7 @@ internal fun ProfilePhotoControls(
             textAlign = TextAlign.Center,
         )
         Text(
-            stringResource(R.string.profile_photo_private),
+            stringResource(R.string.v4_photo_private),
             color = Muted,
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
@@ -241,11 +241,6 @@ internal fun ProfilePhotoSection(
             verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             ProfilePhotoAvatar(photo.image, name, 112.dp)
-            Text(
-                stringResource(R.string.profile_photo_later),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-            )
             ProfilePhotoControls(session, photo, prepare)
         }
     }
