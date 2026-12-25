@@ -69,8 +69,8 @@ class SafetyDocumentControlsUiTest {
         evidence.assertIsEnabled()
         compose.onNodeWithTag("document_open_sample").performClick()
         compose.onNodeWithText(text(R.string.documents_offline_revalidation_required)).assertExists()
-        compose.onNodeWithTag("document_offline_sample").performScrollTo().performClick()
-        compose.onNodeWithTag("document_offline_sample").assertIsNotEnabled()
+        compose.onNodeWithTag("document_menu_sample").performScrollTo().performClick(); compose.onNodeWithTag("document_offline_sample").performClick()
+        compose.onNodeWithTag("document_menu_sample").performScrollTo().performClick(); compose.onNodeWithTag("document_offline_sample").assertIsNotEnabled()
         compose.runOnIdle {
             assertEquals(1, opened)
             assertEquals(1, removed)
@@ -93,6 +93,9 @@ class SafetyDocumentControlsUiTest {
         }
         compose.onNodeWithTag("document_evidence_sample").assertDoesNotExist()
         compose.onNodeWithContentDescription(text(R.string.share)).assertDoesNotExist()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.onNodeWithTag("document_menu_sample").performScrollTo().performClick()
+        compose.onNodeWithTag("document_details_sample").performClick()
         compose.onNodeWithText(text(R.string.documents_recently_cached)).assertExists()
         compose.onNodeWithTag("document_open_sample").assertIsNotEnabled()
     }
