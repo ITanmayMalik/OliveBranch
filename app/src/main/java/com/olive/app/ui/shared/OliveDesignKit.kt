@@ -70,7 +70,8 @@ internal object OliveSpace {
     val chapter = 40.dp
 }
 
-private val RowIconSize = 42.dp
+/** Covers keep their earlier icon size. */
+private val RowIconSize @Composable get() = if (LocalOliveCover.current) 42.dp else 44.dp
 private val RowIconGap = 14.dp
 
 /** Text this large needs stacked layouts instead of side-by-side ones. */
@@ -246,7 +247,7 @@ internal fun OliveSection(
     }
 }
 
-/** Rounded-square icon tile: a clear coloured icon on a soft wash of the same colour. */
+/** Icon on a playful shape in the accent's soft tint. Covers keep a plain rounded square. */
 @Composable
 internal fun OliveIconBadge(
     icon: ImageVector,
@@ -255,6 +256,11 @@ internal fun OliveIconBadge(
     modifier: Modifier = Modifier,
     filled: Boolean = true,
 ) {
+    val family = oliveTintOf(tint)
+    if (family != null && !LocalOliveCover.current) {
+        OliveShapeIcon(icon, family, oliveShapeOf(tint), modifier, size)
+        return
+    }
     val dark = LocalOliveDark.current
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(30)
     val background: Color
@@ -413,7 +419,7 @@ internal fun OliveTile(
         onClick = onClick,
         modifier = modifier.semantics { role = Role.Button },
         enabled = enabled,
-        shape = oliveCorners(26.dp),
+        shape = if (LocalOliveCover.current) oliveCorners(26.dp) else oliveBlockShape(),
         color = surfaceColor,
         contentColor = scheme.onSurface,
         border = null,
@@ -423,7 +429,7 @@ internal fun OliveTile(
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                OliveIconBadge(icon, if (enabled) tint else scheme.onSurfaceVariant, 46.dp, filled = enabled)
+                OliveIconBadge(icon, if (enabled) tint else scheme.onSurfaceVariant, if (LocalOliveCover.current) 46.dp else 54.dp, filled = enabled)
                 Spacer(Modifier.weight(1f))
                 if (badge > 0) {
                     OliveCountBadge(badge)
@@ -476,25 +482,10 @@ internal fun OliveHero(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalPrivateFrame.current) {
-        val shape = oliveCorners(30.dp)
-        val mid = androidx.compose.ui.graphics.lerp(OliveDepth.pine, accent, .55f)
+        val shape = oliveBlockShape(OliveCurve.BottomEnd)
         Column(
             modifier.fillMaxWidth().oliveLayer(OliveLevel.Hero, shape).clip(shape)
-                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(OliveDepth.pine, mid, accent)))
-                .drawBehind {
-                    val ltr = layoutDirection == LayoutDirection.Ltr
-                    val cx = if (ltr) size.width * .92f else size.width * .08f
-                    drawCircle(
-                        Color.White.copy(alpha = .11f),
-                        radius = size.minDimension * .85f,
-                        center = Offset(cx, size.height * .08f),
-                    )
-                    drawCircle(
-                        Color(0xFFDCEBA8).copy(alpha = .11f),
-                        radius = size.minDimension * .48f,
-                        center = Offset(if (ltr) size.width * .78f else size.width * .22f, size.height * .95f),
-                    )
-                }
+                .background(accent)
                 .padding(OliveSpace.xl),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {

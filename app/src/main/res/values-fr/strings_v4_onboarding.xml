@@ -8,7 +8,7 @@
     <string name="wt4_home_header_shortcuts">Votre photo ouvre Mon profil. L\'engrenage ouvre les Paramètres.</string>
     <string name="wt4_home_profile_activity">Activité, cette visite et déconnexion.</string>
     <string name="wt4_home_feature_grid">Plan de sécurité, messages, notes et documents.</string>
-    <string name="wt4_quick_exit_fab">Sortie rapide, en haut dans l\'angle, verrouille et affiche la couverture.</string>
+    <string name="wt4_quick_exit_fab">La sortie rapide est en bas, ou en haut dans un chat ou un appel. Elle verrouille et affiche la couverture.</string>
     <string name="wt4_support_menu_quick_links">Raccourcis vers la carte, les lignes d\'aide, les contacts et l\'aide.</string>
     <string name="wt4_support_menu_staff">Demandez un intervenant. Annulation possible pendant l\'attente.</string>
     <string name="wt4_support_menu_emergency">Enregistre un rapport de position privé et alerte les administrateurs en ligne.</string>

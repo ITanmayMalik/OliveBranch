@@ -156,9 +156,8 @@ internal fun FullScreenLocationMap(
     val guiding = navigating && fullScreen
     val view = LocalView.current
     val density = LocalDensity.current
-    val typing = WindowInsets.ime.getBottom(density) > 0
-    // The support menu button floats over the bottom start corner, except while typing.
-    val clearance = if (LocalQuickExit.current != null && !typing) OlivePrivateLayout.FloatingActionClearance else 12.dp
+    // Quick Exit floats over the bottom end and the support menu over the bottom start, also while typing.
+    val clearance = if (LocalQuickExit.current != null) OlivePrivateLayout.FloatingActionClearance else 12.dp
     val exitReserve = LocalTopEndReserve.current
     var bottomCardHeight by remember { mutableStateOf(0.dp) }
     var topHeight by remember { mutableStateOf(0.dp) }
@@ -184,11 +183,11 @@ internal fun FullScreenLocationMap(
         val cardMaxHeight = maxHeight * PANEL_HEIGHT_FRACTION
         val showStatusCard = !guiding && sheet == null &&
             (sharing != null || routeError != null || loadingMoreSupport || onLoadMoreSupport != null)
+        // The map buttons and credits sit above the bottom clearance unless a card or sheet is taller.
         val covered = when {
-            wide -> 0.dp
             guiding || showStatusCard -> bottomCardHeight
-            sheet != null -> sheetPeek
-            else -> 0.dp
+            sheet != null && !wide -> sheetPeek
+            else -> clearance
         }
         InteractiveLocationMap(
             points = points,
@@ -260,7 +259,7 @@ internal fun FullScreenLocationMap(
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(if (wide) 0.5f else 1f)) {
                     // In landscape the sheet only shares its half with the search bar, not with the filters.
                     val top = if (wide) minOf(topHeight, 72.dp) else topHeight
-                    sheet(MapSheetSpace(available, top + 8.dp, if (typing) 0.dp else clearance))
+                    sheet(MapSheetSpace(available, top + 8.dp, clearance))
                 }
             }
             if (topBar != null) Box(

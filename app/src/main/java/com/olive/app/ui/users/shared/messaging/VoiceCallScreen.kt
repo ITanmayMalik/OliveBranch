@@ -601,8 +601,8 @@ internal fun CallHistoryRow(
     Surface(
         color = ElevatedPaper,
         contentColor = scheme.onSurface,
-        border = BorderStroke(if (active) 1.dp else 0.5.dp, if (active) scheme.primary else OliveHairline),
-        shape = RoundedCornerShape(16.dp),
+        border = if (active) BorderStroke(1.dp, scheme.primary) else null,
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = OliveSpace.xl)
             .testTag("call_history_${call.callId}")
             .then(if (joinable) Modifier.clickable(onClick = onJoin) else Modifier),

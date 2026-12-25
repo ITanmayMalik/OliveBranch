@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.olive.app.R
 import com.olive.app.data.messaging.ChatConversation
@@ -43,11 +42,8 @@ internal fun StaffHomeSummary(
     val waiting = items.count { it.reason == StaffQueueReason.WaitingForReply }
     // The queue lists the longest wait first.
     val next = items.firstOrNull { it.reason == StaffQueueReason.WaitingForReply }?.conversation
-    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-        Text(
-            stringResource(R.string.home_staff_title), Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleMedium,
-        )
+    // The summary is one colour block; its counts sit on white tiles.
+    OliveBlock(tint = OliveTint.Mint, title = stringResource(R.string.home_staff_title), curve = OliveCurve.TopEnd) {
         HomeStatGrid(buildList {
             add(HomeStat(waiting.toString(), stringResource(R.string.home_staff_waiting),
                 Icons.Outlined.HourglassEmpty, "staff_stat_waiting"))

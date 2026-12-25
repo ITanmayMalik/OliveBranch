@@ -1,7 +1,6 @@
 // The Safe Contact's own profile page and the row components shared with the home page.
 package com.olive.app.ui.users.safecontact
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -19,14 +18,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.UserProfile
-import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.Muted
-import com.olive.app.ui.shared.OliveActionSurface
 import com.olive.app.ui.shared.OliveAvatar
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveIconButton as IconButton
+import com.olive.app.ui.shared.OliveBlock
+import com.olive.app.ui.shared.OliveCurve
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.OliveLargeTitle
 import com.olive.app.ui.shared.OliveRow
 import com.olive.app.ui.shared.OliveSection
@@ -90,16 +89,14 @@ internal fun SafeContactProfile(session: SessionViewModel, profile: UserProfile)
  */
 @Composable
 internal fun SafeContactIdentityCard(profile: UserProfile, onClick: () -> Unit) {
-    OliveActionSurface(
+    OliveBlock(
         onClick = onClick,
+        tint = OliveTint.Mint,
         modifier = Modifier.fillMaxWidth().testTag("safe_contact_identity"),
-        shape = MaterialTheme.shapes.large,
-        color = ElevatedPaper,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, OliveHairline),
+        curve = OliveCurve.BottomEnd,
     ) {
         Row(
-            Modifier.padding(OliveSpace.lg), verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             OliveAvatar(profile.fullName.ifBlank { profile.username }, size = 56.dp)
@@ -109,7 +106,7 @@ internal fun SafeContactIdentityCard(profile: UserProfile, onClick: () -> Unit) 
                 Text(
                     stringResource(R.string.safe_contact),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+                    color = OliveTint.Mint.solid
                 )
             }
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.my_profile))

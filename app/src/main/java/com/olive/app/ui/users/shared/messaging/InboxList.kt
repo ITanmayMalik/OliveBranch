@@ -106,12 +106,16 @@ internal fun MessagingSidebar(
     val message = session.message
     val dismissMessage: () -> Unit = { session.runtime.state.message = null }
 
-    Column(modifier.background(Cream)) {
+    Column(modifier.background(MaterialTheme.colorScheme.background)) {
         if (!LocalPrivateFrame.current || role != AccountRole.USER) InboxStandaloneHeader(session, organizationAccount, exit)
         LazyColumn(
             Modifier.fillMaxWidth().weight(1f),
             state = listState,
-            contentPadding = PaddingValues(start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.md, bottom = 96.dp),
+            // The last row clears the Quick Exit button that floats at the bottom end.
+            contentPadding = PaddingValues(
+                start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.md,
+                bottom = OlivePrivateLayout.FloatingActionClearance + OliveSpace.md,
+            ),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
             item("inbox_header") {

@@ -218,10 +218,10 @@ internal fun ConversationRow(
     val time = chatListTime(conversation.updatedAt)
     val interaction = remember { MutableInteractionSource() }
     val shape = MaterialTheme.shapes.large
-    // Only the open chat gets a surface. Other rows rest directly on the page.
+    // Every chat is a white rounded row on the lavender page. The open chat gets a green outline.
     val surface = if (selected) Modifier.clip(shape).background(ElevatedPaper)
         .border(2.dp, MaterialTheme.colorScheme.primary, shape)
-    else Modifier.clip(shape)
+    else Modifier.clip(shape).background(ElevatedPaper)
     Box(modifier.olivePress(interaction, enabled = true, depth = .017f).then(surface)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 76.dp)
@@ -238,7 +238,8 @@ internal fun ConversationRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            InboxRingAvatar(title, size = 60.dp, highlighted = unread, symbol = conversationSymbol(conversation))
+            // Unread chats get the strong colour, read ones a soft wash, so the unread state reads at a glance.
+            InboxShapeAvatar(title, size = 56.dp, solid = unread, symbol = conversationSymbol(conversation))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (organizationAccount) OliveChip(
                     text = supportTagLabel(conversation.supportTag),

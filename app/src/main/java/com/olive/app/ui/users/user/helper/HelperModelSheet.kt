@@ -1,6 +1,7 @@
 // Settings for the optional downloaded model: what it adds, its size, progress and removal.
 package com.olive.app.ui.users.user.helper
 
+import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,7 +55,7 @@ internal fun HelperModelSheet(
 ) {
     var confirm by remember { mutableStateOf<HelperConfirm?>(null) }
     val size = HELPER_MODEL_BYTES_LABEL_MB.toString()
-    OliveSheet(onDismiss = onDismiss, title = stringResource(R.string.helper_settings_title)) {
+    OliveSheet(onDismiss = onDismiss, title = stringResource(R.string.helper_settings_title), quickExit = LocalQuickExit.current) {
         Column(
             // The sheet does not scroll by itself, and large font sizes need it to.
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())

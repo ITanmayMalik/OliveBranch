@@ -10,9 +10,9 @@ import androidx.compose.ui.platform.LocalContext
 import java.text.DateFormat
 import java.util.Date
 import com.olive.app.ui.users.shared.navigation.*
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
@@ -44,16 +44,14 @@ import com.olive.app.data.media.pickerMediaKind
 import com.olive.app.data.messaging.Friend
 import com.olive.app.ui.users.user.notes.ConcealedNotePreviewRow
 
-/** White card used by every item in the Documents list. */
+/** Flat white card used by every item in the Documents list. It has no shadow and no outline. */
 @Composable
 private fun DocumentSurface(modifier: Modifier, content: @Composable () -> Unit) {
-    val shape = MaterialTheme.shapes.large
     Surface(
-        modifier.oliveLayer(OliveLevel.Card, shape),
-        shape = shape,
+        modifier,
+        shape = RoundedCornerShape(28.dp),
         color = ElevatedPaper,
         contentColor = Ink,
-        border = BorderStroke(1.dp, OliveHairline),
         content = content,
     )
 }

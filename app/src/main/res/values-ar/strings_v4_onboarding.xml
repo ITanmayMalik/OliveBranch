@@ -8,7 +8,7 @@
     <string name="wt4_home_header_shortcuts">صورتك تفتح ملفي الشخصي. والترس يفتح الإعدادات.</string>
     <string name="wt4_home_profile_activity">نشاط الحساب وهذه الجولة وتسجيل الخروج.</string>
     <string name="wt4_home_feature_grid">خطة السلامة والرسائل والملاحظات والمستندات.</string>
-    <string name="wt4_quick_exit_fab">الخروج السريع في الزاوية العلوية يقفل ويعرض الغطاء.</string>
+    <string name="wt4_quick_exit_fab">الخروج السريع في الأسفل عند الطرف، أو في الأعلى داخل المحادثة أو المكالمة. يقفل ويعرض الغطاء.</string>
     <string name="wt4_support_menu_quick_links">اختصارات للخريطة وخطوط المساعدة وجهات الاتصال الآمنة.</string>
     <string name="wt4_support_menu_staff">اطلب أحد الموظفين. يمكنك الإلغاء أثناء الانتظار.</string>
     <string name="wt4_support_menu_emergency">يحفظ تقرير موقع خاصًا وينبه المسؤولين عند الاتصال.</string>

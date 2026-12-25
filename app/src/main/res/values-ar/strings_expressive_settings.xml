@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_check_attention_count">%1$d للمراجعة</string>
+    <string name="settings_ideas_title">أشخاص جيدون لإضافتهم</string>
+    <string name="settings_idea_close">شخص قريب منك</string>
+    <string name="settings_idea_stay">شخص يمكنك أن تقيم عنده</string>
+    <string name="settings_idea_doctor">طبيبك أو عيادتك</string>
+    <string name="settings_idea_lawyer">محاميك أو عامل الدعم معك</string>
+</resources>

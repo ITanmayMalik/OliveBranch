@@ -39,6 +39,22 @@ class MessagingPrivacyUiTest {
         }
         return session
     }
+    /** The sheet slides while the keyboard closes, so an instant tap can land on the neighbouring person. */
+    private fun openPersonWhenSettled(uid: String, name: String) {
+        val person = compose.onNodeWithTag("private_note_person_$uid")
+        var last = person.fetchSemanticsNode().boundsInWindow
+        var steady = 0
+        compose.waitUntil(10_000) {
+            android.os.SystemClock.sleep(100)
+            val now = person.fetchSemanticsNode().boundsInWindow
+            steady = if (now == last) steady + 1 else 0
+            last = now
+            steady >= 5
+        }
+        person.performClick()
+        compose.onNodeWithTag("private_contact_note_text").assertExists()
+        compose.onNodeWithText(name).assertExists()
+    }
     @Test
     fun privateNoteEditorReplacesOneBodyAndKeepsDifferentPeoplesNotesSeparate() {
         val session=session()
@@ -49,13 +65,13 @@ class MessagingPrivacyUiTest {
         val targets=listOf(DirectoryUser("first-friend","First fixture"),DirectoryUser("second-friend","Second fixture"))
         var dismissed=0
         compose.setContent {OliveTheme {PrivateContactNoteDialog(session,targets){dismissed++}}}
-        compose.onNodeWithTag("private_note_person_first-friend").performClick()
+        openPersonWhenSettled("first-friend", "First fixture")
         compose.onNodeWithTag("save_private_contact_note").assertIsNotEnabled()
         compose.onNodeWithTag("private_contact_note_text").performTextInput("Synthetic first observation")
         compose.onNodeWithTag("save_private_contact_note").performClick()
         compose.waitUntil(10000) {dismissed==1}
         compose.onNodeWithText(text(R.string.back)).performClick()
-        compose.onNodeWithTag("private_note_person_second-friend").performClick()
+        openPersonWhenSettled("second-friend", "Second fixture")
         compose.onNodeWithTag("private_contact_note_text").performTextInput("Synthetic second observation")
         compose.onNodeWithTag("save_private_contact_note").performClick()
         compose.waitUntil(10000) {dismissed==2}
@@ -64,7 +80,7 @@ class MessagingPrivacyUiTest {
             assertFalse(session.messages.privateContactNotes.getValue("second-friend").body.contains("first observation"))
         }
         compose.onNodeWithText(text(R.string.back)).performClick()
-        compose.onNodeWithTag("private_note_person_first-friend").performClick()
+        openPersonWhenSettled("first-friend", "First fixture")
         compose.onNodeWithText("Synthetic first observation",substring=true).assertExists()
         compose.onNodeWithTag("private_contact_note_text").performTextReplacement("Synthetic additional observation")
         compose.onNodeWithTag("save_private_contact_note").performClick()

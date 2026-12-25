@@ -1,0 +1,323 @@
+/* Styles the messages, invites and media viewer. */
+
+/* Inbox */
+:root .conversation-sidebar { background: var(--white); }
+.inbox-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.inbox-heading h2 { flex: 1; min-width: 0; }
+.inbox-menu { position: relative; }
+.inbox-menu-list {
+  position: absolute;
+  z-index: 5;
+  inset-inline-end: 0;
+  top: calc(100% + 0.3rem);
+  display: grid;
+  width: max-content;
+  max-width: min(16rem, 80vw);
+  padding: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--white);
+  box-shadow: var(--shadow-md);
+}
+.inbox-menu-list button,
+.inbox-back {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.8rem;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: 0.9rem;
+  text-align: start;
+}
+.inbox-menu-list button:hover { background: var(--soft); }
+.inbox-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding-inline: 0.3rem;
+  color: var(--olive);
+  font-weight: 600;
+}
+:root .conversation-sidebar h3 {
+  margin: 0.6rem 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.conversation-sidebar .help-note { margin: 0.8rem 0.3rem; font-size: 0.9rem; }
+:root .conversation-list { gap: 0.15rem; }
+:root .safe-shell .friend-row,
+:root .friend-row {
+  min-height: 4rem;
+  gap: 0.75rem;
+  padding: 0.55rem 0.6rem;
+  border-radius: var(--radius-control);
+  color: var(--ink);
+}
+:root .friend-row:hover:not(.selected) { background: var(--soft); }
+:root .friend-row.selected {
+  border-color: var(--olive);
+  background: var(--olive-soft);
+}
+.friend-row .chat-row-text strong {
+  display: block;
+  overflow: hidden;
+  font-size: 0.95rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root .friend-row small { font-size: 0.82rem; }
+.friend-row > time {
+  align-self: flex-start;
+  flex-shrink: 0;
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+:root .safe-shell .friend-row .chat-avatar,
+:root .chat-avatar {
+  width: 2.75rem;
+  height: 2.75rem;
+  background: var(--olive);
+  color: var(--on-olive);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 650;
+}
+:root .chat-avatar.support.support { background: var(--plum); }
+:root .chat-avatar.tone-1.tone-1 { background: var(--info); }
+:root .chat-avatar.tone-2.tone-2 { background: var(--plum); }
+:root .chat-avatar.tone-3.tone-3 { background: var(--gold); }
+:root .chat-avatar.tone-4.tone-4 { background: var(--incident-accent); }
+.request-row { font-size: 0.9rem; }
+
+/* Conversation */
+:root .chat-panel .chat-heading,
+:root .chat-composer-dock.chat-composer-dock { background: var(--white); }
+:root .chat-panel .chat-heading { gap: 0.6rem; }
+.chat-heading .chat-heading-title { overflow-wrap: anywhere; }
+:root .chat-heading small { font-size: 0.8rem; }
+:root .chat-messages.chat-messages { background: var(--paper); }
+.chat-day {
+  align-self: center;
+  margin-block: 0.4rem;
+  padding: 0.25rem 0.8rem;
+  border-radius: var(--radius-pill);
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+:root .chat-messages .chat-bubble.chat-bubble {
+  min-width: 4.5rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 1.15rem 1.15rem 1.15rem 0.35rem;
+  background: var(--white);
+  box-shadow: var(--shadow-xs);
+}
+:root .chat-messages .chat-bubble.own.own {
+  border-color: var(--olive);
+  border-radius: 1.15rem 1.15rem 0.35rem 1.15rem;
+  background: var(--olive);
+}
+.chat-messages .chat-bubble.follows { margin-top: -0.35rem; }
+:root .chat-bubble p { font-size: 0.95rem; }
+:root .chat-bubble.own > :is(p, small, time),
+:root .chat-bubble.own .chat-message-meta :is(time, .text-link),
+:root .chat-bubble.own .voice-message > span { color: var(--on-olive); }
+:root .chat-bubble :is(time, .text-link) { font-size: 0.75rem; }
+:root .chat-bubble .text-link {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin-block: -0.6rem;
+  text-decoration: underline;
+}
+.chat-bubble.own :focus-visible { outline-color: var(--on-olive); }
+:root .chat-bubble .shared-message-card {
+  border-color: var(--control-outline);
+  border-radius: var(--radius-control);
+  background: var(--white);
+  color: var(--ink);
+}
+:root .chat-bubble .shared-message-card:hover { background: var(--soft); }
+
+/* One line: record, write, send. Recording takes its own line above. */
+:root .chat-composer-dock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.4rem;
+  padding: 0.6rem 0.75rem;
+}
+:root .chat-composer-dock > .voice-compose { padding: 0; }
+.chat-composer-dock > .voice-compose.active { flex-basis: 100%; }
+:root .chat-composer-dock > .chat-compose {
+  flex: 1 1 12rem;
+  align-items: flex-end;
+  min-width: 0;
+  padding: 0;
+}
+.voice-compose .voice-control {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+}
+.voice-compose .voice-control:hover:not(:disabled) { background: var(--soft); }
+:root .safe-shell .chat-compose textarea,
+:root .chat-compose textarea {
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--control-outline);
+  border-radius: 1.4rem;
+  font-size: 1rem;
+  field-sizing: content;
+}
+
+/* Add someone */
+.invite-sheet,
+.invite-sheet > section {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+}
+:root .invite-sheet :is(p, h3, .button) { margin: 0; }
+.invite-sheet h3 { font-size: 1rem; }
+:root .invite-code-display {
+  display: grid;
+  place-items: center;
+  min-height: 4.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--soft);
+  letter-spacing: 0;
+}
+.invite-code-display strong {
+  direction: ltr;
+  color: var(--ink);
+  font: 700 clamp(1.35rem, 7vw, 2rem)/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.invite-code-inline { white-space: nowrap; }
+.invite-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.invite-actions > :first-child { grid-column: 1 / -1; }
+.invite-actions .button { padding-inline: 0.6rem; }
+.invite-note { color: var(--muted); font-size: 0.85rem; }
+/* Scanners need dark squares on white, so this stays the same in both themes. */
+.invite-qr {
+  justify-self: center;
+  width: min(100%, 14rem);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: white;
+  fill: black;
+}
+.invite-sheet .invite-code-entry {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.invite-sheet .invite-code-entry form { display: grid; gap: 0.7rem; }
+.invite-sheet .invite-code-entry .field { margin: 0; }
+
+/* Full-screen viewer */
+:root dialog.modal:has(.safe-document-viewer) {
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
+    max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+dialog.modal[open]:has(.safe-document-viewer) {
+  display: grid;
+  grid-template: "title" auto "file" minmax(0, 1fr) "exit" auto / minmax(0, 1fr);
+  gap: 0.6rem;
+}
+dialog.modal:has(.safe-document-viewer) .modal-top {
+  grid-area: title;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+:root dialog.modal:has(.safe-document-viewer) .modal-top h2 {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1.1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+dialog.modal .safe-document-viewer {
+  grid-area: file;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  min-height: 0;
+}
+:root .safe-document-viewer :is(video, iframe, pre) { height: 100%; max-height: 100%; }
+.media-stage {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  border-radius: var(--radius-control);
+  background: var(--soft);
+}
+:root .safe-document-viewer .media-stage img {
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  background: transparent;
+}
+.media-zoom {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--control-outline);
+  border-radius: var(--radius-pill);
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
+}
+.media-zoom > span { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.media-zoom button:disabled { opacity: 0.45; }
+
+@media (max-width: 30rem) {
+  .invite-actions { grid-template-columns: minmax(0, 1fr); }
+  .chat-heading { flex-wrap: wrap; }
+}
+
+/* Shared items read as three lines: type, name, action. */
+:root .shared-message-row { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
+:root .shared-message-row > svg { flex: none; }
+:root .shared-message-row > span { display: grid; gap: 0.1rem; min-width: 0; text-align: start; }
+:root .shared-message-row strong { overflow-wrap: anywhere; }
+:root .shared-message-row small::first-letter { text-transform: uppercase; }
+@media (max-width: 40rem) {
+  :root .chat-heading .chat-heading-title { flex: 1 1 9rem; }
+  :root .chat-heading .chat-heading-action { flex: 1 0 100%; margin-left: 0; }
+}
+dialog.modal:has(.safe-document-viewer) .modal-exit-bar { grid-area: exit; padding: 0; }
+/* Fills the phone screen, so the box for writing is always in view. */
+@media (max-width: 40rem) {
+  :root .user-shell .messages-layout.chat-open > .chat-panel { height: calc(100dvh - 9.75rem); min-height: 22rem; }
+}

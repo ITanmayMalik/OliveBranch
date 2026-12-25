@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contact_recent_chats">المحادثات الأخيرة</string>
+    <string name="contact_shared_plans_title">خطط الأمان المشاركة معك</string>
+    <string name="contact_no_shared_plans">لم تتم مشاركة خطط أمان بعد</string>
+    <string name="contact_no_chats">لا توجد محادثات بعد</string>
+</resources>

@@ -338,9 +338,10 @@ internal fun SafetyPlanScreen(
                                     progressBarRangeInfo = ProgressBarRangeInfo(ratio, 0f..1f)
                                 },
                         ) {
-                            OliveSection {
+                            // The progress header is a mint block with one stretched corner.
+                            OliveBlock(tint = OliveTint.Mint, curve = OliveCurve.TopEnd) {
                                 Column(
-                                    Modifier.padding(OliveSpace.lg),
+                                    Modifier,
                                     verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
                                 ) {
                                     FlowRow(
@@ -409,7 +410,7 @@ internal fun SafetyPlanScreen(
                     if (plan != null) {
                         SAFETY_CHECKLIST_SECTIONS.forEach { section ->
                             item(key = "${prefix}_$section") {
-                                OliveSection { SafetyChecklistSection(
+                                SafetyChecklistSection(
                                     plan, "${prefix}_$section",
                                     onEdit = { key, value ->
                                         if (!safeContact && controller.plan?.ownerUid == ownerUid) controller.edit(
@@ -443,7 +444,7 @@ internal fun SafetyPlanScreen(
                                         }
                                     } else null,
                                     suggestions = suggestionsBySection[section].orEmpty(),
-                                ) }
+                                )
                             }
                         }
                         if (older.isNotEmpty()) item {
@@ -459,7 +460,7 @@ internal fun SafetyPlanScreen(
                         }
                         if (olderOpen) older.keys.forEach { key ->
                             item(key = key) {
-                                OliveSection { SafetyChecklistSection(
+                                SafetyChecklistSection(
                                     plan, key,
                                     onEdit = { key, value ->
                                         if (controller.plan?.ownerUid == ownerUid) controller.edit(
@@ -469,7 +470,7 @@ internal fun SafetyPlanScreen(
                                     },
                                     onSyncNow = controller::flushEdits,
                                     editable = !safeContact
-                                ) }
+                                )
                             }
                         }
                         // Personal users can edit consultation and sharing. Safe contacts only read.

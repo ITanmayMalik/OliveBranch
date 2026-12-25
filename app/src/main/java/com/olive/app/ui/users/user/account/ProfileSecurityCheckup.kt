@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.biometric.BiometricManager
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -29,6 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -37,9 +40,13 @@ import com.olive.app.R
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.UserProfile
 import com.olive.app.security.ScreenCapturePreferences
+import com.olive.app.ui.shared.OliveBlock
+import com.olive.app.ui.shared.OliveCurve
 import com.olive.app.ui.shared.OliveRow
 import com.olive.app.ui.shared.OliveSection
+import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.ResourceText
 import com.olive.app.ui.shared.localizedTitle
 import com.olive.app.ui.shared.rememberResourceText
@@ -250,6 +257,20 @@ internal fun ProfileSecurityCheckup(
         addAll(phoneChecks(phone, userRole, text))
     }
     val colors = MaterialTheme.colorScheme
+    val attention = checks.count { it.status == CheckStatus.Attention }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+    // The one thing that needs attention gets the block of colour. Everything else stays in the white card.
+    if (attention > 0) OliveBlock(
+        tint = OliveTint.Sun,
+        curve = OliveCurve.TopEnd,
+        modifier = Modifier.fillMaxWidth().testTag("profile_check_attention"),
+    ) {
+        Text(
+            stringResource(R.string.profile_check_attention_count, attention),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+    }
     OliveSection(
         modifier = Modifier.testTag("profile_security_checkup"),
         title = stringResource(R.string.profile_check_title),
@@ -280,5 +301,6 @@ internal fun ProfileSecurityCheckup(
                 onClick = { onFix(check.tab) },
             )
         }
+    }
     }
 }

@@ -1,0 +1,41 @@
+/* Staff and administrators: the same colour blocks for shifts, totals and queues. Red stays for emergencies. */
+:root .organization-workspace { --work-block: 2rem; }
+:root .organization-workspace .organization-header h1 { font-weight: 800; letter-spacing: -0.03em; }
+:root .organization-workspace .organization-section-title { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
+:root .organization-workspace :is(.panel, .safe-task) { border-color: transparent; }
+:root .organization-workspace .safe-task { border-radius: var(--work-block); }
+:root .organization-workspace .safe-task:is(:hover, :focus-visible) { border-color: var(--olive); }
+:root .organization-workspace :is(.organization-icon, .staff-shift-icon) { border-radius: 38%; background: var(--tint-mint); color: var(--solid-mint); }
+:root .organization-workspace .organization-icon[data-tone="info"] { background: var(--tint-sky); color: var(--solid-sky); }
+:root .organization-workspace .organization-icon[data-tone="plum"] { background: var(--tint-rose); color: var(--solid-rose); }
+:root .organization-workspace .organization-icon[data-tone="gold"] { background: var(--tint-sun); color: var(--solid-sun); }
+
+/* The shift leads the staff overview. */
+:root .organization-workspace .staff-shift-card { border-radius: 2.25rem 2.25rem 5rem 2.25rem; background: var(--tint-mint); color: var(--ink); --muted: var(--ink); }
+:root .organization-workspace .staff-shift-card h2 { font-weight: 800; }
+:root .organization-workspace .staff-shift-card .staff-shift-left { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; }
+:root .organization-workspace .staff-shift-card .staff-shift-icon { background: var(--solid-mint); color: var(--white); }
+:root .organization-workspace .staff-shift-card :is(.button.outline, .button:disabled, .organization-pill) { background: var(--white); }
+
+/* Totals */
+:root .organization-workspace .panel.organization-overview { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+:root .organization-workspace :is(.organization-counts, .organization-ticket-counts) > article { border-color: transparent; border-radius: var(--work-block); background: var(--tint-mint); --muted: var(--ink); }
+:root .organization-workspace .organization-counts > article:nth-child(4n + 2),
+:root .organization-workspace .organization-ticket-counts > article:nth-child(1) { background: var(--tint-sun); }
+:root .organization-workspace .organization-counts > article:nth-child(4n + 3) { background: var(--tint-sky); }
+:root .organization-workspace .organization-counts > article:nth-child(4n) { background: var(--tint-lilac); }
+:root .organization-workspace :is(.organization-counts, .organization-ticket-counts) .organization-icon { background: var(--white); }
+:root .organization-workspace :is(.organization-counts, .organization-ticket-counts) strong { font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; }
+
+/* Staff workload and plan checklists */
+:root .organization-workspace .staff-workload-card { border-radius: var(--work-block); background: var(--tint-sky); --muted: var(--ink); }
+:root .organization-workspace .staff-workload-card:nth-child(even) { background: var(--tint-lilac); }
+:root .organization-workspace .safety-checklist { border-color: transparent; border-radius: var(--work-block); background: var(--tint-sun); --muted: var(--ink); }
+:root .organization-workspace .safety-checklist:nth-child(5n + 2) { background: var(--tint-rose); }
+:root .organization-workspace .safety-checklist:nth-child(5n + 3) { background: var(--tint-sky); }
+:root .organization-workspace .safety-checklist:nth-child(5n + 4) { background: var(--tint-mint); }
+:root .organization-workspace .safety-checklist:nth-child(5n) { background: var(--tint-lilac); }
+:root .organization-workspace .safety-checklist > legend { float: left; width: 100%; padding: 0; color: var(--ink); font-size: 1.15rem; font-weight: 800; }
+:root .organization-workspace .safety-checklist > legend + * { clear: both; }
+:root .organization-workspace .safety-checklist :is(.button, input[type="text"]) { background: var(--white); }
+:root .organization-workspace .compact-empty-card { border-radius: var(--work-block); background: var(--tint-lilac); --muted: var(--ink); }

@@ -220,7 +220,7 @@
   border-radius: 0.45rem;
   background: rgba(0, 0, 0, 0.76);
   color: #ffffff;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 .blurred-preview-evidence {
@@ -230,8 +230,8 @@
   padding: 0.15rem 0.45rem;
   border-radius: 0.45rem;
   background: var(--olive);
-  color: var(--tone-ffffff, #ffffff);
-  font-size: 0.68rem;
+  color: var(--on-olive);
+  font-size: 0.75rem;
   font-weight: 600;
 }
 .note-attachment-strip {
@@ -346,8 +346,12 @@
   width: 100%;
 }
 .entry-type-tabs button {
-  min-height: 2.35rem;
-  padding: 0.35rem 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 1rem;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -356,11 +360,11 @@
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.14s var(--ease-out), color 0.14s var(--ease-out);
+  transition: background var(--motion-medium) var(--ease-out), color var(--motion-medium) var(--ease-out);
 }
 .entry-type-tabs button.active {
   background: var(--olive);
-  color: var(--tone-ffffff, #ffffff);
+  color: var(--on-olive);
   box-shadow: var(--shadow-xs);
 }
 .attachment-picker {
@@ -388,15 +392,15 @@
 }
 .incident-location-input input {
   min-width: 0;
-  border-radius: 0.85rem 0 0 0.85rem;
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
 }
 .incident-location-input button {
   display: grid;
   width: 3.25rem;
   place-items: center;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-outline);
   border-left: 0;
-  border-radius: 0 0.85rem 0.85rem 0;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
   background: var(--paper);
   color: var(--olive);
   cursor: pointer;
@@ -409,16 +413,18 @@
   z-index: 500;
   display: grid;
   gap: 0;
-  margin: -0.5rem 0 0;
+  margin: -0.35rem 0 0;
   padding: 0;
   overflow: hidden;
   list-style: none;
-  border: 1px solid var(--line);
-  border-radius: 0.8rem;
-  background: var(--paper);
+  border: 1px solid var(--control-outline);
+  border-radius: var(--radius-control);
+  background: var(--white);
+  box-shadow: var(--shadow-md);
 }
 .incident-address-results button {
   width: 100%;
+  min-height: 2.75rem;
   padding: 0.75rem 0.9rem;
   border: 0;
   border-bottom: 1px solid var(--line);
@@ -434,7 +440,7 @@
   display: grid;
   gap: 0.55rem;
 }
-.incident-map-wrap > .text-link { justify-self: start; }
+.incident-map-wrap > .button { justify-self: start; }
 .incident-map {
   width: 100%;
   height: clamp(16rem, 42vh, 25rem);

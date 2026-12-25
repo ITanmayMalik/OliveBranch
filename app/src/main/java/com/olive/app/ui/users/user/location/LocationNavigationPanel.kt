@@ -58,10 +58,9 @@ internal fun GuidanceTurnCard(direction: RouteDirection?, distanceMeters: Double
     val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     Surface(
         modifier = modifier.testTag("guidance_turn"),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(32.dp),
         color = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
-        shadowElevation = 6.dp,
     ) {
         Row(
             Modifier.padding(OliveSpace.lg),
@@ -198,10 +197,9 @@ private fun MapBottomCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(32.dp),
         color = RaisedPaper,
         contentColor = Ink,
-        shadowElevation = 6.dp,
     ) {
         Column(
             Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),

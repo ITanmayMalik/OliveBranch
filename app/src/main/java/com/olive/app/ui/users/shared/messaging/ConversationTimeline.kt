@@ -159,7 +159,6 @@ internal fun ConversationTimeline(
                         Surface(
                             shape = OlivePill,
                             color = OliveTrack,
-                            border = BorderStroke(0.5.dp, OliveHairline),
                         ) {
                             Text(
                                 chatDayLabel(entry.timestamp),
@@ -208,8 +207,6 @@ internal fun ConversationTimeline(
             shape = CircleShape,
             color = ElevatedPaper,
             contentColor = MaterialTheme.colorScheme.primary,
-            border = BorderStroke(0.5.dp, OliveHairline),
-            shadowElevation = 3.dp,
             modifier = Modifier.align(Alignment.BottomEnd).padding(OliveSpace.md).size(48.dp)
                 .testTag("chat_scroll_latest"),
         ) {
@@ -295,11 +292,12 @@ private fun MessageBubbleRow(
     val uiText = rememberResourceText()
     var menuOpen by remember(chat.id) { mutableStateOf(false) }
     val senderDescription = stringResource(R.string.chat_attachment_sender, sender)
+    // Very round bubbles with one tighter corner on the end of each group, like the website.
     val shape = RoundedCornerShape(
-        topStart = 20.dp,
-        topEnd = 20.dp,
-        bottomStart = if (!mine && endsGroup) 6.dp else 20.dp,
-        bottomEnd = if (mine && endsGroup) 6.dp else 20.dp,
+        topStart = 28.dp,
+        topEnd = 28.dp,
+        bottomStart = if (!mine && endsGroup) 8.dp else 28.dp,
+        bottomEnd = if (mine && endsGroup) 8.dp else 28.dp,
     )
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         if (!mine && startsGroup) Text(

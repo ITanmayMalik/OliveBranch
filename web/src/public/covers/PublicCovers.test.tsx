@@ -65,6 +65,39 @@ describe("Public cover games, overlays, and download pages", () => {
     }
   });
 
+  it("shows one distinct icon per game and marks only the chosen one", () => {
+    const { container } = render(<Game />);
+    const picker = screen.getByRole("group", { name: "Choose a game" });
+    const buttons = Array.from(picker.querySelectorAll("button"));
+    expect(buttons.map((button) => button.dataset.game)).toEqual([
+      "pairs", "flight", "crossing", "breaker", "merge", "tetris",
+    ]);
+    const icons = buttons.map((button) =>
+      button.querySelector(".grove-game-icon svg")?.getAttribute("class"),
+    );
+    expect(new Set(icons).size).toBe(6);
+    expect(buttons.filter((button) => button.getAttribute("aria-pressed") === "true"))
+      .toEqual([buttons[0]]);
+    expect(container.textContent).not.toMatch(/safe|private|abuse|emergency|quick exit/i);
+  });
+
+  it("opens the hidden entry only for two quick taps and never hints at it", () => {
+    vi.useFakeTimers();
+    const onEntry = vi.fn();
+    const { container } = render(<PublicCoverPage onPrivateEntry={onEntry} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Account" }));
+    expect(container.textContent).not.toMatch(/safe|private|abuse|emergency|quick exit/i);
+    const leaf = screen.getByRole("button", { name: "olive icon" });
+    fireEvent.click(leaf);
+    act(() => {
+      vi.advanceTimersByTime(1_600);
+    });
+    fireEvent.click(leaf);
+    expect(onEntry).not.toHaveBeenCalled();
+    fireEvent.click(leaf);
+    expect(onEntry).toHaveBeenCalledTimes(1);
+  });
+
   it("drives OliveBreaker ready, serve, keyboard/pointer controls, pause, and resume", async () => {
     vi.useFakeTimers();
     render(<OliveBreaker />);

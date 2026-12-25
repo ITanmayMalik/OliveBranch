@@ -17,6 +17,16 @@ test("an invite download link displays the code and supports copying before down
   await expect(dialog).toBeVisible();
 });
 
+test("an eight digit invite is grouped for reading but copied without the space", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/get/?invite=01234567");
+  const dialog = page.getByRole("dialog", { name: "You have an invite" });
+  await expect(dialog.getByText("0123 4567", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Copy code", exact: true }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Code copied.");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("01234567");
+});
+
 test("invalid invite parameters do not create a popup or render markup", async ({ page }) => {
   await page.goto("/get/?invite=%3Cscript%3Ebad%3C%2Fscript%3E");
   await expect(page.getByRole("heading", { name: "Get Olive Branch" })).toBeVisible();

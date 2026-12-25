@@ -14,7 +14,7 @@
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
-        android:icon="@drawable/ic_watch_fitness"
+        android:icon="@mipmap/ic_launcher_fitness"
         android:label="Olive Fitness"
         android:supportsRtl="true"
         android:theme="@style/Theme.OliveWatch">

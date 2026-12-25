@@ -33,6 +33,7 @@ import com.olive.app.ui.shared.FloatingQuickExit
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveHairline
+import com.olive.app.ui.shared.OlivePrivateLayout
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
@@ -89,10 +90,8 @@ internal fun SharedEntryViewer(session: SessionViewModel) {
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
         ) {
-            // The bars below keep this width free, so Quick Exit never covers their buttons.
-            androidx.compose.runtime.CompositionLocalProvider(
-                com.olive.app.ui.shared.LocalTopEndReserve provides if (quickExit != null) 72.dp else 0.dp,
-            ) { Box(Modifier.fillMaxSize()) {
+            // Quick Exit sits at the bottom end, so the scrolling content keeps clear room above it.
+            Box(Modifier.fillMaxSize()) {
                 val activeAttachment = openedAttachment
                 if (activeAttachment != null) {
                     SafetyDocumentViewer(activeAttachment.first, activeAttachment.second) {
@@ -124,7 +123,7 @@ internal fun SharedEntryViewer(session: SessionViewModel) {
                                 .verticalScroll(rememberScrollState())
                                 .padding(
                                     start = OliveSpace.xl, top = OliveSpace.sm, end = OliveSpace.xl,
-                                    bottom = OliveSpace.xxl,
+                                    bottom = if (quickExit != null) OlivePrivateLayout.FloatingActionClearance + OliveSpace.md else OliveSpace.xxl,
                                 ),
                             verticalArrangement = Arrangement.spacedBy(OliveSpace.xxl),
                         ) {
@@ -162,8 +161,8 @@ internal fun SharedEntryViewer(session: SessionViewModel) {
                         }
                     }
                 }
-                if (quickExit != null) FloatingQuickExit(quickExit, Modifier.align(Alignment.TopEnd).padding(horizontal = 12.dp, vertical = 2.dp), compact = true)
-            } }
+                if (quickExit != null) FloatingQuickExit(quickExit, Modifier.align(Alignment.BottomEnd).padding(horizontal = 12.dp, vertical = 12.dp), compact = true)
+            }
         }
     }
 }

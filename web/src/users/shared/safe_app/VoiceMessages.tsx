@@ -139,7 +139,7 @@ export function VoiceMessageComposer({ conversation, identity, roomKey, disabled
   }
 
   return (
-    <div className="voice-compose">
+    <div className={`voice-compose ${phase !== "idle" || error ? "active" : ""}`}>
       <button type="button" className="text-link voice-control" onClick={() => void record()}
         disabled={disabled || phase !== "idle"} aria-label="Record a voice message">
         <Mic size={20} aria-hidden="true" />
@@ -148,18 +148,18 @@ export function VoiceMessageComposer({ conversation, identity, roomKey, disabled
       {phase === "recording" && (
         <>
           <span role="status">Recording · up to 5 minutes</span>
-          <button type="button" onClick={() => {
+          <button type="button" className="button outline" onClick={() => {
             const recorder = capture.current?.recorder;
             if (recorder?.state === "recording") recorder.stop();
           }}>Stop recording</button>
-          <button type="button" onClick={discard}>Discard</button>
+          <button type="button" className="button outline" onClick={discard}>Discard</button>
         </>
       )}
       {draft && phase === "draft" && (
         <>
           <audio controls preload="metadata" src={draft.url} aria-label="Preview voice message" />
-          <button type="button" onClick={() => void send()} disabled={disabled}>Send voice message</button>
-          <button type="button" onClick={discard}>Discard</button>
+          <button type="button" className="button" onClick={() => void send()} disabled={disabled}>Send voice message</button>
+          <button type="button" className="button outline" onClick={discard}>Discard</button>
         </>
       )}
       {phase === "sending" && <span role="status">Sending voice message…</span>}

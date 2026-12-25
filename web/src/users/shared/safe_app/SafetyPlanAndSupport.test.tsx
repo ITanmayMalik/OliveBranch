@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyProfile } from "../../../domain/DomainModels";
 import type { BrowserDocument } from "../../../services/MediaService";
@@ -101,6 +101,8 @@ vi.mock("../../../components/BlurredDocumentPreview", () => ({
   ),
 }));
 
+import HotlinesPage from "./HotlinesPage";
+import SafetyPlanEditor from "../../staff/StaffSafetyPlanEditor";
 import SafetyPlan from "./SafetyPlanPage";
 import { DocumentsPage, LocationPage, StaffHelpPage } from "./SupportAndLocationPages";
 
@@ -186,8 +188,9 @@ describe("SafetyPlanPage, StaffHelpPage, LocationPage, and DocumentsPage", () =>
     const setRequestedConversation = vi.fn();
     const profile = { ...emptyProfile("user_one", "USER"), affectedNames: "Child One" };
 
-    renderWithSession(<SafetyPlan />, { profile, setPage, setRequestedConversation });
-    await waitFor(() => expect(screen.getByDisplayValue("Passport")).toBeTruthy());
+    const quickExit = vi.fn();
+    renderWithSession(<SafetyPlan />, { profile, setPage, setRequestedConversation, quickExit });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Important documents step 1: Passport" })).toBeTruthy());
 
     // Tab switching & jump links.
     const primaryTab = screen.getByRole("tab", { name: "Primary plan" });
@@ -195,39 +198,68 @@ describe("SafetyPlanPage, StaffHelpPage, LocationPage, and DocumentsPage", () =>
     expect(screen.getByRole("tab", { name: "Backup plan" }).getAttribute("aria-selected")).toBe("true");
     fireEvent.click(primaryTab);
     fireEvent.click(screen.getByRole("button", { name: "Quick-grab" }));
+    expect(screen.getByRole("button", { name: "Quick-grab" }).getAttribute("aria-current")).toBe("true");
+    expect(screen.getByRole("progressbar", { name: "Plan progress" })).toBeTruthy();
 
-    // Edit checklist item text & blur save, toggle checkbox, add/remove step.
-    const stepInput = screen.getByLabelText("Important documents step 1");
-    fireEvent.change(stepInput, { target: { value: "Passport & birth certificate" } });
-    fireEvent.blur(stepInput);
-    await waitFor(() => expect(mocks.saveField).toHaveBeenCalled());
+    // A linked trusted contact cannot be opened for editing.
+    expect(screen.queryByRole("button", { name: /^Quick-grab essentials step 1/ })).toBeNull();
 
-    const checkbox = screen.getByLabelText(/Passport & birth certificate, unchecked/i);
-    fireEvent.click(checkbox);
-    await waitFor(() => expect(mocks.saveField).toHaveBeenCalled());
+    // Open a question; Cancel discards the typing.
+    const openStep = () => fireEvent.click(screen.getByRole("button", { name: /^Important documents step 1:/ }));
+    openStep();
+    fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "Thrown away" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel", hidden: true }));
+    expect(screen.queryByLabelText("Your answer")).toBeNull();
+    expect(mocks.saveField).not.toHaveBeenCalled();
+
+    // Save writes the answer in the same stored format, then closes the sheet.
+    openStep();
+    fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "Passport & birth certificate" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save", hidden: true }));
+    await waitFor(() => expect(screen.queryByLabelText("Your answer")).toBeNull());
+    expect(mocks.saveField).toHaveBeenCalledTimes(1);
+    expect(mocks.saveField.mock.calls[0].slice(1)).toEqual([
+      "primary_documents",
+      writeSafetyChecklist([{ id: "step-1", text: "Passport & birth certificate", checked: false, attachmentIds: ["doc-1"] }]),
+      1,
+      makePlan().fields.primary_documents.value,
+    ]);
+
+    fireEvent.click(screen.getByLabelText(/Passport & birth certificate, unchecked/i));
+    await waitFor(() => expect(mocks.saveField).toHaveBeenCalledTimes(2));
 
     // Open document preview in SafeMediaViewer, attach another saved doc, upload new file, remove attachment.
     fireEvent.click(screen.getByRole("button", { name: "id-scan.jpg" }));
     await waitFor(() => expect(screen.getByAltText("id-scan.jpg")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
 
+    openStep();
+    fireEvent.click(screen.getAllByRole("button", { name: "Quick Exit", hidden: true })[0]);
+    expect(quickExit).toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("Attach a saved document to step 1"), { target: { value: "doc-2" } });
-    await waitFor(() => expect(mocks.saveField).toHaveBeenCalled());
+    await waitFor(() => expect(mocks.saveField).toHaveBeenCalledTimes(3));
 
     const uploadInput = screen.getByLabelText("Upload a document for step 1") as HTMLInputElement;
     const file = new File(["pdf"], "extra.pdf", { type: "application/pdf" });
     Object.defineProperty(uploadInput, "files", { configurable: true, value: [file] });
     fireEvent.change(uploadInput);
     await waitFor(() => expect(mocks.uploadBrowserDocument).toHaveBeenCalled());
+    await waitFor(() => expect(mocks.saveField).toHaveBeenCalledTimes(4));
 
     fireEvent.click(screen.getByLabelText("Remove attachment id-scan.jpg"));
-    await waitFor(() => expect(mocks.saveField).toHaveBeenCalled());
+    await waitFor(() => expect(mocks.saveField).toHaveBeenCalledTimes(5));
+    fireEvent.click(screen.getByRole("button", { name: "Close dialog", hidden: true }));
 
-    // Add & remove step.
+    // Add & remove step. A new step is only stored once it is saved.
     fireEvent.click(screen.getAllByRole("button", { name: "Add step" })[0]);
-    await waitFor(() => expect(mocks.saveField).toHaveBeenCalled());
-    fireEvent.click(screen.getByLabelText("Remove Important documents step 2"));
-    await waitFor(() => expect(mocks.saveField).toHaveBeenCalled());
+    expect((screen.getByRole("button", { name: "Save", hidden: true }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "Spare keys" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save", hidden: true }));
+    await waitFor(() => expect(mocks.saveField).toHaveBeenCalledTimes(6));
+    openStep();
+    fireEvent.click(screen.getByRole("button", { name: "Remove step", hidden: true }));
+    await waitFor(() => expect(mocks.saveField).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(screen.queryByLabelText("Your answer")).toBeNull());
 
     // Share with safe contacts (toggle checkbox + save) & consultation ticket button.
     fireEvent.click(screen.getByLabelText("sam"));
@@ -247,14 +279,14 @@ describe("SafetyPlanPage, StaffHelpPage, LocationPage, and DocumentsPage", () =>
     if (openTicketBtn) fireEvent.click(openTicketBtn);
 
     // Local conflict modal: toggle "Your change" and resolve via saveField.
-    const conflictInput = screen.getByLabelText("Important documents step 1");
     mocks.saveField.mockResolvedValueOnce({
       plan: makePlan(),
       conflicts: ["primary_documents"],
       conflictValues: { primary_documents: writeSafetyChecklist([{ id: "step-1", text: "My local draft", checked: false }]) },
     });
-    fireEvent.change(conflictInput, { target: { value: "My local draft" } });
-    fireEvent.blur(conflictInput);
+    openStep();
+    fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "My local draft" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save", hidden: true }));
     await waitFor(() => expect(screen.getByText("Conflicts")).toBeTruthy());
     fireEvent.click(screen.getByLabelText(/Your change/i));
     fireEvent.click(screen.getByRole("button", { name: "Keep my change", hidden: true }));
@@ -373,5 +405,162 @@ describe("SafetyPlanPage, StaffHelpPage, LocationPage, and DocumentsPage", () =>
     mocks.listBrowserDocuments.mockRejectedValueOnce(new Error("Sync down"));
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() => expect(screen.getByText("Sync down")).toBeTruthy());
+  });
+
+  const deferred = <T,>() => {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((done) => { resolve = done; });
+    return { promise, resolve };
+  };
+  const twoSections = () => {
+    const plan = makePlan();
+    plan.fields.primary_destination = {
+      value: writeSafetyChecklist([{ id: "d1", text: "Aunt's house", checked: false }]),
+      revision: 4,
+    } as Plan["fields"][string];
+    return plan;
+  };
+  const openQuestion = async (name: RegExp) =>
+    fireEvent.click(await screen.findByRole("button", { name }));
+  const type = (value: string) => fireEvent.change(screen.getByLabelText("Your answer"), { target: { value } });
+  const answer = () => (screen.getByLabelText("Your answer") as HTMLTextAreaElement).value;
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name, hidden: true }));
+  const saveButton = () => screen.getByRole("button", { name: "Save", hidden: true }) as HTMLButtonElement;
+  const upload = () => {
+    const input = screen.getByLabelText("Upload a document for step 1") as HTMLInputElement;
+    Object.defineProperty(input, "files", { configurable: true, value: [new File(["p"], "extra.pdf")] });
+    fireEvent.change(input);
+  };
+  // Serves a plan and returns a way to deliver a later change made by someone else.
+  const livePlan = (plan: Plan) => {
+    let push: (next: Plan) => void = () => {};
+    mocks.loadPlan.mockResolvedValue(plan);
+    mocks.observePlan.mockImplementation(async (_uid, cb) => {
+      push = cb as (next: Plan) => void;
+      return () => {};
+    });
+    return async (next: Plan) => {
+      await waitFor(() => expect(mocks.observePlan).toHaveBeenCalled());
+      act(() => push(next));
+    };
+  };
+  const staffChange = (plan: Plan): Plan => ({
+    ...plan,
+    fields: { ...plan.fields, primary_documents: {
+      value: writeSafetyChecklist([{ id: "step-1", text: "Passport in the blue bag", checked: false, attachmentIds: ["doc-1"] }]),
+      revision: 2,
+    } as Plan["fields"][string] },
+  });
+
+  it("does not let a finished upload write documents over the section opened afterwards", async () => {
+    livePlan(twoSections());
+    const uploading = deferred<string>();
+    mocks.uploadBrowserDocument.mockReturnValueOnce(uploading.promise);
+    renderWithSession(<SafetyPlan />);
+    await openQuestion(/^Important documents step 1:/);
+    upload();
+    press("Cancel");
+    await openQuestion(/^Safe destination step 1:/);
+    type("Cousin's flat");
+    await act(async () => uploading.resolve("doc-new"));
+    await waitFor(() => expect(saveButton().disabled).toBe(false));
+    expect(answer()).toBe("Cousin's flat");
+    press("Save");
+    await waitFor(() => expect(mocks.saveField).toHaveBeenCalledTimes(2));
+    expect(mocks.saveField.mock.calls[1].slice(1)).toEqual([
+      "primary_destination",
+      writeSafetyChecklist([{ id: "d1", text: "Cousin's flat", checked: false }]),
+      4,
+      twoSections().fields.primary_destination.value,
+    ]);
+  });
+
+  it("leaves Quick Exit usable in the sheet while a save is running", async () => {
+    livePlan(makePlan());
+    const quickExit = vi.fn();
+    renderWithSession(<SafetyPlan />, { profile: emptyProfile("user_one", "USER"), quickExit, busy: true });
+    await openQuestion(/^Important documents step 1:/);
+    expect(saveButton().disabled).toBe(true);
+    const exit = screen.getAllByRole("button", { name: "Quick Exit", hidden: true })[0] as HTMLButtonElement;
+    expect(exit.disabled).toBe(false);
+    fireEvent.click(exit);
+    expect(quickExit).toHaveBeenCalled();
+  });
+
+  it("keeps a newer sheet open when an earlier save finishes", async () => {
+    livePlan(twoSections());
+    const saving = deferred<{ plan: Plan; conflicts: string[] }>();
+    mocks.saveField.mockReturnValueOnce(saving.promise);
+    renderWithSession(<SafetyPlan />);
+    await openQuestion(/^Important documents step 1:/);
+    type("Passport and keys");
+    press("Save");
+    press("Cancel");
+    await openQuestion(/^Safe destination step 1:/);
+    type("Still typing");
+    await act(async () => saving.resolve({ plan: twoSections(), conflicts: [] }));
+    expect(answer()).toBe("Still typing");
+  });
+
+  it("asks before replacing a staff edit made to the step, even after attaching a file", async () => {
+    const push = livePlan(makePlan());
+    mocks.saveField.mockImplementationOnce(async () => ({ plan: staffChange(makePlan()), conflicts: [] }));
+    renderWithSession(<SafetyPlan />);
+    await openQuestion(/^Important documents step 1:/);
+    type("My own wording");
+    await push(staffChange(makePlan()));
+    fireEvent.change(screen.getByLabelText("Attach a saved document to step 1"), { target: { value: "doc-2" } });
+    await waitFor(() => expect(saveButton().disabled).toBe(false));
+    press("Save");
+    expect(screen.getByText("Conflicts")).toBeTruthy();
+    expect(screen.getByText(/My own wording/)).toBeTruthy();
+    expect(mocks.saveField).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the typed answer when attaching a file conflicts", async () => {
+    livePlan(makePlan());
+    mocks.saveField.mockResolvedValueOnce({ plan: staffChange(makePlan()), conflicts: ["primary_documents"] });
+    renderWithSession(<SafetyPlan />);
+    await openQuestion(/^Important documents step 1:/);
+    type("My own wording");
+    fireEvent.change(screen.getByLabelText("Attach a saved document to step 1"), { target: { value: "doc-2" } });
+    await waitFor(() => expect(screen.getByText("Conflicts")).toBeTruthy());
+    press("Use incoming change");
+    await waitFor(() => expect(screen.queryByText("Conflicts")).toBeNull());
+    expect(answer()).toBe("My own wording");
+  });
+
+  it.each([
+    ["owner", <SafetyPlan key="owner" />],
+    ["staff", <SafetyPlanEditor key="staff" plan={makePlan()} onChange={() => {}} />],
+  ])("revokes a document that finishes opening after the %s page closed", async (_name, page) => {
+    livePlan(makePlan());
+    const opening = deferred<string>();
+    mocks.openBrowserDocument.mockReturnValueOnce(opening.promise);
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const view = renderWithSession(page);
+    fireEvent.click(await screen.findByRole("button", { name: "id-scan.jpg" }));
+    view.unmount();
+    await act(async () => opening.resolve("blob:late"));
+    expect(revoke).toHaveBeenCalledWith("blob:late");
+    revoke.mockRestore();
+  });
+
+  it("switches hotlines between the home province and all of Canada, and filters with chips", () => {
+    const profile = emptyProfile("user_one", "USER");
+    renderWithSession(<HotlinesPage />, { profile: { ...profile, address: { ...profile.address, province: "Alberta" } } });
+    const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+    const shown = () => Number(screen.getByRole("status").textContent?.match(/Showing (\d+)/)?.[1]);
+    expect(pressed("Alberta")).toBe("true");
+    const local = shown();
+    fireEvent.click(screen.getByRole("button", { name: "All Canada" }));
+    expect(pressed("All Canada")).toBe("true");
+    expect(shown()).toBeGreaterThan(local);
+    const all = shown();
+    fireEvent.click(screen.getByRole("button", { name: "Shelters" }));
+    expect(pressed("Shelters")).toBe("true");
+    expect(pressed("All")).toBe("false");
+    expect(shown()).toBeLessThan(all);
+    expect(screen.getAllByRole("link", { name: /^Call / })).toHaveLength(shown());
   });
 });

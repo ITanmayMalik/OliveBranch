@@ -19,6 +19,8 @@ const mapMocks = vi.hoisted(() => {
     setStyle: ReturnType<typeof vi.fn>;
     setPaintProperty: ReturnType<typeof vi.fn>;
     remove: ReturnType<typeof vi.fn>;
+    zoomIn: ReturnType<typeof vi.fn>;
+    zoomOut: ReturnType<typeof vi.fn>;
     addSource: ReturnType<typeof vi.fn>;
     canvas: { style: { cursor: string } };
   }> = [];
@@ -71,6 +73,8 @@ vi.mock("mapbox-gl", () => {
     });
     setPaintProperty = vi.fn();
     remove = vi.fn();
+    zoomIn = vi.fn();
+    zoomOut = vi.fn();
     addControl = vi.fn();
     getZoom = () => 11;
     getCanvas = () => this.canvas;
@@ -291,6 +295,17 @@ describe("FadedMap and OrganizationLiveMap", () => {
     fireEvent.click(screen.getByRole("button", { name: "Recenter" }));
     fireEvent.click(screen.getByRole("button", { name: "Fit all" }));
     expect(map.fitBounds).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    expect(map.zoomIn).toHaveBeenCalledTimes(1);
+    expect(map.zoomOut).toHaveBeenCalledTimes(1);
+
+    // Enter picks the first match and clears the search so the details show.
+    const search = screen.getByLabelText("Search tracked users") as HTMLInputElement;
+    fireEvent.change(search, { target: { value: "sam" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(search.value).toBe("");
+    expect(screen.getByLabelText("Selected user location details").textContent).toContain("Sam Lee");
 
     // Hover & click on rendered Mapbox feature.
     const featureEvent = {

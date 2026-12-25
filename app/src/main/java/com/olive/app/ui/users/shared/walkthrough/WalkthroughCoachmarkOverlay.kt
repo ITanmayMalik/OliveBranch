@@ -67,7 +67,9 @@ import com.olive.app.ui.shared.OliveGreen
 import com.olive.app.ui.shared.OlivePrivateLayout
 import com.olive.app.ui.shared.OliveLargeTitle
 import com.olive.app.ui.shared.OliveRow
+import com.olive.app.ui.shared.OliveBlock
 import com.olive.app.ui.shared.OliveSection
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.isMotionEnabled
 import com.olive.app.ui.shared.OliveTextButton
@@ -92,8 +94,8 @@ internal val LocalWalkthroughSettingsTab = staticCompositionLocalOf<String?> { n
 /** Targets in the bottom corner. Their popup already sits above them, so it needs no extra room below. */
 private val cornerControlTargets = setOf("support_menu_toggle")
 
-/** Room kept free under the status bar so the popup never covers Quick exit at the top end. */
-private val QuickExitClearance = 64.dp
+/** Room kept free under the status bar. Quick exit is at the bottom end on tour pages, so the top needs no extra room. */
+private val TopSafeClearance = 8.dp
 
 
 /**
@@ -157,7 +159,7 @@ internal fun computeCoachmarkPlacement(
  *
  * @param role Account role used to resolve role-allowed tour steps.
  * @param activeStepId Active coachmark step ID, or `null` when no tour is running.
- * @param showBottomControls Whether the private controls (`Quick exit` at the top, `+` at the bottom) are shown.
+ * @param showBottomControls Whether the private controls (`Quick exit` and `+` at the bottom) are shown. The popup keeps clear of them.
  * @param onAdvance Callback invoked with the next step ID or `null` when finishing the tour.
  * @param onOpenContents Callback returning the user to the Walkthrough Table of Contents.
  * @param onSkip Callback closing the tour and returning to Safe App Home.
@@ -218,7 +220,7 @@ internal fun WalkthroughCoachmarkOverlay(
     val gapPx = with(density) { 12.dp.toPx() }
     val statusInsetPx = WindowInsets.safeDrawing.getTop(density)
     val safeTopPx = (statusInsetPx - containerRootTopLeft.y).coerceAtLeast(0f) +
-        with(density) { (if (showBottomControls) QuickExitClearance else 8.dp).toPx() }
+        with(density) { TopSafeClearance.toPx() }
     val bottomClearancePx = with(density) {
         if (showBottomControls && step.targetId !in cornerControlTargets) {
             (OlivePrivateLayout.FloatingActionClearance + 8.dp).toPx()
@@ -462,18 +464,20 @@ internal fun SafeWalkthroughScreen(
             OliveLargeTitle(stringResource(R.string.support_walkthrough), Modifier.weight(1f))
         }
 
-        Text(
-            stringResource(R.string.v4_wt_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Muted,
-        )
+        OliveBlock(OliveTint.Lilac) {
+            Text(
+                stringResource(R.string.v4_wt_subtitle),
+                style = MaterialTheme.typography.bodyLarge,
+                color = Muted,
+            )
 
-        OliveButton(
-            onClick = { steps.firstOrNull()?.let { startTour?.invoke(it.id) } },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("walkthrough_start_tour"),
-        ) {
-            Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(18.dp))
-            Text(stringResource(R.string.walkthrough_start_tour), modifier = Modifier.padding(start = 6.dp))
+            OliveButton(
+                onClick = { steps.firstOrNull()?.let { startTour?.invoke(it.id) } },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("walkthrough_start_tour"),
+            ) {
+                Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.walkthrough_start_tour), modifier = Modifier.padding(start = 6.dp))
+            }
         }
 
         Column(
@@ -482,16 +486,20 @@ internal fun SafeWalkthroughScreen(
         ) {
             // Numbered up front so recomposing one section cannot shift the numbering.
             val ordered = groups.flatMap { it.topics }
-            groups.forEach { group ->
-                OliveSection(title = stringResource(group.category.labelRes)) {
-                    group.topics.forEachIndexed { position, topic ->
-                        WalkthroughTocRow(
-                            index = ordered.indexOf(topic) + 1,
-                            topic = topic,
-                            stepCount = walkthroughStepCountForTopic(session.accountRole, topic.id),
-                            last = position == group.topics.lastIndex,
-                            onSelect = { startTour?.invoke(topic.id) },
-                        )
+            // Each section is its own colour block, with its rows as one white card.
+            val blockTints = listOf(OliveTint.Mint, OliveTint.Sun, OliveTint.Rose, OliveTint.Sky, OliveTint.Lilac)
+            groups.forEachIndexed { groupIndex, group ->
+                OliveBlock(blockTints[groupIndex % blockTints.size], title = stringResource(group.category.labelRes)) {
+                    OliveSection {
+                        group.topics.forEachIndexed { position, topic ->
+                            WalkthroughTocRow(
+                                index = ordered.indexOf(topic) + 1,
+                                topic = topic,
+                                stepCount = walkthroughStepCountForTopic(session.accountRole, topic.id),
+                                last = position == group.topics.lastIndex,
+                                onSelect = { startTour?.invoke(topic.id) },
+                            )
+                        }
                     }
                 }
             }

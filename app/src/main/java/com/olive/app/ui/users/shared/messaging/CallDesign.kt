@@ -25,7 +25,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -295,13 +294,14 @@ internal fun CallIdentity(
         Modifier.size(avatar * RING_SCALE).callRings(avatar, connected, progress),
         contentAlignment = Alignment.Center,
     ) {
-        OliveAvatar(
-            name,
-            Modifier.shadow(12.dp, CircleShape)
-                .border(2.dp, if (connected) CallPalette.Accent else Color.White.copy(alpha = .45f), CircleShape),
-            size = avatar,
-            symbol = symbol,
-        )
+        // A bold playful shape behind the avatar, filled with a colour block that matches the call state.
+        Box(
+            Modifier.size(avatar * 1.18f)
+                .background(if (connected) OliveTint.Mint.solid else OliveTint.Lilac.solid, OliveShapes.Cookie),
+            contentAlignment = Alignment.Center,
+        ) {
+            OliveAvatar(name, size = avatar, symbol = symbol)
+        }
     }
     Spacer(Modifier.height(OliveSpace.md))
     CallWords(name, status, detail, isError, connected, small = false, align = TextAlign.Center)
@@ -413,7 +413,7 @@ internal fun CallAction(
     color: Color = CallControlBackground,
     selected: Boolean = false,
     enabled: Boolean = true,
-    size: Dp = 56.dp,
+    size: Dp = 64.dp,
     minWidth: Dp = size,
     overVideo: Boolean = false,
 ) {
@@ -435,7 +435,7 @@ internal fun CallAction(
                 disabledContentColor = Color.White.copy(alpha = .5f),
             ),
             contentPadding = PaddingValues(0.dp),
-        ) { Icon(icon, null, Modifier.size(if (size > 60.dp) 32.dp else 24.dp)) }
+        ) { Icon(icon, null, Modifier.size(if (size > 60.dp) 30.dp else 24.dp)) }
         Spacer(Modifier.height(OliveSpace.sm))
         Text(
             label,

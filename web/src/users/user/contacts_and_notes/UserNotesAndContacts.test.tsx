@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyHistory, emptyProfile, type Entry } from "../../../domain/DomainModels";
 import type { BrowserDocument } from "../../../services/MediaService";
@@ -127,7 +128,7 @@ describe("UserNotesPage, UserContactsPage, and IncidentLocationPicker", () => {
     await waitFor(() => expect(saveProfile).toHaveBeenCalled());
 
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Jordan Updated" } });
+    fireEvent.change(screen.getByLabelText("Name (optional)"), { target: { value: "Jordan Updated" } });
     fireEvent.submit(screen.getByRole("button", { name: "Save contact" }).closest("form")!);
     await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(2));
 
@@ -141,12 +142,35 @@ describe("UserNotesPage, UserContactsPage, and IncidentLocationPicker", () => {
     );
     expect(screen.getByText(/You don’t have to hold every detail/i)).toBeTruthy();
     const form = screen.getByRole("button", { name: "Save contact" }).closest("form")!;
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "  " } });
+    fireEvent.change(screen.getByLabelText("Name (optional)"), { target: { value: "  " } });
+    fireEvent.submit(form); // Every field is empty, so nothing is saved.
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Fill in at least one box."));
+    expect(saveProfile).toHaveBeenCalledTimes(2);
     fireEvent.change(screen.getByLabelText(/Phone, email/i), { target: { value: "555-0200" } });
-    fireEvent.submit(form); // validation shake
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Sam" } });
     fireEvent.submit(form);
     await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(3));
+    expect(saveProfile).toHaveBeenLastCalledWith(
+      expect.objectContaining({ contacts: [expect.objectContaining({ name: "555-0200", details: "555-0200", relationship: "" })] }),
+      "Saved a trusted contact",
+    );
+  });
+
+  it("updates a title that came from the number, but never a typed name", async () => {
+    const saveProfile = vi.fn(async (..._args: unknown[]) => {});
+    const edit = async (name: string) => {
+      renderWithSession(<Contacts />, {
+        profile: { ...emptyProfile("user_one", "USER"), contacts: [{ id: "c1", name, details: "555-0100" }] },
+        saveProfile,
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+      fireEvent.change(screen.getByLabelText(/Phone, email/i), { target: { value: "555-0999" } });
+      fireEvent.submit(screen.getByRole("button", { name: "Save contact" }).closest("form")!);
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Save contact" })).toBeNull());
+      cleanup();
+      return saveProfile.mock.lastCall![0];
+    };
+    expect(await edit("555-0100")).toMatchObject({ contacts: [{ id: "c1", name: "555-0999", details: "555-0999" }] });
+    expect(await edit("Jordan")).toMatchObject({ contacts: [{ id: "c1", name: "Jordan", details: "555-0999" }] });
   });
 
   it("drives IncidentLocationPicker address search, cache, map drop-pin, and geolocation", async () => {
@@ -201,6 +225,115 @@ describe("UserNotesPage, UserContactsPage, and IncidentLocationPicker", () => {
     } finally {
       globalThis.fetch = origFetch;
     }
+  });
+
+  it("suggests addresses while the parent stores each letter, and drops a late answer", async () => {
+    vi.useFakeTimers();
+    const origFetch = globalThis.fetch;
+    const answers = new Map<string, (label: string) => void>();
+    globalThis.fetch = vi.fn((url: string) => new Promise((resolve) => {
+      answers.set(decodeURIComponent(url.split("q=")[1]!), (label) =>
+        resolve({ ok: true, json: async () => ({ locations: [{ label, latitude: 1, longitude: 2 }] }) }));
+    })) as unknown as typeof fetch;
+    function Parent() {
+      const [label, setLabel] = useState("");
+      return <IncidentLocationPicker label={label} onChange={(place) => setLabel(place.label)} />;
+    }
+    try {
+      renderWithSession(<Parent />);
+      const type = async (value: string) => {
+        fireEvent.change(screen.getByLabelText("Location of incident"), { target: { value } });
+        await act(async () => { await vi.advanceTimersByTimeAsync(80); });
+      };
+      await type("Oak");
+      await type("Oak Street");
+      await act(async () => { answers.get("Oak Street")!("12 Oak Street"); await vi.advanceTimersByTimeAsync(1); });
+      expect(screen.getByRole("button", { name: "12 Oak Street" })).toBeTruthy();
+      await act(async () => { answers.get("Oak")!("Oakland"); await vi.advanceTimersByTimeAsync(1); });
+      expect(screen.queryByRole("button", { name: "Oakland" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "12 Oak Street" }));
+      expect((screen.getByLabelText("Location of incident") as HTMLInputElement).value).toBe("12 Oak Street");
+      expect(screen.queryByLabelText("Address suggestions")).toBeNull();
+      expect(screen.queryByTestId("faded-map-drop")).toBeNull();
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it("hides note words and files until Show, and quick adds a plain note", async () => {
+    const saveEntry = vi.fn(async (_entry: Entry) => {});
+    renderWithSession(<Notes />, {
+      history: { ...emptyHistory(), private_entries: [noteEntry] },
+      saveEntry,
+    });
+    expect(screen.queryByText("All okay")).toBeNull();
+    expect(screen.queryByText("Preview:doc-1")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show Morning check" }));
+    expect(screen.getByText("All okay")).toBeTruthy();
+    expect(screen.getByText("Preview:doc-1")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hide Morning check" }));
+    expect(screen.queryByText("All okay")).toBeNull();
+
+    const quick = screen.getByLabelText("Quick note") as HTMLTextAreaElement;
+    expect(within(quick.form!).getAllByRole("button")).toHaveLength(1);
+    fireEvent.change(quick, { target: { value: " Call the clinic " } });
+    fireEvent.submit(quick.form!);
+    await waitFor(() => expect(quick.value).toBe(""));
+    const saved = saveEntry.mock.calls[0]![0];
+    expect(saved).toMatchObject({ kind: "Note", body: "Call the clinic", title: "" });
+    expect(saved.attachmentIds).toBeUndefined();
+  });
+
+  it("keeps another open entry, and its typing, when an earlier save finishes late", async () => {
+    let finish = () => {};
+    const saveEntry = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    renderWithSession(<Notes />, { history: emptyHistory(), saveEntry });
+    fireEvent.click(screen.getByRole("button", { name: "New note" }));
+    fireEvent.change(screen.getByLabelText("Note (required)"), { target: { value: "First" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Save entry" }).closest("form")!);
+    await waitFor(() => expect(saveEntry).toHaveBeenCalledOnce());
+    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+    fireEvent.click(screen.getByRole("button", { name: "New note" }));
+    fireEvent.change(screen.getByLabelText("Note (required)"), { target: { value: "Second" } });
+    await act(async () => { finish(); });
+    expect((screen.getByLabelText("Note (required)") as HTMLTextAreaElement).value).toBe("Second");
+  });
+
+  it("shows why a save failed even after an upload failed", async () => {
+    mocks.uploadBrowserDocument.mockRejectedValueOnce(new Error("Upload stopped"));
+    const saveEntry = vi.fn(async () => { throw new Error("Save stopped"); });
+    renderWithSession(<Notes />, {
+      history: emptyHistory(),
+      saveEntry,
+      perform: async (work: () => Promise<void>) => { await work().catch(() => undefined); },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "New note" }));
+    fireEvent.change(screen.getByLabelText("Note (required)"), { target: { value: "Words" } });
+    const upload = document.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(upload, "files", { configurable: true, value: [new File(["x"], "x.png")] });
+    fireEvent.change(upload);
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Upload stopped"));
+    fireEvent.submit(screen.getByRole("button", { name: "Save entry" }).closest("form")!);
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Save stopped"));
+  });
+
+  it("writes a checklist in the phone app's format and refuses an empty one", async () => {
+    const saveEntry = vi.fn(async (_entry: Entry) => {});
+    renderWithSession(<Notes />, { history: emptyHistory(), saveEntry });
+    fireEvent.click(screen.getByRole("button", { name: "New note" }));
+    fireEvent.click(screen.getByRole("button", { name: "Checklist" }));
+    const form = screen.getByRole("button", { name: "Save entry" }).closest("form")!;
+    fireEvent.submit(form);
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Write something before saving."));
+    expect(saveEntry).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Item 1"), { target: { value: "Passport" } });
+    fireEvent.keyDown(screen.getByLabelText("Item 1"), { key: "Enter" });
+    fireEvent.change(screen.getByLabelText("Item 2"), { target: { value: "Keys" } });
+    fireEvent.click(screen.getByLabelText("Item 1 done"));
+    fireEvent.click(screen.getByRole("button", { name: "Add item" }));
+    fireEvent.submit(form);
+    await waitFor(() => expect(saveEntry).toHaveBeenCalledOnce());
+    expect(saveEntry.mock.calls[0]![0].body).toBe("[x] Passport\n[ ] Keys");
   });
 
   it("drives UserNotesPage create, incident attachments, pin, revisions, trash, and restore", async () => {

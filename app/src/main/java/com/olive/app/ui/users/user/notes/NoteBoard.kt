@@ -227,6 +227,7 @@ internal fun NoteBoard(
             items(shared, key = { "shared_${it.entry.id}" }) { item ->
                 SharedCard(session, item, formatter, if (motion) Modifier.animateItem() else Modifier)
             }
+            if (!filter.active) item(key = "ideas", span = wide) { WorthWritingDown() }
         }
         if (!selecting) QuickNoteBar(
             text = quickNote,

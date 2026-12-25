@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_idea_favourites">اضغط على القلب لحفظ الأرقام التي تثق بها في مكان واحد.</string>
+    <string name="support_idea_text">تستقبل بعض الخدمات رسائل نصية أيضًا، فاختر ما يشعرك بالأمان.</string>
+    <string name="activity_idea_private">لا يرى هذا السجل إلا أنت. استخدم التواريخ للعثور على يوم محدد.</string>
+</resources>

@@ -1,22 +1,30 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { Map as MapboxMap, Marker } from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { mapboxStyleForTheme, useIsDarkTheme } from "./mapTheme";
 
 type Coordinates = { latitude: number; longitude: number };
+export type MapHandle = {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  centerOn: (position: Coordinates) => void;
+};
 type MapProps = {
   label: string;
   className: string;
   selected?: Coordinates;
   current?: Coordinates;
   onSelect?: (position: Coordinates) => void;
+  selectedLabel?: string;
+  /** Give this when the page draws its own zoom buttons; the built-in ones are then left out. */
+  handle?: MutableRefObject<MapHandle | null>;
 };
 
 const DEFAULT_CENTER: [number, number] = [-113.4938, 53.5461];
 const lngLat = ({ longitude, latitude }: Coordinates): [number, number] => [longitude, latitude];
 
 export function FadedMap(props: MapProps) {
-  const { selected, current, label, className } = props;
+  const { selected, current, label, className, handle } = props;
   const element = useRef<HTMLDivElement>(null);
   const initial = useRef(selected ?? current);
   const latest = useRef(props);
@@ -47,6 +55,7 @@ export function FadedMap(props: MapProps) {
       window.clearTimeout(timeout);
       movePins.current = null;
       centerMap.current = null;
+      if (handle) handle.current = null;
       mapRef.current = null;
       appliedDarkRef.current = null;
       incidentPin?.remove();
@@ -74,12 +83,20 @@ export function FadedMap(props: MapProps) {
         zoom: first ? 14 : 9,
         maxZoom: 18,
         projection: "mercator",
-        scrollZoom: false,
+        scrollZoom: Boolean(handle),
         dragRotate: false,
         pitchWithRotate: false,
         performanceMetricsCollection: false,
       });
-      map.addControl(new mapbox.NavigationControl({ showCompass: false }), "top-right");
+      if (handle) {
+        handle.current = {
+          zoomIn: () => { map.zoomIn(); },
+          zoomOut: () => { map.zoomOut(); },
+          centerOn: (position) => {
+            map.easeTo({ center: lngLat(position), zoom: Math.max(map.getZoom(), 14) });
+          },
+        };
+      } else map.addControl(new mapbox.NavigationControl({ showCompass: false }), "bottom-right");
       centerMap.current = (position) => { map.jumpTo({ center: lngLat(position), zoom: 14 }); };
       map.once("idle", () => {
         window.clearTimeout(timeout);
@@ -90,11 +107,10 @@ export function FadedMap(props: MapProps) {
         latest.current.onSelect?.({ latitude: point.lat, longitude: point.wrap().lng }),
       );
       movePins.current = () => {
-        const { selected, current } = latest.current;
+        const { selected, current, onSelect, selectedLabel } = latest.current;
         if (selected) {
           if (!incidentPin) {
-            incidentPin = new mapbox.Marker({ color: "#354E2C", draggable: true });
-            incidentPin.getElement().setAttribute("aria-label", "Incident pin");
+            incidentPin = new mapbox.Marker({ color: "#175438", draggable: Boolean(onSelect) });
             incidentPin.on("dragend", () => {
               if (!incidentPin) return;
               const point = incidentPin.getLngLat().wrap();
@@ -102,6 +118,7 @@ export function FadedMap(props: MapProps) {
             });
             incidentPin.setLngLat(lngLat(selected)).addTo(map);
           } else incidentPin.setLngLat(lngLat(selected));
+          incidentPin.getElement().setAttribute("aria-label", selectedLabel ?? "Incident pin");
         } else {
           incidentPin?.remove();
           incidentPin = undefined;
@@ -150,7 +167,7 @@ export function FadedMap(props: MapProps) {
       {status === "error" && (
         <div className="faded-map-status" role="status">
           <span>Map unavailable.</span>
-          <button type="button" className="text-link" onClick={() => {
+          <button type="button" className="button outline" onClick={() => {
             setStatus("loading");
             setAttempt((value) => value + 1);
           }}>Retry map</button>

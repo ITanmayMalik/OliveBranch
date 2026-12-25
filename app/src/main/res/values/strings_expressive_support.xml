@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_idea_favourites">Tap the heart to keep the numbers you trust in one place.</string>
+    <string name="support_idea_text">Some services also take text messages, so choose what feels safe.</string>
+    <string name="activity_idea_private">Only you can see this history. Use the dates to find a day.</string>
+</resources>

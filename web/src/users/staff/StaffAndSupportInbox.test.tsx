@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyHistory, emptyProfile, type Entry } from "../../domain/DomainModels";
 import type { AdminLiveLocation } from "../../services/EmergencyResponseService";
@@ -310,6 +310,39 @@ describe("StaffDashboardPage, ConsultationWorkspace, StaffSafetyPlanEditor, and 
     mocks.cloudMode = false;
     renderWithSession(<OrganizationSupportInbox />);
     expect(screen.getByText("Support inbox needs a shared account.")).toBeTruthy();
+  });
+
+  it("drops a file that finishes decrypting after the page or chat closes", async () => {
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    let finish!: (url: string) => void;
+    const start = async () => {
+      mocks.openBrowserDocument.mockClear();
+      mocks.openBrowserDocument.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      fireEvent.click((await screen.findByText("id-card.jpg", { selector: "strong" })).closest("button")!);
+      await waitFor(() => expect(mocks.openBrowserDocument).toHaveBeenCalledTimes(1));
+    };
+    const page = renderWithSession(<OrganizationSupportInbox />);
+    fireEvent.click(await screen.findByRole("button", { name: /Support Ticket #15/ }));
+
+    // Another chat is opened first.
+    await start();
+    fireEvent.click(screen.getByRole("button", { name: "Back to tickets" }));
+    fireEvent.click(screen.getByRole("button", { name: /Support Ticket #15/ }));
+    await act(async () => finish("blob:late-chat"));
+    expect(revoke).toHaveBeenCalledWith("blob:late-chat");
+    expect(screen.queryByAltText("id-card.jpg")).toBeNull();
+
+    // A file on screen is dropped when the page closes, and so is one still decrypting.
+    await start();
+    await act(async () => finish("blob:shown"));
+    expect(screen.getByAltText("id-card.jpg")).toBeTruthy();
+    expect(revoke).not.toHaveBeenCalledWith("blob:shown");
+    await start();
+    expect(revoke).toHaveBeenCalledWith("blob:shown");
+    page.unmount();
+    expect(revoke).not.toHaveBeenCalledWith("blob:late-exit");
+    await act(async () => finish("blob:late-exit"));
+    expect(revoke).toHaveBeenCalledWith("blob:late-exit");
   });
 
   it("drives StaffSafetyPlanEditor and ConsultationWorkspace (STAFF and ADMIN modes)", async () => {

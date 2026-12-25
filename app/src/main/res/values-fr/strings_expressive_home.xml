@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_good_to_know">Bon à savoir</string>
+    <string name="home_idea_quick_exit">La sortie rapide quitte cette application depuis n\'importe quelle page.</string>
+    <string name="home_idea_hidden">Les notes et les plans restent cachés jusqu\'à ce que vous les ouvriez.</string>
+    <string name="home_recent_chats">Conversations récentes</string>
+    <string name="home_recent_empty">Vos conversations apparaîtront ici.</string>
+    <string name="home_all_chats">Toutes les conversations</string>
+    <string name="home_call_911">Appeler le 911</string>
+    <string name="home_quick_note">Note rapide</string>
+    <string name="home_quick_note_body">Notez-le pendant que vous vous en souvenez encore.</string>
+    <string name="staff_ideas_title">Sujets que vous pouvez aborder</string>
+    <string name="staff_idea_plan">Préparer votre plan de sécurité</string>
+    <string name="staff_idea_stay">Trouver un endroit où loger</string>
+    <string name="staff_idea_next">Discuter des prochaines étapes</string>
+    <string name="staff_idea_help">Qui d\'autre peut aider</string>
+</resources>

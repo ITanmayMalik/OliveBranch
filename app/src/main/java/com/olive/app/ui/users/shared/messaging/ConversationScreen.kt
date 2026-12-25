@@ -455,7 +455,8 @@ private fun ConversationComposer(
     draft: String, canAttachMedia: Boolean, withMicrophonePermission: (() -> Unit) -> Unit,
     onDraftChange: (String) -> Unit, onAttach: () -> Unit,
 ) {
-    Box(Modifier.fillMaxWidth().oliveGlass(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))) {
+    // A clean row on the page: one pill field and a round send button, no glass or shadow.
+    Box(Modifier.fillMaxWidth().background(ChatPageBackground)) {
         val navPad = if (LocalPrivateFrame.current) Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) else Modifier
         val composer: @Composable (Boolean, (@Composable () -> Unit)?) -> Unit = { voiceOpen, mic ->
             Row(
@@ -486,7 +487,7 @@ private fun ConversationComposer(
                             .keepVisibleWhileTyping(),
                         readOnly = voiceOpen,
                         maxLines = 4,
-                        shape = RoundedCornerShape(24.dp),
+                        shape = OlivePill,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = ElevatedPaper,
                             unfocusedContainerColor = ElevatedPaper,

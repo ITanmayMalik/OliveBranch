@@ -224,23 +224,24 @@ class SafeSupportUiTest : OliveUiTestBase() {
     }
 
     @Test
-    fun quickExitIsAtTheTopEndOnEveryPageAndMessagesHasNoMenuButton() {
+    fun quickExitIsAtTheBottomEndOnEveryPageAndMessagesHasNoMenuButton() {
         val session = setup()
         compose.runOnIdle { session.navigation.openSafePage(SafePage.Messages) }
         compose.waitForIdle()
-        val frame = compose.onRoot().fetchSemanticsNode().boundsInRoot
-        assertQuickExitAtTopEnd(frame, checkInsets = true)
+        assertQuickExitAtBottomEnd(compose.onRoot().fetchSemanticsNode().boundsInRoot, checkInsets = true)
         compose.onNodeWithTag("support_menu_toggle").assertDoesNotExist()
 
         listOf(SafePage.Home, SafePage.Documents, SafePage.Notes, SafePage.Contacts, SafePage.Settings).forEach { page ->
             compose.runOnIdle { session.navigation.openSafePage(page) }
             compose.waitForIdle()
-            assertCornerButtons(frame, checkInsets = true)
+            assertCornerButtons(compose.onRoot().fetchSemanticsNode().boundsInRoot, checkInsets = true)
         }
-        // The pull chain hangs beside Quick Exit in the settings bar, never under it.
+        // The pull chain hangs at the top end of the settings bar, clear of Quick Exit at the bottom.
+        val frame = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val exit = compose.onNodeWithTag("quick_exit").fetchSemanticsNode().boundsInRoot
         val chain = compose.onNodeWithTag("appearance_pull_chain").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        assertTrue("The pull chain overlaps Quick Exit: $chain and $exit", chain.right <= exit.left)
+        assertTrue("The pull chain is not at the top end: $chain", chain.center.x > frame.center.x && chain.center.y < frame.center.y)
+        assertTrue("The pull chain overlaps Quick Exit: $chain and $exit", !chain.overlaps(exit))
     }
 
     @Test
@@ -294,24 +295,26 @@ class SafeSupportUiTest : OliveUiTestBase() {
     // The design margin is at most 16dp. The rest allows for rounding.
     private fun cornerMargin() = 20 * compose.activity.resources.displayMetrics.density
 
-    private fun assertQuickExitAtTopEnd(
+    // Quick Exit sits in the bottom end corner of every private page, outside an open chat.
+    private fun assertQuickExitAtBottomEnd(
         frame: androidx.compose.ui.geometry.Rect, checkInsets: Boolean,
     ): androidx.compose.ui.geometry.Rect {
         val exit = floatingButton("quick_exit", frame)
-        assertTrue("Quick Exit is not in the top end corner", exit.center.x > frame.center.x && exit.center.y < frame.center.y)
+        assertTrue("Quick Exit is not in the bottom end corner", exit.center.x > frame.center.x && exit.center.y > frame.center.y)
         if (checkInsets) {
             val insets = safeInsets()
             assertTrue("Quick Exit is not at the end", frame.right - insets.right - exit.right in 0f..cornerMargin())
-            assertTrue("Quick Exit is not at the top", exit.top - frame.top - insets.top in 0f..cornerMargin())
+            assertTrue("Quick Exit is not at the bottom", frame.bottom - insets.bottom - exit.bottom in 0f..cornerMargin())
         }
         return exit
     }
 
-    // Quick Exit belongs to the top end corner of a left-to-right screen and the menu button to the bottom start.
+    // Quick Exit belongs to the bottom end corner and the menu button to the bottom start, side by side.
     private fun assertCornerButtons(frame: androidx.compose.ui.geometry.Rect, checkInsets: Boolean) {
-        val exit = assertQuickExitAtTopEnd(frame, checkInsets)
+        val exit = assertQuickExitAtBottomEnd(frame, checkInsets)
         val toggle = floatingButton("support_menu_toggle", frame)
-        assertTrue("The corner buttons overlap: $toggle and $exit", exit.bottom <= toggle.top)
+        assertTrue("The corner buttons overlap: $toggle and $exit", !toggle.overlaps(exit))
+        assertTrue("The corner buttons are not side by side: $toggle and $exit", toggle.right <= exit.left)
         assertTrue("The menu button is not at the bottom start", toggle.center.x < frame.center.x && toggle.center.y > frame.center.y)
         if (!checkInsets) return
         val insets = safeInsets()
@@ -365,7 +368,7 @@ class SafeSupportUiTest : OliveUiTestBase() {
         val menu = compose.onNodeWithTag("support_action_list").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val exit = compose.onNodeWithTag("quick_exit").assertIsDisplayed().assertHasClickAction()
             .fetchSemanticsNode().boundsInRoot
-        assertTrue("The menu never covers Quick Exit", menu.top >= exit.bottom)
+        assertTrue("The menu never covers Quick Exit", menu.bottom <= exit.top)
         // The page behind the open menu is hidden from screen readers.
         compose.onNodeWithTag("safe_home_content").assertDoesNotExist()
         // A real touch, so a layer drawn above the button would swallow it and fail this test.
@@ -706,7 +709,7 @@ class SafeSupportUiTest : OliveUiTestBase() {
         assertTrue(
             "The menu extends outside compact screen or over the corner buttons",
             menu.left >= bounds.left && menu.right <= bounds.right &&
-                menu.top >= compose.onNodeWithTag("quick_exit").fetchSemanticsNode().boundsInRoot.bottom &&
+                menu.bottom <= compose.onNodeWithTag("quick_exit").fetchSemanticsNode().boundsInRoot.top &&
                 menu.bottom <= menuButtonTop(),
         )
         compose.onNodeWithTag("support_walkthrough").performScrollTo().assertIsDisplayed()

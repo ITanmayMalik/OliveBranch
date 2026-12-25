@@ -13,6 +13,7 @@ import { readStoredObject } from "./StoredAccountJson";
 import type { UnlockedAccountKeyset } from "./AccountKeysetCrypto";
 import {
   emptyHistory,
+  emailNotificationsOn,
   emptyProfile,
   normalizeCover,
   passwordExcludesUsername,
@@ -109,10 +110,35 @@ export async function observeAccountChanges(
     (error) => onError(error),
   );
 }
+type EmailChoice = Pick<Profile, "emailCommunicationConsent" | "emailNotificationsEnabled">;
+// Keeps the email choice made on the phone unless this browser changed it since it last read the profile.
+function mergeEmailChoice(
+  next: Profile,
+  lastRead: Profile | null,
+  stored: Record<string, unknown>,
+): EmailChoice {
+  const turnedOn = emailNotificationsOn(next) && !(lastRead && emailNotificationsOn(lastRead));
+  const switched =
+    (next.emailNotificationsEnabled !== false) !== (lastRead?.emailNotificationsEnabled !== false);
+  const consentChanged =
+    Boolean(next.emailCommunicationConsent) !== Boolean(lastRead?.emailCommunicationConsent);
+  const consent = turnedOn || consentChanged
+    ? Boolean(next.emailCommunicationConsent)
+    : stored.emailCommunicationConsent === true;
+  const enabled = turnedOn || switched
+    ? next.emailNotificationsEnabled
+    : stored.emailNotificationsEnabled;
+  return {
+    emailCommunicationConsent: Boolean(next.email.trim()) && consent,
+    emailNotificationsEnabled: typeof enabled === "boolean" ? enabled : undefined,
+  };
+}
 export class Accounts {
   identity: Identity | null = null;
   private raw: Uint8Array | null = null;
   private queue: Promise<unknown> = Promise.resolve();
+  // The profile as this tab last read or saved it, used to tell a web change from an old value.
+  private lastReadProfile: Profile | null = null;
   async authenticate(
     username: string,
     password: string,
@@ -294,7 +320,12 @@ export class Accounts {
       else history[category] = rows as unknown as Event[];
     }
     await writeLocal(identity.uid, raw, { profile, history });
+    this.rememberProfile(identity, profile);
     return { profile, history };
+  }
+  // A request that finishes after a lock or account change must not bring its profile back into memory.
+  private rememberProfile(owner: Identity, profile: Profile | null) {
+    if (this.identity === owner) this.lastReadProfile = profile;
   }
   private active() {
     if (!this.identity || !this.raw)
@@ -380,6 +411,7 @@ export class Accounts {
     this.raw?.fill(0);
     this.raw = null;
     this.identity = null;
+    this.lastReadProfile = null;
     accountKeysetSession.clear();
   }
   async saveProfile(profile: Profile) {
@@ -390,6 +422,7 @@ export class Accounts {
       throw new Error("Account mismatch.");
     return this.serialize(async () => {
       const { identity, raw } = this.active();
+      const lastRead = this.lastReadProfile;
       let savedProfile = profile;
       // Preserve preferences that can only be changed on the phone.
       if (cloudMode) {
@@ -403,6 +436,7 @@ export class Accounts {
             ...profile,
             coverType: normalizeCover(current.coverType),
             language: typeof current.language === "string" ? current.language : profile.language,
+            ...mergeEmailChoice(profile, lastRead, current),
           };
         } catch (error) {
           if ((error as { code?: string }).code !== "storage/object-not-found") throw error;
@@ -415,6 +449,7 @@ export class Accounts {
             customMetadata: { schemaVersion: "2", format: "pretty-json" },
           },
         );
+        this.rememberProfile(identity, savedProfile);
         await notifyAccountChanged(identity.uid);
       }
       const cache = await readLocal(identity.uid, raw);
@@ -464,7 +499,12 @@ export class Accounts {
     });
   }
   private serialize<T>(action: () => Promise<T>) {
-    const pending = this.queue.catch(() => {}).then(action);
+    const owner = this.identity;
+    const pending = this.queue.catch(() => {}).then(() => {
+      // Work still waiting when the account locks must never run as the next account.
+      if (this.identity !== owner) throw new Error("Unlock your account first.");
+      return action();
+    });
     this.queue = pending;
     return pending;
   }

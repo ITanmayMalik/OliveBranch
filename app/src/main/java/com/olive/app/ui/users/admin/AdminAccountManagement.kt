@@ -20,14 +20,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -237,21 +231,27 @@ private fun AccountRoleHeader(
     onExpandedChange: (Boolean) -> Unit,
 ) {
     val uiText = rememberResourceText()
-    OliveSection(Modifier.padding(top = OliveSpace.md, bottom = OliveSpace.xs)) {
-        OliveRow(
-            title = "${role.localizedTitle(uiText)} ($accountCount)",
-            icon = role.icon(),
-            iconTint = role.chipTint(),
-            divider = false,
-            trailing = {
-                Icon(
-                    if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = null,
-                )
-            },
-            onClick = { onExpandedChange(!expanded) },
-            modifier = Modifier.semantics { heading() },
-        )
+    // A white group card with a coloured shape icon for the role.
+    val family = oliveTintOf(role.chipTint())
+    OliveActionSurface(
+        onClick = { onExpandedChange(!expanded) },
+        modifier = Modifier.fillMaxWidth().padding(top = OliveSpace.md, bottom = OliveSpace.xs).semantics { heading() },
+        shape = MaterialTheme.shapes.large,
+        color = ElevatedPaper,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        ) {
+            if (family != null) OliveShapeIcon(role.icon(), family, oliveShapeOf(role.chipTint()), size = 44.dp, solid = true)
+            Text("${role.localizedTitle(uiText)} ($accountCount)", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Icon(
+                if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = null,
+            )
+        }
     }
 }
 
@@ -268,8 +268,10 @@ internal fun AccountCountGrid(counts: AccountCounts) {
         uiText(R.string.ui_admins) to counts.admins
     )
     Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+        // Totals are colour blocks: users mint, safe contacts sun, staff sky, admins lilac.
+        val blocks = listOf(OliveTileColor.Leaf, OliveTileColor.Honey, OliveTileColor.Sky, OliveTileColor.Plum)
         values.chunked(2).zip(listOf(AccountRole.USER, AccountRole.SAFE_CONTACT, AccountRole.STAFF, AccountRole.ADMIN)
-            .map { it.icon() to it.chipTint() }.chunked(2)).forEach { (row, styles) -> AdminStatRow(row, styles) }
+            .mapIndexed { index, role -> role.icon() to blocks[index] }.chunked(2)).forEach { (row, styles) -> AdminStatRow(row, styles) }
     }
 }
 
@@ -315,7 +317,7 @@ private fun AccountRow(
         bottomStart = if (last) card.bottomStart else flat,
     )
     Surface(
-        Modifier.fillMaxWidth().groupedCardEdge(shape, OliveHairline, first, last),
+        Modifier.fillMaxWidth(),
         shape = shape,
         color = ElevatedPaper,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -380,21 +382,6 @@ private fun AccountRow(
     }
 }
 
-/**
- * The hairline around a grouped section, drawn one row at a time. Edges shared with a neighbouring row
- * are pushed outside the row and clipped away.
- */
-private fun Modifier.groupedCardEdge(shape: Shape, color: Color, first: Boolean, last: Boolean) = drawWithContent {
-    drawContent()
-    val stroke = 0.5.dp.toPx()
-    val overflow = 24.dp.toPx()
-    val top = if (first) stroke / 2 else -overflow
-    val bottom = if (last) size.height - stroke / 2 else size.height + overflow
-    val outline = shape.createOutline(Size(size.width - stroke, bottom - top), layoutDirection, this)
-    clipRect {
-        translate(stroke / 2, top) { drawOutline(outline, color, style = Stroke(stroke)) }
-    }
-}
 
 /** Same role, same icon. */
 private fun AccountRole.icon() = when (this) {

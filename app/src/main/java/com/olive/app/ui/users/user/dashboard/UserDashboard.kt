@@ -151,34 +151,54 @@ private fun StaffHelpScreen(session: SessionViewModel) {
         IconButton(onClick = session.navigation::back, modifier = Modifier.testTag("staff_help_back")) {
             Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.ui_previous_safe_page))
         }
-        Heading(
-            stringResource(R.string.support_staff_help),
-            stringResource(R.string.support_staff_search_help)
-        )
-        val searching = controller.staffUid.isBlank()
-        if (searching && controller.error == null) {
-            LoadingSkeleton(SkeletonLayout.SupportAssignment, Modifier.fillMaxWidth().padding(16.dp))
+        // The sky block holds the heading and the status. White action cards sit on top of it.
+        OliveBlock(OliveTint.Sky, curve = OliveCurve.BottomEnd) {
+            Heading(
+                stringResource(R.string.support_staff_help),
+                stringResource(R.string.support_staff_search_help)
+            )
+            val searching = controller.staffUid.isBlank()
+            if (searching && controller.error == null) Surface(
+                shape = oliveCorners(28.dp), color = ElevatedPaper, modifier = Modifier.fillMaxWidth(),
+            ) {
+                LoadingSkeleton(SkeletonLayout.SupportAssignment, Modifier.fillMaxWidth().padding(16.dp))
+            }
+            // An error replaces the searching status, so nobody waits for help that is not coming.
+            if (!searching || controller.error == null) Text(
+                if (controller.staffUid.isBlank()) stringResource(R.string.support_looking_for_staff)
+                else stringResource(R.string.support_staff_ready),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center
+            )
+            controller.error?.let { OliveNotice(stringResource(it), icon = Icons.Outlined.Info) }
+            // Show the matching status after the user requests staff help.
+            if (controller.requested) Surface(
+                shape = oliveCorners(28.dp), color = ElevatedPaper, modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(OliveSpace.md)) {
+                    OutlinedButton(
+                        onClick = {
+                            controller.cancelRequest()
+                            session.navigation.back()
+                        },
+                        enabled = controller.saving == 0,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("cancel_staff_help")
+                    ) { Text(stringResource(R.string.support_cancel_staff_request)) }
+                }
+            }
         }
-        // An error replaces the searching status, so nobody waits for help that is not coming.
-        if (!searching || controller.error == null) Text(
-            if (controller.staffUid.isBlank()) stringResource(R.string.support_looking_for_staff)
-            else stringResource(R.string.support_staff_ready),
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center
+        OliveIdeas(
+            title = stringResource(R.string.staff_ideas_title),
+            ideas = listOf(
+                OliveIdea(stringResource(R.string.staff_idea_plan), Icons.Outlined.HealthAndSafety, OliveTint.Mint, OliveShapes.Flower),
+                OliveIdea(stringResource(R.string.staff_idea_stay), Icons.Outlined.Cottage, OliveTint.Sun, OliveShapes.Burst),
+                OliveIdea(stringResource(R.string.staff_idea_next), Icons.Outlined.ChatBubbleOutline, OliveTint.Lilac, OliveShapes.Cookie),
+                OliveIdea(stringResource(R.string.staff_idea_help), Icons.Outlined.PersonOutline, OliveTint.Rose, OliveShapes.Clover),
+            ),
         )
-        controller.error?.let { OliveNotice(stringResource(it), icon = Icons.Outlined.Info) }
-        // Show the matching status after the user requests staff help.
-        if (controller.requested) {
-            OutlinedButton(
-                onClick = {
-                    controller.cancelRequest()
-                    session.navigation.back()
-                },
-                enabled = controller.saving == 0,
-                modifier = Modifier.fillMaxWidth().testTag("cancel_staff_help")
-            ) { Text(stringResource(R.string.support_cancel_staff_request)) }
-        }
+        // Keeps the last idea clear of the Quick Exit and menu buttons.
+        Spacer(Modifier.height(OlivePrivateLayout.FloatingActionClearance))
     }
 }
 

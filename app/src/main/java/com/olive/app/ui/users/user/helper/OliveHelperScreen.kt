@@ -89,6 +89,7 @@ import com.olive.app.data.helper.helperPageAction
 import com.olive.app.data.helper.helperStarters
 import com.olive.app.data.helper.loadHelperHotlines
 import com.olive.app.ui.shared.ElevatedPaper
+import com.olive.app.ui.shared.LocalBottomEndReserve
 import com.olive.app.ui.shared.LocalPrivateFrame
 import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveOutline
@@ -300,7 +301,9 @@ internal fun OliveHelperScreen(
                         HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
                         Row(
                             Modifier.fillMaxWidth().padding(
-                                start = OliveSpace.lg, end = OliveSpace.lg,
+                                start = OliveSpace.lg,
+                                // With the keyboard up, Quick Exit still floats at the bottom end, so Send stays clear of it.
+                                end = if (imeVisible) maxOf(OliveSpace.lg, LocalBottomEndReserve.current) else OliveSpace.lg,
                                 top = OliveSpace.sm, bottom = floatingClearance,
                             ),
                             verticalAlignment = Alignment.CenterVertically,

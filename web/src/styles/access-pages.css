@@ -58,33 +58,16 @@
 .access-card .form-error { color: var(--tone-8b3b30, #8b3b30); }
 
 .access-sign-in {
-  width: min(100%, 61rem);
-  margin: clamp(1.25rem, 6vh, 3.75rem) auto;
+  width: min(100%, 30rem);
+  margin: clamp(1rem, 5vh, 3rem) auto;
   display: grid;
-  grid-template-columns: minmax(0, 0.84fr) minmax(0, 1fr);
-  border-radius: 1.35rem;
-  box-shadow: var(--shadow-lg);
-}
-.access-context {
-  display: grid;
-  align-content: center;
   justify-items: start;
-  gap: 0.9rem;
-  padding: clamp(1.5rem, 5vw, 3.25rem);
-  background: var(--workspace-rail);
-  color: var(--tone-f6faf3, #f6faf3);
-  border-radius: 1.35rem 0 0 1.35rem;
+  gap: 0.75rem;
 }
-.access-context .access-context-title {
-  font: clamp(1.65rem, 3.5vw, 2.5rem)/1.08 var(--serif);
-  letter-spacing: -0.035em;
-  color: var(--tone-f6faf3, #f6faf3);
-}
-.access-context p { color: var(--tone-e1ebe0, #e1ebe0); max-width: 32ch; }
-.access-context .text-link { color: var(--tone-f6faf3, #f6faf3); }
-.access-context :focus-visible { outline-color: var(--tone-f0e1aa, #f0e1aa); }
-.access-sign-in .access-card { border-radius: 0 1.35rem 1.35rem 0; box-shadow: none; }
+.access-back { min-height: 2.75rem; }
+.access-sign-in .access-card { width: 100%; box-shadow: var(--shadow-md); }
 .access-sign-in .access-card h1 { margin-bottom: 1.25rem; }
+.access-card .access-next { margin: -0.85rem 0 1.25rem; }
 .access-card :is(input:not([type='radio']), select) { border-radius: 0.6rem; font-size: 1rem; }
 .access-sign-in form > .button { width: 100%; }
 .access-sign-in .auth-switch { margin: 0.75rem 0 0; }
@@ -324,15 +307,8 @@
 .install-browser p { margin-top: 0.35rem; }
 .install-browser-actions { display: flex; gap: 0.4rem 0.75rem; flex-wrap: wrap; align-items: center; }
 @media (max-width: 46rem) {
-  .access-sign-in, .install-platforms { grid-template-columns: minmax(0, 1fr); }
+  .install-platforms { grid-template-columns: minmax(0, 1fr); }
   .access-sign-in { margin-block: 1rem; }
-  .access-context { border-radius: 1.35rem 1.35rem 0 0; padding: 1.15rem; gap: 0.45rem; }
-  .access-context .access-mark { display: none; }
-  .access-sign-up { padding-top: 1rem; }
-  .access-sign-up .access-context .text-link { display: none; }
-  .access-sign-up .access-context p:not(.access-context-title) { font-size: 0.9rem; line-height: 1.5; }
-  .access-context p { max-width: none; }
-  .access-sign-in .access-card { border-radius: 0 0 1.35rem 1.35rem; }
   .install-browser { grid-template-columns: auto minmax(0, 1fr); }
   .install-browser-actions { grid-column: 1 / -1; }
 }

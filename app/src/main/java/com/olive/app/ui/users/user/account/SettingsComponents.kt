@@ -1,7 +1,6 @@
 // Building blocks shared by the settings pages of every role.
 package com.olive.app.ui.users.user.account
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -33,6 +32,9 @@ import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.walkthroughTarget
+
+/** Room kept free at the top end of the Settings page for the light and dark pull chain (its fob plus margin). */
+internal val SettingsChainReserve = 68.dp
 
 internal enum class SettingsCategory(val label: Int, val tag: String) {
     Profile(R.string.ui_profile, "settings_tab_profile"),
@@ -91,7 +93,7 @@ internal fun SettingsSection(
             shape = MaterialTheme.shapes.large,
             color = ElevatedPaper,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(0.5.dp, OliveHairline),
+            border = null,
         ) {
             Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.md), content = content)
         }

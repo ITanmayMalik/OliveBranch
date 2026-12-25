@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contact_recent_chats">最近的聊天</string>
+    <string name="contact_shared_plans_title">与你共享的安全计划</string>
+    <string name="contact_no_shared_plans">尚未共享安全计划</string>
+    <string name="contact_no_chats">还没有聊天</string>
+</resources>

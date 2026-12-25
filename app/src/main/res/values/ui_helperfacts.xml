@@ -7,7 +7,7 @@
     <string name="helperfacts_calls_step_3">Support chats with staff can\'t place calls.</string>
     <string name="helperfacts_exit_title">Quick exit</string>
     <string name="helperfacts_exit_summary">Quick exit hides this private area at once and takes you back to your cover app.</string>
-    <string name="helperfacts_exit_step_1">Tap the Quick exit button. Any call ends.</string>
+    <string name="helperfacts_exit_step_1">Tap Quick exit at the bottom, or at the top in a chat or call. Any call ends.</string>
     <string name="helperfacts_exit_step_2">To come back, unlock with your PIN.</string>
     <string name="helperfacts_breathing_title">Breathing exercise</string>
     <string name="helperfacts_breathing_summary">A short breathing exercise to help you feel calmer.</string>

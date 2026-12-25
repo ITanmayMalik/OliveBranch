@@ -7,6 +7,7 @@ import com.olive.app.ui.shared.*
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.onboarding.*
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -88,7 +89,8 @@ internal fun Welcome(session: SessionViewModel) {
                 .oliveScrollbar(scrollState)
                 .verticalScroll(scrollState)
                 .padding(horizontal = OliveSpace.lg)
-                .padding(top = OliveSpace.xxl, bottom = OlivePrivateLayout.FloatingActionClearance),
+                // The 76dp Quick exit strip under the page already keeps the last item clear of Quick exit.
+                .padding(top = OliveSpace.xxl, bottom = OliveSpace.lg),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
@@ -103,19 +105,17 @@ internal fun Welcome(session: SessionViewModel) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 ) {
-                    Surface(
-                        shape = androidx.compose.foundation.shape.CircleShape,
-                        color = if (LocalOliveDark.current) OliveDepth.slate else OliveDepth.pearl,
-                        modifier = Modifier.size(92.dp).oliveLayer(OliveLevel.Card, androidx.compose.foundation.shape.CircleShape),
+                    // A soft Expressive shape with the olive logo, no shadow.
+                    Box(
+                        modifier = Modifier.size(104.dp).background(OliveTint.Mint.soft, OliveShapes.Flower),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Image(
-                                painter = painterResource(R.drawable.welcome_olive_logo),
-                                contentDescription = null,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(56.dp),
-                            )
-                        }
+                        Image(
+                            painter = painterResource(R.drawable.welcome_olive_logo),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(60.dp),
+                        )
                     }
                     Text(
                         text = if (isOrg) uiText(R.string.olive_tree) else uiText(R.string.olive_branch),
@@ -144,6 +144,8 @@ internal fun Welcome(session: SessionViewModel) {
                     )
                 }
                 ModeNotice(session)
+                // Account choices sit on a colour block, as white cards on top of it.
+                OliveBlock(OliveTint.Sky) {
                 OliveSection {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(OliveSpace.lg),
@@ -299,6 +301,7 @@ internal fun Welcome(session: SessionViewModel) {
                         }
                         Status(session)
                     }
+                }
                 }
                 if (role == AccountRole.USER) {
                     Row(

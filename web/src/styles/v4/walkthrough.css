@@ -1,0 +1,144 @@
+/* Styles the guided walkthrough. */
+
+/* Floating step card: neutral surface, one green action. */
+.walkthrough-card {
+  z-index: 1200;
+  box-sizing: border-box;
+  display: grid;
+  gap: 0.6rem;
+  width: min(368px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: 1rem 1.15rem;
+  background: var(--walkthrough-surface, var(--white));
+  color: var(--walkthrough-content, var(--ink));
+  border: 1px solid var(--walkthrough-outline, var(--control-outline));
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-lg);
+  animation: walkthrough-in 180ms ease-out;
+}
+.walkthrough-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.walkthrough-count {
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.walkthrough-card-title {
+  font-size: 1.15rem;
+  line-height: 1.25;
+}
+.walkthrough-card p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+.walkthrough-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.walkthrough-card button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  margin: 0;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.walkthrough-card .walkthrough-link {
+  min-width: 44px;
+  padding: 0.4rem 0.6rem;
+  background: transparent;
+  border: 1px solid transparent;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.walkthrough-card-actions .walkthrough-link {
+  margin-right: auto;
+}
+.walkthrough-card .walkthrough-button {
+  padding: 0.4rem 1rem;
+  background: transparent;
+  border: 1px solid var(--control-outline);
+  color: inherit;
+  box-shadow: var(--shadow-xs);
+}
+.walkthrough-card .walkthrough-button.primary {
+  border-color: transparent;
+}
+.walkthrough-card button:hover {
+  filter: brightness(0.94);
+}
+.walkthrough-card button:active {
+  transform: translateY(1px);
+}
+.walkthrough-card button:focus-visible {
+  outline: 3px solid var(--olive);
+  outline-offset: 2px;
+}
+.walkthrough-highlight {
+  animation: walkthrough-in 180ms ease-out;
+}
+@keyframes walkthrough-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Contents page: grouped rows like a settings screen. */
+.walkthrough-page .walkthrough-toc-header {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
+}
+.walkthrough-page .walkthrough-toc-header p {
+  margin: 0;
+  color: var(--muted);
+}
+.walkthrough-page .walkthrough-toc-group .safe-task {
+  min-height: 64px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-xs);
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+.walkthrough-page .walkthrough-toc-group .safe-task:hover {
+  border-color: var(--control-outline);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+.walkthrough-page .walkthrough-toc-group .safe-task:focus-visible {
+  outline: 3px solid var(--olive);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .walkthrough-card,
+  .walkthrough-highlight {
+    animation: none;
+  }
+  .walkthrough-page .walkthrough-toc-group .safe-task,
+  .walkthrough-card button {
+    transition: none;
+    transform: none;
+  }
+}
+
+.walkthrough-page .walkthrough-toc-header h2 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}

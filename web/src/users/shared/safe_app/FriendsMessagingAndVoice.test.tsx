@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyHistory, type Entry } from "../../../domain/DomainModels";
 import type { BrowserDocument } from "../../../services/MediaService";
@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   unsendMessage: vi.fn(async (..._args: unknown[]) => {}),
   removeTicketFriend: vi.fn(async (..._args: unknown[]) => {}),
   createFriendInvite: vi.fn(async (..._args: unknown[]) => ({ code: "", link: "", expiresAt: 0 })),
+  activeFriendInvite: vi.fn(async (..._args: unknown[]): Promise<{ code: string; link: string; expiresAt: number } | null> => null),
   claimFriendInvite: vi.fn(async (..._args: unknown[]) => ({ username: "" })),
   subscribeFriendInvite: vi.fn(async (..._args: unknown[]) => () => {}),
   listBrowserDocuments: vi.fn(async (..._args: unknown[]): Promise<BrowserDocument[]> => []),
@@ -86,6 +87,10 @@ vi.mock("../../../services/FriendInviteService", () => ({
   subscribeFriendInvite: (...args: unknown[]) => mocks.subscribeFriendInvite(...args),
 }));
 
+vi.mock("../../../services/ActiveFriendInvite", () => ({
+  activeFriendInvite: (...args: unknown[]) => mocks.activeFriendInvite(...args),
+}));
+
 vi.mock("../../../services/MediaService", () => ({
   listBrowserDocuments: (...args: unknown[]) => mocks.listBrowserDocuments(...args),
   loadBrowserDocumentById: (...args: unknown[]) => mocks.loadBrowserDocumentById(...args),
@@ -121,6 +126,8 @@ vi.mock("../../../components/BlurredDocumentPreview", () => ({
 
 import Messages from "./FriendsAndMessagesPage";
 import { FriendInviteControls, InviteCodeEntry } from "./FriendInviteControls";
+import { chatDay, inboxTime, initials } from "./InboxParts";
+import { SafeMediaViewer } from "./SafeMediaViewer";
 import { VoiceMessageBubble, VoiceMessageComposer } from "./VoiceMessages";
 import { WalkthroughActionContext } from "./WalkthroughCoachmark";
 
@@ -185,6 +192,7 @@ describe("FriendsAndMessagesPage, FriendInviteControls, and VoiceMessages", () =
       link: "https://yourolivebranch.ca/get?invite=INV12345",
       expiresAt: Date.now() + 60_000,
     });
+    mocks.activeFriendInvite.mockResolvedValue(null);
     mocks.subscribeFriendInvite.mockResolvedValue(() => {});
     mocks.subscribeSocial.mockImplementation(async (_uid, cb) => {
       (cb as (s: { friends: []; incoming: Request[]; outgoing: Request[] }) => void)({
@@ -255,6 +263,133 @@ describe("FriendsAndMessagesPage, FriendInviteControls, and VoiceMessages", () =
     fireEvent.change(input, { target: { value: "BAD" } });
     fireEvent.submit(input.closest("form")!);
     await waitFor(() => expect(screen.getByText("Expired code")).toBeTruthy());
+  });
+
+  it("opens the invite sheet at once with a code that still works, and does not ask for it again", async () => {
+    mocks.activeFriendInvite.mockResolvedValue({
+      code: "12345678", link: "https://yourolivebranch.ca/get/?invite=12345678", expiresAt: Date.now() + 60_000,
+    });
+    renderWithSession(<FriendInviteControls />);
+    await waitFor(() => expect(mocks.subscribeFriendInvite).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByText("1234 5678")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Copy code" }));
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith("12345678");
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith("https://yourolivebranch.ca/get/?invite=12345678");
+    fireEvent.click(screen.getByRole("button", { name: "Show QR code" }));
+    await waitFor(() => expect(screen.getByRole("img", { name: "QR code for your invite link" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByText("1234 5678")).toBeTruthy();
+    expect(mocks.createFriendInvite).not.toHaveBeenCalled();
+
+    // A used code is never shown again.
+    act(() => (mocks.subscribeFriendInvite.mock.calls[0][1] as (value: object) => void)({ code: "12345678", claimedBy: "friend" }));
+    expect(screen.queryByText("1234 5678")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(screen.getByText("INV12345")).toBeTruthy());
+    expect(mocks.createFriendInvite).toHaveBeenCalledTimes(1);
+  });
+
+  it("never shows one account's code to another, even when it arrives late", async () => {
+    let deliver!: (value: { code: string; link: string; expiresAt: number }) => void;
+    mocks.createFriendInvite.mockReturnValueOnce(new Promise((resolve) => { deliver = resolve; }));
+    const { rerender } = render(<FriendInviteControls />);
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("dialog", { name: "Add someone" })).toBeTruthy();
+    expect(screen.getByText("Getting your code…")).toBeTruthy();
+    mocks.identity = { uid: "uid-2", username: "user_two", role: "USER" };
+    rerender(<FriendInviteControls showButton />);
+    await act(async () => deliver({ code: "11112222", link: "", expiresAt: Date.now() + 60_000 }));
+    expect(screen.queryByText("1111 2222")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(screen.getByText("INV12345")).toBeTruthy());
+    expect(screen.queryByText("1111 2222")).toBeNull();
+  });
+
+  it("asks for a code before connecting", async () => {
+    renderWithSession(<InviteCodeEntry />);
+    fireEvent.submit(screen.getByLabelText(/Have an invite code/i).closest("form")!);
+    expect(screen.getByRole("alert").textContent).toBe("Enter the invite code.");
+    expect(mocks.claimFriendInvite).not.toHaveBeenCalled();
+  });
+
+  it("keeps archived chats in the menu and shows Add only for DMs", async () => {
+    renderWithSession(<Messages />);
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /@sam/ })).toHaveLength(1));
+    expect(screen.queryByText("Archived")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Messages options" }));
+    fireEvent.click(screen.getByRole("button", { name: "Archived chats (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: /@sam.*Archived/ }));
+    expect(screen.queryByLabelText("Write a message")).toBeNull();
+    expect(screen.getByRole("button", { name: "Add" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Ticket chats" }));
+    expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Support Ticket #12/ }));
+    expect(screen.queryByRole("button", { name: /call/i })).toBeNull();
+  });
+
+  it("writes short initials, times and day labels", () => {
+    const now = new Date(2026, 11, 24, 15, 0);
+    expect(initials("Safe Contact")).toBe("SC");
+    expect(initials("alex_safe")).toBe("A");
+    expect(inboxTime(0, now)).toBe("");
+    expect(inboxTime(new Date(2026, 11, 23, 23, 0).getTime(), now)).toBe("Yesterday");
+    expect(inboxTime(new Date(2026, 11, 24, 9, 5).getTime(), now)).toContain("05");
+    expect(chatDay(new Date(2026, 11, 24, 0, 1).getTime(), now)).toBe("Today");
+    expect(chatDay(new Date(2026, 11, 23).getTime(), now)).toBe("Yesterday");
+  });
+
+  it("drops a file that finishes decrypting after the page or chat closes", async () => {
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    let finish!: (url: string) => void;
+    const start = async () => {
+      mocks.openBrowserDocument.mockClear();
+      mocks.openBrowserDocument.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      fireEvent.click((await screen.findByText("photo.jpg", { selector: "strong" })).closest("button")!);
+      await waitFor(() => expect(mocks.openBrowserDocument).toHaveBeenCalledTimes(1));
+    };
+    const page = renderWithSession(<Messages />);
+    fireEvent.click(await screen.findByRole("button", { name: /@sam/ }));
+
+    // Another chat is opened first.
+    await start();
+    fireEvent.click(screen.getByRole("tab", { name: "Ticket chats" }));
+    fireEvent.click(screen.getByRole("button", { name: /Support Ticket #12/ }));
+    await act(async () => finish("blob:late-chat"));
+    expect(revoke).toHaveBeenCalledWith("blob:late-chat");
+    expect(screen.queryByAltText("photo.jpg")).toBeNull();
+
+    // A file on screen is dropped when the page closes, and so is one still decrypting.
+    await start();
+    await act(async () => finish("blob:shown"));
+    expect(screen.getByAltText("photo.jpg")).toBeTruthy();
+    expect(revoke).not.toHaveBeenCalledWith("blob:shown");
+    await start();
+    expect(revoke).toHaveBeenCalledWith("blob:shown");
+    page.unmount();
+    expect(revoke).not.toHaveBeenCalledWith("blob:late-exit");
+    await act(async () => finish("blob:late-exit"));
+    expect(revoke).toHaveBeenCalledWith("blob:late-exit");
+  });
+
+  it("zooms pictures between fit and the limit", () => {
+    renderWithSession(<SafeMediaViewer document={sharedDoc} url="blob:1" onClose={vi.fn()} />);
+    const image = screen.getByAltText("photo.jpg") as HTMLImageElement;
+    const zoomIn = screen.getByRole("button", { name: "Zoom in" }) as HTMLButtonElement;
+    const zoomOut = screen.getByRole("button", { name: "Zoom out" }) as HTMLButtonElement;
+    expect(zoomOut.disabled).toBe(true);
+    fireEvent.click(zoomIn);
+    expect(image.style.width).toBe("150%");
+    for (let press = 0; press < 12; press++) fireEvent.click(zoomIn);
+    expect(image.style.width).toBe("500%");
+    expect(zoomIn.disabled).toBe(true);
+    fireEvent.click(zoomOut);
+    expect(image.style.width).toBe("450%");
+    fireEvent.click(screen.getByRole("button", { name: "Fit to screen" }));
+    expect(image.style.width).toBe("100%");
   });
 
   it("drives VoiceMessageComposer recording/draft/send/discard and VoiceMessageBubble playback", async () => {
@@ -350,7 +485,13 @@ describe("FriendsAndMessagesPage, FriendInviteControls, and VoiceMessages", () =
     await waitFor(() => expect(screen.getByText("@alex")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    // Sent requests are kept in the menu.
+    expect(screen.queryByText("@pat")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Messages options" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sent requests (1)" }));
+    expect(screen.getByText("@pat")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to chats" }));
     await waitFor(() => expect(mocks.acceptRequest).toHaveBeenCalled());
     expect(mocks.dismissRequest).toHaveBeenCalledTimes(2);
 
