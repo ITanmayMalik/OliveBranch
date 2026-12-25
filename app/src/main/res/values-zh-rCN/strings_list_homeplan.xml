@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="list_homeplan_greeting_morning_name">早上好，%1$s</string>
+    <string name="list_homeplan_greeting_afternoon_name">下午好，%1$s</string>
+    <string name="list_homeplan_greeting_evening_name">晚上好，%1$s</string>
+    <string name="list_homeplan_open_plan">打开计划</string>
+    <string name="list_homeplan_open_safety_plan">打开安全计划</string>
+    <string name="list_homeplan_edit_suggestion">编辑建议：%1$s</string>
+    <string name="list_homeplan_remove_suggestion">删除建议：%1$s</string>
+    <string name="list_homeplan_edit_suggestion_title">编辑建议</string>
+    <string name="list_homeplan_suggestion_field">建议</string>
+    <string name="list_homeplan_hide_chats">隐藏对话</string>
+</resources>

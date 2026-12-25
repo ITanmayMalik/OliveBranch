@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="list_documents_more_options">更多选项</string>
+    <string name="list_documents_details">详细信息</string>
+    <string name="list_documents_detail_name">名称</string>
+    <string name="list_documents_detail_type">类型</string>
+    <string name="list_documents_detail_size">大小</string>
+    <string name="list_documents_detail_date">日期</string>
+    <string name="list_documents_detail_sharing">分享</string>
+    <string name="list_documents_detail_offline">离线</string>
+</resources>

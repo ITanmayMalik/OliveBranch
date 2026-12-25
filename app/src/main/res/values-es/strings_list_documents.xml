@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="list_documents_more_options">Más opciones</string>
+    <string name="list_documents_details">Detalles</string>
+    <string name="list_documents_detail_name">Nombre</string>
+    <string name="list_documents_detail_type">Tipo</string>
+    <string name="list_documents_detail_size">Tamaño</string>
+    <string name="list_documents_detail_date">Fecha</string>
+    <string name="list_documents_detail_sharing">Compartido</string>
+    <string name="list_documents_detail_offline">Sin conexión</string>
+</resources>

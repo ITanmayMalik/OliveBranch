@@ -285,17 +285,27 @@ internal fun SafetyConsultationControls(session: SessionViewModel, plan: SafetyP
         // Show sharing choices only when the plan is not already shared with staff or a safe contact.
         if (plan.staffUid.isNotBlank() && plan.safeContactUids.isNotEmpty()) {
             Text(stringResource(R.string.support_chat_contact), style = MaterialTheme.typography.titleSmall)
-            plan.safeContactUids.forEach { uid ->
-                val selected = plan.supportSafeContactUid == uid
-                FilterChip(
-                    selected = selected,
-                    onClick = { controller.setSupportContact(if (selected) "" else uid) },
-                    label = { Text(plan.safeContactNames[uid] ?: stringResource(R.string.safe_contact)) },
-                    enabled = controller.saving == 0,
-                    shape = OlivePill,
-                    colors = oliveFilterChipColors(),
-                    border = oliveFilterChipBorder(selected),
-                )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                plan.safeContactUids.forEach { uid ->
+                    val selected = plan.supportSafeContactUid == uid
+                    FilterChip(
+                        selected = selected,
+                        onClick = { controller.setSupportContact(if (selected) "" else uid) },
+                        label = {
+                            Text(
+                                plan.safeContactNames[uid] ?: stringResource(R.string.safe_contact),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        },
+                        enabled = controller.saving == 0,
+                        shape = OlivePill,
+                        colors = oliveFilterChipColors(),
+                        border = oliveFilterChipBorder(selected),
+                    )
+                }
             }
             Text(stringResource(R.string.support_chat_contact_help), style = MaterialTheme.typography.bodySmall, color = Muted)
         }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="list_homeplan_greeting_morning_name">Buenos días, %1$s</string>
+    <string name="list_homeplan_greeting_afternoon_name">Buenas tardes, %1$s</string>
+    <string name="list_homeplan_greeting_evening_name">Buenas noches, %1$s</string>
+    <string name="list_homeplan_open_plan">Abrir plan</string>
+    <string name="list_homeplan_open_safety_plan">Abrir plan de seguridad</string>
+    <string name="list_homeplan_edit_suggestion">Editar sugerencia: %1$s</string>
+    <string name="list_homeplan_remove_suggestion">Eliminar sugerencia: %1$s</string>
+    <string name="list_homeplan_edit_suggestion_title">Editar sugerencia</string>
+    <string name="list_homeplan_suggestion_field">Sugerencia</string>
+    <string name="list_homeplan_hide_chats">Ocultar chats</string>
+</resources>

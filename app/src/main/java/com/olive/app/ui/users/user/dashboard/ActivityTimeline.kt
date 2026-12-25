@@ -139,7 +139,7 @@ internal fun ActivitySectionTitle(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier.fillMaxWidth().padding(top = OliveSpace.xxl),
+        modifier.fillMaxWidth().padding(top = OliveSpace.lg),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {

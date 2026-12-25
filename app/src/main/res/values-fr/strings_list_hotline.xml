@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="list_hotline_more_types">Plus</string>
+    <string name="list_hotline_fewer_types">Moins</string>
+    <string name="list_hotline_more_types_desc">Plus de types d\'aide</string>
+</resources>

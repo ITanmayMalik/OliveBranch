@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -235,9 +236,7 @@ internal fun MapSheet(
     Surface(
         modifier = modifier.fillMaxWidth().layout { measurable, constraints ->
             val height = state.height.roundToInt().coerceIn(0, constraints.maxHeight)
-            // The paper stops above the bottom clearance, so the buttons that float there sit on the map, not on the sheet.
-            val paperHeight = (height - bottomClearance.roundToPx()).coerceAtLeast(0)
-            val placeable = measurable.measure(constraints.copy(minHeight = paperHeight, maxHeight = paperHeight))
+            val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
             layout(placeable.width, height) { placeable.place(0, 0) }
         }.testTag("map_sheet"),
         shape = shape,
@@ -279,10 +278,12 @@ internal fun MapSheet(
                 )
                 if (content != null) Column(
                     Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg)
-                        .padding(top = OliveSpace.xs, bottom = OliveSpace.lg),
+                        .padding(top = OliveSpace.xs, bottom = OliveSpace.md),
                     verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
                     content = content,
                 )
+                // Keeps the last scrollable item clear above Quick Exit and the support menu button.
+                Spacer(Modifier.height(bottomClearance))
             }
         }
     }
