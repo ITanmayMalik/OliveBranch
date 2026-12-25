@@ -430,3 +430,11 @@
   }
 }
 .safe-shell .modal:has(> .note-editor) > .modal-exit-bar { padding: 0.5rem 1.25rem; border-top: 1px solid var(--line); }
+
+/* A file's other actions, behind three dots. */
+.document-menu { display: grid; justify-items: end; gap: 0.35rem; }
+.safe-shell .document-menu-toggle { min-width: 2.75rem; min-height: 2.75rem; border-radius: var(--radius-pill); background: var(--soft); color: var(--ink); }
+.document-menu-items { display: grid; justify-self: stretch; gap: 0.25rem; }
+.document-menu-items button { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.4rem 0.9rem; border: 0; border-radius: var(--radius-pill); background: var(--soft); color: var(--ink); font-weight: 600; text-align: start; }
+.document-menu-items button:hover { background: var(--olive-soft); }
+.document-unavailable { color: var(--muted); }

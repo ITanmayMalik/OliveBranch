@@ -277,7 +277,9 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
     await waitFor(() => expect(screen.getByText("Copied")).toBeTruthy());
 
-    fireEvent.change(screen.getByLabelText("Idle lock delay"), { target: { value: "120" } });
+    // The slider's second stop is two minutes.
+    fireEvent.change(screen.getByLabelText("Idle lock delay"), { target: { value: "1" } });
+    expect(screen.getByLabelText("Idle lock delay").getAttribute("aria-valuetext")).toBe("2 min (Recommended)");
     await waitFor(() => expect(setIdleTimeoutSeconds).toHaveBeenCalledWith(120));
 
     // Change password error & success.

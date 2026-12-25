@@ -1,6 +1,6 @@
 // Safe-app users: adds, opens, shares and saves private files.
-import { useEffect, useRef, useState } from "react";
-import { Download, FileText, FileVideo2, Image, LayoutGrid, Plus, RefreshCw, Share2 } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Download, Eye, FileText, FileVideo2, Image, LayoutGrid, MoreVertical, Plus, RefreshCw, Share2 } from "lucide-react";
 import { useSession } from "../../../session/SessionProvider";
 import { Button, Empty, Modal } from "../../../components/SharedComponents";
 import { BlurredDocumentPreview } from "../../../components/BlurredDocumentPreview";
@@ -31,6 +31,21 @@ function filterOf(document: BrowserDocument): Filter {
 }
 
 const messageOf = (failure: unknown, fallback: string) => (failure instanceof Error ? failure.message : fallback);
+
+// The less used actions for one file, behind three dots.
+function DocumentMenu({ name, disabled, children }: { name: string; disabled: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="document-menu"
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false); }}>
+      <button type="button" className="icon-button document-menu-toggle" aria-label={`More options for ${name}`}
+        aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}>
+        <MoreVertical size={20} aria-hidden="true" />
+      </button>
+      {open && <div className="document-menu-items" onClick={() => setOpen(false)}>{children}</div>}
+    </div>
+  );
+}
 
 // Lists encrypted account files and opens them in the safe document viewer.
 export function DocumentsPage() {
@@ -216,21 +231,21 @@ export function DocumentsPage() {
                       : `${new Date(document.createdAt).toLocaleDateString()}${own ? "" : " · Shared with you"}`}
                   </p>
                 </div>
-                <Button disabled={blocked} onClick={() => open(document)}>
-                  {document.approved ? "Open document" : "Unavailable on this device"}
-                </Button>
-                {own && (
-                  <div className="document-buttons">
-                    <Button variant="outline" disabled={blocked} aria-label={`Share ${document.name}`}
+                {!document.approved && <p className="document-unavailable">Unavailable on this device</p>}
+                <DocumentMenu name={document.name} disabled={blocked}>
+                  <button type="button" onClick={() => open(document)}>
+                    <Eye size={17} aria-hidden="true" /> Open document
+                  </button>
+                  {own && <>
+                    <button type="button" aria-label={`Share ${document.name}`}
                       onClick={() => { setNotice(""); setSharing(document); }}>
                       <Share2 size={17} aria-hidden="true" /> Share
-                    </Button>
-                    <Button variant="outline" disabled={blocked} aria-label={`Save ${document.name}`}
-                      onClick={() => setSaving(document)}>
+                    </button>
+                    <button type="button" aria-label={`Save ${document.name}`} onClick={() => setSaving(document)}>
                       <Download size={17} aria-hidden="true" /> Save
-                    </Button>
-                  </div>
-                )}
+                    </button>
+                  </>}
+                </DocumentMenu>
                 {own && (
                   <label className="document-evidence-toggle">
                     <input

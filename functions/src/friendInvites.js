@@ -6,9 +6,13 @@ const {safetyCaller} = require("./safetyPlanAccess");
 const {roleFromUser} = require("./accountPolicy");
 
 const LIFETIME = 48 * 60 * 60 * 1000;
-const CODE_DIGITS = 8;
+const CODE_MIN = 6;
+const CODE_MAX = 8;
+// Look-alikes (0 and O, 1, l and I) are left out, so codes are easy to type from a screen or a note.
+const CODE_SETS = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnopqrstuvwxyz", "23456789"];
+const CODE_CHARS = CODE_SETS.join("");
 const CODE_TRIES = 5;
-// Eight digits can be guessed, so attempts are limited for each account. The limit shared by all accounts is a
+// Short codes can be guessed, so attempts are limited for each account. The limit shared by all accounts is a
 // far higher backstop, because a low one would let a few accounts block everyone else's invites.
 const LIMITS = {
   window: {span: 15 * 60 * 1000, count: 10},
@@ -18,8 +22,20 @@ const LIMITS = {
 const options = {enforceAppCheck: true};
 const hash = code => createHash("sha256").update(code).digest("hex");
 const unavailable = () => new HttpsError("failed-precondition", "This invite has expired, was refreshed, or has already been used.");
-const newCode = () => String(randomInt(0, 10 ** CODE_DIGITS)).padStart(CODE_DIGITS, "0");
-const isShortCode = code => new RegExp(`^\\d{${CODE_DIGITS}}$`).test(code);
+const pick = chars => chars[randomInt(chars.length)];
+// A random length with at least one capital, one small letter and one digit, in shuffled order.
+function newCode() {
+  const length = randomInt(CODE_MIN, CODE_MAX + 1);
+  const code = CODE_SETS.map(pick);
+  while (code.length < length) code.push(pick(CODE_CHARS));
+  for (let last = code.length - 1; last > 0; last--) {
+    const other = randomInt(last + 1);
+    [code[last], code[other]] = [code[other], code[last]];
+  }
+  return code.join("");
+}
+// Every code this short shares the guessing limit, including eight digit codes issued earlier.
+const isShortCode = code => code.length <= CODE_MAX;
 const shortCodeAttempts = () => db.collection("friendInviteLimits").doc("short-codes");
 const tooManyAttempts = message => new HttpsError("resource-exhausted", message);
 function active(invite, now) {
@@ -95,9 +111,9 @@ function refundAttempt(tx, attempt, own, shared) {
 
 async function claimInvite(request) {
   const caller = await personalCaller(request);
-  // People type the code in groups, so spaces are ignored. Longer codes issued earlier still work.
+  // Spaces are ignored and capitals matter. Eight digit and longer codes issued earlier still work.
   const code = typeof request.data?.code === "string" ? request.data.code.replace(/\s+/g, "") : "";
-  if (!/^[A-Za-z0-9_-]{8,32}$/.test(code)) throw new HttpsError("invalid-argument", "Enter a valid invite code.");
+  if (!/^[A-Za-z0-9_-]{6,32}$/.test(code)) throw new HttpsError("invalid-argument", "Enter a valid invite code.");
   // Count rejected attempts too. No invite details are exposed to unauthenticated visitors.
   const attempt = db.collection("friendInviteAttempts").doc(caller.uid);
   const shortCode = isShortCode(code);

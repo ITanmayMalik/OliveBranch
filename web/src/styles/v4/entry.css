@@ -51,14 +51,23 @@
   font-size: 1.6rem;
   font-weight: 650;
 }
-.profile-photo-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
+.profile-photo-frame { position: relative; }
+.profile-photo-edit {
+  position: absolute;
+  inset-block-end: -0.35rem;
+  inset-inline-end: -0.6rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 3px solid var(--white);
+  border-radius: 50%;
+  background: var(--olive);
+  color: var(--on-olive);
+  cursor: pointer;
 }
-.profile-photo-actions .button { min-height: 2.75rem; cursor: pointer; }
-.profile-photo-actions .button:focus-within { outline: 2px solid var(--olive); outline-offset: 2px; }
+.profile-photo-edit:focus-within { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.profile-photo.bare { margin: 0; padding: 0; border: 0; background: none; }
 .profile-photo small { color: var(--muted); }
 
 /* Address suggestions under the city field. */
@@ -121,3 +130,24 @@
   .setup-page .setup-progress,
   .setup-page .step-progress { padding-inline-end: 3.5rem; }
 }
+
+/* The olive branch: brown wood and stems, light leaves, dark olives. Faded, never grey, until reached. */
+.olive-progress {
+  --branch-green: #4f8a32;
+  --branch-brown: #7a4a22;
+  --leaf: #9bcf6a;
+  --olive-fruit: #46611f;
+  display: block;
+  width: min(100%, 20rem);
+  height: auto;
+  margin: 0 auto 0.75rem;
+}
+:root[data-theme="dark"] .olive-progress { --branch-green: #8cc46a; --branch-brown: #b98556; --leaf: #c5e8a0; --olive-fruit: #7d9c3c; }
+.olive-leaf { fill: var(--leaf); }
+.olive-fruit { fill: var(--olive-fruit); }
+.olive-part[data-reached="false"] { opacity: 0.32; }
+/* The numbered steps follow the branch's colours. */
+.step-progress li > span, .step-progress li.active > span { border-color: #46611f; }
+.step-progress li:not(.active) > span { background: transparent; color: var(--ink); border-style: dashed; }
+.pin-page .pull-chain-svg > circle { display: none; }
+.setup-page:has(.floating-quick-exit), .pin-page:has(.floating-quick-exit) { padding-bottom: 5rem; }

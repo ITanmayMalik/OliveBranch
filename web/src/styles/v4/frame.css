@@ -151,3 +151,29 @@
 /* One typeface inside the safe app. */
 .safe-shell { --serif: "Avenir Next", "SF Pro Text", "Segoe UI Variable", system-ui, -apple-system, sans-serif; }
 :root .safe-shell :is(h1, h2, h3, h4, legend, h3 a) { font-family: inherit; }
+
+/*
+ * While typing on a small touch screen the keyboard covers the bottom, so Quick Exit goes to the top end.
+ * It joins the bar that is already there, so the page never moves down to make room.
+ */
+@media (max-width: 48rem) and (pointer: coarse) {
+  :root:has(:is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"], [type="submit"], [readonly])):focus) { scroll-padding-top: 4.5rem; }
+  :root:has(:is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"], [type="submit"], [readonly])):focus) .button.floating-quick-exit {
+    top: max(0.6rem, env(safe-area-inset-top));
+    bottom: auto;
+    inset-inline-end: 3.75rem;
+  }
+  :root:has(:is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"], [type="submit"], [readonly])):focus) .access-header-actions > .text-link { visibility: hidden; }
+  :root:has(:is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"], [type="submit"], [readonly])):focus) .user-shell .safe-exit-actions .floating-quick-exit { position: static; }
+  :root:has(:is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"], [type="submit"], [readonly])):focus) .user-shell .safe-main:not(:has(.messages-layout.chat-open)) .safe-heading { position: absolute; clip-path: inset(50%); }
+  :root:has(:is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"], [type="submit"], [readonly])):focus) .user-shell .safe-main:not(:has(.messages-layout.chat-open)) .safe-exit-actions { flex: 1 1 100%; justify-content: flex-end; }
+  :root:has(:is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"], [type="submit"], [readonly])):focus) dialog.modal[open] { margin-block-start: 4rem; max-height: calc(100svh - 5rem); }
+  :root:has(:is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"], [type="submit"], [readonly])):focus) dialog.modal .modal-exit-bar {
+    position: fixed;
+    top: max(0.5rem, env(safe-area-inset-top));
+    bottom: auto;
+    inset-inline-end: 0.75rem;
+    padding: 0;
+    background: none;
+  }
+}

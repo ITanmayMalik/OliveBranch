@@ -142,7 +142,10 @@ it("computes 2D all-direction vector with slack", () => {
 it("wires ThemePullChain across all website page headers, removes old radios, and keeps dark-mode CSS overrides", () => {
   const settingsTsx = readFileSync(resolve(process.cwd(), "src/users/shared/safe_app/AccountSettingsPage.tsx"), "utf8");
   const orgSettingsTsx = readFileSync(resolve(process.cwd(), "src/users/shared/OrganizationSettingsPanel.tsx"), "utf8");
-  expect(settingsTsx).not.toContain("AppearanceSettings");
+  // Account settings offers Auto, Light and Dark as buttons on the same saved choice, never the old radios.
+  expect(settingsTsx).toContain("setAppearance(mode)");
+  expect(settingsTsx).not.toContain('type="radio"');
+  expect(settingsTsx).not.toContain("<ThemePullChain");
   expect(orgSettingsTsx).not.toContain("AppearanceSettings");
   for (const pagePath of [
     "src/users/shared/safe_app/SafeAppLayout.tsx",
@@ -191,7 +194,9 @@ it("draws one long chain from the top edge, with the pull button over its weight
   const { container } = render(<ThemePullChain />);
   const chain = container.querySelector(".pull-chain-rig line");
   const weightY = Number(chain?.getAttribute("y2"));
-  expect(weightY).toBeGreaterThanOrEqual(120);
+  // Longer than the chain before the redesign (92), shorter than the redesign's (128).
+  expect(weightY).toBeGreaterThan(92);
+  expect(weightY).toBeLessThan(128);
   expect(container.querySelector(".pull-chain-svg > rect")?.getAttribute("y")).toBe("0");
 
   const css = readFileSync(resolve(process.cwd(), "src/styles/appearance.css"), "utf8");

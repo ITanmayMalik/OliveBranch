@@ -473,11 +473,16 @@ test("Quick Exit cancels an in-flight PIN operation and idle dialog autofocus do
   await unlock(page, link);
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
   const timeout = page.getByLabel("Idle lock delay");
-  await expect(timeout.locator("option")).toHaveText([
+  // Every stop of the slider, in order, ending on the longest.
+  const delays = [
     "1 min (Recommended)", "2 min (Recommended)", "3 min", "4 min", "5 min", "6 min", "7 min", "7 min 30 sec",
-  ]);
-  await timeout.selectOption("450");
-  await expect(timeout).toHaveValue("450");
+  ];
+  await expect(timeout).toHaveAttribute("max", String(delays.length - 1));
+  for (const [index, label] of delays.entries()) {
+    await timeout.fill(String(index));
+    await expect(timeout).toHaveAttribute("aria-valuetext", label);
+  }
+  await expect(timeout).toHaveValue("7");
   await page.clock.fastForward(434_000);
   const warning = page.getByRole("dialog", { name: "Your Safe Space is about to lock" });
   await expect(warning).toHaveCount(0);
@@ -607,7 +612,7 @@ test("signed-in safe app pages meet core accessibility checks", async ({
   const navigation = page.getByRole("navigation", { name: "Safe Space navigation" });
   // Axe scans can outlast the default idle delay. Use the real preference to keep this test session open.
   await navigation.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByLabel("Idle lock delay").selectOption("450");
+  await page.getByLabel("Idle lock delay").fill("7");
   await navigation.getByRole("button", { name: "Home", exact: true }).click();
   for (const section of [
     "Home",

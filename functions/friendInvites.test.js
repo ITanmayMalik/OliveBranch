@@ -12,6 +12,18 @@ function setup(overrides) {
   return {...f, api: f.load("friendInvites")};
 }
 const hash = code => require("node:crypto").createHash("sha256").update(code).digest("hex");
+// Capital, small letter and digit are all present; no symbols and no look-alikes.
+const NEW_CODE = /^(?=.*[A-Z])(?=.*[a-z])(?=.*[2-9])[A-HJ-NP-Za-km-z2-9]{6,8}$/;
+// Every code with the same seed is the same code, six characters long.
+function seededCrypto(seeds) {
+  let seed = 0;
+  const randomInt = (min, max) => {
+    if (max === undefined) return seed % min;
+    seed = seeds.length > 1 ? seeds.shift() : seeds[0];
+    return min;
+  };
+  return {...require("node:crypto"), randomInt};
+}
 
 test("invites are generated only on request, last 48 hours, and refresh revokes the old code", async () => {
   const f = setup();
@@ -19,7 +31,7 @@ test("invites are generated only on request, last 48 hours, and refresh revokes 
   assert.equal([...f.records.keys()].some(key => key.startsWith("friendInvite")), false);
   const start = Date.now();
   const first = await f.api.friendInviteCreate({});
-  assert.match(first.code, /^\d{8}$/);
+  assert.match(first.code, NEW_CODE);
   assert.equal(first.link, `https://yourolivebranch.ca/get/?invite=${first.code}`);
   assert.ok(first.expiresAt >= start + 48 * 60 * 60 * 1000);
   assert.deepEqual(await f.api.friendInviteCreate({}), first);
@@ -145,19 +157,71 @@ test("a few accounts at their own limits cannot block invites for everyone", asy
   assert.equal((await f.api.friendInviteClaim({data: {code: invite.code}})).friendshipId, "contact--owner");
 });
 
-test("codes keep leading zeros, accept grouped digits, and skip numbers already issued", async () => {
-  const numbers = [42, 42, 1234567];
-  const f = setup({"node:crypto": {...require("node:crypto"), randomInt: () => numbers.shift()}});
+test("new codes vary from 6 to 8 letters and digits with every kind present and no symbols", async () => {
+  const f = setup();
+  const codes = [];
+  for (let turn = 0; turn < 600; turn++) codes.push((await f.api.friendInviteCreate({data: {refresh: true}})).code);
+  for (const code of codes) assert.match(code, NEW_CODE);
+  assert.deepEqual([...new Set(codes.map(code => code.length))].sort(), [6, 7, 8]);
+  assert.equal(new Set(codes).size, codes.length);
+  // The required kinds are shuffled, so none of them always comes first.
+  for (const kind of [/^[A-Z]/, /^[a-z]/, /^[2-9]/]) assert.ok(codes.some(code => kind.test(code)));
+});
+
+test("codes are case sensitive, ignore typed spaces, and skip codes already issued", async () => {
+  const f = setup({"node:crypto": seededCrypto([0, 0, 1])});
   const first = await f.api.friendInviteCreate({});
-  assert.equal(first.code, "00000042");
   f.setCaller({uid: "other", role: "USER"});
-  assert.equal((await f.api.friendInviteCreate({})).code, "01234567");
+  const second = await f.api.friendInviteCreate({});
+  assert.match(first.code, NEW_CODE);
+  assert.match(second.code, NEW_CODE);
+  assert.notEqual(second.code, first.code);
+  f.setCaller({uid: "contact", role: "SAFE_CONTACT"});
+  const swapped = [...first.code].map(c => c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()).join("");
+  await assert.rejects(f.api.friendInviteClaim({data: {code: swapped}}), {code: "failed-precondition"});
+  const spaced = ` ${first.code.slice(0, 3)} ${first.code.slice(3)} `;
+  assert.equal((await f.api.friendInviteClaim({data: {code: spaced}})).friendshipId, "contact--owner");
+});
+
+test("eight digit codes issued earlier still work, with leading zeros and grouped digits", async () => {
+  const f = setup();
+  const code = "00000042", now = Date.now();
+  const invite = {ownerUid: "owner", expiresAt: now + 60_000, claimedBy: "", revokedAt: 0};
+  f.records.set(`friendInvites/${hash(code)}`, {...invite});
+  f.records.set("friendInviteOwners/owner", {...invite, code, codeHash: hash(code)});
+  assert.equal((await f.api.friendInviteCreate({})).code, code);
   f.setCaller({uid: "contact", role: "SAFE_CONTACT"});
   assert.equal((await f.api.friendInviteClaim({data: {code: " 0000 0042 "}})).friendshipId, "contact--owner");
 });
 
-test("creation stops safely when every tried number is taken", async () => {
-  const f = setup({"node:crypto": {...require("node:crypto"), randomInt: () => 7}});
+test("every 6 to 8 character code is held to the account and shared limits", async () => {
+  const f = setup();
+  f.setCaller({uid: "contact", role: "SAFE_CONTACT"});
+  const guesses = ["aB3dE4", "aB3dE4f", "aB3dE4fG", "12345678"];
+  const path = "friendInviteAttempts/contact";
+  for (const [turn, code] of guesses.entries()) {
+    await assert.rejects(f.api.friendInviteClaim({data: {code}}), {code: "failed-precondition"});
+    assert.equal(f.records.get("friendInviteLimits/short-codes").count, turn + 1);
+    assert.equal(f.records.get(path).count, turn + 1);
+  }
+  for (const code of ["aB3dE", "aB3d!6", "a".repeat(33)]) {
+    await assert.rejects(f.api.friendInviteClaim({data: {code}}), {code: "invalid-argument"});
+  }
+  f.records.set("friendInviteLimits/short-codes", {windowStart: Date.now(), count: 3000});
+  for (const code of guesses) {
+    await assert.rejects(f.api.friendInviteClaim({data: {code}}),
+      {code: "resource-exhausted", message: "Invites are busy. Try again in an hour."});
+  }
+  f.records.delete("friendInviteLimits/short-codes");
+  f.records.set(path, {windowStart: Date.now(), count: 10, dayStart: Date.now(), dayCount: 10});
+  for (const code of guesses) {
+    await assert.rejects(f.api.friendInviteClaim({data: {code}}),
+      {code: "resource-exhausted", message: "Too many attempts. Try again in 15 minutes."});
+  }
+});
+
+test("creation stops safely when every tried code is taken", async () => {
+  const f = setup({"node:crypto": seededCrypto([7])});
   const first = await f.api.friendInviteCreate({});
   f.setCaller({uid: "other", role: "USER"});
   await assert.rejects(f.api.friendInviteCreate({}), {code: "aborted"});

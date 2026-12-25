@@ -149,13 +149,15 @@ test("documents persist evidence, report rejected uploads, and hide locked previ
   const locked = page.getByRole("article").filter({ hasText: "Other device.txt" });
   await expect(locked).toBeVisible();
   await expect(locked.getByRole("checkbox")).toHaveCount(0);
-  await expect(locked.getByRole("button", { name: "Unavailable on this device" })).toBeDisabled();
+  await expect(locked.getByText("Unavailable on this device")).toBeVisible();
+  await expect(locked.getByRole("button", { name: /^More options for / })).toBeDisabled();
 
   const file = page.getByLabel("Add a file");
   await file.setInputFiles({ name: "Empty.txt", mimeType: "text/plain", buffer: Buffer.alloc(0) });
   await expect(page.getByRole("alert")).toHaveText("This file is empty.");
   await file.setInputFiles({ name: "Sample.txt", mimeType: "text/plain", buffer: Buffer.from("Sample") });
   const uploaded = page.getByRole("article").filter({ hasText: "Sample.txt" });
+  await uploaded.getByRole("button", { name: /^More options for / }).click();
   await uploaded.getByRole("button", { name: "Open document" }).click();
   const viewer = page.getByRole("dialog", { name: "Sample.txt" });
   await expect(viewer.getByText("Private sample document")).toBeVisible();
