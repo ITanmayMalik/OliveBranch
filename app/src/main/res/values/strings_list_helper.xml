@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helper_list_search">Search chats</string>
+    <string name="helper_list_empty">No chats</string>
+    <string name="helper_list_delete_all">Delete all chats</string>
+    <string name="helper_list_delete_all_title">Delete all chats?</string>
+    <string name="helper_list_delete_all_message">They cannot be brought back.</string>
+    <string name="helper_list_privacy_summary">Your chats are private to your account.</string>
+    <string name="helper_list_privacy_step">Chats are saved privately to your account. You can delete them in history.</string>
+</resources>

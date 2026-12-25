@@ -33,6 +33,21 @@ class InviteCodeFormatTest {
     }
 
     @Test
+    fun newCodesOfSixToEightCharactersAreAcceptedWithTheirCase() {
+        listOf("aB3dE4", "aB3dE4f", "aB3dE4fG").forEach { code ->
+            assertEquals(code, cleanInviteCode(" ${code.take(3)} ${code.drop(3)}\u200B"))
+            assertEquals(code, cleanInviteCode("https://yourolivebranch.ca/get/?invite=$code"))
+            assertTrue(isInviteCode(code))
+            assertEquals(code, groupedInviteCode(code))
+            assertEquals(code, InviteCodeGrouping.filter(AnnotatedString(code)).text.text)
+        }
+        listOf("aB3dE", "abcde4", "ABCDE4", "aBcDeF", "aB3-E4", "aB3_E4f", "a".repeat(33)).forEach {
+            assertFalse(it, isInviteCode(it))
+        }
+        assertEquals("12345", InviteCodeGrouping.filter(AnnotatedString("12345")).text.text)
+    }
+
+    @Test
     fun theVisibleSpaceNeverMovesTheCursorOutsideTheCode() {
         val shown = InviteCodeGrouping.filter(AnnotatedString("12345678"))
         assertEquals("1234 5678", shown.text.text)

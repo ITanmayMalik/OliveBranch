@@ -2,6 +2,4 @@
 <resources>
     <string name="messages_v4_code_incomplete">Escribe el código completo.</string>
     <string name="messages_v4_code_too_many">Demasiados intentos. Espera un rato y vuelve a intentarlo.</string>
-    <string name="messages_v4_letter_keyboard">Usar letras</string>
-    <string name="messages_v4_number_keyboard">Usar números</string>
 </resources>

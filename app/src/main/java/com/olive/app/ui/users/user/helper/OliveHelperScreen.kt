@@ -1,20 +1,12 @@
-// The private helper: a chat page with its earlier chats at the side. It answers on this phone and saves nothing.
+// The private helper: a chat page with a history sheet. It answers on this phone; a User's chats are saved to their account.
 package com.olive.app.ui.users.user.helper
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,7 +14,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -34,26 +25,19 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -61,7 +45,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -88,35 +72,24 @@ import com.olive.app.data.helper.curatedHelperTopics
 import com.olive.app.data.helper.helperPageAction
 import com.olive.app.data.helper.helperStarters
 import com.olive.app.data.helper.loadHelperHotlines
-import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.LocalBottomEndReserve
 import com.olive.app.ui.shared.LocalPrivateFrame
-import com.olive.app.ui.shared.OliveHairline
-import com.olive.app.ui.shared.OliveOutline
-import com.olive.app.ui.shared.OlivePrivateLayout
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTopBar
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.OliveTypingBubble
 import com.olive.app.ui.shared.isMotionEnabled
 import com.olive.app.ui.shared.oliveTypingPause
 import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.olive.app.ui.shared.OliveFilledIconButton as FilledIconButton
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 
-private const val PANEL_MS = 200
-private val WideLayout = 600.dp
-private val WidePanelWidth = 260.dp
-private val MinPanelWidth = 200.dp
-private val MaxPanelWidth = 300.dp
-private val PanelGap = 72.dp
-
 /**
- * Chat page for questions about the app and where to get help. Nothing typed is saved or sent,
- * and every chat is dropped when the page closes.
+ * Chat page for questions about the app and where to get help. Each visit opens a new chat. A User's earlier chats
+ * are saved privately and listed in the history sheet; for other roles they are dropped when the page closes.
  *
  * @param role Account type, which decides the suggestions and topics.
  * @param onOpenPage Receives the name of the Safe App page to open.
@@ -156,7 +129,15 @@ internal fun OliveHelperScreen(
     val model = remember(context) { HelperModel(context) }
     val modelState by model.state.collectAsState()
     val scope = rememberCoroutineScope()
-    val chat = remember(role, model) { HelperConversation(scope, model) }
+    val library = remember(role, session) { session?.chats() }
+    val chat = remember(role, model, library) { HelperConversation(scope, model, library) }
+    LaunchedEffect(chat) {
+        if (library == null) return@LaunchedEffect
+        val asked = chat.generation
+        chat.showSaved(library.load(), asked)
+        chat.showSaved(library.refresh(), asked)
+    }
+    var showHistory by remember { mutableStateOf(false) }
     val strings = remember(resources) { HelperStrings { id, values -> resources.getString(id, *values) } }
     val motion = remember(context) { isMotionEnabled(context) }
     var showSettings by remember { mutableStateOf(false) }
@@ -217,20 +198,7 @@ internal fun OliveHelperScreen(
         if ((LocalPrivateFrame.current || LocalQuickExit.current != null) && !imeVisible) com.olive.app.ui.shared.LocalPrivateBottomClearance.current
         else OliveSpace.sm
 
-    val density = LocalDensity.current
-    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
-    var pageWidth by remember { mutableIntStateOf(with(density) { screenWidth.roundToPx() }) }
-    val wide = with(density) { pageWidth.toDp() } >= WideLayout
-    var wideOpen by remember { mutableStateOf(true) }
-    val drawer = rememberDrawerState(DrawerValue.Closed)
-    fun showPanel(open: Boolean) {
-        val target = if (open) DrawerValue.Open else DrawerValue.Closed
-        scope.launch {
-            if (!motion) drawer.snapTo(target) else if (open) drawer.open() else drawer.close()
-        }
-    }
-
-    val chatColumn: @Composable () -> Unit = {
+    Box(modifier.fillMaxSize().imePadding().testTag("helper_page")) {
         Column(Modifier.fillMaxSize()) {
             OliveTopBar(
                 title = {},
@@ -244,12 +212,9 @@ internal fun OliveHelperScreen(
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack, null)
                             Text(stringResource(R.string.back))
                         }
-                        HelperHistoryButton(open = if (wide) wideOpen else drawer.targetValue == DrawerValue.Open) {
-                            if (wide) wideOpen = !wideOpen
-                            else {
-                                keyboard?.hide()
-                                showPanel(true)
-                            }
+                        HelperHistoryButton {
+                            keyboard?.hide()
+                            showHistory = true
                         }
                     }
                 },
@@ -298,7 +263,6 @@ internal fun OliveHelperScreen(
             HelperPrivateKeyboard {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     Column {
-                        HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
                         Row(
                             Modifier.fillMaxWidth().padding(
                                 start = OliveSpace.lg,
@@ -315,12 +279,12 @@ internal fun OliveHelperScreen(
                                 onValueChange = { chat.input = it.take(HELPER_QUESTION_LIMIT) },
                                 placeholder = { Text(inputLabel) },
                                 maxLines = 4,
-                                shape = RoundedCornerShape(24.dp),
+                                shape = RoundedCornerShape(28.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = ElevatedPaper,
-                                    unfocusedContainerColor = ElevatedPaper,
+                                    focusedContainerColor = OliveTint.Mint.soft,
+                                    unfocusedContainerColor = OliveTint.Mint.soft,
                                     focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                    unfocusedBorderColor = OliveOutline,
+                                    unfocusedBorderColor = Color.Transparent,
                                 ),
                                 keyboardOptions = KeyboardOptions(
                                     capitalization = KeyboardCapitalization.Sentences,
@@ -363,52 +327,13 @@ internal fun OliveHelperScreen(
         }
     }
 
-    val panel: @Composable (Modifier) -> Unit = { panelModifier ->
-        HelperHistoryPanel(
+    if (showHistory) {
+        HelperHistorySheet(
             chat,
-            bottomClearance = floatingClearance,
-            onNew = {
-                chat.newChat()
-                if (!wide) showPanel(false)
-            },
-            onOpen = {
-                chat.open(it)
-                if (!wide) showPanel(false)
-            },
-            modifier = panelModifier,
+            saved = library != null,
+            onDismiss = { showHistory = false },
         )
     }
-
-    Box(modifier.fillMaxSize().imePadding().testTag("helper_page").onSizeChanged { pageWidth = it.width }) {
-        if (wide) Row(Modifier.fillMaxSize()) {
-            AnimatedVisibility(
-                visible = wideOpen,
-                enter = if (motion) expandHorizontally(tween(PANEL_MS)) else EnterTransition.None,
-                exit = if (motion) shrinkHorizontally(tween(PANEL_MS)) else ExitTransition.None,
-            ) {
-                Row {
-                    panel(Modifier.width(WidePanelWidth).fillMaxHeight())
-                    VerticalDivider(thickness = 0.5.dp, color = OliveHairline)
-                }
-            }
-            Box(Modifier.weight(1f).fillMaxHeight()) { chatColumn() }
-        } else ModalNavigationDrawer(
-            drawerState = drawer,
-            drawerContent = {
-                ModalDrawerSheet(
-                    // Room is left at the far side, where Quick Exit stays in reach.
-                    modifier = Modifier.width(
-                        with(density) { (pageWidth.toDp() - PanelGap).coerceIn(MinPanelWidth, MaxPanelWidth) },
-                    ),
-                    drawerContainerColor = MaterialTheme.colorScheme.background,
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                ) { panel(Modifier.fillMaxSize()) }
-            },
-        ) { chatColumn() }
-    }
-
-    // Back closes the side panel before it leaves the helper, which would forget the chats.
-    BackHandler(enabled = !wide && drawer.isOpen) { showPanel(false) }
 
     chat.pending?.let { pending ->
         HelperActionDialog(

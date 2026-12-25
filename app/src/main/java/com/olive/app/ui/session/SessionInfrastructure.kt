@@ -155,14 +155,20 @@ internal class SessionAccess(private val runtime: SessionRuntime) {
     }
 
     /**
-     * Checks submitted cover search text away from the main thread. The check is slow on purpose, so call it
-     * once per submission and never while the person is still typing.
+     * Checks submitted cover search text away from the main thread. The known trigger is recognised at once.
+     * Anything else takes the check that is slow on purpose, so call this once per submission and never while the
+     * person is still typing.
      *
      * @return True when the search opened private entry.
      */
     suspend fun interceptSearchAsync(value: String): Boolean {
         val device = runtime.enrollment ?: return false
-        val match = withContext(Dispatchers.Default) { InputPolicy.matchesTrigger(value, device.triggerHash) }
+        val known = withContext(Dispatchers.Default) { InputPolicy.recognisesTrigger(value, device.triggerHash) }
+        val match = known ||
+            withContext(Dispatchers.Default) { InputPolicy.matchesTrigger(value, device.triggerHash) }
+        if (match && !known) runtime.scope.launch(Dispatchers.Default) {
+            InputPolicy.rememberTrigger(value, device.triggerHash)
+        }
         return openTrigger(device, match)
     }
 
@@ -422,6 +428,10 @@ internal class SessionRuntime(
     prioritySyncOverride: PrioritySyncCoordinator? = null,
 ) {
     val state: SessionState = SessionState { canEnterSafe() }
+
+    init {
+        com.olive.app.security.TriggerShortcut.attach(application)
+    }
     private val localStorage = SessionLocalStorage(application, localMode)
     val vault get() = localStorage.vault
 
