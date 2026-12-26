@@ -56,7 +56,6 @@ import com.olive.app.R
 import com.olive.app.data.errors.errorWithReason
 import com.olive.app.security.InputPolicy
 import com.olive.app.ui.shared.AddressFields
-import com.olive.app.ui.shared.Cream
 import com.olive.app.ui.shared.OliveGreen
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 
@@ -131,7 +130,7 @@ internal fun DiscreetCoverEntry(
 }
 
 /**
- * Fitness and Zen use this page for cover-account settings and the discreet entry olive.
+ * Fitness, Zen and Park Out use this page for cover-account settings and the discreet entry olive.
  *
  * @param session Shared session view model owning application state and actions.
  * @param onBack Callback invoked when the user navigates back.
@@ -143,7 +142,7 @@ internal fun CoverSettingsPage(session: SessionViewModel, onBack: () -> Unit) {
     val back = rememberOliveBack(onBack = onBack)
     Box(Modifier.fillMaxSize().oliveBackPreview(back)) {
         Scaffold(
-            containerColor = Cream,
+            containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
                 TopAppBar(
@@ -153,7 +152,7 @@ internal fun CoverSettingsPage(session: SessionViewModel, onBack: () -> Unit) {
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Cream),
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 )
             },
         ) { padding ->
@@ -307,6 +306,8 @@ internal object CoverLauncher {
             "NewsLauncher",
             "FitnessLauncher",
             "ZenLauncher",
+            "PuzzleLauncher",
+            "GamesLauncher",
             "BranchLauncher",
             "TreeLauncher"
         )
@@ -317,6 +318,8 @@ internal object CoverLauncher {
                 CoverType.NEWS -> "NewsLauncher"
                 CoverType.FITNESS -> "FitnessLauncher"
                 CoverType.ZEN -> "ZenLauncher"
+                CoverType.PUZZLE -> "PuzzleLauncher"
+                CoverType.GAMES -> "GamesLauncher"
             }
         }
         val changes = aliases.map { name ->

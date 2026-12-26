@@ -114,7 +114,6 @@ class UiRedesignSnapshotTest {
         MESSAGES,
         VOICE_CALL,
         HOTLINES,
-        HELPER,
         SETTINGS,
         CONTACTS,
         ACTIVITY,
@@ -139,7 +138,6 @@ class UiRedesignSnapshotTest {
         ONBOARDING,
         NUTRITION,
         GOALS,
-        COACH,
         OUTDOOR_WORKOUT,
     }
 
@@ -302,7 +300,6 @@ class UiRedesignSnapshotTest {
         SliceSnapshotSpec("messages_light.png", SliceTarget.MESSAGES, page = SafePage.Messages),
         SliceSnapshotSpec("voice_call_dark.png", SliceTarget.VOICE_CALL, dark = true, settleMs = 500L),
         SliceSnapshotSpec("hotlines_light.png", SliceTarget.HOTLINES, page = SafePage.Hotlines, settleMs = 1_000L),
-        SliceSnapshotSpec("helper_light.png", SliceTarget.HELPER, page = SafePage.Helper),
         SliceSnapshotSpec("settings_light.png", SliceTarget.SETTINGS, page = SafePage.Settings),
         SliceSnapshotSpec("cover_news_light.png", SliceTarget.COVER_NEWS, screen = SessionScreen.Cover, settleMs = 1_100L),
         SliceSnapshotSpec("cover_fitness_light.png", SliceTarget.COVER_FITNESS, screen = SessionScreen.Cover, settleMs = 900L),
@@ -339,7 +336,6 @@ class UiRedesignSnapshotTest {
             SliceSnapshotSpec("onboarding_light.png", SliceTarget.ONBOARDING, screen = SessionScreen.ProfileSetup),
             fitness("fitness_nutrition_light.png", SliceTarget.NUTRITION),
             fitness("fitness_goals_light.png", SliceTarget.GOALS),
-            fitness("fitness_coach_light.png", SliceTarget.COACH),
             fitness("fitness_outdoor_workout_light.png", SliceTarget.OUTDOOR_WORKOUT),
         )
     }
@@ -481,7 +477,6 @@ class UiRedesignSnapshotTest {
             SliceTarget.NOTES,
             SliceTarget.MESSAGES,
             SliceTarget.HOTLINES,
-            SliceTarget.HELPER,
             SliceTarget.SETTINGS,
             SliceTarget.SUPPORT_CHAT_STAFF_AWAY,
             SliceTarget.DOCUMENTS,
@@ -537,7 +532,6 @@ class UiRedesignSnapshotTest {
             SliceTarget.COVER_FITNESS,
             SliceTarget.NUTRITION,
             SliceTarget.GOALS,
-            SliceTarget.COACH,
             SliceTarget.OUTDOOR_WORKOUT,
             -> FitnessCover(session)
             SliceTarget.SAFE_CONTACT -> SafeContactArea(session, exit = {})
@@ -565,8 +559,7 @@ class UiRedesignSnapshotTest {
             compose.waitForIdle()
         }
         when (target) {
-            SliceTarget.NUTRITION -> openTab(R.string.nutrition)
-            SliceTarget.COACH -> openTab(R.string.fitness_coach_tab)
+            SliceTarget.NUTRITION -> openTab(R.string.fitring_food)
             SliceTarget.OUTDOOR_WORKOUT -> {
                 openTab(R.string.activity)
                 compose.onNodeWithTag("fitness_activity")

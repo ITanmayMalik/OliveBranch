@@ -2,24 +2,15 @@
 package com.olive.app.ui.covers.news
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.outlined.Article
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
@@ -27,16 +18,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import com.olive.app.R
 import com.olive.app.data.location.CoverLocation
@@ -44,7 +31,6 @@ import com.olive.app.data.news.*
 import com.olive.app.ui.covers.rememberCoverSearchSubmit
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
-import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.users.shared.navigation.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Daily Digest refreshes local/global headlines while bookmarks stay saved separately. UI sizing/color, the feed uses Cream bars, 20dp side padding, 14dp gaps, and the shared Olive typography/colors.
+ * Daily Digest refreshes local/global headlines while bookmarks stay saved separately. Its look comes from NewsStyle.kt.
  *
  * @param session Session view model supplying digest state and actions.
  */
@@ -62,7 +48,7 @@ internal fun NewsCover(
     session: SessionViewModel,
     locationPermissionVersion: Int = 0,
     interactive: Boolean = true
-) {
+) = NewsTheme {
     val uiText = rememberResourceText()
     val context = LocalContext.current
     val locale = systemLocale()
@@ -133,6 +119,13 @@ internal fun NewsCover(
     val todayListState = rememberLazyListState()
     val savedListState = rememberLazyListState()
     val accountListState = rememberLazyListState()
+    val masthead = rememberNewsMasthead()
+    val motion = remember(context) { isMotionEnabled(context) }
+    LaunchedEffect(tab) {
+        // The appearance cord hangs over the Account page, so the masthead above it stays still.
+        masthead.locked = tab == "Account"
+        masthead.open()
+    }
     var lastTab by remember { mutableStateOf(tab) }
     LaunchedEffect(tab) {
         if (tab != lastTab) {
@@ -150,6 +143,7 @@ internal fun NewsCover(
         if (current != lastFeedFilter) {
             lastFeedFilter = current
             todayListState.scrollToItem(0)
+            masthead.open()
         }
     }
     var lastShowHistory by remember { mutableStateOf(showHistory) }
@@ -187,6 +181,9 @@ internal fun NewsCover(
         category,
     )
     val loading = request != completedRequest
+    // Which feed the stories on screen belong to. Fetching the same feed again keeps them visible.
+    val feedKey = listOf(languageTag, scope, fallbackPlace, customPlace, locationPreferenceKey, category)
+    var shownFeed by remember { mutableStateOf<List<Any>?>(null) }
     LaunchedEffect(request) {
         if (!interactive && articles.isNotEmpty()) {
             completedRequest = request
@@ -203,6 +200,7 @@ internal fun NewsCover(
             }
                 .filter { category == "All" || it.topic.equals(category, true) }
             if (instant.isNotEmpty()) articles = instant
+            if (cached.isNotEmpty() && instant.isNotEmpty()) shownFeed = feedKey
         }
         // Use the fallback when news cover is unavailable.
         try {
@@ -231,6 +229,7 @@ internal fun NewsCover(
                 .filter { category == "All" || it.topic.equals(category, true) }
             newsError = true
         }
+        shownFeed = feedKey
         completedRequest = request
     }
     val submitSearch = rememberCoverSearchSubmit(session, interactive) { query = "" }
@@ -270,53 +269,23 @@ internal fun NewsCover(
     Box(Modifier.fillMaxSize().clipToBounds()) {
         Scaffold(
             modifier = if (reading) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier,
-            containerColor = Cream,
+            containerColor = NewsStyle.colors.page,
+            contentColor = NewsStyle.colors.ink,
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
-                Column {
-                    TopAppBar(
-                        title = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Outlined.Newspaper,
-                                    null,
-                                    Modifier.size(30.dp).testTag("cover_brand_news"),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    uiText(R.string.ui_daily_digest),
-                                    fontFamily = FontFamily.Serif,
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Ink,
-                                )
-                            }
-                        },
-                        actions = {
-                            if (tab == "Today") {
-                                IconButton(
-                                    onClick = { refresh++ },
-                                    enabled = !loading,
-                                    modifier = Modifier.size(48.dp),
-                                ) { Icon(Icons.Outlined.Refresh, uiText(R.string.refresh), Modifier.size(26.dp)) }
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Cream),
-                    )
-                    if (tab == "Today") NewsScopeToggle(
-                        scope, { scope = it },
-                        Modifier.padding(start = OliveSpace.lg, end = OliveSpace.lg, bottom = OliveSpace.sm),
-                    )
-                    HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
-                }
+                NewsMasthead(
+                    masthead,
+                    onRefresh = if (tab == "Today") ({ refresh++ }) else null,
+                    refreshEnabled = !loading,
+                    edition = if (tab == "Today") ({ NewsScopeToggle(scope, { scope = it }) }) else null,
+                )
             },
             bottomBar = {
                 Column {
-                    HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
+                    NewsDivider()
                     NavigationBar(
                         modifier = Modifier.testTag("cover_navigation"),
-                        containerColor = ElevatedPaper,
+                        containerColor = NewsStyle.colors.raised,
                         tonalElevation = 0.dp,
                     ) {
                     listOf("Today", "Saved", "Account").forEach { choice ->
@@ -328,7 +297,10 @@ internal fun NewsCover(
                                         "Saved" -> savedListState
                                         else -> accountListState
                                     }
-                                    locationSaveScope.launch { activeListState.scrollToItem(0) }
+                                    locationSaveScope.launch {
+                                        if (motion) activeListState.animateScrollToItem(0) else activeListState.scrollToItem(0)
+                                        masthead.open()
+                                    }
                                 } else {
                                     if (choice != tab) tabHistory += tab
                                     selected = null
@@ -342,18 +314,18 @@ internal fun NewsCover(
                             icon = {
                                 Icon(
                                     when (choice) {
-                                        "Today" -> Icons.AutoMirrored.Outlined.Article
-                                        "Saved" -> if (tab == choice) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder
-                                        else -> Icons.Outlined.PersonOutline
+                                        "Today" -> if (tab == choice) Icons.AutoMirrored.Filled.Article else Icons.AutoMirrored.Outlined.Article
+                                        "Saved" -> if (tab == choice) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder
+                                        else -> if (tab == choice) Icons.Filled.Person else Icons.Outlined.PersonOutline
                                     }, null, Modifier.size(26.dp)
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                                indicatorColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                unselectedIconColor = Muted,
-                                unselectedTextColor = Muted,
+                                selectedIconColor = NewsStyle.colors.accent,
+                                indicatorColor = NewsStyle.colors.accentSoft,
+                                selectedTextColor = NewsStyle.colors.accent,
+                                unselectedIconColor = NewsStyle.colors.muted,
+                                unselectedTextColor = NewsStyle.colors.muted,
                             ),
                             label = {
                                 Text(
@@ -372,7 +344,9 @@ internal fun NewsCover(
                 }
             },
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+            Box(
+                Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().nestedScroll(masthead),
+            ) {
                 OliveUndoOverlay(scopeKey = session.coverAccountId, enabled = interactive && !reading) {
                     OliveRouteEntrance(tab, back) {
                         NewsFeed(
@@ -383,6 +357,7 @@ internal fun NewsCover(
                                 history = readingHistory,
                                 showHistory = showHistory,
                                 offline = newsError && articles.isNotEmpty(),
+                                refreshing = loading && shownFeed == feedKey && articles.isNotEmpty(),
                             ),
                             NewsFeedActions(
                                 search = { value ->
@@ -425,13 +400,7 @@ internal fun NewsCover(
         AnimatedContent(
             targetState = selected,
             modifier = Modifier.matchParentSize(),
-            transitionSpec = {
-                val enter = if (targetState != null) slideInVertically(tween(280)) { it }
-                    else EnterTransition.None
-                val exit = if (initialState != null) slideOutVertically(tween(220)) { it }
-                    else ExitTransition.None
-                enter togetherWith exit
-            },
+            transitionSpec = { newsReaderMove(targetState != null, initialState != null, motion) },
             contentKey = { it?.link },
             label = "News article reader",
         ) { article ->
@@ -439,8 +408,8 @@ internal fun NewsCover(
                 val readerActive = interactive && selected?.link == article.link
                 Surface(
                     Modifier.fillMaxSize(),
-                    color = Cream,
-                    contentColor = Ink,
+                    color = NewsStyle.colors.page,
+                    contentColor = NewsStyle.colors.ink,
                 ) {
                     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                         OliveUndoOverlay(scopeKey = session.coverAccountId, enabled = readerActive) {

@@ -3,19 +3,7 @@
 <resources>
     <string name="profile_title_hint">Ce qu\'Olive Branch a enregistré pour vous.</string>
     <string name="profile_username_at">@%1$s</string>
-    <string name="profile_copy_username">Copier le nom d\'utilisateur</string>
-    <string name="profile_username_copied">Nom d\'utilisateur copié</string>
     <string name="profile_edit_details">Modifier les infos</string>
-    <string name="profile_complete_title">Vos informations</string>
-    <string name="profile_complete_count">%1$d sur %2$d ajoutés</string>
-    <string name="profile_complete_missing">Pas encore ajouté : %1$s. N\'ajoutez que ce qui vous semble sûr.</string>
-    <string name="profile_complete_done">Tout est rempli.</string>
-    <string name="profile_field_name">nom</string>
-    <string name="profile_field_birthday">date de naissance</string>
-    <string name="profile_field_city">ville</string>
-    <string name="profile_field_email">e-mail</string>
-    <string name="profile_field_contact">contact de confiance</string>
-    <string name="profile_list_separator">", "</string>
     <string name="profile_check_title">Vérification de sécurité</string>
     <string name="profile_check_footer">Vérifié à l\'instant sur ce téléphone. Touchez une ligne pour la modifier.</string>
     <string name="profile_check_clear">Aucun problème trouvé dans ces vérifications</string>

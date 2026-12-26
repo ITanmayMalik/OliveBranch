@@ -4,11 +4,11 @@ package com.olive.app.ui.users.user.dashboard
 import com.olive.app.ui.users.user.location.MapSearchTyping
 import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
-import com.olive.app.ui.users.user.helper.savedHelperChats
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.onboarding.ProfilePhotoAvatar
 import com.olive.app.ui.users.shared.onboarding.rememberProfilePhoto
@@ -47,6 +46,13 @@ private val PullChainWidth = 52.dp
 
 internal val LocalSettingsUp = compositionLocalOf<(((() -> Unit)?) -> Unit)?> { null }
 
+/**
+ * Draws one page together with its own top bar. The page change then moves both as one, so the bar never jumps.
+ * Outside the frame it only draws the page.
+ */
+internal val LocalPrivatePageChrome =
+    compositionLocalOf<@Composable (SafePage, @Composable () -> Unit) -> Unit> { { _, content -> content() } }
+
 /** The Safety, Vault and More hubs were merged into Home, so their old names open Home. */
 internal fun SafePage.privatePage() = when (this) {
     SafePage.Safety, SafePage.Vault, SafePage.More -> SafePage.Home
@@ -60,10 +66,13 @@ internal fun SafePage.privatePage() = when (this) {
  *
  * @param session Shared session view model owning application state and actions.
  * @param exit Leaves the private area at once.
+ * @param barsInPages Whether [body] places each page's bar itself through [LocalPrivatePageChrome].
  * @param body The current page.
  */
 @Composable
-internal fun PrivateFrame(session: SessionViewModel, exit: () -> Unit, body: @Composable () -> Unit) {
+internal fun PrivateFrame(
+    session: SessionViewModel, exit: () -> Unit, barsInPages: Boolean = false, body: @Composable () -> Unit,
+) {
     val page = session.page.privatePage()
     val chat = page == SafePage.Messages && session.messages.activeConversation != null
     // An open chat and the camera fill the screen and place their own Quick Exit.
@@ -75,22 +84,17 @@ internal fun PrivateFrame(session: SessionViewModel, exit: () -> Unit, body: @Co
     var settingsUp by remember { mutableStateOf<(() -> Unit)?>(null) }
     var quickMenuOpen by remember { mutableStateOf(false) }
     LaunchedEffect(page, chat, session.coverReset) { quickMenuOpen = false }
-    // Helper chats deleted while offline are removed from the account as soon as the private area opens again.
-    val context = LocalContext.current
-    LaunchedEffect(session.coverAccountId) { savedHelperChats(session, context)?.sendWaitingDeletions() }
     val register = remember { { value: (() -> Unit)? -> settingsUp = value } }
     // The label makes the button wider in some languages, so docked bars leave room for its real width.
     var exitWidth by remember { mutableIntStateOf(0) }
     val exitReserve = maxOf(QuickExitMinWidth, with(density) { exitWidth.toDp() }) + OliveSpace.lg + OliveSpace.sm
     val navigationBar = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
     val clearance = if (typing) OliveSpace.lg else navigationBar + OlivePrivateLayout.FloatingActionClearance + OliveSpace.md
-    // The helper is a chat like any other, so Quick Exit sits at its top. Elsewhere it moves up only while typing.
-    val exitAtTop = (typing && !mapTyping) || page == SafePage.Helper
+    // Quick Exit moves up only while typing.
+    val exitAtTop = typing && !mapTyping
     CompositionLocalProvider(
         LocalPrivateFrame provides true,
         LocalSettingsUp provides register,
-        LocalBottomEndReserve provides if (hideChrome || exitAtTop) 0.dp else exitReserve,
-        LocalTopEndReserve provides if (exitAtTop && !hideChrome) exitReserve else 0.dp,
         LocalPrivateBottomClearance provides clearance,
     ) {
         EmergencyActions(session) { report, busy, result, dismiss ->
@@ -98,8 +102,8 @@ internal fun PrivateFrame(session: SessionViewModel, exit: () -> Unit, body: @Co
             val hasMenu = page == SafePage.Home
             val menuOpen = quickMenuOpen && hasMenu
             // The sync or test strip and any notice. A page with its own bar draws them under that bar.
-            val footer: @Composable () -> Unit = {
-                if (page != SafePage.Location) PrivateStatus(session)
+            val footer: @Composable (SafePage) -> Unit = { shown ->
+                if (shown != SafePage.Location) PrivateStatus(session)
                 if (result != null) {
                     Box(Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs)) {
                         OliveNotice(result, actions = {
@@ -108,40 +112,54 @@ internal fun PrivateFrame(session: SessionViewModel, exit: () -> Unit, body: @Co
                     }
                 }
             }
-            val ownBar = page.drawsOwnTopBar()
-            BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                val exitLabelled = density.fontScale < LARGE_TEXT_SCALE && maxWidth >= 320.dp && !exitAtTop
-                Column(
-                    Modifier.fillMaxSize()
-                        .then(if (menuOpen) Modifier.clearAndSetSemantics {} else Modifier)
-                        .then(if (hideChrome) Modifier else Modifier.windowInsetsPadding(
+            // During a page change the old page keeps its own bar and space until it is gone.
+            val chrome: @Composable (SafePage, @Composable () -> Unit) -> Unit = { shown, content ->
+                val fullScreen = shown == SafePage.Camera ||
+                    (shown == SafePage.Messages && session.messages.activeConversation != null)
+                val topExit = typing && !(shown == SafePage.Location && MapSearchTyping.active)
+                val ownBar = shown.drawsOwnTopBar()
+                // A second tap on a bar that is already leaving must not go back twice.
+                val whenOpen: (() -> Unit) -> Unit = { action -> if (session.page.privatePage() == shown) action() }
+                CompositionLocalProvider(
+                    LocalBottomEndReserve provides if (fullScreen || topExit) 0.dp else exitReserve,
+                    LocalTopEndReserve provides if (topExit && !fullScreen) exitReserve else 0.dp,
+                ) {
+                    Column(
+                        Modifier.fillMaxSize().then(if (fullScreen) Modifier else Modifier.windowInsetsPadding(
                             WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                         )),
-                ) {
-                    if (!hideChrome) {
-                        when (page) {
-                            SafePage.Home -> HomeTopBar(session, busy, report)
-                            SafePage.Messages -> PageTopBar(
-                                stringResource(R.string.messages), 0.dp, session.navigation::back,
-                            )
-                            // The pull chain hangs beside the title.
-                            SafePage.Settings -> PageTopBar(
-                                stringResource(R.string.settings), PullChainWidth + OliveSpace.xs,
-                            ) { settingsUp?.invoke() ?: session.navigation.back() }
-                            else -> Unit
+                    ) {
+                        if (!fullScreen) {
+                            when (shown) {
+                                SafePage.Home -> HomeTopBar(session, busy, report)
+                                SafePage.Messages -> PageTopBar(stringResource(R.string.messages), 0.dp) {
+                                    whenOpen { session.navigation.back() }
+                                }
+                                // The pull chain hangs beside the title.
+                                SafePage.Settings -> PageTopBar(
+                                    stringResource(R.string.settings), PullChainWidth + OliveSpace.xs,
+                                ) { whenOpen { settingsUp?.invoke() ?: session.navigation.back() } }
+                                else -> Unit
+                            }
+                            if (!ownBar) footer(shown)
                         }
-                        if (!ownBar) footer()
+                        // Pages draw to the bottom edge, so the floating buttons sit over the page instead of on a strip.
+                        // Notes keep a bar at the bottom, which stays above the menu button. That button hides while typing.
+                        val bottom = if (fullScreen || shown != SafePage.Notes) Modifier else Modifier
+                            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                            .padding(bottom = if (typing) 0.dp else MenuButtonStrip)
+                        val barFooter: (@Composable () -> Unit)? = if (!fullScreen && ownBar) { { footer(shown) } } else null
+                        Box(Modifier.weight(1f).fillMaxWidth().then(bottom)) {
+                            CompositionLocalProvider(LocalPrivateBarFooter provides barFooter) { content() }
+                        }
                     }
-                    // Pages draw to the bottom edge, so the floating buttons sit over the page instead of on a strip.
-                    // Notes keep a bar at the bottom, which stays above the menu button. That button hides while typing.
-                    val bottom = if (hideChrome || page != SafePage.Notes) Modifier else Modifier
-                        .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                        .padding(bottom = if (typing) 0.dp else MenuButtonStrip)
-                    Box(Modifier.weight(1f).fillMaxWidth().then(bottom)) {
-                        CompositionLocalProvider(
-                            LocalPrivateBarFooter provides if (!hideChrome && ownBar) footer else null,
-                        ) { body() }
-                    }
+                }
+            }
+            BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                val exitLabelled = density.fontScale < LARGE_TEXT_SCALE && maxWidth >= 320.dp && !exitAtTop
+                Box(Modifier.fillMaxSize().then(if (menuOpen) Modifier.clearAndSetSemantics {} else Modifier)) {
+                    if (barsInPages) CompositionLocalProvider(LocalPrivatePageChrome provides chrome) { body() }
+                    else chrome(page, body)
                 }
                 if (!hideChrome) {
                     val topEnd = Modifier.align(Alignment.TopEnd)
@@ -177,7 +195,8 @@ internal fun PrivateFrame(session: SessionViewModel, exit: () -> Unit, body: @Co
 
 /** Pages whose body draws its own OliveTopBar. The frame's status strip goes under that bar there. */
 private fun SafePage.drawsOwnTopBar() =
-    this == SafePage.Documents || this == SafePage.Notes || this == SafePage.SafetyPlan || this == SafePage.Helper
+    this != SafePage.Home && this != SafePage.Messages && this != SafePage.Settings &&
+        this != SafePage.Location && this != SafePage.Camera
 
 /** Emergency first, then the secondary features. The page already open, and Home's own staff button, are left out. */
 @Composable
@@ -200,7 +219,6 @@ private fun supportMenuItems(
         link(SafePage.Location, R.string.location_map, Icons.Outlined.LocationOn, "support_location", OliveTileColor.Teal),
         link(SafePage.Hotlines, R.string.support_hotlines, Icons.Outlined.PhoneInTalk, "support_hotlines", OliveTileColor.Rose),
         link(SafePage.Contacts, R.string.safe_contacts, Icons.Outlined.Contacts, "support_contacts", OliveTileColor.Honey),
-        link(SafePage.Helper, R.string.home_helper, Icons.AutoMirrored.Outlined.HelpOutline, "support_helper", OliveTileColor.Plum),
         link(SafePage.Walkthrough, R.string.support_walkthrough, Icons.AutoMirrored.Outlined.MenuBook, "support_walkthrough", OliveTileColor.Leaf),
     )
     return listOf(emergency) + links
@@ -234,6 +252,13 @@ private fun HomeTopBar(session: SessionViewModel, emergencyBusy: Boolean, onEmer
                 if (inline) EmergencyTopButton(emergencyBusy, onEmergency)
                 // Shows only while a newer version is waiting, right beside Settings.
                 SafeAppUpdateReminder()
+                // The camera saves to an online account, so it rests while there is none.
+                OliveFilledTonalIconButton(
+                    onClick = { session.navigation.openSafePage(SafePage.Camera) },
+                    enabled = !session.localMode,
+                    modifier = Modifier.size(48.dp).testTag("safe_camera"),
+                    shape = CircleShape,
+                ) { Icon(Icons.Outlined.PhotoCamera, stringResource(R.string.camera_title), Modifier.size(26.dp)) }
                 OliveFilledTonalIconButton(
                     onClick = { session.navigation.openSafePage(SafePage.Settings) },
                     modifier = Modifier.size(48.dp).testTag("home_settings_row"),
@@ -253,9 +278,10 @@ private fun ProfileButton(session: SessionViewModel) {
     val profile = session.profile
     val label = stringResource(R.string.my_profile)
     val photo = rememberProfilePhoto(session.coverAccountId)
+    val source = rememberOliveInteraction()
     Box(
-        Modifier.size(48.dp).clip(CircleShape)
-            .clickable(role = Role.Button) { session.navigation.openSafePage(SafePage.Profile) }
+        Modifier.size(48.dp).olivePress(source, depth = .08f).clip(CircleShape)
+            .clickable(source, LocalIndication.current, role = Role.Button) { session.navigation.openSafePage(SafePage.Profile) }
             .testTag("safe_profile")
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -296,14 +322,19 @@ private fun PageTopBar(title: String, endReserve: Dp, onBack: () -> Unit) {
 @Composable
 private fun EmergencyTopButton(busy: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val emergency = stringResource(if (busy) R.string.emergency_report_creating else R.string.support_emergency)
+    val source = rememberOliveInteraction()
+    val pressed by source.collectIsPressedAsState()
     Surface(
         onClick = onClick,
+        interactionSource = source,
         enabled = !busy,
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
         shape = OlivePill,
         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error.copy(alpha = .55f)),
-        modifier = modifier.heightIn(min = 52.dp)
+        modifier = modifier.olivePress(source, !busy, depth = .025f)
+            .oliveLayer(OliveLevel.Group, OlivePill, pressed || busy, rim = false)
+            .heightIn(min = 52.dp)
             .walkthroughTarget("support_emergency")
             .testTag("support_emergency"),
     ) {

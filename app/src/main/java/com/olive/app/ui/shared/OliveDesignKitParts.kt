@@ -7,13 +7,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,8 +38,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,7 +51,9 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,10 +62,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -71,6 +82,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.SecureFlagPolicy
+import kotlin.math.floor
+
+// Natural colours for people in the private area. White initials stay at or above 4.5:1 on both ends of every pair.
+internal val olivePrivateAvatarPalette: List<Pair<Color, Color>> = listOf(
+    Color(0xFF5C7338) to Color(0xFF435629),
+    Color(0xFF3B7082) to Color(0xFF285362),
+    Color(0xFF82601B) to Color(0xFF654609),
+    Color(0xFF785580) to Color(0xFF573A5B),
+    Color(0xFF9A5233) to Color(0xFF7A3A1D),
+    Color(0xFF3F7263) to Color(0xFF2B5448),
+    Color(0xFF7D5B3A) to Color(0xFF5E4127),
+    Color(0xFF6A6B55) to Color(0xFF4C4E3B),
+)
 
 // White initials stay at or above 4.5:1 on both ends of every pair.
 internal val oliveAvatarPalette: List<Pair<Color, Color>> = listOf(
@@ -98,7 +122,7 @@ internal fun oliveInitials(name: String): String {
 internal fun oliveAvatarIndex(name: String): Int =
     name.trim().lowercase(java.util.Locale.ROOT).hashCode().mod(oliveAvatarPalette.size)
 
-/** Decorative gradient circle. Show the person's name as text beside it. */
+/** Decorative circle. Show the person's name as text beside it. */
 @Composable
 internal fun OliveAvatar(
     name: String,
@@ -107,10 +131,11 @@ internal fun OliveAvatar(
     paletteIndex: Int? = null,
     symbol: ImageVector? = null,
 ) {
-    val (start, end) = oliveAvatarPalette[(paletteIndex ?: oliveAvatarIndex(name)).mod(oliveAvatarPalette.size)]
+    val palette = if (LocalOliveCover.current) oliveAvatarPalette else olivePrivateAvatarPalette
+    val (start, _) = palette[(paletteIndex ?: oliveAvatarIndex(name)).mod(oliveAvatarPalette.size)]
     val initials = oliveInitials(name)
     Box(
-        modifier.size(size).clip(CircleShape).background(Brush.linearGradient(listOf(start, end)))
+        modifier.size(size).clip(CircleShape).background(start)
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
@@ -131,8 +156,19 @@ internal fun OliveAvatar(
 
 /** Colours that make the selected filter chip stand out in both themes. */
 @Composable
-internal fun oliveFilterChipColors(): androidx.compose.material3.SelectableChipColors {
+internal fun oliveFilterChipColors(selected: Boolean? = null): androidx.compose.material3.SelectableChipColors {
     val scheme = MaterialTheme.colorScheme
+    // Knowing the state lets the fill and label fade instead of snapping.
+    if (selected != null) {
+        val spec: AnimationSpec<Color> = if (rememberOliveMotion()) tween(200) else snap()
+        val fill by animateColorAsState(if (selected) scheme.primary else RaisedPaper, spec, label = "Olive chip fill")
+        val ink by animateColorAsState(if (selected) scheme.onPrimary else scheme.onSurfaceVariant, spec, label = "Olive chip label")
+        return androidx.compose.material3.FilterChipDefaults.filterChipColors(
+            containerColor = fill, labelColor = ink, iconColor = ink,
+            selectedContainerColor = fill, selectedLabelColor = ink,
+            selectedLeadingIconColor = ink, selectedTrailingIconColor = ink,
+        )
+    }
     return androidx.compose.material3.FilterChipDefaults.filterChipColors(
         containerColor = RaisedPaper,
         selectedContainerColor = scheme.primary,
@@ -157,10 +193,13 @@ internal fun OliveChip(
     tint: Color = OliveTileColor.Leaf,
     onTintedCard: Boolean = false,
 ) {
-    val wash = oliveTintWash(tint, ElevatedPaper, if (onTintedCard) .26f else .14f)
-    val content = oliveReadableTint(tint, wash)
+    val family = oliveTintOf(tint).takeUnless { LocalOliveCover.current }
+    val wash = family?.soft ?: oliveTintWash(tint, ElevatedPaper, if (onTintedCard) .26f else .14f)
+    val content = family?.solid ?: oliveReadableTint(tint, wash)
     Row(
-        modifier.clip(OlivePill).background(wash).padding(horizontal = 10.dp, vertical = OliveSpace.xs),
+        modifier.clip(OlivePill).background(wash)
+            .then(if (family != null) Modifier.border(1.dp, family.solid.copy(alpha = .20f), OlivePill) else Modifier)
+            .padding(horizontal = 10.dp, vertical = OliveSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -180,13 +219,17 @@ internal fun OliveNotice(
     title: String? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    val wash = oliveTintWash(tint, ElevatedPaper)
-    val accent = oliveReadableTint(tint, wash)
+    val family = oliveTintOf(tint).takeUnless { LocalOliveCover.current }
+    val wash = family?.soft ?: oliveTintWash(tint, ElevatedPaper)
+    val accent = family?.solid ?: oliveReadableTint(tint, wash)
     Row(
-        modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(wash).padding(OliveSpace.lg),
+        modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(wash)
+            .then(if (family != null) Modifier.border(1.dp, accent.copy(alpha = .22f), MaterialTheme.shapes.large) else Modifier)
+            .padding(OliveSpace.lg),
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
-        if (icon != null) Icon(icon, null, Modifier.size(22.dp), tint = accent)
+        if (icon != null && family != null) OliveShapeIcon(icon, family, size = 36.dp, solid = true)
+        else if (icon != null) Icon(icon, null, Modifier.size(22.dp), tint = accent)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
             if (!title.isNullOrBlank()) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = Ink)
@@ -223,31 +266,47 @@ internal fun OliveSegmented(
     val trackBorder = if (!cover && dark) Modifier.border(1.dp, OliveHairline, OlivePill) else Modifier
     val group = modifier.fillMaxWidth().clip(OlivePill).then(trackBorder).background(trackColor)
         .padding(4.dp).selectableGroup()
-    if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE && options.size > 2) {
-        Column(group, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            options.forEachIndexed { index, option ->
-                val active = index == selectedIndex
-                val thumb = if (active) {
-                    Modifier.background(thumbColor, thumbShape)
-                } else Modifier
-                Segment(option, active, { onSelect(index) }, Modifier.fillMaxWidth().then(thumb))
-            }
-        }
-        return
-    }
-    val context = LocalContext.current
-    val motion = remember(context) { isMotionEnabled(context) }
+    val motion = rememberOliveMotion()
     val position by animateFloatAsState(
         selectedIndex.coerceIn(options.indices).toFloat(),
         if (motion) spring(dampingRatio = .82f, stiffness = Spring.StiffnessMediumLow) else snap(),
         label = "Olive segment",
     )
+    val raisedThumb = !cover
+    fun DrawScope.drawThumb(x: Float, y: Float, width: Float, height: Float) {
+        val outline = thumbShape.createOutline(Size(width, height), layoutDirection, this)
+        if (raisedThumb && !dark) translate(x, y + 1.5.dp.toPx()) { drawOutline(outline, CardShadow.copy(alpha = .22f)) }
+        translate(x, y) {
+            drawOutline(outline, thumbColor)
+        }
+    }
+    if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE && options.size > 2) {
+        // Wrapped labels make some options taller, so the pill glides between their measured places.
+        val places = remember(options.size) { mutableStateMapOf<Int, Pair<Float, Float>>() }
+        Column(
+            group.drawBehind {
+                val low = floor(position).toInt().coerceIn(options.indices)
+                val share = (position - low).coerceIn(0f, 1f)
+                val from = places[low] ?: return@drawBehind
+                val to = places[low + 1] ?: from
+                drawThumb(0f, from.first + (to.first - from.first) * share, size.width, from.second + (to.second - from.second) * share)
+            },
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            options.forEachIndexed { index, option ->
+                Segment(
+                    option, index == selectedIndex, { onSelect(index) },
+                    Modifier.fillMaxWidth().onPlaced { places[index] = it.positionInParent().y to it.size.height.toFloat() },
+                )
+            }
+        }
+        return
+    }
     Row(
         group.height(IntrinsicSize.Min).drawBehind {
             val width = size.width / options.size
             val x = if (layoutDirection == LayoutDirection.Ltr) position * width else size.width - (position + 1f) * width
-            val outline = thumbShape.createOutline(Size(width, size.height), layoutDirection, this)
-            translate(left = x) { drawOutline(outline, thumbColor) }
+            drawThumb(x, 0f, width, size.height)
         },
     ) {
         options.forEachIndexed { index, option ->
@@ -260,11 +319,10 @@ internal fun OliveSegmented(
 @Composable
 private fun Segment(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val context = LocalContext.current
-    val motion = remember(context) { isMotionEnabled(context) }
-    val labelColor by androidx.compose.animation.animateColorAsState(
+    val motion = rememberOliveMotion()
+    val labelColor by animateColorAsState(
         if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
-        if (motion) androidx.compose.animation.core.tween(180) else snap(),
+        if (motion) tween(180) else snap(),
         label = "Olive segment label",
     )
     Box(
@@ -299,7 +357,7 @@ internal fun OliveEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
-        if (!LocalOliveCover.current) OliveShapeIcon(icon, OliveTint.Mint, OliveShapes.Flower, size = 104.dp)
+        if (!LocalOliveCover.current) OliveShapeIcon(icon, OliveTint.Olive, modifier = Modifier.olivePopIn(), size = 88.dp)
         else Box(Modifier.size(80.dp).oliveLayer(OliveLevel.Card, CircleShape).clip(CircleShape).background(wash), contentAlignment = Alignment.Center) {
             Icon(icon, null, Modifier.size(32.dp), tint = oliveReadableTint(tint, wash))
         }
@@ -342,27 +400,52 @@ internal fun OliveSheet(
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         ),
-        shape = MaterialTheme.shapes.extraLarge,
+        // The bottom edge meets the screen, so only the top corners are round.
+        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
         containerColor = RaisedPaper,
         contentColor = Ink,
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(width = 40.dp, height = 5.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = .55f))
+        },
         properties = ModalBottomSheetProperties(SecureFlagPolicy.SecureOn, true, true),
     ) {
+        // The content settles just after the sheet. Quick Exit is left out, because it never moves.
+        val settle = Modifier.sheetSettle()
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg).padding(bottom = OliveSpace.xl)
+            Modifier.fillMaxWidth().then(if (quickExit == null) settle else Modifier)
+                .padding(horizontal = OliveSpace.lg).padding(bottom = OliveSpace.xl)
                 .semantics { if (!title.isNullOrBlank()) paneTitle = title },
             verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         ) {
             if (!title.isNullOrBlank()) {
-                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    title, (if (quickExit == null) Modifier else settle).semantics { heading() },
+                    style = MaterialTheme.typography.headlineSmall,
+                )
             }
             if (quickExit == null) content() else {
                 val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                 if (typing) OliveSheetQuickExit(quickExit)
                 // The content shrinks first, so Quick Exit always keeps its place.
-                Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg), content = content)
+                Column(Modifier.weight(1f, fill = false).then(settle), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg), content = content)
                 if (!typing) OliveSheetQuickExit(quickExit)
             }
         }
+    }
+}
+
+/** Lets a sheet's content rise the last few steps while the sheet itself slides up. */
+@Composable
+private fun Modifier.sheetSettle(): Modifier {
+    val progress = remember { Animatable(0f) }
+    val motion = rememberOliveMotion()
+    LaunchedEffect(Unit) {
+        if (motion) progress.animateTo(1f, tween(380, easing = OliveArrive)) else progress.snapTo(1f)
+    }
+    return graphicsLayer {
+        val share = if (motion) progress.value else 1f
+        alpha = .3f + .7f * share
+        translationY = 22.dp.toPx() * (1f - share)
     }
 }
 

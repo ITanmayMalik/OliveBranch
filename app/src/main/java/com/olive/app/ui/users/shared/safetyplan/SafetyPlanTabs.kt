@@ -4,11 +4,11 @@ package com.olive.app.ui.users.shared.safetyplan
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateRectAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -40,16 +40,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -59,8 +64,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import com.olive.app.R
 import com.olive.app.data.safety.SAFETY_CHECKLIST_SECTIONS
+import com.olive.app.ui.shared.CardShadow
 import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.OliveChip
@@ -69,10 +76,13 @@ import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
-import com.olive.app.ui.shared.isMotionEnabled
+import com.olive.app.ui.shared.oliveBump
+import com.olive.app.ui.shared.oliveCardFace
 import com.olive.app.ui.shared.olivePress
 import com.olive.app.ui.shared.oliveReadableTint
+import com.olive.app.ui.shared.oliveTintOf
 import com.olive.app.ui.shared.oliveTintWash
+import com.olive.app.ui.shared.rememberOliveMotion
 import com.olive.app.ui.shared.walkthroughTarget
 
 /**
@@ -87,8 +97,7 @@ internal fun SafetyPlanSegmentedTabs(
     onSelect: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val motion = remember(context) { isMotionEnabled(context) }
+    val motion = rememberOliveMotion()
     val dark = LocalOliveDark.current
     val scheme = MaterialTheme.colorScheme
     val thumbColor = scheme.primary
@@ -125,6 +134,9 @@ internal fun SafetyPlanSegmentedTabs(
                     size.width - pad - (position + 1f) * halfWidth
                 }
                 val thumbOutline = OlivePill.createOutline(Size(halfWidth, thumbHeight), layoutDirection, this)
+                if (!dark) translate(left = x, top = trackTop + pad + 1.5.dp.toPx()) {
+                    drawOutline(thumbOutline, CardShadow.copy(alpha = .22f))
+                }
                 translate(left = x, top = trackTop + pad) { drawOutline(thumbOutline, thumbColor) }
             },
     ) {
@@ -188,13 +200,33 @@ internal fun SafetySectionTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val motion = remember(context) { isMotionEnabled(context) }
+    val motion = rememberOliveMotion()
     val scheme = MaterialTheme.colorScheme
     val completeLabel = stringResource(R.string.safety_conflict_complete)
+    // One raised bar; the green pill glides to the section on screen.
+    val bounds = remember { mutableStateMapOf<Int, Rect>() }
+    val pill = bounds[selected]?.let {
+        animateRectAsState(
+            it,
+            if (motion) spring(dampingRatio = .82f, stiffness = Spring.StiffnessMediumLow) else snap(),
+            label = "Safety section pill",
+        )
+    }
+    val pillColor = scheme.primary
+    Box(modifier.fillMaxWidth().padding(vertical = OliveSpace.xs).oliveCardFace(OlivePill).padding(horizontal = OliveSpace.xs)) {
     Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup()
+            .drawBehind {
+                val at = pill?.value ?: return@drawBehind
+                val inset = 4.dp.toPx()
+                drawRoundRect(
+                    pillColor,
+                    topLeft = Offset(at.left, at.top + inset),
+                    size = Size(at.width, at.height - inset * 2f),
+                    cornerRadius = CornerRadius(at.height),
+                )
+            },
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SAFETY_CHECKLIST_SECTIONS.forEachIndexed { index, section ->
@@ -205,11 +237,6 @@ internal fun SafetySectionTabs(
                 "grab" -> R.string.safety_grab_jump
                 else -> safetySectionLabel(section)
             }
-            val fill by animateColorAsState(
-                if (active) scheme.primary else ElevatedPaper,
-                if (motion) tween(180) else snap(),
-                label = "Safety section tab",
-            )
             val content by animateColorAsState(
                 if (active) scheme.onPrimary else scheme.onSurface,
                 if (motion) tween(180) else snap(),
@@ -220,6 +247,7 @@ internal fun SafetySectionTabs(
             val source = remember { MutableInteractionSource() }
             Box(
                 Modifier
+                    .onPlaced { bounds[index] = Rect(it.positionInParent(), it.size.toSize()) }
                     .bringIntoViewRequester(requester)
                     .heightIn(min = 52.dp)
                     .widthIn(min = 48.dp)
@@ -233,11 +261,7 @@ internal fun SafetySectionTabs(
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
-                    Modifier
-                        .clip(OlivePill)
-                        .background(fill)
-                        .border(1.dp, if (active) scheme.primary else scheme.outline, OlivePill)
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -246,6 +270,7 @@ internal fun SafetySectionTabs(
                 }
             }
         }
+    }
     }
 }
 
@@ -263,18 +288,22 @@ internal fun SafetySyncStatus(saving: Boolean, syncing: Boolean, waiting: Boolea
         verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        val wash = oliveTintWash(tint, ElevatedPaper, .14f)
-        val content = oliveReadableTint(tint, wash)
+        val family = oliveTintOf(tint)
+        val wash = family?.soft ?: oliveTintWash(tint, ElevatedPaper, .14f)
+        val content = family?.solid ?: oliveReadableTint(tint, wash)
         Row(
-            modifier = Modifier.clip(OlivePill).background(wash)
-                .padding(horizontal = 8.dp, vertical = 3.dp),
+            modifier = Modifier
+                .oliveBump(label)
+                .clip(OlivePill)
+                .background(wash)
+                .padding(horizontal = 10.dp, vertical = OliveSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = content)
+            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = content)
             Text(
                 stringResource(label),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = content,
                 modifier = Modifier.testTag("safety_save_status"),
             )

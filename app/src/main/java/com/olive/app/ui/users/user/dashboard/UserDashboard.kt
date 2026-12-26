@@ -4,7 +4,6 @@ package com.olive.app.ui.users.user.dashboard
 import com.olive.app.ui.shared.failureText
 import com.olive.app.ui.shared.OliveFloatingActionButton as FloatingActionButton
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -16,9 +15,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -55,8 +51,6 @@ import com.olive.app.ui.users.shared.walkthrough.SafeWalkthroughScreen
 import com.olive.app.ui.users.user.account.*
 import com.olive.app.ui.users.user.documents.EmergencyReportLocation
 import com.olive.app.ui.users.user.documents.SafetyDocumentsScreen
-import com.olive.app.ui.users.user.helper.OliveHelperScreen
-import com.olive.app.ui.users.user.helper.rememberUserHelperSession
 import com.olive.app.ui.users.user.location.LocationMapScreen
 import com.olive.app.ui.users.user.notes.PrivateNotes
 import kotlinx.coroutines.launch
@@ -83,20 +77,26 @@ internal fun SafeArea(
         session.messages.ensureMessagingObservation()
         launch { session.documents.load(uid, username, localMode) }
         launch { session.runtime.history.refreshHistory(uid) }
-        val defaults = safetyDefaults(context, !profile.affectedNames.isNullOrBlank(), profile.safetyIntake)
-        launch { session.safetyPlans.open(uid, profile.fullName.ifBlank { profile.username }, defaults, "safe_area_warmup") }
         launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.olive.app.data.safety.HotlineDirectory.readBundled(context) } }
         launch { runCatching { android.webkit.WebView(context).destroy() } }
+        // Frees the space of the language model an earlier version could download.
+        launch(kotlinx.coroutines.Dispatchers.IO) { java.io.File(context.noBackupFilesDir, "resources").deleteRecursively() }
     }
     val saved = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val motion = remember(context) { isMotionEnabled(context) }
-    PrivateFrame(session, exit) {
+    val ltr = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Ltr
+    PrivateFrame(session, exit, barsInPages = true) {
     AnimatedContent(
         targetState = session.page.privatePage(), label = "safe page",
         transitionSpec = {
-            if (!motion) EnterTransition.None togetherWith ExitTransition.None else (fadeIn(tween(180)) + slideInHorizontally(tween(180)) { it / 12 })
-                .togetherWith(fadeOut(tween(120)) + slideOutHorizontally(tween(120)) { -it / 16 })
+            // Home is the root, so returning to it moves the other way. Right-to-left languages mirror both.
+            val forward = targetState != SafePage.Home
+            if (!motion) com.olive.app.ui.shared.OliveNoMove
+            else com.olive.app.ui.shared.olivePageMove(if (forward == ltr) 1 else -1)
         }) { targetPage ->
+        // The page and its top bar arrive together.
+        val chrome = LocalPrivatePageChrome.current
+        chrome(targetPage) {
         // Opens the selected user Safe App feature.
         saved.SaveableStateProvider("$uid:${session.coverReset}:$targetPage") {
         com.olive.app.ui.shared.StartAtTop {
@@ -117,15 +117,7 @@ internal fun SafeArea(
             SafePage.Camera -> CameraScreen(session)
             SafePage.Location -> LocationMapScreen(session)
             SafePage.Walkthrough -> SafeWalkthroughScreen(session, guideTopicId)
-            SafePage.Helper -> OliveHelperScreen(
-                role = session.accountRole,
-                onOpenPage = { name ->
-                    SafePage.entries.firstOrNull { it.name == name }?.let(session.navigation::openSafePage)
-                },
-                onBack = session.navigation::back,
-                address = profile.address,
-                session = rememberUserHelperSession(session),
-            )
+        }
         }
         }
     }
@@ -165,16 +157,12 @@ private fun StaffHelpScreen(session: SessionViewModel) {
         created = session.messages.conversations.firstOrNull { it.id == controller.conversationId }
             ?: session.messages.findRequestedConversation(controller.conversationId)
     }
-    FormColumn {
-        IconButton(onClick = session.navigation::back, modifier = Modifier.testTag("staff_help_back")) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.ui_previous_safe_page))
-        }
-        // The sky block holds the heading and the status. White action cards sit on top of it.
-        OliveBlock(OliveTint.Sky, curve = OliveCurve.BottomEnd) {
-            Heading(
-                stringResource(R.string.support_staff_help),
-                stringResource(R.string.support_staff_search_help)
-            )
+    PrivateFormPage(
+        stringResource(R.string.support_staff_help), session.navigation::back, "staff_help_back",
+        stringResource(R.string.support_staff_search_help),
+    ) {
+        // The sky block holds the status. White action cards sit on top of it.
+        OliveBlock(OliveTint.Sky) {
             val assigned = newest?.staffUid?.isNotBlank() == true || controller.staffUid.isNotBlank()
             val searching = !assigned
             if (searching && controller.error == null) Surface(

@@ -1,11 +1,18 @@
 // All safe app roles, shows messages, attachments, and chat actions.
 package com.olive.app.ui.users.shared.messaging
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import com.olive.app.ui.shared.OliveButton as Button
 import androidx.compose.material3.FilledIconButton
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
@@ -17,7 +24,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
@@ -56,7 +62,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
 /**
- * The open chat: header, grouped timeline and composer. Bubbles cap at 320dp and sent bubbles use OliveGreen.
+ * The open chat: header, grouped timeline and composer. Bubbles cap at 320dp and sent bubbles use the olive primary.
  *
  * @param session Shared session view model owning application state and actions.
  * @param showBack Whether to show back.
@@ -263,12 +269,7 @@ internal fun ChatPane(
                         label = { Text(uiText(R.string.chat_search_messages)) },
                         singleLine = true,
                         shape = OlivePill,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = OliveTrack,
-                            unfocusedContainerColor = OliveTrack,
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = OliveOutline,
-                        ),
+                        colors = oliveTextFieldColors(),
                         leadingIcon = { Icon(Icons.Outlined.Search, null, tint = Muted) },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
                         trailingIcon = {
@@ -512,10 +513,13 @@ private fun ConversationComposer(
             ) {
                 // Plain buttons while off, so a loading chat never shows stacked grey circles.
                 if (canAttachMedia) {
-                    androidx.compose.material3.IconButton(
+                    IconButton(
                         onClick = onAttach,
                         enabled = !voiceOpen,
-                        modifier = Modifier.size(48.dp).testTag("attach_private_entry"),
+                        modifier = Modifier.size(48.dp).then(
+                            if (voiceOpen) Modifier else Modifier.oliveLayer(OliveLevel.Group, CircleShape)
+                                .background(ElevatedPaper, CircleShape),
+                        ).testTag("attach_private_entry"),
                     ) {
                         Icon(
                             Icons.Outlined.AttachFile,
@@ -535,12 +539,7 @@ private fun ConversationComposer(
                         readOnly = voiceOpen,
                         maxLines = 4,
                         shape = OlivePill,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = ElevatedPaper,
-                            unfocusedContainerColor = ElevatedPaper,
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = OliveOutline,
-                        ),
+                        colors = oliveTextFieldColors(),
                         trailingIcon = if (mic != null) { { Spacer(Modifier.size(48.dp)) } } else null,
                     )
                     if (mic != null) Box(
@@ -548,6 +547,25 @@ private fun ConversationComposer(
                         contentAlignment = Alignment.CenterEnd,
                     ) { mic() }
                 }
+                // Ready as soon as there is text. A chat without its key yet keeps the message queued.
+                val ready = !voiceOpen && draft.isNotBlank()
+                val sendSource = rememberOliveInteraction()
+                val motion = rememberMessagingMotion()
+                val morph by animateFloatAsState(
+                    if (ready) 1f else 0f,
+                    if (motion) spring(dampingRatio = .55f, stiffness = 500f) else snap(),
+                    label = "Send button",
+                )
+                val fill by animateColorAsState(
+                    when {
+                        ready -> MaterialTheme.colorScheme.primary
+                        session.messages.loadingConversation -> Color.Transparent
+                        else -> MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    if (motion) tween(200) else snap(),
+                    label = "Send colour",
+                )
+                val ink = if (ready) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                 FilledIconButton(
                     onClick = {
                         val body = if (replyHeader.isEmpty()) draft else
@@ -557,20 +575,26 @@ private fun ConversationComposer(
                             onReplySent()
                         }
                     },
-                    // Ready as soon as there is text. A chat without its key yet keeps the message queued.
-                    enabled = !voiceOpen && draft.isNotBlank(),
+                    enabled = ready,
+                    interactionSource = sendSource,
                     colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = OliveGreen,
-                        contentColor = androidx.compose.ui.graphics.Color.White,
-                        disabledContainerColor = if (session.messages.loadingConversation) {
-                            androidx.compose.ui.graphics.Color.Transparent
-                        } else MaterialTheme.colorScheme.surfaceVariant,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        containerColor = fill,
+                        contentColor = ink,
+                        disabledContainerColor = fill,
+                        disabledContentColor = ink,
                     ),
-                    modifier = Modifier.size(48.dp).testTag("send_message"),
+                    modifier = Modifier.size(48.dp)
+                        .olivePress(sendSource, ready, depth = .08f)
+                        .then(if (ready) Modifier.oliveLayer(OliveLevel.Group, CircleShape) else Modifier)
+                        .testTag("send_message"),
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Outlined.Send, stringResource(R.string.send), Modifier.size(26.dp),
+                        Icons.AutoMirrored.Outlined.Send, stringResource(R.string.send),
+                        Modifier.size(26.dp).graphicsLayer {
+                            scaleX = .8f + .2f * morph
+                            scaleY = scaleX
+                            rotationZ = -35f * (1f - morph)
+                        },
                         tint = LocalContentColor.current,
                     )
                 }

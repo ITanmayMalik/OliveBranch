@@ -225,7 +225,7 @@ internal fun FriendInviteContent(
                 enabled = shown != null,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Icon(Icons.Outlined.Share, null, Modifier.size(24.dp))
+                Icon(Icons.Outlined.Share, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(OliveSpace.sm))
                 Text(stringResource(R.string.friend_invite_share))
             }
@@ -284,7 +284,7 @@ private fun InviteCodeCard(invite: FriendInvite?) {
                 color = scheme.onSurface,
             )
             Box(
-                Modifier.fillMaxWidth().background(OliveTint.Sun.soft, MaterialTheme.shapes.large)
+                Modifier.fillMaxWidth().background(OliveTint.Gold.soft, MaterialTheme.shapes.large)
                     .heightIn(min = 72.dp).padding(horizontal = OliveSpace.md, vertical = OliveSpace.md),
                 contentAlignment = Alignment.Center,
             ) {

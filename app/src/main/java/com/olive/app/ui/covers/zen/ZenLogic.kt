@@ -39,7 +39,11 @@ internal enum class ZenScene(@param:StringRes val title: Int) {
     RIPPLES(R.string.zen_scene_ripples),
     DUSK(R.string.zen_scene_dusk),
     LEAVES(R.string.zen_scene_leaves),
-    RAIN(R.string.zen_scene_rain);
+    RAIN(R.string.zen_scene_rain),
+    SUNRISE(R.string.zen_scene_sunrise),
+    SHORE(R.string.zen_scene_shore),
+    PEAKS(R.string.zen_scene_peaks),
+    BAMBOO(R.string.zen_scene_bamboo);
 
     companion object {
         /** Reads a stored name and falls back to the first scene. */
@@ -124,6 +128,34 @@ internal enum class ZenGuideKind(
             R.string.zen_guide_sleep_1, R.string.zen_guide_sleep_2, R.string.zen_guide_sleep_3,
             R.string.zen_guide_sleep_4, R.string.zen_guide_sleep_5,
         ),
+    ),
+    FOCUS(
+        R.string.zen_guide_focus, R.string.zen_guide_focus_detail, ZenScene.PEAKS, 45,
+        listOf(
+            R.string.zen_guide_focus_1, R.string.zen_guide_focus_2, R.string.zen_guide_focus_3,
+            R.string.zen_guide_focus_4,
+        ),
+    ),
+    SETTLE(
+        R.string.zen_guide_settle, R.string.zen_guide_settle_detail, ZenScene.SHORE, 36,
+        listOf(
+            R.string.zen_guide_settle_1, R.string.zen_guide_settle_2, R.string.zen_guide_settle_3,
+            R.string.zen_guide_settle_4, R.string.zen_guide_settle_5,
+        ),
+    ),
+    MORNING(
+        R.string.zen_guide_morning, R.string.zen_guide_morning_detail, ZenScene.SUNRISE, 30,
+        listOf(
+            R.string.zen_guide_morning_1, R.string.zen_guide_morning_2, R.string.zen_guide_morning_3,
+            R.string.zen_guide_morning_4,
+        ),
+    ),
+    WALK(
+        R.string.zen_guide_walk, R.string.zen_guide_walk_detail, ZenScene.BAMBOO, 60,
+        listOf(
+            R.string.zen_guide_walk_1, R.string.zen_guide_walk_2, R.string.zen_guide_walk_3,
+            R.string.zen_guide_walk_4, R.string.zen_guide_walk_5,
+        ),
     );
 
     /** Whole minutes the session takes, or null when it has no set length. */
@@ -133,6 +165,16 @@ internal enum class ZenGuideKind(
 /** Sessions shown as posters on the home page. */
 internal val zenPosters =
     listOf(ZenGuideKind.BODY, ZenGuideKind.STRETCH, ZenGuideKind.KINDNESS, ZenGuideKind.THOUGHTS)
+
+/** Sessions that take turns as the session of the day. */
+internal val zenDailySessions = listOf(
+    ZenGuideKind.BODY, ZenGuideKind.FOCUS, ZenGuideKind.SETTLE, ZenGuideKind.KINDNESS,
+    ZenGuideKind.WALK, ZenGuideKind.THOUGHTS, ZenGuideKind.STRETCH,
+)
+
+/** Picks one session for the whole day. */
+internal fun zenDailySession(date: LocalDate): ZenGuideKind =
+    zenDailySessions[zenReflectionIndex(date, zenDailySessions.size)]
 
 /** Small evening habits on the sleep page. */
 internal val zenEveningHabits = listOf(
@@ -200,6 +242,70 @@ internal val zenPractices: List<ZenPractice> = buildList {
     ZenGuideKind.entries.filter { it != ZenGuideKind.GROUNDING }.forEach { add(ZenPractice.Guide(it)) }
     add(ZenPractice.WindDown)
     zenMinuteChoices.forEach { add(ZenPractice.Timer(it)) }
+}
+
+/** What someone comes for. Each one is a shelf of the library, and [ALL] shows every shelf. */
+internal enum class ZenNeed(@param:StringRes val title: Int, val practices: List<ZenPractice>) {
+    ALL(R.string.zen_need_all, emptyList()),
+    SLEEP(
+        R.string.zen_need_sleep,
+        listOf(
+            ZenPractice.WindDown, ZenPractice.Guide(ZenGuideKind.SLEEP), ZenPractice.Breathe(ZenPattern.DEEP),
+            ZenPractice.Guide(ZenGuideKind.BODY), ZenPractice.Timer(15),
+        ),
+    ),
+    STRESS(
+        R.string.zen_need_stress,
+        listOf(
+            ZenPractice.Guide(ZenGuideKind.SETTLE), ZenPractice.Breathe(ZenPattern.UNWIND), ZenPractice.Grounding,
+            ZenPractice.Guide(ZenGuideKind.THOUGHTS), ZenPractice.Guide(ZenGuideKind.KINDNESS),
+        ),
+    ),
+    FOCUS(
+        R.string.zen_need_focus,
+        listOf(
+            ZenPractice.Guide(ZenGuideKind.FOCUS), ZenPractice.Breathe(ZenPattern.BOX), ZenPractice.Timer(10),
+            ZenPractice.Timer(5), ZenPractice.Timer(3),
+        ),
+    ),
+    ENERGY(
+        R.string.zen_need_energy,
+        listOf(
+            ZenPractice.Guide(ZenGuideKind.MORNING), ZenPractice.Guide(ZenGuideKind.STRETCH),
+            ZenPractice.Guide(ZenGuideKind.WALK), ZenPractice.Breathe(ZenPattern.EVEN), ZenPractice.Timer(1),
+        ),
+    );
+}
+
+/** Part of the day with one practice planned for it. */
+internal enum class ZenDayPart(@param:StringRes val title: Int, private val turns: List<ZenPractice>) {
+    MORNING(
+        R.string.zen_part_morning,
+        listOf(
+            ZenPractice.Guide(ZenGuideKind.MORNING), ZenPractice.Breathe(ZenPattern.EVEN),
+            ZenPractice.Guide(ZenGuideKind.STRETCH),
+        ),
+    ),
+    AFTERNOON(
+        R.string.zen_part_afternoon,
+        listOf(
+            ZenPractice.Breathe(ZenPattern.BOX), ZenPractice.Guide(ZenGuideKind.WALK),
+            ZenPractice.Breathe(ZenPattern.UNWIND), ZenPractice.Timer(5),
+        ),
+    ),
+    EVENING(R.string.zen_part_evening, listOf(ZenPractice.WindDown));
+
+    /** The practice planned for [date]. It stays the same all day. */
+    fun practice(date: LocalDate): ZenPractice = turns[zenReflectionIndex(date, turns.size)]
+
+    companion object {
+        /** Returns the part of the day an hour belongs to. The small hours still count as evening. */
+        fun at(hour: Int): ZenDayPart = when (hour) {
+            in 5..11 -> MORNING
+            in 12..17 -> AFTERNOON
+            else -> EVENING
+        }
+    }
 }
 
 /** Short list shown before anything is typed. */
@@ -337,6 +443,29 @@ internal class ZenGuide(val kind: ZenGuideKind) {
             if (kind.stepSeconds != null && elapsed >= kind.stepSeconds) next()
         }
     }
+}
+
+/**
+ * Adds up the time given to each practice while the app is open, and reports a practice once it counts as done.
+ *
+ * @param onDone Receives the ID of a practice that reached [ZEN_DAY_SECONDS].
+ */
+internal class ZenDoneTracker(private val onDone: (String) -> Unit) {
+    private val seconds = mutableMapOf<String, Int>()
+
+    /** Practice on the screen, or the last one that was. It receives the saved time. */
+    var current: ZenPractice? = null
+
+    /** Gives [added] seconds to the current practice. */
+    fun add(added: Int) {
+        val id = current?.id ?: return
+        val before = seconds[id] ?: 0
+        seconds[id] = before + added
+        if (before < ZEN_DAY_SECONDS && before + added >= ZEN_DAY_SECONDS) onDone(id)
+    }
+
+    /** Starts again, so yesterday's time never counts for today. */
+    fun clear() = seconds.clear()
 }
 
 /**

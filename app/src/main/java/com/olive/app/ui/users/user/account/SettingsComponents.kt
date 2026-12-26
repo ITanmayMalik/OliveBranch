@@ -1,17 +1,15 @@
 // Building blocks shared by the settings pages of every role.
 package com.olive.app.ui.users.user.account
 
+import com.olive.app.ui.shared.oliveLayer
+import com.olive.app.ui.shared.OliveLevel
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
@@ -24,7 +22,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -91,18 +88,18 @@ internal fun SettingsSection(
     Column(
         Modifier.fillMaxWidth()
             .then(if (targetId != null) Modifier.walkthroughTarget(targetId) else Modifier),
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
         Text(
             title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(horizontal = OliveSpace.xs)
                 .then(if (headerTargetId != null) Modifier.walkthroughTarget(headerTargetId) else Modifier)
                 .semantics { heading() },
         )
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().oliveLayer(OliveLevel.Group, MaterialTheme.shapes.large),
             shape = MaterialTheme.shapes.large,
             color = ElevatedPaper,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -164,6 +161,8 @@ internal fun CoverPicker(selected: CoverType, enabled: Boolean, onSelect: (Cover
                 CoverType.NEWS -> uiText(R.string.news_app_daily_digest) to R.mipmap.ic_launcher_news
                 CoverType.FITNESS -> uiText(R.string.olive_fitness) to R.mipmap.ic_launcher_fitness
                 CoverType.ZEN -> uiText(R.string.zen_app_name) to R.mipmap.ic_launcher_zen
+                CoverType.PUZZLE -> uiText(R.string.park_app_name) to R.mipmap.ic_launcher_puzzle
+                CoverType.GAMES -> uiText(R.string.games_app_name) to R.mipmap.ic_launcher_games
             }
             // painterResource cannot read adaptive icons, so the launcher drawable is drawn to a bitmap.
             val icon = remember(context, launcherIcon) {
@@ -174,12 +173,12 @@ internal fun CoverPicker(selected: CoverType, enabled: Boolean, onSelect: (Cover
                 }.asImageBitmap()
             }
             val chosen = selected == type
+            val shape = MaterialTheme.shapes.large
             Surface(
-                Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = ElevatedPaper,
+                Modifier.fillMaxWidth().settingsChoiceEdge(chosen, enabled, shape),
+                shape = shape,
+                color = settingsChoiceFill(chosen),
                 contentColor = MaterialTheme.colorScheme.onSurface,
-                border = if (chosen) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
             ) {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 72.dp)
@@ -201,12 +200,7 @@ internal fun CoverPicker(selected: CoverType, enabled: Boolean, onSelect: (Cover
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium,
                     )
-                    Icon(
-                        if (chosen) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                        null,
-                        Modifier.size(26.dp),
-                        tint = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                    )
+                    SettingsChoiceMark(chosen)
                 }
             }
         }

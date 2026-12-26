@@ -14,11 +14,6 @@
     <string name="maps_topic_newstaff_step_2">如果工作人员已下班，您可以等待或请求新的人员。</string>
     <string name="maps_topic_newstaff_step_3">聊天和记录会一直保留。</string>
     <string name="maps_step_newstaff_title">消息 · 请求工作人员</string>
-    <string name="maps_topic_helper_title">私密助手</string>
-    <string name="maps_topic_helper_step_1">从主页打开私密助手。</string>
-    <string name="maps_topic_helper_step_2">用自己的话提问。</string>
-    <string name="maps_topic_helper_step_3">点按建议的页面即可前往。如遇危险，请拨打紧急电话。</string>
-    <string name="maps_step_helper_title">主页 · 私密助手</string>
     <string name="maps_topic_security_title">安全检查</string>
     <string name="maps_topic_security_step_1">打开“我的资料”。</string>
     <string name="maps_topic_security_step_2">查看安全检查。</string>

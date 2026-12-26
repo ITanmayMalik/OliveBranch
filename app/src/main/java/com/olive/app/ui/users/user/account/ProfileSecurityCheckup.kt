@@ -41,7 +41,6 @@ import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.UserProfile
 import com.olive.app.security.ScreenCapturePreferences
 import com.olive.app.ui.shared.OliveBlock
-import com.olive.app.ui.shared.OliveCurve
 import com.olive.app.ui.shared.OliveRow
 import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
@@ -259,10 +258,9 @@ internal fun ProfileSecurityCheckup(
     val colors = MaterialTheme.colorScheme
     val attention = checks.count { it.status == CheckStatus.Attention }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-    // The one thing that needs attention gets the block of colour. Everything else stays in the white card.
+    // The one thing that needs attention gets its own card. Everything else stays in the list card.
     if (attention > 0) OliveBlock(
-        tint = OliveTint.Sun,
-        curve = OliveCurve.TopEnd,
+        tint = OliveTint.Gold,
         modifier = Modifier.fillMaxWidth().testTag("profile_check_attention"),
     ) {
         Text(

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="fitness_diary_log">سجّل</string>
     <string name="fitness_diary_log_meal">سجّل في %1$s</string>
     <string name="fitness_diary_breakfast">الفطور</string>
     <string name="fitness_diary_lunch">الغداء</string>

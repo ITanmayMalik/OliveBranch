@@ -504,24 +504,20 @@ internal fun SafeAppUpdateReminder() {
         update.required -> stringResource(R.string.app_update_required)
         else -> stringResource(R.string.fb_home3_update_available)
     }
-    val colors = MaterialTheme.colorScheme
-    Surface(
+    // Same quiet button as its neighbours in the bar.
+    com.olive.app.ui.shared.OliveFilledTonalIconButton(
         onClick = update.onDownload,
-        modifier = Modifier.size(OlivePrivateLayout.HeaderActionSize).testTag("safe_update_reminder")
-            .semantics { role = Role.Button },
+        modifier = Modifier.size(48.dp).testTag("safe_update_reminder"),
         shape = CircleShape,
-        color = colors.primary,
-        contentColor = colors.onPrimary,
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             BadgedBox(badge = { if (update.required) Badge(Modifier.testTag("safe_update_badge")) }) {
-                Icon(Icons.Outlined.FileDownload, contentDescription = status)
+                Icon(Icons.Outlined.FileDownload, contentDescription = status, Modifier.size(26.dp))
             }
+            // A ring appears only while the update is downloading.
             if (progress != null) CircularProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxSize().padding(3.dp).testTag("safe_update_progress"),
-                color = colors.onPrimary,
-                trackColor = colors.onPrimary.copy(alpha = .3f),
             )
         }
     }

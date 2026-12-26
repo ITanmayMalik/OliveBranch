@@ -1,6 +1,10 @@
 // Reply, reactions and copy for chat messages, plus the swipe that starts a reply.
 package com.olive.app.ui.users.shared.messaging
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -21,6 +25,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -32,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
@@ -92,14 +98,26 @@ internal fun MessageActionsMenu(
     onReply: (() -> Unit)?, onReact: ((String?) -> Unit)?, onUnsend: (() -> Unit)?,
 ) {
     val context = LocalContext.current
-    DropdownMenu(expanded, onDismiss) {
-        if (onReact != null) Row(Modifier.padding(horizontal = 8.dp)) {
-            Reaction.entries.forEach { reaction ->
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        containerColor = RaisedPaper,
+        shadowElevation = 10.dp,
+        border = if (LocalOliveDark.current) BorderStroke(1.dp, OliveHairline) else null,
+    ) {
+        if (onReact != null) Row(
+            Modifier.padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Reaction.entries.forEachIndexed { index, reaction ->
                 val chosen = ownReaction == reaction.code
                 val name = stringResource(reaction.label)
                 IconButton(
                     onClick = { onDismiss(); onReact(if (chosen) null else reaction.code) },
-                    modifier = Modifier.size(48.dp).testTag("react_${reaction.code}"),
+                    modifier = Modifier.size(48.dp).olivePop(Unit, onEntry = true, delayMillis = index * 35)
+                        .background(if (chosen) OliveTint.Olive.soft else Color.Transparent, CircleShape)
+                        .testTag("react_${reaction.code}"),
                 ) {
                     Icon(
                         reaction.icon, name,
@@ -180,13 +198,14 @@ internal fun SwipeToReply(key: Any, onReply: (() -> Unit)?, content: @Composable
 @Composable
 internal fun QuoteBlock(author: String?, quote: String, onClick: () -> Unit) {
     Surface(
+        onClick = onClick,
         color = LocalContentColor.current.copy(alpha = .14f),
         contentColor = LocalContentColor.current,
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.padding(bottom = 6.dp).clickable(onClick = onClick).testTag("message_quote"),
+        modifier = Modifier.padding(bottom = 6.dp).testTag("message_quote"),
     ) {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-            author?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+            author?.let { Text(it, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold) }
             Text(quote, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -194,7 +213,9 @@ internal fun QuoteBlock(author: String?, quote: String, onClick: () -> Unit) {
 
 /** The reactions under a bubble. Tapping your own removes it. */
 @Composable
-internal fun ReactionChips(reactions: Map<String, String>, currentUid: String, onRemove: (() -> Unit)?) {
+internal fun ReactionChips(
+    reactions: Map<String, String>, currentUid: String, onRemove: (() -> Unit)?, initial: Set<String>? = null,
+) {
     val own = reactions[currentUid]
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
         Reaction.entries.forEach { reaction ->
@@ -205,13 +226,17 @@ internal fun ReactionChips(reactions: Map<String, String>, currentUid: String, o
             val yours = if (mine) stringResource(R.string.chat_you) else ""
             Surface(
                 shape = OlivePill,
-                color = OliveTrack,
-                modifier = Modifier.testTag("reaction_${reaction.code}")
+                color = if (mine) OliveTint.Olive.soft else ElevatedPaper,
+                // A reaction chosen while the chat is open pops; older ones stay still.
+                modifier = Modifier.olivePop(count, onEntry = initial != null && reaction.code !in initial)
+                    .oliveLayer(OliveLevel.Group, OlivePill, rim = !mine || LocalOliveDark.current)
+                    .clip(OlivePill)
+                    .testTag("reaction_${reaction.code}")
                     .then(if (mine && onRemove != null) Modifier.clickable(onClick = onRemove) else Modifier)
                     .semantics { contentDescription = name; stateDescription = yours },
             ) {
                 Row(
-                    Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(

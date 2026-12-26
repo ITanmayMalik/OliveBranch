@@ -70,15 +70,6 @@ internal val allWalkthroughTourSteps: List<WalkthroughTourStep> = listOf(
         userOnly = true,
     ),
     WalkthroughTourStep(
-        id = "helper_home",
-        topicId = "private_helper",
-        titleRes = R.string.maps_step_helper_title,
-        bodyRes = R.string.wt4_helper_home,
-        tourPage = SafePage.Home,
-        targetId = "safe_helper",
-        userOnly = true,
-    ),
-    WalkthroughTourStep(
         id = "plan_primary_tab",
         topicId = "safety_plan",
         titleRes = R.string.wt_step_plan_primary_tab_title,

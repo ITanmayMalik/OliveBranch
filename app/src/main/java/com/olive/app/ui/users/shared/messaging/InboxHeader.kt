@@ -95,7 +95,7 @@ internal fun InboxListTools(
                         else -> R.string.inbox_rail_recent
                     },
                 ),
-                Modifier.weight(1f),
+                Modifier.weight(1f).oliveSwap(showingArchived to unreadOnly),
             )
             if (searching || searchAvailable) OliveIconButton(
                 onClick = {
@@ -116,6 +116,7 @@ internal fun InboxListTools(
         if (searching) ChatListSearch(
             query,
             onQueryChange,
+            modifier = Modifier.oliveSwap(Unit, onEntry = true),
             requestFocus = searchOpen,
         )
     }
@@ -140,6 +141,8 @@ private fun InboxOptions(
         DropdownMenu(
             expanded = menu,
             onDismissRequest = { menu = false },
+            shape = MaterialTheme.shapes.large,
+            containerColor = RaisedPaper,
             properties = PopupProperties(focusable = true, securePolicy = SecureFlagPolicy.SecureOn),
         ) {
             DropdownMenuItem(

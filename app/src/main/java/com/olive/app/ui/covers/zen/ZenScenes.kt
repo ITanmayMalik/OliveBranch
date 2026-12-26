@@ -22,7 +22,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
 import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.SMALL_BREATH_CIRCLE
@@ -88,7 +90,7 @@ internal fun ZenLotus(
                 val outer = full * (.58f + .36f * open)
                 repeat(8) { drawPetal(center, outer, full * (.15f + .07f * open), it * 45f, ZenColor.grape, ZenColor.violet, dark) }
                 val inner = full * (.50f + .24f * open)
-                repeat(8) { drawPetal(center, inner, full * (.13f + .06f * open), it * 45f + 22.5f, Color(0xFF8E62D9), ZenColor.lilac, dark) }
+                repeat(8) { drawPetal(center, inner, full * (.13f + .06f * open), it * 45f + 22.5f, Color(0xFF7F80DA), ZenColor.lilac, dark) }
             }
             if (resting) {
                 drawCircle(ZenColor.marigold, full * .17f)
@@ -129,8 +131,8 @@ internal fun ZenMark(modifier: Modifier = Modifier) {
     Canvas(modifier.aspectRatio(1.35f)) {
         val base = Offset(size.width / 2f, size.height * .96f)
         val length = size.height * .92f
-        val shades = if (dark) listOf(Color(0xFF8E62D9), Color(0xFFAE8AF0), ZenColor.petal)
-        else listOf(ZenColor.violet, Color(0xFF9468DB), Color(0xFFC7A6FA))
+        val shades = if (dark) listOf(Color(0xFF7F80DA), Color(0xFFA3A6F2), ZenColor.petal)
+        else listOf(ZenColor.violet, Color(0xFF7F80DA), Color(0xFFB4B8F8))
         listOf(-66f to 0, 66f to 0, -34f to 1, 34f to 1, 0f to 2).forEach { (angle, shade) ->
             rotate(angle, base) { drawPath(petalPath(base, length * (.8f + shade * .1f), size.height * .22f), shades[shade]) }
         }
@@ -142,19 +144,36 @@ internal fun ZenMark(modifier: Modifier = Modifier) {
 internal fun ZenScenePicture(scene: ZenScene, drift: FloatState, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         if (size.minDimension <= 0f) return@Canvas
-        val time = drift.floatValue
-        when (scene) {
-            ZenScene.RIPPLES -> drawRipples(time)
-            ZenScene.DUSK -> drawDusk(time)
-            ZenScene.LEAVES -> drawLeaves(time)
-            ZenScene.RAIN -> drawRain(time)
-        }
+        clipRect { drawFittedScene(scene, drift.floatValue) }
     }
 }
 
-/** Layered violet water: light below the surface, a slow swell and spreading rings. */
+/** Scenes are drawn for a large page, so a small picture shows the whole scene shrunk. */
+internal fun DrawScope.drawFittedScene(scene: ZenScene, time: Float) {
+    val real = size
+    val fit = (size.minDimension / 200.dp.toPx()).coerceAtMost(1f)
+    scale(fit, Offset.Zero) {
+        drawContext.size = Size(real.width / fit, real.height / fit)
+        drawZenScene(scene, time)
+        drawContext.size = real
+    }
+}
+
+/** Draws [scene] as it looks after [time] seconds. */
+internal fun DrawScope.drawZenScene(scene: ZenScene, time: Float) = when (scene) {
+    ZenScene.RIPPLES -> drawRipples(time)
+    ZenScene.DUSK -> drawDusk(time)
+    ZenScene.LEAVES -> drawLeaves(time)
+    ZenScene.RAIN -> drawRain(time)
+    ZenScene.SUNRISE -> drawSunrise(time)
+    ZenScene.SHORE -> drawShore(time)
+    ZenScene.PEAKS -> drawPeaks(time)
+    ZenScene.BAMBOO -> drawBamboo(time)
+}
+
+/** Layered blue water: light below the surface, a slow swell and spreading rings. */
 private fun DrawScope.drawRipples(time: Float) {
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF5B3BB0), Color(0xFF3F2A8C), Color(0xFF231653))))
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF3A7C9C), Color(0xFF2A5488), Color(0xFF1A2A5C))))
     drawCaustics(time)
     drawSwell(time)
     drawSpreadingRings(time, listOf(Offset(.5f, .55f) to 0f, Offset(.16f, .24f) to .35f, Offset(.86f, .8f) to .7f))
@@ -162,7 +181,7 @@ private fun DrawScope.drawRipples(time: Float) {
 
 /** Soft rain on a still pond. Each drop leaves its own small rings. */
 private fun DrawScope.drawRain(time: Float) {
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF31509E), Color(0xFF243A80), Color(0xFF172050))))
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF45658C), Color(0xFF2E4774), Color(0xFF1A2650))))
     drawCaustics(time, Color(0xFF7FA6FF))
     repeat(18) { drop ->
         val beat = time / (3.2f + drop % 4 * .7f) + drop * .379f
@@ -187,7 +206,7 @@ private fun DrawScope.drawRain(time: Float) {
 
 /** Golden moon over layered hills, with a few faint stars and its light on the water. */
 private fun DrawScope.drawDusk(time: Float) {
-    drawRect(Brush.verticalGradient(listOf(ZenColor.night, Color(0xFF43216B), Color(0xFF8A3A68), Color(0xFFB4553F))))
+    drawRect(Brush.verticalGradient(listOf(ZenColor.night, Color(0xFF2B2D66), Color(0xFF6D4C86), Color(0xFFB57263))))
     repeat(14) { star ->
         val x = fraction(star * .381f + .07f) * size.width
         val y = fraction(star * .617f + .11f) * size.height * .42f
@@ -198,7 +217,7 @@ private fun DrawScope.drawDusk(time: Float) {
     val radius = size.minDimension * .11f
     drawCircle(Brush.radialGradient(listOf(ZenColor.marigold.copy(alpha = .45f), Color.Transparent), moon, radius * 3f), radius * 3f, moon)
     drawCircle(ZenColor.marigold, radius, moon)
-    val hills = listOf(Color(0xFF6A3170) to .58f, Color(0xFF47235F) to .7f, Color(0xFF291545) to .83f)
+    val hills = listOf(Color(0xFF59447F) to .58f, Color(0xFF3A3468) to .7f, Color(0xFF23244F) to .83f)
     hills.forEachIndexed { layer, (color, level) ->
         val path = Path().apply {
             moveTo(0f, size.height)
@@ -215,7 +234,7 @@ private fun DrawScope.drawDusk(time: Float) {
     // A strip of water in front catches the light.
     val shore = size.height * .84f
     drawRect(
-        Brush.verticalGradient(listOf(Color(0xFF3A1D5C), ZenColor.night), shore, size.height),
+        Brush.verticalGradient(listOf(Color(0xFF34315F), ZenColor.night), shore, size.height),
         Offset(0f, shore), Size(size.width, size.height - shore),
     )
     repeat(7) { line ->
@@ -226,9 +245,9 @@ private fun DrawScope.drawDusk(time: Float) {
     drawSwell(time, .84f)
 }
 
-/** Warm leaves drifting down over plum water. */
+/** Warm leaves drifting down over still water. */
 private fun DrawScope.drawLeaves(time: Float) {
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF9A3B5E), Color(0xFF6B2A5C), Color(0xFF371748))))
+    drawRect(Brush.verticalGradient(listOf(Color(0xFFA25C50), Color(0xFF774461), Color(0xFF33264F))))
     drawCircle(
         Brush.radialGradient(
             listOf(ZenColor.marigold.copy(alpha = .30f), Color.Transparent),

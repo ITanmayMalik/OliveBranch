@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_groups_how">Trouvez quatre groupes de quatre mots.\nSélectionnez quatre mots, puis appuyez sur Valider.\nTrois bons mots affichent « Presque ». Quatre erreurs terminent la journée.</string>
+    <string name="games_groups_one_away">Presque</string>
+    <string name="games_groups_mistakes_left">Erreurs restantes : %1$d sur %2$d</string>
+    <string name="games_groups_selected">Sélectionné</string>
+    <string name="games_groups_not_selected">Non sélectionné</string>
+    <string name="games_groups_band">%1$s, niveau %2$d : %3$s</string>
+</resources>

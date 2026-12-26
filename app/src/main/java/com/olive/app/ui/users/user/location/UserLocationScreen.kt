@@ -41,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -71,6 +72,7 @@ import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveAvatar
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.oliveScrollbar
+import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.user.dashboard.LocalBackgroundLocationPermissionRequest
 import com.olive.app.ui.users.user.dashboard.LocalLocationPermissionRequest
@@ -661,6 +663,7 @@ internal fun LocationShareFriendPicker(
         label = { Text(stringResource(R.string.location_search_friends)) },
         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
         singleLine = true,
+        colors = oliveTextFieldColors(),
     )
     if (matches.isEmpty()) {
         Text(stringResource(R.string.location_no_matching_friends), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -678,10 +681,11 @@ internal fun LocationShareFriendPicker(
             val checked = friend.uid in selected
             val contactName = contactNames[friend.uid]?.takeIf(String::isNotBlank)
             Row(
-                Modifier.fillMaxWidth().height(rowHeight).testTag("location_friend_${friend.uid}")
+                Modifier.fillMaxWidth().height(rowHeight).clip(MaterialTheme.shapes.medium)
+                    .testTag("location_friend_${friend.uid}")
                     .toggleable(checked, enabled = enabled, role = Role.Checkbox) {
                         onSelectionChange(friend.uid, it)
-                    }.padding(end = 12.dp),
+                    }.padding(end = OliveSpace.md),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {

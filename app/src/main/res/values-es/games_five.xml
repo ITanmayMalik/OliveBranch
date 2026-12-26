@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_five_how">Adivina la palabra oculta de cinco letras en seis intentos.\nUn punto indica una letra correcta en el lugar correcto.\nUn anillo indica una letra que está en la palabra, pero en otro lugar.\nSin marca, la letra no está en la palabra.</string>
+    <string name="games_five_right">letra correcta en el lugar correcto</string>
+    <string name="games_five_near">en la palabra, en otro lugar</string>
+    <string name="games_five_miss">no está en la palabra</string>
+    <string name="games_five_empty">vacía</string>
+    <string name="games_five_typed">escrita</string>
+    <string name="games_five_tile">%1$s, %2$s</string>
+</resources>

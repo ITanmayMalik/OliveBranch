@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_dots_how">ضع كل قطعة دومينو من الصينية على اللوح. كل قطعة تغطي مربعين متجاورين.\nلكل منطقة ملونة قاعدة لنقاطها: مجموع، أو كلها متساوية، أو كلها مختلفة، أو أكبر من عدد أو أصغر منه.\nاسحب قطعة إلى اللوح، أو اضغط عليها لتدويرها ثم اضغط على مربع.\nاضغط على قطعة موضوعة لإعادتها. التلميح يضع قطعة صحيحة واحدة ويُحسب تلميحا.</string>
+    <string name="games_dots_unavailable">تعذر تحميل هذا اللغز.</string>
+    <string name="games_dots_no_fit">هذه القطعة لا تناسب هنا</string>
+    <string name="games_dots_pick_first">اضغط على قطعة في الصينية أولا</string>
+    <string name="games_dots_rules_broken">وُضعت كل القطع، لكن هناك قاعدة مكسورة</string>
+    <string name="games_dots_hint_used">تم وضع قطعة لك (تلميح)</string>
+    <string name="games_dots_hint_none">كل القطع في مكانها الصحيح</string>
+    <string name="games_dots_place_here">ضع القطعة المختارة هنا</string>
+    <string name="games_dots_turn">أدِر القطعة</string>
+    <string name="games_dots_tray_spoken">قطعة بها %1$d و%2$d نقاط</string>
+    <string name="games_dots_cell_empty">فارغ</string>
+    <string name="games_dots_cell_dots">%1$d نقاط</string>
+    <string name="games_dots_cell_spoken">الصف %1$d، العمود %2$d، المنطقة %3$s، %4$s</string>
+    <string name="games_dots_rule_sum">المجموع %1$d</string>
+    <string name="games_dots_rule_equal">كلها متساوية</string>
+    <string name="games_dots_rule_different">كلها مختلفة</string>
+    <string name="games_dots_rule_more">كل واحدة أكبر من %1$d</string>
+    <string name="games_dots_rule_less">كل واحدة أصغر من %1$d</string>
+    <string name="games_dots_rule_free">بلا قاعدة</string>
+</resources>

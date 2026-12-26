@@ -127,9 +127,8 @@ class FitnessScreensUiDeepTest {
             listOf(
                 R.string.activity,
                 R.string.fitness_vitals,
-                R.string.nutrition,
-                R.string.fitness_coach_tab,
-                R.string.home,
+                R.string.fitring_food,
+                R.string.today,
             ).forEach { tabRes ->
                 compose.onNodeWithContentDescription(context.getString(tabRes)).performClick()
                 compose.mainClock.advanceTimeBy(250)

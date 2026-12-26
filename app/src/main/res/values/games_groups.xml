@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_groups_how">Find four groups of four words.\nSelect four words, then press Submit.\nThree right shows “One away”. Four mistakes end the day.</string>
+    <string name="games_groups_one_away">One away</string>
+    <string name="games_groups_mistakes_left">Mistakes left: %1$d of %2$d</string>
+    <string name="games_groups_selected">Selected</string>
+    <string name="games_groups_not_selected">Not selected</string>
+    <string name="games_groups_band">%1$s, level %2$d: %3$s</string>
+</resources>

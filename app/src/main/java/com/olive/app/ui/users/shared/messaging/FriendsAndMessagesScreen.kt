@@ -147,7 +147,7 @@ internal fun MessagesScreen(
                     ),
                     listState = listState,
                 )
-                VerticalDivider()
+                VerticalDivider(color = OliveHairline)
                 if (active == null) Box(
                     Modifier.weight(1f).fillMaxHeight().padding(horizontal = OliveSpace.lg)
                         .padding(bottom = OlivePrivateLayout.FloatingActionClearance),
@@ -157,7 +157,7 @@ internal fun MessagesScreen(
                         icon = Icons.Outlined.Forum,
                         title = stringResource(R.string.friends_messages),
                         message = stringResource(R.string.select_a_friend_or_conversation_to_start_messaging),
-                        tint = OliveTint.Lilac,
+                        tint = OliveTint.Plum,
                     )
                 } else ChatPane(session, currentUid, session.accountRole == AccountRole.USER, chatExit, Modifier.weight(1f).fillMaxHeight())
             } else if (active == null) MessagingSidebar(

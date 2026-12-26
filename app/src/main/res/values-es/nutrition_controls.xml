@@ -14,7 +14,6 @@
     <string name="nutrition_water_goal">Objetivo diario</string>
     <string name="nutrition_water_progress">Agua: %1$d de %2$d ml. Toca para añadir.</string>
     <string name="nutrition_water_minus">Quitar 250 ml de agua</string>
-    <string name="nutrition_water_plus">Añadir 250 ml de agua</string>
     <string name="nutrition_edit_food">Editar alimento</string>
     <string name="nutrition_edit_details">Editar detalles</string>
     <string name="nutrition_recent_foods">Registrados recientemente</string>

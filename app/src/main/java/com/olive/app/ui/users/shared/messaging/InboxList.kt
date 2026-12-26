@@ -106,6 +106,9 @@ internal fun MessagingSidebar(
     val message = session.message
     val dismissMessage: () -> Unit = { session.runtime.state.message = null }
 
+    // The list below settles in again when the tab, filter or folder changes.
+    val swap = Modifier.oliveSwap(listOf(ticketChats, showingArchived, supportFilter, showingRequests, unreadOnly))
+
     Column(modifier.background(MaterialTheme.colorScheme.background)) {
         if (!LocalPrivateFrame.current || role != AccountRole.USER) InboxStandaloneHeader(session, organizationAccount, exit)
         LazyColumn(
@@ -114,7 +117,7 @@ internal fun MessagingSidebar(
             // The last row clears the Quick Exit button that floats at the bottom end.
             contentPadding = PaddingValues(
                 start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.md,
-                bottom = com.olive.app.ui.shared.LocalPrivateBottomClearance.current,
+                bottom = LocalPrivateBottomClearance.current,
             ),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
@@ -192,7 +195,7 @@ internal fun MessagingSidebar(
                 )
             }
             if (!loading && !messaging.conversationLoadFailed && visibleConversations.isEmpty()) item("chat_empty") {
-                InboxEmpty(
+                Box(swap) { InboxEmpty(
                     queryActive = query.isNotBlank(),
                     unreadFiltered = unreadOnly && list.isNotEmpty(),
                     archived = showingArchived,
@@ -202,11 +205,11 @@ internal fun MessagingSidebar(
                     clearUnread = { unreadOnly = false },
                     hasContacts = messaging.friends.isNotEmpty(),
                     onAdd = addSomeone,
-                )
+                ) }
             }
             items(visibleConversations, key = { "conversation-${it.id}" }) { conversation ->
                 ConversationRow(
-                    conversation, currentUid, role, Modifier.animateItem().fillMaxWidth(),
+                    conversation, currentUid, role, Modifier.animateItem().then(swap).fillMaxWidth(),
                     unread = session.messages.isUnread(conversation),
                     onOpen = { session.messages.openConversation(conversation) },
                     onActions = { overlay = InboxOverlay.Conversation(conversation) },

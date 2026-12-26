@@ -1,7 +1,16 @@
-// The Expressive look of the private area: five soft tints, playful icon shapes and blocks of colour.
+// Natural accents of the private area: five soft tints, one icon shape and calm topic cards.
 package com.olive.app.ui.shared
 
+import kotlin.math.sin
+import kotlin.math.cos
+import kotlin.math.PI
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,39 +25,36 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
- * The five accent families. [soft] fills blocks and icon shapes, [solid] is the readable colour on top of it.
- * They are the same values as the website.
+ * The natural accent families. [soft] fills tiles, [solid] is the readable text colour on top of it, and [fill] is the
+ * livelier colour of an icon badge.
  */
 internal enum class OliveTint(
     internal val lightSoft: Color,
     internal val lightSolid: Color,
     internal val darkSoft: Color,
     internal val darkSolid: Color,
+    private val lightFill: Color,
+    private val darkFill: Color,
 ) {
-    Mint(Color(0xFFCDEEDB), Color(0xFF1A6B46), Color(0xFF1F3D2E), Color(0xFFA9E5C3)),
-    Sun(Color(0xFFFFE3A3), Color(0xFF7A4B00), Color(0xFF42351A), Color(0xFFFFD98A)),
-    Rose(Color(0xFFFFD0DA), Color(0xFF8F1F4B), Color(0xFF48262F), Color(0xFFFFB9CB)),
-    Sky(Color(0xFFCFE0FF), Color(0xFF1D4F91), Color(0xFF22344F), Color(0xFFB3D0FF)),
-    Lilac(Color(0xFFE2D5FF), Color(0xFF5A3AA0), Color(0xFF372C53), Color(0xFFD3C2FF));
+    Olive(Color(0xFFE0EBD6), Color(0xFF4C6330), Color(0xFF3F5C22), Color(0xFFC4DE88), Color(0xFF5B7F35), Color(0xFF9CCB55)),
+    Gold(Color(0xFFF6E8C4), Color(0xFF755010), Color(0xFF6B4A0C), Color(0xFFFFD57A), Color(0xFFB67E17), Color(0xFFF2B544)),
+    Clay(Color(0xFFF3DFD3), Color(0xFF8D4526), Color(0xFF7A3A20), Color(0xFFFFC2A3), Color(0xFFC5613D), Color(0xFFF28C63)),
+    Sky(Color(0xFFDBE7EA), Color(0xFF30606F), Color(0xFF15546B), Color(0xFFAEE3F5), Color(0xFF2F7F99), Color(0xFF62BFE0)),
+    Plum(Color(0xFFE8DEE8), Color(0xFF66446A), Color(0xFF5C3569), Color(0xFFEFC4F7), Color(0xFF8B5A96), Color(0xFFCE93E0)),
+    Teal(Color(0xFFD5E8E1), Color(0xFF22655A), Color(0xFF10594B), Color(0xFF9CE8D4), Color(0xFF27857A), Color(0xFF50CBB2));
 
     internal val soft: Color
         @Composable get() = if (LocalOliveDark.current) darkSoft else lightSoft
@@ -56,18 +62,23 @@ internal enum class OliveTint(
     internal val solid: Color
         @Composable get() = if (LocalOliveDark.current) darkSolid else lightSolid
 
-    /** Icon or text colour on a [solid] fill. */
+    /** Badge colour. Only icons go on it, not text. */
+    internal val fill: Color
+        @Composable get() = if (LocalOliveDark.current) darkFill else lightFill
+
+    /** Icon or text colour on a [solid] or [fill] background. */
     internal val onSolid: Color
         @Composable get() = if (LocalOliveDark.current) OliveDepth.charcoal else Color.White
 }
 
 /** The tint family of a named accent, or null for colours outside the five families, such as error red. */
 internal fun oliveTintOf(accent: Color): OliveTint? = when (accent) {
-    OliveTileColor.Leaf, OliveTileColor.Teal, OliveDepth.petrol -> OliveTint.Mint
-    OliveTileColor.Honey -> OliveTint.Sun
-    OliveTileColor.Rose -> OliveTint.Rose
+    OliveTileColor.Leaf, OliveDepth.petrol -> OliveTint.Olive
+    OliveTileColor.Teal -> OliveTint.Teal
+    OliveTileColor.Honey -> OliveTint.Gold
+    OliveTileColor.Rose -> OliveTint.Clay
     OliveTileColor.Sky -> OliveTint.Sky
-    OliveTileColor.Plum -> OliveTint.Lilac
+    OliveTileColor.Plum -> OliveTint.Plum
     else -> null
 }
 
@@ -97,65 +108,72 @@ internal object OliveShapes {
     val Square: Shape = RoundedCornerShape(38)
 }
 
-/** Every accent keeps its own outline, so features stay recognisable without relying on colour. */
-internal fun oliveShapeOf(accent: Color): Shape = when (accent) {
-    OliveTileColor.Leaf, OliveDepth.petrol -> OliveShapes.Cookie
-    OliveTileColor.Teal -> OliveShapes.Circle
-    OliveTileColor.Honey -> OliveShapes.Burst
-    OliveTileColor.Rose -> OliveShapes.Clover
-    OliveTileColor.Sky -> OliveShapes.Flower
-    else -> OliveShapes.Square
-}
+/** Every colour keeps its own outline, so features stay recognisable without relying on colour. */
+internal val OliveTint.shape: Shape
+    get() = when (this) {
+        OliveTint.Olive -> OliveShapes.Cookie
+        OliveTint.Gold -> OliveShapes.Cookie
+        OliveTint.Clay -> OliveShapes.Clover
+        OliveTint.Sky -> OliveShapes.Flower
+        OliveTint.Plum -> OliveShapes.Square
+        OliveTint.Teal -> OliveShapes.Circle
+    }
+
+/** Plain rounded outline for pictures and markers that are not feature icons. */
+internal val OliveIconShape: Shape = RoundedCornerShape(32)
 
 /**
- * Decorative icon on a playful shape.
+ * Decorative icon on the outline of its colour.
  *
- * @param solid Fills the shape with the strong colour. Use it on a block of the same tint.
+ * @param solid Fills the shape with the strong colour. Use it on a fill of the same tint.
  */
 @Composable
 internal fun OliveShapeIcon(
     icon: ImageVector,
     tint: OliveTint,
-    shape: Shape,
+    shape: Shape = tint.shape,
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
     solid: Boolean = false,
 ) {
-    Box(modifier.size(size).background(if (solid) tint.solid else tint.soft, shape), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).background(if (solid) tint.fill else tint.soft, shape), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = null, Modifier.size(size * .5f), tint = if (solid) tint.onSolid else tint.solid)
     }
 }
 
-/** Which corner of a colour block is stretched into a big curve. */
-internal enum class OliveCurve { None, TopEnd, BottomEnd }
+/** Plain soft fill in a feature's colour. Quiet enough for a whole grid of them. */
+@Composable
+internal fun Modifier.oliveWash(tint: OliveTint): Modifier = background(tint.soft)
 
-/** Very round block outline with one optional big curve. */
-internal fun oliveBlockShape(curve: OliveCurve = OliveCurve.None): Shape = RoundedCornerShape(
-    topStart = 32.dp,
-    topEnd = if (curve == OliveCurve.TopEnd) 64.dp else 32.dp,
-    bottomEnd = if (curve == OliveCurve.BottomEnd) 64.dp else 32.dp,
-    bottomStart = 32.dp,
-)
+/** Raised card surface for content that is not itself a Material card. */
+@Composable
+internal fun Modifier.oliveCardFace(shape: Shape = oliveBlockShape()): Modifier =
+    oliveLayer(OliveLevel.Card, shape).clip(shape).background(ElevatedPaper)
+
+/** Outline of every topic card. */
+internal fun oliveBlockShape(): Shape = RoundedCornerShape(26.dp)
 
 /**
- * Flat block of colour that groups one topic. Put white [OliveCard]s, rows or buttons on top of it.
+ * Card that groups one topic. Its heading carries the topic's tint, so the card itself stays calm.
  *
- * @param title Optional bold heading at the top of the block.
+ * @param title Optional bold heading at the top of the card.
  */
 @Composable
 internal fun OliveBlock(
     tint: OliveTint,
     modifier: Modifier = Modifier,
     title: String? = null,
-    curve: OliveCurve = OliveCurve.None,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(modifier.fillMaxWidth(), shape = oliveBlockShape(curve), color = tint.soft, contentColor = Ink) {
-        Column(Modifier.fillMaxWidth().padding(OliveSpace.xl), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+    Surface(
+        modifier.fillMaxWidth().oliveLayer(OliveLevel.Card, oliveBlockShape()),
+        shape = oliveBlockShape(), color = ElevatedPaper, contentColor = Ink,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
             if (!title.isNullOrBlank()) {
-                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = tint.solid)
             }
-            content()
+            CompositionLocalProvider(LocalOliveInset provides true) { content() }
         }
     }
 }
@@ -164,17 +182,14 @@ internal fun OliveBlock(
 @Composable
 internal fun OliveBlock(
     onClick: () -> Unit,
-    tint: OliveTint,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    curve: OliveCurve = OliveCurve.None,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    OliveActionSurface(
-        onClick = onClick, modifier = modifier, enabled = enabled,
-        shape = oliveBlockShape(curve), color = tint.soft, contentColor = Ink,
-    ) {
-        Column(Modifier.fillMaxWidth().padding(OliveSpace.xl), verticalArrangement = Arrangement.spacedBy(OliveSpace.md), content = content)
+    OliveActionSurface(onClick = onClick, modifier = modifier, enabled = enabled, shape = oliveBlockShape(), contentColor = Ink) {
+        CompositionLocalProvider(LocalOliveInset provides true) {
+            Column(Modifier.fillMaxWidth().padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.md), content = content)
+        }
     }
 }
 
@@ -191,7 +206,7 @@ internal fun OliveIdeas(ideas: List<OliveIdea>, modifier: Modifier = Modifier, t
         ideas.forEach { idea ->
             Surface(
                 Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-                shape = RoundedCornerShape(28.dp), color = idea.tint.soft, contentColor = Ink,
+                shape = oliveBlockShape(), color = idea.tint.soft, contentColor = Ink,
             ) {
                 Row(
                     Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),

@@ -1,6 +1,20 @@
 // Full-screen note and incident editor: words on paper in the colour of their kind, with a fixed bar of tools at the bottom.
 package com.olive.app.ui.users.user.notes
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import com.olive.app.ui.shared.OliveArrive
+import com.olive.app.ui.shared.OliveLevel
+import com.olive.app.ui.shared.OliveTint
+import com.olive.app.ui.shared.isMotionEnabled
+import com.olive.app.ui.shared.oliveBlockShape
+import com.olive.app.ui.shared.oliveLayer
+import com.olive.app.ui.shared.rememberOliveMotion
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -74,7 +88,6 @@ import com.olive.app.data.account.PrivateEntryKind
 import com.olive.app.data.location.AddressSuggestion
 import com.olive.app.data.location.MapLocationPoint
 import com.olive.app.data.safety.SafetyDocument
-import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.LocalBottomEndReserve
 import com.olive.app.ui.shared.LocalTopEndReserve
@@ -162,7 +175,33 @@ internal fun NoteEditorScreen(
             onBodyChange(next)
         }
     }
-    Column(Modifier.fillMaxSize().oliveBackPreview(backProgress).background(MaterialTheme.colorScheme.background)) {
+    val context = LocalContext.current
+    val motion = rememberOliveMotion()
+    // The page grows out of the board, like a card being opened.
+    val opening = remember { Animatable(if (isMotionEnabled(context)) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (motion) opening.animateTo(1f, tween(300, easing = OliveArrive))
+    }
+    val paperFill by animateColorAsState(
+        noteShade(kind),
+        if (motion) tween(220) else snap(),
+        label = "note paper shade",
+    )
+    val paperAccent by animateColorAsState(
+        noteAccent(kind),
+        if (motion) tween(220) else snap(),
+        label = "note paper accent",
+    )
+    val paperShape = oliveBlockShape()
+    Column(
+        Modifier.fillMaxSize()
+            .graphicsLayer {
+                alpha = opening.value
+                scaleX = .94f + .06f * opening.value
+                scaleY = scaleX
+            }
+            .oliveBackPreview(backProgress).background(MaterialTheme.colorScheme.background),
+    ) {
         EditorTopBar(session, entry, editingId, formatter, editorTitleFocus, onBack, onTrash, onSave)
         if (scrolled) HorizontalDivider(color = OliveHairline)
         LazyColumn(
@@ -176,9 +215,12 @@ internal fun NoteEditorScreen(
             item { EntryKindSegmented(kind = kind, onSelect = onKindChange) }
             item {
                 Column(
-                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(noteShade(kind))
-                        .border(1.dp, noteAccent(kind).copy(alpha = .35f), MaterialTheme.shapes.large)
-                        .padding(OliveSpace.md),
+                    Modifier.fillMaxWidth()
+                        .oliveLayer(OliveLevel.Card, paperShape, rim = false)
+                        .clip(paperShape)
+                        .background(paperFill)
+                        .border(1.dp, paperAccent.copy(alpha = .22f), paperShape)
+                        .padding(OliveSpace.lg),
                     verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 ) {
                     OutlinedTextField(
@@ -187,6 +229,7 @@ internal fun NoteEditorScreen(
                         label = { Text(stringResource(R.string.title_optional)) },
                         textStyle = MaterialTheme.typography.titleLarge,
                         singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
                         colors = oliveTextFieldColors(),
                         enabled = !session.busy,
                         modifier = Modifier.fillMaxWidth().testTag("private_entry_title").keepVisibleWhileTyping(),
@@ -217,6 +260,7 @@ internal fun NoteEditorScreen(
                             label = { Text(bodyLabel) },
                             isError = bodyMissing,
                             textStyle = MaterialTheme.typography.bodyLarge,
+                            shape = MaterialTheme.shapes.medium,
                             colors = oliveTextFieldColors(),
                             // Shorter for incidents, so the date and place cards stay in view below it.
                             modifier = Modifier.fillMaxWidth().heightIn(min = if (incident) 128.dp else 240.dp)
@@ -258,7 +302,8 @@ internal fun NoteEditorScreen(
                     ) {
                         Text(
                             stringResource(R.string.notes_keep_files),
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
                             modifier = Modifier.semantics { heading() },
                         )
                         if (incident) Text(
@@ -283,7 +328,10 @@ internal fun NoteEditorScreen(
                     modifier = Modifier.fillMaxWidth().padding(top = OliveSpace.sm).heightIn(min = 52.dp)
                         .testTag("save_private_entry"),
                 ) {
-                    Text(stringResource(if (editingId == null) R.string.save_private_entry else R.string.update_private_entry))
+                    Text(
+                        stringResource(if (editingId == null) R.string.save_private_entry else R.string.update_private_entry),
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             }
             if (entry?.edits?.isNotEmpty() == true) item {
@@ -336,7 +384,7 @@ private fun EditorTopBar(
             Text(
                 pageTitle,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.testTag("private_editor_title")
                     .focusRequester(titleFocus).focusable()
@@ -349,6 +397,8 @@ private fun EditorTopBar(
                 stringResource(R.string.notes_keep_edited_at, formatter.format(Instant.ofEpochMilli(entry.updatedAt))),
                 style = MaterialTheme.typography.bodySmall,
                 color = Muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         if (entry != null) IconButton(
@@ -500,23 +550,34 @@ private fun EditorTool(
     active: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val green = OliveTint.Olive
+    val motion = rememberOliveMotion()
     val content = when {
         !enabled -> scheme.onSurfaceVariant
         active -> scheme.onPrimary
-        else -> scheme.primary
+        else -> green.solid
     }
+    val fill by animateColorAsState(
+        when {
+            !enabled -> scheme.surfaceVariant
+            active -> scheme.primary
+            else -> green.soft
+        },
+        if (motion) tween(200) else snap(),
+        label = "editor tool",
+    )
     OliveActionSurface(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
         shape = MaterialTheme.shapes.large,
-        color = when {
-            !enabled -> scheme.surfaceVariant
-            active -> scheme.primary
-            else -> ElevatedPaper
-        },
+        color = fill,
         contentColor = content,
-        border = BorderStroke(1.dp, if (enabled) scheme.primary else scheme.outline),
+        border = when {
+            active -> null
+            enabled -> BorderStroke(1.dp, green.solid.copy(alpha = .24f))
+            else -> BorderStroke(1.dp, OliveHairline)
+        },
     ) {
         Column(
             Modifier.heightIn(min = 56.dp).padding(horizontal = OliveSpace.xs, vertical = 6.dp),
@@ -527,6 +588,7 @@ private fun EditorTool(
             Text(
                 label,
                 style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
                 color = content,
                 textAlign = TextAlign.Center,
                 maxLines = 2,

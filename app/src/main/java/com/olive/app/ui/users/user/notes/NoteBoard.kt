@@ -1,6 +1,8 @@
 // The staggered notes board: search, filters, pinned and other cards.
 package com.olive.app.ui.users.user.notes
 
+import com.olive.app.ui.shared.oliveAppear
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,10 +13,12 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.MaterialTheme
@@ -30,9 +34,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.PrivateEntry
 import com.olive.app.data.account.PrivateEntryKind
@@ -40,13 +45,19 @@ import com.olive.app.data.safety.SharedPrivateEntry
 import com.olive.app.ui.shared.AccessibleMessage
 import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.LoadingSkeleton
+import com.olive.app.ui.shared.LocalPrivateBottomClearance
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveEmptyState
 import com.olive.app.ui.shared.OliveIconButton as IconButton
+import com.olive.app.ui.shared.OliveNotice
 import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.OliveTopBar
 import com.olive.app.ui.shared.SkeletonLayout
 import com.olive.app.ui.shared.isMotionEnabled
+import com.olive.app.ui.shared.oliveBump
+import com.olive.app.ui.shared.oliveEaseIn
+import com.olive.app.ui.shared.oliveFreshen
 import com.olive.app.ui.shared.walkthroughTarget
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.navigation.Status
@@ -153,6 +164,7 @@ internal fun NoteBoard(
                 onShare = selected.singleOrNull()?.takeIf { !session.localMode }?.let { entry -> { actions.onShare(entry) } },
                 onTrash = { actions.onTrashSelected(selected) },
             )
+            com.olive.app.ui.shared.LocalPrivateBarFooter.current?.invoke()
         } else {
             BoardTopBar(session, scrolled, ready, trashedCount, actions.onOpenTrash)
             NewEntryButtons(enabled = !session.busy, onNote = actions.onNewNote, onIncident = actions.onNewIncident)
@@ -162,10 +174,11 @@ internal fun NoteBoard(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             state = gridState,
             contentPadding = PaddingValues(
-                start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.xs, bottom = OliveSpace.xxl,
+                start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.xs,
+                bottom = maxOf(OliveSpace.xxl, LocalPrivateBottomClearance.current),
             ),
-            verticalItemSpacing = 10.dp,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalItemSpacing = OliveSpace.md,
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             val wide = StaggeredGridItemSpan.FullLine
             if (session.loadingHistory) {
@@ -174,7 +187,12 @@ internal fun NoteBoard(
             }
             if (session.historyLoadFailed) {
                 item(key = "failed", span = wide) {
-                    AccessibleMessage(stringResource(R.string.ft_notes_load_failed))
+                    OliveNotice(
+                        text = stringResource(R.string.ft_notes_load_failed),
+                        icon = Icons.Outlined.ErrorOutline,
+                        tint = OliveTileColor.Rose,
+                        modifier = Modifier.oliveEaseIn().semantics { liveRegion = LiveRegionMode.Polite },
+                    )
                 }
                 return@LazyVerticalStaggeredGrid
             }
@@ -193,7 +211,10 @@ internal fun NoteBoard(
             if (session.message != null || session.busy) item(key = "status", span = wide) { Status(session) }
             if (filter.active) item(key = "matches", span = wide) {
                 val total = filtered.size + shared.size
-                AccessibleMessage(pluralStringResource(R.plurals.note_search_results_count, total, total))
+                AccessibleMessage(
+                    pluralStringResource(R.plurals.note_search_results_count, total, total),
+                    modifier = Modifier.oliveFreshen(total),
+                )
             }
             if (filtered.isEmpty() && shared.isEmpty()) item(key = "empty", span = wide) {
                 OliveEmptyState(
@@ -209,17 +230,24 @@ internal fun NoteBoard(
             }
             if (pinned.isNotEmpty()) {
                 item(key = "pinned_header", span = wide) { NoteGroupHeader(stringResource(R.string.pinned)) }
-                items(pinned, key = { it.id }) { card(it, if (motion) Modifier.animateItem() else Modifier) }
+                itemsIndexed(pinned, key = { _, it -> it.id }) { index, entry ->
+                    val rise = Modifier.oliveAppear(minOf(index, 4))
+                    card(entry, if (motion) Modifier.animateItem().then(rise) else Modifier)
+                }
                 if (others.isNotEmpty()) item(key = "others_header", span = wide) {
                     NoteGroupHeader(stringResource(R.string.notes_keep_others))
                 }
             }
-            items(others, key = { it.id }) { card(it, if (motion) Modifier.animateItem() else Modifier) }
+            itemsIndexed(others, key = { _, it -> it.id }) { index, entry ->
+                val rise = Modifier.oliveAppear(minOf(index, 4))
+                card(entry, if (motion) Modifier.animateItem().then(rise) else Modifier)
+            }
             if (shared.isNotEmpty()) item(key = "shared_header", span = wide) {
                 NoteGroupHeader(stringResource(R.string.notes_shared_with_you))
             }
-            items(shared, key = { "shared_${it.entry.id}" }) { item ->
-                SharedCard(session, item, formatter, if (motion) Modifier.animateItem() else Modifier)
+            itemsIndexed(shared, key = { _, it -> "shared_${it.entry.id}" }) { index, item ->
+                val rise = Modifier.oliveAppear(minOf(index, 4))
+                SharedCard(session, item, formatter, if (motion) Modifier.animateItem().then(rise) else Modifier)
             }
             // A hint for a blank board only, so it goes once any note exists.
             val blank = session.privateEntries.none { it.deletedAt == null } && session.sharedPrivateEntries.isEmpty()
@@ -241,6 +269,7 @@ private fun BoardTopBar(
             Text(
                 stringResource(R.string.notes_incidents),
                 style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier.semantics { heading() },
             )
         },
@@ -287,6 +316,7 @@ private fun SharedCard(
 @Composable
 private fun TrashCount(count: Int) {
     Badge(
+        modifier = Modifier.oliveBump(count),
         containerColor = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
     ) { Text(count.toString()) }

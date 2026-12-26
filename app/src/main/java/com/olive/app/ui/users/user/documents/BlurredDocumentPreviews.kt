@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -25,7 +24,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -131,15 +129,7 @@ internal fun BlurredDocumentPreviewSurface(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.22f),
-                            0.55f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.28f),
-                        ),
-                    ),
-                )
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.16f)))
             } else {
                 val typeWash = oliveTintWash(documentTypeTint(mimeType), ElevatedPaper)
                 Box(Modifier.fillMaxSize().background(typeWash))
@@ -152,9 +142,9 @@ internal fun BlurredDocumentPreviewSurface(
                 )
                 if (loading) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp).align(Alignment.BottomEnd).padding(6.dp),
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(18.dp),
                         strokeWidth = 2.dp,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
@@ -172,7 +162,7 @@ internal fun BlurredDocumentPreviewSurface(
             }
             if (showTypeBadge) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = OlivePill,
                     color = Color.Black.copy(alpha = 0.76f),
                     contentColor = Color.White,
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
@@ -180,14 +170,14 @@ internal fun BlurredDocumentPreviewSurface(
                     Text(
                         text = stringResource(previewBadgeLabel(mimeType, name)),
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = OliveSpace.sm, vertical = 2.dp),
                     )
                 }
             }
             if ((showEvidenceBadge && document?.evidence == true) || offlineCached) {
                 Row(
                     Modifier.align(Alignment.TopEnd).padding(6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (offlineCached) {
@@ -205,14 +195,14 @@ internal fun BlurredDocumentPreviewSurface(
                     }
                     if (showEvidenceBadge && document?.evidence == true) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = OlivePill,
                             color = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                         ) {
                             Text(
                                 text = stringResource(R.string.evidence),
                                 style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(horizontal = OliveSpace.sm, vertical = 2.dp),
                             )
                         }
                     }
@@ -275,12 +265,12 @@ internal fun OliveStoragePreviewGrid(
             LaunchedEffect(document.id, document.objectKey) {
                 controller.requestPreview(document)
             }
-            OliveOutlinedCard(
-                modifier = Modifier.fillMaxWidth().testTag("olive_storage_${document.id}")
-                    .clickable { onSelect(document) },
-                border = BorderStroke(0.5.dp, OliveHairline),
+            OliveCard(
+                onClick = { onSelect(document) },
+                modifier = Modifier.fillMaxWidth().testTag("olive_storage_${document.id}"),
+                shape = MaterialTheme.shapes.large,
             ) {
-                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(OliveSpace.sm), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                     BlurredDocumentPreviewSurface(
                         document = document,
                         preview = controller.previewFor(document.id),
@@ -383,11 +373,11 @@ internal fun NoteEditorAttachmentsSection(
         attached.chunked(2).forEach { rowDocs ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 rowDocs.forEach { document ->
-                    OliveOutlinedCard(
+                    OliveCard(
                         modifier = Modifier.weight(1f).testTag("note_attachment_card_${document.id}"),
-                        border = BorderStroke(0.5.dp, OliveHairline),
+                        shape = MaterialTheme.shapes.large,
                     ) {
-                        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.padding(OliveSpace.sm), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                             BlurredDocumentPreviewSurface(
                                 document = document,
                                 preview = controller.previewFor(document.id),
@@ -399,7 +389,7 @@ internal fun NoteEditorAttachmentsSection(
                             Row(
                                 Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                             ) {
                                 Text(
                                     text = document.name,
@@ -411,12 +401,12 @@ internal fun NoteEditorAttachmentsSection(
                                 )
                                 OliveIconButton(
                                     onClick = { onRemoveAttachment(document.id) },
-                                    modifier = Modifier.size(32.dp),
+                                    modifier = Modifier.size(48.dp),
                                 ) {
                                     Icon(
                                         Icons.Outlined.Close,
                                         contentDescription = stringResource(R.string.remove),
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 }
                             }
@@ -459,28 +449,19 @@ internal fun SharedEntryAttachmentsSection(
             text = "${stringResource(R.string.attachments)} (${distinctIds.size})",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.semantics { heading() },
         )
         distinctIds.chunked(2).forEach { rowIds ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
                 rowIds.forEach { docId ->
                     val document = controller.documentById(docId)
                     val opening = docId in controller.state.openingDocumentIds
                     val error = controller.state.attachmentErrors[docId]
                     val playable = document == null || pickerMediaKind(document.mimeType) != MediaKind.AUDIO
-                    OliveOutlinedCard(
-                        modifier = Modifier.weight(1f).testTag("shared_entry_attachment_$docId")
-                            .then(
-                                if (playable && viewerUid != null && !opening) {
-                                    Modifier.clickable {
-                                        controller.openShared(viewerUid, docId, onOpenMedia)
-                                    }
-                                } else Modifier,
-                            ),
-                        border = BorderStroke(0.5.dp, OliveHairline),
-                    ) {
-                        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val cardModifier = Modifier.weight(1f).testTag("shared_entry_attachment_$docId")
+                    val cardContent: @Composable ColumnScope.() -> Unit = {
+                        Column(Modifier.padding(OliveSpace.sm), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                             Box {
                                 BlurredDocumentPreviewSurface(
                                     document = document,
@@ -513,6 +494,20 @@ internal fun SharedEntryAttachmentsSection(
                                 )
                             }
                         }
+                    }
+                    if (playable && viewerUid != null && !opening) {
+                        OliveCard(
+                            onClick = { controller.openShared(viewerUid, docId, onOpenMedia) },
+                            modifier = cardModifier,
+                            shape = MaterialTheme.shapes.large,
+                            content = cardContent,
+                        )
+                    } else {
+                        OliveCard(
+                            modifier = cardModifier,
+                            shape = MaterialTheme.shapes.large,
+                            content = cardContent,
+                        )
                     }
                 }
                 if (rowIds.size == 1) Spacer(Modifier.weight(1f))
@@ -619,15 +614,16 @@ internal fun DocumentSharingDialog(
                     onClick = onAddContact,
                     modifier = Modifier.testTag("document_share_add_contact"),
                 ) { Text(stringResource(R.string.docs_v4_add_contact)) }
-            } else OliveButton(onClick = {
-                val namedRecipients = friends.filter { it.uid in selected }.associate { it.uid to it.username }
-                val existingHidden = selected.filter { it in file.allowedUsers && it !in namedRecipients }.associateWith { "" }
-                onSave(existingHidden + namedRecipients)
-            }, enabled = !busy && selected != current, modifier = Modifier.testTag("document_share_save")) {
-                if (busy) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp))
-                }
+            } else OliveButton(
+                onClick = {
+                    val namedRecipients = friends.filter { it.uid in selected }.associate { it.uid to it.username }
+                    val existingHidden = selected.filter { it in file.allowedUsers && it !in namedRecipients }.associateWith { "" }
+                    onSave(existingHidden + namedRecipients)
+                },
+                enabled = !busy && selected != current,
+                loading = busy,
+                modifier = Modifier.testTag("document_share_save"),
+            ) {
                 Text(stringResource(
                     if (selected.isEmpty() && current.isNotEmpty()) R.string.docs_v4_stop_sharing else R.string.share
                 ))

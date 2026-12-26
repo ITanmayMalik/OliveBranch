@@ -3,17 +3,14 @@ package com.olive.app.ui.users.safecontact
 
 import com.olive.app.ui.users.user.dashboard.SignOutConfirmDialog
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,31 +20,43 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.messaging.Friend
 import com.olive.app.data.messaging.VoipSessionState
+import com.olive.app.ui.shared.Ink
+import com.olive.app.ui.shared.LARGE_TEXT_SCALE
+import com.olive.app.ui.shared.LoadingSkeleton
 import com.olive.app.ui.shared.LocalizedIcon as Icon
+import com.olive.app.ui.shared.OliveActionSurface
 import com.olive.app.ui.shared.OliveAvatar
 import com.olive.app.ui.shared.OliveBlock
-import com.olive.app.ui.shared.OliveCard
-import com.olive.app.ui.shared.OliveCurve
+import com.olive.app.ui.shared.OliveButton
+import com.olive.app.ui.shared.OliveCountBadge
+import com.olive.app.ui.shared.OliveFailure
+import com.olive.app.ui.shared.OliveGold
+import com.olive.app.ui.shared.OliveShapeIcon
 import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveChip
 import com.olive.app.ui.shared.OliveEmptyState
-import com.olive.app.ui.shared.OliveFilledTonalButton as FilledTonalButton
 import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveHero
 import com.olive.app.ui.shared.OliveQuickMenuItem
 import com.olive.app.ui.shared.OliveQuickMenuOverlay
-import com.olive.app.ui.shared.OliveRoleTileGrid
 import com.olive.app.ui.shared.OliveRoleTopBar
 import com.olive.app.ui.shared.OliveNotice
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
@@ -56,7 +65,14 @@ import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.OliveTileColor
-import com.olive.app.ui.shared.RoleHubTile
+import com.olive.app.ui.shared.SkeletonLayout
+import com.olive.app.ui.shared.oliveAppear
+import com.olive.app.ui.shared.oliveBlockShape
+import com.olive.app.ui.shared.oliveEaseIn
+import com.olive.app.ui.shared.oliveFreshen
+import com.olive.app.ui.shared.olivePress
+import com.olive.app.ui.shared.rememberOliveInteraction
+import com.olive.app.ui.shared.rememberOliveMotion
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.roleHubInsets
 import com.olive.app.ui.shared.roleSectionInsets
@@ -72,7 +88,6 @@ import com.olive.app.ui.users.user.account.SettingsEditor
 import com.olive.app.ui.users.user.documents.SafetyDocumentsScreen
 import com.olive.app.ui.users.user.location.LocationMapScreen
 import com.olive.app.ui.users.user.notes.PrivateNotes
-import com.olive.app.ui.users.user.helper.OliveHelperScreen
 
 /**
  * Safe contact accounts use a connection-focused dashboard and can open only records explicitly shared with them.
@@ -99,10 +114,9 @@ internal fun SafeContactArea(session: SessionViewModel, exit: () -> Unit, guideT
         (session.page == SafePage.Messages && !inActiveChat)
     var quickMenuOpen by remember { mutableStateOf(false) }
     LaunchedEffect(session.page) { quickMenuOpen = false }
+    val motion = rememberOliveMotion()
+    val ltr = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Ltr
     val scMenuItems = listOf(
-        OliveQuickMenuItem(R.string.helper_title, Icons.AutoMirrored.Outlined.HelpOutline, "sc_menu_helper", OliveTileColor.Honey) {
-            session.navigation.openSafePage(SafePage.Helper)
-        },
         OliveQuickMenuItem(R.string.support_walkthrough, Icons.AutoMirrored.Outlined.MenuBook, "sc_menu_walkthrough", OliveTileColor.Sky) {
             session.navigation.openSafePage(SafePage.Walkthrough)
         },
@@ -116,7 +130,10 @@ internal fun SafeContactArea(session: SessionViewModel, exit: () -> Unit, guideT
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     AnimatedContent(
                         session.page, label = "safe contact page",
-                        transitionSpec = { fadeIn(tween(180)).togetherWith(fadeOut(tween(120))) },
+                        transitionSpec = {
+                            if (!motion) com.olive.app.ui.shared.OliveNoMove
+                            else com.olive.app.ui.shared.olivePageMove(if ((targetState != SafePage.Home) == ltr) 1 else -1)
+                        },
                     ) { page ->
                         // Opens the selected trusted contact dashboard section.
                         when (page) {
@@ -126,23 +143,20 @@ internal fun SafeContactArea(session: SessionViewModel, exit: () -> Unit, guideT
                             }
                             SafePage.Notes -> Box(Modifier.fillMaxSize().roleSectionInsets()) { PrivateNotes(session) }
                             SafePage.Profile -> Box(Modifier.fillMaxSize().roleSectionInsets()) { SafeContactProfile(session, profile) }
-                            SafePage.Settings -> Box(Modifier.fillMaxSize().roleSectionInsets()) {
-                                SettingsEditor(session, profile)
-                                com.olive.app.ui.shared.AppearancePullChain(Modifier.align(Alignment.TopEnd).padding(end = 8.dp))
+                            SafePage.Settings -> Box(Modifier.fillMaxSize()) {
+                                // Content runs under the pull chain; the chain hangs over it without taking space.
+                                Box(Modifier.fillMaxSize().roleSectionInsets()) { SettingsEditor(session, profile) }
+                                com.olive.app.ui.shared.AppearancePullChain(
+                                    Modifier.align(Alignment.TopEnd)
+                                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                                        .padding(end = OliveSpace.lg),
+                                )
                             }
                             SafePage.Location -> Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { LocationMapScreen(session) }
                             SafePage.SafetyPlan -> Box(Modifier.fillMaxSize().roleSectionInsets()) { SafeContactSafetyPlansScreen(session) }
                             SafePage.Documents -> Box(Modifier.fillMaxSize().roleSectionInsets()) { SafetyDocumentsScreen(session) }
                             SafePage.Camera -> CameraScreen(session)
                             SafePage.Walkthrough -> Box(Modifier.fillMaxSize().roleSectionInsets()) { SafeWalkthroughScreen(session, guideTopicId) }
-                            SafePage.Helper -> Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                                OliveHelperScreen(
-                                    role = session.accountRole,
-                                    onOpenPage = { name -> safeContactPage(name)?.let(session.navigation::openSafePage) },
-                                    onBack = session.navigation::back,
-                                    address = profile.address,
-                                )
-                            }
                             else -> SafeContactHome(session)
                         }
                     }
@@ -165,7 +179,7 @@ internal fun SafeContactArea(session: SessionViewModel, exit: () -> Unit, guideT
 /** Finds a page a Safe Contact can open; other names are ignored instead of falling back to Home. */
 internal fun safeContactPage(name: String): SafePage? = when (val page = SafePage.entries.firstOrNull { it.name == name }) {
     SafePage.Home, SafePage.Messages, SafePage.Notes, SafePage.Profile, SafePage.Settings, SafePage.Location,
-    SafePage.SafetyPlan, SafePage.Documents, SafePage.Camera, SafePage.Walkthrough, SafePage.Helper -> page
+    SafePage.SafetyPlan, SafePage.Documents, SafePage.Camera, SafePage.Walkthrough -> page
     SafePage.Safety, SafePage.Vault, SafePage.More, SafePage.Contacts, SafePage.Activity, SafePage.Hotlines, SafePage.StaffHelp,
     SafePage.FakeCall, SafePage.CheckIn, null -> null
 }
@@ -219,58 +233,63 @@ private fun SafeContactHome(session: SessionViewModel) {
                 documents to R.string.contact_attention_files,
             ).filter { (count, _) -> count > 0 }
             val nothingNew = newItems.isEmpty()
-            OliveHero(Modifier.testTag("safe_contact_attention"), accent = OliveTileColor.Teal) {
+            OliveHero(Modifier.testTag("safe_contact_attention").oliveAppear(0)) {
                 Text(
                     stringResource(if (nothingNew) R.string.contact_attention_none else R.string.contact_attention_title),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                 )
                 Text(
                     stringResource(if (nothingNew) R.string.contact_attention_none_help else R.string.contact_home_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = .92f),
+                    color = OliveGold.body.copy(alpha = .92f),
                 )
                 // The tiles below open each of these, so the counts here are words only.
-                if (newItems.isNotEmpty()) Text(
-                    newItems.joinToString("\n") { (count, label) -> "${countLabel(count)} ${uiText(label)}" },
-                    style = MaterialTheme.typography.titleSmall,
-                )
+                if (newItems.isNotEmpty()) {
+                    val summary = newItems.joinToString("\n") { (count, label) -> "${countLabel(count)} ${uiText(label)}" }
+                    Text(
+                        summary,
+                        modifier = Modifier.oliveFreshen(summary),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
             }
             SafeAppUpdateError()
             ModeNotice(session)
 
-            SafeContactSharedPlansBlock(session)
-            SafeContactEmergencyBlock()
-            SafeContactRecentChatsBlock(session)
+            SafeContactPeople(session, Modifier.oliveAppear(1))
 
-            OliveRoleTileGrid(
+            SafeContactTiles(
                 listOf(
-                    RoleHubTile(
+                    SafeTile(
                         R.string.messages, Icons.Outlined.ChatBubbleOutline,
-                        OliveTileColor.Sky, "safe_contact_messages", badge = unread,
+                        OliveTint.Sky, "safe_contact_messages", badge = unread,
                     ) { open(SafePage.Messages) },
-                    RoleHubTile(
+                    SafeTile(
                         R.string.support_safety_plan, Icons.Outlined.HealthAndSafety,
-                        OliveTileColor.Leaf, "safe_contact_safety_plan", badge = plans,
+                        OliveTint.Olive, "safe_contact_safety_plan", badge = plans,
                     ) { open(SafePage.SafetyPlan) },
-                    RoleHubTile(
+                    SafeTile(
                         R.string.support_documents, Icons.Outlined.FolderOpen,
-                        OliveTileColor.Plum, "safe_contact_documents", badge = documents,
+                        OliveTint.Plum, "safe_contact_documents", badge = documents,
                     ) { open(SafePage.Documents) },
-                    RoleHubTile(
+                    SafeTile(
                         R.string.notes_incidents, Icons.Outlined.Description,
-                        OliveTileColor.Honey, "safe_contact_notes", badge = notes,
+                        OliveTint.Clay, "safe_contact_notes", badge = notes,
                     ) { open(SafePage.Notes) },
-                    RoleHubTile(
+                    SafeTile(
                         R.string.location_map, Icons.Outlined.LocationOn,
-                        OliveTileColor.Teal, "safe_contact_location",
+                        OliveTint.Teal, "safe_contact_location",
                     ) { open(SafePage.Location) },
                 ),
                 title = stringResource(R.string.contact_places_title),
+                modifier = Modifier.oliveAppear(2),
             )
 
-            SafeContactPeople(session)
+            SafeContactSharedPlansBlock(session, Modifier.oliveAppear(3))
+            SafeContactRecentChatsBlock(session, Modifier.oliveAppear(4))
+            SafeContactEmergencyBlock(Modifier.oliveAppear(5))
 
-            OliveSection(title = stringResource(R.string.contact_visibility_title)) {
+            SafeSection(stringResource(R.string.contact_visibility_title), Modifier.oliveAppear(6)) {
                 OliveRow(
                     stringResource(R.string.contact_can_see),
                     icon = Icons.Outlined.Visibility,
@@ -285,9 +304,7 @@ private fun SafeContactHome(session: SessionViewModel) {
                 )
             }
 
-            OliveSection(
-                title = stringResource(R.string.contact_help_title),
-            ) {
+            SafeSection(stringResource(R.string.contact_help_title), Modifier.oliveAppear(7)) {
                 OliveRow(
                     stringResource(R.string.contact_help_listen),
                     icon = Icons.Outlined.Hearing,
@@ -316,6 +333,7 @@ private fun SafeContactHome(session: SessionViewModel) {
 
             if (session.pendingSync) OliveNotice(
                 stringResource(R.string.safe_contact_changes_waiting),
+                modifier = Modifier.oliveEaseIn(),
                 icon = Icons.Outlined.CloudUpload,
                 tint = OliveTileColor.Honey,
                 actions = {
@@ -324,15 +342,11 @@ private fun SafeContactHome(session: SessionViewModel) {
                     }
                 },
             )
-            OliveSection(title = stringResource(R.string.staff_account_title)) {
+            SafeSection(stringResource(R.string.staff_account_title), Modifier.oliveAppear(8)) {
                 SafeContactActionCard(
                     stringResource(R.string.support_walkthrough), stringResource(R.string.v4_wt_subtitle),
                     Icons.AutoMirrored.Outlined.MenuBook, "safe_contact_walkthrough", 0, { open(SafePage.Walkthrough) },
-                    iconTint = OliveTileColor.Sky)
-                SafeContactActionCard(
-                    stringResource(R.string.helper_title), stringResource(R.string.helper_greeting),
-                    Icons.AutoMirrored.Outlined.HelpOutline, "safe_helper", 0, { open(SafePage.Helper) },
-                    iconTint = OliveTileColor.Honey, divider = false)
+                    iconTint = OliveTileColor.Sky, divider = false)
             }
             Status(session)
             var confirmSignOut by remember { mutableStateOf(false) }
@@ -349,6 +363,104 @@ private fun SafeContactHome(session: SessionViewModel) {
 /** Caps large counts so a row stays readable. */
 private fun countLabel(count: Int): String = if (count > 99) "99+" else count.toString()
 
+/** Bold heading above a group of cards. */
+@Composable
+private fun SafeHeading(text: String) {
+    Text(
+        text,
+        Modifier.padding(horizontal = OliveSpace.xs).semantics { heading() },
+        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+        color = MaterialTheme.colorScheme.onBackground,
+    )
+}
+
+/** A bold heading with its rows underneath. */
+@Composable
+private fun SafeSection(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+        SafeHeading(title)
+        OliveSection(content = content)
+    }
+}
+
+/** A raised topic card. Its bold heading carries the topic's colour. */
+@Composable
+private fun SafeTopicBlock(
+    tint: OliveTint,
+    tag: String,
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    OliveBlock(tint = tint, modifier = modifier.testTag(tag)) {
+        Text(
+            title,
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            color = tint.solid,
+        )
+        content()
+    }
+}
+
+/** One large feature on Home: a shaped icon on a soft colour wash, a bold title and a count when there is one. */
+private class SafeTile(
+    val titleRes: Int,
+    val icon: ImageVector,
+    val tint: OliveTint,
+    val tag: String,
+    val badge: Int = 0,
+    val onClick: () -> Unit,
+)
+
+/** The feature grid, two across, or one per line when text is enlarged. */
+@Composable
+private fun SafeContactTiles(tiles: List<SafeTile>, title: String, modifier: Modifier = Modifier) {
+    val columns = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) 1 else 2
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+        SafeHeading(title)
+        tiles.chunked(columns).forEach { row ->
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            ) {
+                row.forEach { tile -> SafeTileCard(tile, Modifier.weight(1f).fillMaxHeight()) }
+                if (row.size < columns) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** The whole tile is the button. Its colour wash and icon use the feature's own tint. */
+@Composable
+private fun SafeTileCard(tile: SafeTile, modifier: Modifier) {
+    OliveActionSurface(
+        onClick = tile.onClick,
+        modifier = modifier.heightIn(min = 124.dp).testTag(tile.tag).semantics { role = Role.Button },
+        shape = oliveBlockShape(),
+        color = tile.tint.soft,
+        contentColor = Ink,
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(OliveSpace.lg),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                OliveShapeIcon(tile.icon, tile.tint, size = 52.dp, solid = true)
+                Spacer(Modifier.weight(1f))
+                if (tile.badge > 0) OliveCountBadge(tile.badge)
+            }
+            Text(
+                stringResource(tile.titleRes),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = OliveSpace.md),
+            )
+        }
+    }
+}
+
 private const val HOME_PEOPLE_LIMIT = 5
 private const val HOME_PLANS_LIMIT = 3
 private const val HOME_CHATS_LIMIT = 4
@@ -359,28 +471,34 @@ private const val HOME_CHATS_LIMIT = 4
  * @param session Shared session view model owning application state and actions.
  */
 @Composable
-private fun SafeContactSharedPlansBlock(session: SessionViewModel) {
+private fun SafeContactSharedPlansBlock(session: SessionViewModel, modifier: Modifier = Modifier) {
     val controller = session.safetyPlans
     val plans = controller.sharedPlans.sortedByDescending { it.updatedAt }.take(HOME_PLANS_LIMIT)
     LaunchedEffect(session.coverAccountId) {
         controller.observeAccess()
         controller.refreshSharedPlans()
     }
-    OliveBlock(
-        tint = OliveTint.Lilac,
-        modifier = Modifier.testTag("safe_contact_shared_plans"),
+    SafeTopicBlock(
+        tint = OliveTint.Plum,
+        tag = "safe_contact_shared_plans",
         title = stringResource(R.string.contact_shared_plans_title),
-        curve = OliveCurve.TopEnd,
+        modifier = modifier,
     ) {
+        val loading = controller.loadingAccess && !session.localMode
         val failure = controller.error?.let { safetyErrorText(it, controller.errorReason) }
-        if (failure != null) HomeWhiteCard(failure)
+        if (failure != null) OliveFailure(failure, onRetry = controller::refreshSharedPlans)
         if (plans.isEmpty()) {
-            if (failure == null) HomeWhiteCard(stringResource(R.string.contact_no_shared_plans))
+            when {
+                failure != null -> Unit
+                loading -> LoadingSkeleton(SkeletonLayout.SharedPlans, rows = 1)
+                else -> HomeInsetNote(stringResource(R.string.contact_no_shared_plans), OliveTint.Plum)
+            }
         } else plans.forEach { plan ->
             HomeListCard(
                 name = plan.ownerName.ifBlank { stringResource(R.string.contact_name) },
                 detail = if (plan.updatedAt > 0L) chatListTime(plan.updatedAt) else null,
                 tag = "safe_contact_plan_${plan.ownerUid}",
+                tint = OliveTint.Plum,
                 onClick = { session.navigation.openSafePage(SafePage.SafetyPlan) },
             )
         }
@@ -389,14 +507,14 @@ private fun SafeContactSharedPlansBlock(session: SessionViewModel) {
 
 /** What to do when someone is in danger. Stays on Home so it is never more than one tap away. */
 @Composable
-private fun SafeContactEmergencyBlock() {
-    OliveBlock(
-        tint = OliveTint.Rose,
-        modifier = Modifier.testTag("safe_contact_emergency"),
+private fun SafeContactEmergencyBlock(modifier: Modifier = Modifier) {
+    SafeTopicBlock(
+        tint = OliveTint.Clay,
+        tag = "safe_contact_emergency",
         title = stringResource(R.string.contact_emergency_title),
-        curve = OliveCurve.BottomEnd,
+        modifier = modifier,
     ) {
-        HomeWhiteCard(stringResource(R.string.contact_emergency_help))
+        HomeInsetNote(stringResource(R.string.contact_emergency_help), OliveTint.Clay)
     }
 }
 
@@ -406,26 +524,27 @@ private fun SafeContactEmergencyBlock() {
  * @param session Shared session view model owning application state and actions.
  */
 @Composable
-private fun SafeContactRecentChatsBlock(session: SessionViewModel) {
+private fun SafeContactRecentChatsBlock(session: SessionViewModel, modifier: Modifier = Modifier) {
     val uid = session.coverAccountId.orEmpty()
     val chats = session.messages.conversations
         .filter { it.type == "DIRECT" && it.closedAt == 0L && uid in it.participantIds }
         .sortedByDescending { it.updatedAt }
         .take(HOME_CHATS_LIMIT)
-    OliveBlock(
-        tint = OliveTint.Sun,
-        modifier = Modifier.testTag("safe_contact_recent_chats"),
+    SafeTopicBlock(
+        tint = OliveTint.Sky,
+        tag = "safe_contact_recent_chats",
         title = stringResource(R.string.contact_recent_chats),
-        curve = OliveCurve.BottomEnd,
+        modifier = modifier,
     ) {
         if (chats.isEmpty()) {
-            HomeWhiteCard(stringResource(R.string.contact_no_chats))
+            HomeInsetNote(stringResource(R.string.contact_no_chats), OliveTint.Sky)
         } else chats.forEach { chat ->
             val name = chat.participantIds.firstOrNull { it != uid }?.let { chat.participantUsernames[it] }.orEmpty()
             HomeListCard(
                 name = name,
                 detail = chatListTime(chat.updatedAt),
                 tag = "safe_contact_chat_${chat.id}",
+                tint = OliveTint.Sky,
                 onClick = {
                     // The page must be Messages before a chat is allowed to open.
                     session.navigation.openSafePage(SafePage.Messages)
@@ -436,18 +555,31 @@ private fun SafeContactRecentChatsBlock(session: SessionViewModel) {
     }
 }
 
-/** A white card on a colour block, with plain text. */
+/** A quiet tinted inset inside a topic card, avoiding double shadows or nested outlines. */
 @Composable
-private fun HomeWhiteCard(text: String) {
-    OliveCard(modifier = Modifier.fillMaxWidth()) {
+private fun HomeInsetNote(text: String, tint: OliveTint) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = tint.soft,
+        contentColor = Ink,
+    ) {
         Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(OliveSpace.lg))
     }
 }
 
-/** A tappable white card with a letter avatar, a name and one short detail line. */
+/** A tappable tinted row inside a topic card with a letter avatar, a name, one short detail line, and a chevron. */
 @Composable
-private fun HomeListCard(name: String, detail: String?, tag: String, onClick: () -> Unit) {
-    OliveCard(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag)) {
+private fun HomeListCard(name: String, detail: String?, tag: String, tint: OliveTint, onClick: () -> Unit) {
+    val source = rememberOliveInteraction()
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.large,
+        color = tint.soft,
+        contentColor = Ink,
+        interactionSource = source,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).olivePress(source, depth = .018f).testTag(tag),
+    ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
             verticalAlignment = Alignment.CenterVertically,
@@ -458,6 +590,12 @@ private fun HomeListCard(name: String, detail: String?, tag: String, onClick: ()
                 Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!detail.isNullOrBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, color = Muted)
             }
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = tint.solid,
+            )
         }
     }
 }
@@ -468,15 +606,15 @@ private fun HomeListCard(name: String, detail: String?, tag: String, onClick: ()
  * @param session Shared session view model owning application state and actions.
  */
 @Composable
-private fun SafeContactPeople(session: SessionViewModel) {
+private fun SafeContactPeople(session: SessionViewModel, modifier: Modifier = Modifier) {
     val friends = session.messages.friends
-    OliveSection(title = stringResource(R.string.contact_people_title)) {
+    SafeSection(stringResource(R.string.contact_people_title), modifier) {
         if (friends.isEmpty()) {
             OliveEmptyState(
                 Icons.Outlined.People, stringResource(R.string.contact_people_empty),
                 stringResource(R.string.contact_people_empty_help),
                 action = {
-                    FilledTonalButton(
+                    OliveButton(
                         onClick = { session.navigation.openSafePage(SafePage.Messages) },
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) { Text(stringResource(R.string.contact_people_add)) }
@@ -516,6 +654,38 @@ private fun SafeContactPerson(session: SessionViewModel, friend: Friend) {
     val sharedPlans = session.safetyPlans.sharedPlans.count { it.ownerUid == friend.uid }
     val sharedNotes = session.sharedPrivateEntries.count { it.ownerUid == friend.uid }
     val sharedFiles = session.documents.state.files.count { it.ownerUid == friend.uid }
+    val stacked = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val hasUnread = conversation != null && session.messages.isUnread(conversation)
+    val hasBadges = hasUnread || sharedPlans > 0 || sharedNotes > 0 || sharedFiles > 0
+    val badges: @Composable () -> Unit = {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+        ) {
+            if (hasUnread) {
+                OliveChip(
+                    stringResource(R.string.contact_new_message),
+                    icon = Icons.Outlined.MarkChatUnread,
+                    tint = OliveTileColor.Sky,
+                )
+            }
+            if (sharedPlans > 0) OliveChip(
+                "${stringResource(R.string.support_safety_plan)} ($sharedPlans)",
+                icon = Icons.Outlined.HealthAndSafety,
+                tint = OliveTileColor.Leaf,
+            )
+            if (sharedNotes > 0) OliveChip(
+                "${stringResource(R.string.notes_incidents)} ($sharedNotes)",
+                icon = Icons.Outlined.Description,
+                tint = OliveTileColor.Honey,
+            )
+            if (sharedFiles > 0) OliveChip(
+                "${stringResource(R.string.support_documents)} ($sharedFiles)",
+                icon = Icons.Outlined.FolderOpen,
+                tint = OliveTileColor.Plum,
+            )
+        }
+    }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
         verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
@@ -524,47 +694,18 @@ private fun SafeContactPerson(session: SessionViewModel, friend: Friend) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            OliveAvatar(friend.username, size = 48.dp)
+            OliveAvatar(friend.username, size = if (stacked) 48.dp else 56.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
-                Text(friend.username, style = MaterialTheme.typography.titleMedium)
-                val hasBadges = (conversation != null && session.messages.isUnread(conversation)) ||
-                    sharedPlans > 0 || sharedNotes > 0 || sharedFiles > 0
-                if (hasBadges) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
-                        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
-                    ) {
-                        if (conversation != null && session.messages.isUnread(conversation)) {
-                            OliveChip(
-                                stringResource(R.string.contact_new_message),
-                                icon = Icons.Outlined.MarkChatUnread,
-                                tint = OliveTileColor.Sky,
-                            )
-                        }
-                        if (sharedPlans > 0) OliveChip(
-                            "${stringResource(R.string.support_safety_plan)} ($sharedPlans)",
-                            icon = Icons.Outlined.HealthAndSafety,
-                            tint = OliveTileColor.Leaf,
-                        )
-                        if (sharedNotes > 0) OliveChip(
-                            "${stringResource(R.string.notes_incidents)} ($sharedNotes)",
-                            icon = Icons.Outlined.Description,
-                            tint = OliveTileColor.Honey,
-                        )
-                        if (sharedFiles > 0) OliveChip(
-                            "${stringResource(R.string.support_documents)} ($sharedFiles)",
-                            icon = Icons.Outlined.FolderOpen,
-                            tint = OliveTileColor.Plum,
-                        )
-                    }
-                }
+                Text(friend.username, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                if (hasBadges && !stacked) badges()
             }
         }
+        if (hasBadges && stacked) badges()
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
-            FilledTonalButton(
+            OliveButton(
                 onClick = {
                     // The page must be Messages before a chat is allowed to open.
                     session.navigation.openSafePage(SafePage.Messages)

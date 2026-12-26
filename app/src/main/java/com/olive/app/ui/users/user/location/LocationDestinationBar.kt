@@ -10,9 +10,8 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.Surface as AndroidSurface
 import android.view.WindowManager
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -46,8 +45,10 @@ import com.olive.app.data.location.selectPreferredHeading
 import com.olive.app.data.location.shortestAngleDelta
 import com.olive.app.data.location.smoothHeading
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
+import com.olive.app.ui.shared.OliveFilledTonalButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
+import com.olive.app.ui.shared.RaisedPaper
+import com.olive.app.ui.shared.oliveBlockShape
 import com.olive.app.ui.shared.requestFocusSafely
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -277,10 +278,16 @@ internal fun BackgroundLocationButton(
         if (autoExplain) { explain = true; onExplained() }
     }
     val title = stringResource(R.string.location_background_access)
-    OutlinedButton(onClick = { explain = true }, enabled = !requesting,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        modifier = Modifier.fillMaxWidth().testTag("background_location")) { Text(title) }
+    OliveFilledTonalButton(
+        onClick = { explain = true },
+        enabled = !requesting,
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+        border = null,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("background_location"),
+    ) { Text(title) }
     if (explain) BackgroundLocationPermissionDialog(
         onDismiss = { explain = false },
         onContinue = {
@@ -307,6 +314,8 @@ internal fun BackgroundLocationPermissionDialog(onDismiss: () -> Unit, onContinu
     } else stringResource(R.string.location_background_dialog)
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = oliveBlockShape(),
+        containerColor = RaisedPaper,
         title = { Text(stringResource(R.string.location_background_access)) },
         text = { Text(help) },
         confirmButton = {

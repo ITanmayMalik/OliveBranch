@@ -1,13 +1,13 @@
 // All safe app roles, guides new safe app users through account setup.
 package com.olive.app.ui.users.shared.onboarding
 
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.*
 import androidx.compose.animation.*
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.olive.app.R
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import androidx.compose.foundation.layout.Arrangement
@@ -49,19 +48,23 @@ import androidx.compose.runtime.setValue
 import com.olive.app.ui.shared.Muted
 
 /**
- * Requirement bullets begin neutral, then turn green or red as the user types.
+ * Requirements begin neutral, then turn green with a check, or red, as the user types.
  *
  * @param text Requirement description shown in the bullet.
  */
 @Composable
 internal fun RequirementBullet(text: String, met: Boolean, active: Boolean) {
-    val color = when {
-        !active -> MaterialTheme.colorScheme.onSurface
-        met -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.error
-    }
-    val context = LocalContext.current
-    val motion = remember(context) { isMotionEnabled(context) }
+    val motion = rememberOliveMotion()
+    val done = active && met
+    val color by animateColorAsState(
+        when {
+            !active -> MaterialTheme.colorScheme.onSurface
+            met -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.error
+        },
+        if (motion) tween(180) else snap(),
+        label = "requirement colour",
+    )
     val status = stringResource(if (met) R.string.requirement_met_status else R.string.requirement_not_met_status)
     Row(
         Modifier.fillMaxWidth().clearAndSetSemantics {
@@ -76,20 +79,13 @@ internal fun RequirementBullet(text: String, met: Boolean, active: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("•", color = color, fontSize = 14.sp, lineHeight = 14.sp)
+        Icon(
+            if (done) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(18.dp).oliveBump(done),
+        )
         Text(text, color = color, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-        AnimatedVisibility(
-            visible = active && met,
-            enter = if (motion) fadeIn(tween(150)) else fadeIn(snap()),
-            exit = if (motion) fadeOut(tween(100)) else fadeOut(snap()),
-        ) {
-            Icon(
-                Icons.Outlined.CheckCircle,
-                contentDescription = null,
-                tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(14.dp)
-            )
-        }
     }
 }
 

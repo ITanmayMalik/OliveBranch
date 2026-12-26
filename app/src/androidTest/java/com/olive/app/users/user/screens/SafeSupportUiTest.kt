@@ -467,7 +467,7 @@ class SafeSupportUiTest : OliveUiTestBase() {
         compose.onNodeWithTag("support_action_list").assertIsDisplayed()
         listOf(
             "support_emergency", "support_location", "support_hotlines", "support_contacts",
-            "support_helper", "support_walkthrough",
+            "support_walkthrough",
         ).forEach { compose.onNodeWithTag(it).assertIsEnabled().assertHasClickAction() }
         // Home already offers staff help in its own button.
         compose.onNodeWithTag("support_staff_help").assertDoesNotExist()

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_wheel_how">Formez des mots d’au moins quatre lettres. Chacun doit utiliser la lettre centrale.\nLes lettres peuvent se répéter. Quatre lettres valent 1 point ; un mot plus long vaut son nombre de lettres.\nUtiliser les sept lettres ajoute 7 points.\nAtteignez la première marque d’étoile, puis appuyez sur Terminer. Atteignez la dernière marque pour finir avec trois étoiles.</string>
+    <string name="games_wheel_missing">Le puzzle du jour n’est pas prêt.</string>
+    <string name="games_wheel_no_centre">Utilisez la lettre centrale %1$s</string>
+    <string name="games_wheel_progress">%1$d sur %2$d points</string>
+    <string name="games_wheel_finish">Terminer</string>
+    <string name="games_wheel_found">Trouvés : %1$d</string>
+    <string name="games_wheel_show_all">Tout voir</string>
+    <string name="games_wheel_show_less">Réduire</string>
+    <string name="games_wheel_empty">Les mots trouvés apparaissent ici.</string>
+    <string name="games_wheel_centre">Lettre centrale %1$s</string>
+    <string name="games_wheel_letter">Lettre %1$s</string>
+</resources>

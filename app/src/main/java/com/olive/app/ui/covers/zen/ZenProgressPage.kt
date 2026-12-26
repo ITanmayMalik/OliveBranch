@@ -1,6 +1,8 @@
 // The Progress page of the Zen cover: today, the run of days, the week and the mood line.
 package com.olive.app.ui.covers.zen
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,17 +17,29 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -40,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -49,26 +64,34 @@ import java.util.Locale
  * @param days Last seven days, oldest first. The last one is today.
  * @param streak Days in a row.
  * @param moods Moods of the last days, oldest first. Days without one are null.
+ * @param month Last thirty days, oldest first.
  */
 @Composable
-internal fun ZenProgressPage(days: List<ZenDay>, streak: Int, moods: List<ZenMood?>) {
+internal fun ZenProgressPage(days: List<ZenDay>, streak: Int, moods: List<ZenMood?>, month: List<ZenDay> = days) {
+    var showMonth by rememberSaveable { mutableStateOf(false) }
     val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     ZenPage("zen_progress") {
-        ZenTodayTotal(days.last().minutes)
-        ZenStreakPanel(streak)
-        Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
-            ZenHeading(stringResource(R.string.zen_week))
-            if (largeText) ZenWeekRows(days) else ZenWeekBars(days)
-            ZenWeekTotals(days)
+        ZenTodayTotal(days.last().minutes, Modifier.zenArrive(0))
+        ZenStreakPanel(streak, Modifier.zenArrive(1))
+        Column(Modifier.zenArrive(2), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
+            val shown = if (showMonth) month else days
+            ZenHeading(stringResource(if (showMonth) R.string.zen_month else R.string.zen_week))
+            Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                ZenChip(stringResource(R.string.zen_range_week), !showMonth, "zen_range_week", true, { showMonth = false })
+                ZenChip(stringResource(R.string.zen_range_month), showMonth, "zen_range_month", true, { showMonth = true })
+            }
+            if (shown.none { it.seconds > 0 }) ZenEmptyWeek()
+            if (showMonth) ZenMonthBars(month) else if (largeText) ZenWeekRows(days) else ZenWeekBars(days)
+            ZenWeekTotals(shown, if (showMonth) R.string.zen_month else R.string.zen_week_total)
         }
-        ZenMoodHistory(moods)
+        ZenMoodHistory(moods, Modifier.zenArrive(3))
     }
 }
 
 /** Minutes of today, set large straight on the page. */
 @Composable
-private fun ZenTodayTotal(minutes: Int) {
-    Column(Modifier.testTag("zen_minutes_today").semantics(mergeDescendants = true) {}) {
+private fun ZenTodayTotal(minutes: Int, modifier: Modifier) {
+    Column(modifier.testTag("zen_minutes_today").semantics(mergeDescendants = true) {}) {
         Text(
             pluralStringResource(R.plurals.zen_minutes, minutes, minutes),
             style = MaterialTheme.typography.displayMedium,
@@ -83,11 +106,14 @@ private fun ZenTodayTotal(minutes: Int) {
     }
 }
 
+/** Streak in a soft green panel. */
 @Composable
-private fun ZenStreakPanel(streak: Int) {
+private fun ZenStreakPanel(streak: Int, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
+    val dark = LocalOliveDark.current
     Row(
-        Modifier.fillMaxWidth().clip(ZenPetal).background(colors.primaryContainer).testTag("zen_streak").padding(OliveSpace.xl),
+        modifier.fillMaxWidth().clip(ZenPetal).background(ZenHue.SEA.soft(dark)).testTag("zen_streak")
+            .padding(OliveSpace.xl),
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -97,23 +123,41 @@ private fun ZenStreakPanel(streak: Int) {
                 if (streak > 0) pluralStringResource(R.plurals.zen_streak, streak, streak)
                 else stringResource(R.string.zen_streak_none),
                 style = MaterialTheme.typography.titleLarge,
-                color = colors.onPrimaryContainer,
+                color = colors.onSurface,
             )
             Text(
                 stringResource(R.string.zen_streak_note),
                 style = MaterialTheme.typography.bodyMedium,
-                color = colors.onPrimaryContainer,
+                color = colors.onSurfaceVariant,
             )
         }
     }
 }
 
-/** Minutes and days practised over the week. */
+/** Shown when nothing was practised this week. It is kind and does not count misses. */
 @Composable
-private fun ZenWeekTotals(days: List<ZenDay>) {
+private fun ZenEmptyWeek() {
+    Row(
+        Modifier.fillMaxWidth().clip(ZenPetalSmall).background(MaterialTheme.colorScheme.surfaceContainer)
+            .testTag("zen_week_empty").padding(OliveSpace.lg),
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ZenBadge(Icons.Outlined.Spa, ZenHue.SEA)
+        Text(
+            stringResource(R.string.zen_progress_start),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    }
+}
+
+/** Minutes and days practised over the week, in two soft tiles. */
+@Composable
+private fun ZenWeekTotals(days: List<ZenDay>, label: Int) {
     val total = zenMinutes(days.sumOf { it.seconds })
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-        ZenStat(pluralStringResource(R.plurals.zen_minutes, total, total), R.string.zen_week_total, Modifier.weight(1f))
+        ZenStat(pluralStringResource(R.plurals.zen_minutes, total, total), label, Modifier.weight(1f))
         ZenStat(
             stringResource(R.string.zen_days_of_week, days.count { it.practised }, days.size),
             R.string.zen_days_practised, Modifier.weight(1f),
@@ -123,13 +167,40 @@ private fun ZenWeekTotals(days: List<ZenDay>) {
 
 @Composable
 private fun ZenStat(value: String, label: Int, modifier: Modifier) {
-    Column(modifier.semantics(mergeDescendants = true) {}) {
+    Column(
+        modifier.clip(ZenPetalSmall).background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(OliveSpace.lg).semantics(mergeDescendants = true) {},
+    ) {
         Text(value, style = MaterialTheme.typography.titleLarge)
         Text(
             stringResource(label),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * Grows a bar once from its bottom edge, or from its left edge when [horizontal] is set.
+ * Bars are full at once when motion is off.
+ *
+ * @param delay Wait before the bar starts to grow, so the week builds up from left to right.
+ */
+@Composable
+private fun Modifier.zenGrow(delay: Int, horizontal: Boolean = false): Modifier {
+    val context = LocalContext.current
+    val grow = remember { Animatable(if (isMotionEnabled(context)) 0f else 1f) }
+    LaunchedEffect(grow) {
+        if (grow.value < 1f) grow.animateTo(1f, tween(550, delay, OliveArrive))
+    }
+    return graphicsLayer {
+        if (horizontal) {
+            scaleX = grow.value
+            transformOrigin = TransformOrigin(0f, .5f)
+        } else {
+            scaleY = grow.value
+            transformOrigin = TransformOrigin(.5f, 1f)
+        }
     }
 }
 
@@ -141,7 +212,7 @@ private fun ZenWeekBars(days: List<ZenDay>) {
         Modifier.fillMaxWidth().testTag("zen_week"),
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
     ) {
-        days.forEach { day ->
+        days.forEachIndexed { index, day ->
             val label = zenDayLabel(day, locale)
             Column(
                 Modifier.weight(1f).clearAndSetSemantics { contentDescription = label },
@@ -156,6 +227,7 @@ private fun ZenWeekBars(days: List<ZenDay>) {
                     if (day.practised) ZenMark(Modifier.height(24.dp))
                     Box(
                         Modifier.widthIn(max = 14.dp).fillMaxWidth().height((8 + 108 * zenShare(day, days)).dp)
+                            .zenGrow(index * 70)
                             .clip(OlivePill).background(zenBarColor(day)),
                     )
                 }
@@ -170,12 +242,47 @@ private fun ZenWeekBars(days: List<ZenDay>) {
     }
 }
 
+/** Thirty thin stems, with the first and last date below. The totals under it carry the numbers for TalkBack. */
+@Composable
+private fun ZenMonthBars(days: List<ZenDay>) {
+    val dates = DateTimeFormatter.ofPattern(
+        android.text.format.DateFormat.getBestDateTimePattern(LocalConfiguration.current.locales[0], "dMMM"),
+        LocalConfiguration.current.locales[0],
+    )
+    Column(
+        Modifier.fillMaxWidth().testTag("zen_month").clearAndSetSemantics {},
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().height(130.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            days.forEachIndexed { index, day ->
+                Box(
+                    Modifier.weight(1f).height((8 + 118 * zenShare(day, days)).dp).zenGrow(index * 12)
+                        .clip(OlivePill).background(zenBarColor(day)),
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf(days.first(), days.last()).forEach {
+                Text(
+                    dates.format(it.date),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
 /** The same week as full-width lines, so enlarged text never has to be cut. */
 @Composable
 private fun ZenWeekRows(days: List<ZenDay>) {
     val locale = LocalConfiguration.current.locales[0]
     Column(Modifier.fillMaxWidth().testTag("zen_week"), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-        days.forEach { day ->
+        days.forEachIndexed { index, day ->
             Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                 Text(zenDayLabel(day, locale), style = MaterialTheme.typography.bodyMedium)
                 Box(
@@ -184,6 +291,7 @@ private fun ZenWeekRows(days: List<ZenDay>) {
                 ) {
                     Box(
                         Modifier.fillMaxWidth(zenShare(day, days).coerceAtLeast(.03f)).fillMaxHeight()
+                            .zenGrow(index * 70, horizontal = true)
                             .clip(CircleShape).background(zenBarColor(day)),
                     )
                 }
@@ -192,13 +300,13 @@ private fun ZenWeekRows(days: List<ZenDay>) {
     }
 }
 
-/** Two weeks of moods as one rising and falling line, with the count of each mood below. */
+/** Moods of the last days as one rising and falling line, with the count of each mood below. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ZenMoodHistory(moods: List<ZenMood?>) {
+private fun ZenMoodHistory(moods: List<ZenMood?>, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val dark = LocalOliveDark.current
-    Column(Modifier.testTag("zen_mood_history"), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+    Column(modifier.testTag("zen_mood_history"), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
         ZenHeading(stringResource(R.string.zen_mood_history))
         if (moods.all { it == null }) {
             Text(stringResource(R.string.zen_mood_empty), color = colors.onSurfaceVariant)

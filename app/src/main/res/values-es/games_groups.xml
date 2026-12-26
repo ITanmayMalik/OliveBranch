@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_groups_how">Encuentra cuatro grupos de cuatro palabras.\nSelecciona cuatro palabras y pulsa Enviar.\nTres acertadas muestran «Casi». Cuatro errores terminan el día.</string>
+    <string name="games_groups_one_away">Casi</string>
+    <string name="games_groups_mistakes_left">Errores restantes: %1$d de %2$d</string>
+    <string name="games_groups_selected">Seleccionada</string>
+    <string name="games_groups_not_selected">No seleccionada</string>
+    <string name="games_groups_band">%1$s, nivel %2$d: %3$s</string>
+</resources>

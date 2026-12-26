@@ -221,6 +221,7 @@ internal fun SafeResourcesScreen(
                 subtitleLiveRegion = true,
             )
         }
+        com.olive.app.ui.shared.LocalPrivateBarFooter.current?.invoke()
 
         LazyColumn(
             Modifier
@@ -235,7 +236,7 @@ internal fun SafeResourcesScreen(
                 top = OliveSpace.xs,
                 bottom = LocalPrivateBottomClearance.current,
             ),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             if (catalog == null) item {
                 if (directory == null) LoadingSkeleton(SkeletonLayout.HotlineDirectory) else {

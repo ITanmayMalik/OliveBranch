@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_trail_how">Traza palabras por letras que se tocan, también en diagonal.\nArrastra sobre las letras, o tócalas en orden y toca la última otra vez.\nEncuentra todas las palabras del tema. Otras tres palabras dan una pista.</string>
+    <string name="games_trail_clue">Tema</string>
+    <string name="games_trail_found">%1$d de %2$d encontradas</string>
+    <string name="games_trail_meter_short">%1$d de 3</string>
+    <string name="games_trail_ready">Pista lista</string>
+    <string name="games_trail_pick">Traza una palabra o toca las letras en orden</string>
+    <string name="games_trail_found_it">¡Encontrada!</string>
+    <string name="games_trail_bonus">Palabra extra</string>
+    <string name="games_trail_hint_given">Busca la palabra marcada</string>
+    <string name="games_trail_earn">Encuentra palabras extra para ganar una pista</string>
+    <string name="games_trail_cell">%1$s, fila %2$d, columna %3$d</string>
+    <string name="games_trail_state_found">Encontrada</string>
+    <string name="games_trail_state_key_found">Palabra clave, encontrada</string>
+    <string name="games_trail_state_path">En la palabra que se traza</string>
+    <string name="games_trail_state_hint">Marcada por una pista</string>
+    <string name="games_trail_tap">Añade esta letra a la palabra</string>
+</resources>

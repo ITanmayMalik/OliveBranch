@@ -1,61 +1,64 @@
+// Manual food entry and the label reader: a full-height page for typing a food, or filling it in from a label photo.
 package com.olive.app.ui.covers.fitness
 
-import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveIconButton as IconButton
-import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import com.olive.app.ui.shared.OliveTextButton as TextButton
-import com.olive.app.ui.shared.oliveErrorShake
-import com.olive.app.ui.shared.oliveTextFieldColors
-import com.olive.app.ui.shared.rememberFieldErrorShakeTrigger
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material3.*
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -64,25 +67,37 @@ import androidx.core.content.FileProvider
 import com.olive.app.R
 import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.LoadingSkeleton
-import com.olive.app.ui.shared.OliveHairline
+import com.olive.app.ui.shared.LocalizedIcon as Icon
+import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveNotice
-import com.olive.app.ui.shared.OliveSpace
-import com.olive.app.ui.shared.LocalOliveDark
-import com.olive.app.ui.shared.Muted
-import com.olive.app.ui.shared.RaisedPaper
+import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
+import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.SkeletonLayout
+import com.olive.app.ui.shared.oliveErrorShake
+import com.olive.app.ui.shared.rememberFieldErrorShakeTrigger
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.CancellationException
 
+/** Key for the serving field in the set of fields that a label photo filled in. */
+private const val MANUAL_SERVING_KEY = "serving"
+
+/** The dark camera panel of the label reader. It stays dark in both themes, like a camera view. */
+private val LabelCameraFill = Color(0xFF1A2130)
+
+/** Text on the dark camera panel. */
+private val LabelCameraInk = Color(0xFFE8EEFB)
+
 /**
- * Displays the manual food entry dialog overlay.
+ * A full-height page for entering a food by hand. The top is the label reader: a camera panel that fills the
+ * fields from a photo, and each value it filled says so. The main button stays above the keyboard.
+ * Validation and the error shake are unchanged.
  *
- * @param onDismiss Runs when the dialog is dismissed.
- * @param onContinue Called to advance to the next step.
+ * @param onDismiss Runs when the page is closed.
+ * @param onContinue Called with the finished food so the user can choose a portion.
+ * @param initialFood Food to edit, or null to start empty.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ManualFoodEntryDialog(onDismiss: () -> Unit, onContinue: (NutritionFood) -> Unit, initialFood: NutritionFood? = null) {
     val draftSaver = remember {
@@ -91,12 +106,15 @@ internal fun ManualFoodEntryDialog(onDismiss: () -> Unit, onContinue: (Nutrition
             restore = { values -> ManualNutritionDraft(values[0], values[1], LabelNutrient.entries.associateWith { values.getOrNull(it.ordinal + 2).orEmpty() }) },
         )
     }
+    val filledSaver = remember { listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() }) }
     var draft by rememberSaveable(stateSaver = draftSaver) { mutableStateOf(initialFood?.let(::manualDraftFromFood) ?: ManualNutritionDraft()) }
     var extras by rememberSaveable { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var scanMessage by remember { mutableStateOf<Int?>(null) }
+    // The fields a label photo filled in, so each one can say so until the user changes the page.
+    var filled by rememberSaveable(stateSaver = filledSaver) { mutableStateOf(emptySet<String>()) }
     // Empty labels stay visually lighter than entered values. The outline marks missing inputs once the user tries to continue.
-    val hintColor = Muted
+    val hintColor = FitColors.subtle
     val fieldColors = OutlinedTextFieldDefaults.colors(
         unfocusedBorderColor = MaterialTheme.colorScheme.outline,
         unfocusedLabelColor = hintColor,
@@ -117,82 +135,164 @@ internal fun ManualFoodEntryDialog(onDismiss: () -> Unit, onContinue: (Nutrition
         scanning = true
         try {
             val reading = parseNutritionLabel(readNutritionPhoto(context, bytes))
+            val fresh = reading.nutrients.keys.filter { draft.nutrients[it].isNullOrBlank() }.map { it.name }
+            val servingFresh = draft.serving.isBlank() && !reading.serving.isNullOrBlank()
             draft = draft.copy(serving = draft.serving.ifBlank { reading.serving.orEmpty() },
                 nutrients = draft.nutrients + reading.nutrients.filterKeys { draft.nutrients[it].isNullOrBlank() })
+            filled = filled + fresh + (if (servingFresh) listOf(MANUAL_SERVING_KEY) else emptyList())
             if (reading.nutrients.keys.any { !it.required }) extras = true
             scanMessage = if (reading.nutrients.isEmpty()) R.string.nutrition_scan_failed else R.string.nutrition_scan_review
         } finally { scanning = false }
     }, onError = { scanning = false; scanMessage = R.string.nutrition_scan_failed })
     val large = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    var manualShake by remember { mutableIntStateOf(0) }
+    val submit = {
+        val food = draft.food()
+        if (food == null) { manualShake += 1 }
+        else { onContinue(food) }
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.padding(16.dp).widthIn(max = 560.dp).fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.9f).testTag("manual_food_dialog"),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = RaisedPaper,
-            border = if (LocalOliveDark.current) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)) else null) {
-            Column(Modifier.padding(OliveSpace.xl), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.nutrition_manual_short), style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f).semantics { heading() })
-                    IconButton(onClick = camera, enabled = !scanning) {
-                        Icon(Icons.Outlined.PhotoCamera, stringResource(R.string.nutrition_scan_label))
+        Surface(Modifier.fillMaxSize().testTag("manual_food_dialog"), color = FitColors.page, contentColor = FitColors.ink) {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = FitSpace.sm, vertical = FitSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Outlined.Close, stringResource(R.string.close))
                     }
+                    Text(
+                        stringResource(R.string.nutrition_manual_short),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = FitColors.ink,
+                        modifier = Modifier.weight(1f).padding(start = FitSpace.xs).semantics { heading() },
+                    )
                 }
-                var manualShake by remember { mutableIntStateOf(0) }
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = FitSpace.lg),
+                    verticalArrangement = Arrangement.spacedBy(FitSpace.md),
+                ) {
+                    LabelTile(scanning = scanning, filled = filled.size, onClick = camera)
                     if (scanning) LoadingSkeleton(SkeletonLayout.Form, rows = 2)
                     scanMessage?.let { OliveNotice(stringResource(it)) }
-                    val nameShake = rememberFieldErrorShakeTrigger(if (draft.name.isBlank()) "name" else null, manualShake)
-                    OutlinedTextField(draft.name, { draft = draft.copy(name = it.take(160)) },
-                        label = { Text(stringResource(R.string.nutrition_food_name)) }, singleLine = true,
-                        colors = fieldColors, isError = manualShake > 0 && draft.name.isBlank(),
-                        enabled = !scanning, modifier = Modifier.fillMaxWidth().testTag("manual_food_name").oliveErrorShake(nameShake))
-                    val servingShake = rememberFieldErrorShakeTrigger(if (draft.serving.isBlank()) "serving" else null, manualShake)
-                    OutlinedTextField(draft.serving, { draft = draft.copy(serving = it.take(120)) },
-                        label = { Text(stringResource(R.string.nutrition_serving_short)) },
-                        placeholder = { Text("1 bar (40 g)") }, singleLine = true,
-                        colors = fieldColors, isError = manualShake > 0 && draft.serving.isBlank(),
-                        enabled = !scanning, modifier = Modifier.fillMaxWidth().testTag("manual_food_serving").oliveErrorShake(servingShake))
-                    HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
-                    Text(stringResource(R.string.nutrition_label_short), style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold)
-                    val columns = if (large) 1 else 2
-                    val fields = LabelNutrient.entries.filter { it.required || extras }
-                    fields.chunked(columns).forEach { pair ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            pair.forEach { field ->
-                                val value = draft.nutrients[field].orEmpty()
-                                val fieldInvalid = draft.amount(field) == null
-                                val fieldShake = rememberFieldErrorShakeTrigger(if (fieldInvalid) field.name else null, manualShake)
-                                OutlinedTextField(value, { draft = draft.copy(nutrients = draft.nutrients + (field to it.take(24))) },
-                                    label = { Text(stringResource(field.label), style = MaterialTheme.typography.bodySmall) },
-                                    suffix = { Text(field.unit) }, singleLine = true, enabled = !scanning,
-                                    colors = fieldColors, isError = fieldInvalid && (manualShake > 0 || value.isNotBlank()),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    modifier = Modifier.weight(1f).testTag("manual_${field.name}").oliveErrorShake(fieldShake))
+                    FitCard(padding = FitSpace.lg, spacing = FitSpace.md) {
+                        Text(stringResource(R.string.fitfood_details), style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold, color = FitColors.subtle)
+                        val nameShake = rememberFieldErrorShakeTrigger(if (draft.name.isBlank()) "name" else null, manualShake)
+                        OutlinedTextField(draft.name, { draft = draft.copy(name = it.take(160)) },
+                            label = { Text(stringResource(R.string.nutrition_food_name)) }, singleLine = true,
+                            shape = FitShape.field, colors = fieldColors, isError = manualShake > 0 && draft.name.isBlank(),
+                            enabled = !scanning, modifier = Modifier.fillMaxWidth().testTag("manual_food_name").oliveErrorShake(nameShake))
+                        val servingShake = rememberFieldErrorShakeTrigger(if (draft.serving.isBlank()) "serving" else null, manualShake)
+                        OutlinedTextField(draft.serving, { draft = draft.copy(serving = it.take(120)); filled = filled - MANUAL_SERVING_KEY },
+                            label = { Text(stringResource(R.string.nutrition_serving_short)) },
+                            placeholder = { Text("1 bar (40 g)") }, singleLine = true,
+                            shape = FitShape.field, colors = fieldColors, isError = manualShake > 0 && draft.serving.isBlank(),
+                            supportingText = fromLabelMarker(MANUAL_SERVING_KEY in filled),
+                            enabled = !scanning, modifier = Modifier.fillMaxWidth().testTag("manual_food_serving").oliveErrorShake(servingShake))
+                    }
+                    FitCard(padding = FitSpace.lg, spacing = FitSpace.md) {
+                        Text(stringResource(R.string.fitfood_nutrients), style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold, color = FitColors.subtle)
+                        Text(stringResource(R.string.nutrition_label_short), style = MaterialTheme.typography.bodyMedium, color = FitColors.subtle)
+                        val columns = if (large) 1 else 2
+                        val fields = LabelNutrient.entries.filter { it.required || extras }
+                        fields.chunked(columns).forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                pair.forEach { field ->
+                                    val value = draft.nutrients[field].orEmpty()
+                                    val fieldInvalid = draft.amount(field) == null
+                                    val fieldShake = rememberFieldErrorShakeTrigger(if (fieldInvalid) field.name else null, manualShake)
+                                    OutlinedTextField(value, { draft = draft.copy(nutrients = draft.nutrients + (field to it.take(24))); filled = filled - field.name },
+                                        label = { Text(stringResource(field.label), style = MaterialTheme.typography.bodySmall) },
+                                        suffix = { Text(field.unit) }, singleLine = true, enabled = !scanning,
+                                        shape = FitShape.field, colors = fieldColors, isError = fieldInvalid && (manualShake > 0 || value.isNotBlank()),
+                                        supportingText = fromLabelMarker(field.name in filled),
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        modifier = Modifier.weight(1f).testTag("manual_${field.name}").oliveErrorShake(fieldShake))
+                                }
+                                if (pair.size < columns) Spacer(Modifier.weight(1f))
                             }
-                            if (pair.size < columns) Spacer(Modifier.weight(1f))
+                        }
+                        TextButton(onClick = { extras = !extras }, enabled = !scanning) {
+                            Text(stringResource(if (extras) R.string.nutrition_fewer_nutrients else R.string.nutrition_more_nutrients))
                         }
                     }
-                    TextButton(onClick = { extras = !extras }, enabled = !scanning) {
-                        Text(stringResource(if (extras) R.string.nutrition_fewer_nutrients else R.string.nutrition_more_nutrients))
-                    }
                 }
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.End)) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-                    Button(
-                        onClick = {
-                            val food = draft.food()
-                            if (food == null) manualShake += 1
-                            else onContinue(food)
-                        },
+                // The buttons sit below the scrolling part, so they are always in reach and clear the keyboard.
+                Row(
+                    Modifier.fillMaxWidth().padding(FitSpace.lg).imePadding().navigationBarsPadding(),
+                    horizontalArrangement = Arrangement.spacedBy(FitSpace.sm),
+                ) {
+                    if (filled.isNotEmpty()) OutlinedButton(
+                        onClick = camera, enabled = !scanning,
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                    ) { Text(stringResource(R.string.nutrition_scan_label)) }
+                    FitButton(
+                        onClick = submit,
                         enabled = !scanning,
-                        modifier = Modifier.testTag("manual_food_continue"),
+                        modifier = Modifier.weight(1f).testTag("manual_food_continue"),
                     ) { Text(stringResource(R.string.nutrition_choose_portion)) }
                 }
             }
         }
     }
 }
+
+/**
+ * The label reader's camera panel: a dark rounded panel with teal corner marks. Tapping it opens the camera.
+ * Once values are filled in, it says how many and shows a check.
+ *
+ * @param scanning Whether a photo is being read; the panel is off meanwhile.
+ * @param filled How many values the last photo filled in.
+ * @param onClick Opens the camera.
+ */
+@Composable
+private fun LabelTile(scanning: Boolean, filled: Int, onClick: () -> Unit) {
+    val label = stringResource(R.string.nutrition_scan_label)
+    val hint = if (filled > 0) stringResource(R.string.fitfood_label_filled, filled) else stringResource(R.string.fitfood_label_tile)
+    val mark = FitTone.Teal.vivid
+    Box(
+        Modifier.fillMaxWidth().height(200.dp).background(LabelCameraFill, RoundedCornerShape(24.dp))
+            .clickable(enabled = !scanning, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val inset = 22.dp.toPx()
+            val length = 28.dp.toPx()
+            val width = 4.dp.toPx()
+            val right = size.width - inset
+            val bottom = size.height - inset
+            fun bracket(x: Float, y: Float, dx: Float, dy: Float) {
+                drawLine(mark, Offset(x, y), Offset(x + dx * length, y), width, StrokeCap.Round)
+                drawLine(mark, Offset(x, y), Offset(x, y + dy * length), width, StrokeCap.Round)
+            }
+            bracket(inset, inset, 1f, 1f)
+            bracket(right, inset, -1f, 1f)
+            bracket(inset, bottom, 1f, -1f)
+            bracket(right, bottom, -1f, -1f)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(FitSpace.sm)) {
+            Box(Modifier.size(56.dp).background(FitTone.Teal.fill, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(if (filled > 0) Icons.Outlined.Check else Icons.Outlined.PhotoCamera, null, Modifier.size(28.dp), tint = FitTone.Teal.onFill)
+            }
+            Text(hint, Modifier.padding(horizontal = 56.dp), style = MaterialTheme.typography.bodyMedium, color = LabelCameraInk, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/**
+ * The small note under a field that a label photo filled in, or nothing when the user typed it.
+ *
+ * @param shown Whether the field came from the label.
+ */
+@Composable
+private fun fromLabelMarker(shown: Boolean): (@Composable () -> Unit)? {
+    if (!shown) return null
+    val note = stringResource(R.string.fitfood_from_label)
+    return { Text(note, color = FitTone.Teal.solid) }
+}
+
+
 
 internal enum class LabelNutrient(val label: Int, val unit: String, val required: Boolean = false) {
     CALORIES(R.string.calories, "kcal", true),
@@ -388,299 +488,5 @@ internal fun rememberNutritionCamera(onPhoto: suspend (ByteArray) -> Unit, onErr
     return {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) launch()
         else permission.launch(Manifest.permission.CAMERA)
-    }
-}
-
-/**
- * Fitness cover shows this add food dialog view so the user can view its details and use its actions.
- *
- * @param onDismiss Runs when the add food dialog is dismissed.
- * @param onAdd Called when add is triggered.
- * @param onEditFood Called when edit food is triggered.
- * @param isSaved Whether is saved.
- * @param onToggleSaved Called when toggle saved is triggered.
- */
-@Composable
-internal fun AddFoodDialog(
-    food: NutritionFood,
-    onDismiss: () -> Unit,
-    onAdd: (NutritionFood, Float, MealType) -> Unit,
-    initialServings: Float = 1f,
-    initialMeal: MealType = MealType.BREAKFAST,
-    editing: Boolean = false,
-    onEditFood: (() -> Unit)? = null,
-    isSaved: Boolean = false,
-    onToggleSaved: ((Boolean) -> Unit)? = null,
-) {
-    var servings by remember { mutableStateOf(initialServings.toString()) }
-    var choice by remember(food.id) { mutableStateOf(food) }
-    var servingMenu by remember { mutableStateOf(false) }
-    var custom by remember { mutableStateOf(false) }
-    var customUnit by remember { mutableStateOf(servingUnits(food).firstOrNull() ?: "serving") }
-    val portion = if (custom) customFoodPortion(food, servings, customUnit)
-        else parseServingAmount(servings)?.let { FoodPortion(choice, it) }
-    var meal by remember { mutableStateOf(initialMeal) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(food.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                onToggleSaved?.let { toggle -> FoodBookmark(isSaved) { toggle(!isSaved) } }
-                onEditFood?.let { edit -> IconButton(onClick = edit) {
-                    com.olive.app.ui.shared.LocalizedIcon(Icons.Outlined.Edit, stringResource(R.string.nutrition_edit_details))
-                } }
-            }
-        },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (food.servingOptions.isNotEmpty() || food.servingDescription.isNotBlank()) {
-                    Box {
-                        OutlinedButton(onClick = { servingMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (custom) stringResource(R.string.nutrition_custom_portion) else choice.servingDescription)
-                        }
-                        DropdownMenu(expanded = servingMenu, onDismissRequest = { servingMenu = false }) {
-                            food.servingOptions.ifEmpty { listOf(food) }.forEach { option ->
-                                DropdownMenuItem(text = { Text(option.servingDescription) }, onClick = {
-                                    choice = option
-                                    custom = false
-                                    servings = "1"
-                                    servingMenu = false
-                                })
-                            }
-                            DropdownMenuItem(text = { Text(stringResource(R.string.nutrition_custom_portion)) }, onClick = {
-                                custom = true; servings = ""; servingMenu = false
-                            })
-                        }
-                    }
-                }
-                if (custom) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (servingUnits(food) + "serving").forEach { unit ->
-                        FitnessChoiceChip(if (unit == "serving") stringResource(R.string.servings) else unit,
-                            selected = customUnit == unit, onClick = { customUnit = unit })
-                    }
-                }
-                Surface(
-                    Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                ) {
-                    Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
-                        val eaten = portion?.servings ?: 0f
-                        Text(
-                            "${(portion?.food ?: choice).servingDescription} · ${((portion?.food?.calories ?: 0f) * eaten).displayAmount()} kcal",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            stringResource(
-                                R.string.fitness_portion_macros,
-                                ((portion?.food?.proteinGrams ?: 0f) * eaten).displayAmount(),
-                                ((portion?.food?.carbohydrateGrams ?: 0f) * eaten).displayAmount(),
-                                ((portion?.food?.fatGrams ?: 0f) * eaten).displayAmount(),
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = servings,
-                    onValueChange = { value -> servings = value.take(12) },
-                    label = { Text(if (custom) stringResource(R.string.nutrition_amount) + " ($customUnit)" else stringResource(R.string.servings)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    colors = oliveTextFieldColors(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
-                val mealColumns = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) 1 else 2
-                MealType.entries.chunked(mealColumns).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-                        pair.forEach { option ->
-                            FitnessChoiceChip(
-                                option.localizedName(),
-                                selected = meal == option,
-                                onClick = { meal = option },
-                                modifier = Modifier.weight(1f),
-                                icon = option.icon,
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { portion?.let { onAdd(it.food, it.servings, meal) } },
-                enabled = portion != null,
-            ) { Text(stringResource(if (editing) R.string.save else R.string.add_food)) }
-        },
-        dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-internal enum class FoodLibrarySection(val label: Int) {
-    Search(R.string.search),
-    Recent(R.string.nutrition_recent_foods),
-    Saved(R.string.nutrition_saved_foods),
-}
-
-/**
- * Keeps saved foods in Compose state and observes changes from the food library.
- */
-@Composable
-internal fun rememberSavedFoods(library: FitnessFoodLibrary?): List<SavedFood> {
-    var saved by remember(library) { mutableStateOf(library?.savedFoods().orEmpty()) }
-    DisposableEffect(library) {
-        val observer = library?.observeSavedFoods(emitInitial = false) { saved = it }
-        onDispose { observer?.close() }
-    }
-    return saved
-}
-
-/**
- * Shows whether a food is saved and lets the user toggle its saved state.
- *
- * @param enabled Whether the save toggle accepts input.
- * @param onToggle Called when toggle is triggered.
- */
-@Composable
-internal fun FoodBookmark(saved: Boolean, enabled: Boolean = true, onToggle: () -> Unit) {
-    IconButton(onClick = onToggle, enabled = enabled) {
-        com.olive.app.ui.shared.LocalizedIcon(
-            if (saved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
-            stringResource(if (saved) R.string.nutrition_unsave_food else R.string.nutrition_save_food),
-        )
-    }
-}
-
-/**
- * Adds recent search shortcuts and previously logged foods to the list.
- *
- * @receiver The lazy list scope that receives the item definitions.
- * @param enabled Whether the shortcut rows accept input.
- * @param onFood Receives the food chosen from a shortcut or recent entry.
- * @param onSearch Called when search is triggered.
- */
-internal fun LazyListScope.recentFoodItems(
-    foods: List<FoodLogEntry>,
-    searches: List<RecentFoodSearch>,
-    enabled: Boolean,
-    onFood: (FoodLogEntry) -> Unit,
-    onSearch: (RecentFoodSearch) -> Unit,
-) {
-    if (searches.isNotEmpty()) item {
-        Text(stringResource(R.string.nutrition_recent_searches), style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.semantics { heading() })
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            searches.forEach { search ->
-                SuggestionChip(onClick = { onSearch(search) }, enabled = enabled, label = { Text(search.query) })
-            }
-        }
-    }
-    if (foods.isEmpty()) item { OliveNotice(stringResource(R.string.nutrition_no_recent_foods)) }
-    items(foods, key = { it.food.id }) { entry ->
-        FoodLibraryRow(entry.food, enabled, onOpen = { onFood(entry) })
-    }
-}
-
-/**
- * Adds saved foods or an empty-state message to the list.
- *
- * @receiver The lazy list scope that receives the item definitions.
- * @param enabled Whether the saved food rows accept input.
- * @param onFood Receives the saved food chosen by the user.
- * @param onRemove Runs when the user removes a saved food.
- */
-internal fun LazyListScope.savedFoodItems(
-    foods: List<SavedFood>,
-    repository: FoodNutritionDataSource,
-    enabled: Boolean,
-    onFood: (NutritionFood) -> Unit,
-    onRemove: (String) -> Unit,
-) {
-    if (foods.isEmpty()) item { OliveNotice(stringResource(R.string.nutrition_no_saved_foods)) }
-    items(foods, key = SavedFood::id) { saved ->
-        SavedFoodRow(saved, repository, enabled, onFood, onRemove)
-    }
-}
-
-/**
- * Renders the saved food row composable.
- *
- * @param enabled Whether the row accepts input.
- * @param onFood Receives the food when this row is chosen.
- * @param onRemove Runs when the user removes this saved food.
- */
-@Composable
-private fun SavedFoodRow(
-    saved: SavedFood,
-    repository: FoodNutritionDataSource,
-    enabled: Boolean,
-    onFood: (NutritionFood) -> Unit,
-    onRemove: (String) -> Unit,
-) {
-    var retry by remember { mutableIntStateOf(0) }
-    val food = saved.food
-    if (food != null) {
-        FoodLibraryRow(food, enabled, onOpen = { onFood(food) }, onRemove = { onRemove(saved.id) })
-        return
-    }
-    val result by produceState<Result<NutritionFood>?>(null, saved.id, repository, retry) {
-        value = null
-        value = try {
-            Result.success(checkNotNull(repository.foodById(saved.id)))
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            Result.failure(failure)
-        }
-    }
-    val loaded = result?.getOrNull()
-    when {
-        loaded != null -> FoodLibraryRow(loaded, enabled, onOpen = { onFood(loaded) }, onRemove = { onRemove(saved.id) })
-        result == null -> LoadingSkeleton(SkeletonLayout.FoodResults, Modifier.fillMaxWidth())
-        else -> FitnessFoodCard {
-            ListItem(
-                content = { Text(stringResource(R.string.nutrition_saved_unavailable)) },
-                supportingContent = {
-                    TextButton(onClick = { retry++ }, enabled = enabled) { Text(stringResource(R.string.retry)) }
-                },
-                trailingContent = { FoodBookmark(true, enabled) { onRemove(saved.id) } },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
-        }
-    }
-}
-
-/**
- * Renders the food library row composable.
- *
- * @param enabled Whether the row accepts input.
- * @param onOpen Runs when the user opens this library food.
- * @param onRemove Runs when the user removes this library food.
- */
-@Composable
-private fun FoodLibraryRow(food: NutritionFood, enabled: Boolean, onOpen: () -> Unit, onRemove: (() -> Unit)? = null) {
-    FitnessFoodCard {
-        ListItem(
-            content = { Text(food.name) },
-            supportingContent = {
-                Text(listOf(food.brand, food.servingDescription, "${food.calories.displayAmount()} kcal")
-                    .filter(String::isNotBlank).joinToString(" · "))
-            },
-            modifier = Modifier.clickable(enabled = enabled, onClickLabel = stringResource(R.string.add_to_diary), onClick = onOpen),
-            trailingContent = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.clearAndSetSemantics { }) { FitnessAddMark() }
-                    if (onRemove != null) FitnessOverflowMenu(enabled) { close ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.nutrition_unsave_food)) },
-                            leadingIcon = { com.olive.app.ui.shared.LocalizedIcon(Icons.Outlined.Bookmark, null) },
-                            onClick = { close(); onRemove() },
-                        )
-                    }
-                }
-            },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        )
     }
 }

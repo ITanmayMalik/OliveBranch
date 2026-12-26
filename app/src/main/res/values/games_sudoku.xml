@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_sudoku_how">Fill every empty square so that each row, column and box of 3 by 3 squares holds the numbers 1 to 9 once.\nTap a square, then a number. Notes adds small pencil numbers instead.\nA wrong number shows in red and counts as a mistake.\nHint fills a square for you and also counts as a mistake.</string>
+    <string name="games_sudoku_unavailable">This puzzle could not be loaded.</string>
+    <string name="games_sudoku_pick_cell">Tap a square first</string>
+    <string name="games_sudoku_wrong">That number is not the answer</string>
+    <string name="games_sudoku_hint_used">A square is filled for you (a mistake)</string>
+    <string name="games_sudoku_easy">Easy</string>
+    <string name="games_sudoku_medium">Medium</string>
+    <string name="games_sudoku_hard">Hard</string>
+    <string name="games_sudoku_notes">Notes</string>
+    <string name="games_sudoku_on">On</string>
+    <string name="games_sudoku_off">Off</string>
+    <string name="games_sudoku_pad">Number %1$d, %2$d left</string>
+    <string name="games_sudoku_cell_empty">Empty</string>
+    <string name="games_sudoku_cell_given_value">Given %1$d</string>
+    <string name="games_sudoku_cell_wrong_value">%1$d, not the answer</string>
+    <string name="games_sudoku_cell_filled_value">%1$d</string>
+    <string name="games_sudoku_cell_spoken">Row %1$d, column %2$d, %3$s</string>
+</resources>

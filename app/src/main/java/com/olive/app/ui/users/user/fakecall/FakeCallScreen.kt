@@ -10,14 +10,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.RingVolume
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.olive.app.ui.shared.OliveFilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -33,11 +33,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.error
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -56,20 +57,23 @@ import com.olive.app.data.fakecall.cleanFakeCallNumber
 import com.olive.app.data.fakecall.fakeCallNumberProblem
 import com.olive.app.data.fakecall.fakeCallRingAt
 import com.olive.app.ui.shared.AccessibleMessage
+import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.LocalizedIcon as Icon
+import com.olive.app.ui.shared.OliveBlock
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveNotice
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OlivePill
+import com.olive.app.ui.shared.OliveShapeIcon
 import com.olive.app.ui.shared.OliveSheet
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.OliveTint
+import com.olive.app.ui.shared.oliveAppear
 import com.olive.app.ui.shared.oliveFilterChipBorder
 import com.olive.app.ui.shared.oliveFilterChipColors
 import com.olive.app.ui.shared.oliveTextFieldColors
-import com.olive.app.ui.users.shared.navigation.FormColumn
-import com.olive.app.ui.users.shared.navigation.Heading
+import com.olive.app.ui.users.user.dashboard.PrivateFormPage
 import com.olive.app.ui.users.shared.navigation.LocalSafeSystemLauncher
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import java.time.LocalTime
@@ -133,11 +137,10 @@ internal fun FakeCallScreen(session: SessionViewModel) {
         }
     }
 
-    FormColumn {
-        IconButton(onClick = session.navigation::back, modifier = Modifier.testTag("fake_call_back")) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.ui_previous_safe_page))
-        }
-        Heading(stringResource(R.string.fb_fakecall_title), stringResource(R.string.fb_fakecall_subtitle))
+    PrivateFormPage(
+        stringResource(R.string.fb_fakecall_title), session.navigation::back, "fake_call_back",
+        stringResource(R.string.fb_fakecall_subtitle),
+    ) {
         lastFailure?.let {
             OliveNotice(
                 stringResource(failureText(it), FakeCallTelecom.accountLabel(context)),
@@ -183,15 +186,22 @@ internal fun FakeCallScreen(session: SessionViewModel) {
             )
         }
         if (pending == null) Button(
-            ::start, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("fake_call_start"),
+            ::start, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("fake_call_start"),
         ) {
-            Text(stringResource(if (delay == FakeCallDelay.Now) R.string.fb_fakecall_ring else R.string.fb_fakecall_set))
+            Text(
+                stringResource(if (delay == FakeCallDelay.Now) R.string.fb_fakecall_ring else R.string.fb_fakecall_set),
+                fontWeight = FontWeight.SemiBold,
+            )
         }
         OliveNotice(
             stringResource(R.string.fb_fakecall_history_body), Modifier.testTag("fake_call_history_note"),
             Icons.Outlined.Info, title = stringResource(R.string.fb_fakecall_history_title),
         )
-        Text(stringResource(R.string.fb_fakecall_silent), style = MaterialTheme.typography.bodySmall)
+        Text(
+            stringResource(R.string.fb_fakecall_silent),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
     if (pickingTime) TimeSheet(time, onDismiss = { pickingTime = false }) {
         time = it
@@ -203,16 +213,28 @@ internal fun FakeCallScreen(session: SessionViewModel) {
 @Composable
 private fun PendingCall(context: Context, call: FakeCall, onCancel: () -> Unit) {
     val late = call.ringAt < System.currentTimeMillis()
+    val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     val whenText = DateUtils.formatDateTime(
         context, call.ringAt, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_WEEKDAY,
     )
-    OliveNotice(
-        if (late) stringResource(R.string.fb_fakecall_pending_late)
-        else stringResource(R.string.fb_fakecall_pending_body, call.name.ifBlank { call.number }, whenText),
-        Modifier.testTag("fake_call_pending"), Icons.Outlined.RingVolume,
+    val body = if (late) stringResource(R.string.fb_fakecall_pending_late)
+        else stringResource(R.string.fb_fakecall_pending_body, call.name.ifBlank { call.number }, whenText)
+    OliveBlock(
+        OliveTint.Sky, Modifier.oliveAppear(0).testTag("fake_call_pending"),
         title = stringResource(R.string.fb_fakecall_pending_title),
     ) {
-        OutlinedButton(onCancel, Modifier.testTag("fake_call_cancel")) {
+        if (largeText) {
+            Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+                OliveShapeIcon(Icons.Outlined.RingVolume, OliveTint.Sky, size = 56.dp, solid = true)
+                Text(body, style = MaterialTheme.typography.bodyLarge)
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+                OliveShapeIcon(Icons.Outlined.RingVolume, OliveTint.Sky, size = 56.dp, solid = true)
+                Text(body, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        OutlinedButton(onCancel, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("fake_call_cancel")) {
             Text(stringResource(R.string.fb_fakecall_cancel))
         }
     }
@@ -233,45 +255,55 @@ private fun CallForm(
     val context = LocalContext.current
     val errorText = numberError?.let { stringResource(it) }
     Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-        OutlinedTextField(
-            value = number, onValueChange = onNumber,
-            modifier = Modifier.fillMaxWidth().testTag("fake_call_number")
-                .semantics { errorText?.let { error(it) } },
-            label = { Text(stringResource(R.string.fb_fakecall_number)) },
-            singleLine = true, isError = errorText != null, colors = oliveTextFieldColors(),
-            supportingText = errorText?.let { message ->
-                {
-                    AccessibleMessage(
-                        message, modifier = Modifier.testTag("fake_call_number_error"),
-                        color = MaterialTheme.colorScheme.error,
+        // Who is calling: the number and the name the phone shows.
+        OliveBlock(OliveTint.Olive, Modifier.oliveAppear(0)) {
+            OutlinedTextField(
+                value = number, onValueChange = onNumber,
+                modifier = Modifier.fillMaxWidth().testTag("fake_call_number")
+                    .semantics { errorText?.let { error(it) } },
+                label = { Text(stringResource(R.string.fb_fakecall_number)) },
+                singleLine = true, isError = errorText != null,
+                shape = MaterialTheme.shapes.large,
+                colors = oliveTextFieldColors(),
+                supportingText = errorText?.let { message ->
+                    {
+                        AccessibleMessage(
+                            message, modifier = Modifier.testTag("fake_call_number_error"),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                },
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Phone),
+            )
+            OutlinedTextField(
+                value = name, onValueChange = onName, modifier = Modifier.fillMaxWidth().testTag("fake_call_name"),
+                label = { Text(stringResource(R.string.fb_fakecall_name)) },
+                singleLine = true,
+                shape = MaterialTheme.shapes.large,
+                colors = oliveTextFieldColors(),
+            )
+        }
+        // When it rings: one raised choice per time.
+        OliveBlock(OliveTint.Gold, Modifier.oliveAppear(1), title = stringResource(R.string.fb_fakecall_when)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            ) {
+                FakeCallDelay.entries.forEach { choice ->
+                    val selected = delay == choice
+                    val label = when (choice) {
+                        FakeCallDelay.Now -> stringResource(R.string.fb_fakecall_now)
+                        FakeCallDelay.HalfMinute -> stringResource(R.string.fb_fakecall_seconds, 30)
+                        FakeCallDelay.AtTime -> if (time == null) stringResource(R.string.fb_fakecall_pick_time)
+                            else stringResource(R.string.fb_fakecall_at, clockText(context, time))
+                        else -> stringResource(R.string.fb_fakecall_minutes, (choice.seconds / 60).toInt())
+                    }
+                    OliveFilterChip(
+                        selected = selected, onClick = { onDelay(choice) }, label = { Text(label) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("fake_call_when_${choice.name}"),
+                        shape = OlivePill, colors = oliveFilterChipColors(selected), border = oliveFilterChipBorder(selected),
                     )
                 }
-            },
-            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Phone),
-        )
-        OutlinedTextField(
-            value = name, onValueChange = onName, modifier = Modifier.fillMaxWidth().testTag("fake_call_name"),
-            label = { Text(stringResource(R.string.fb_fakecall_name)) },
-            singleLine = true, colors = oliveTextFieldColors(),
-        )
-        Text(
-            stringResource(R.string.fb_fakecall_when), Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleSmall,
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-            FakeCallDelay.entries.forEach { choice ->
-                val label = when (choice) {
-                    FakeCallDelay.Now -> stringResource(R.string.fb_fakecall_now)
-                    FakeCallDelay.HalfMinute -> stringResource(R.string.fb_fakecall_seconds, 30)
-                    FakeCallDelay.AtTime -> if (time == null) stringResource(R.string.fb_fakecall_pick_time)
-                        else stringResource(R.string.fb_fakecall_at, clockText(context, time))
-                    else -> stringResource(R.string.fb_fakecall_minutes, (choice.seconds / 60).toInt())
-                }
-                FilterChip(
-                    selected = delay == choice, onClick = { onDelay(choice) }, label = { Text(label) },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("fake_call_when_${choice.name}"),
-                    shape = OlivePill, colors = oliveFilterChipColors(), border = oliveFilterChipBorder(delay == choice),
-                )
             }
         }
     }
@@ -283,7 +315,10 @@ private fun TimeSheet(current: LocalTime?, onDismiss: () -> Unit, onChosen: (Loc
     val context = LocalContext.current
     val start = remember { current ?: LocalTime.now().plusMinutes(30) }
     val picker = rememberTimePickerState(start.hour, start.minute, DateFormat.is24HourFormat(context))
-    OliveSheet(onDismiss = onDismiss, title = stringResource(R.string.select_time)) {
+    OliveSheet(
+        onDismiss = onDismiss, title = stringResource(R.string.select_time),
+        quickExit = com.olive.app.ui.users.shared.navigation.LocalQuickExit.current,
+    ) {
         Column(
             Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),

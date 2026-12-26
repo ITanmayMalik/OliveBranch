@@ -1,6 +1,20 @@
 // Safety plan tailoring questions, used in profile setup and when updating a plan.
 package com.olive.app.ui.users.shared.onboarding
 
+import com.olive.app.ui.shared.rememberOliveMotion
+import com.olive.app.ui.shared.OliveTint
+import com.olive.app.ui.shared.OliveShapeIcon
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.FamilyRestroom
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.Icons
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.animateColorAsState
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -29,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -67,24 +80,32 @@ private enum class IntakeQuestion(
     val title: Int,
     val detail: Int,
     val multiple: Boolean,
+    val icon: ImageVector,
+    val tint: OliveTint,
 ) {
     ABUSE(
         R.string.plan4_abuse, R.string.safety_intake_abuse_subtitle, true,
+        Icons.Outlined.Shield, OliveTint.Olive,
     ),
     IMMIGRATION(
         R.string.plan4_immigration, R.string.safety_intake_immigration_subtitle, false,
+        Icons.Outlined.Public, OliveTint.Sky,
     ),
     DEPENDANTS(
         R.string.plan4_dependants, R.string.safety_intake_dependants_subtitle, true,
+        Icons.Outlined.FamilyRestroom, OliveTint.Clay,
     ),
     MONEY(
         R.string.plan4_money, R.string.safety_intake_financial_subtitle, false,
+        Icons.Outlined.AccountBalanceWallet, OliveTint.Gold,
     ),
     TRANSPORT(
         R.string.safety_travel, R.string.safety_intake_transport_subtitle, false,
+        Icons.Outlined.DirectionsCar, OliveTint.Teal,
     ),
     NEEDS(
         R.string.plan4_needs, R.string.safety_intake_circumstances_subtitle, true,
+        Icons.Outlined.FavoriteBorder, OliveTint.Plum,
     ),
 }
 
@@ -109,11 +130,17 @@ internal fun SafetyPlanQuestionnaireForm(
         )
         IntakeQuestion.entries.forEach { question ->
             Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-                Text(
-                    stringResource(question.title),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.semantics { heading() },
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                ) {
+                    OliveShapeIcon(question.icon, question.tint, size = 40.dp, solid = true)
+                    Text(
+                        stringResource(question.title),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                    )
+                }
                 IntakeAnswers(question, intake, enabled, onChange)
             }
         }
@@ -306,7 +333,12 @@ private fun IntakeOption(
     divider: Boolean,
     onClick: () -> Unit,
 ) {
-    val fill = if (selected) oliveTintWash(MaterialTheme.colorScheme.primary, ElevatedPaper, 0.08f) else Color.Transparent
+    val wash = oliveTintWash(MaterialTheme.colorScheme.primary, ElevatedPaper, 0.12f)
+    val fill by animateColorAsState(
+        if (selected) wash else wash.copy(alpha = 0f),
+        if (rememberOliveMotion()) tween(180) else snap(),
+        label = "answer wash",
+    )
     val choice = if (multiple) Modifier.toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onClick() })
     else Modifier.selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
     Row(

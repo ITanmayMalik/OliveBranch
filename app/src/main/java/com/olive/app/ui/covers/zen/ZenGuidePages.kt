@@ -83,6 +83,7 @@ internal fun ZenGuidePage(
     ZenSessionScreen(
         prefix, kind.scene, active, onClose,
         leading = { ZenHeart(favourite, title, active, "zen_guide_favourite", onFavourite) },
+        running = guide.running,
     ) {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = ZenColor.petal)
         ZenSteps(guide)
@@ -97,11 +98,12 @@ internal fun ZenGuidePage(
         ZenSessionControls(
             guide.state, guide::toggle, onClose, active, prefix, minutesToday,
         )
-        if (done) OliveTextButton(
+        if (done) ZenButton(
+            text = stringResource(R.string.zen_done),
             onClick = onClose,
-            enabled = active,
             modifier = Modifier.fillMaxWidth().testTag("${prefix}_close"),
-        ) { Text(stringResource(R.string.zen_done), color = Color.White) }
+            enabled = active,
+        )
     }
 }
 
@@ -113,13 +115,19 @@ private fun ColumnScope.ZenStepText(words: String, tag: String) {
     val fade = remember(words) { Animatable(if (motion) 0f else 1f) }
     LaunchedEffect(fade) { if (motion) fade.animateTo(1f, tween(500)) }
     Box(Modifier.fillMaxWidth().heightIn(min = 240.dp), contentAlignment = Alignment.Center) {
-        Text(
-            words,
-            Modifier.graphicsLayer { alpha = fade.value }.testTag(tag).semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-        )
+        // A dark panel behind the words keeps them easy to read over any scene.
+        Box(
+            Modifier.fillMaxWidth().clip(ZenPetal).background(ZenColor.night.copy(alpha = .45f)).padding(OliveSpace.xl),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                words,
+                Modifier.graphicsLayer { alpha = fade.value }.testTag(tag).semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -181,8 +189,8 @@ internal fun ZenSleepPage(
 ) {
     val text = rememberResourceText()
     ZenImmersion(true, onImmersive)
-    ZenSessionScreen("zen_sleep", ZenScene.DUSK, active, onClose) {
-        Column(Modifier.fillMaxWidth()) {
+    ZenSessionScreen("zen_sleep", ZenScene.DUSK, active, onClose, running = false) {
+        Column(Modifier.fillMaxWidth().zenArrive(0)) {
             Text(
                 stringResource(R.string.zen_wind_down),
                 Modifier.semantics { heading() },
@@ -191,13 +199,13 @@ internal fun ZenSleepPage(
             )
             Text(stringResource(R.string.zen_wind_down_detail), style = MaterialTheme.typography.bodyLarge)
         }
-        Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().zenArrive(1), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
             zenEveningHabits.forEachIndexed { index, habit ->
                 val on = index in ticked
                 Row(
-                    Modifier.fillMaxWidth().clip(ZenPetalSmall)
+                    Modifier.fillMaxWidth().clip(ZenPetalSmall).background(Color.White.copy(alpha = .12f))
                         .toggleable(on, enabled = active, role = Role.Checkbox) { onHabit(index, it) }
-                        .testTag("zen_habit_$index").heightIn(min = 60.dp),
+                        .testTag("zen_habit_$index").heightIn(min = 64.dp).padding(horizontal = OliveSpace.lg),
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -214,7 +222,8 @@ internal fun ZenSleepPage(
             }
         }
         Column(
-            Modifier.fillMaxWidth().clip(ZenPetal).background(ZenColor.night.copy(alpha = .72f)).padding(OliveSpace.sm),
+            Modifier.fillMaxWidth().zenArrive(2).clip(ZenPetal).background(ZenColor.night.copy(alpha = .72f))
+                .padding(OliveSpace.sm),
         ) {
             zenEveningPractices.forEach { practice ->
                 Row(

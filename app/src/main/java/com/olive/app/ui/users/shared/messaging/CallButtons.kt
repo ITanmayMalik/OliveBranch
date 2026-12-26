@@ -6,9 +6,11 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -37,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.window.SecureFlagPolicy
@@ -46,8 +49,15 @@ import com.olive.app.data.messaging.ChatConversation
 import com.olive.app.data.messaging.VoipSessionState
 import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.OliveButton
+import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveIconButton
+import com.olive.app.ui.shared.OliveLevel
+import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton
+import com.olive.app.ui.shared.OliveTint
+import com.olive.app.ui.shared.RaisedPaper
+import com.olive.app.ui.shared.oliveBlockShape
+import com.olive.app.ui.shared.oliveLayer
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.users.shared.navigation.SessionScreen
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
@@ -159,15 +169,24 @@ internal fun rememberCallPermissions(
     SideEffect { permissions.launch = { launcher.launch(it) } }
     if (permissions.explaining) AlertDialog(
         onDismissRequest = permissions::cancel,
+        shape = oliveBlockShape(),
+        containerColor = ElevatedPaper,
+        iconContentColor = MaterialTheme.colorScheme.primary,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         icon = {
-            Icon(if (permissions.explainingVideo) Icons.Outlined.Videocam else Icons.Outlined.Mic, null)
+            Icon(
+                if (permissions.explainingVideo) Icons.Outlined.Videocam else Icons.Outlined.Mic,
+                null,
+                Modifier.size(28.dp),
+            )
         },
         text = {
             Text(
                 stringResource(
                     if (permissions.explainingVideo) R.string.call_permissions_why
                     else R.string.ui_microphone_permission_required
-                )
+                ),
+                style = MaterialTheme.typography.bodyLarge,
             )
         },
         confirmButton = {
@@ -213,34 +232,55 @@ internal fun ConversationCallButtons(
         }
     }
     var choosing by remember(conversation.id) { mutableStateOf(false) }
-    val tint = if (ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+    val tint = if (ready) OliveTint.Olive.solid else MaterialTheme.colorScheme.onSurfaceVariant
+    val fill = if (ready) OliveTint.Olive.soft else RaisedPaper
+    val edge = if (ready) MaterialTheme.colorScheme.primary.copy(alpha = .28f) else OliveHairline
     // One call button. The person picks voice or video before anything starts.
     Box(modifier) {
         OliveIconButton(
             onClick = { choosing = true },
             enabled = ready,
-            modifier = Modifier.padding(end = 4.dp)
+            modifier = Modifier
+                .padding(end = OliveSpace.xs)
+                .size(48.dp)
+                .then(if (ready) Modifier.oliveLayer(OliveLevel.Group, CircleShape, rim = false) else Modifier)
                 .clip(CircleShape)
-                .background(ElevatedPaper)
-                .border(1.5.dp, tint, CircleShape)
+                .background(fill)
+                .border(1.dp, edge, CircleShape)
                 .testTag("start_call"),
         ) {
-            Icon(Icons.Outlined.Call, stringResource(R.string.chat_call), Modifier.size(26.dp), tint = tint)
+            Icon(Icons.Outlined.Call, stringResource(R.string.chat_call), Modifier.size(24.dp), tint = tint)
         }
         DropdownMenu(
             expanded = choosing && ready,
             onDismissRequest = { choosing = false },
+            shape = MaterialTheme.shapes.large,
+            containerColor = ElevatedPaper,
+            shadowElevation = 8.dp,
+            border = BorderStroke(1.dp, OliveHairline),
             properties = PopupProperties(focusable = true, securePolicy = SecureFlagPolicy.SecureOn),
         ) {
             listOf(false, true).forEach { video ->
                 DropdownMenuItem(
-                    text = { Text(stringResource(if (video) R.string.chat_call_video else R.string.chat_call_voice)) },
-                    leadingIcon = { Icon(if (video) Icons.Outlined.Videocam else Icons.Outlined.Call, null) },
+                    text = {
+                        Text(
+                            stringResource(if (video) R.string.chat_call_video else R.string.chat_call_voice),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            if (video) Icons.Outlined.Videocam else Icons.Outlined.Call,
+                            null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    },
                     onClick = {
                         choosing = false
                         start(video)
                     },
-                    modifier = Modifier.testTag(if (video) "start_video_call" else "start_voice_call"),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag(if (video) "start_video_call" else "start_voice_call"),
                 )
             }
         }

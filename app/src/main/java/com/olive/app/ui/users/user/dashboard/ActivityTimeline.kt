@@ -123,12 +123,12 @@ internal fun ActivityTimelineRow(
 }
 
 /**
- * Heading for one history category, with a playful coloured icon so each category is easy to spot.
+ * Heading for one history category, with a tinted icon so each category is easy to spot.
  *
  * @param title Category name.
  * @param icon Icon shown on the category shape.
  * @param tint Colour family of the category.
- * @param shape Playful outline behind the icon.
+ * @param shape Outline behind the icon.
  */
 @Composable
 internal fun ActivitySectionTitle(
@@ -154,7 +154,7 @@ internal fun ActivitySectionTitle(
 }
 
 /**
- * Soft sky card shown when a category has nothing to list.
+ * Quiet card shown when a category has nothing to list.
  *
  * @param message Explanation that the category is empty.
  */
@@ -162,8 +162,8 @@ internal fun ActivitySectionTitle(
 internal fun ActivityEmptyRow(message: String) {
     Surface(
         Modifier.fillMaxWidth().padding(top = OliveSpace.sm),
-        shape = RoundedCornerShape(28.dp),
-        color = OliveTint.Sky.soft,
+        shape = RoundedCornerShape(20.dp),
+        color = ElevatedPaper,
         contentColor = Ink,
     ) {
         Text(message, Modifier.padding(OliveSpace.lg), style = MaterialTheme.typography.bodyLarge)

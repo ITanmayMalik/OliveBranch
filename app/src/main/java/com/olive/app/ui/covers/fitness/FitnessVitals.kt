@@ -1,16 +1,17 @@
 // Fitness cover users with a connected watch, shows today's heart rate summary.
 package com.olive.app.ui.covers.fitness
 
-import com.olive.app.ui.shared.OliveCard as Card
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,15 +21,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.TrendingDown
-import androidx.compose.material.icons.automirrored.outlined.TrendingUp
-import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Watch
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,51 +35,44 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.olive.app.R
-import com.olive.app.ui.shared.FitnessSurface
-import com.olive.app.ui.shared.Ink
-import com.olive.app.ui.shared.LightSage
-import com.olive.app.ui.shared.LocalOliveDark
-import com.olive.app.ui.shared.Muted
-import com.olive.app.ui.shared.OliveIconBadge
-import com.olive.app.ui.shared.OliveTileColor
-import com.olive.app.ui.shared.oliveReadableTint
-import com.olive.app.ui.shared.oliveScrollbar
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.compose.ui.platform.LocalContext
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
-import java.text.DateFormat
+import androidx.lifecycle.repeatOnLifecycle
+import com.olive.app.R
+import com.olive.app.ui.shared.oliveScrollbar
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Date
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
- * Shows daily heart rate ranges, averages, and watch status.
+ * Shows the heart rate vitals: the latest reading, four daily measures, the day's chart,
+ * the 14-day resting trend, then the range selector, watch status and a short note.
  *
- * @param snapshot Fitness snapshot with today's heart rate readings and watch status.
+ * @param snapshot Fitness snapshot with heart rate history and watch status.
  * @param listState Scroll state controlling the vitals [LazyColumn].
  */
 @Composable
@@ -105,48 +93,12 @@ internal fun FitnessVitalsPage(
         modifier = Modifier.fillMaxSize().oliveScrollbar(listState).testTag("fitness_vitals"),
         state = listState,
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(
-                    text = stringResource(R.string.fitness_vitals),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    text = stringResource(R.string.fitness_vitals_today_description),
-                    color = Muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        }
-
-        item {
-            HeartRateGraphCard(
-                history = history,
-                selectedDate = selectedDate,
-                onDateSelected = { date ->
-                    userSelectedDate = true
-                    selectedDate = date
-                },
-            )
-        }
+        item { VitalsHero(selectedVitals) }
+        item { VitalsTiles(selectedVitals) }
         if (selectedVitals != null) {
-            item {
-                WatchStatusCard(selectedVitals, snapshot.watchConnected)
-            }
-            item {
-                VitalsGrid(selectedVitals)
-            }
-            item {
-                Text(
-                    text = stringResource(R.string.fitness_vitals_resting_explanation),
-                    color = Muted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+            if (selectedVitals.samples.isNotEmpty()) item { HeartRateDayCard(selectedVitals) }
         } else {
             item {
                 WatchMessageCard(
@@ -159,16 +111,134 @@ internal fun FitnessVitalsPage(
                             R.string.fitness_vitals_no_recent_readings
                         )
                         else -> stringResource(R.string.fitness_vitals_watch_required)
-                    }
+                    },
+                    title = if (history.isEmpty()) stringResource(R.string.fitheart_no_reading_title) else null,
                 )
             }
-            item { VitalsGrid(null) }
+        }
+        if (history.isNotEmpty()) {
+            item { RestingTrendCard(history = history, selectedDate = selectedDate) }
+            item {
+                HeartRateGraphCard(
+                    history = history,
+                    selectedDate = selectedDate,
+                    onDateSelected = { date ->
+                        userSelectedDate = true
+                        selectedDate = date
+                    },
+                )
+            }
+        }
+        if (selectedVitals != null) {
+            item { WatchStatusCard(selectedVitals, snapshot.watchConnected) }
+            item {
+                Text(
+                    text = stringResource(R.string.fitness_vitals_resting_explanation),
+                    color = FitColors.subtle,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
     }
 }
 
 /**
- * Draws up to 14 days of heart rate ranges and the selected-day summary.
+ * Two rows of two white tiles: resting, average, peak and lowest heart rate. Each has a coloured bar at its start edge.
+ * Peak and lowest show the time of that reading when the watch recorded it.
+ *
+ * @param vitals Readings of the chosen day, or null when there are none.
+ */
+@Composable
+private fun VitalsTiles(vitals: HeartRateVitals?) {
+    val bpm = stringResource(R.string.fitness_bpm)
+    val peakTime = vitals?.let { day -> day.samples.firstOrNull { it.bpm == day.peakBpm }?.recordedAt }?.let(::vitalsClock)
+    val lowestTime = vitals?.let { day -> day.samples.firstOrNull { it.bpm == day.lowestBpm }?.recordedAt }?.let(::vitalsClock)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            VitalsTile(
+                modifier = Modifier.weight(1f),
+                label = stringResource(R.string.fitness_resting_heart_rate),
+                tone = FitTone.Sky,
+                value = vitals?.restingBpm?.toString() ?: "—",
+                unit = bpm,
+                time = null,
+            )
+            VitalsTile(
+                modifier = Modifier.weight(1f),
+                label = stringResource(R.string.fitness_average_heart_rate),
+                tone = FitTone.Slate,
+                value = vitals?.averageBpm?.toString() ?: "—",
+                unit = bpm,
+                time = null,
+            )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            VitalsTile(
+                modifier = Modifier.weight(1f),
+                label = stringResource(R.string.fitness_peak_heart_rate),
+                tone = FitTone.Ember,
+                value = vitals?.peakBpm?.toString() ?: "—",
+                unit = bpm,
+                time = peakTime,
+            )
+            VitalsTile(
+                modifier = Modifier.weight(1f),
+                label = stringResource(R.string.fitness_lowest_heart_rate),
+                tone = FitTone.Teal,
+                value = vitals?.lowestBpm?.toString() ?: "—",
+                unit = bpm,
+                time = lowestTime,
+            )
+        }
+    }
+}
+
+/**
+ * One measure tile: a coloured bar at the start edge, the value with its unit, then the label and time.
+ *
+ * @param modifier Modifier applied to the tile.
+ * @param label Name of the measure.
+ * @param tone Colour of the start bar and the tile's accent.
+ * @param value Number as text, or a dash when missing.
+ * @param unit Unit shown after the value.
+ * @param time Time of the reading, shown after the label when known.
+ */
+@Composable
+private fun VitalsTile(
+    modifier: Modifier,
+    label: String,
+    tone: FitTone,
+    value: String,
+    unit: String,
+    time: String?,
+) {
+    val labelLine = if (time != null) stringResource(R.string.fitheart_with_time, label, time) else label
+    FitCard(
+        modifier.clearAndSetSemantics { contentDescription = "$labelLine, $value $unit" },
+        padding = FitSpace.md,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(4.dp).height(48.dp).clip(RoundedCornerShape(2.dp)).background(tone.vivid))
+            Spacer(Modifier.width(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        value,
+                        color = FitColors.ink,
+                        style = MaterialTheme.typography.headlineSmall.tabularDigits,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(unit, color = FitColors.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                }
+                Text(labelLine, color = FitColors.subtle, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+/**
+ * Draws up to 14 days of heart rate ranges, with tap and accessibility actions to change the chosen day.
+ * Kept quiet at the end of the page.
  *
  * @param onDateSelected Called when date selected is triggered.
  */
@@ -178,16 +248,11 @@ private fun HeartRateGraphCard(
     selectedDate: LocalDate,
     onDateSelected: (LocalDate) -> Unit,
 ) {
-    val noData = stringResource(R.string.fitness_vitals_no_data)
     val overallLowest = history.minOfOrNull(HeartRateVitals::lowestBpm) ?: 0
     val overallPeak = history.maxOfOrNull(HeartRateVitals::peakBpm) ?: 0
     val selectedVitals = history.firstOrNull { it.date == selectedDate }
-    val minimum = if (history.isEmpty()) 50f else {
-        (floor(overallLowest / 25f) * 25f).coerceAtLeast(0f)
-    }
-    val maximum = if (history.isEmpty()) 200f else {
-        (ceil(overallPeak / 25f) * 25f).coerceAtLeast(minimum + 50f)
-    }
+    val minimum = (floor(overallLowest / 25f) * 25f).coerceAtLeast(0f)
+    val maximum = (ceil(overallPeak / 25f) * 25f).coerceAtLeast(minimum + 50f)
     val axisLabels = generateSequence(minimum.toInt()) { previous ->
         (previous + 25).takeIf { it <= maximum.toInt() }
     }.toList().asReversed()
@@ -198,18 +263,12 @@ private fun HeartRateGraphCard(
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
     )
     val graphDescription = if (selectedVitals == null) {
-        "$selectedDateText. $noData"
+        "$selectedDateText. ${stringResource(R.string.fitness_vitals_no_data)}"
     } else {
         buildString {
             append(selectedDateText)
             append(". ")
-            append(
-                stringResource(
-                    R.string.fitness_vitals_range,
-                    selectedVitals.lowestBpm,
-                    selectedVitals.peakBpm,
-                )
-            )
+            append(stringResource(R.string.fitness_vitals_range, selectedVitals.lowestBpm, selectedVitals.peakBpm))
             append(". ")
             append(stringResource(R.string.fitness_vitals_average, selectedVitals.averageBpm))
         }
@@ -217,204 +276,149 @@ private fun HeartRateGraphCard(
     val previousDayLabel = stringResource(R.string.fitness_previous_day)
     val nextDayLabel = stringResource(R.string.fitness_next_day)
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = FitnessCardShape,
-        colors = CardDefaults.cardColors(containerColor = FitnessSurface),
-        border = FitnessCardBorder,
-        elevation = FitnessCardElevation,
-    ) {
+    FitCard(Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = graphDescription },
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.clearAndSetSemantics {
-                    contentDescription = graphDescription
-                },
-            ) {
+            Text(
+                text = stringResource(R.string.fitness_heart_rate_graph),
+                color = FitColors.subtle,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(selectedDateText, color = FitColors.subtle, style = MaterialTheme.typography.labelLarge)
+            if (selectedVitals != null) {
                 Text(
-                    text = stringResource(R.string.fitness_heart_rate_graph),
-                    color = Ink,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() },
+                    text = stringResource(R.string.fitness_vitals_range, selectedVitals.lowestBpm, selectedVitals.peakBpm),
+                    color = FitColors.ink,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
                 )
-                Text(
-                    text = selectedDateText,
-                    color = Muted,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                if (selectedVitals != null) {
-                    Text(
-                        text = stringResource(
-                            R.string.fitness_vitals_range,
-                            selectedVitals.lowestBpm,
-                            selectedVitals.peakBpm,
-                        ),
-                        color = oliveReadableTint(OliveTileColor.Rose, FitnessSurface),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.fitness_vitals_average,
-                            selectedVitals.averageBpm,
-                        ),
-                        color = Muted,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
             }
-            Box(
-                Modifier.fillMaxWidth().height(170.dp).clearAndSetSemantics {
-                    contentDescription = graphDescription
-                    customActions = listOf(
-                        CustomAccessibilityAction(previousDayLabel) {
-                            if (selectedDate > startDate) {
-                                onDateSelected(selectedDate.minusDays(1))
-                                true
-                            } else false
-                        },
-                        CustomAccessibilityAction(nextDayLabel) {
-                            if (selectedDate < endDate) {
-                                onDateSelected(selectedDate.plusDays(1))
-                                true
-                            } else false
-                        },
-                    )
-                },
-                contentAlignment = Alignment.Center,
+        }
+        Box(
+            Modifier.fillMaxWidth().height(150.dp).clearAndSetSemantics {
+                contentDescription = graphDescription
+                customActions = listOf(
+                    CustomAccessibilityAction(previousDayLabel) {
+                        if (selectedDate > startDate) {
+                            onDateSelected(selectedDate.minusDays(1))
+                            true
+                        } else false
+                    },
+                    CustomAccessibilityAction(nextDayLabel) {
+                        if (selectedDate < endDate) {
+                            onDateSelected(selectedDate.plusDays(1))
+                            true
+                        } else false
+                    },
+                )
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            val gridPrimary = FitColors.hairline
+            val selectedBand = FitTone.Ember.soft
+            val drawMuted = FitColors.subtle
+            val reveal = rememberFitProgress(1f)
+            val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
+            val drawHeart = FitTone.Ember.vivid
+            Canvas(
+                Modifier.fillMaxSize().pointerInput(startDate, endDate, mirrored) {
+                    detectTapGestures { tap ->
+                        val left = 42.dp.toPx()
+                        val right = size.width - 6.dp.toPx()
+                        val x = if (mirrored) size.width - tap.x else tap.x
+                        val dayIndex = (
+                            ((x - left) / (right - left).coerceAtLeast(1f)) * 13f
+                        ).roundToInt().coerceIn(0, 13)
+                        onDateSelected(startDate.plusDays(dayIndex.toLong()))
+                    }
+                }
             ) {
-                val dark = LocalOliveDark.current
-                val gridPrimary = if (dark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f) else LightSage
-                val gridSecondary = if (dark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f) else LightSage.copy(alpha = 0.58f)
-                val drawMuted = Muted
-                val drawPrimary = androidx.compose.material3.MaterialTheme.colorScheme.primary
-                val drawHeart = oliveReadableTint(OliveTileColor.Rose, FitnessSurface)
-                Canvas(
-                    Modifier.fillMaxSize().pointerInput(startDate, endDate) {
-                        detectTapGestures { tap ->
-                            val left = 42.dp.toPx()
-                            val right = size.width - 6.dp.toPx()
-                            val dayIndex = (
-                                ((tap.x - left) / (right - left).coerceAtLeast(1f)) * 13f
-                            ).roundToInt().coerceIn(0, 13)
-                            onDateSelected(startDate.plusDays(dayIndex.toLong()))
-                        }
-                    }
-                ) {
-                    val left = 42.dp.toPx()
-                    val right = size.width - 6.dp.toPx()
-                    val top = 8.dp.toPx()
-                    val bottom = size.height - 22.dp.toPx()
-                    val width = right - left
-                    val height = bottom - top
-                    axisLabels.forEachIndexed { index, _ ->
-                        val y = top + height * index / (axisLabels.size - 1).coerceAtLeast(1).toFloat()
-                        drawLine(
-                            color = gridPrimary,
-                            start = Offset(left, y),
-                            end = Offset(right, y),
-                            strokeWidth = 1.dp.toPx(),
-                        )
-                    }
-                    val selectedDayIndex = java.time.temporal.ChronoUnit.DAYS
-                        .between(startDate, selectedDate).toInt().coerceIn(0, 13)
-                    val selectedX = left + width * selectedDayIndex / 13f
-                    val dayWidth = width / 14f
-                    drawRect(
-                        color = gridSecondary,
-                        topLeft = Offset(selectedX - dayWidth / 2f, top),
-                        size = androidx.compose.ui.geometry.Size(dayWidth, height),
-                    )
+                val left = 42.dp.toPx()
+                val right = size.width - 6.dp.toPx()
+                val top = 8.dp.toPx()
+                val bottom = size.height - 22.dp.toPx()
+                val width = right - left
+                val height = bottom - top
+                // Days run from the reading side, to match the numbers under the chart.
+                fun dayX(index: Int) = (left + width * index / 13f).let { if (mirrored) size.width - it else it }
+                axisLabels.forEachIndexed { index, _ ->
+                    val y = top + height * index / (axisLabels.size - 1).coerceAtLeast(1).toFloat()
                     drawLine(
-                        color = drawPrimary,
-                        start = Offset(selectedX - dayWidth / 2f, bottom + 8.dp.toPx()),
-                        end = Offset(selectedX + dayWidth / 2f, bottom + 8.dp.toPx()),
-                        strokeWidth = 3.dp.toPx(),
+                        color = gridPrimary,
+                        start = Offset(if (mirrored) size.width - left else left, y),
+                        end = Offset(if (mirrored) size.width - right else right, y),
+                        strokeWidth = 1.dp.toPx(),
                     )
-                    // Draw heart rate ranges only when the watch has sent readings.
-                    if (history.isNotEmpty()) {
-                        history.forEach { day ->
-                            val dayIndex = java.time.temporal.ChronoUnit.DAYS
-                                .between(startDate, day.date).toInt().coerceIn(0, 13)
-                            val x = left + width * dayIndex / 13f
-                            val lowFraction = (day.lowestBpm - minimum) / (maximum - minimum)
-                            val peakFraction = (day.peakBpm - minimum) / (maximum - minimum)
-                            val isSelected = day.date == selectedDate
-                            drawCircle(
-                                color = if (isSelected) drawHeart else drawMuted,
-                                radius = if (isSelected) 6.dp.toPx() else 4.dp.toPx(),
-                                center = Offset(x, bottom - height * peakFraction),
-                            )
-                            drawLine(
-                                color = if (isSelected) drawHeart else drawMuted,
-                                start = Offset(x, bottom - height * lowFraction),
-                                end = Offset(x, bottom - height * peakFraction),
-                                strokeWidth = if (isSelected) 12.dp.toPx() else 8.dp.toPx(),
-                                cap = StrokeCap.Round,
-                            )
-                        }
-                    }
                 }
-                Column(
-                    modifier = Modifier.align(Alignment.CenterStart).height(148.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    axisLabels.forEach { label ->
-                        Text(label.toString(), color = Muted, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-                // Place the no-data message over an empty heart rate chart.
-                if (history.isEmpty()) {
-                    Text(
-                        text = noData,
-                        modifier = Modifier.clip(RoundedCornerShape(18.dp))
-                            .background(FitnessSurface.copy(alpha = 0.92f)).padding(16.dp),
-                        color = Muted,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                val selectedDayIndex = java.time.temporal.ChronoUnit.DAYS
+                    .between(startDate, selectedDate).toInt().coerceIn(0, 13)
+                val selectedX = dayX(selectedDayIndex)
+                val dayWidth = width / 14f
+                drawRoundRect(
+                    color = selectedBand,
+                    topLeft = Offset(selectedX - dayWidth / 2f, top),
+                    size = Size(dayWidth, height),
+                    cornerRadius = CornerRadius(8.dp.toPx()),
+                )
+                history.forEach { day ->
+                    val dayIndex = java.time.temporal.ChronoUnit.DAYS
+                        .between(startDate, day.date).toInt().coerceIn(0, 13)
+                    val x = dayX(dayIndex)
+                    val lowFraction = (day.lowestBpm - minimum) / (maximum - minimum)
+                    val peakFraction = (day.peakBpm - minimum) / (maximum - minimum)
+                    val isSelected = day.date == selectedDate
+                    drawLine(
+                        color = if (isSelected) drawHeart else drawMuted,
+                        start = Offset(x, bottom - height * lowFraction),
+                        end = Offset(x, bottom - height * (lowFraction + (peakFraction - lowFraction) * reveal.value)),
+                        strokeWidth = if (isSelected) 10.dp.toPx() else 7.dp.toPx(),
+                        cap = StrokeCap.Round,
                     )
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().padding(start = 42.dp, end = 6.dp)
-                    .clearAndSetSemantics { },
+            Column(
+                modifier = Modifier.align(Alignment.CenterStart).height(128.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                (0L..13L).forEach { offset ->
-                    val date = startDate.plusDays(offset)
-                    val selected = date == selectedDate
-                    Box(
-                        modifier = Modifier.weight(1f).height(48.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .selectable(
-                                selected = selected,
-                                role = Role.RadioButton,
-                                onClick = { onDateSelected(date) },
-                            ).semantics {
-                                contentDescription = date.format(
-                                    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-                                        .withLocale(locale)
-                                )
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        // The selected day is a solid pill, so it stands out without relying on the text colour.
-                        if (selected) Box(
-                            Modifier.fillMaxWidth().height(30.dp).background(
-                                MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp),
-                            ),
-                        )
-                        Text(
-                            text = date.dayOfMonth.toString(),
-                            color = if (selected) MaterialTheme.colorScheme.onPrimary else Muted,
-                            textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                        )
-                    }
+                axisLabels.forEach { label ->
+                    Text(label.toString(), color = FitColors.subtle, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(start = 42.dp, end = 6.dp).clearAndSetSemantics { },
+        ) {
+            (0L..13L).forEach { offset ->
+                val date = startDate.plusDays(offset)
+                val selected = date == selectedDate
+                Box(
+                    modifier = Modifier.weight(1f).height(48.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .selectable(
+                            selected = selected,
+                            role = Role.RadioButton,
+                            onClick = { onDateSelected(date) },
+                        ).semantics {
+                            contentDescription = date.format(
+                                DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) Box(
+                        Modifier.fillMaxWidth().height(30.dp).background(FitTone.Ember.fill, RoundedCornerShape(10.dp)),
+                    )
+                    Text(
+                        text = date.dayOfMonth.toString(),
+                        color = if (selected) FitTone.Ember.onFill else FitColors.subtle,
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                    )
                 }
             }
         }
@@ -423,6 +427,9 @@ private fun HeartRateGraphCard(
 
 /**
  * Explains whether recent Wear OS heart rate data is available.
+ *
+ * @param vitals Readings of the chosen day.
+ * @param watchConnected Whether a watch is connected right now.
  */
 @Composable
 private fun WatchStatusCard(vitals: HeartRateVitals, watchConnected: Boolean) {
@@ -430,185 +437,44 @@ private fun WatchStatusCard(vitals: HeartRateVitals, watchConnected: Boolean) {
     val dateText = if (vitals.date == LocalDate.now()) {
         stringResource(R.string.today)
     } else {
-        vitals.date.format(
-            DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
-        )
+        vitals.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
     }
     val connectionText = stringResource(
         if (watchConnected) R.string.fitness_watch_connected else R.string.fitness_watch_not_connected
     )
-    val updatedText = stringResource(
-        R.string.fitness_vitals_updated,
-        DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(vitals.lastUpdatedAt)),
-    )
-    Row(
-        modifier = Modifier.fillMaxWidth().clip(FitnessCardShape)
-            .clearAndSetSemantics {
-                contentDescription = buildString {
-                    append(connectionText)
-                    append(". ")
-                    append(dateText)
-                    append(". ")
-                    append(updatedText)
-                }
-            }
-            .background(FitnessSurface).border(FitnessCardBorder, FitnessCardShape).padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "•",
-            color = if (watchConnected) androidx.compose.material3.MaterialTheme.colorScheme.primary else Muted,
-            style = MaterialTheme.typography.headlineMedium,
-        )
-        Column {
-            Text(
-                text = stringResource(
-                    if (watchConnected) {
-                        R.string.fitness_watch_connected
-                    } else {
-                        R.string.fitness_watch_not_connected
-                    }
-                ),
-                color = Ink,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = stringResource(R.string.fitness_vitals_data_date, dateText),
-                color = Muted,
-                style = MaterialTheme.typography.labelMedium,
-            )
-            Text(
-                text = stringResource(
-                    R.string.fitness_vitals_updated,
-                    DateFormat.getTimeInstance(DateFormat.SHORT)
-                        .format(Date(vitals.lastUpdatedAt)),
-                ),
-                color = Muted,
-                style = MaterialTheme.typography.labelMedium,
-            )
-        }
-    }
-}
-
-/**
- * Shows peak, lowest, resting, and average heart rate for the selected day.
- */
-@Composable
-private fun VitalsGrid(vitals: HeartRateVitals?) {
-    val bpm = stringResource(R.string.fitness_bpm)
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            VitalsMetricCard(
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.fitness_peak_heart_rate),
-                icon = Icons.AutoMirrored.Outlined.TrendingUp,
-                tint = OliveTileColor.Rose,
-                value = vitals?.peakBpm?.toString() ?: "—",
-                unit = bpm,
-            )
-            VitalsMetricCard(
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.fitness_lowest_heart_rate),
-                icon = Icons.AutoMirrored.Outlined.TrendingDown,
-                tint = OliveTileColor.Sky,
-                value = vitals?.lowestBpm?.toString() ?: "—",
-                unit = bpm,
-            )
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            VitalsMetricCard(
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.fitness_resting_heart_rate),
-                icon = Icons.Outlined.Bedtime,
-                tint = OliveTileColor.Teal,
-                value = vitals?.restingBpm?.toString() ?: "—",
-                unit = bpm,
-            )
-            VitalsMetricCard(
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.fitness_average_heart_rate),
-                icon = Icons.Outlined.FavoriteBorder,
-                tint = OliveTileColor.Plum,
-                value = vitals?.averageBpm?.toString() ?: "—",
-                unit = bpm,
-            )
-        }
-    }
-}
-
-/**
- * Draws one heart rate value with its label and unit.
- *
- * @param modifier Modifier applied to the value container.
- * @param label Caption shown beneath the heart rate value.
- * @param tint Accent of this measure. The label always names it in words too.
- */
-@Composable
-private fun VitalsMetricCard(
-    modifier: Modifier,
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    tint: Color,
-    value: String,
-    unit: String,
-) {
-    Card(
-        modifier = modifier.clearAndSetSemantics {
-            contentDescription = "$label, $value $unit"
-        },
-        shape = FitnessCardShape,
-        colors = CardDefaults.cardColors(containerColor = FitnessSurface),
-        border = FitnessCardBorder,
-        elevation = FitnessCardElevation,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+    val updatedText = stringResource(R.string.fitness_vitals_updated, vitalsClock(vitals.lastUpdatedAt))
+    FitCard(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$connectionText. $dateText. $updatedText" }) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(FitSpace.md),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            val accent = oliveReadableTint(tint, FitnessSurface)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OliveIconBadge(icon, tint, 32.dp)
-                Text(label, color = Muted, style = MaterialTheme.typography.labelLarge)
+            FitIconBadge(Icons.Outlined.Watch, if (watchConnected) FitTone.Teal else FitTone.Ember)
+            Column(Modifier.weight(1f)) {
+                Text(connectionText, fontWeight = FontWeight.SemiBold, color = FitColors.ink)
+                Text(
+                    stringResource(R.string.fitness_vitals_data_date, dateText),
+                    color = FitColors.subtle, style = MaterialTheme.typography.labelMedium,
+                )
+                Text(updatedText, color = FitColors.subtle, style = MaterialTheme.typography.labelMedium)
             }
-            Text(
-                text = value,
-                color = accent,
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(unit, color = Muted, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
 
 /**
- * Shows setup help when no Wear OS data has been received.
+ * Shows the plain empty state when no Wear OS heart rate data has been received.
  *
  * @param message Setup text explaining how to connect a watch.
+ * @param title Optional short heading above the message.
  */
 @Composable
-private fun WatchMessageCard(message: String) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = FitnessCardShape,
-        colors = CardDefaults.cardColors(containerColor = FitnessSurface),
-        border = FitnessCardBorder,
-        elevation = FitnessCardElevation,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            OliveIconBadge(Icons.Outlined.Watch, OliveTileColor.Rose, 56.dp)
-            Text(text = message, color = Ink, textAlign = TextAlign.Center)
-        }
-    }
+private fun WatchMessageCard(message: String, title: String? = null) {
+    FitEmptyState(Icons.Outlined.Watch, message, tone = FitTone.Ember, title = title)
 }
 
 /**
- * Composes the fitness health connection UI element.
+ * Asks for Health Connect permissions once per visit, when the cover opens for a signed-in account.
  *
  * @param enabled Whether the connection controls accept input.
  */
@@ -637,9 +503,10 @@ internal fun FitnessHealthConnection(accountId: String, enabled: Boolean) {
     }
 }
 
+/** Shows the Health Connect privacy text in its own screen. */
 internal class FitnessHealthPrivacyActivity : androidx.activity.ComponentActivity() {
     /**
-     * Sets up the vitals screen state when Android creates the component.
+     * Sets up the privacy text when Android creates the component.
      *
      * @param savedInstanceState Bundle restored from a previous instance, or null on a fresh launch.
      */

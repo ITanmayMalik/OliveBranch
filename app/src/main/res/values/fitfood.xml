@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitfood_eaten">Eaten</string>
+    <string name="fitfood_serving_less">Fewer servings</string>
+    <string name="fitfood_serving_more">More servings</string>
+    <string name="fitfood_label_tile">Fill in the values from a photo of the label, then check each one.</string>
+    <string name="fitfood_label_filled">%1$d values filled in from the label</string>
+    <string name="fitfood_from_label">From label</string>
+    <string name="fitfood_total">Total</string>
+    <string name="fitfood_kcal">kcal</string>
+    <string name="fitfood_meal">Meal</string>
+    <string name="fitfood_portion">Portion</string>
+    <string name="fitfood_details">Food details</string>
+    <string name="fitfood_nutrients">Nutrients per serving</string>
+    <string name="fitfood_calories_left">Calories left</string>
+    <string name="fitfood_of_goal">of %1$s kcal goal</string>
+    <string name="fitfood_of">%1$s of %2$s</string>
+</resources>

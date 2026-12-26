@@ -14,7 +14,6 @@
     <string name="nutrition_water_goal">每日目标</string>
     <string name="nutrition_water_progress">饮水：%1$d / %2$d 毫升。点击添加。</string>
     <string name="nutrition_water_minus">减少 250 毫升饮水</string>
-    <string name="nutrition_water_plus">添加 250 毫升饮水</string>
     <string name="nutrition_edit_food">编辑食物记录</string>
     <string name="nutrition_edit_details">编辑食物详情</string>
     <string name="nutrition_recent_foods">最近记录</string>

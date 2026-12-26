@@ -126,7 +126,6 @@ android {
 val cameraxVersion = "1.7.0"
 
 dependencies {
-    implementation("com.stripe:stripe-android:23.26.0")
     implementation("androidx.camera:camera-core:${cameraxVersion}")
     implementation("androidx.camera:camera-camera2:${cameraxVersion}")
     implementation("androidx.camera:camera-lifecycle:${cameraxVersion}")
@@ -173,7 +172,6 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
     // Runs the optional helper model on the device; the model itself is downloaded only when asked.
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     // Media transfers use OkHttp directly; do not rely on Coil's transitive dependency.
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("io.livekit:livekit-android:2.30.0")

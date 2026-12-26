@@ -2,6 +2,21 @@
 package com.olive.app.ui.users.user.account
 
 
+import com.olive.app.ui.shared.rememberOliveInteraction
+import com.olive.app.ui.shared.olivePress
+import com.olive.app.ui.shared.olivePageMove
+import com.olive.app.ui.shared.oliveLayer
+import com.olive.app.ui.shared.isMotionEnabled
+import com.olive.app.ui.shared.OlivePill
+import com.olive.app.ui.shared.OliveNoMove
+import com.olive.app.ui.shared.OliveLevel
+import com.olive.app.ui.users.shared.onboarding.OnboardingTitle
+import com.olive.app.ui.users.shared.onboarding.OnboardingGroup
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.foundation.border
+import androidx.compose.animation.AnimatedContent
 import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveRow
 import com.olive.app.ui.shared.LocalizedIcon as Icon
@@ -11,7 +26,6 @@ import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import android.app.KeyguardManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +42,6 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Pin
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -68,7 +81,6 @@ import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.users.shared.auth.AppPinSetup
 import com.olive.app.ui.users.shared.navigation.Field
 import com.olive.app.ui.users.shared.navigation.FormColumn
-import com.olive.app.ui.users.shared.navigation.Heading
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.navigation.Status
 import com.olive.app.ui.users.shared.onboarding.OnboardingNavigation
@@ -87,117 +99,130 @@ internal fun SafeEntrySetup(session: SessionViewModel) {
     val title =
         stringResource(if (method == SafeEntryMethod.APP_PIN) R.string.entry_new_pin else R.string.entry_setup_title)
     Box(Modifier.fillMaxSize().semantics { paneTitle = title }) {
-        if (method == SafeEntryMethod.APP_PIN) {
-            BackHandler { if (!session.busy) method = null }
-            AppPinSetup(session) { method = null }
-            return@Box
-        }
-        val context = LocalContext.current
-        val secure = context.getSystemService(KeyguardManager::class.java).isDeviceSecure
-        FormColumn {
-            Heading(
-                stringResource(R.string.entry_setup_title),
-                stringResource(R.string.entry_setup_description)
-            )
-            Text(
-                stringResource(R.string.entry_safety_question),
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleLarge
-            )
-            // Use the same full width outlined controls as the other onboarding choices.
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val colors = MaterialTheme.colorScheme
-                listOf(true, false).forEach { answer ->
-                    val chosen = knowsPin == answer
-                    // The entire answer is one radio item. The painted radio has no separate spoken node.
-                    Surface(
-                        shape = ButtonDefaults.outlinedShape,
-                        color = if (chosen) colors.primary else ElevatedPaper,
-                        contentColor = if (chosen) colors.onPrimary else colors.onSurface,
-                        border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) colors.primary else colors.outline)
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                                .selectable(
-                                    selected = chosen,
-                                    enabled = !session.busy,
-                                    role = Role.RadioButton,
-                                    onClick = { knowsPin = answer })
-                                .testTag(if (answer) "entry_knows_pin_yes" else "entry_knows_pin_no")
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        val motionContext = LocalContext.current
+        val motion = remember(motionContext) { isMotionEnabled(motionContext) }
+        val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
+        AnimatedContent(
+            targetState = method == SafeEntryMethod.APP_PIN,
+            transitionSpec = { if (!motion) OliveNoMove else olivePageMove(if (targetState == ltr) 1 else -1) },
+            label = "entry setup step",
+        ) { choosingPin ->
+            if (choosingPin) {
+                BackHandler { if (!session.busy) method = null }
+                AppPinSetup(session) { method = null }
+                return@AnimatedContent
+            }
+            val context = LocalContext.current
+            val secure = context.getSystemService(KeyguardManager::class.java).isDeviceSecure
+            FormColumn {
+                OnboardingTitle(
+                    stringResource(R.string.entry_setup_title),
+                    stringResource(R.string.entry_setup_description),
+                    stringResource(R.string.olive_branch),
+                    icon = Icons.Outlined.Lock,
+                )
+                Text(
+                    stringResource(R.string.entry_safety_question),
+                    modifier = Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge
+                )
+                // Use the same full width outlined controls as the other onboarding choices.
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val colors = MaterialTheme.colorScheme
+                    listOf(true, false).forEach { answer ->
+                        val chosen = knowsPin == answer
+                        // The entire answer is one radio item. The painted radio has no separate spoken node.
+                        Surface(
+                            modifier = Modifier.olivePress(rememberOliveInteraction(), !session.busy, depth = .018f)
+                                .border(1.dp, if (chosen) colors.primary else colors.outline, OlivePill)
+                                .oliveLayer(OliveLevel.Card, OlivePill),
+                            shape = OlivePill,
+                            color = if (chosen) colors.primary else ElevatedPaper,
+                            contentColor = if (chosen) colors.onPrimary else colors.onSurface,
                         ) {
-                            RadioButton(
-                                selected = chosen,
-                                onClick = null,
-                                enabled = !session.busy,
-                                colors = RadioButtonDefaults.colors(
-                                    selectedColor = colors.onPrimary,
-                                    unselectedColor = colors.outline,
-                                ),
-                                modifier = Modifier.clearAndSetSemantics {})
-                            Text(
-                                stringResource(if (answer) R.string.entry_yes else R.string.entry_no),
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (chosen) {
-                                Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onPrimary)
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                    .selectable(
+                                        selected = chosen,
+                                        enabled = !session.busy,
+                                        role = Role.RadioButton,
+                                        onClick = { knowsPin = answer })
+                                    .testTag(if (answer) "entry_knows_pin_yes" else "entry_knows_pin_no")
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                RadioButton(
+                                    selected = chosen,
+                                    onClick = null,
+                                    enabled = !session.busy,
+                                    colors = RadioButtonDefaults.colors(
+                                        selectedColor = colors.onPrimary,
+                                        unselectedColor = colors.outline,
+                                    ),
+                                    modifier = Modifier.clearAndSetSemantics {})
+                                Text(
+                                    stringResource(if (answer) R.string.entry_yes else R.string.entry_no),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (chosen) {
+                                    Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onPrimary)
+                                }
                             }
                         }
                     }
                 }
-            }
-            knowsPin?.let { answer ->
-                val recommended = SafeEntryMethod.recommended(answer)
-                Text(
-                    stringResource(R.string.entry_choose_method),
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    stringResource(if (answer) R.string.entry_recommend_pin else R.string.entry_recommend_device),
-                    modifier = Modifier.testTag("entry_recommendation")
-                        .semantics { liveRegion = LiveRegionMode.Polite }, color = Muted
-                )
-                SafeEntryMethod.entries.forEach { choice ->
-                    val label =
-                        stringResource(if (choice == SafeEntryMethod.APP_PIN) R.string.entry_new_pin else R.string.entry_device_lock)
-                    val buttonLabel = if (choice == recommended) stringResource(
-                        R.string.entry_recommended,
-                        label
-                    ) else label
-                    OutlinedButton(
-                        onClick = {
-                            if (choice == SafeEntryMethod.APP_PIN) method =
-                                choice else session.account.authenticateDeviceLock(enroll = true)
-                        }, enabled = !session.busy && (choice == SafeEntryMethod.APP_PIN || secure),
-                        modifier = Modifier.fillMaxWidth()
-                            .testTag(if (choice == SafeEntryMethod.APP_PIN) "entry_choose_pin" else "entry_choose_device")
-                    ) {
-                        Text(buttonLabel)
+                knowsPin?.let { answer ->
+                    val recommended = SafeEntryMethod.recommended(answer)
+                    Text(
+                        stringResource(R.string.entry_choose_method),
+                        modifier = Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        stringResource(if (answer) R.string.entry_recommend_pin else R.string.entry_recommend_device),
+                        modifier = Modifier.testTag("entry_recommendation")
+                            .semantics { liveRegion = LiveRegionMode.Polite }, color = Muted
+                    )
+                    SafeEntryMethod.entries.forEach { choice ->
+                        val label =
+                            stringResource(if (choice == SafeEntryMethod.APP_PIN) R.string.entry_new_pin else R.string.entry_device_lock)
+                        val buttonLabel = if (choice == recommended) stringResource(
+                            R.string.entry_recommended,
+                            label
+                        ) else label
+                        OutlinedButton(
+                            onClick = {
+                                if (choice == SafeEntryMethod.APP_PIN) method =
+                                    choice else session.account.authenticateDeviceLock(enroll = true)
+                            }, enabled = !session.busy && (choice == SafeEntryMethod.APP_PIN || secure),
+                            modifier = Modifier.fillMaxWidth()
+                                .testTag(if (choice == SafeEntryMethod.APP_PIN) "entry_choose_pin" else "entry_choose_device")
+                        ) {
+                            Text(buttonLabel)
+                        }
                     }
+                    Text(
+                        stringResource(R.string.entry_device_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Muted
+                    )
+                    if (!secure) Text(
+                        stringResource(R.string.entry_device_unavailable),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
-                Text(
-                    stringResource(R.string.entry_device_description),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Muted
-                )
-                if (!secure) Text(
-                    stringResource(R.string.entry_device_unavailable),
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-            Status(session)
-            OutlinedButton(
-                onClick = session.navigation::back,
-                enabled = !session.busy,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.back))
+                Status(session)
+                OutlinedButton(
+                    onClick = session.navigation::back,
+                    enabled = !session.busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.back))
+                }
             }
         }
     }
@@ -217,9 +242,11 @@ internal fun DeviceLockPrompt(
     // Rechecks Android device lock support when the security screen returns.
     LaunchedEffect(Unit) { session.account.authenticateDeviceLock() }
     FormColumn {
-        Heading(
+        OnboardingTitle(
             stringResource(R.string.entry_device_lock),
-            stringResource(R.string.entry_unlock_description)
+            stringResource(R.string.entry_unlock_description),
+            stringResource(R.string.olive_branch),
+            icon = Icons.Outlined.Fingerprint,
         )
         Text(stringResource(R.string.entry_device_description), color = Muted)
         Status(session)
@@ -254,25 +281,29 @@ internal fun TriggerSetup(session: SessionViewModel) {
     var shakeAttempt by rememberSaveable { mutableIntStateOf(0) }
     val valid = InputPolicy.validTrigger(trigger)
     FormColumn {
-        Heading(
+        OnboardingTitle(
             uiText(R.string.ui_set_your_private_entry),
-            uiText(R.string.ui_choose_your_trigger_word)
+            uiText(R.string.ui_choose_your_trigger_word),
+            uiText(R.string.olive_branch),
+            icon = Icons.Outlined.Lock,
         )
         OnboardingProgress(if (valid) 1 else 0, 1, 0, 1, listOf(valid))
-        Field(
-            uiText(R.string.trigger_word_or_phrase),
-            trigger,
-            "trigger",
-            secret = true,
-            showSecretToggle = true,
-            enabled = !session.busy,
-            error = if (showErrors && !valid) uiText(R.string.ui_invalid_trigger) else null,
-            shakeTrigger = shakeAttempt
-        ) {
-            trigger = it.take(64)
-            showErrors = false
+        OnboardingGroup {
+            Field(
+                uiText(R.string.trigger_word_or_phrase),
+                trigger,
+                "trigger",
+                secret = true,
+                showSecretToggle = true,
+                enabled = !session.busy,
+                error = if (showErrors && !valid) uiText(R.string.ui_invalid_trigger) else null,
+                shakeTrigger = shakeAttempt
+            ) {
+                trigger = it.take(64)
+                showErrors = false
+            }
+            RequirementBullet(uiText(R.string.ui_3_64_characters), valid, trigger.isNotEmpty())
         }
-        RequirementBullet(uiText(R.string.ui_3_64_characters), valid, trigger.isNotEmpty())
         Status(session)
         OnboardingNavigation(
             session.navigation::back,

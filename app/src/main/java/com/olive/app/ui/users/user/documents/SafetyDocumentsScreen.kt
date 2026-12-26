@@ -1,6 +1,11 @@
 // Lists the user’s saved safety documents.
 package com.olive.app.ui.users.user.documents
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.*
@@ -8,13 +13,15 @@ import com.olive.app.ui.users.shared.navigation.*
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.text.style.TextAlign
@@ -43,9 +50,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
-import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.media.MediaTransferState
-import com.olive.app.data.media.MediaTransferStatus
 import com.olive.app.data.media.MediaUploadPresentation
 import com.olive.app.data.media.OfflineMediaAvailability
 import com.olive.app.data.safety.DocumentListSource
@@ -88,42 +93,63 @@ private fun EqualCellGrid(columns: Int, gap: Dp, modifier: Modifier = Modifier, 
     }
 }
 
-/** The colour block each type filter wears. */
+/** The icon colour of each type filter. */
 private fun DocumentFilter.tint() = when (this) {
-    DocumentFilter.All -> OliveTint.Lilac
+    DocumentFilter.All -> OliveTint.Olive
     DocumentFilter.Photos -> OliveTint.Sky
-    DocumentFilter.Videos -> OliveTint.Rose
-    DocumentFilter.Documents -> OliveTint.Sun
+    DocumentFilter.Videos -> OliveTint.Clay
+    DocumentFilter.Documents -> OliveTint.Gold
 }
 
-/** One of the four equal type filters. Each is a colour block; the selected one turns solid. */
+/** One of the four equal type filters. Each is a small card; the selected one fills with its colour. */
 @Composable
 private fun DocumentFilterCell(option: DocumentFilter, selected: Boolean, onClick: () -> Unit) {
     val context = LocalContext.current
     val motion = remember(context) { isMotionEnabled(context) }
     val tint = option.tint()
+    // Green always marks the chosen type.
+    val green = OliveTint.Olive
     val color by animateColorAsState(
-        if (selected) tint.solid else tint.soft, if (motion) tween(180) else snap(), label = "Document filter",
+        if (selected) green.solid else ElevatedPaper, if (motion) tween(200) else snap(), label = "Document filter",
     )
-    val content = if (selected) tint.onSolid else Ink
-    val shape = RoundedCornerShape(28.dp)
+    val content = if (selected) green.onSolid else Ink
+    val pop by animateFloatAsState(
+        if (selected) 1.12f else 1f,
+        if (motion) spring(dampingRatio = .45f, stiffness = 500f) else snap(),
+        label = "Document filter icon",
+    )
+    val press = rememberOliveInteraction()
+    val pressed by press.collectIsPressedAsState()
+    val shape = MaterialTheme.shapes.large
     Column(
-        Modifier.fillMaxSize().clip(shape).background(color)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+        Modifier.fillMaxSize().olivePress(press).oliveLayer(OliveLevel.Card, shape, pressed = pressed).clip(shape).background(color)
+            .selectable(
+                selected = selected,
+                interactionSource = press,
+                indication = LocalIndication.current,
+                role = Role.Tab,
+                onClick = onClick,
+            )
             .testTag("documents_filter_${option.name.lowercase()}")
-            .padding(horizontal = OliveSpace.xs, vertical = 10.dp),
+            .padding(horizontal = OliveSpace.xs, vertical = OliveSpace.md),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(OliveSpace.xs, Alignment.CenterVertically),
     ) {
-        Icon(
-            when (option) {
-                DocumentFilter.All -> Icons.Outlined.GridView
-                DocumentFilter.Photos -> Icons.Outlined.Image
-                DocumentFilter.Videos -> Icons.Outlined.Movie
-                DocumentFilter.Documents -> Icons.Outlined.Description
-            },
-            null, Modifier.size(26.dp), tint = content,
-        )
+        Box(
+            Modifier.graphicsLayer { scaleX = pop; scaleY = pop }.size(38.dp)
+                .background(if (selected) Color.Transparent else tint.soft, tint.shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                when (option) {
+                    DocumentFilter.All -> Icons.Outlined.GridView
+                    DocumentFilter.Photos -> Icons.Outlined.Image
+                    DocumentFilter.Videos -> Icons.Outlined.Movie
+                    DocumentFilter.Documents -> Icons.Outlined.Description
+                },
+                null, Modifier.size(24.dp), tint = if (selected) content else tint.solid,
+            )
+        }
         Text(
             stringResource(
                 when (option) {
@@ -134,6 +160,7 @@ private fun DocumentFilterCell(option: DocumentFilter, selected: Boolean, onClic
                 }
             ),
             style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
             color = content,
             textAlign = TextAlign.Center,
         )
@@ -245,6 +272,7 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
                     Text(
                         stringResource(R.string.support_documents),
                         style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.semantics { heading() },
@@ -272,16 +300,22 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
             val pinned = Modifier.padding(horizontal = OliveSpace.lg)
             message?.let { DocumentMessageNotice(it, onDismiss = { message = null }, modifier = pinned) }
             if (sharing == null) state.error?.let {
-                AccessibleMessage(it, pinned, color = MaterialTheme.colorScheme.error)
+                OliveNotice(
+                    text = it,
+                    modifier = pinned.semantics { liveRegion = LiveRegionMode.Polite },
+                    icon = Icons.Outlined.ErrorOutline,
+                    tint = MaterialTheme.colorScheme.error,
+                )
             }
             val overview: @Composable () -> Unit = {
                 DocumentUploadPanel(
                     enabled = !preparing && !session.localMode,
                     onAdd = { choosingUpload = true },
                 )
-                if (session.localMode) Text(
-                    stringResource(R.string.documents_account_required),
-                    color = Muted
+                if (session.localMode) OliveNotice(
+                    text = stringResource(R.string.documents_account_required),
+                    icon = Icons.Outlined.Info,
+                    tint = OliveTileColor.Sky,
                 )
                 if (!session.localMode && state.source in setOf(
                         DocumentListSource.LOCAL_INDEX,
@@ -352,8 +386,12 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
                         onRetry = { mediaController?.retryUpload(upload.jobId) }
                     )
                 }
-                gridItems(shown, key = { it.id }) { file ->
+                gridItemsIndexed(shown, key = { _, file -> file.id }) { index, file ->
                     LaunchedEffect(file.id, file.objectKey) { controller.requestPreview(file) }
+                    val context = LocalContext.current
+                    val motion = remember(context) { isMotionEnabled(context) }
+                    val move = if (motion) Modifier.animateItem() else Modifier
+                    Box(move.oliveAppear(minOf(index + 1, 4))) {
                     SafetyDocumentCard(
                         file = file,
                         currentUid = uid,
@@ -368,7 +406,7 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
                         onShare = { openShare(file) },
                         onSave = { saveToPhone(file) },
                         onDelete = { deleting = file },
-                        list = listView,
+                        list = listView || largeText,
                         onMakeOffline = { controller.makeAvailableOffline(file) },
                         onRemoveOffline = { controller.removeOfflineCopy(file) },
                         opening = file.id in state.openingDocumentIds,
@@ -377,6 +415,7 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
                         preview = controller.previewFor(file.id),
                         previewLoading = controller.isPreviewLoading(file.id),
                     )
+                    }
                 }
                 // Short coloured tips fill the quiet space under the files. They never show document text.
                 if (!waiting && shown.isNotEmpty()) item(key = "documents_ideas", span = { GridItemSpan(maxLineSpan) }) {
@@ -384,7 +423,7 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
                         ideas = listOf(
                             OliveIdea(
                                 stringResource(R.string.documents_idea_share),
-                                Icons.Outlined.Share, OliveTint.Sky, OliveShapes.Flower,
+                                Icons.Outlined.Share, OliveTint.Sky, OliveIconShape,
                             ),
                         ),
                     )
@@ -421,7 +460,7 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
             title = { Text(stringResource(R.string.plan_delete_document_title)) },
             text = { Text(stringResource(R.string.plan_delete_document_message, file.name)) },
             confirmButton = {
-                TextButton(
+                OliveDestructiveButton(
                     onClick = {
                         deleting = null
                         if (opened?.first?.id == file.id) {
@@ -431,7 +470,7 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
                         controller.delete(file, uid)
                     },
                     modifier = Modifier.testTag("document_delete_confirm"),
-                ) { Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error) }
+                ) { Text(stringResource(R.string.remove)) }
             },
             dismissButton = {
                 TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) }

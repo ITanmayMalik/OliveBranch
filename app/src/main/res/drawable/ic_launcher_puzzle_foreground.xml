@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A red car seen from above, on its way out of a car park. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M30,31H78V34H30ZM30,74H78V77H30Z" />
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.86" android:scaleY="0.86">
+        <path android:fillColor="#1B2638" android:pathData="M35,38H44V44H35ZM63,38H72V44H63ZM35,64H44V70H35ZM63,64H72V70H63Z" />
+        <path android:fillColor="#E5343F" android:pathData="M34,40H73A10,10 0,0 1,83 50V58A10,10 0,0 1,73 68H34A9,9 0,0 1,25 59V49A9,9 0,0 1,34 40Z" />
+        <path android:fillColor="#FFF3C9" android:pathData="M77,43.5A8,8 0,0 1,81 49H78A2,2 0,0 1,76 47V44ZM77,64.5A8,8 0,0 0,81 59H78A2,2 0,0 0,76 61V64Z" />
+        <path android:fillColor="#1B2638" android:pathData="M42,43H62A7,7 0,0 1,69 50V58A7,7 0,0 1,62 65H42A6,6 0,0 1,36 59V49A6,6 0,0 1,42 43Z" />
+        <path android:fillColor="#E5343F" android:pathData="M45,45H57A4,4 0,0 1,61 49V59A4,4 0,0 1,57 63H45A4,4 0,0 1,41 59V49A4,4 0,0 1,45 45Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M41,51.5H61V56.5H41ZM25,51.5H33V56.5H25ZM71,51.5H83V56.5H71Z" />
+    </group>
+</vector>

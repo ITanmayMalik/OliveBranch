@@ -1,6 +1,10 @@
 // All safe app roles, collects profile details during account setup.
 package com.olive.app.ui.users.shared.onboarding
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import com.olive.app.ui.shared.systemLocale
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
@@ -296,7 +300,18 @@ internal fun ProfileSetup(session: SessionViewModel) {
     FormColumn(scrollResetKey = page) {
         OnboardingTitle(pages[page], "", uiText(R.string.your_profile), focusKey = page)
         OnboardingProgress(progressCompleted, totalRequired, progressPage, stages, pageCompletion)
-        AnimatedContent(targetState = pages[page], label = "onboarding page") { current ->
+        val motion = rememberOliveMotion()
+        val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
+        AnimatedContent(
+            targetState = pages[page],
+            transitionSpec = {
+                val forward = pages.indexOf(targetState) >= pages.indexOf(initialState)
+                // Cards keep their shadows while the page grows or shrinks.
+                (if (motion) olivePageMove(if (forward == ltr) 1 else -1) else OliveNoMove) using
+                    SizeTransform(clip = false) { _, _ -> if (motion) tween(300, easing = OliveArrive) else snap() }
+            },
+            label = "onboarding page",
+        ) { current ->
             // Continues setup after the profile saves, or shows the save error.
             when (current) {
                 uiText(R.string.ui_personal_details) -> Column(

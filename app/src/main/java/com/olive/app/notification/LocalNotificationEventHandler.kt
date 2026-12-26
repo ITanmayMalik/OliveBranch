@@ -571,7 +571,7 @@ internal object CoverNotificationIdentity {
      * Persists the active cover type and role so background location notifications stay disguised.
      *
      * @param context Android context used to access notification identity preferences.
-     * @param cover Selected cover experience ([CoverType.FITNESS], [CoverType.NEWS] or [CoverType.ZEN]).
+     * @param cover Selected cover experience ([CoverType.FITNESS], [CoverType.NEWS], [CoverType.ZEN], [CoverType.PUZZLE] or [CoverType.GAMES]).
      * @param role Active account role controlling whether notifications use disguised copy.
      */
     fun save(context: Context, cover: CoverType, role: AccountRole) {
@@ -610,6 +610,8 @@ internal object CoverNotificationIdentity {
         when (selectedCover(context)) {
             CoverType.NEWS.name -> R.string.ui_daily_digest
             CoverType.ZEN.name -> R.string.zen_app_name
+            CoverType.PUZZLE.name -> R.string.park_app_name
+            CoverType.GAMES.name -> R.string.games_app_name
             else -> R.string.olive_fitness
         },
     )
@@ -624,6 +626,8 @@ internal object CoverNotificationIdentity {
         if (!isDisguised(context)) standard else when (selectedCover(context)) {
             CoverType.NEWS.name -> R.drawable.ic_notification_cover_news
             CoverType.ZEN.name -> R.drawable.ic_notification_cover_zen
+            CoverType.PUZZLE.name -> R.drawable.ic_notification_cover_puzzle
+            CoverType.GAMES.name -> R.drawable.ic_notification_cover_games
             else -> R.drawable.ic_notification_cover_fitness
         }
 
@@ -639,6 +643,8 @@ internal object CoverNotificationIdentity {
             when (selectedCover(context)) {
                 CoverType.NEWS.name -> R.string.location_notification_news_text
                 CoverType.ZEN.name -> R.string.zen_background_notification
+                CoverType.PUZZLE.name -> R.string.park_background_notification
+                CoverType.GAMES.name -> R.string.games_background_notification
                 else -> R.string.location_notification_fitness_text
             },
         )

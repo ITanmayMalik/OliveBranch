@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -56,7 +54,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -74,20 +71,24 @@ import com.olive.app.ui.shared.AccessibleMessage
 import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.Muted
+import com.olive.app.ui.shared.OliveArrive
 import com.olive.app.ui.shared.OliveButton
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveIconButton
-import com.olive.app.ui.shared.OliveOutline
+import com.olive.app.ui.shared.OliveLeave
+import com.olive.app.ui.shared.OliveLevel
 import com.olive.app.ui.shared.OliveOutlinedIconButton
 import com.olive.app.ui.shared.OliveSheet
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton
-import com.olive.app.ui.shared.isMotionEnabled
 import com.olive.app.ui.shared.keepVisibleWhileTyping
+import com.olive.app.ui.shared.oliveBlockShape
+import com.olive.app.ui.shared.oliveLayer
 import com.olive.app.ui.shared.olivePress
 import com.olive.app.ui.shared.oliveScrollbar
 import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.shared.rememberEntryFocus
+import com.olive.app.ui.shared.rememberOliveMotion
 import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 
 private const val MAX_SUGGESTIONS = 6
@@ -120,8 +121,7 @@ internal fun SafetyQuestionSheet(
     enabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val context = LocalContext.current
-    val motion = remember(context) { isMotionEnabled(context) }
+    val motion = rememberOliveMotion()
     // The sheet covers the page's own Quick Exit, so it carries the shared one too.
     OliveSheet(onDismiss = onDismiss, quickExit = LocalQuickExit.current) {
         Column(
@@ -134,7 +134,7 @@ internal fun SafetyQuestionSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
             ) {
-                OliveIconBadge(icon, tint, 42.dp)
+                OliveIconBadge(icon, tint, 44.dp)
                 Column(Modifier.weight(1f).padding(start = OliveSpace.sm)) {
                     Text(label, style = MaterialTheme.typography.labelLarge, color = Ink)
                     Text(
@@ -279,7 +279,7 @@ internal fun SafetyAnswerSheet(
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.semantics { heading() },
             )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                 activeEntries.forEachIndexed { suggestionIndex, (original, display) ->
                     SafetySuggestionChip(
                         text = display,
@@ -306,7 +306,17 @@ internal fun SafetyAnswerSheet(
         AlertDialog(
             onDismissRequest = { editingTarget = null },
             properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-            title = { Text(stringResource(R.string.list_homeplan_edit_suggestion_title)) },
+            containerColor = ElevatedPaper,
+            titleContentColor = Ink,
+            textContentColor = Ink,
+            shape = oliveBlockShape(),
+            title = {
+                Text(
+                    stringResource(R.string.list_homeplan_edit_suggestion_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
+                )
+            },
             text = {
                 OutlinedTextField(
                     value = editingDraft,
@@ -314,6 +324,7 @@ internal fun SafetyAnswerSheet(
                     label = { Text(stringResource(R.string.list_homeplan_suggestion_field)) },
                     minLines = 2,
                     maxLines = 4,
+                    shape = MaterialTheme.shapes.medium,
                     colors = oliveTextFieldColors(),
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                     modifier = Modifier.fillMaxWidth().testTag("safety_suggestion_edit_input"),
@@ -357,12 +368,14 @@ private fun SafetySuggestionChip(
 ) {
     val editDescription = stringResource(R.string.list_homeplan_edit_suggestion, text)
     val removeDescription = stringResource(R.string.list_homeplan_remove_suggestion, text)
-    val pillShape = RoundedCornerShape(14.dp)
+    val pillShape = MaterialTheme.shapes.medium
     val source = remember { MutableInteractionSource() }
+    val editSource = remember { MutableInteractionSource() }
+    val removeSource = remember { MutableInteractionSource() }
     Row(
         Modifier.fillMaxWidth().testTag("safety_suggestion_$index"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
     ) {
         Box(
             Modifier
@@ -374,12 +387,12 @@ private fun SafetySuggestionChip(
         ) {
             Row(
                 Modifier
+                    .oliveLayer(OliveLevel.Group, pillShape)
                     .clip(pillShape)
                     .background(ElevatedPaper)
-                    .border(1.dp, OliveOutline, pillShape)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
             ) {
                 Icon(Icons.Outlined.Add, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                 Text(text, style = MaterialTheme.typography.bodyMedium, color = Ink)
@@ -388,33 +401,33 @@ private fun SafetySuggestionChip(
         Box(
             Modifier
                 .size(48.dp)
+                .olivePress(editSource, depth = .08f)
                 .testTag("safety_suggestion_edit_$index")
-                .clickable(role = Role.Button, onClick = onEdit)
+                .clickable(interactionSource = editSource, indication = null, role = Role.Button, onClick = onEdit)
                 .semantics { contentDescription = editDescription },
             contentAlignment = Alignment.Center,
         ) {
             Box(
-                Modifier.size(30.dp).clip(CircleShape).background(ElevatedPaper)
-                    .border(1.dp, OliveOutline, CircleShape),
+                Modifier.size(34.dp).oliveLayer(OliveLevel.Group, CircleShape).clip(CircleShape).background(ElevatedPaper),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Outlined.Edit, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Outlined.Edit, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
             }
         }
         Box(
             Modifier
                 .size(48.dp)
+                .olivePress(removeSource, depth = .08f)
                 .testTag("safety_suggestion_remove_$index")
-                .clickable(role = Role.Button, onClick = onRemove)
+                .clickable(interactionSource = removeSource, indication = null, role = Role.Button, onClick = onRemove)
                 .semantics { contentDescription = removeDescription },
             contentAlignment = Alignment.Center,
         ) {
             Box(
-                Modifier.size(30.dp).clip(CircleShape).background(ElevatedPaper)
-                    .border(1.dp, OliveOutline, CircleShape),
+                Modifier.size(34.dp).oliveLayer(OliveLevel.Group, CircleShape).clip(CircleShape).background(ElevatedPaper),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(15.dp), tint = Muted)
+                Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(16.dp), tint = Muted)
             }
         }
     }
@@ -423,8 +436,7 @@ private fun SafetySuggestionChip(
 /** One short help line. Longer detail stays hidden until the user taps the info button. */
 @Composable
 internal fun SafetyHelpLine(text: String, detail: String, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val motion = remember(context) { isMotionEnabled(context) }
+    val motion = rememberOliveMotion()
     var open by remember { mutableStateOf(false) }
     val state = stringResource(if (open) R.string.support_expanded else R.string.support_collapsed)
     Column(modifier.fillMaxWidth()) {
@@ -444,8 +456,8 @@ internal fun SafetyHelpLine(text: String, detail: String, modifier: Modifier = M
         }
         AnimatedVisibility(
             visible = open,
-            enter = if (motion) fadeIn(tween(150)) + expandVertically(tween(180)) else fadeIn(snap()),
-            exit = if (motion) fadeOut(tween(120)) + shrinkVertically(tween(150)) else fadeOut(snap()),
+            enter = if (motion) fadeIn(tween(180)) + expandVertically(tween(220, easing = OliveArrive)) else fadeIn(snap()),
+            exit = if (motion) fadeOut(tween(140)) + shrinkVertically(tween(180, easing = OliveLeave)) else fadeOut(snap()),
         ) {
             Text(
                 detail,

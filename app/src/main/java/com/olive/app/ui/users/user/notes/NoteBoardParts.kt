@@ -37,7 +37,7 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
+import com.olive.app.ui.shared.OliveFilterChip as FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -70,18 +70,20 @@ import com.olive.app.ui.shared.LocalTopEndReserve
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveBlock
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveCurve
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveIdea
+import com.olive.app.ui.shared.OliveLevel
 import com.olive.app.ui.shared.OliveOutlinedIconButton as OutlinedIconButton
 import com.olive.app.ui.shared.OliveShapeIcon
-import com.olive.app.ui.shared.OliveShapes
+import com.olive.app.ui.shared.OliveIconShape
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.keepVisibleWhileTyping
-import com.olive.app.ui.shared.oliveCorners
+import com.olive.app.ui.shared.oliveAppear
 import com.olive.app.ui.shared.oliveFilterChipBorder
 import com.olive.app.ui.shared.oliveFilterChipColors
+import com.olive.app.ui.shared.oliveFreshen
+import com.olive.app.ui.shared.oliveLayer
 import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.shared.walkthroughTarget
 
@@ -93,7 +95,7 @@ internal fun NoteGroupHeader(title: String) {
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(start = OliveSpace.xs, top = OliveSpace.sm)
+        modifier = Modifier.padding(start = OliveSpace.xs, top = OliveSpace.md)
             .semantics { heading() },
     )
 }
@@ -127,6 +129,7 @@ internal fun NoteBoardControls(
             placeholder = { Text(stringResource(R.string.search_notes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Outlined.Search, null, tint = MaterialTheme.colorScheme.primary) },
             singleLine = true,
+            shape = OlivePill,
             colors = oliveTextFieldColors(),
             trailingIcon = if (search.isNotEmpty()) {
                 {
@@ -162,7 +165,7 @@ internal fun NoteBoardControls(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
                 field(Modifier.weight(1f))
                 buttons()
@@ -171,6 +174,7 @@ internal fun NoteBoardControls(
         FlowRow(
             Modifier.fillMaxWidth().selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
             listOf(null, PrivateEntryKind.Note, PrivateEntryKind.Incident).forEach { option ->
                 val chosen = option == kind
@@ -191,7 +195,7 @@ internal fun NoteBoardControls(
                             )
                         }
                     } else null,
-                    colors = oliveFilterChipColors(),
+                    colors = oliveFilterChipColors(selected = chosen),
                     shape = OlivePill,
                     border = oliveFilterChipBorder(chosen),
                     modifier = Modifier.heightIn(min = 48.dp)
@@ -257,10 +261,11 @@ internal fun NoteSelectionBar(
     onTrash: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs)
+        Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm)
             .padding(end = LocalTopEndReserve.current)
-            .clip(oliveCorners(28.dp))
-            .background(OliveTint.Mint.soft)
+            .oliveLayer(OliveLevel.Group, OlivePill)
+            .clip(OlivePill)
+            .background(OliveTint.Olive.soft)
             .heightIn(min = 56.dp).padding(horizontal = OliveSpace.xs).testTag("private_selection_bar"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -270,8 +275,12 @@ internal fun NoteSelectionBar(
         Text(
             pluralStringResource(R.plurals.notes_keep_selected, count, count),
             style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(horizontal = OliveSpace.xs)
+                .oliveFreshen(count)
                 .semantics { liveRegion = LiveRegionMode.Polite },
         )
         IconButton(onClick = onPin, enabled = enabled, modifier = Modifier.testTag("private_selection_pin")) {
@@ -295,12 +304,13 @@ internal fun NoteSelectionBar(
 @Composable
 internal fun WorthWritingDown() {
     val ideas = listOf(
-        OliveIdea(stringResource(R.string.notes_expressive_when), Icons.Outlined.CalendarMonth, OliveTint.Sun, OliveShapes.Burst),
-        OliveIdea(stringResource(R.string.notes_expressive_said), Icons.Outlined.Chat, OliveTint.Rose, OliveShapes.Clover),
-        OliveIdea(stringResource(R.string.notes_expressive_saw), Icons.Outlined.Visibility, OliveTint.Sky, OliveShapes.Flower),
-        OliveIdea(stringResource(R.string.notes_expressive_photos), Icons.Outlined.CameraAlt, OliveTint.Mint, OliveShapes.Cookie),
+        OliveIdea(stringResource(R.string.notes_expressive_when), Icons.Outlined.CalendarMonth, OliveTint.Gold, OliveIconShape),
+        OliveIdea(stringResource(R.string.notes_expressive_said), Icons.Outlined.Chat, OliveTint.Clay, OliveIconShape),
+        OliveIdea(stringResource(R.string.notes_expressive_saw), Icons.Outlined.Visibility, OliveTint.Sky, OliveIconShape),
+        OliveIdea(stringResource(R.string.notes_expressive_photos), Icons.Outlined.CameraAlt, OliveTint.Olive, OliveIconShape),
     )
-    Column(Modifier.fillMaxWidth().padding(top = OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+    val stacked = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    Column(Modifier.fillMaxWidth().padding(top = OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
         Text(
             stringResource(R.string.notes_expressive_heading),
             Modifier.semantics { heading() },
@@ -308,19 +318,30 @@ internal fun WorthWritingDown() {
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
         )
-        ideas.chunked(2).forEach { pair ->
-            Row(
-                Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-            ) {
-                pair.forEach { idea ->
-                    OliveBlock(
-                        tint = idea.tint,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        curve = OliveCurve.BottomEnd,
-                    ) {
-                        OliveShapeIcon(idea.icon, idea.tint, idea.shape, size = 56.dp, solid = true)
-                        Text(idea.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        if (stacked) {
+            ideas.forEachIndexed { index, idea ->
+                OliveBlock(
+                    tint = idea.tint,
+                    modifier = Modifier.fillMaxWidth().oliveAppear(index),
+                ) {
+                    OliveShapeIcon(idea.icon, idea.tint, idea.shape, size = 48.dp)
+                    Text(idea.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
+            }
+        } else {
+            ideas.chunked(2).forEachIndexed { rowIndex, pair ->
+                Row(
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                ) {
+                    pair.forEachIndexed { colIndex, idea ->
+                        OliveBlock(
+                            tint = idea.tint,
+                            modifier = Modifier.weight(1f).fillMaxHeight().oliveAppear(rowIndex * 2 + colIndex),
+                        ) {
+                            OliveShapeIcon(idea.icon, idea.tint, idea.shape, size = 48.dp)
+                            Text(idea.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -339,16 +360,19 @@ internal fun NewEntryButtons(enabled: Boolean, onNote: () -> Unit, onIncident: (
             enabled = enabled,
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (incident) noteShade(kind) else noteAccent(kind),
-                contentColor = if (incident) noteAccent(kind) else MaterialTheme.colorScheme.onPrimary,
+                contentColor = if (incident) noteAccent(kind) else OliveTint.Olive.onSolid,
             ),
-            border = if (incident && enabled) BorderStroke(1.5.dp, noteAccent(kind)) else null,
+            border = if (incident && enabled) BorderStroke(1.5.dp, noteAccent(kind).copy(alpha = .55f)) else null,
             contentPadding = PaddingValues(horizontal = OliveSpace.md, vertical = OliveSpace.sm),
-            modifier = modifier.heightIn(min = 52.dp),
+            modifier = modifier.heightIn(min = 56.dp),
         ) {
             Icon(noteKindIcon(kind), null, Modifier.size(24.dp))
             Text(
                 stringResource(label),
+                fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = OliveSpace.sm),
             )
         }

@@ -1,8 +1,19 @@
 // All safe app roles, shows the grouped message timeline with day separators.
 package com.olive.app.ui.users.shared.messaging
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -12,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -122,6 +132,11 @@ internal fun ConversationTimeline(
     val latestOwnKey = timeline.lastOrNull {
         it is ConversationTimelineItem.Message && it.value.senderUid == currentUid
     }?.key
+    val motion = rememberMessagingMotion()
+    val arrivals = remember(active.id) { MessageArrivals() }
+    remember(arrivals, timeline, session.messages.loadingConversation) {
+        arrivals.update(timeline, session.messages.loadingConversation)
+    }
     Box(modifier.fillMaxWidth()) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -154,12 +169,14 @@ internal fun ConversationTimeline(
                 val startsGroup = !continuesGroup(previous, entry)
                 val newDay = entry.timestamp > 0 &&
                     (previous == null || !isSameChatDay(previous.timestamp, entry.timestamp))
+                val fresh = remember(entry.key) { arrivals.claim(entry.key) }
                 Column(Modifier.animateItem().fillMaxWidth().padding(top = if (startsGroup) 8.dp else 0.dp)) {
                     if (newDay) Box(
                         Modifier.fillMaxWidth().padding(top = OliveSpace.xs, bottom = OliveSpace.md),
                         contentAlignment = Alignment.Center,
                     ) {
                         Surface(
+                            modifier = Modifier.oliveAppear(0),
                             shape = OlivePill,
                             color = OliveTrack,
                         ) {
@@ -216,7 +233,7 @@ internal fun ConversationTimeline(
                             val replyAction = if (onReply != null && !chat.unsent &&
                                 chat.deliveryStatus == MessageDeliveryStatus.SENT
                             ) { { onReply(chat) } } else null
-                            SwipeToReply(chat.id, replyAction) {
+                            Box(Modifier.oliveMessageArrive(fresh, mine)) { SwipeToReply(chat.id, replyAction) {
                                 MessageBubbleRow(
                                     session, chat, mine,
                                     sender = if (mine && !active.isChatAdmin(chat.senderUid)) session.coverUsername
@@ -236,22 +253,29 @@ internal fun ConversationTimeline(
                                     onReply = replyAction,
                                     onOpenMedia = onOpenMedia,
                                 )
-                            }
+                            } }
                         }
                     }
                 }
             }
         }
-        if (awayFromLatest && timeline.isNotEmpty()) Surface(
-            onClick = { scope.launch { listState.animateScrollToItem(timeline.lastIndex) } },
-            shape = CircleShape,
-            color = ElevatedPaper,
-            contentColor = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(OliveSpace.md).size(48.dp)
-                .testTag("chat_scroll_latest"),
+        AnimatedVisibility(
+            visible = awayFromLatest && timeline.isNotEmpty(),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(OliveSpace.md),
+            enter = if (motion) fadeIn(tween(180)) + scaleIn(spring(dampingRatio = .6f, stiffness = 500f), initialScale = .5f)
+                else EnterTransition.None,
+            exit = if (motion) fadeOut(tween(150)) + scaleOut(tween(150), targetScale = .5f) else ExitTransition.None,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.chat_scroll_latest))
+            OliveActionSurface(
+                onClick = { scope.launch { listState.animateScrollToItem(timeline.lastIndex) } },
+                shape = CircleShape,
+                color = ElevatedPaper,
+                contentColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(48.dp).testTag("chat_scroll_latest"),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.chat_scroll_latest))
+                }
             }
         }
     }
@@ -316,7 +340,7 @@ private fun MembershipLine(
 }
 
 /**
- * One bubble with its sender name, time and delivery state. Long press a message for actions; tapping your own works too.
+ * One bubble with its sender name, time and delivery state. Press and hold a message for its actions.
  *
  * @param sender The already anonymized name of the author.
  * @param startsGroup Whether the sender name should be shown above.
@@ -337,6 +361,15 @@ private fun MessageBubbleRow(
     var menuOpen by remember(chat.id) { mutableStateOf(false) }
     val actionable = !chat.unsent && chat.deliveryStatus == MessageDeliveryStatus.SENT
     val replyLabel = stringResource(R.string.chat_reply)
+    val motion = rememberMessagingMotion()
+    // The held bubble lifts a little while its menu is open.
+    val lift by animateFloatAsState(
+        if (menuOpen) 1.04f else 1f,
+        if (motion) spring(dampingRatio = .6f, stiffness = 500f) else snap(),
+        label = "Held bubble",
+    )
+    val firstReactions = remember(chat.id) { chat.reactions.values.toSet() }
+    val wasPending = remember(chat.id) { chat.deliveryStatus != MessageDeliveryStatus.SENT }
     val senderDescription = stringResource(R.string.chat_attachment_sender, sender)
     // Very round bubbles with one tighter corner on the end of each group, like the website.
     val shape = RoundedCornerShape(
@@ -361,12 +394,6 @@ private fun MessageBubbleRow(
             Text(sender, style = MaterialTheme.typography.labelMedium, color = Muted)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // Cards inside a bubble take the tap and long press, so they need their own actions button.
-            if (mine && !chat.unsent && chat.deliveryStatus == MessageDeliveryStatus.SENT &&
-                chat.body.startsWith("SHARED_")
-            ) IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Outlined.MoreVert, uiText(R.string.a11y_message_actions), tint = Muted)
-            }
             Box(Modifier.weight(1f, fill = false)) {
                 val dark = LocalOliveDark.current
                 val bubbleColor = when {
@@ -381,14 +408,14 @@ private fun MessageBubbleRow(
                     shape = shape,
                     // Grey already stands out on the light page. The dark page needs a thin edge.
                     border = if (dark && !mine) BorderStroke(1.dp, OliveHairline) else null,
-                    modifier = Modifier.widthIn(max = 320.dp).then(
-                        if (!chat.unsent) Modifier.heightIn(min = 48.dp).clip(shape).combinedClickable(
-                            // A tap only opens the menu on your own messages.
-                            onClickLabel = if (mine) uiText(R.string.a11y_message_actions) else null,
-                            onClick = { if (mine) menuOpen = true },
-                            onLongClickLabel = uiText(R.string.a11y_message_actions),
-                            onLongClick = { menuOpen = true },
-                        ).semantics { stateDescription = senderDescription } else Modifier
+                    shadowElevation = if (menuOpen) 8.dp else 0.dp,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = lift
+                        scaleY = lift
+                    }.widthIn(max = 320.dp).then(
+                        if (actionable) Modifier.heightIn(min = 48.dp).clip(shape)
+                            .oliveHold(uiText(R.string.a11y_message_actions)) { menuOpen = true }
+                            .semantics(mergeDescendants = !chat.body.startsWith("SHARED_")) { stateDescription = senderDescription } else Modifier
                     ),
                 ) {
                     Column(
@@ -409,16 +436,15 @@ private fun MessageBubbleRow(
                     onUnsend = if (mine) { { session.messages.unsendMessage(chat) } } else null,
                 )
             }
-            // Cards in other people's messages take the long press too.
-            if (!mine && actionable && chat.body.startsWith("SHARED_")) IconButton(
-                onClick = { menuOpen = true }, modifier = Modifier.size(48.dp),
-            ) { Icon(Icons.Outlined.MoreVert, uiText(R.string.a11y_message_actions), tint = Muted) }
         }
         if (!chat.unsent && chat.reactions.isNotEmpty()) ReactionChips(
             chat.reactions, currentUid,
             onRemove = if (canReact) { { session.messages.react(chat.id, null) } } else null,
+            initial = firstReactions,
         )
-        if (mine && chat.deliveryStatus != MessageDeliveryStatus.SENT) DeliveryState(session, chat)
+        if (mine && chat.deliveryStatus != MessageDeliveryStatus.SENT) Box(Modifier.oliveSwap(chat.deliveryStatus)) {
+            DeliveryState(session, chat)
+        }
         val time = if (endsGroup && chat.sentAt > 0) chatClockTime(chat.sentAt) else null
         val sent = if (mine && latestOwn && !chat.unsent && chat.deliveryStatus == MessageDeliveryStatus.SENT) {
             stringResource(if (read) R.string.chat_read else R.string.message_delivery_sent)
@@ -428,7 +454,7 @@ private fun MessageBubbleRow(
             footer,
             style = MaterialTheme.typography.labelSmall,
             color = Muted,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            modifier = Modifier.oliveSwap(footer, onEntry = wasPending).padding(horizontal = 6.dp, vertical = 2.dp),
         )
     }
 }
@@ -474,7 +500,7 @@ private fun DeliveryState(session: SessionViewModel, chat: ChatMessage) {
                 else session.messages.discardFailedMessage(chat)
             },
             border = BorderStroke(1.dp, tint),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = tint),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = ElevatedPaper, contentColor = tint),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             modifier = statusModifier.padding(top = 4.dp).widthIn(max = 320.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },

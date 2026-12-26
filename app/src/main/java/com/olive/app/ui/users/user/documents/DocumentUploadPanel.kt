@@ -27,17 +27,16 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.shared.*
 
-/** Every upload choice is this tall at least, so the four colour blocks match in size. */
-private val DocumentSourceHeight = 104.dp
+/** Every upload choice is this tall at least, so the four cards match in size. */
+private val DocumentSourceHeight = 84.dp
 
 /**
- * One large, clearly tappable upload choice. Each source is a flat block of its own colour with a playful
- * shape behind its icon. All four share one height and width, so none looks bigger than another.
+ * One large, clearly tappable upload choice. Each source is a calm card with its own
+ * icon colour. All four share one height and width, so none looks bigger than another.
  *
  * @param label Visible name of the source.
  * @param tint Colour family of the block.
- * @param shape Playful outline behind the icon.
- * @param curve Which corner of the block is stretched.
+ * @param shape Outline behind the icon.
  */
 @Composable
 internal fun DocumentSourceTile(
@@ -45,15 +44,14 @@ internal fun DocumentSourceTile(
     icon: ImageVector,
     tint: OliveTint,
     shape: Shape,
-    curve: OliveCurve,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     OliveActionSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().heightIn(min = DocumentSourceHeight),
-        shape = oliveBlockShape(curve),
-        color = tint.soft,
+        shape = oliveBlockShape(),
+        color = ElevatedPaper,
         contentColor = Ink,
     ) {
         Row(
@@ -61,14 +59,14 @@ internal fun DocumentSourceTile(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         ) {
-            OliveShapeIcon(icon, tint, shape, size = 60.dp, solid = true)
+            OliveShapeIcon(icon, tint, shape, size = 52.dp)
             Text(
                 label,
                 Modifier.weight(1f),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(24.dp), tint = Ink)
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(24.dp), tint = Muted)
         }
     }
 }
@@ -88,7 +86,11 @@ internal fun DocumentUploadPanel(enabled: Boolean, onAdd: () -> Unit) {
             .walkthroughTarget("documents_upload").testTag("documents_upload"),
     ) {
         Icon(Icons.Outlined.Add, null, Modifier.size(24.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.docs_v4_add_file), style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.width(OliveSpace.sm))
+        Text(
+            stringResource(R.string.docs_v4_add_file),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }

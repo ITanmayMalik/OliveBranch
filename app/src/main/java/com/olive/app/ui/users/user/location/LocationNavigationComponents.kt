@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,10 +38,8 @@ import androidx.compose.material.icons.outlined.TurnSlightRight
 import androidx.compose.material.icons.outlined.UTurnLeft
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -54,7 +50,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -73,15 +68,19 @@ import com.olive.app.data.location.MapLocationPoint
 import com.olive.app.data.location.RouteDirection
 import com.olive.app.data.location.RouteProfile
 import com.olive.app.data.location.supportDistanceMeters
-import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.LocalPrivateBottomClearance
 import com.olive.app.ui.shared.LocalPrivateFrame
 import com.olive.app.ui.shared.LocalTopEndReserve
-import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import com.olive.app.ui.shared.OliveProgressTrack
+import com.olive.app.ui.shared.OliveButton
+import com.olive.app.ui.shared.OliveChip
+import com.olive.app.ui.shared.OliveFilledTonalButton
+import com.olive.app.ui.shared.OliveProgressBar
 import com.olive.app.ui.shared.OliveTextButton as TextButton
-import com.olive.app.ui.shared.PaleOlive
+import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.OliveTint
+import com.olive.app.ui.shared.RaisedPaper
 import com.olive.app.ui.shared.WalkthroughInWindowDialog
+import com.olive.app.ui.shared.oliveBlockShape
 import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 import kotlin.math.ceil
@@ -324,25 +323,11 @@ internal fun TripSummaryMetrics(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = PaleOlive,
-                contentColor = Ink,
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(Icons.Outlined.Schedule, null, Modifier.size(14.dp))
-                    Text(
-                        formatArrivalTime(remainingSeconds),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
-                }
-            }
+            OliveChip(
+                text = formatArrivalTime(remainingSeconds),
+                icon = Icons.Outlined.Schedule,
+                tint = OliveTileColor.Leaf,
+            )
         }
     }
     Row(
@@ -365,11 +350,10 @@ internal fun TripSummaryMetrics(
         )
     }
     if (route != null && remainingMeters != null) {
-        LinearProgressIndicator(
-            progress = { routeCompletionProgress(route.distanceMeters, remainingMeters) },
-            modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = OliveProgressTrack,
+        OliveProgressBar(
+            progress = routeCompletionProgress(route.distanceMeters, remainingMeters),
+            tint = OliveTint.Olive,
+            height = 6.dp,
         )
     }
 }
@@ -527,18 +511,20 @@ internal fun ShareDurationDialog(onDismiss: () -> Unit, inWindow: Boolean, onSel
             if (inWindow) Modifier else Modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedButton(
+            OliveFilledTonalButton(
                 onClick = { onSelected(ShareDurationPolicy.TEST_DURATION_MILLISECONDS) },
-                modifier = Modifier.fillMaxWidth().testTag("location_duration_10_seconds"),
+                border = null,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("location_duration_10_seconds"),
             ) {
                 Text(stringResource(R.string.location_ten_seconds_testing))
             }
             listOf(1L, 2L, 8L, 24L).forEach { hours ->
-                OutlinedButton(
+                OliveFilledTonalButton(
                     onClick = {
                         ShareDurationPolicy.millisecondsForHours(hours)?.let(onSelected)
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    border = null,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Text(
                         if (hours == 1L) stringResource(R.string.location_one_hour)
@@ -559,7 +545,7 @@ internal fun ShareDurationDialog(onDismiss: () -> Unit, inWindow: Boolean, onSel
         }
     }
     val confirmBtn: @Composable () -> Unit = {
-        TextButton(
+        OliveButton(
             onClick = { customDuration?.let(onSelected) },
             enabled = customDuration != null,
             modifier = Modifier.testTag("location_custom_confirm"),
@@ -582,6 +568,8 @@ internal fun ShareDurationDialog(onDismiss: () -> Unit, inWindow: Boolean, onSel
     } else {
         AlertDialog(
             onDismissRequest = onDismiss,
+            shape = oliveBlockShape(),
+            containerColor = RaisedPaper,
             title = { Text(stringResource(R.string.location_choose_duration)) },
             text = bodyContent,
             confirmButton = confirmBtn,

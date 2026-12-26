@@ -43,12 +43,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -60,10 +64,9 @@ import com.olive.app.data.messaging.VoipRemoteParticipant
 import com.olive.app.data.messaging.VoipSessionState
 import com.olive.app.data.messaging.VoipVideoFeed
 import com.olive.app.data.messaging.VoipVideoView
-import com.olive.app.ui.shared.CallBackground
-import com.olive.app.ui.shared.CallControlBackground
 import com.olive.app.ui.shared.OliveAvatar
 import com.olive.app.ui.shared.OlivePill
+import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.isMotionEnabled
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -176,16 +179,17 @@ internal fun CallVideoStage(
         participants.size <= 8 -> 2
         else -> 3
     }
-    Column(modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val tileShape = RoundedCornerShape(22.dp)
+    Column(modifier.fillMaxSize().padding(OliveSpace.sm), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         participants.chunked(columns).forEach { row ->
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                 row.forEach { person ->
                     key(person.userId) {
                         CallTile(
                             person,
                             name(person.userId),
                             showName = true,
-                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp)),
+                            modifier = Modifier.weight(1f).clip(tileShape),
                         )
                     }
                 }
@@ -205,25 +209,29 @@ internal fun CallVideoStage(
  */
 @Composable
 private fun CallTile(person: VoipRemoteParticipant, name: String, showName: Boolean, modifier: Modifier) {
+    val tileShape = RoundedCornerShape(22.dp)
     Box(
-        modifier.background(CallControlBackground)
-            .then(if (showName) Modifier.border(0.5.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(16.dp)) else Modifier),
+        modifier.background(CallPalette.Surface)
+            .then(if (showName) Modifier.border(1.dp, CallPalette.Hairline, tileShape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         val video = person.video
         if (video == null) OliveAvatar(name, size = 72.dp)
         else CallVideo(video, stringResource(R.string.call_video_from, name), Modifier.fillMaxSize())
         if (showName) Surface(
-            color = CallBackground.copy(alpha = .82f),
+            color = CallPalette.Scrim,
             shape = OlivePill,
-            border = BorderStroke(0.5.dp, Color.White.copy(alpha = .16f)),
-            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+            border = BorderStroke(1.dp, CallPalette.Hairline),
+            modifier = Modifier.align(Alignment.BottomStart).padding(OliveSpace.sm),
         ) {
             Text(
                 name,
                 color = Color.White,
                 style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                fontWeight = FontWeight.Medium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
             )
         }
     }
@@ -244,8 +252,8 @@ internal fun CallSelfPreview(
     modifier: Modifier = Modifier,
     small: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val shape = RoundedCornerShape(20.dp)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     DraggableInside(
         modifier = modifier,
         start = { area, child -> Offset(if (rtl) 0f else (area.width - child.width).toFloat(), 0f) },
@@ -255,7 +263,7 @@ internal fun CallSelfPreview(
             feed,
             stringResource(R.string.call_self_preview),
             drag.size(width = if (small) 72.dp else 104.dp, height = if (small) 100.dp else 148.dp).testTag("self_video_call").clip(shape)
-                .border(1.dp, Color.White.copy(alpha = .38f), shape),
+                .border(1.5.dp, Color.White.copy(alpha = .24f), shape),
             mirrored = mirrored,
         )
     }

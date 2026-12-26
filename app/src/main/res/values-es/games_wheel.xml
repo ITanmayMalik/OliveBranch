@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_wheel_how">Forma palabras de cuatro letras o más. Cada una debe usar la letra central.\nLas letras pueden repetirse. Cuatro letras valen 1 punto; las palabras más largas valen su longitud.\nUsar las siete letras suma 7 puntos.\nAlcanza la primera marca de estrella y pulsa Terminar. Llega a la última marca para terminar con tres estrellas.</string>
+    <string name="games_wheel_missing">El puzle de hoy no está listo.</string>
+    <string name="games_wheel_no_centre">Usa la letra central %1$s</string>
+    <string name="games_wheel_progress">%1$d de %2$d puntos</string>
+    <string name="games_wheel_finish">Terminar</string>
+    <string name="games_wheel_found">Encontradas: %1$d</string>
+    <string name="games_wheel_show_all">Ver todas</string>
+    <string name="games_wheel_show_less">Ver menos</string>
+    <string name="games_wheel_empty">Aquí aparecen las palabras que encuentres.</string>
+    <string name="games_wheel_centre">Letra central %1$s</string>
+    <string name="games_wheel_letter">Letra %1$s</string>
+</resources>

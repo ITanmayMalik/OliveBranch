@@ -1,9 +1,6 @@
 package com.olive.app.ui.users.user.account
 
 import android.app.Application
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,7 +14,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.olive.app.R
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.DeliveryAddress
 import com.olive.app.data.account.SafeContact
@@ -43,23 +39,6 @@ class ProfilePrivacyAndSecurityUiTest {
         situation = "Private situation", address = DeliveryAddress(line1 = "1 Example Road", city = "Halifax", province = "NS"),
         contacts = listOf(SafeContact(id = "contact", name = "Sample Contact")), role = AccountRole.USER,
     )
-
-    @Test
-    fun completenessUsesOnlyFieldsRelevantToEachRole() {
-        val full = profileCompleteness(profile)
-        assertEquals(5, full.size)
-        assertEquals(true, full.all { it.second })
-        val blank = profileCompleteness(UserProfile())
-        assertEquals(5, blank.size)
-        assertEquals(false, blank.any { it.second })
-        val partial = profileCompleteness(profile.copy(email = " ", contacts = emptyList()))
-        assertEquals(false, partial.toMap()[R.string.profile_field_email])
-        assertEquals(false, partial.toMap()[R.string.profile_field_contact])
-        for (role in listOf(AccountRole.SAFE_CONTACT, AccountRole.STAFF, AccountRole.ADMIN)) {
-            val fields = profileCompleteness(profile.copy(role = role)).toMap()
-            assertEquals(setOf(R.string.profile_field_name, R.string.profile_field_birthday, R.string.profile_field_email), fields.keys)
-        }
-    }
 
     @Test
     fun privateDetailsHideOnRequestPauseAndPageRecreation() {

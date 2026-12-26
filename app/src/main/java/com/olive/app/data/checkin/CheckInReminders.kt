@@ -152,6 +152,8 @@ internal object CheckInReminders {
     fun reminderText(context: Context): Int = when (CoverNotificationIdentity.selectedCover(context)) {
         CoverType.NEWS.name -> R.string.fb_checkin_cover_news
         CoverType.ZEN.name -> R.string.fb_checkin_cover_zen
+        CoverType.PUZZLE.name -> R.string.park_checkin_reminder
+        CoverType.GAMES.name -> R.string.games_checkin_reminder
         else -> R.string.fb_checkin_cover_fitness
     }
 

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Library, daily plan and extra sessions of the Zen cover. -->
+<resources>
+    <string name="zen_scene_sunrise">日出</string>
+    <string name="zen_scene_shore">海岸</string>
+    <string name="zen_scene_peaks">山峰</string>
+    <string name="zen_scene_bamboo">竹林</string>
+    <string name="zen_library">练习库</string>
+    <string name="zen_need_all">全部</string>
+    <string name="zen_need_sleep">睡眠</string>
+    <string name="zen_need_stress">压力</string>
+    <string name="zen_need_focus">专注</string>
+    <string name="zen_need_energy">活力</string>
+    <string name="zen_daily">今日练习</string>
+    <string name="zen_plan">你的一天</string>
+    <string name="zen_part_morning">早晨</string>
+    <string name="zen_part_afternoon">下午</string>
+    <string name="zen_part_evening">晚上</string>
+    <string name="zen_guide_focus">只做一件事</string>
+    <string name="zen_guide_focus_detail">把注意力收拢到一处。</string>
+    <string name="zen_guide_focus_1">选一件身边的物品，让目光停在上面。</string>
+    <string name="zen_guide_focus_2">慢慢沿着它的边缘看，像在描画它。</string>
+    <string name="zen_guide_focus_3">走神了，就回到这件物品上。</string>
+    <string name="zen_guide_focus_4">现在，选定接下来要做的那一件事。</string>
+    <string name="zen_guide_settle">轻轻落下</string>
+    <string name="zen_guide_settle_detail">让忙碌的一天慢下来。</string>
+    <string name="zen_guide_settle_1">双脚踩在地上，感受脚下的地面。</string>
+    <string name="zen_guide_settle_2">长长地呼一口气，像海浪退下沙滩。</string>
+    <string name="zen_guide_settle_3">双掌合紧，再让它们松开。</string>
+    <string name="zen_guide_settle_4">说出一件可以等到明天的事。</string>
+    <string name="zen_guide_settle_5">再陪海浪待一会儿。</string>
+    <string name="zen_guide_morning">第一缕光</string>
+    <string name="zen_guide_morning_detail">按自己的节奏醒来。</string>
+    <string name="zen_guide_morning_1">转向窗户或灯，让光照到你。</string>
+    <string name="zen_guide_morning_2">深深吸一口气，伸展手指。</string>
+    <string name="zen_guide_morning_3">想一件今天想要的小事。</string>
+    <string name="zen_guide_morning_4">再转一次肩膀。可以开始了。</string>
+    <string name="zen_guide_walk">慢走</string>
+    <string name="zen_guide_walk_detail">走几步，室内室外都可以。</string>
+    <string name="zen_guide_walk_1">先站定，感受体重落在双脚上。</string>
+    <string name="zen_guide_walk_2">用平时一半的速度走。</string>
+    <string name="zen_guide_walk_3">留意脚跟、脚掌，再到脚趾。</string>
+    <string name="zen_guide_walk_4">看看四周，找一种之前没注意到的颜色。</string>
+    <string name="zen_guide_walk_5">慢慢停下来，轻松地呼吸一次。</string>
+    <string name="zen_month">最近 30 天</string>
+    <string name="zen_range_week">周</string>
+    <string name="zen_range_month">月</string>
+</resources>

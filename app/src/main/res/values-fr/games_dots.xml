@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_dots_how">Posez chaque domino du plateau sur le tableau. Chaque domino couvre deux cases voisines.\nChaque zone colorée a une règle pour ses points : une somme, tous égaux, tous différents, ou plus ou moins qu’un nombre.\nFaites glisser un domino sur le tableau, ou touchez-le pour le tourner puis touchez une case.\nTouchez un domino posé pour le reprendre. L’indice pose un bon domino et compte comme un indice.</string>
+    <string name="games_dots_unavailable">Ce puzzle n’a pas pu être chargé.</string>
+    <string name="games_dots_no_fit">Ce domino ne rentre pas ici</string>
+    <string name="games_dots_pick_first">Touchez d’abord un domino du plateau</string>
+    <string name="games_dots_rules_broken">Tous les dominos sont posés, mais une règle est fausse</string>
+    <string name="games_dots_hint_used">Un domino est posé pour vous (un indice)</string>
+    <string name="games_dots_hint_none">Tous les dominos sont déjà justes</string>
+    <string name="games_dots_place_here">Posez ici le domino choisi</string>
+    <string name="games_dots_turn">Tourner le domino</string>
+    <string name="games_dots_tray_spoken">Domino avec %1$d et %2$d points</string>
+    <string name="games_dots_cell_empty">vide</string>
+    <string name="games_dots_cell_dots">%1$d points</string>
+    <string name="games_dots_cell_spoken">Ligne %1$d, colonne %2$d, zone %3$s, %4$s</string>
+    <string name="games_dots_rule_sum">total de %1$d</string>
+    <string name="games_dots_rule_equal">tous égaux</string>
+    <string name="games_dots_rule_different">tous différents</string>
+    <string name="games_dots_rule_more">chacun plus de %1$d</string>
+    <string name="games_dots_rule_less">chacun moins de %1$d</string>
+    <string name="games_dots_rule_free">sans règle</string>
+</resources>

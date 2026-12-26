@@ -3,6 +3,9 @@ package com.olive.app.ui.users.shared.safetyplan
 
 import com.olive.app.ui.users.user.dashboard.OliveHint
 import android.util.Patterns
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -22,7 +26,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -34,12 +37,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.SafeContact
@@ -48,12 +53,18 @@ import com.olive.app.data.safety.SafetyChecklistItem
 import com.olive.app.data.safety.readSafetyPlanContact
 import com.olive.app.data.safety.safetyPlanContactItem
 import com.olive.app.ui.shared.ElevatedPaper
+import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveAvatar
 import com.olive.app.ui.shared.OliveButton as Button
+import com.olive.app.ui.shared.OliveLevel
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveSwitch
 import com.olive.app.ui.shared.OliveTextButton as TextButton
+import com.olive.app.ui.shared.oliveEaseIn
+import com.olive.app.ui.shared.oliveLayer
+import com.olive.app.ui.shared.rememberOliveMotion
 import com.olive.app.ui.users.shared.navigation.Field
 import java.util.UUID
 
@@ -124,26 +135,35 @@ internal fun SafetyPlanContactPicker(
     // Only the plan owner can change linked trusted contacts.
     if (editable) {
         if (contacts.isEmpty()) OliveHint(stringResource(R.string.no_contacts_yet_adding_one_is_optional))
+        val motion = rememberOliveMotion()
+        val cardShape = MaterialTheme.shapes.large
+        val scheme = MaterialTheme.colorScheme
         contacts.forEach { contact ->
             key(contact.id) {
+                val isSelected = contact.id in selectedIds
+                val fill by animateColorAsState(
+                    if (isSelected) scheme.primary.copy(alpha = .07f).compositeOver(ElevatedPaper) else ElevatedPaper,
+                    if (motion) tween(200) else snap(),
+                    label = "Safety contact fill",
+                )
                 val selectionDescription =
                     stringResource(R.string.safety_include_contact, contact.name)
                 val safeStayDescription = stringResource(R.string.safe_to_stay_for, contact.name)
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    color = ElevatedPaper,
-                    border = if (contact.id in selectedIds) BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-                    else null,
+                    modifier = Modifier.fillMaxWidth().oliveLayer(OliveLevel.Group, cardShape, rim = !isSelected),
+                    shape = cardShape,
+                    color = fill,
+                    contentColor = Ink,
+                    border = if (isSelected) BorderStroke(2.dp, scheme.primary) else null,
                 ) {
-                    Column(Modifier.padding(horizontal = OliveSpace.xs)) {
+                    Column(Modifier.padding(horizontal = OliveSpace.xs, vertical = OliveSpace.xs)) {
                         Row(
-                            Modifier.fillMaxWidth(),
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                         ) {
                             Checkbox(
-                                checked = contact.id in selectedIds,
+                                checked = isSelected,
                                 onCheckedChange = { checked ->
                                     val remaining =
                                         items.filterNot { readSafetyPlanContact(it)?.id == contact.id }
@@ -154,8 +174,8 @@ internal fun SafetyPlanContactPicker(
                                 modifier = Modifier.testTag("safety_contact_${contact.id}")
                                     .semantics { contentDescription = selectionDescription },
                             )
-                            OliveAvatar(contact.name, size = 32.dp)
-                            Column(Modifier.weight(1f)) {
+                            OliveAvatar(contact.name, size = 34.dp)
+                            Column(Modifier.weight(1f).padding(start = OliveSpace.xs, end = OliveSpace.sm)) {
                                 Text(contact.name, style = MaterialTheme.typography.titleSmall)
                                 val summary = safeContactSummary(contact.name, contact.relationship, contact.details)
                                 if (summary.isNotBlank()) Text(
@@ -166,15 +186,16 @@ internal fun SafetyPlanContactPicker(
                             }
                         }
                         Row(
-                            Modifier.fillMaxWidth().padding(start = 48.dp, end = OliveSpace.xs),
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 48.dp, end = OliveSpace.sm),
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                         ) {
                             Text(
                                 stringResource(R.string.safe_to_stay),
                                 style = MaterialTheme.typography.labelMedium,
                                 modifier = Modifier.weight(1f),
                             )
-                            Switch(
+                            OliveSwitch(
                                 checked = contact.safeToStay,
                                 onCheckedChange = { enabled ->
                                     onContactsChange?.invoke(
@@ -196,16 +217,17 @@ internal fun SafetyPlanContactPicker(
             modifier = Modifier.fillMaxWidth().testTag("safety_add_contact"),
         ) {
             Icon(Icons.Outlined.Add, null)
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(OliveSpace.sm))
             Text(stringResource(R.string.add_a_contact))
         } else Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth().oliveEaseIn().oliveLayer(OliveLevel.Group, cardShape),
+            shape = cardShape,
             color = ElevatedPaper,
+            contentColor = Ink,
         ) {
             var showContactErrors by remember { mutableStateOf(false) }
             var contactShake by remember { mutableIntStateOf(0) }
-            Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+            Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                 Text(
                     stringResource(R.string.add_a_contact),
                     style = MaterialTheme.typography.titleMedium,
@@ -274,10 +296,12 @@ internal fun SafetyPlanContactPicker(
         color = Muted,
     )
     else selected.forEach { contact ->
+        val cardShape = MaterialTheme.shapes.large
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth().oliveLayer(OliveLevel.Group, cardShape),
+            shape = cardShape,
             color = ElevatedPaper,
+            contentColor = Ink,
         ) {
             Row(
                 Modifier.padding(OliveSpace.md),
@@ -285,7 +309,7 @@ internal fun SafetyPlanContactPicker(
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
                 OliveAvatar(contact.name, size = 42.dp)
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(contact.name, style = MaterialTheme.typography.titleSmall)
                     val summary = safeContactSummary(contact.name, "", contact.details)
                     if (summary.isNotBlank()) Text(summary, style = MaterialTheme.typography.bodySmall, color = Muted)
@@ -333,10 +357,10 @@ internal fun TrustedContactLinkPicker(
             OutlinedButton(
                 onClick = { expanded = true },
                 enabled = enabled && choices.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().testTag(tag),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag),
             ) {
                 Icon(Icons.Outlined.Link, null)
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(OliveSpace.sm))
                 Text(
                     when {
                         selected != null -> stringResource(R.string.trusted_link_to, selected.username)
@@ -344,6 +368,8 @@ internal fun TrustedContactLinkPicker(
                         else -> stringResource(R.string.trusted_link_none)
                     },
                     Modifier.weight(1f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -365,7 +391,7 @@ internal fun TrustedContactLinkPicker(
             modifier = Modifier.align(Alignment.End).testTag("${tag}_unlink"),
         ) {
             Icon(Icons.Outlined.LinkOff, null)
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(OliveSpace.xs))
             Text(stringResource(R.string.trusted_unlink))
         }
     }

@@ -1,22 +1,14 @@
 // Shows a person's own account: who they are in the app, how it is protected, and what it has saved.
 package com.olive.app.ui.users.user.account
 
-import android.content.ClipData
-import android.os.PersistableBundle
-import androidx.compose.foundation.focusable
+import com.olive.app.ui.shared.oliveAppear
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.History
@@ -30,22 +22,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -56,16 +39,11 @@ import com.olive.app.R
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.UserProfile
 import com.olive.app.data.account.clearRetiredProfileAvatar
-import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveChip
-import com.olive.app.ui.shared.OliveFilledTonalButton
 import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveBlock
-import com.olive.app.ui.shared.OliveCurve
 import com.olive.app.ui.shared.OliveTint
-import com.olive.app.ui.shared.OliveIconButton as IconButton
-import com.olive.app.ui.shared.OliveLargeTitle
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveRow
 import com.olive.app.ui.shared.OliveSection
@@ -76,16 +54,12 @@ import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.localizedTitle
 import com.olive.app.ui.shared.rememberResourceText
-import com.olive.app.ui.shared.requestFocusSafely
 import com.olive.app.ui.shared.systemLocale
 import com.olive.app.ui.shared.walkthroughTarget
-import com.olive.app.ui.users.shared.navigation.FormColumn
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
-import com.olive.app.ui.users.user.dashboard.HomeProgressRing
-import kotlinx.coroutines.CancellationException
+import com.olive.app.ui.users.user.dashboard.PrivateFormPage
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -106,22 +80,12 @@ internal fun SafeProfileScreen(
         SettingsTabRequest.set(tab)
         onOpenPage(SafePage.Settings)
     }
-    val titleFocus = remember { FocusRequester() }
-    // Moves TalkBack to the title when the page opens, like the other private pages.
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        titleFocus.requestFocusSafely()
-    }
-    FormColumn(topPadding = OliveSpace.sm, itemSpacing = OliveSpace.md) {
-        SafeBack(session)
-        OliveLargeTitle(
-            stringResource(R.string.my_profile),
-            Modifier.focusRequester(titleFocus).focusable(),
-            subtitle = stringResource(R.string.profile_title_hint),
-        )
+    PrivateFormPage(
+        stringResource(R.string.my_profile), session.navigation::back, "safe_home",
+        stringResource(R.string.profile_title_hint),
+    ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
             ProfileHero(session, session.coverAccountId, profile) { openSettings(SettingsCategory.Profile) }
-            ProfileCompleteness(profile)
             ProfileSecurityCheckup(session, profile, ::openSettings)
             ProfileLinks(profile.role, onOpenPage)
             ProfileDetails(session, profile)
@@ -147,9 +111,8 @@ private fun ProfileHero(session: SessionViewModel, uid: String?, profile: UserPr
     LaunchedEffect(context) { withContext(Dispatchers.IO) { clearRetiredProfileAvatar(context) } }
     // The coloured header block holds the picture or letters, the name and the way to edit it.
     OliveBlock(
-        tint = OliveTint.Mint,
-        curve = OliveCurve.BottomEnd,
-        modifier = Modifier.walkthroughTarget("profile_summary_cards").testTag("profile_hero"),
+        tint = OliveTint.Olive,
+        modifier = Modifier.oliveAppear(0).walkthroughTarget("profile_summary_cards").testTag("profile_hero"),
     ) {
         Column(
             Modifier.fillMaxWidth(),
@@ -161,7 +124,7 @@ private fun ProfileHero(session: SessionViewModel, uid: String?, profile: UserPr
                 photo = photo,
                 name = displayName,
                 size = 96.dp,
-                ringColor = OliveTint.Mint.soft,
+                ringColor = OliveTint.Olive.soft,
                 showPrivacyNote = false,
             )
             Text(
@@ -170,129 +133,19 @@ private fun ProfileHero(session: SessionViewModel, uid: String?, profile: UserPr
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )
-            UsernameWithCopy(profile.username)
+            if (profile.username.isNotBlank()) Text(
+                stringResource(R.string.profile_username_at, profile.username),
+                // Keeps the at sign in front of the name in right-to-left languages.
+                style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
+            )
             OliveChip(
                 profile.role.localizedTitle(uiText),
                 icon = Icons.Outlined.VerifiedUser,
-                tint = androidx.compose.ui.graphics.Color.White,
+                tint = OliveTileColor.Leaf,
             )
             com.olive.app.ui.shared.OliveButton(onClick = onEdit, modifier = Modifier.testTag("profile_edit")) {
                 Text(stringResource(R.string.profile_edit_details))
             }
-        }
-    }
-}
-
-/**
- * Shows the username with a copy button. The clipboard label is empty and the preview is hidden, so nothing
- * outside the app reveals where the text came from.
- *
- * @param username Username without the at sign.
- */
-@Composable
-private fun UsernameWithCopy(username: String) {
-    if (username.isBlank()) return
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
-    var copied by remember(username) { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.profile_username_at, username),
-            modifier = Modifier.weight(1f, fill = false),
-            // Keeps the at sign in front of the name in right-to-left languages.
-            style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
-        )
-        IconButton(
-            onClick = {
-                scope.launch {
-                    try {
-                        val clip = ClipData.newPlainText("", username)
-                        clip.description.extras = PersistableBundle().apply {
-                            putBoolean("android.content.extra.IS_SENSITIVE", true)
-                        }
-                        clipboard.setClipEntry(ClipEntry(clip))
-                        copied = true
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        copied = false
-                    }
-                }
-            },
-            modifier = Modifier.testTag("profile_copy_username"),
-        ) { Icon(Icons.Outlined.ContentCopy, stringResource(R.string.profile_copy_username)) }
-    }
-    if (copied) Text(
-        stringResource(R.string.profile_username_copied),
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        style = MaterialTheme.typography.bodySmall,
-    )
-}
-
-/**
- * Lists the profile items that count towards completeness. Details about the situation are never requested here.
- *
- * @param profile Profile to measure.
- * @return Each item's label with whether it is filled in.
- */
-internal fun profileCompleteness(profile: UserProfile): List<Pair<Int, Boolean>> = buildList {
-    add(R.string.profile_field_name to profile.fullName.isNotBlank())
-    add(R.string.profile_field_birthday to profile.dob.isNotBlank())
-    if (profile.role == AccountRole.USER) {
-        add(R.string.profile_field_city to profile.address.city.isNotBlank())
-        add(R.string.profile_field_contact to profile.contacts.isNotEmpty())
-    }
-    add(R.string.profile_field_email to profile.email.isNotBlank())
-}
-
-/**
- * Shows how much of the profile is filled in and names what is missing, without pressure to add it.
- *
- * @param profile Profile to measure.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ProfileCompleteness(profile: UserProfile) {
-    val uiText = rememberResourceText()
-    val items = remember(profile) { profileCompleteness(profile) }
-    val done = items.count { it.second }
-    val missing = items.filterNot { it.second }.map { uiText(it.first) }
-    OliveSection(Modifier.testTag("profile_completeness"), title = stringResource(R.string.profile_complete_title)) {
-        Column(
-            Modifier.fillMaxWidth().padding(16.dp).semantics(mergeDescendants = true) {},
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            HomeProgressRing(done, items.size, Icons.Outlined.VerifiedUser, size = 96.dp)
-            Text(
-                stringResource(R.string.profile_complete_count, done, items.size),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
-            // The sentence below names what is missing, so screen readers skip these badges.
-            FlowRow(
-                Modifier.fillMaxWidth().clearAndSetSemantics {},
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-            ) {
-                items.forEach { (label, filled) ->
-                    OliveChip(
-                        uiText(label),
-                        icon = if (filled) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                        tint = if (filled) OliveTileColor.Leaf else Muted,
-                    )
-                }
-            }
-            Text(
-                if (missing.isEmpty()) stringResource(R.string.profile_complete_done)
-                else stringResource(
-                    R.string.profile_complete_missing,
-                    missing.joinToString(stringResource(R.string.profile_list_separator)),
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Muted,
-                textAlign = TextAlign.Center,
-            )
         }
     }
 }

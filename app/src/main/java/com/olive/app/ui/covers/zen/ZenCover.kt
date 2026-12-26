@@ -1,6 +1,8 @@
 // A calm, offline breathing and mindfulness app.
 package com.olive.app.ui.covers.zen
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
@@ -34,6 +36,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -93,9 +97,11 @@ internal fun ZenCover(session: SessionViewModel, interactive: Boolean = true) {
     val accountId = session.coverAccountId ?: "guest"
     val store = remember(context, accountId) { ZenStore(context, accountId) }
     var saved by remember(store) { mutableIntStateOf(0) }
+    val tracker = remember(store) { ZenDoneTracker { store.markDone(it) } }
     val credit = remember(store) {
         ZenCredit { seconds ->
             store.addSeconds(seconds)
+            tracker.add(seconds)
             saved++
         }
     }
@@ -119,7 +125,9 @@ internal fun ZenCover(session: SessionViewModel, interactive: Boolean = true) {
     LaunchedEffect(interactive) {
         // Checking once a minute also covers a new day, a clock change and a phone that slept.
         while (interactive) {
-            today = LocalDate.now()
+            val now = LocalDate.now()
+            if (now != today) tracker.clear()
+            today = now
             delay(60_000)
         }
     }
@@ -171,6 +179,16 @@ internal fun ZenCover(session: SessionViewModel, interactive: Boolean = true) {
         }
     }
 
+    // The practice on the screen receives the time saved for it.
+    val current = when {
+        tab == ZenTab.BREATHE -> ZenPractice.Breathe(pattern)
+        tab == ZenTab.TIMER -> ZenPractice.Timer(minutes)
+        tab != ZenTab.TODAY -> null
+        else -> guide?.let { if (it == ZenGuideKind.GROUNDING) ZenPractice.Grounding else ZenPractice.Guide(it) }
+    }
+    SideEffect { if (current != null) tracker.current = current }
+    val streak = remember(store, saved, today) { store.streak(today) }
+
     if (settingsOpen) {
         ZenTheme { CoverSettingsPage(session) { settingsOpen = false } }
         return
@@ -186,7 +204,7 @@ internal fun ZenCover(session: SessionViewModel, interactive: Boolean = true) {
             ) {
                 if (!immersive) ZenHeader(tab, pageFocus, interactive) { settingsOpen = true }
                 Box(Modifier.weight(1f).fillMaxWidth().oliveBackPreview(back)) {
-                    key(sessionVersion, tab) {
+                    CompositionLocalProvider(LocalZenStreak provides streak) { key(sessionVersion, tab) {
                         val minutesToday = remember(store, saved, today) { zenMinutes(store.secondsOn(today)) }
                         val openGuide = guide
                         when (tab) {
@@ -204,6 +222,7 @@ internal fun ZenCover(session: SessionViewModel, interactive: Boolean = true) {
                                     ticked, interactive,
                                     onHabit = { habit, on ->
                                         store.setHabits(if (on) ticked + habit else ticked - habit, today)
+                                        if (on) store.markDone(ZenPractice.WindDown.id, today)
                                         saved++
                                     },
                                     onOpen = open,
@@ -212,8 +231,9 @@ internal fun ZenCover(session: SessionViewModel, interactive: Boolean = true) {
                                 )
                             } else {
                                 val mood = remember(store, saved, today) { store.moodOn(today) }
+                                val done = remember(store, saved, today) { store.doneOn(today) }
                                 ZenTodayPage(
-                                    today, query, mood, favourites, interactive,
+                                    today, query, mood, favourites, done, interactive,
                                     onQuery = { query = it },
                                     onSearch = { submitSearch(query) },
                                     onMood = {
@@ -262,12 +282,12 @@ internal fun ZenCover(session: SessionViewModel, interactive: Boolean = true) {
                             }
                             ZenTab.PROGRESS -> {
                                 val days = remember(store, saved, today) { store.days(today) }
-                                val streak = remember(store, saved, today) { store.streak(today) }
                                 val moods = remember(store, saved, today) { store.moods(today) }
-                                ZenProgressPage(days, streak, moods)
+                                val month = remember(store, saved, today) { store.days(today, 30) }
+                                ZenProgressPage(days, streak, moods, month)
                             }
                         }
-                    }
+                    } }
                 }
                 if (!immersive) ZenTabBar(tab, interactive) { tab = it }
             }
@@ -306,13 +326,13 @@ private fun ZenHeader(tab: ZenTab, focus: FocusRequester, enabled: Boolean, onSe
     }
 }
 
-/** Bar along the bottom edge. The open page stands on a petal of its own colour. */
+/** Bar along the bottom edge. The icon of the open page rests on a pill in its own colour. */
 @Composable
 private fun ZenTabBar(selected: ZenTab, enabled: Boolean, onSelect: (ZenTab) -> Unit) {
     val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().background(colors.surfaceContainerHigh)
+        Modifier.fillMaxWidth().background(colors.surfaceContainer)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
             .then(if (largeText) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
             .padding(horizontal = OliveSpace.sm, vertical = 6.dp).selectableGroup().testTag("zen_navigation"),
@@ -320,16 +340,18 @@ private fun ZenTabBar(selected: ZenTab, enabled: Boolean, onSelect: (ZenTab) -> 
     ) {
         ZenTab.entries.forEach { tab ->
             val chosen = tab == selected
-            val tint = if (chosen) colors.onPrimary else colors.onSurfaceVariant
+            val soft by animateColorAsState(if (chosen) colors.primaryContainer else Color.Transparent, tween(220), label = "Zen tab")
+            val tint = if (chosen) colors.primary else colors.onSurfaceVariant
             Column(
                 (if (largeText) Modifier.widthIn(min = 80.dp) else Modifier.weight(1f)).clip(ZenPetalSmall)
-                    .background(if (chosen) colors.primary else Color.Transparent)
                     .selectable(chosen, enabled = enabled, role = Role.Tab, onClick = { onSelect(tab) })
-                    .testTag(tab.tag).heightIn(min = 58.dp).padding(horizontal = 2.dp, vertical = 6.dp),
+                    .testTag(tab.tag).heightIn(min = 60.dp).padding(horizontal = 2.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
             ) {
-                Icon(tab.icon, null, Modifier.size(26.dp), tint = tint)
+                Box(Modifier.size(56.dp, 32.dp).clip(ZenPill).background(soft), contentAlignment = Alignment.Center) {
+                    Icon(tab.icon, null, Modifier.size(25.dp), tint = tint)
+                }
                 Text(
                     stringResource(tab.label),
                     style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp),

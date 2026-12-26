@@ -103,19 +103,20 @@ internal fun Welcome(session: SessionViewModel) {
                 verticalArrangement = Arrangement.spacedBy(OliveSpace.lg, Alignment.CenterVertically),
             ) {
                 Column(
+                    Modifier.oliveAppear(0),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 ) {
                     // A soft Expressive shape with the olive logo, no shadow.
                     Box(
-                        modifier = Modifier.size(104.dp).background(OliveTint.Mint.soft, OliveShapes.Flower),
+                        modifier = Modifier.olivePopIn().size(124.dp).background(OliveTint.Olive.soft, OliveShapes.Cookie),
                         contentAlignment = Alignment.Center,
                     ) {
                         Image(
                             painter = painterResource(R.drawable.welcome_olive_logo),
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(60.dp),
+                            modifier = Modifier.size(74.dp),
                         )
                     }
                     Text(
@@ -145,164 +146,155 @@ internal fun Welcome(session: SessionViewModel) {
                     )
                 }
                 ModeNotice(session)
-                // Account choices sit on a colour block, as white cards on top of it.
-                OliveBlock(OliveTint.Sky) {
-                OliveSection {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(OliveSpace.lg),
-                        verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                // Every account choice sits on one card.
+                OliveBlock(OliveTint.Olive, Modifier.oliveAppear(1)) {
+                    ExposedDropdownMenuBox(
+                        expanded = roleOpen,
+                        onExpandedChange = { roleOpen = !roleOpen },
                     ) {
-                        ExposedDropdownMenuBox(
-                            expanded = roleOpen,
-                            onExpandedChange = { roleOpen = !roleOpen },
-                        ) {
-                            OutlinedTextField(
-                                value = role.localizedTitle(uiText),
-                                onValueChange = {},
-                                readOnly = true,
-                                singleLine = true,
-                                shape = oliveCorners(14.dp),
-                                colors = oliveTextFieldColors(),
-                                label = { Text(stringResource(R.string.account_type)) },
-                                leadingIcon = {
-                                    Icon(
-                                        welcomeRoleIcon(role),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
+                        OutlinedTextField(
+                            value = role.localizedTitle(uiText),
+                            onValueChange = {},
+                            readOnly = true,
+                            singleLine = true,
+                            shape = oliveCorners(14.dp),
+                            colors = oliveTextFieldColors(),
+                            label = { Text(stringResource(R.string.account_type)) },
+                            leadingIcon = {
+                                Icon(
+                                    welcomeRoleIcon(role),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(roleOpen) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                .semantics {
+                                    stateDescription = uiText(
+                                        if (roleOpen) R.string.role_picker_expanded else R.string.role_picker_collapsed
                                     )
-                                },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(roleOpen) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                    .semantics {
-                                        stateDescription = uiText(
-                                            if (roleOpen) R.string.role_picker_expanded else R.string.role_picker_collapsed
+                                }
+                                .testTag("account_role"),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = roleOpen,
+                            onDismissRequest = { roleOpen = false },
+                        ) {
+                            AccountRole.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    leadingIcon = {
+                                        Icon(
+                                            welcomeRoleIcon(option),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
                                         )
-                                    }
-                                    .testTag("account_role"),
-                            )
-                            ExposedDropdownMenu(
-                                expanded = roleOpen,
-                                onDismissRequest = { roleOpen = false },
-                            ) {
-                                AccountRole.entries.forEach { option ->
-                                    DropdownMenuItem(
-                                        leadingIcon = {
+                                    },
+                                    trailingIcon = if (option == role) {
+                                        {
                                             Icon(
-                                                welcomeRoleIcon(option),
+                                                Icons.Outlined.Check,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary,
                                             )
-                                        },
-                                        trailingIcon = if (option == role) {
-                                            {
-                                                Icon(
-                                                    Icons.Outlined.Check,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                )
-                                            }
-                                        } else null,
-                                        text = {
-                                            Column {
-                                                Text(option.localizedTitle(uiText))
-                                                Text(
-                                                    option.localizedDescription(uiText),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = Muted,
-                                                )
-                                            }
-                                        },
-                                        onClick = {
-                                            session.account.selectRole(option)
-                                            roleOpen = false
-                                        },
-                                        modifier = Modifier.testTag("role_${option.name.lowercase()}"),
-                                    )
-                                }
+                                        }
+                                    } else null,
+                                    text = {
+                                        Column {
+                                            Text(option.localizedTitle(uiText))
+                                            Text(
+                                                option.localizedDescription(uiText),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = Muted,
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        session.account.selectRole(option)
+                                        roleOpen = false
+                                    },
+                                    modifier = Modifier.testTag("role_${option.name.lowercase()}"),
+                                )
                             }
                         }
+                    }
+                    Text(
+                        text = role.localizedDescription(uiText),
+                        modifier = Modifier.oliveFreshen(role),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Muted,
+                    )
+                    // Users and safe contacts can create accounts here. Organization accounts are created by an admin.
+                    if (role == AccountRole.USER || role == AccountRole.SAFE_CONTACT) {
+                        Button(
+                            onClick = session.account::chooseNew,
+                            enabled = !session.account.busy,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .testTag("new_user"),
+                        ) {
+                            Icon(
+                                Icons.Outlined.PersonAdd,
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(R.string.create_a_new_account),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = session.account::chooseReturning,
+                            enabled = !session.account.busy,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .testTag("returning_user"),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.Login,
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(R.string.sign_in_to_an_existing_account),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            )
+                        }
+                    } else {
                         Text(
-                            text = role.localizedDescription(uiText),
-                            style = MaterialTheme.typography.bodyMedium,
+                            uiText(
+                                R.string.ui_value_accounts_are_created_by_an_administrator_sign_in_with_your_,
+                                role.localizedTitle(uiText),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
                             color = Muted,
                         )
-                        // Users and safe contacts can create accounts here. Organization accounts are created by an admin.
-                        if (role == AccountRole.USER || role == AccountRole.SAFE_CONTACT) {
-                            Button(
-                                onClick = session.account::chooseNew,
-                                enabled = !session.account.busy,
-                                shape = oliveCorners(16.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 56.dp)
-                                    .testTag("new_user"),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.PersonAdd,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    stringResource(R.string.create_a_new_account),
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                )
-                            }
-                            OutlinedButton(
-                                onClick = session.account::chooseReturning,
-                                enabled = !session.account.busy,
-                                shape = oliveCorners(16.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 56.dp)
-                                    .testTag("returning_user"),
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Outlined.Login,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    stringResource(R.string.sign_in_to_an_existing_account),
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                )
-                            }
-                        } else {
-                            Text(
-                                uiText(
-                                    R.string.ui_value_accounts_are_created_by_an_administrator_sign_in_with_your_,
-                                    role.localizedTitle(uiText),
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Muted,
+                        Button(
+                            onClick = session.account::chooseReturning,
+                            enabled = !session.account.busy,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .testTag("returning_user"),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.Login,
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
                             )
-                            Button(
-                                onClick = session.account::chooseReturning,
-                                enabled = !session.account.busy,
-                                shape = oliveCorners(16.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 56.dp)
-                                    .testTag("returning_user"),
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Outlined.Login,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    stringResource(R.string.sign_in),
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                )
-                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(R.string.sign_in),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            )
                         }
-                        Status(session)
                     }
-                }
+                    Status(session)
                 }
                 if (role == AccountRole.USER) {
                     Row(
@@ -412,7 +404,8 @@ internal fun Credentials(session: SessionViewModel, create: Boolean) {
                     AccountRole.STAFF,
                     AccountRole.ADMIN
                 )
-            ) uiText(R.string.olive_tree) else uiText(R.string.olive_branch)
+            ) uiText(R.string.olive_tree) else uiText(R.string.olive_branch),
+            icon = welcomeRoleIcon(session.account.role),
         )
         ModeNotice(session)
         if (stages > 1) OnboardingProgress(

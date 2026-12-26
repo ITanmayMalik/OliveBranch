@@ -3,13 +3,10 @@ package com.olive.app.ui.users.admin
 
 import androidx.compose.ui.platform.LocalContext
 import com.olive.app.data.errors.errorWithReason
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -18,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -62,37 +60,35 @@ internal fun EmergencyAlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        val dialogShape = oliveBlockShape()
         Surface(
             modifier = Modifier
-                .padding(horizontal = 20.dp, vertical = 24.dp)
+                .padding(horizontal = OliveSpace.xl, vertical = OliveSpace.xxl)
                 .widthIn(max = 440.dp)
                 .fillMaxWidth()
+                .oliveEaseIn()
+                .oliveLayer(OliveLevel.Floating, dialogShape)
                 .testTag("emergency_alert_dialog"),
-            shape = MaterialTheme.shapes.large,
+            shape = dialogShape,
             color = ElevatedPaper,
             contentColor = colors.onSurface,
-            shadowElevation = 12.dp,
-            border = null,
         ) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .padding(start = OliveSpace.xl, end = OliveSpace.sm, top = OliveSpace.lg),
+                    modifier = Modifier.fillMaxWidth().background(AdminEmergencyBrush)
+                        .padding(start = OliveSpace.xl, end = OliveSpace.sm, top = OliveSpace.lg, bottom = OliveSpace.lg),
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                 ) {
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                     ) {
-                        OliveChip(
-                            stringResource(R.string.support_emergency),
-                            icon = Icons.Outlined.WarningAmber,
-                            tint = colors.error,
-                        )
+                        AdminAlertPill(stringResource(R.string.support_emergency), Icons.Outlined.WarningAmber)
                         Text(
                             stringResource(R.string.emergency_response_alert),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
+                            color = Color.White,
                             modifier = Modifier.semantics { heading() },
                         )
                     }
@@ -103,7 +99,7 @@ internal fun EmergencyAlertDialog(
                         Icon(
                             Icons.Outlined.Close,
                             contentDescription = stringResource(R.string.close),
-                            tint = colors.onSurfaceVariant,
+                            tint = Color.White,
                         )
                     }
                 }
@@ -132,13 +128,13 @@ internal fun EmergencyAlertDialog(
                     EmergencyLocationPreview(session, alert.ownerUid)
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                     ) {
                         Button(
                             onClick = onTrack,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
-                            Icon(Icons.Outlined.MyLocation, null, Modifier.size(24.dp))
+                            Icon(Icons.Outlined.MyLocation, null, Modifier.size(20.dp))
                             Spacer(Modifier.width(OliveSpace.sm))
                             Text(stringResource(R.string.emergency_response_track))
                         }
@@ -146,7 +142,7 @@ internal fun EmergencyAlertDialog(
                             onClick = onOpenResponse,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
-                            Icon(Icons.Outlined.Description, null, Modifier.size(24.dp))
+                            Icon(Icons.Outlined.Description, null, Modifier.size(20.dp))
                             Spacer(Modifier.width(OliveSpace.sm))
                             Text(stringResource(R.string.emergency_response_title))
                         }
@@ -182,37 +178,17 @@ internal fun EmergencyLocationPreview(session: SessionViewModel, ownerUid: Strin
     }
     val shape = MaterialTheme.shapes.large
     if (!loading && points.isEmpty()) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = shape,
-            color = ElevatedPaper,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(
-                    Icons.Outlined.LocationSearching,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    tint = Muted,
-                )
-                Text(
-                    error ?: stringResource(R.string.emergency_response_no_location),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Muted,
-                )
-            }
-        }
+        OliveNotice(
+            text = error ?: stringResource(R.string.emergency_response_no_location),
+            icon = Icons.Outlined.LocationSearching,
+            tint = if (error != null) OliveTileColor.Rose else OliveTileColor.Sky,
+        )
     } else {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(210.dp)
-                .clip(shape)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
+                .oliveLayer(OliveLevel.Group, shape),
         ) {
             InteractiveLocationMap(
                 points = points,
@@ -224,16 +200,17 @@ internal fun EmergencyLocationPreview(session: SessionViewModel, ownerUid: Strin
             )
             points.firstOrNull()?.let { point ->
                 Surface(
-                    modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
-                    shape = RoundedCornerShape(50),
-                    color = RaisedPaper.copy(alpha = 0.94f),
-                    shadowElevation = 2.dp,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(OliveSpace.md)
+                        .oliveLayer(OliveLevel.Card, OlivePill),
+                    shape = OlivePill,
+                    color = RaisedPaper,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                     ) {
                         Box(
                             modifier = Modifier

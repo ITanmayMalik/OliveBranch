@@ -1,6 +1,5 @@
 package com.olive.app.ui.users.shared.messaging
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
@@ -37,6 +36,7 @@ import com.olive.app.R
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.messaging.SUPPORT_TAG_NEEDS_ADMIN
 import com.olive.app.data.messaging.SUPPORT_TAG_PLAN_CONSULT
+import androidx.compose.foundation.shape.CircleShape
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.users.shared.navigation.Field
@@ -56,17 +56,14 @@ internal fun InboxHeading(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Tints and shapes that person-avatars rotate through. The same name always gets the same pair. */
-private val InboxAvatarTints = listOf(OliveTint.Mint, OliveTint.Sun, OliveTint.Rose, OliveTint.Sky, OliveTint.Lilac)
-private val InboxAvatarShapes = listOf(
-    OliveShapes.Flower, OliveShapes.Cookie, OliveShapes.Burst, OliveShapes.Clover, OliveShapes.Circle, OliveShapes.Square,
-)
+/** Tints that person-avatars rotate through. The same name always gets the same one. */
+private val InboxAvatarTints = listOf(OliveTint.Olive, OliveTint.Gold, OliveTint.Clay, OliveTint.Sky, OliveTint.Plum)
 
 /**
- * Coloured playful shape with the person's letters, or the symbol of a support or group chat.
- * Chats and friends have no photo here, so the shape always carries the colour.
+ * Coloured circle with the person's letters, or the symbol of a support or group chat.
+ * Chats and friends have no photo here, so the circle always carries the colour.
  *
- * @param solid Fills the shape with the strong colour for unread or highlighted chats, and a soft wash otherwise.
+ * @param solid Fills the circle with the strong colour for unread or highlighted chats, and a soft wash otherwise.
  */
 @Composable
 internal fun InboxShapeAvatar(
@@ -78,10 +75,9 @@ internal fun InboxShapeAvatar(
 ) {
     val hash = name.trim().lowercase(Locale.ROOT).hashCode()
     val tint = InboxAvatarTints[Math.floorMod(hash, InboxAvatarTints.size)]
-    val shape = InboxAvatarShapes[Math.floorMod(hash / InboxAvatarTints.size, InboxAvatarShapes.size)]
     val ink = if (solid) tint.onSolid else tint.solid
     Box(
-        modifier.size(size).background(if (solid) tint.solid else tint.soft, shape).clearAndSetSemantics {},
+        modifier.size(size).background(if (solid) tint.solid else tint.soft, CircleShape).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
         if (symbol != null || oliveInitials(name).isEmpty()) {
@@ -99,9 +95,9 @@ internal fun InboxShapeAvatar(
 }
 
 /**
- * Coloured empty state: a big playful shape, one bold title and one short line on a block of colour.
+ * Empty state: a big tinted icon, one bold title and one short line on a card.
  *
- * @param tint The block colour, chosen for the kind of empty list.
+ * @param tint The icon colour, chosen for the kind of empty list.
  */
 @Composable
 internal fun InboxEmptyBlock(
@@ -118,7 +114,7 @@ internal fun InboxEmptyBlock(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
-            OliveShapeIcon(icon, tint, OliveShapes.Flower, size = 88.dp, solid = true)
+            OliveShapeIcon(icon, tint, modifier = Modifier.olivePop(tint, onEntry = true), size = 80.dp)
             Text(
                 title,
                 Modifier.padding(top = OliveSpace.sm).semantics { heading() },
@@ -186,10 +182,10 @@ internal fun InboxEmpty(
         },
         tint = when {
             queryActive -> OliveTint.Sky
-            unreadFiltered -> OliveTint.Mint
-            archived -> OliveTint.Lilac
-            tickets || organization -> OliveTint.Rose
-            else -> OliveTint.Sun
+            unreadFiltered -> OliveTint.Olive
+            archived -> OliveTint.Plum
+            tickets || organization -> OliveTint.Clay
+            else -> OliveTint.Gold
         },
         title = stringResource(when {
             queryActive -> R.string.chat_no_search_results

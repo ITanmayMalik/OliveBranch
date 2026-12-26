@@ -12,7 +12,6 @@
     <string name="wt4_support_menu_quick_links">Raccourcis vers la carte, les lignes d\'aide, les contacts et l\'aide.</string>
     <string name="wt4_support_menu_staff">Demandez un intervenant. Annulation possible pendant l\'attente.</string>
     <string name="wt4_support_menu_emergency">Enregistre un rapport de position privé et alerte les administrateurs en ligne.</string>
-    <string name="wt4_helper_home">Ouvrez l\'assistant sur l\'appareil.</string>
     <string name="wt4_plan_primary_tab">Modifiez ici vos étapes principales.</string>
     <string name="wt4_plan_section_jumps">Touchez une pastille pour aller à une section.</string>
     <string name="wt4_plan_backup_tab">Un second plan si le premier est impossible.</string>
@@ -58,7 +57,6 @@
     <string name="v4_wt_sum_exit">Raccourcis d\'accueil et sortie rapide.</string>
     <string name="v4_wt_sum_staff">Obtenez l\'aide d\'un intervenant.</string>
     <string name="v4_wt_sum_newstaff">Demandez un autre intervenant.</string>
-    <string name="v4_wt_sum_helper">Réponses rapides sur votre appareil.</string>
     <string name="v4_wt_sum_emergency">Envoyez une alerte avec un rapport privé.</string>
     <string name="v4_wt_sum_plan">Créez et partagez votre plan de sécurité.</string>
     <string name="v4_wt_sum_notes">Notes privées et incidents.</string>

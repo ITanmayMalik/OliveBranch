@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -14,7 +13,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Shuffle
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -69,11 +67,7 @@ internal fun ZenJournalPage(
     var removed by remember { mutableStateOf<ZenNote?>(null) }
     val prompt = zenPrompts[(zenReflectionIndex(today, zenPrompts.size) + turn) % zenPrompts.size]
     ZenPage("zen_journal") {
-        Column(
-            Modifier.fillMaxWidth().clip(ZenPetal).background(MaterialTheme.colorScheme.primaryContainer)
-                .padding(OliveSpace.xl),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
-        ) {
+        ZenCard(Modifier.zenArrive(0), color = MaterialTheme.colorScheme.primaryContainer, padding = OliveSpace.xl) {
             Row(verticalAlignment = Alignment.Top) {
                 Text(
                     stringResource(prompt),
@@ -91,27 +85,30 @@ internal fun ZenJournalPage(
                 enabled = active,
                 placeholder = { Text(stringResource(R.string.zen_journal_hint)) },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                minLines = 3,
+                minLines = 4,
+                textStyle = MaterialTheme.typography.bodyLarge,
                 shape = ZenPetalSmall,
                 modifier = Modifier.fillMaxWidth().testTag("zen_journal_field").keepVisibleWhileTyping(),
                 colors = zenFieldColors(),
             )
-            OliveButton(
+            ZenButton(
+                text = stringResource(R.string.zen_journal_save),
                 onClick = {
                     onSave(draft)
                     draft = ""
                     removed = null
                     focus.clearFocus()
                 },
+                modifier = Modifier.align(Alignment.End).testTag("zen_journal_save"),
                 enabled = active && draft.isNotBlank(),
-                modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp).testTag("zen_journal_save"),
-            ) { Text(stringResource(R.string.zen_journal_save)) }
+            )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+        Column(Modifier.zenArrive(1), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
             ZenHeading(stringResource(R.string.zen_journal_notes))
             removed?.let { note ->
                 Row(
-                    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                    Modifier.fillMaxWidth().clip(ZenPetalSmall).background(MaterialTheme.colorScheme.surfaceContainer)
+                        .padding(horizontal = OliveSpace.lg).semantics { liveRegion = LiveRegionMode.Polite },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -134,8 +131,7 @@ internal fun ZenJournalPage(
                 Modifier.testTag("zen_journal_empty"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            notes.forEachIndexed { index, note ->
-                if (index > 0) HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.surfaceContainerHighest)
+            notes.forEach { note ->
                 ZenNoteRow(note, active) {
                     onDelete(note)
                     removed = note
@@ -145,33 +141,40 @@ internal fun ZenJournalPage(
     }
 }
 
-/** One note beside its date, like a page from a diary. */
+/** One note as a soft card, with its date on a small tile like a page from a diary. */
 @Composable
 private fun ZenNoteRow(note: ZenNote, active: Boolean, onDelete: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     val locale = LocalConfiguration.current.locales[0]
     val date = remember(note.id) { Instant.ofEpochMilli(note.id).atZone(ZoneId.systemDefault()).toLocalDate() }
     Row(
-        Modifier.fillMaxWidth().testTag("zen_journal_note").padding(vertical = OliveSpace.md),
+        Modifier.fillMaxWidth().clip(ZenPetalSmall).background(colors.surfaceContainer)
+            .testTag("zen_journal_note").padding(OliveSpace.lg),
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.widthIn(min = 44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.widthIn(min = 52.dp).clip(ZenPetalSmall).background(colors.primaryContainer)
+                .padding(vertical = OliveSpace.sm),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(
                 DateTimeFormatter.ofPattern("d", locale).format(date),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                color = colors.onPrimaryContainer,
             )
             Text(
                 DateTimeFormatter.ofPattern("MMM", locale).format(date),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.onPrimaryContainer,
             )
         }
-        Text(note.text, Modifier.weight(1f).padding(top = 6.dp), style = MaterialTheme.typography.bodyLarge)
+        Text(note.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         IconButton(onDelete, Modifier.size(48.dp).testTag("zen_journal_delete"), active) {
             Icon(
                 Icons.Outlined.DeleteOutline, stringResource(R.string.zen_journal_delete), Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = colors.onSurfaceVariant,
             )
         }
     }

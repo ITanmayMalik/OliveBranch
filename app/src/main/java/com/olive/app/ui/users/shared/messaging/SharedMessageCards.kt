@@ -1,8 +1,6 @@
 // Shared message card renderers for media, voice, location, safety plan, and private entries.
 package com.olive.app.ui.users.shared.messaging
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -11,7 +9,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -85,29 +82,24 @@ internal fun ChatMessageBody(
             onClick = { session.navigation.openSafePage(SafePage.Location) },
             shape = SharedCardShape,
             color = sharedCardFill(mine, OliveTint.Sky),
+            contentColor = Ink,
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                 .testTag("shared_live_location")
                 .semantics { stateDescription = senderDescription },
         ) {
-            Column {
-                Surface(
-                    color = Color.Transparent,
-                    modifier = Modifier.fillMaxWidth(),
+            Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 ) {
-                    Row(
-                        Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-                    ) {
-                        OliveIconBadge(Icons.Outlined.LocationOn, if (mine) OliveLight.SageGreen else OliveTileColor.Teal, 30.dp, filled = !mine)
-                        Text(
-                            stringResource(R.string.shared_live_location),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+                    OliveShapeIcon(Icons.Outlined.LocationOn, OliveTint.Sky, size = 34.dp, solid = !mine)
+                    Text(
+                        stringResource(R.string.shared_live_location),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
-                Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(status, style = MaterialTheme.typography.bodySmall)
                     Text(
                         stringResource(R.string.open_location_map),
@@ -123,7 +115,8 @@ internal fun ChatMessageBody(
     if (!chat.unsent && parts.firstOrNull() == "SHARED_SAFETY_PLAN") {
         Surface(
             shape = SharedCardShape,
-            color = sharedCardFill(mine, OliveTint.Mint),
+            color = sharedCardFill(mine, OliveTint.Olive),
+            contentColor = Ink,
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         ) {
             Row(
@@ -131,7 +124,7 @@ internal fun ChatMessageBody(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
-                OliveIconBadge(Icons.Outlined.HealthAndSafety, if (mine) OliveLight.SageGreen else OliveTileColor.Leaf, 30.dp, filled = !mine)
+                OliveShapeIcon(Icons.Outlined.HealthAndSafety, OliveTint.Olive, size = 34.dp, solid = !mine)
                 Text(stringResource(R.string.shared_safety_plan), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -154,10 +147,12 @@ internal fun ChatMessageBody(
     val title = parts.getOrNull(2).orEmpty().ifBlank { stringResource(R.string.docs_v4_private_file) }
     val matchingEntry = session.privateEntries.firstOrNull { it.id == parts[1] }
         ?: session.sharedPrivateEntries.firstOrNull { it.entry.id == parts[1] }?.entry
+    val noteTint = if (incident) OliveTint.Clay else OliveTint.Gold
     Surface(
         onClick = { session.messages.openSharedPrivateEntry(parts[1]) },
         shape = SharedCardShape,
-        color = sharedCardFill(mine, if (incident) OliveTint.Rose else OliveTint.Sun),
+        color = sharedCardFill(mine, noteTint),
+        contentColor = Ink,
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
             .semantics { stateDescription = senderDescription },
     ) {
@@ -166,15 +161,11 @@ internal fun ChatMessageBody(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
-                OliveIconBadge(
+                OliveShapeIcon(
                     icon = if (incident) Icons.Outlined.Warning else Icons.Outlined.Lock,
-                    tint = when {
-                        mine -> OliveLight.SageGreen
-                        incident -> OliveTileColor.Rose
-                        else -> OliveTileColor.Honey
-                    },
-                    size = 30.dp,
-                    filled = !mine,
+                    tint = noteTint,
+                    size = 34.dp,
+                    solid = !mine,
                 )
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -268,31 +259,18 @@ internal fun SharedMediaMessage(
                 )
             }
         }
-        if (onLightSurface) {
-            Surface(
-                onClick = openMedia,
-                enabled = !opening,
-                shape = SharedCardShape,
-                color = sharedCardFill(mine, OliveTint.Sky),
-                contentColor = Ink,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("shared_media_$id")
-                    .semantics { if (senderDescription != null) stateDescription = senderDescription },
-            ) {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    mediaContent()
-                }
-            }
-        } else {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp)
-                    .clip(SharedCardShape)
-                    .background(sharedCardFill(mine, OliveTint.Sky))
-                    .padding(10.dp)
-                    .clickable(enabled = !opening, onClick = openMedia)
-                    .testTag("shared_media_$id")
-                    .semantics { if (senderDescription != null) stateDescription = senderDescription },
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
+        Surface(
+            onClick = openMedia,
+            enabled = !opening,
+            shape = SharedCardShape,
+            color = sharedCardFill(mine, OliveTint.Sky),
+            contentColor = Ink,
+            modifier = Modifier.fillMaxWidth()
+                .padding(top = if (onLightSurface) 4.dp else 6.dp, bottom = if (onLightSurface) 4.dp else 2.dp)
+                .testTag("shared_media_$id")
+                .semantics { if (senderDescription != null) stateDescription = senderDescription },
+        ) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 mediaContent()
             }
         }
@@ -340,9 +318,9 @@ internal fun SharedMediaMessage(
 }
 
 /** Corner of every shared item card: very round, as on the website. */
-private val SharedCardShape = RoundedCornerShape(24.dp)
+private val SharedCardShape = RoundedCornerShape(20.dp)
 
-/** Fill of a shared item: white on a green sent bubble, a colour block on a received one. */
+/** Fill of a shared item: card colour on a green sent bubble, a soft tint on a received one. */
 @Composable
 private fun sharedCardFill(mine: Boolean, tint: OliveTint): Color = if (mine) ElevatedPaper else tint.soft
 

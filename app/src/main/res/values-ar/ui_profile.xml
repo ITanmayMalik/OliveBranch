@@ -3,19 +3,7 @@
 <resources>
     <string name="profile_title_hint">ما حفظه Olive Branch لك.</string>
     <string name="profile_username_at">@%1$s</string>
-    <string name="profile_copy_username">نسخ اسم المستخدم</string>
-    <string name="profile_username_copied">تم نسخ اسم المستخدم</string>
     <string name="profile_edit_details">تعديل البيانات</string>
-    <string name="profile_complete_title">بياناتك</string>
-    <string name="profile_complete_count">تمت إضافة %1$d من %2$d</string>
-    <string name="profile_complete_missing">لم تتم إضافته بعد: %1$s. أضف فقط ما تشعر أنه آمن.</string>
-    <string name="profile_complete_done">كل شيء هنا مكتمل.</string>
-    <string name="profile_field_name">الاسم</string>
-    <string name="profile_field_birthday">تاريخ الميلاد</string>
-    <string name="profile_field_city">المدينة</string>
-    <string name="profile_field_email">البريد الإلكتروني</string>
-    <string name="profile_field_contact">جهة اتصال آمنة</string>
-    <string name="profile_list_separator">"، "</string>
     <string name="profile_check_title">فحص الأمان</string>
     <string name="profile_check_footer">تم الفحص على هذا الهاتف الآن. اضغط على أي سطر لتغييره.</string>
     <string name="profile_check_clear">لم نجد مشكلات في هذه الفحوصات</string>

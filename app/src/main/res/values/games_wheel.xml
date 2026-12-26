@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_wheel_how">Make words of four letters or more. Each one must use the centre letter.\nLetters may repeat. Four letters score 1 point, longer words score their length.\nUsing all seven letters adds 7 points.\nReach the first star mark, then press Finish. Reach the last mark to finish with three stars.</string>
+    <string name="games_wheel_missing">Today’s puzzle is not ready.</string>
+    <string name="games_wheel_no_centre">Use the centre letter %1$s</string>
+    <string name="games_wheel_progress">%1$d of %2$d points</string>
+    <string name="games_wheel_finish">Finish</string>
+    <string name="games_wheel_found">Found: %1$d</string>
+    <string name="games_wheel_show_all">Show all</string>
+    <string name="games_wheel_show_less">Show less</string>
+    <string name="games_wheel_empty">Words you find appear here.</string>
+    <string name="games_wheel_centre">Centre letter %1$s</string>
+    <string name="games_wheel_letter">Letter %1$s</string>
+</resources>

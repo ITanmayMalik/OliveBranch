@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A fried egg with a die for its yolk. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="54" android:scaleX=".88" android:scaleY=".88">
+        <path android:fillColor="#FFFFFF" android:pathData="M50,25C61,22 67,30 75,34C85,39 86,50 81,58C77,65 78,73 69,79C60,85 52,79 44,80C33,81 25,74 26,63C26.6,56 22,51 25,42C28,32 40,28 50,25Z" />
+        <group android:pivotX="54" android:pivotY="54" android:rotation="-10">
+            <path android:fillColor="#FFB81C" android:pathData="M48,40H60A8,8 0,0 1,68 48V60A8,8 0,0 1,60 68H48A8,8 0,0 1,40 60V48A8,8 0,0 1,48 40Z" />
+            <path android:fillColor="#7A3E00" android:pathData="M44.6,47.5A2.9,2.9 0,1 1,50.4 47.5A2.9,2.9 0,1 1,44.6 47.5ZM51.1,54A2.9,2.9 0,1 1,56.9 54A2.9,2.9 0,1 1,51.1 54ZM57.6,60.5A2.9,2.9 0,1 1,63.4 60.5A2.9,2.9 0,1 1,57.6 60.5Z" />
+        </group>
+    </group>
+</vector>

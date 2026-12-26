@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_cross_how">Touchez une case pour la sélectionner. Touchez encore pour passer de horizontal à vertical.\nTapez des lettres : le curseur avance tout seul.\nVérifier marque les lettres fausses. Moins de vérifications donnent plus d’étoiles.</string>
+    <string name="games_cross_missing">Cette grille n’est pas disponible aujourd’hui.</string>
+    <string name="games_cross_clues">Définitions</string>
+    <string name="games_cross_all_clues">Toutes les définitions</string>
+    <string name="games_cross_across">Horizontal</string>
+    <string name="games_cross_down">Vertical</string>
+    <string name="games_cross_clue_label">%1$d %2$s</string>
+    <string name="games_cross_cell">Ligne %1$d, colonne %2$d</string>
+    <string name="games_cross_empty">vide</string>
+    <string name="games_cross_wrong">lettre fausse</string>
+    <string name="games_cross_letter">lettre %1$s</string>
+    <string name="games_cross_full_wrong">La grille est pleine, mais certaines lettres sont fausses.</string>
+    <string name="games_cross_no_wrong">Aucune lettre fausse pour l’instant.</string>
+    <string name="games_cross_some_wrong">Certaines lettres sont fausses. Elles sont marquées.</string>
+    <string name="games_cross_prev">Définition précédente</string>
+    <string name="games_cross_next">Définition suivante</string>
+    <string name="games_cross_close">Fermer</string>
+</resources>

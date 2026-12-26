@@ -1,7 +1,9 @@
 // Route guidance over the map: the next turn at the top and the rest of the trip at the bottom.
 package com.olive.app.ui.users.user.location
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,13 +42,18 @@ import com.olive.app.ui.shared.AccessibleMessage
 import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.LoadingSkeleton
+import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveButton
+import com.olive.app.ui.shared.OliveFilledTonalButton
 import com.olive.app.ui.shared.OliveHairline
-import com.olive.app.ui.shared.OliveOutlinedButton
+import com.olive.app.ui.shared.OliveLevel
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.RaisedPaper
 import com.olive.app.ui.shared.SkeletonLayout
+import com.olive.app.ui.shared.OliveShapes
+import com.olive.app.ui.shared.oliveAppear
+import com.olive.app.ui.shared.oliveLayer
 
 /**
  * Shows the next turn in large text.
@@ -56,20 +64,25 @@ import com.olive.app.ui.shared.SkeletonLayout
 @Composable
 internal fun GuidanceTurnCard(direction: RouteDirection?, distanceMeters: Double?, modifier: Modifier = Modifier) {
     val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val shape = RoundedCornerShape(28.dp)
     Surface(
-        modifier = modifier.testTag("guidance_turn"),
-        shape = RoundedCornerShape(32.dp),
+        modifier = modifier
+            .oliveAppear(0)
+            .oliveLayer(OliveLevel.Floating, shape, rim = LocalOliveDark.current)
+            .testTag("guidance_turn"),
+        shape = shape,
         color = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
-        shadowElevation = MapShadow,
-        border = mapBorder(),
     ) {
         Row(
             Modifier.padding(OliveSpace.lg),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         ) {
-            Icon(maneuverIconFor(direction?.text), null, Modifier.size(48.dp))
+            Box(
+                Modifier.size(60.dp).background(MaterialTheme.colorScheme.onPrimary.copy(alpha = .18f), OliveShapes.Cookie),
+                contentAlignment = Alignment.Center,
+            ) { Icon(maneuverIconFor(direction?.text), null, Modifier.size(38.dp)) }
             Column(Modifier.weight(1f)) {
                 if (distanceMeters != null && distanceMeters >= AT_TURN_METERS) Text(
                     formatRouteDistance(distanceMeters),
@@ -182,10 +195,31 @@ internal fun MapStatusCard(
         ) {
             sharing?.let { LocationSharingBar(it) }
             routeError?.let {
-                AccessibleMessage(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(OliveSpace.md),
+                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(20.dp))
+                        AccessibleMessage(
+                            it,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
             }
             if (loadingMoreSupport) LoadingSkeleton(SkeletonLayout.NearbySupport)
-            else if (onLoadMoreSupport != null) OliveOutlinedButton(onLoadMoreSupport, Modifier.fillMaxWidth()) {
+            else if (onLoadMoreSupport != null) OliveFilledTonalButton(
+                onClick = onLoadMoreSupport,
+                border = null,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
                 Text(stringResource(R.string.load_more_hotline_locations))
             }
         }
@@ -197,13 +231,15 @@ private fun MapBottomCard(
     modifier: Modifier,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
+    val shape = RoundedCornerShape(28.dp)
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(32.dp),
+        modifier = modifier
+            .oliveAppear(0)
+            .oliveLayer(OliveLevel.Floating, shape, rim = LocalOliveDark.current)
+            .fillMaxWidth(),
+        shape = shape,
         color = RaisedPaper,
         contentColor = Ink,
-        shadowElevation = MapShadow,
-        border = mapBorder(),
     ) {
         Column(
             Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
@@ -219,7 +255,10 @@ private fun EndGuidanceButton(onClick: () -> Unit, modifier: Modifier = Modifier
     OliveButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 52.dp).testTag("full_screen_stop_navigation"),
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError,
+        ),
     ) { MapButtonLabel(Icons.Outlined.Close, stringResource(R.string.map4_end)) }
 }
 

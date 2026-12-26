@@ -3,9 +3,7 @@ package com.olive.app.ui.users.user.location
 
 import com.olive.app.data.network.hasValidatedInternetConnection
 import android.webkit.WebView
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,17 +17,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CenterFocusStrong
+import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.LocationSearching
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -66,13 +65,22 @@ import com.olive.app.data.location.NearbySupportService
 import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.Muted
-import com.olive.app.ui.shared.OliveHairline
-import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
+import com.olive.app.ui.shared.OliveButton
+import com.olive.app.ui.shared.OliveChip
+import com.olive.app.ui.shared.OliveLevel
+import com.olive.app.ui.shared.OliveNotice
 import com.olive.app.ui.shared.OlivePill
+import com.olive.app.ui.shared.OliveShapeIcon
 import com.olive.app.ui.shared.OliveSmallFloatingActionButton as SmallFloatingActionButton
+import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton as TextButton
+import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.PaleOlive
 import com.olive.app.ui.shared.RaisedPaper
+import com.olive.app.ui.shared.oliveBlockShape
+import com.olive.app.ui.shared.oliveLayer
+import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.shared.walkthroughTarget
 import java.time.Instant
 import java.time.ZoneId
@@ -396,11 +404,9 @@ internal fun InteractiveLocationMap(
             },
             containerColor = if (effectiveHeadingUp) RaisedPaper else PaleOlive,
             contentColor = Ink,
+            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
             modifier = Modifier
-                .border(
-                    BorderStroke(1.dp, if (effectiveHeadingUp) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.primary),
-                    OlivePill,
-                )
+                .oliveLayer(OliveLevel.Floating, OlivePill, rim = darkTheme)
                 .size(48.dp)
                 .testTag("map_compass_mode"),
         ) {
@@ -515,45 +521,50 @@ internal fun InteractiveLocationMap(
                 Modifier.fillMaxSize().background(mapSurfaceColor),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Outlined.LocationOn, null, Modifier.size(48.dp), tint = Muted)
+                OliveShapeIcon(Icons.Outlined.LocationOn, OliveTint.Olive, size = 64.dp)
             }
 
-            loadState == MapLoadState.Error -> Column(
-                Modifier.align(Alignment.Center).padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            loadState == MapLoadState.Error -> {
                 val mapContext = LocalContext.current
                 val offline = remember(attempt) { !hasValidatedInternetConnection(mapContext) }
-                Text(stringResource(if (offline) R.string.ft_map_offline else R.string.location_map_unavailable), style = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(
-                    onClick = {
-                        loadState = MapLoadState.Loading
-                        lastCssSize[0] = 0
-                        lastCssSize[1] = 0
-                        attempt++
-                    },
-                    modifier = Modifier.testTag("map_retry"),
-                ) {
-                    Text(stringResource(R.string.retry))
+                Box(Modifier.align(Alignment.Center).padding(OliveSpace.xxl)) {
+                    OliveNotice(
+                        text = stringResource(if (offline) R.string.ft_map_offline else R.string.location_map_unavailable),
+                        icon = Icons.Outlined.LocationOff,
+                        tint = OliveTileColor.Rose,
+                        actions = {
+                            OliveButton(
+                                onClick = {
+                                    loadState = MapLoadState.Loading
+                                    lastCssSize[0] = 0
+                                    lastCssSize[1] = 0
+                                    attempt++
+                                },
+                                modifier = Modifier.testTag("map_retry"),
+                            ) {
+                                Text(stringResource(R.string.retry))
+                            }
+                        },
+                    )
                 }
             }
 
             loadState == MapLoadState.Ready -> if (showControls && !mainMap) {
-                val mapFabModifier = Modifier.border(
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    OlivePill,
-                ).size(48.dp)
+                val flatFabElevation = FloatingActionButtonDefaults.elevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
+                val mapFabModifier = Modifier
+                    .oliveLayer(OliveLevel.Floating, OlivePill, rim = darkTheme)
+                    .size(48.dp)
                 Column(
-                    Modifier.align(Alignment.TopEnd).padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    Modifier.align(Alignment.TopEnd).padding(OliveSpace.sm),
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                 ) {
-                    val mapSurfaceColor = RaisedPaper
+                    val mapFabSurfaceColor = RaisedPaper
                     SmallFloatingActionButton(
                         shape = OlivePill,
                         onClick = { webView[0]?.evaluateJavascript("window.oliveZoomIn();", null) },
-                        containerColor = mapSurfaceColor,
+                        containerColor = mapFabSurfaceColor,
                         contentColor = Ink,
+                        elevation = flatFabElevation,
                         modifier = mapFabModifier.testTag("map_zoom_in"),
                     ) {
                         Icon(Icons.Outlined.Add, stringResource(R.string.location_zoom_in))
@@ -561,8 +572,9 @@ internal fun InteractiveLocationMap(
                     SmallFloatingActionButton(
                         shape = OlivePill,
                         onClick = { webView[0]?.evaluateJavascript("window.oliveZoomOut();", null) },
-                        containerColor = mapSurfaceColor,
+                        containerColor = mapFabSurfaceColor,
                         contentColor = Ink,
+                        elevation = flatFabElevation,
                         modifier = mapFabModifier.testTag("map_zoom_out"),
                     ) {
                         Icon(Icons.Outlined.Remove, stringResource(R.string.location_zoom_out))
@@ -571,8 +583,9 @@ internal fun InteractiveLocationMap(
                         SmallFloatingActionButton(
                             shape = OlivePill,
                             onClick = { searchOpen = true },
-                            containerColor = mapSurfaceColor,
+                            containerColor = mapFabSurfaceColor,
                             contentColor = Ink,
+                            elevation = flatFabElevation,
                             modifier = mapFabModifier.testTag("search_user_location"),
                         ) {
                             Icon(Icons.Outlined.Search, stringResource(R.string.location_search_user))
@@ -594,11 +607,9 @@ internal fun InteractiveLocationMap(
                             onClick = ::recenter,
                             containerColor = if (needsRecenter) MaterialTheme.colorScheme.primary else fabSurfaceColor,
                             contentColor = if (needsRecenter) MaterialTheme.colorScheme.onPrimary else Ink,
+                            elevation = flatFabElevation,
                             modifier = Modifier
-                                .border(
-                                    BorderStroke(1.dp, if (needsRecenter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                                    OlivePill,
-                                )
+                                .oliveLayer(OliveLevel.Floating, OlivePill, rim = darkTheme)
                                 .size(48.dp)
                                 .testTag("recenter_map"),
                         ) {
@@ -614,11 +625,9 @@ internal fun InteractiveLocationMap(
                             onClick = { if (followTargetUid != null) following = !following },
                             containerColor = if (following) MaterialTheme.colorScheme.primary else fabSurfaceColor,
                             contentColor = if (following) MaterialTheme.colorScheme.onPrimary else Ink,
+                            elevation = flatFabElevation,
                             modifier = Modifier
-                                .border(
-                                    BorderStroke(1.dp, if (following) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                                    OlivePill,
-                                )
+                                .oliveLayer(OliveLevel.Floating, OlivePill, rim = darkTheme)
                                 .size(48.dp)
                                 .testTag("follow_user_location"),
                         ) {
@@ -631,8 +640,8 @@ internal fun InteractiveLocationMap(
 
                     if (compactHeight) {
                         Row(
-                            Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = bottomControlsPadding),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            Modifier.align(Alignment.BottomEnd).padding(end = OliveSpace.sm, bottom = bottomControlsPadding),
+                            horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                         ) {
                             if (showCompassControl) CompassFab()
                             RecenterFab()
@@ -640,8 +649,8 @@ internal fun InteractiveLocationMap(
                         }
                     } else {
                         Column(
-                            Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = bottomControlsPadding),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            Modifier.align(Alignment.BottomEnd).padding(end = OliveSpace.sm, bottom = bottomControlsPadding),
+                            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                         ) {
                             RecenterFab()
                             if (showFollowButton) FollowFab()
@@ -668,39 +677,28 @@ internal fun InteractiveLocationMap(
 
         if (userSearchEnabled && following) {
             points.firstOrNull { it.uid == selectedFollowUid }?.let { point ->
+                val liveNow = point.live && !point.lastKnown
+                val cardShape = oliveBlockShape()
                 Surface(
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth()
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(OliveSpace.md)
+                        .fillMaxWidth()
+                        .oliveLayer(OliveLevel.Floating, cardShape, rim = darkTheme)
                         .testTag("followed_user_coordinates"),
-                    shape = MaterialTheme.shapes.extraLarge,
+                    shape = cardShape,
                     color = RaisedPaper,
                     contentColor = Ink,
-                    border = BorderStroke(0.5.dp, OliveHairline),
-                    shadowElevation = 4.dp,
                 ) {
                     Column(
-                        Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(OliveSpace.lg),
+                        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                     ) {
                         Text(point.name, style = MaterialTheme.typography.titleMedium)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .background(
-                                        if (point.live && !point.lastKnown) MaterialTheme.colorScheme.error
-                                        else Muted,
-                                        CircleShape,
-                                    ),
-                            )
-                            Text(
-                                stringResource(if (point.live && !point.lastKnown) R.string.organization_map_live else R.string.location_last_known),
-                                color = if (point.live && !point.lastKnown) androidx.compose.material3.MaterialTheme.colorScheme.primary else Muted,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
+                        OliveChip(
+                            text = stringResource(if (liveNow) R.string.organization_map_live else R.string.location_last_known),
+                            tint = if (liveNow) OliveTileColor.Leaf else Muted,
+                        )
                         Text(
                             stringResource(R.string.incident_latitude) + ": " + point.latitude.toString(),
                             modifier = Modifier.testTag("followed_user_latitude"),
@@ -728,18 +726,21 @@ internal fun InteractiveLocationMap(
         if (searchOpen && userSearchEnabled) {
             AlertDialog(
                 onDismissRequest = { searchOpen = false },
+                shape = oliveBlockShape(),
+                containerColor = RaisedPaper,
                 title = { Text(stringResource(R.string.location_search_user)) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it.take(80) },
                             label = { Text(stringResource(R.string.search)) },
                             singleLine = true,
+                            colors = oliveTextFieldColors(),
                             modifier = Modifier.fillMaxWidth().testTag("location_user_search_query"),
                         )
                         if (matchingUsers.isEmpty()) {
-                            Text(stringResource(R.string.location_search_no_users))
+                            Text(stringResource(R.string.location_search_no_users), color = Muted)
                         } else {
                             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                                 items(matchingUsers, key = { it.uid }) { point ->
@@ -753,7 +754,7 @@ internal fun InteractiveLocationMap(
                                                 null,
                                             )
                                         },
-                                        modifier = Modifier.fillMaxWidth().testTag("location_user_${point.uid}"),
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("location_user_${point.uid}"),
                                     ) {
                                         Text(point.name, modifier = Modifier.fillMaxWidth())
                                     }

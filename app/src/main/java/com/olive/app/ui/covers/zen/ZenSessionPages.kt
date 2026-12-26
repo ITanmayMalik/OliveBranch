@@ -2,13 +2,19 @@
 package com.olive.app.ui.covers.zen
 
 import android.text.format.DateUtils
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
@@ -25,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -75,7 +82,7 @@ internal fun ZenBreathePage(
     val haptics = LocalHapticFeedback.current
     val pacer = rememberBreathingPacer(pattern.breath, rounds, active, onSecond = credit::tick)
     val running = active && pacer.running
-    val drift = rememberZenDrift(motion && active)
+    val drift = rememberZenDrift(motion && running)
     ZenSessionUpkeep(running, credit, pacer::pause)
     val immersive = pacer.state != BreathingState.Ready
     ZenImmersion(immersive, onImmersive)
@@ -84,32 +91,56 @@ internal fun ZenBreathePage(
         if (running) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
     }
     val lotusScale = { if (motion && pacer.running) pacer.scale.value else SMALL_BREATH_CIRCLE }
-    val breathing: @Composable ColumnScope.() -> Unit = {
-        ZenLotus(lotusScale, drift, resting = !pacer.running, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            if (pacer.running) Text(
-                stringResource(R.string.home_breathing_count, pacer.remaining),
-                style = MaterialTheme.typography.displayMedium,
-                color = Color.White,
-            )
-        }
-        BreathDots(pacer, Modifier.align(Alignment.CenterHorizontally))
-        BreathPhaseText(pacer, tagPrefix = "zen_breathing", completeLabel = R.string.zen_session_complete)
-        ZenSessionControls(
-            pacer.state, pacer::toggle, pacer::reset, active, "zen_breathing", minutesToday,
-        )
-    }
     if (immersive) {
-        ZenSessionScreen("zen_breathe", scene, active, onClose = pacer::reset) {
-            Text(stringResource(pattern.title), style = MaterialTheme.typography.titleMedium)
-            breathing()
+        ZenSessionScreen("zen_breathe", scene, active, onClose = pacer::reset, running = running) {
+            val complete = pacer.state == BreathingState.Complete
+            Text(stringResource(pattern.title), style = MaterialTheme.typography.titleMedium, color = ZenColor.petal)
+            if (!complete) {
+                ZenBreathRing(pacer, motion, running) {
+                    ZenLotus(lotusScale, drift, resting = !pacer.running) {
+                        if (pacer.running) Text(
+                            stringResource(R.string.home_breathing_count, pacer.remaining),
+                            style = MaterialTheme.typography.displayMedium,
+                            color = Color.White,
+                        )
+                    }
+                }
+                BreathDots(pacer, Modifier.align(Alignment.CenterHorizontally))
+            }
+            BreathPhaseText(
+                pacer, tagPrefix = "zen_breathing", completeLabel = R.string.zen_session_complete,
+                style = MaterialTheme.typography.headlineLarge,
+            )
+            ZenSessionControls(pacer.state, pacer::toggle, pacer::reset, active, "zen_breathing", minutesToday)
+            if (complete) ZenLeave(active, "zen_breathing_close", pacer::reset)
         }
         return
     }
     ZenPage("zen_breathe") {
-        breathing()
-        Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+        Column(Modifier.zenArrive(), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+            ZenLotus(
+                lotusScale, drift, resting = true,
+                modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 220.dp),
+            ) {}
+            BreathPhaseText(pacer, tagPrefix = "zen_breathing", completeLabel = R.string.zen_session_complete)
+            ZenSessionControls(pacer.state, pacer::toggle, pacer::reset, active, "zen_breathing", minutesToday)
+        }
+        Column(Modifier.zenArrive(1), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+            ZenChoices(
+                stringResource(R.string.zen_rounds), zenRoundChoices, rounds, active,
+                label = { stringResource(R.string.home_breathing_count, it) }, tag = { "zen_rounds_$it" },
+                onSelect = onRounds,
+            )
+            // How long the chosen number of breaths takes.
+            Text(
+                stringResource(R.string.zen_minutes_short, zenMinutes(rounds * pattern.breath.seconds)),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Column(Modifier.zenArrive(2), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
             ZenHeading(stringResource(R.string.zen_choose_pattern))
-            Column(Modifier.selectableGroup()) {
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                 ZenPattern.entries.forEach { ZenPatternRow(it, it == pattern, active) { onPattern(it) } }
             }
             if (pattern.breath.hasHold) Text(
@@ -119,11 +150,60 @@ internal fun ZenBreathePage(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        ZenChoices(
-            stringResource(R.string.zen_rounds), zenRoundChoices, rounds, active,
-            label = { stringResource(R.string.home_breathing_count, it) }, tag = { "zen_rounds_$it" }, onSelect = onRounds,
+    }
+}
+
+/** Ring around the breathing flower that empties as the breaths pass, with the time left below. */
+@Composable
+private fun ZenBreathRing(pacer: BreathingPacer, motion: Boolean, running: Boolean, content: @Composable () -> Unit) {
+    val steps = pacer.pattern.steps
+    val total = pacer.rounds * pacer.pattern.seconds
+    val before = steps.takeWhile { it.first != pacer.phase }.sumOf { it.second }
+    val length = steps.firstOrNull { it.first == pacer.phase }?.second ?: 0
+    val done = pacer.completedBreaths * pacer.pattern.seconds + before + (length - pacer.remaining)
+    val left = (total - done).coerceIn(0, total)
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+    ) {
+        Box(Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+            ZenTimeRing(left.toFloat() / total, motion && running, Modifier.matchParentSize())
+            Box(Modifier.padding(14.dp)) { content() }
+        }
+        Text(
+            DateUtils.formatElapsedTime(left.toLong()),
+            style = MaterialTheme.typography.titleLarge,
+            color = ZenColor.petal,
         )
     }
+}
+
+/** The share of a session still to come. It glides from one second to the next while counting. */
+@Composable
+private fun ZenTimeRing(left: Float, gliding: Boolean, modifier: Modifier) {
+    val shown = animateFloatAsState(
+        left,
+        if (gliding) tween(1000, easing = LinearEasing) else snap(),
+        label = "Zen time ring",
+    )
+    Canvas(modifier) {
+        val stroke = 8.dp.toPx()
+        val inset = Offset(stroke, stroke)
+        val arc = Size(size.width - stroke * 2f, size.height - stroke * 2f)
+        drawArc(Color.White.copy(alpha = .18f), 0f, 360f, false, inset, arc, style = Stroke(stroke))
+        drawArc(ZenColor.marigold, -90f, 360f * shown.value, false, inset, arc, style = Stroke(stroke, cap = StrokeCap.Round))
+    }
+}
+
+/** Quiet way back to the setup page once a session is done. */
+@Composable
+private fun ZenLeave(enabled: Boolean, tag: String, onClick: () -> Unit) {
+    OliveTextButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag),
+    ) { Text(stringResource(R.string.zen_done), color = Color.White) }
 }
 
 /** One rhythm beside a line that rises, rests and falls the way the breath does. */
@@ -131,9 +211,14 @@ internal fun ZenBreathePage(
 private fun ZenPatternRow(pattern: ZenPattern, chosen: Boolean, enabled: Boolean, onSelect: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val line = if (chosen) colors.primary else colors.outline
+    val source = remember { MutableInteractionSource() }
+    val fill by animateColorAsState(
+        if (chosen) colors.primaryContainer else colors.surfaceContainer, tween(220), label = "Zen rhythm",
+    )
     Row(
-        Modifier.fillMaxWidth().clip(ZenPetalSmall).background(if (chosen) colors.primaryContainer else Color.Transparent)
-            .selectable(chosen, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
+        Modifier.fillMaxWidth().olivePress(source, enabled).zenLift(ZenPetalSmall, 6.dp).clip(ZenPetalSmall)
+            .background(fill).border(2.dp, if (chosen) colors.primary else Color.Transparent, ZenPetalSmall)
+            .selectable(chosen, source, LocalIndication.current, enabled, Role.RadioButton, onSelect)
             .testTag("zen_pattern_${pattern.name.lowercase()}").heightIn(min = 72.dp)
             .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
@@ -189,7 +274,10 @@ internal fun ZenTimerPage(
         if (!active) timer.pause() else if (timer.running) timer.run(credit::tick)
     }
     val running = active && timer.running
-    val drift = rememberZenDrift(motion && active)
+    val ripples = remember { ZenRipples() }
+    // The preview stays still until it is touched.
+    val rippling = rememberZenRippling(ripples)
+    val drift = rememberZenDrift(motion && active && rippling)
     ZenSessionUpkeep(running, credit, timer::pause)
     val immersive = timer.state != BreathingState.Ready
     ZenImmersion(immersive, onImmersive)
@@ -208,24 +296,25 @@ internal fun ZenTimerPage(
         )
     }
     if (immersive) {
-        ZenSessionScreen("zen_timer", scene, active, onClose = timer::reset) {
-            ZenTimerDial(timer)
+        ZenSessionScreen("zen_timer", scene, active, onClose = timer::reset, running = running) {
+            val complete = timer.state == BreathingState.Complete
+            if (!complete) ZenTimerDial(timer, motion && running)
             statusLine()
             ZenSessionControls(timer.state, timer::toggle, timer::reset, active, "zen_timer", minutesToday)
+            if (complete) ZenLeave(active, "zen_timer_close", timer::reset)
         }
         return
     }
     ZenPage("zen_timer") {
-        val ripples = remember { ZenRipples() }
         Box(
-            Modifier.fillMaxWidth().clip(ZenPetal).zenTouchRipples(ripples, drift, motion && active),
+            Modifier.zenArrive().fillMaxWidth().zenLift().clip(ZenPetal).zenTouchRipples(ripples, drift, motion && active),
             contentAlignment = Alignment.Center,
         ) {
             ZenScenePicture(scene, drift, Modifier.matchParentSize())
             // Dims every scene enough for the white time.
             Box(Modifier.matchParentSize().background(ZenColor.night.copy(alpha = .34f)))
             ZenTouchLayer(ripples, drift, Modifier.matchParentSize())
-            Box(Modifier.fillMaxWidth().heightIn(min = 300.dp).padding(OliveSpace.xl), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 240.dp).padding(OliveSpace.xl), contentAlignment = Alignment.Center) {
                 Text(
                     DateUtils.formatElapsedTime(timer.remaining.toLong()),
                     Modifier.testTag("zen_timer_time"),
@@ -236,33 +325,33 @@ internal fun ZenTimerPage(
                 )
             }
         }
-        statusLine()
-        ZenSessionControls(timer.state, timer::toggle, timer::reset, active, "zen_timer", minutesToday)
-        ZenChoices(
-            stringResource(R.string.zen_length), zenMinuteChoices, minutes, active,
-            label = { stringResource(R.string.zen_minutes_short, it) }, tag = { "zen_minutes_$it" }, onSelect = onMinutes,
-        )
-        ZenScenePicker(scene, active, onScene)
+        Column(Modifier.zenArrive(1), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+            statusLine()
+            ZenSessionControls(timer.state, timer::toggle, timer::reset, active, "zen_timer", minutesToday)
+        }
+        Column(Modifier.zenArrive(2), verticalArrangement = Arrangement.spacedBy(OliveSpace.section)) {
+            ZenChoices(
+                stringResource(R.string.zen_length), zenMinuteChoices, minutes, active,
+                label = { stringResource(R.string.zen_minutes_short, it) }, tag = { "zen_minutes_$it" },
+                onSelect = onMinutes,
+            )
+            ZenScenePicker(scene, active, onScene)
+        }
     }
 }
 
 /** Large time inside a ring that empties as the minutes pass. */
 @Composable
-private fun ZenTimerDial(timer: ZenTimer) {
-    Box(Modifier.widthIn(max = 280.dp).fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+private fun ZenTimerDial(timer: ZenTimer, gliding: Boolean) {
+    Box(Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
-            val stroke = 8.dp.toPx()
-            val inset = Offset(stroke, stroke)
-            val arc = Size(size.width - stroke * 2f, size.height - stroke * 2f)
-            val left = timer.remaining.toFloat() / timer.totalSeconds
-            drawCircle(ZenColor.night.copy(alpha = .66f), size.minDimension / 2f - stroke)
-            drawArc(Color.White.copy(alpha = .16f), 0f, 360f, false, inset, arc, style = Stroke(stroke))
-            drawArc(ZenColor.marigold, -90f, 360f * left, false, inset, arc, style = Stroke(stroke, cap = StrokeCap.Round))
+            drawCircle(ZenColor.night.copy(alpha = .66f), size.minDimension / 2f - 8.dp.toPx())
         }
+        ZenTimeRing(timer.remaining.toFloat() / timer.totalSeconds, gliding, Modifier.matchParentSize())
         Text(
             DateUtils.formatElapsedTime(timer.remaining.toLong()),
             Modifier.testTag("zen_timer_time"),
-            style = MaterialTheme.typography.displayMedium,
+            style = MaterialTheme.typography.displayLarge,
             color = Color.White,
             maxLines = 1,
         )

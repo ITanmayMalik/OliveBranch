@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitday_workout_in_progress">正在进行的锻炼</string>
+    <string name="fitday_last_workout">上次锻炼 · %1$s</string>
+    <string name="fitday_history_row_title">历史记录</string>
+    <string name="fitday_history_row_detail">14 天的步数、锻炼和饮食</string>
+    <string name="fitday_food_left">剩余饮食</string>
+    <string name="fitday_water_left">剩余饮水</string>
+    <string name="fitday_of">目标 %1$s</string>
+    <string name="fitday_date_range">%1$s 至 %2$s</string>
+    <string name="fitday_per_day">每天%1$s</string>
+    <string name="fitday_last_days">最近 14 天</string>
+    <string name="fitday_tab_food">饮食</string>
+    <string name="fitday_tab_workouts">锻炼</string>
+    <string name="fitday_average">平均 %1$s</string>
+    <string name="fitday_goal_line">目标 %1$s</string>
+    <string name="fitday_day_empty">这一天没有记录。</string>
+    <string name="fitday_no_workouts">没有锻炼</string>
+    <string name="fitday_heart_range">平均 %1$d 次/分，最高 %2$d 次/分</string>
+    <string name="fitday_loading_day">正在加载这一天</string>
+    <string name="fitday_selected">已选择</string>
+</resources>

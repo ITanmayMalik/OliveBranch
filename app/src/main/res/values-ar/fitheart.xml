@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitheart_gauge_description">آخر معدل لضربات القلب %1$d في الدقيقة</string>
+    <string name="fitheart_no_reading_title">لا يوجد معدل لضربات القلب بعد</string>
+    <string name="fitheart_resting_gaps">الأيام التي بلا قراءة تبقى فارغة.</string>
+    <string name="fitheart_resting_none">لا توجد قراءات للراحة خلال آخر 14 يومًا.</string>
+    <string name="fitheart_decrease">تقليل %1$s</string>
+    <string name="fitheart_increase">زيادة %1$s</string>
+    <string name="fitheart_macro_split">توزيع العناصر الغذائية الكبرى</string>
+    <string name="fitheart_macro_percent">%1$d%%</string>
+    <string name="fitheart_heart_now">معدل ضربات القلب الآن</string>
+    <string name="fitheart_heart_today">معدل ضربات القلب اليوم</string>
+    <string name="fitheart_peak">الذروة</string>
+    <string name="fitheart_resting_14">الراحة، آخر 14 يومًا</string>
+    <string name="fitheart_with_time">%1$s · %2$s</string>
+</resources>

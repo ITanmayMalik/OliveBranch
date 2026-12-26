@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitheart_gauge_description">Última frecuencia cardiaca %1$d bpm</string>
+    <string name="fitheart_no_reading_title">Todavía no hay frecuencia cardiaca</string>
+    <string name="fitheart_resting_gaps">Los días sin lectura quedan vacíos.</string>
+    <string name="fitheart_resting_none">No hay lecturas en reposo en los últimos 14 días.</string>
+    <string name="fitheart_decrease">Reducir %1$s</string>
+    <string name="fitheart_increase">Aumentar %1$s</string>
+    <string name="fitheart_macro_split">Reparto de macronutrientes</string>
+    <string name="fitheart_macro_percent">%1$d%%</string>
+    <string name="fitheart_heart_now">Frecuencia cardiaca ahora</string>
+    <string name="fitheart_heart_today">Frecuencia cardiaca hoy</string>
+    <string name="fitheart_peak">Máximo</string>
+    <string name="fitheart_resting_14">En reposo, 14 días</string>
+    <string name="fitheart_with_time">%1$s · %2$s</string>
+</resources>

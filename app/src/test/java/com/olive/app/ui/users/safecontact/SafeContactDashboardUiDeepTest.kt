@@ -99,7 +99,7 @@ class SafeContactDashboardUiDeepTest {
             compose.onNodeWithTag("sc_tab_home").assertDoesNotExist()
             listOf(
                 "safe_contact_messages", "safe_contact_documents", "safe_contact_notes", "safe_contact_location",
-                "safe_contact_walkthrough", "safe_helper", "sign_out",
+                "safe_contact_walkthrough", "sign_out",
             ).forEach { compose.onNodeWithTag(it).assertExists() }
 
             compose.mainClock.autoAdvance = true

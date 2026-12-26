@@ -28,6 +28,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Close
@@ -71,6 +72,7 @@ import com.olive.app.R
 import com.olive.app.data.safety.CanadianRegion
 import com.olive.app.ui.shared.AccessibleMessage
 import com.olive.app.ui.shared.ElevatedPaper
+import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveFilledTonalButton
 import com.olive.app.ui.shared.OliveSpace
@@ -90,6 +92,7 @@ internal fun CompactHotlineSearchField(
         shape = OlivePill,
         color = ElevatedPaper,
         border = BorderStroke(1.dp, OliveOutline),
+        shadowElevation = if (LocalOliveDark.current) 0.dp else 3.dp,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) {
         Row(
@@ -372,6 +375,7 @@ private fun HotlineFilterPill(
         Row(
             Modifier
                 .heightIn(min = 44.dp)
+                .shadow(if (LocalOliveDark.current || selected) 0.dp else 3.dp, OlivePill, clip = false)
                 .clip(OlivePill)
                 .background(if (selected) scheme.primary else ElevatedPaper)
                 .border(1.dp, if (selected) scheme.primary else OliveOutline, OlivePill)

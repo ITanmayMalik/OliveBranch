@@ -1,6 +1,11 @@
 // All safe app roles, the camera mode switch, shutter, round buttons and document guide.
 package com.olive.app.ui.users.shared.camera
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -149,8 +154,22 @@ internal fun BoxScope.DocumentGuide(visible: Boolean) {
     }
 }
 
+/** A quick white blink over the preview each time a picture is taken. It takes no touches. */
+@Composable
+internal fun BoxScope.CameraFlash(shots: Int) {
+    val context = LocalContext.current
+    val motion = remember(context) { isMotionEnabled(context) }
+    val light = remember { Animatable(0f) }
+    LaunchedEffect(shots) {
+        if (shots == 0 || !motion) return@LaunchedEffect
+        light.snapTo(.7f)
+        light.animateTo(0f, tween(300))
+    }
+    Box(Modifier.matchParentSize().graphicsLayer { alpha = light.value }.background(Color.White))
+}
+
 /**
- * Photo, Video and Document in three equal segments with a white pill that slides to the selection.
+ * Photo, Video and Document in three equal segments with a soft green pill that slides to the selection.
  * A sideways swipe moves to the neighbouring mode.
  *
  * @param enabled Whether this feature or control is currently enabled.
@@ -168,9 +187,10 @@ internal fun CameraModeSelector(
     val motion = remember(context) { isMotionEnabled(context) }
     val position by animateFloatAsState(
         mode.ordinal.toFloat(),
-        if (motion) tween(CAMERA_ANIMATION_MS) else snap(),
+        if (motion) spring(dampingRatio = .8f, stiffness = 500f) else snap(),
         label = "camera mode",
     )
+    val pill = OliveTint.Olive.darkSolid
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val currentMode by rememberUpdatedState(mode)
     val select by rememberUpdatedState(onModeSelected)
@@ -207,7 +227,7 @@ internal fun CameraModeSelector(
                     val x = if (layoutDirection == LayoutDirection.Ltr) position * width
                     else size.width - (position + 1f) * width
                     drawRoundRect(
-                        Color.White,
+                        pill,
                         topLeft = Offset(x, 0f),
                         size = Size(width, size.height),
                         cornerRadius = CornerRadius(size.height / 2f),
@@ -351,17 +371,25 @@ internal fun CameraShutter(
         if (motion) tween(CAMERA_ANIMATION_MS) else snap(),
         label = "shutter colour",
     )
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val squeeze by animateFloatAsState(
+        if (pressed) .84f else 1f,
+        if (motion) spring(dampingRatio = .5f, stiffness = 700f) else snap(),
+        label = "shutter press",
+    )
     Box(
         modifier.size(88.dp).border(4.dp, Color.White.copy(alpha = if (enabled) 1f else .4f), CircleShape).padding(8.dp),
     ) {
         IconButton(
             onClick = onClick,
             enabled = enabled,
+            interactionSource = source,
             modifier = Modifier.fillMaxSize().testTag("camera_shutter")
                 .semantics { contentDescription = description },
         ) {
             Box(
-                Modifier.size(width, height)
+                Modifier.graphicsLayer { scaleX = squeeze; scaleY = squeeze }.size(width, height)
                     .background(color.copy(alpha = if (enabled) 1f else .4f), RoundedCornerShape(corner)),
                 contentAlignment = Alignment.Center,
             ) {

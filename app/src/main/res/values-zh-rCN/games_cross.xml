@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_cross_how">点一下方格即可选中，再点一下可在横向和纵向之间切换。\n输入字母，光标会自动前进。\n检查会标出错误的字母。检查次数越少，星星越多。</string>
+    <string name="games_cross_missing">今天这份填字游戏暂不可用。</string>
+    <string name="games_cross_clues">提示</string>
+    <string name="games_cross_all_clues">全部提示</string>
+    <string name="games_cross_across">横向</string>
+    <string name="games_cross_down">纵向</string>
+    <string name="games_cross_clue_label">%1$d %2$s</string>
+    <string name="games_cross_cell">第 %1$d 行，第 %2$d 列</string>
+    <string name="games_cross_empty">空</string>
+    <string name="games_cross_wrong">错误的字母</string>
+    <string name="games_cross_letter">字母 %1$s</string>
+    <string name="games_cross_full_wrong">格子已填满，但有些字母是错的。</string>
+    <string name="games_cross_no_wrong">目前没有错误的字母。</string>
+    <string name="games_cross_some_wrong">有些字母是错的，已标记出来。</string>
+    <string name="games_cross_prev">上一条提示</string>
+    <string name="games_cross_next">下一条提示</string>
+    <string name="games_cross_close">关闭</string>
+</resources>

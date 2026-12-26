@@ -75,7 +75,6 @@
     <string name="support_load_failed">Resources could not be loaded. You can still open the official directory.</string>
     <string name="support_open_failed">No app could open this link.</string>
     <string name="support_open_dialer">Open dialer</string>
-    <string name="support_dial_label">Open dialer for %1$s, %2$s</string>
     <string name="support_canada">Canada-wide</string>
     <string name="support_region_ab">Alberta</string>
     <string name="support_region_bc">British Columbia</string>

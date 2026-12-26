@@ -205,7 +205,7 @@ class CallStagesUiTest {
 
     @Test
     fun whiteTextIsReadableOnTheWholeStage() {
-        (CallPalette.Stage + CallPalette.Glow).forEach { green ->
+        listOf(CallPalette.Background, CallPalette.Surface, CallPalette.Bottom).forEach { green ->
             assertTrue("White on $green", contrast(Color.White, green) >= 4.5f)
         }
     }

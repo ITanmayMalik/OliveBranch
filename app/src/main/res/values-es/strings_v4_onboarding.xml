@@ -12,7 +12,6 @@
     <string name="wt4_support_menu_quick_links">Accesos al mapa, líneas de ayuda, contactos y ayuda.</string>
     <string name="wt4_support_menu_staff">Pida personal de apoyo. Puede cancelar mientras espera.</string>
     <string name="wt4_support_menu_emergency">Guarda un informe privado de ubicación y avisa a los administradores.</string>
-    <string name="wt4_helper_home">Abra el asistente del dispositivo.</string>
     <string name="wt4_plan_primary_tab">Edite aquí sus pasos principales.</string>
     <string name="wt4_plan_section_jumps">Toque una etiqueta para ir a una sección.</string>
     <string name="wt4_plan_backup_tab">Un segundo plan por si falla el primero.</string>
@@ -58,7 +57,6 @@
     <string name="v4_wt_sum_exit">Accesos de inicio y salir rápido.</string>
     <string name="v4_wt_sum_staff">Reciba ayuda del personal.</string>
     <string name="v4_wt_sum_newstaff">Pida otra persona del equipo en su chat.</string>
-    <string name="v4_wt_sum_helper">Respuestas rápidas en su dispositivo.</string>
     <string name="v4_wt_sum_emergency">Envíe una alerta con un informe privado.</string>
     <string name="v4_wt_sum_plan">Cree y comparta su plan de seguridad.</string>
     <string name="v4_wt_sum_notes">Notas privadas y registros de incidentes.</string>

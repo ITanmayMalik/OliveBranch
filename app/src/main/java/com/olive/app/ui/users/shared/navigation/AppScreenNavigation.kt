@@ -37,6 +37,8 @@ import com.olive.app.data.account.AccountIdentity
 import com.olive.app.R
 import com.olive.app.ui.covers.fitness.FitnessCover
 import com.olive.app.ui.covers.news.NewsCover
+import com.olive.app.ui.covers.games.GamesCover
+import com.olive.app.ui.covers.park.ParkCover
 import com.olive.app.ui.covers.zen.ZenCover
 import com.olive.app.ui.users.admin.AdminPortal
 import com.olive.app.ui.users.safecontact.SafeContactArea
@@ -315,6 +317,9 @@ internal fun OliveRoot(
                                 CoverType.FITNESS -> FitnessCover(session, isCover)
 
                                 CoverType.ZEN -> ZenCover(session, isCover && !navigation.privacyBlackout)
+
+                                CoverType.PUZZLE -> ParkCover(session, isCover && !navigation.privacyBlackout)
+                                CoverType.GAMES -> GamesCover(session, isCover && !navigation.privacyBlackout)
                             }
                         }
                     }
@@ -380,11 +385,11 @@ internal fun OliveRoot(
                                             )
                                         )
                                             EnterTransition.None.togetherWith(ExitTransition.None)
-                                        else (fadeIn(tween(180)) + scaleIn(
-                                            tween(180),
-                                            initialScale = .985f
+                                        else (fadeIn(tween(240)) + scaleIn(
+                                            tween(340, easing = OliveArrive),
+                                            initialScale = .965f
                                         ))
-                                            .togetherWith(fadeOut(tween(120)))
+                                            .togetherWith(fadeOut(tween(140)))
                                     }) { targetScreen ->
                                     val pane = when (targetScreen) {
                                         SessionScreen.Pin -> uiText(if (session.account.usesDeviceLock || !session.account.canUseAppPin) R.string.entry_device_lock else R.string.enter_pin)
@@ -418,7 +423,6 @@ internal fun OliveRoot(
                                                 R.string.location_map
                                             )
                                             SafePage.Walkthrough -> uiText(R.string.support_walkthrough)
-                                            SafePage.Helper -> uiText(R.string.helper_title)
                                             SafePage.FakeCall -> uiText(R.string.fb_fakecall_title)
                                             SafePage.CheckIn -> uiText(R.string.fb_checkin_title)
                                         }
@@ -578,7 +582,7 @@ internal fun OliveRoot(
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)
                     .widthIn(min = 160.dp, max = 280.dp).testTag("cover_emergency_done"),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 shadowElevation = 4.dp,
@@ -673,7 +677,7 @@ internal fun shouldShowPinSafeAnimation(
 ): Boolean = screen == SessionScreen.Safe && unlockAnimationVersion > completedUnlockAnimation
 
 internal enum class SessionScreen { Loading, Welcome, NewCredentials, ReturningCredentials, ProfileSetup, TriggerSetup, OrganizationProfileSetup, DevicePin, Cover, Pin, Safe, Portal, StorageError }
-internal enum class SafePage { Home, Safety, Vault, More, Notes, Messages, Profile, Contacts, Settings, Activity, Hotlines, SafetyPlan, StaffHelp, Documents, Camera, Location, Walkthrough, Helper, FakeCall, CheckIn }
+internal enum class SafePage { Home, Safety, Vault, More, Notes, Messages, Profile, Contacts, Settings, Activity, Hotlines, SafetyPlan, StaffHelp, Documents, Camera, Location, Walkthrough, FakeCall, CheckIn }
 internal enum class ActivityCategory { Settings, Triggers, PinAttempts, Privacy }
 internal enum class CredentialFieldError { InvalidUsername, InvalidPassword, UsernameTaken, IncorrectPassword }
 
@@ -829,7 +833,7 @@ internal class SessionAccountEntry(private val runtime: SessionRuntime) {
     /**
      * Opens private authentication after the hidden olive is double-tapped.
      */
-    fun beginDiscreetEntry() = runtime.access.beginDiscreetEntry()
+    fun beginDiscreetEntry(source: String = "Cover olive") = runtime.access.beginDiscreetEntry(source)
     /**
      * Checks the entered app PIN against the current private entry challenge.
      *

@@ -115,6 +115,7 @@ internal fun PrivateContactNoteDialog(
                     onValueChange = { body = it.take(20_000) },
                     label = { Text(stringResource(R.string.private_note)) },
                     minLines = 3,
+                    shape = MaterialTheme.shapes.medium,
                     colors = oliveTextFieldColors(),
                     modifier = Modifier.fillMaxWidth().testTag("private_contact_note_text").keepVisibleWhileTyping(),
                 )
@@ -125,7 +126,7 @@ internal fun PrivateContactNoteDialog(
                         session.messages.savePrivateContactNote(target, body, onDismiss)
                     },
                     enabled = body.trim() != existingBody && !session.messages.busy,
-                    modifier = Modifier.testTag("save_private_contact_note"),
+                    modifier = Modifier.fillMaxWidth().testTag("save_private_contact_note"),
                 ) { Text(stringResource(R.string.save)) }
                 session.message?.takeIf { triedSave }?.let { message ->
                     InboxFailure(message, onDismiss = { triedSave = false })

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitmove_start_title">开始运动</string>
+    <string name="fitmove_gps">GPS</string>
+    <string name="fitmove_state_paused">已暂停</string>
+    <string name="fitmove_time">时间</string>
+    <string name="fitmove_week_title">本周步数</string>
+    <string name="fitmove_avg_per_day">日均</string>
+    <string name="fitmove_goal">目标 %1$s</string>
+    <string name="fitmove_week_description">过去 7 天的步数，对比每日目标 %1$s 步。</string>
+    <string name="fitmove_history_link">历史</string>
+    <string name="fitmove_minutes">%1$d 分钟</string>
+    <string name="fitmove_heart_rate">心率</string>
+</resources>

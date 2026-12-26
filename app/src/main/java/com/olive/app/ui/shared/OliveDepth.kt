@@ -1,5 +1,8 @@
 package com.olive.app.ui.shared
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.foundation.layout.*
@@ -8,7 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.*
@@ -31,51 +33,71 @@ internal val LocalBottomEndReserve = androidx.compose.runtime.compositionLocalOf
 internal val LocalPrivateBottomClearance = androidx.compose.runtime.compositionLocalOf { 84.dp }
 
 internal enum class OliveLevel(val elevation: Int) {
-    Page(0), Group(1), Card(3), Hero(6), Floating(14)
+    Page(0), Group(4), Card(5), Hero(8), Floating(14)
 }
 
 internal object OliveDepth {
-    val petrol = Color(0xFF175438)
-    val pine = Color(0xFF0F3D28)
-    val teal = Color(0xFF0E5C63)
-    val mist = Color(0xFFF6F4FB)
+    val petrol = Color(0xFF435629)
+    val pine = Color(0xFF303D20)
+    val teal = Color(0xFF30606F)
+    val mist = Color(0xFFF5F7F4)
     val pearl = Color(0xFFFFFFFF)
-    val mint = Color(0xFF7FD6A4)
-    val charcoal = Color(0xFF111315)
-    val slate = Color(0xFF1B1E21)
-    val mulberry = Color(0xFF35506B)
-    val segmentTrackLight = Color(0xFFE6E1F1)
-    val segmentTrackDark = Color(0xFF171A1C)
-    val segmentActiveDark = Color(0xFF26332C)
-    val chatSentDark = Color(0xFF1F5A3D)
+    val mint = Color(0xFFC4DE88)
+    val charcoal = Color(0xFF0E1B13)
+    val slate = Color(0xFF1A2C20)
+    val mulberry = Color(0xFF30606F)
+    val segmentTrackLight = Color(0xFFE4E8E0)
+    val segmentTrackDark = Color(0xFF142319)
+    val segmentActiveDark = Color(0xFF3F5C22)
+    val chatSentDark = Color(0xFF4E7026)
     val emergencyStart = Color(0xFF9E1F28)
     val emergencyEnd = Color(0xFF6B111A)
-    val callTop = Color(0xFF16241D)
-    val callBottom = Color(0xFF0B100D)
+    val callTop = Color(0xFF252C1A)
+    val callBottom = Color(0xFF0E100A)
 }
 
+/** Soft green-black shadow, the same under every card and button. */
+internal val CardShadow = Color(0xFF1C2A18)
+
+/**
+ * Raises a surface off the page. The shadow sinks smoothly while [pressed]. Dark pages use a light upper edge instead.
+ *
+ * @param rim Whether to draw the fine edge. Pass false when the surface already has its own outline.
+ */
 @Composable
-internal fun Modifier.oliveLayer(level: OliveLevel, shape: Shape, pressed: Boolean = false): Modifier {
+internal fun Modifier.oliveLayer(level: OliveLevel, shape: Shape, pressed: Boolean = false, rim: Boolean = true): Modifier {
     if (LocalOliveCover.current) return this
     val dark = LocalOliveDark.current
-    // Cards are flat blocks of colour. Only controls that float above the page cast a shadow.
-    val height = if (dark || pressed || level != OliveLevel.Floating) 0 else level.elevation
-    val hasRim = level == OliveLevel.Floating || dark && (level == OliveLevel.Group || level == OliveLevel.Card)
-    return shadow(
-        height.dp, shape, clip = false,
-        ambientColor = Color.Black.copy(alpha = .16f),
-        spotColor = Color.Black.copy(alpha = .14f),
-    ).then(
+    // Cards rest just above the page: a soft shadow and a fine edge, stronger only for floating controls.
+    val height = if (dark || pressed || level == OliveLevel.Page) 0 else level.elevation
+    val hasRim = level != OliveLevel.Page && (!dark || level != OliveLevel.Hero)
+    val motion = rememberOliveMotion()
+    val lift = animateFloatAsState(
+        height.toFloat(), if (motion) spring(dampingRatio = .8f, stiffness = 900f) else snap(), label = "Olive lift",
+    )
+    val outline = shape
+    val raised = if (dark || level == OliveLevel.Page) this else graphicsLayer {
+        shadowElevation = lift.value.coerceAtLeast(0f).dp.toPx()
+        this.shape = outline
+        clip = false
+        ambientShadowColor = CardShadow.copy(alpha = .26f)
+        spotShadowColor = CardShadow.copy(alpha = .32f)
+    }
+    val lightEdge = OliveHairline
+    return raised.then(
         when {
+            !rim -> Modifier
             dark -> Modifier.clip(shape).drawWithContent {
                 drawContent()
                 val rimAlpha = if (level == OliveLevel.Group) .09f else .15f
                 drawLine(Color.White.copy(alpha = rimAlpha), Offset.Zero, Offset(size.width, 0f), 1.5.dp.toPx())
-            }.then(if (hasRim) Modifier.border(1.dp, Color.White.copy(alpha = .10f), shape) else Modifier)
+            }.then(if (hasRim) Modifier.border(
+                1.dp, Color.White.copy(alpha = .10f), shape,
+            ) else Modifier)
             hasRim -> Modifier.clip(shape).drawWithContent {
                 drawContent()
                 drawLine(Color.White.copy(alpha = .72f), Offset.Zero, Offset(size.width, 0f), 1.dp.toPx())
-            }.border(1.dp, Color(0xFF1C2430).copy(alpha = .10f), shape)
+            }.border(1.dp, lightEdge, shape)
             else -> Modifier
         },
     )
@@ -84,7 +106,7 @@ internal fun Modifier.oliveLayer(level: OliveLevel, shape: Shape, pressed: Boole
 /** Persistent, local feedback. The owning section clears it on retry or explicit dismissal. */
 @Composable
 internal fun OliveFailure(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier, fullPage: Boolean = false) {
-    Column(modifier.then(if (fullPage) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+    Column(modifier.oliveEaseIn().then(if (fullPage) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
         .semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.Center) {
         OliveNotice(message, icon = androidx.compose.material.icons.Icons.Outlined.ErrorOutline,
             actions = { OliveTextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) } })

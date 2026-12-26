@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitmove_start_title">Start a workout</string>
+    <string name="fitmove_gps">GPS</string>
+    <string name="fitmove_state_paused">Paused</string>
+    <string name="fitmove_time">Time</string>
+    <string name="fitmove_week_title">Steps this week</string>
+    <string name="fitmove_avg_per_day">avg / day</string>
+    <string name="fitmove_goal">Goal %1$s</string>
+    <string name="fitmove_week_description">Steps for the last 7 days against your goal of %1$s.</string>
+    <string name="fitmove_history_link">History</string>
+    <string name="fitmove_minutes">%1$d min</string>
+    <string name="fitmove_heart_rate">Heart rate</string>
+</resources>

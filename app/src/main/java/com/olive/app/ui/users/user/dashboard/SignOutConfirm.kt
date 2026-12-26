@@ -1,6 +1,11 @@
 // The question asked before any private dashboard signs out.
 package com.olive.app.ui.users.user.dashboard
 
+import com.olive.app.ui.shared.OliveTint
+import com.olive.app.ui.shared.OliveShapeIcon
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.Icons
+import com.olive.app.ui.shared.OliveButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +40,7 @@ internal fun SignOutConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) 
     val checkInRunning = remember { CheckInStore.saved(context) != null }
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = { OliveShapeIcon(Icons.AutoMirrored.Outlined.Logout, OliveTint.Clay, solid = true) },
         title = { Text(stringResource(R.string.fb_home3_sign_out_title)) },
         text = {
             Column(
@@ -50,7 +56,7 @@ internal fun SignOutConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) 
             }
         },
         confirmButton = {
-            OliveTextButton(
+            OliveButton(
                 onClick = { onDismiss(); onConfirm() },
                 modifier = Modifier.testTag("sign_out_confirm"),
             ) { Text(stringResource(R.string.sign_out)) }

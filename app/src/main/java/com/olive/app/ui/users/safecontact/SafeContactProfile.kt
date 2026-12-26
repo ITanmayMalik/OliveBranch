@@ -13,18 +13,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.UserProfile
+import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveAvatar
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveBlock
-import com.olive.app.ui.shared.OliveCurve
 import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.OliveLargeTitle
 import com.olive.app.ui.shared.OliveRow
@@ -32,6 +35,7 @@ import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.OliveTopBar
+import com.olive.app.ui.shared.oliveAppear
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.users.shared.navigation.FormColumn
 import com.olive.app.ui.users.shared.navigation.SafePage
@@ -60,8 +64,10 @@ internal fun SafeContactProfile(session: SessionViewModel, profile: UserProfile)
         )
         FormColumn {
             OliveLargeTitle(stringResource(R.string.my_profile))
-            SafeContactIdentityCard(profile) { session.navigation.openSafePage(SafePage.Settings) }
-            OliveSection {
+            Column(Modifier.fillMaxWidth().oliveAppear(0)) {
+                SafeContactIdentityCard(profile) { session.navigation.openSafePage(SafePage.Settings) }
+            }
+            OliveSection(Modifier.oliveAppear(1)) {
                 SafeContactProfileRow(uiText(R.string.username), profile.username, Icons.Outlined.AlternateEmail, iconTint = OliveTileColor.Sky)
                 SafeContactProfileRow(uiText(R.string.date_of_birth), profile.dob, Icons.Outlined.Cake, iconTint = OliveTileColor.Honey)
                 SafeContactProfileRow(
@@ -71,7 +77,7 @@ internal fun SafeContactProfile(session: SessionViewModel, profile: UserProfile)
             }
             Button(
                 onClick = { session.navigation.openSafePage(SafePage.Settings) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("safe_contact_edit_profile"),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).oliveAppear(2).testTag("safe_contact_edit_profile"),
             ) {
                 Icon(Icons.Outlined.Edit, null)
                 Spacer(Modifier.width(OliveSpace.sm))
@@ -89,27 +95,39 @@ internal fun SafeContactProfile(session: SessionViewModel, profile: UserProfile)
  */
 @Composable
 internal fun SafeContactIdentityCard(profile: UserProfile, onClick: () -> Unit) {
+    val avatarSize = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) 52.dp else 64.dp
     OliveBlock(
         onClick = onClick,
-        tint = OliveTint.Mint,
         modifier = Modifier.fillMaxWidth().testTag("safe_contact_identity"),
-        curve = OliveCurve.BottomEnd,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            OliveAvatar(profile.fullName.ifBlank { profile.username }, size = 56.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(profile.fullName.ifBlank { profile.username }, style = MaterialTheme.typography.titleLarge)
-                Text("@${profile.username}", style = MaterialTheme.typography.bodyMedium, color = Muted)
+            OliveAvatar(profile.fullName.ifBlank { profile.username }, size = avatarSize)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+                Text(
+                    profile.fullName.ifBlank { profile.username },
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                )
+                Text(
+                    "@${profile.username}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     stringResource(R.string.safe_contact),
                     style = MaterialTheme.typography.labelLarge,
-                    color = OliveTint.Mint.solid
+                    color = OliveTint.Olive.solid
                 )
             }
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.my_profile))
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                stringResource(R.string.my_profile),
+                tint = Muted,
+            )
         }
     }
 }

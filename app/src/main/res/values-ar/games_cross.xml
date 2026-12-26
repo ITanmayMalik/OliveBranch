@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_cross_how">اضغط على مربع لتحديده. اضغط مرة أخرى للتبديل بين الأفقي والعمودي.\nاكتب الحروف وسينتقل المؤشر وحده.\nتحقق يُظهر الحروف الخاطئة. كلما قلّ التحقق زادت النجوم.</string>
+    <string name="games_cross_missing">هذه الكلمات المتقاطعة غير متاح اليوم.</string>
+    <string name="games_cross_clues">التعريفات</string>
+    <string name="games_cross_all_clues">كل التعريفات</string>
+    <string name="games_cross_across">أفقي</string>
+    <string name="games_cross_down">عمودي</string>
+    <string name="games_cross_clue_label">%1$d %2$s</string>
+    <string name="games_cross_cell">الصف %1$d، العمود %2$d</string>
+    <string name="games_cross_empty">فارغ</string>
+    <string name="games_cross_wrong">حرف خاطئ</string>
+    <string name="games_cross_letter">الحرف %1$s</string>
+    <string name="games_cross_full_wrong">الشبكة ممتلئة لكن بعض الحروف خاطئة.</string>
+    <string name="games_cross_no_wrong">لا توجد حروف خاطئة حتى الآن.</string>
+    <string name="games_cross_some_wrong">بعض الحروف خاطئة. وقد تم تمييزها.</string>
+    <string name="games_cross_prev">التعريف السابق</string>
+    <string name="games_cross_next">التعريف التالي</string>
+    <string name="games_cross_close">إغلاق</string>
+</resources>

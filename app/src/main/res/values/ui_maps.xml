@@ -14,11 +14,6 @@
     <string name="maps_topic_newstaff_step_2">If your staff member has clocked out, you can wait or ask for someone new.</string>
     <string name="maps_topic_newstaff_step_3">The chat and its history stay with you.</string>
     <string name="maps_step_newstaff_title">Messages · Request a staff member</string>
-    <string name="maps_topic_helper_title">Private helper</string>
-    <string name="maps_topic_helper_step_1">Open the private helper from Home.</string>
-    <string name="maps_topic_helper_step_2">Ask your question in your own words.</string>
-    <string name="maps_topic_helper_step_3">Tap the page it suggests to go there. In danger, call emergency services.</string>
-    <string name="maps_step_helper_title">Home · Private helper</string>
     <string name="maps_topic_security_title">Security check-up</string>
     <string name="maps_topic_security_step_1">Open My profile.</string>
     <string name="maps_topic_security_step_2">Look through the security check-up.</string>

@@ -21,6 +21,7 @@ import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.messaging.Friend
 import com.olive.app.data.network.hasValidatedInternetConnection
+import com.olive.app.data.safety.SAFETY_CHECKLIST_SECTIONS
 import com.olive.app.data.safety.SAFETY_FIELD_KEYS
 import com.olive.app.data.safety.SafetyAccessIndexStore
 import com.olive.app.data.safety.SafetyConsultation
@@ -48,6 +49,8 @@ import android.os.SystemClock
 
 internal data class SafetyPlansUiState(
     val plan: SafetyPlan? = null,
+    /** Ticked and total steps of the user's own primary plan. Home keeps it while the plan itself is closed. */
+    val ownProgress: Pair<Int, Int>? = null,
     val error: Int? = null,
     val sharingError: String? = null,
     val errorReason: Int? = null,
@@ -105,7 +108,12 @@ internal class SessionSafetyPlans(
 
     var plan: SafetyPlan?
         get() = uiStateSnapshot.plan
-        private set(value) = updateUiState { it.copy(plan = value) }
+        private set(value) {
+            val progress = value?.takeIf {
+                runtime.state.accountRole == AccountRole.USER && it.ownerUid == runtime.coverAccountId
+            }?.primaryProgress()
+            updateUiState { it.copy(plan = value, ownProgress = progress ?: it.ownProgress) }
+        }
     var error: Int?
         get() = uiStateSnapshot.error
         private set(value) = updateUiState { it.copy(error = value, errorReason = null) }
@@ -176,9 +184,8 @@ internal class SessionSafetyPlans(
                 AccountRole.USER,
                 AccountRole.SAFE_CONTACT
             ) && runtime.state.screen == SessionScreen.Safe && (runtime.state.page in setOf(SafePage.SafetyPlan, SafePage.StaffHelp) ||
-                    (runtime.state.accountRole == AccountRole.USER && runtime.state.page == SafePage.Helper) ||
-                    // A safe contact's Home lists the plans shared with them.
-                    (runtime.state.accountRole == AccountRole.SAFE_CONTACT && runtime.state.page == SafePage.Home))) ||
+                    // Home shows the user's own progress, and a safe contact's Home lists the plans shared with them.
+                    runtime.state.page == SafePage.Home)) ||
                     (runtime.state.accountRole in setOf(AccountRole.STAFF, AccountRole.ADMIN) &&
                             runtime.state.screen == SessionScreen.Portal))
 
@@ -224,6 +231,7 @@ internal class SessionSafetyPlans(
             consultations = emptyList()
             sharedPlans = emptyList()
             available = true
+            updateUiState { it.copy(ownProgress = null) }
             accessListener?.remove()
             accessListener = null
             accessActor = null
@@ -235,12 +243,14 @@ internal class SessionSafetyPlans(
      *
      * @param ownerUid UID of the account that owns the plan.
      * @param defaults Default field values used when no saved plan exists.
+     * @param watchOnly Follows the plan for Home, which has no edits of its own to send.
      */
     suspend fun open(
         ownerUid: String,
         ownerName: String,
         defaults: Map<String, String>,
-        screenLease: Any
+        screenLease: Any,
+        watchOnly: Boolean = false,
     ) {
         if (!authorized() || (runtime.state.accountRole == AccountRole.USER && ownerUid != runtime.coverAccountId)) return
         val actor = runtime.coverAccountId ?: return
@@ -266,7 +276,7 @@ internal class SessionSafetyPlans(
             )
             if (current(actor, ownerUid, token)) plan = value
             if (!runtime.localMode && current(actor, ownerUid, token)) {
-                runtime.scope.launch {
+                if (!watchOnly) runtime.scope.launch {
                     try {
                         if (current(actor, ownerUid, token)) {
                             runtime.messaging.registerMessagingIdentity(AccountIdentity(actor, runtime.state.coverUsername))
@@ -311,7 +321,7 @@ internal class SessionSafetyPlans(
                     },
                 )
             }
-            refresh()
+            if (!watchOnly) refresh()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) { // Keep locally available plan data on screen and report that cloud storage could not be loaded.
@@ -641,14 +651,10 @@ internal class SessionSafetyPlans(
         runtime.scope.launch {
             // Use the fallback when persist is unavailable.
             try {
-                withContext(Dispatchers.IO) {
-                    writes.withLock {
-                        store.update(
-                            actor,
-                            owner,
-                            change
-                        )
-                    }
+                val updated = withContext(Dispatchers.IO) { writes.withLock { store.update(actor, owner, change) } }
+                // Another page may have opened the same plan just before this edit was stored.
+                if (generation != token && activeOwner == owner && authorized() && runtime.coverAccountId == actor) {
+                    plan = mergeVisibleSafetyPlan(plan, updated, actor)
                 }
                 if (!runtime.localMode) {
                     SafetyPlanSyncWorker.enqueue(runtime.application, actor, owner)
@@ -896,4 +902,11 @@ internal class SessionSafetyPlans(
             }
         }
     }
+}
+
+/** Ticked and total steps of the primary plan. Contacts are people, not steps. */
+private fun SafetyPlan.primaryProgress(): Pair<Int, Int> {
+    val steps = SAFETY_CHECKLIST_SECTIONS.filterNot { it == "contacts" }
+        .flatMap { section -> fields["primary_$section"]?.let { readSafetyChecklist(it.value) }.orEmpty() }
+    return steps.count { it.checked } to steps.size
 }

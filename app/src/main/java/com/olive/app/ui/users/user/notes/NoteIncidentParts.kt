@@ -1,7 +1,10 @@
 // Kind switch, date and time card, and place card for the note editor.
 package com.olive.app.ui.users.user.notes
 
+import android.Manifest
+import android.content.pm.PackageManager
 import com.olive.app.data.network.hasValidatedInternetConnection
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material3.MaterialTheme
@@ -28,30 +33,40 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.olive.app.R
 import com.olive.app.data.account.PrivateEntryKind
 import com.olive.app.data.location.AddressSuggestion
 import com.olive.app.data.location.MapLocationPoint
-import com.olive.app.ui.shared.AccessibleMessage
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.Muted
+import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveIconButton as IconButton
+import com.olive.app.ui.shared.OliveNotice
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSegmented
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.keepVisibleWhileTyping
+import com.olive.app.ui.shared.oliveEaseIn
 import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.walkthroughTarget
@@ -101,7 +116,8 @@ internal fun IncidentTimeCard(
                 OliveIconBadge(Icons.Outlined.CalendarMonth, OliveTileColor.Honey, 42.dp)
                 Text(
                     stringResource(R.string.notes_v4_when),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics { heading() },
                 )
             }
@@ -148,7 +164,8 @@ internal fun IncidentPlaceCard(
                 OliveIconBadge(Icons.Outlined.LocationOn, OliveTileColor.Sky, 42.dp)
                 Text(
                     stringResource(R.string.incident_location),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics { heading() },
                 )
             }
@@ -156,6 +173,7 @@ internal fun IncidentPlaceCard(
                 value = incidentLocation,
                 onValueChange = onLocationChange,
                 label = { Text(stringResource(R.string.incident_location)) },
+                shape = MaterialTheme.shapes.medium,
                 colors = oliveTextFieldColors(),
                 enabled = !session.busy,
                 singleLine = true,
@@ -184,22 +202,36 @@ internal fun IncidentPlaceCard(
                     Text(
                         listOf(suggestion.primary, suggestion.secondary)
                             .filter(String::isNotBlank).joinToString(", "),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Start,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
             if (locationSearchFailed) {
-                val searchContext = androidx.compose.ui.platform.LocalContext.current
-                AccessibleMessage(uiText(if (hasValidatedInternetConnection(searchContext))
-                    R.string.incident_no_address_suggestions else R.string.ft_address_offline))
-                OutlinedButton(onClick = onRetryLocationSearch) {
-                    Text(uiText(R.string.retry))
-                }
+                val searchContext = LocalContext.current
+                OliveNotice(
+                    text = uiText(
+                        if (hasValidatedInternetConnection(searchContext)) R.string.incident_no_address_suggestions
+                        else R.string.ft_address_offline,
+                    ),
+                    icon = Icons.Outlined.ErrorOutline,
+                    tint = OliveTileColor.Honey,
+                    modifier = Modifier.oliveEaseIn().semantics { liveRegion = LiveRegionMode.Polite },
+                    actions = {
+                        OutlinedButton(onClick = onRetryLocationSearch) {
+                            Text(uiText(R.string.retry))
+                        }
+                    },
+                )
             }
             if (incidentMapOpen) {
                 Spacer(Modifier.height(OliveSpace.xs))
                 Text(
                     stringResource(R.string.incident_pin_title),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.testTag("incident_map_title")
                         .focusRequester(mapTitleFocus).focusable().semantics {
                             heading()
@@ -207,13 +239,21 @@ internal fun IncidentPlaceCard(
                         },
                 )
                 if (locationLookupFailed) {
-                    val lookupContext = androidx.compose.ui.platform.LocalContext.current
-                    AccessibleMessage(stringResource(when {
-                        androidx.core.content.ContextCompat.checkSelfPermission(lookupContext,
-                            android.Manifest.permission.ACCESS_COARSE_LOCATION) !=
-                            android.content.pm.PackageManager.PERMISSION_GRANTED -> R.string.ft_location_permission_off
-                        else -> R.string.incident_location_lookup_failed
-                    }))
+                    val lookupContext = LocalContext.current
+                    OliveNotice(
+                        text = stringResource(
+                            when {
+                                ContextCompat.checkSelfPermission(
+                                    lookupContext,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                                ) != PackageManager.PERMISSION_GRANTED -> R.string.ft_location_permission_off
+                                else -> R.string.incident_location_lookup_failed
+                            },
+                        ),
+                        icon = Icons.Outlined.LocationOff,
+                        tint = OliveTileColor.Honey,
+                        modifier = Modifier.oliveEaseIn().semantics { liveRegion = LiveRegionMode.Polite },
+                    )
                 }
                 // Keeps this list item alive, so scrolling past the map does not load it again.
                 val pinnable = LocalPinnableContainer.current
@@ -229,7 +269,10 @@ internal fun IncidentPlaceCard(
                     points = incidentMapPoints(selected, own, stringResource(R.string.incident_location)),
                     selectedLocation = selected,
                     onSelectedLocationChange = onPickMapPoint,
-                    modifier = Modifier.fillMaxWidth().height(280.dp).testTag("incident_location_map"),
+                    modifier = Modifier.fillMaxWidth().height(280.dp)
+                        .clip(MaterialTheme.shapes.large)
+                        .border(1.dp, OliveHairline, MaterialTheme.shapes.large)
+                        .testTag("incident_location_map"),
                 )
             }
         }

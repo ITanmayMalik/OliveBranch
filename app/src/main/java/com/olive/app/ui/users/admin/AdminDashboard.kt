@@ -3,8 +3,6 @@ package com.olive.app.ui.users.admin
 
 import com.olive.app.ui.users.user.dashboard.SignOutConfirmDialog
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import com.olive.app.ui.users.user.helper.OliveHelperScreen
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
@@ -12,8 +10,6 @@ import com.olive.app.ui.shared.OliveTextButton as TextButton
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -47,11 +43,10 @@ import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.users.safecontact.SharedEntryViewer
 import com.olive.app.ui.users.shared.messaging.MessagesScreen
 import com.olive.app.ui.users.shared.navigation.*
-import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.organization.*
 import com.olive.app.ui.users.staff.SafetyConsultations
 
-private enum class AdminPage { Dashboard, Accounts, StaffManagement, Settings, Map, SafetyPlans, Messages, Emergencies, Helper }
+private enum class AdminPage { Dashboard, Accounts, StaffManagement, Settings, Map, SafetyPlans, Messages, Emergencies }
 
 /**
  * Admin dashboard shows this admin portal view so the user can view its details and use its actions.
@@ -91,16 +86,13 @@ internal fun AdminPortal(session: SessionViewModel) {
     }
     val back = rememberOliveBack(enabled = page != AdminPage.Dashboard, onBack = showDashboard)
     val inActiveChat = page == AdminPage.Messages && session.messages.activeConversation != null
-    // The hub already shows everything, and settings, the map, and the helper use the whole page.
+    // The hub already shows everything, and settings and the map use the whole page.
     val showQuickMenu = page in setOf(
         AdminPage.Accounts, AdminPage.StaffManagement, AdminPage.SafetyPlans, AdminPage.Emergencies,
     ) || (page == AdminPage.Messages && !inActiveChat)
     var quickMenuOpen by remember { mutableStateOf(false) }
     LaunchedEffect(page) { quickMenuOpen = false }
     val adminMenuItems = listOf(
-        OliveQuickMenuItem(R.string.helper_title, Icons.AutoMirrored.Outlined.HelpOutline, "admin_menu_helper", OliveTileColor.Honey) {
-            page = AdminPage.Helper
-        },
         OliveQuickMenuItem(R.string.account_settings, Icons.Outlined.Settings, "admin_menu_settings", OliveTileColor.Plum) {
             page = AdminPage.Settings
         },
@@ -123,7 +115,6 @@ internal fun AdminPortal(session: SessionViewModel) {
                                 onSafetyPlans = { page = AdminPage.SafetyPlans },
                                 onMessages = { page = AdminPage.Messages },
                                 onEmergencies = { page = AdminPage.Emergencies },
-                                onHelper = { page = AdminPage.Helper },
                             )
                             AdminPage.Accounts -> Box(Modifier.fillMaxSize().roleSectionInsets()) {
                                 AdminAccounts(
@@ -158,9 +149,6 @@ internal fun AdminPortal(session: SessionViewModel) {
                                     exit = showDashboard,
                                     initialSupportFilter = SUPPORT_TAG_NEEDS_ADMIN,
                                 )
-                            }
-                            AdminPage.Helper -> Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                                OliveHelperScreen(session.accountRole, onOpenPage = {}, onBack = showDashboard)
                             }
                         }
                     }
@@ -197,6 +185,9 @@ internal fun AdminPortal(session: SessionViewModel) {
     deleteTarget?.let { account ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
+            containerColor = RaisedPaper,
+            shape = oliveBlockShape(),
+            icon = { OliveShapeIcon(Icons.Outlined.DeleteForever, OliveTint.Clay) },
             title = { Text(uiText(R.string.ui_delete_value, account.username)) },
             text = { Text(uiText(R.string.delete_managed_account_warning, account.role.localizedTitle(uiText))) },
             confirmButton = {
@@ -205,7 +196,10 @@ internal fun AdminPortal(session: SessionViewModel) {
                         session.deleteManagedAccount(account)
                         deleteTarget = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
                 ) { Text(stringResource(R.string.delete_account)) }
             },
             dismissButton = {
@@ -230,7 +224,6 @@ internal fun AdminPortal(session: SessionViewModel) {
  * @param onSafetyPlans Called when safety plans is triggered.
  * @param onMessages Called when messages is triggered.
  * @param onEmergencies Called when emergencies is triggered.
- * @param onHelper Opens the on-phone helper.
  */
 @Composable
 private fun AdminDashboard(
@@ -244,7 +237,6 @@ private fun AdminDashboard(
     onSafetyPlans: () -> Unit,
     onMessages: () -> Unit,
     onEmergencies: () -> Unit,
-    onHelper: () -> Unit,
 ) {
     val uiText = rememberResourceText()
     val dashboard by session.dashboardState.collectAsState()
@@ -270,9 +262,11 @@ private fun AdminDashboard(
                 subtitle = uiText(R.string.ui_signed_in_as_value, session.coverUsername),
             )
             SafeAppUpdateError()
-            AdminAttention(session, emergencies, emergencyError, onEmergencies, onMessages)
+            Box(Modifier.oliveAppear(0)) {
+                AdminAttention(session, emergencies, emergencyError, onEmergencies, onMessages)
+            }
             if (dashboard.adminSummaryOwner == session.coverAccountId && dashboard.adminSummaryOwner != null || session.localMode) {
-                Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                Column(Modifier.oliveAppear(1), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                     Text(
                         stringResource(R.string.admin_overview),
                         style = MaterialTheme.typography.titleMedium,
@@ -304,24 +298,15 @@ private fun AdminDashboard(
                     ),
                 ),
                 title = stringResource(R.string.admin_manage),
+                modifier = Modifier.oliveAppear(2),
             )
-            OliveSection(title = stringResource(R.string.staff_account_title)) {
-                OliveRow(
-                    title = stringResource(R.string.helper_title),
-                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                    iconTint = OliveTileColor.Honey,
-                    divider = false,
-                    onClick = onHelper,
-                    modifier = Modifier.testTag("safe_helper"),
-                )
-            }
             Status(session)
             var confirmSignOut by remember { mutableStateOf(false) }
             if (confirmSignOut) SignOutConfirmDialog(session::signOut) { confirmSignOut = false }
             OutlinedButton(
                 onClick = { confirmSignOut = true },
                 enabled = !session.busy,
-                modifier = Modifier.fillMaxWidth().testTag("sign_out"),
+                modifier = Modifier.fillMaxWidth().oliveAppear(4).testTag("sign_out"),
             ) { Text(stringResource(R.string.sign_out)) }
         }
     }
@@ -363,22 +348,23 @@ private fun AdminAttention(
             modifier = Modifier.semantics { heading() },
         )
         val colors = MaterialTheme.colorScheme
-        val heroShape = oliveCorners(20.dp)
-        val content = if (urgent) androidx.compose.ui.graphics.Color.White else colors.onSurface
-        Surface(
+        val heroShape = oliveBlockShape()
+        val content = if (urgent) Color.White else colors.onSurface
+        OliveActionSurface(
             onClick = onEmergencies,
-            modifier = Modifier.fillMaxWidth().testTag("admin_tab_emergencies").oliveLayer(OliveLevel.Card, heroShape).semantics {
+            modifier = Modifier.fillMaxWidth().testTag("admin_tab_emergencies").semantics {
                 contentDescription = emergencyDescription
                 stateDescription = status
             },
             shape = heroShape,
-            // Only an open request turns the card solid red; otherwise it is a calm mint block.
-            color = if (urgent) OliveDepth.emergencyStart else OliveTint.Mint.soft,
+            // Only an open request turns the card solid red; otherwise it is a calm card.
+            color = if (urgent) OliveDepth.emergencyStart else ElevatedPaper,
             contentColor = content,
             border = null,
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(OliveSpace.lg).clearAndSetSemantics { },
+                Modifier.fillMaxWidth()
+                    .padding(OliveSpace.lg).clearAndSetSemantics { },
                 verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
                 Row(
@@ -389,13 +375,18 @@ private fun AdminAttention(
                         urgent -> Icons.Outlined.WarningAmber
                         emergencyError != null -> Icons.Outlined.CloudOff
                         emergencies == null -> Icons.Outlined.HourglassEmpty
-                        else -> Icons.Outlined.Emergency
+                        else -> Icons.Outlined.CheckCircle
                     }
-                    if (urgent) Icon(icon, null, Modifier.size(32.dp), tint = content)
-                    else OliveIconBadge(
+                    // Calm green when nothing is open; the white burst is only for a real request.
+                    if (urgent) Box(
+                        Modifier.adminPop(open).size(56.dp).background(Color.White, OliveShapes.Burst),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(icon, null, Modifier.size(28.dp), tint = OliveDepth.emergencyStart) }
+                    else OliveShapeIcon(
                         icon,
-                        if (emergencyError != null || emergencies == null) OliveTileColor.Honey else OliveTileColor.Rose,
-                        48.dp,
+                        if (emergencyError != null || emergencies == null) OliveTint.Gold else OliveTint.Olive,
+                        size = 52.dp,
+                        solid = true,
                     )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(uiText(R.string.admin_emergency_response), style = MaterialTheme.typography.titleLarge, color = content)
@@ -405,7 +396,12 @@ private fun AdminAttention(
                             color = if (urgent) content else colors.onSurfaceVariant,
                         )
                     }
-                    if (!urgent) Icon(
+                    if (urgent) Text(
+                        adminCount(open).toString(),
+                        style = MaterialTheme.typography.displayMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = content,
+                    ) else Icon(
                         Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                         null,
                         Modifier.size(24.dp),
@@ -416,7 +412,7 @@ private fun AdminAttention(
                     onClick = onEmergencies,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = androidx.compose.ui.graphics.Color.White,
+                        containerColor = Color.White,
                         contentColor = OliveDepth.emergencyStart,
                     ),
                 ) { Text(stringResource(R.string.admin_review_now)) }
@@ -487,7 +483,7 @@ internal fun AdminStatRow(totals: List<Pair<String, Int>>, styles: List<Pair<Ima
 
 /**
  * One total reads as a single TalkBack item instead of separate count and label items.
- * A total with a known accent family is a colour block with a white icon tile and a big number.
+ * A total with a known accent family shows its icon in that tint above a big number.
  */
 @Composable
 internal fun AdminStatTile(count: Int, label: String, modifier: Modifier = Modifier, style: Pair<ImageVector, Color>? = null) {
@@ -495,24 +491,31 @@ internal fun AdminStatTile(count: Int, label: String, modifier: Modifier = Modif
     if (style != null && family != null) {
         Column(
             modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
-                .background(family.soft)
+                .oliveCardFace()
                 .padding(OliveSpace.lg)
                 .clearAndSetSemantics { contentDescription = "$count $label" },
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
-            Box(
-                Modifier.size(44.dp).background(com.olive.app.ui.shared.ElevatedPaper, RoundedCornerShape(16.dp)),
-                contentAlignment = Alignment.Center,
-            ) { Icon(style.first, null, Modifier.size(24.dp), tint = family.solid) }
-            Text(count.toString(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            ) {
+                OliveShapeIcon(style.first, family, modifier = Modifier.adminPop(count), size = 44.dp, solid = true)
+                Text(
+                    adminCount(count).toString(),
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
         }
         return
     }
+    val tileShape = oliveBlockShape()
     Surface(
-        modifier = modifier.clearAndSetSemantics { contentDescription = "$count $label" },
-        shape = oliveCorners(20.dp),
+        modifier = modifier.oliveLayer(OliveLevel.Card, tileShape).clearAndSetSemantics { contentDescription = "$count $label" },
+        shape = tileShape,
         color = ElevatedPaper,
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = null,

@@ -187,6 +187,8 @@ internal class SessionAccess(private val runtime: SessionRuntime) {
                         TriggerEvent(source = when (coverType) {
                             CoverType.NEWS -> "Daily Digest search"
                             CoverType.ZEN -> "Zen search"
+                            CoverType.PUZZLE -> "Park Out search"
+                            CoverType.GAMES -> "Morning Puzzles search"
                             CoverType.FITNESS -> "Olive search"
                         })
                     activeTriggerId = event.id
@@ -205,8 +207,10 @@ internal class SessionAccess(private val runtime: SessionRuntime) {
 
     /**
      * Starts the same locked PIN flow when the user double-taps the discreet olive on a cover.
+     *
+     * @param source How the person asked, as written in their own trigger history.
      */
-    fun beginDiscreetEntry() {
+    fun beginDiscreetEntry(source: String = "Cover olive") {
         with(runtime) {
             with(state) {
                 if (accountRole != AccountRole.USER || screen != SessionScreen.Cover || busy || privacyBlackout) return
@@ -216,7 +220,7 @@ internal class SessionAccess(private val runtime: SessionRuntime) {
                     return
                 }
                 if (device.role != AccountRole.USER) return
-                val event = TriggerEvent(source = "Cover olive")
+                val event = TriggerEvent(source = source)
                 activeTriggerId = event.id
                 triggerJob = scope.launch(Dispatchers.IO) {
                     store.recordTrigger(device.uid, event)

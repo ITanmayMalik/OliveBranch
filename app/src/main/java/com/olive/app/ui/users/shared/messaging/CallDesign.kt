@@ -1,23 +1,22 @@
 // The one always-dark call look: full screen shell, avatar and status, and the row of round controls.
 package com.olive.app.ui.users.shared.messaging
 
-import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveFloatingActionButton as FloatingActionButton
-import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material3.*
@@ -25,8 +24,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -47,19 +44,18 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.olive.app.R
 import com.olive.app.ui.shared.*
+import com.olive.app.ui.shared.OliveButton as Button
 
 /** Dark neutral colours with one green, used by every call surface, in light and dark mode alike. */
 internal object CallPalette {
-    /** Stage gradient from top to bottom. White text stays easy to read on every one of them. */
-    val Stage = listOf(OliveDepth.callTop, CallBackground, OliveDepth.callBottom)
-    /** Soft light that drifts over the stage. White text is readable on it even at full strength. */
-    val Glow = OliveDepth.chatSentDark
+    val Background = CallBackground
+    val Surface = CallControlBackground
+    val Panel = CallControlBackground.copy(alpha = .92f)
     val Bottom = OliveDepth.callBottom
     val Accent = OliveDepth.mint
     val Alert = Color(0xFFF2B8B5)
-    val Hairline = Color.White.copy(alpha = .16f)
-    val Scrim = OliveDepth.callBottom.copy(alpha = .88f)
-    val Glass = listOf(OliveDepth.callTop.copy(alpha = .90f), OliveDepth.callBottom.copy(alpha = .90f))
+    val Hairline = Color.White.copy(alpha = .14f)
+    val Scrim = CallBackground.copy(alpha = .90f)
 }
 
 /** Size of the buttons that answer, decline, and end a call. */
@@ -88,38 +84,11 @@ private fun rememberCallMotion(): Boolean {
 }
 
 /**
- * Paints the stage gradient and two soft lights.
- *
- * @param drift Position of the lights from 0 to 1, or null while they rest.
- * @param strength How bright the lights are.
- */
-private fun Modifier.callStageBackground(drift: State<Float>?, strength: Float): Modifier = drawBehind {
-    if (size.minDimension <= 0f) return@drawBehind
-    drawRect(Brush.verticalGradient(CallPalette.Stage))
-    val move = drift?.value ?: .5f
-    val radius = size.maxDimension * .55f
-    drawRect(
-        Brush.radialGradient(
-            listOf(CallPalette.Glow.copy(alpha = strength), CallPalette.Glow.copy(alpha = 0f)),
-            center = Offset(size.width * (.2f + .6f * move), size.height * (.2f + .12f * move)),
-            radius = radius,
-        ),
-    )
-    drawRect(
-        Brush.radialGradient(
-            listOf(CallPalette.Glow.copy(alpha = strength * .6f), CallPalette.Glow.copy(alpha = 0f)),
-            center = Offset(size.width * (.95f - .7f * move), size.height * .82f),
-            radius = radius,
-        ),
-    )
-}
-
-/**
  * Displays the full screen call dialog overlay. Quick Exit sits in the top end corner, drawn over everything.
  *
  * @param onBack Callback invoked when the user navigates back.
  * @param onQuickExit Called when the user quick-exits from the full-screen call. Null hides Quick Exit.
- * @param living Whether the green stage moves gently, used while a call is ringing or connecting.
+ * @param living Kept for callers; the call stage stays a calm solid dark surface.
  * @param content Composable content lambda rendered inside this container.
  */
 @Composable
@@ -145,33 +114,33 @@ internal fun FullScreenCallDialog(
             view.keepScreenOn = true
             onDispose { view.keepScreenOn = previous }
         }
-        MaterialTheme(colorScheme = oliveDarkColors) {
-            Surface(Modifier.fillMaxSize(), color = CallBackground, contentColor = Color.White) {
-                val drift = if (living && rememberCallMotion()) {
-                    rememberInfiniteTransition(label = "call_stage").animateFloat(
-                        initialValue = 0f,
-                        targetValue = 1f,
-                        animationSpec = infiniteRepeatable(tween(7_000), RepeatMode.Reverse),
-                        label = "call_stage_drift",
-                    )
-                } else null
-                Box(Modifier.fillMaxSize().callStageBackground(drift, strength = if (living) .42f else .22f)) {
-                    content()
-                    // Red like everywhere else. The dark ring keeps it visible over bright video.
-                    // It is drawn last, in the top end corner, far from the controls that end a call.
-                    if (onQuickExit != null) FloatingActionButton(
-                        onClick = onQuickExit,
-                        shape = CircleShape,
-                        containerColor = com.olive.app.ui.shared.QuickExitRed,
-                        contentColor = Color.White,
-                        modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding()
-                            .padding(OliveSpace.lg)
-                            .background(CallPalette.Bottom, CircleShape)
-                            .padding(3.dp)
-                            .size(CallQuickExitSize - 6.dp)
-                            .testTag("call_quick_exit"),
-                    ) {
-                        Icon(Icons.AutoMirrored.Outlined.ExitToApp, stringResource(R.string.a11y_quick_exit))
+        CompositionLocalProvider(LocalOliveDark provides true) {
+            MaterialTheme(colorScheme = oliveDarkColors) {
+                Surface(Modifier.fillMaxSize(), color = CallPalette.Background, contentColor = Color.White) {
+                    Box(Modifier.fillMaxSize()) {
+                        content()
+                        // Red like everywhere else. The dark ring keeps it visible over bright video.
+                        // Drawn last with fixed elevation and no press animation, in the top end corner.
+                        if (onQuickExit != null) FloatingActionButton(
+                            onClick = onQuickExit,
+                            shape = CircleShape,
+                            containerColor = QuickExitRed,
+                            contentColor = Color.White,
+                            elevation = FloatingActionButtonDefaults.elevation(
+                                defaultElevation = 3.dp,
+                                pressedElevation = 3.dp,
+                                focusedElevation = 3.dp,
+                                hoveredElevation = 3.dp,
+                            ),
+                            modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding()
+                                .padding(OliveSpace.lg)
+                                .background(CallPalette.Bottom, CircleShape)
+                                .padding(3.dp)
+                                .size(CallQuickExitSize - 6.dp)
+                                .testTag("call_quick_exit"),
+                        ) {
+                            Icon(Icons.AutoMirrored.Outlined.ExitToApp, stringResource(R.string.a11y_quick_exit))
+                        }
                     }
                 }
             }
@@ -202,7 +171,10 @@ internal fun CallColumn(content: @Composable ColumnScope.() -> Unit) = Column(
 internal fun CallStage(modifier: Modifier, content: @Composable ColumnScope.(avatar: Dp) -> Unit) {
     val motion = rememberCallMotion()
     val entrance = remember { Animatable(if (motion) 0f else 1f) }
-    LaunchedEffect(Unit) { entrance.animateTo(1f, tween(420)) }
+    LaunchedEffect(motion) {
+        if (motion) entrance.animateTo(1f, tween(320, easing = OliveArrive))
+        else entrance.snapTo(1f)
+    }
     BoxWithConstraints(
         modifier.fillMaxWidth().graphicsLayer {
             alpha = entrance.value
@@ -235,13 +207,11 @@ private fun Modifier.callRings(avatar: Dp, connected: Boolean, progress: State<F
     val line = Stroke(1.5.dp.toPx())
     if (progress == null) listOf(.45f, 1f).forEach { place ->
         val radius = inner + (outer - inner) * place
-        drawCircle(CallPalette.Accent.copy(alpha = .08f), radius)
-        drawCircle(CallPalette.Accent.copy(alpha = if (connected) .42f else .22f), radius, style = line)
+        drawCircle(CallPalette.Accent.copy(alpha = if (connected) .38f else .18f), radius, style = line)
     } else repeat(3) { ring ->
         val place = (progress.value + ring / 3f) % 1f
         val radius = inner + (outer - inner) * place
-        drawCircle(CallPalette.Accent.copy(alpha = .16f * (1f - place)), radius)
-        drawCircle(CallPalette.Accent.copy(alpha = .60f * (1f - place)), radius, style = line)
+        drawCircle(CallPalette.Accent.copy(alpha = .52f * (1f - place)), radius, style = line)
     }
 }
 
@@ -294,10 +264,10 @@ internal fun CallIdentity(
         Modifier.size(avatar * RING_SCALE).callRings(avatar, connected, progress),
         contentAlignment = Alignment.Center,
     ) {
-        // A bold playful shape behind the avatar, filled with a colour block that matches the call state.
+        // A rounded square behind the avatar, in a colour that matches the call state.
         Box(
             Modifier.size(avatar * 1.18f)
-                .background(if (connected) OliveTint.Mint.solid else OliveTint.Lilac.solid, OliveShapes.Cookie),
+                .background(if (connected) OliveTint.Olive.solid else OliveTint.Teal.solid, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             OliveAvatar(name, size = avatar, symbol = symbol)
@@ -329,7 +299,7 @@ private fun CallWords(
         color = Color.White,
         style = if (small) type.titleLarge else type.headlineLarge,
         textAlign = align,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         modifier = Modifier.semantics { heading() },
     )
     Spacer(Modifier.height(OliveSpace.xs))
@@ -344,8 +314,9 @@ private fun CallWords(
         Spacer(Modifier.height(OliveSpace.xs))
         Text(
             detail,
-            color = Color.White,
+            color = Color.White.copy(alpha = .86f),
             style = if (connected && !small) type.headlineMedium else type.bodyLarge,
+            fontWeight = if (connected && !small) FontWeight.SemiBold else FontWeight.Normal,
             textAlign = align,
             modifier = Modifier.testTag("call_detail"),
         )
@@ -422,17 +393,25 @@ internal fun CallAction(
         modifier.padding(horizontal = 3.dp).widthIn(min = minWidth).width(IntrinsicSize.Min),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val change = if (rememberCallMotion()) tween<Color>(220) else snap<Color>()
+        val fill by animateColorAsState(if (selected) Color.White else color, change, label = "Call control fill")
+        val ink by animateColorAsState(if (selected) CallBackground else Color.White, change, label = "Call control icon")
         Button(
             onClick = onClick,
             enabled = enabled,
-            border = if (selected) null else BorderStroke(1.dp, Color.White.copy(alpha = .24f)),
+            border = if (selected) null else BorderStroke(1.dp, CallPalette.Hairline),
+            elevation = ButtonDefaults.buttonElevation(
+                defaultElevation = 4.dp,
+                pressedElevation = 1.dp,
+                disabledElevation = 0.dp,
+            ),
             modifier = Modifier.size(size).testTag(tag).semantics { contentDescription = description },
             shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (selected) Color.White else color,
-                contentColor = if (selected) CallBackground else Color.White,
-                disabledContainerColor = CallControlBackground.copy(alpha = .6f),
-                disabledContentColor = Color.White.copy(alpha = .5f),
+                containerColor = fill,
+                contentColor = ink,
+                disabledContainerColor = CallControlBackground.copy(alpha = .55f),
+                disabledContentColor = Color.White.copy(alpha = .60f),
             ),
             contentPadding = PaddingValues(0.dp),
         ) { Icon(icon, null, Modifier.size(if (size > 60.dp) 30.dp else 24.dp)) }
@@ -440,11 +419,14 @@ internal fun CallAction(
         Text(
             label,
             modifier = Modifier.clearAndSetSemantics { }.then(
-                if (overVideo) Modifier.background(CallPalette.Scrim, OlivePill).padding(horizontal = OliveSpace.sm)
+                if (overVideo) Modifier
+                    .background(CallPalette.Scrim, OlivePill)
+                    .padding(horizontal = OliveSpace.sm, vertical = 2.dp)
                 else Modifier,
             ),
             color = Color.White,
             style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
         )
     }
@@ -460,10 +442,9 @@ internal fun CallAction(
 internal fun CallPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Surface(
     modifier = modifier,
     shape = RoundedCornerShape(28.dp),
-    color = Color.Transparent,
+    color = CallPalette.Panel,
     contentColor = Color.White,
-    border = BorderStroke(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = .42f), Color.White.copy(alpha = .10f)))),
-    shadowElevation = 10.dp,
-) {
-    Box(Modifier.background(Brush.verticalGradient(CallPalette.Glass)), propagateMinConstraints = true) { content() }
-}
+    border = BorderStroke(1.dp, CallPalette.Hairline),
+    shadowElevation = 6.dp,
+    content = content,
+)

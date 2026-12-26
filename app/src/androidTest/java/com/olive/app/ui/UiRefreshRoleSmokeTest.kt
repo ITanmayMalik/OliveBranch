@@ -134,7 +134,7 @@ class UiRefreshRoleSmokeTest {
                     compose.onNodeWithText(localized.getString(id)).performScrollTo().assertHasClickAction().performClick()
                     // Register the destination's back handler before dispatching a system Back.
                     compose.waitForIdle()
-                    val dashboardMarker = if (role == AccountRole.STAFF) "staff_shift_status" else "safe_helper"
+                    val dashboardMarker = if (role == AccountRole.STAFF) "staff_shift_status" else "admin_tab_map"
                     compose.onNodeWithTag(dashboardMarker).assertDoesNotExist()
                     compose.runOnUiThread { base.onBackPressedDispatcher.onBackPressed() }
                     compose.waitForIdle()

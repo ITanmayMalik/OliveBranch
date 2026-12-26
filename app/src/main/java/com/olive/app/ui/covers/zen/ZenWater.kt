@@ -6,7 +6,13 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -18,6 +24,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.floor
 import kotlin.math.sin
@@ -33,7 +40,12 @@ private data class ZenTouch(val at: Offset, val born: Float)
 internal class ZenRipples {
     private val touches = mutableStateListOf<ZenTouch>()
 
+    /** Counts every touch, so the water can move for a moment on a still page. */
+    var taps by mutableIntStateOf(0)
+        private set
+
     fun add(at: Offset, now: Float) {
+        taps++
         touches.removeAll { now - it.born > TOUCH_SECONDS }
         if (touches.size >= MAX_TOUCHES) touches.removeAt(0)
         touches.add(ZenTouch(at, now))
@@ -52,6 +64,19 @@ internal class ZenRipples {
             }
         }
     }
+}
+
+/** True for a short while after a touch, so still water only moves while its ripples last. */
+@Composable
+internal fun rememberZenRippling(ripples: ZenRipples): Boolean {
+    var rippling by remember(ripples) { mutableStateOf(false) }
+    LaunchedEffect(ripples, ripples.taps) {
+        if (ripples.taps == 0) return@LaunchedEffect
+        rippling = true
+        delay((TOUCH_SECONDS * 1000).toLong())
+        rippling = false
+    }
+    return rippling
 }
 
 /**

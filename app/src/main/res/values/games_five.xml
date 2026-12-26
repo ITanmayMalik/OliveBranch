@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_five_how">Guess the hidden five letter word in six tries.\nA dot means a right letter in the right place.\nA ring means the letter is in the word, but in another place.\nNo mark means the letter is not in the word.</string>
+    <string name="games_five_right">right letter, right place</string>
+    <string name="games_five_near">in the word, another place</string>
+    <string name="games_five_miss">not in the word</string>
+    <string name="games_five_empty">empty</string>
+    <string name="games_five_typed">typed</string>
+    <string name="games_five_tile">%1$s, %2$s</string>
+</resources>

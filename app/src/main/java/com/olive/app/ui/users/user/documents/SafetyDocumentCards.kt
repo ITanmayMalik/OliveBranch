@@ -1,15 +1,20 @@
 // Document, upload-progress and preparing cards shown in the Documents list.
 package com.olive.app.ui.users.user.documents
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.ui.graphics.graphicsLayer
 import android.text.format.Formatter
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -52,16 +57,32 @@ import com.olive.app.ui.users.user.notes.ConcealedNotePreviewRow
 import java.text.DateFormat
 import java.util.Date
 
-/** Flat white card used by every item in the Documents list. It has no shadow and no outline. */
+/** Raised white card used by every item in the Documents list. */
 @Composable
-private fun DocumentSurface(modifier: Modifier, content: @Composable () -> Unit) {
-    Surface(
-        modifier,
-        shape = RoundedCornerShape(28.dp),
-        color = ElevatedPaper,
-        contentColor = Ink,
-        content = content,
-    )
+private fun DocumentSurface(
+    modifier: Modifier,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val shape = MaterialTheme.shapes.large
+    if (onClick != null) {
+        OliveActionSurface(
+            onClick = onClick,
+            modifier = modifier,
+            shape = shape,
+            color = ElevatedPaper,
+            contentColor = Ink,
+            content = content,
+        )
+    } else {
+        Surface(
+            modifier.oliveLayer(OliveLevel.Card, shape),
+            shape = shape,
+            color = ElevatedPaper,
+            contentColor = Ink,
+            content = content,
+        )
+    }
 }
 
 /** Picks the file-type icon shown beside a document name. */
@@ -89,7 +110,7 @@ internal fun documentTypeTint(mimeType: String) = when {
 internal fun PreparingUploadCard() {
     val title = stringResource(R.string.docs_v4_preparing)
     DocumentSurface(Modifier.fillMaxWidth().testTag("document_upload_preparing")) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
             Text(title, style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.clearAndSetSemantics {
                     contentDescription = title
@@ -105,7 +126,10 @@ internal fun PreparingUploadCard() {
 private fun ActivityBar() {
     val context = LocalContext.current
     if (remember(context) { isMotionEnabled(context) }) {
-        LinearProgressIndicator(Modifier.fillMaxWidth().clearAndSetSemantics {})
+        LinearProgressIndicator(
+            modifier = Modifier.fillMaxWidth().height(6.dp).clip(OlivePill).clearAndSetSemantics {},
+            trackColor = OliveProgressTrack,
+        )
     }
 }
 
@@ -144,10 +168,10 @@ internal fun PendingUploadCard(
     val summary = listOfNotNull(upload.name, status, upload.error?.takeIf { retryable }).joinToString(". ")
     val tapToPreview = stringResource(R.string.plan_tap_to_preview)
     DocumentSurface(
-        Modifier.fillMaxWidth().testTag("document_upload_${upload.jobId}")
-            .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier)
+        modifier = Modifier.fillMaxWidth().testTag("document_upload_${upload.jobId}"),
+        onClick = onOpen,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
             Row(
                 Modifier.fillMaxWidth().clearAndSetSemantics {
                     contentDescription = summary
@@ -180,14 +204,19 @@ internal fun PendingUploadCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = Muted,
             )
+            val barTint = if (done) OliveTint.Olive else oliveTintOf(documentTypeTint(upload.mimeType)) ?: OliveTint.Olive
             when {
-                done -> LinearProgressIndicator(
-                    progress = { 1f },
-                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                done -> OliveProgressBar(
+                    progress = 1f,
+                    tint = barTint,
+                    height = 8.dp,
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
-                upload.status == MediaTransferStatus.UPLOADING && progress != null -> LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                upload.status == MediaTransferStatus.UPLOADING && progress != null -> OliveProgressBar(
+                    progress = progress,
+                    tint = barTint,
+                    height = 8.dp,
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
                 upload.status == MediaTransferStatus.CREATING_SESSION ||
                     upload.status == MediaTransferStatus.UPLOADING ||
@@ -233,21 +262,27 @@ internal fun ViewerEvidencePill(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val container = when {
-        onDarkPhoto && checked -> OliveTint.Mint.solid
+    val context = LocalContext.current
+    val motion = remember(context) { isMotionEnabled(context) }
+    val pop = rememberTickPop(checked, motion)
+    val target = when {
+        onDarkPhoto && checked -> OliveTint.Olive.solid
         onDarkPhoto -> Color.Black.copy(alpha = .76f)
-        checked -> OliveTint.Mint.soft
+        checked -> OliveTint.Olive.soft
         else -> ElevatedPaper
     }
+    val container by animateColorAsState(target, if (motion) tween(200) else snap(), label = "evidence pill")
     val content = when {
-        onDarkPhoto && checked -> OliveTint.Mint.onSolid
+        onDarkPhoto && checked -> OliveTint.Olive.onSolid
         onDarkPhoto -> Color.White
-        checked -> OliveTint.Mint.solid
+        checked -> OliveTint.Olive.solid
         else -> Ink
     }
+    val lift = if (!onDarkPhoto && !checked) Modifier.oliveLayer(OliveLevel.Group, OlivePill, rim = true) else Modifier
     Surface(
         modifier = modifier
             .heightIn(min = 48.dp)
+            .then(lift)
             .clip(OlivePill)
             .toggleable(
                 value = checked,
@@ -267,7 +302,7 @@ internal fun ViewerEvidencePill(
             Icon(
                 if (checked) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
                 contentDescription = null,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(20.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
             )
             Text(
                 stringResource(R.string.evidence),
@@ -280,6 +315,21 @@ internal fun ViewerEvidencePill(
             }
         }
     }
+}
+
+/** A short jump for a tick that has just changed. It stays still when first shown. */
+@Composable
+private fun rememberTickPop(checked: Boolean, motion: Boolean): Animatable<Float, AnimationVector1D> {
+    val pop = remember { Animatable(1f) }
+    var last by remember { mutableStateOf(checked) }
+    LaunchedEffect(checked) {
+        if (checked == last) return@LaunchedEffect
+        last = checked
+        if (!motion) return@LaunchedEffect
+        pop.snapTo(if (checked) 1.35f else .85f)
+        pop.animateTo(1f, spring(dampingRatio = .4f, stiffness = 500f))
+    }
+    return pop
 }
 
 /** Three-dot overflow menu holding Details, Share, Save to phone, Offline copy, and Remove. */
@@ -377,7 +427,7 @@ internal fun DocumentOverflowMenu(
                 )
             }
             if (own && onDelete != null) {
-                HorizontalDivider()
+                HorizontalDivider(color = OliveHairline)
                 DropdownMenuItem(
                     text = {
                         Text(
@@ -549,8 +599,9 @@ internal fun SafetyDocumentCard(
     val moreLabel = stringResource(R.string.list_documents_more_options)
 
     DocumentSurface(Modifier.fillMaxWidth().testTag("document_${file.id}")) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
             val previewRatio = if (list) 1.75f else 1.25f
+            Box(contentAlignment = Alignment.Center) {
             BlurredDocumentPreviewSurface(
                 document = file,
                 preview = preview,
@@ -572,6 +623,9 @@ internal fun SafetyDocumentCard(
                     )
                 },
             )
+            // Only a type picture, drawn while there is no preview. Taps pass through to the surface below.
+            if (preview?.bitmap == null && !opening) DocumentPlaceholder(file.mimeType, file.name)
+            }
             file.ocrText?.takeIf { it.isNotBlank() }?.let { text ->
                 // Recognised text is as private as the blurred page, so it stays out of view and semantics.
                 var textRevealed by remember(file.id) { mutableStateOf(false) }
@@ -601,12 +655,20 @@ internal fun SafetyDocumentCard(
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
             ) {
                 if (own) {
-                    val evidenceTint = OliveTint.Mint
+                    val evidenceTint = OliveTint.Olive
+                    val context = LocalContext.current
+                    val motion = remember(context) { isMotionEnabled(context) }
+                    val pop = rememberTickPop(file.evidence, motion)
+                    val fill by animateColorAsState(
+                        if (file.evidence) evidenceTint.soft else Color.Transparent,
+                        if (motion) tween(200) else snap(),
+                        label = "evidence row",
+                    )
                     Row(
                         Modifier.weight(1f)
                             .heightIn(min = 48.dp)
                             .clip(OlivePill)
-                            .background(if (file.evidence) evidenceTint.soft else Color.Transparent)
+                            .background(fill)
                             .testTag("document_evidence_${file.id}")
                             .toggleable(
                                 value = file.evidence,
@@ -623,7 +685,8 @@ internal fun SafetyDocumentCard(
                             checked = file.evidence,
                             onCheckedChange = null,
                             enabled = !evidenceUpdating,
-                            modifier = Modifier.size(if (list) 28.dp else 22.dp),
+                            modifier = Modifier.size(if (list) 28.dp else 22.dp)
+                                .graphicsLayer { scaleX = pop.value; scaleY = pop.value },
                         )
                         Text(
                             stringResource(R.string.evidence),

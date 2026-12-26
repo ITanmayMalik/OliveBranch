@@ -174,7 +174,7 @@
     <string name="choose_your_cover_app">选择您的封面应用</string>
     <string name="news_app_daily_digest">新闻应用·每日文摘</string>
     <string name="olive_branch">橄榄枝</string>
-<string name="sign_out">登出？</string>
+<string name="sign_out">登出</string>
 <string name="cancel">取消</string>
 <string name="leaving_the_app_locks_this_area_a_cover_app_does_not_make_olive_branch_impossible_to_discover">离开应用程序会锁定该区域。封面应用程序并不会让橄榄枝无法被发现。</string>
 <string name="today">今天</string>

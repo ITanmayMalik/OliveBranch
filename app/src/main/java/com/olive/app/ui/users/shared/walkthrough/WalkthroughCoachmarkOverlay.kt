@@ -334,7 +334,7 @@ internal fun WalkthroughCoachmarkOverlay(
         val cardVisible = containerSize.width > 0 && cardSize.height > 0 && (localAvoid == null || placement != null)
 
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(20.dp),
             color = coachmarkColors.container,
             contentColor = coachmarkColors.content,
             shadowElevation = 12.dp,
@@ -459,9 +459,9 @@ internal fun SafeWalkthroughScreen(
     val groups = remember(topics) { walkthroughTopicGroups(topics) }
     val startTour = LocalWalkthroughTour.current
 
-    FormColumn(scrollResetKey = "walkthrough_toc") {
+    Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().testTag("walkthrough_screen"),
+            Modifier.fillMaxWidth().padding(horizontal = OliveSpace.sm).testTag("walkthrough_screen"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OliveIconButton(
@@ -472,8 +472,9 @@ internal fun SafeWalkthroughScreen(
             }
             OliveLargeTitle(stringResource(R.string.support_walkthrough), Modifier.weight(1f))
         }
-
-        OliveBlock(OliveTint.Lilac) {
+        com.olive.app.ui.shared.LocalPrivateBarFooter.current?.invoke()
+        FormColumn(scrollResetKey = "walkthrough_toc", topPadding = OliveSpace.sm) {
+        OliveBlock(OliveTint.Plum) {
             Text(
                 stringResource(R.string.v4_wt_subtitle),
                 style = MaterialTheme.typography.bodyLarge,
@@ -495,8 +496,8 @@ internal fun SafeWalkthroughScreen(
         ) {
             // Numbered up front so recomposing one section cannot shift the numbering.
             val ordered = groups.flatMap { it.topics }
-            // Each section is its own colour block, with its rows as one white card.
-            val blockTints = listOf(OliveTint.Mint, OliveTint.Sun, OliveTint.Rose, OliveTint.Sky, OliveTint.Lilac)
+            // Each section is its own card, with its rows in a quieter card.
+            val blockTints = listOf(OliveTint.Olive, OliveTint.Gold, OliveTint.Clay, OliveTint.Sky, OliveTint.Plum)
             groups.forEachIndexed { groupIndex, group ->
                 OliveBlock(blockTints[groupIndex % blockTints.size], title = stringResource(group.category.labelRes)) {
                     OliveSection {
@@ -513,6 +514,7 @@ internal fun SafeWalkthroughScreen(
                 }
             }
         }
+    }
     }
 }
 

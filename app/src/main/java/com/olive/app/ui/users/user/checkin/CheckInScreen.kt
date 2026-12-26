@@ -5,15 +5,33 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import android.text.format.DateFormat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Surface
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Info
@@ -26,7 +44,7 @@ import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.olive.app.ui.shared.OliveFilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -61,11 +79,15 @@ import com.olive.app.data.checkin.CheckInState
 import com.olive.app.data.checkin.CheckInStore
 import com.olive.app.data.checkin.minutesUntil
 import com.olive.app.ui.shared.AccessibleMessage
+import com.olive.app.ui.shared.ElevatedPaper
+import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.LocalizedIcon as Icon
+import com.olive.app.ui.shared.OliveArrive
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveIconButton as IconButton
+import com.olive.app.ui.shared.OliveLevel
 import com.olive.app.ui.shared.OliveNotice
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
+import com.olive.app.ui.shared.OliveProgressTrack
 import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveRow
 import com.olive.app.ui.shared.OliveSection
@@ -73,11 +95,15 @@ import com.olive.app.ui.shared.OliveSheet
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.OliveTileColor
+import com.olive.app.ui.shared.oliveAppear
+import com.olive.app.ui.shared.oliveBlockShape
 import com.olive.app.ui.shared.oliveFilterChipBorder
 import com.olive.app.ui.shared.oliveFilterChipColors
+import com.olive.app.ui.shared.oliveFreshen
+import com.olive.app.ui.shared.oliveLayer
 import com.olive.app.ui.shared.oliveTextFieldColors
-import com.olive.app.ui.users.shared.navigation.FormColumn
-import com.olive.app.ui.users.shared.navigation.Heading
+import com.olive.app.ui.shared.rememberOliveMotion
+import com.olive.app.ui.users.user.dashboard.PrivateFormPage
 import com.olive.app.ui.users.shared.navigation.LocalSafeSystemLauncher
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
@@ -90,11 +116,10 @@ import kotlinx.coroutines.delay
 /** One page for the whole timer: setting it up, watching it run, and what happened after it ran out. */
 @Composable
 internal fun CheckInScreen(session: SessionViewModel) {
-    FormColumn {
-        IconButton(onClick = session.navigation::back, modifier = Modifier.testTag("check_in_back")) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.ui_previous_safe_page))
-        }
-        Heading(stringResource(R.string.fb_checkin_title), stringResource(R.string.fb_checkin_subtitle))
+    PrivateFormPage(
+        stringResource(R.string.fb_checkin_title), session.navigation::back, "check_in_back",
+        stringResource(R.string.fb_checkin_subtitle),
+    ) {
         if (session.localMode) OliveNotice(
             stringResource(R.string.fb_checkin_local_mode), Modifier.testTag("check_in_unavailable"),
             Icons.Outlined.CloudOff, OliveTileColor.Honey,
@@ -198,8 +223,12 @@ internal fun CheckInSetup(
     var place by remember { mutableStateOf(false) }
     var liveMap by remember { mutableStateOf(false) }
 
-    OliveSection(title = stringResource(R.string.fb_checkin_when)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+    OliveSection(Modifier.oliveAppear(0), title = stringResource(R.string.fb_checkin_when)) {
+        FlowRow(
+            Modifier.padding(OliveSpace.md),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        ) {
             CHECK_IN_DURATIONS.forEach { choice ->
                 TimeChip(durationText(choice), minutes == choice, "check_in_minutes_$choice") { minutes = choice; time = null }
             }
@@ -211,9 +240,11 @@ internal fun CheckInSetup(
             ) { pickingTime = true }
         }
     }
-    OliveSection(title = stringResource(R.string.fb_checkin_who)) {
+    OliveSection(Modifier.oliveAppear(1), title = stringResource(R.string.fb_checkin_who)) {
         if (people.isEmpty()) OliveNotice(
-            stringResource(R.string.fb_checkin_no_people), Modifier.testTag("check_in_no_people"), Icons.Outlined.People,
+            stringResource(R.string.fb_checkin_no_people),
+            Modifier.padding(OliveSpace.sm).testTag("check_in_no_people"),
+            Icons.Outlined.People,
         ) {
             OutlinedButton(onContacts, Modifier.testTag("check_in_open_contacts")) { Text(stringResource(R.string.safe_contacts)) }
         }
@@ -231,7 +262,7 @@ internal fun CheckInSetup(
             )
         }
     }
-    OliveSection(title = stringResource(R.string.fb_checkin_what), footer = stringResource(R.string.fb_checkin_private)) {
+    OliveSection(Modifier.oliveAppear(2), title = stringResource(R.string.fb_checkin_what), footer = stringResource(R.string.fb_checkin_private)) {
         SettingsSwitchRow(
             stringResource(R.string.fb_checkin_place), Icons.Outlined.LocationOn, OliveTileColor.Teal, place,
             "check_in_place", stringResource(R.string.fb_checkin_place_info),
@@ -244,8 +275,11 @@ internal fun CheckInSetup(
     }
     OutlinedTextField(
         value = note, onValueChange = { note = it.take(CHECK_IN_MAX_NOTE) },
-        modifier = Modifier.fillMaxWidth().testTag("check_in_note"),
-        label = { Text(stringResource(R.string.fb_checkin_note)) }, minLines = 2, colors = oliveTextFieldColors(),
+        modifier = Modifier.fillMaxWidth().oliveAppear(3).testTag("check_in_note"),
+        label = { Text(stringResource(R.string.fb_checkin_note)) },
+        minLines = 2,
+        shape = MaterialTheme.shapes.large,
+        colors = oliveTextFieldColors(),
     )
     Button(
         {
@@ -259,8 +293,8 @@ internal fun CheckInSetup(
                 else -> onStart(CheckInRequest(length, friends, note, place, liveMap && !liveMapActive))
             }
         },
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("check_in_start"), enabled = !busy,
-    ) { Text(stringResource(if (busy) R.string.fb_checkin_starting else R.string.fb_checkin_start)) }
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).oliveAppear(4).testTag("check_in_start"), enabled = !busy,
+    ) { Text(stringResource(if (busy) R.string.fb_checkin_starting else R.string.fb_checkin_start), fontWeight = FontWeight.SemiBold) }
     if (pickingTime) TimeSheet(time, onDismiss = { pickingTime = false }) {
         time = it
         pickingTime = false
@@ -268,10 +302,10 @@ internal fun CheckInSetup(
 }
 
 @Composable
-private fun TimeChip(label: String, selected: Boolean, tag: String, onClick: () -> Unit) = FilterChip(
+private fun TimeChip(label: String, selected: Boolean, tag: String, onClick: () -> Unit) = OliveFilterChip(
     selected = selected, onClick = onClick, label = { Text(label) },
     modifier = Modifier.heightIn(min = 48.dp).testTag(tag),
-    shape = OlivePill, colors = oliveFilterChipColors(), border = oliveFilterChipBorder(selected),
+    shape = OlivePill, colors = oliveFilterChipColors(selected), border = oliveFilterChipBorder(selected),
 )
 
 @Composable
@@ -287,7 +321,10 @@ private fun TimeSheet(current: LocalTime?, onDismiss: () -> Unit, onChosen: (Loc
     val picker = rememberTimePickerState(start.hour, start.minute, DateFormat.is24HourFormat(context))
     val chosen = LocalTime.of(picker.hour, picker.minute)
     val valid = minutesUntil(chosen, System.currentTimeMillis(), ZoneId.systemDefault()) != null
-    OliveSheet(onDismiss = onDismiss, title = stringResource(R.string.select_time)) {
+    OliveSheet(
+        onDismiss = onDismiss, title = stringResource(R.string.select_time),
+        quickExit = com.olive.app.ui.users.shared.navigation.LocalQuickExit.current,
+    ) {
         Column(
             Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
@@ -324,13 +361,14 @@ internal fun CheckInRunning(
         }
     }
     val late = now >= dueAt
+    CheckInRing(dueAt = dueAt, now = now, late = late)
     OliveNotice(
         when {
             late -> stringResource(R.string.fb_checkin_running_late)
             people.isBlank() -> stringResource(R.string.fb_checkin_running_body_offline, dueText)
             else -> stringResource(R.string.fb_checkin_running_body, dueText, people)
         },
-        Modifier.testTag("check_in_running"), Icons.Outlined.Timer, if (late) OliveTileColor.Rose else OliveTileColor.Sky,
+        Modifier.oliveAppear(1).testTag("check_in_running"), Icons.Outlined.Timer, if (late) OliveTileColor.Rose else OliveTileColor.Sky,
         title = stringResource(R.string.fb_checkin_running_title),
     )
     if (ending) OliveNotice(
@@ -340,14 +378,83 @@ internal fun CheckInRunning(
         stringResource(R.string.fb_checkin_unconfirmed), Modifier.testTag("check_in_offline"),
         Icons.Outlined.CloudOff, OliveTileColor.Honey,
     )
-    Button(onOk, Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("check_in_ok"), enabled = !busy) {
-        Text(stringResource(R.string.fb_checkin_ok), style = MaterialTheme.typography.titleLarge)
+    Button(onOk, Modifier.fillMaxWidth().heightIn(min = 68.dp).oliveAppear(2).testTag("check_in_ok"), enabled = !busy) {
+        Icon(Icons.Outlined.CheckCircle, null, Modifier.size(26.dp))
+        Spacer(Modifier.width(OliveSpace.sm))
+        Text(stringResource(R.string.fb_checkin_ok), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     }
-    OutlinedButton(onExtend, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("check_in_extend"), enabled = !busy) {
+    OutlinedButton(onExtend, Modifier.fillMaxWidth().heightIn(min = 48.dp).oliveAppear(3).testTag("check_in_extend"), enabled = !busy) {
         Text(stringResource(R.string.fb_checkin_extend, CHECK_IN_EXTRA_MINUTES))
     }
-    TextButton(onCancel, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("check_in_cancel"), enabled = !busy) {
+    TextButton(onCancel, Modifier.fillMaxWidth().heightIn(min = 48.dp).oliveAppear(3).testTag("check_in_cancel"), enabled = !busy) {
         Text(stringResource(R.string.fb_checkin_cancel))
+    }
+}
+
+/** A full ring is one hour. */
+private const val RING_MILLIS = 3_600_000L
+
+/**
+ * Time left, inside a ring that empties during the last hour. It means the same whenever the page is opened.
+ */
+@Composable
+private fun CheckInRing(dueAt: Long, now: Long, late: Boolean) {
+    val motion = rememberOliveMotion()
+    val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val left = ((dueAt - now).toFloat() / RING_MILLIS).coerceIn(0f, 1f)
+    val minutes = ((dueAt - now + 59_999L) / 60_000L).toInt().coerceAtLeast(0)
+    // The ring eases to each new value, and jumps when the phone has animations off.
+    val fraction by animateFloatAsState(
+        targetValue = left,
+        animationSpec = if (motion) tween(600, easing = OliveArrive) else snap(),
+        label = "Check-in ring",
+    )
+    val color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val track = OliveProgressTrack
+    val shape = oliveBlockShape()
+    val readout = listOfNotNull(
+        durationText(minutes / 60 * 60).takeIf { minutes >= 60 },
+        durationText(minutes % 60).takeIf { minutes % 60 > 0 },
+    ).joinToString("\n")
+    Surface(
+        Modifier.fillMaxWidth().oliveAppear(0).oliveLayer(OliveLevel.Card, shape),
+        shape = shape,
+        color = ElevatedPaper,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(OliveSpace.xl),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        ) {
+            Box(Modifier.size(if (largeText) 156.dp else 196.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+                    val stroke = 14.dp.toPx()
+                    val inset = stroke / 2f
+                    val arc = Size(size.width - stroke, size.height - stroke)
+                    val cap = Stroke(width = stroke, cap = StrokeCap.Round)
+                    drawArc(track, -90f, 360f, false, Offset(inset, inset), arc, style = cap)
+                    drawArc(color, -90f, 360f * fraction, false, Offset(inset, inset), arc, style = cap)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+                    Icon(Icons.Outlined.Timer, null, Modifier.size(32.dp), color)
+                    if (!late && !largeText && readout.isNotEmpty()) Text(
+                        readout,
+                        Modifier.oliveFreshen(minutes),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (!late && largeText && readout.isNotEmpty()) Text(
+                readout,
+                Modifier.oliveFreshen(minutes),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -355,17 +462,17 @@ internal fun CheckInRunning(
 internal fun CheckInSent(sentTo: String, missed: String, busy: Boolean, onTellOk: () -> Unit, onClose: () -> Unit) {
     OliveNotice(
         if (sentTo.isBlank()) stringResource(R.string.fb_checkin_sent_nobody) else stringResource(R.string.fb_checkin_sent_body, sentTo),
-        Modifier.testTag("check_in_sent"), Icons.Outlined.WarningAmber, OliveTileColor.Rose,
+        Modifier.oliveAppear(0).testTag("check_in_sent"), Icons.Outlined.WarningAmber, OliveTileColor.Rose,
         title = stringResource(R.string.fb_checkin_sent_title),
     )
     if (missed.isNotBlank()) OliveNotice(
-        stringResource(R.string.fb_checkin_sent_missed, missed), Modifier.testTag("check_in_missed"),
+        stringResource(R.string.fb_checkin_sent_missed, missed), Modifier.oliveAppear(1).testTag("check_in_missed"),
         Icons.Outlined.Info, OliveTileColor.Honey,
     )
     if (sentTo.isNotBlank()) Button(
-        onTellOk, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("check_in_tell_ok"), enabled = !busy,
-    ) { Text(stringResource(R.string.fb_checkin_tell_ok)) }
-    OutlinedButton(onClose, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("check_in_close"), enabled = !busy) {
+        onTellOk, Modifier.fillMaxWidth().heightIn(min = 52.dp).oliveAppear(2).testTag("check_in_tell_ok"), enabled = !busy,
+    ) { Text(stringResource(R.string.fb_checkin_tell_ok), fontWeight = FontWeight.SemiBold) }
+    OutlinedButton(onClose, Modifier.fillMaxWidth().heightIn(min = 48.dp).oliveAppear(2).testTag("check_in_close"), enabled = !busy) {
         Text(stringResource(R.string.close))
     }
 }

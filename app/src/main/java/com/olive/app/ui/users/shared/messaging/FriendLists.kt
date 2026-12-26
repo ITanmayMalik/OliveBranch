@@ -12,6 +12,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyItemScope
@@ -43,7 +44,6 @@ import com.olive.app.R
 import com.olive.app.data.messaging.DirectoryUser
 import com.olive.app.data.messaging.Friend
 import com.olive.app.data.messaging.FriendRequest
-import com.olive.app.ui.session.inviteLimitReached
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.users.shared.navigation.SessionMessages
@@ -154,7 +154,7 @@ internal fun LazyListScope.friendRequestLists(session: SessionViewModel) {
                 icon = Icons.Outlined.PersonAdd,
                 title = stringResource(R.string.inbox_rail_requests_empty_title),
                 message = stringResource(R.string.inbox_rail_requests_empty_message),
-                tint = OliveTint.Sun,
+                tint = OliveTint.Gold,
                 modifier = Modifier.padding(bottom = OliveSpace.lg),
             )
         }
@@ -182,13 +182,11 @@ private fun CollapsibleFriendHeader(
     onClick: () -> Unit,
 ) {
     val description = stringResource(if (expanded) R.string.support_expanded else R.string.support_collapsed)
-    val dark = LocalOliveDark.current
-    Surface(
+    OliveActionSurface(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = if (dark) ElevatedPaper else OliveDepth.pearl,
+        shape = MaterialTheme.shapes.large,
+        color = ElevatedPaper,
         modifier = Modifier.fillMaxWidth()
-            .oliveLayer(OliveLevel.Group, MaterialTheme.shapes.medium)
             .semantics {
                 stateDescription = description
                 if (announcePolite) liveRegion = LiveRegionMode.Polite
@@ -320,14 +318,27 @@ private fun LazyItemScope.FriendRow(
     onNoteTargets: (List<DirectoryUser>) -> Unit,
 ) {
     val messageLabel = stringResource(R.string.message)
-    // The friend row is one white rounded card, with the note button inside it.
+    val shape = MaterialTheme.shapes.large
+    val rowSource = rememberOliveInteraction()
+    // The friend row is one raised rounded card, with the note button inside it.
     Row(
-        Modifier.animateItem().fillMaxWidth().clip(MaterialTheme.shapes.large).background(ElevatedPaper),
+        Modifier.animateItem().fillMaxWidth()
+            .oliveLayer(OliveLevel.Card, shape)
+            .clip(shape)
+            .background(ElevatedPaper),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            Modifier.weight(1f).clip(MaterialTheme.shapes.large)
-                .clickable(enabled = !session.messages.busy, onClickLabel = messageLabel, role = Role.Button) {
+            Modifier.weight(1f)
+                .olivePress(rowSource, enabled = !session.messages.busy, depth = .018f)
+                .clip(shape)
+                .clickable(
+                    interactionSource = rowSource,
+                    indication = LocalIndication.current,
+                    enabled = !session.messages.busy,
+                    onClickLabel = messageLabel,
+                    role = Role.Button,
+                ) {
                     session.messages.startConversation(friend)
                 }
                 .testTag("friend_" + friend.uid)
@@ -370,7 +381,7 @@ internal fun AddSomeoneSheet(session: SessionViewModel, onDismiss: () -> Unit) {
                 modifier = Modifier.weight(1f, fill = false),
                 cachedInvite = invites.cached(uid),
             )
-            com.olive.app.ui.shared.OliveTextButton(onClick = { sharing = false }) { Text(stringResource(R.string.back)) }
+            TextButton(onClick = { sharing = false }) { Text(stringResource(R.string.back)) }
         } else {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -398,8 +409,8 @@ internal fun AddSomeoneSheet(session: SessionViewModel, onDismiss: () -> Unit) {
                 Button(
                     onClick = onDismiss,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = OliveTint.Sun.soft,
-                        contentColor = OliveTint.Sun.solid,
+                        containerColor = OliveTint.Gold.soft,
+                        contentColor = OliveTint.Gold.solid,
                     ),
                     modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(min = 160.dp)
                         .testTag("add_someone_done"),

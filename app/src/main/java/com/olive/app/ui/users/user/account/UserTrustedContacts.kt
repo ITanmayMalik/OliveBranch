@@ -1,6 +1,10 @@
 // Trusted contacts: a compact card per person with map actions, a hint while the list is empty, and the add form.
 package com.olive.app.ui.users.user.account
 
+import com.olive.app.ui.shared.OliveHairline
+import com.olive.app.ui.shared.ElevatedPaper
+import com.olive.app.ui.shared.OliveLevel
+import com.olive.app.ui.shared.oliveLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -8,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.HorizontalDivider
@@ -50,29 +53,32 @@ import com.olive.app.data.account.SafeContact
 import com.olive.app.data.account.UserProfile
 import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.OliveAvatar
+import com.olive.app.ui.shared.OliveDestructiveButton
+import com.olive.app.ui.shared.OliveEmptyState
+import com.olive.app.ui.shared.OliveFilledTonalButton
+import com.olive.app.ui.shared.OliveOutlinedButton
+import com.olive.app.ui.shared.oliveAppear
+import androidx.compose.material.icons.outlined.People
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.walkthroughTarget
 import com.olive.app.ui.users.shared.navigation.Field
-import com.olive.app.ui.users.shared.navigation.FormColumn
-import com.olive.app.ui.users.shared.navigation.Heading
+import com.olive.app.ui.users.user.dashboard.PrivateFormPage
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.navigation.Status
 import com.olive.app.ui.users.shared.safetyplan.TrustedContactLinkPicker
 import com.olive.app.ui.users.shared.safetyplan.contactDetailsValid
 import com.olive.app.ui.users.shared.safetyplan.partialSafeContact
-import com.olive.app.ui.users.user.dashboard.OliveHint
 import com.olive.app.ui.users.user.location.ContactPlaceRequest
 import java.util.UUID
 
-/** Colour blocks for the contacts, used in turn. */
-private val contactTints = listOf(OliveTint.Sun, OliveTint.Sky, OliveTint.Rose, OliveTint.Mint)
+/** Accent colours for the contacts, used in turn. */
+private val contactTints = listOf(OliveTint.Gold, OliveTint.Sky, OliveTint.Clay, OliveTint.Olive)
 
 /**
  * Trusted people can be added or cleaned up here, but the app never auto-calls or auto-messages them. Each person
@@ -106,20 +112,17 @@ internal fun ContactEditor(session: SessionViewModel, profile: UserProfile) {
         linkedUid = ""
         showErrors = false
     }
-    FormColumn {
-        IconButton(onClick = session.navigation::back, modifier = Modifier.testTag("trusted_contacts_back")) {
-            Icon(
-                Icons.AutoMirrored.Outlined.ArrowBack,
-                stringResource(R.string.ui_previous_safe_page)
-            )
-        }
-        Heading(
-            uiText(R.string.safe_contacts),
-            uiText(R.string.save_trusted_people_here_olive_does_not_send_messages_or_make_calls)
-        )
+    PrivateFormPage(
+        title = uiText(R.string.safe_contacts),
+        onBack = session.navigation::back,
+        backTag = "trusted_contacts_back",
+        subtitle = uiText(R.string.save_trusted_people_here_olive_does_not_send_messages_or_make_calls),
+    ) {
         profile.contacts.forEachIndexed { index, contact ->
             ContactCard(
                 contact = contact,
+                // Only the first few cards rise in; the rest appear at once.
+                modifier = if (index < 3) Modifier.oliveAppear(index) else Modifier,
                 tint = contactTints[index % contactTints.size],
                 username = session.messages.friends.firstOrNull { it.uid == contact.linkedUid }?.username,
                 busy = session.busy,
@@ -163,9 +166,11 @@ internal fun ContactEditor(session: SessionViewModel, profile: UserProfile) {
             )
         }
         // Only an empty list gets a hint, and the real add form follows it.
-        if (profile.contacts.isEmpty()) OliveHint(
-            uiText(R.string.fb_home_contacts_hint),
-            Modifier.testTag("contacts_hint"),
+        if (profile.contacts.isEmpty()) OliveEmptyState(
+            icon = Icons.Outlined.People,
+            title = uiText(R.string.add_a_contact),
+            message = uiText(R.string.fb_home_contacts_hint),
+            modifier = Modifier.testTag("contacts_hint"),
         )
         Text(
             if (editing == null) uiText(R.string.add_a_contact) else uiText(R.string.edit_contact),
@@ -268,11 +273,12 @@ private fun ContactCard(
     onOpenMap: (directions: Boolean) -> Unit,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
-        Modifier.fillMaxWidth().testTag("trusted_contact_${contact.id}"),
+        modifier.fillMaxWidth().testTag("trusted_contact_${contact.id}").oliveLayer(OliveLevel.Card, MaterialTheme.shapes.large),
         shape = MaterialTheme.shapes.large,
-        color = tint.soft,
+        color = ElevatedPaper,
         contentColor = Ink,
     ) {
         Column(Modifier.padding(start = OliveSpace.md, end = OliveSpace.md, top = OliveSpace.md, bottom = OliveSpace.xs)) {
@@ -299,19 +305,23 @@ private fun ContactCard(
                     }
                 }
             }
-            HorizontalDivider(Modifier.padding(top = OliveSpace.sm), color = tint.solid.copy(alpha = 0.25f))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+            HorizontalDivider(Modifier.padding(top = OliveSpace.sm), color = OliveHairline)
+            FlowRow(
+                Modifier.padding(vertical = OliveSpace.xs),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            ) {
                 val shared = contact.safeToStay && contact.linkedUid.isNotBlank()
-                if (contact.address.isNotBlank() || shared) TextButton(
+                if (contact.address.isNotBlank() || shared) OliveFilledTonalButton(
                     onClick = { onOpenMap(false) },
                     modifier = Modifier.testTag("contact_map_${contact.id}"),
                 ) { Text(stringResource(R.string.contacts_fb_map)) }
-                if (contact.address.isNotBlank()) TextButton(
+                if (contact.address.isNotBlank()) OliveFilledTonalButton(
                     onClick = { onOpenMap(true) },
                     modifier = Modifier.testTag("contact_directions_${contact.id}"),
                 ) { Text(stringResource(R.string.map4_directions)) }
-                TextButton(onClick = onEdit, enabled = !busy) { Text(stringResource(R.string.edit)) }
-                TextButton(onClick = onRemove, enabled = !busy) { Text(stringResource(R.string.remove)) }
+                OliveOutlinedButton(onClick = onEdit, enabled = !busy) { Text(stringResource(R.string.edit)) }
+                OliveDestructiveButton(onClick = onRemove, enabled = !busy) { Text(stringResource(R.string.remove)) }
             }
         }
     }

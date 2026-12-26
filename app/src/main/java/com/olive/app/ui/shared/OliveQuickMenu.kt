@@ -1,16 +1,17 @@
 // Round menu button at the bottom start and the pop-up menu it opens, shared across all four roles.
 package com.olive.app.ui.shared
 
+import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -52,7 +53,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -93,7 +93,7 @@ internal data class OliveQuickMenuItem(
 private val ToggleSize = 56.dp
 
 /** Delay between one menu row appearing and the next. */
-private const val RowStaggerMillis = 45
+private const val RowStaggerMillis = 32
 
 /** Space the '+' button adds under itself, above the caller's offset. */
 private val ToggleLift = 4.dp
@@ -124,9 +124,9 @@ internal fun BoxScope.OliveQuickMenuOverlay(
     val dark = LocalOliveDark.current
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val menuTitle = stringResource(R.string.support_menu)
-    val rotation by animateFloatAsState(
+    val rotation = animateFloatAsState(
         targetValue = if (expanded) 45f else 0f,
-        animationSpec = if (motion) tween(200, easing = FastOutSlowInEasing) else snap(),
+        animationSpec = if (motion) spring(dampingRatio = .62f, stiffness = 420f) else snap(),
         label = "quick menu toggle rotation",
     )
     // Registered on opening, so Back closes the menu before any page that was opened after this overlay.
@@ -141,8 +141,8 @@ internal fun BoxScope.OliveQuickMenuOverlay(
     }
     AnimatedVisibility(
         visible = expanded,
-        enter = if (motion) fadeIn(tween(150)) else EnterTransition.None,
-        exit = if (motion) fadeOut(tween(120)) else ExitTransition.None,
+        enter = if (motion) fadeIn(tween(240)) else EnterTransition.None,
+        exit = if (motion) fadeOut(tween(200)) else ExitTransition.None,
     ) {
         val dismissSource = remember { MutableInteractionSource() }
         Box(
@@ -171,7 +171,8 @@ internal fun BoxScope.OliveQuickMenuOverlay(
         val grow by transition.animateFloat(
             transitionSpec = {
                 if (!motion) snap()
-                else tween(if (targetState == EnterExitState.Visible) 280 else 220, easing = FastOutSlowInEasing)
+                else if (targetState == EnterExitState.Visible) tween(320, easing = OliveArrive)
+                else tween(200, easing = OliveLeave)
             },
             label = "quick menu grow",
         ) { if (it == EnterExitState.Visible) 1f else 0f }
@@ -190,7 +191,8 @@ internal fun BoxScope.OliveQuickMenuOverlay(
                     scaleY = scale
                     alpha = (grow * 2.5f).coerceIn(0f, 1f)
                 }
-                .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {}),
+                .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})
+                .oliveLayer(OliveLevel.Floating, cardShape),
             shape = cardShape,
             color = ElevatedPaper,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -203,9 +205,9 @@ internal fun BoxScope.OliveQuickMenuOverlay(
                     AnimatedVisibility(
                         visibleState = shown,
                         enter = if (!motion) EnterTransition.None else
-                            expandVertically(tween(200, wait, FastOutSlowInEasing), expandFrom = Alignment.Top) +
-                                fadeIn(tween(160, wait)) +
-                                slideInVertically(tween(200, wait, FastOutSlowInEasing)) { it / 3 },
+                            expandVertically(tween(260, wait, OliveArrive), expandFrom = Alignment.Top) +
+                                fadeIn(tween(200, wait)) +
+                                slideInVertically(tween(300, wait, OliveArrive)) { it / 3 },
                         exit = ExitTransition.None,
                     ) {
                         Box(Modifier.padding(top = if (index == 0) 0.dp else 8.dp)) {
@@ -224,22 +226,27 @@ internal fun BoxScope.OliveQuickMenuOverlay(
     val toggleLabel = stringResource(if (expanded) R.string.support_close_menu else R.string.support_open_menu)
     val toggleState = stringResource(if (expanded) R.string.support_expanded else R.string.support_collapsed)
     // The button would rise with the keyboard and sit on top of Send, so it steps aside while typing.
+    val toggleSource = rememberOliveInteraction()
     if (!typing || expanded) FloatingActionButton(
         onClick = { onExpanded(!expanded) },
+        interactionSource = toggleSource,
         shape = CircleShape,
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        // Flat, like the rest of the Expressive look: no shadow on the trigger either.
+        containerColor = ElevatedPaper,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        // Raised like Quick Exit, but in the card colour so Quick Exit stays the strongest button.
         elevation = FloatingActionButtonDefaults.elevation(
-            defaultElevation = 0.dp,
-            pressedElevation = 0.dp,
-            focusedElevation = 0.dp,
-            hoveredElevation = 0.dp,
+            defaultElevation = 6.dp,
+            pressedElevation = 2.dp,
+            focusedElevation = 6.dp,
+            hoveredElevation = 6.dp,
         ),
         modifier = Modifier.align(Alignment.BottomStart)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
             .padding(start = OliveSpace.lg, bottom = bottomOffset + ToggleLift)
+            .olivePress(toggleSource, depth = .06f)
             .size(ToggleSize)
+            // Shadows vanish on dark pages, so the button gets a lighter edge there.
+            .border(1.dp, if (dark) Color.White.copy(alpha = .20f) else OliveHairline, CircleShape)
             .walkthroughTarget(toggleTag)
             .testTag(toggleTag)
             .accessibilityTraversal(AccessibilityTraversalOrder.PersistentActions)
@@ -248,28 +255,30 @@ internal fun BoxScope.OliveQuickMenuOverlay(
                 stateDescription = toggleState
             },
     ) {
-        Icon(Icons.Outlined.Add, null, Modifier.size(30.dp).rotate(rotation))
+        Icon(Icons.Outlined.Add, null, Modifier.size(30.dp).graphicsLayer { rotationZ = rotation.value })
     }
 }
 
 @Composable
 private fun OliveQuickMenuRow(item: OliveQuickMenuItem, modifier: Modifier = Modifier, onActivate: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    // Each row is a colour block of its feature's family, with the matching playful shape behind its icon.
-    val family = if (item.emergency) OliveTint.Rose else oliveTintOf(item.tint) ?: OliveTint.Lilac
-    val shape = if (item.emergency) OliveShapes.Burst else oliveShapeOf(item.tint)
-    val container = if (item.enabled) family.soft else ElevatedPaper
+    // Colour stays on the icon, so the list reads as one calm menu.
+    val family = if (item.emergency) OliveTint.Clay else oliveTintOf(item.tint) ?: OliveTint.Plum
+    val container = ElevatedPaper
     val content = when {
         !item.enabled -> scheme.onSurfaceVariant
         else -> scheme.onSurface
     }
+    val source = rememberOliveInteraction()
     Surface(
         onClick = onActivate,
+        interactionSource = source,
         enabled = item.enabled,
         shape = oliveCorners(24.dp),
         color = container,
         contentColor = content,
-        modifier = modifier.fillMaxWidth().walkthroughTarget(item.testTag).testTag(item.testTag),
+        modifier = modifier.fillMaxWidth().olivePress(source, item.enabled, depth = .02f)
+            .walkthroughTarget(item.testTag).testTag(item.testTag),
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp)
@@ -277,12 +286,12 @@ private fun OliveQuickMenuRow(item: OliveQuickMenuItem, modifier: Modifier = Mod
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            OliveShapeIcon(item.icon, family, shape, size = 44.dp, solid = item.enabled)
+            OliveShapeIcon(item.icon, family, size = 44.dp, solid = item.emergency && item.enabled)
             Text(
                 stringResource(item.labelRes),
                 Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (item.emergency) FontWeight.SemiBold else FontWeight.Medium,
+                fontWeight = if (item.emergency) FontWeight.Bold else FontWeight.SemiBold,
                 color = content,
             )
             Icon(

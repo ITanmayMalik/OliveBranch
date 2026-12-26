@@ -1,11 +1,13 @@
 // Draws readable 14-day activity and nutrition history graphs.
 package com.olive.app.ui.covers.fitness
 
-import com.olive.app.ui.shared.OliveCard as Card
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -14,9 +16,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,10 +27,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -38,19 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
-import com.olive.app.ui.shared.BurnedOrange
-import com.olive.app.ui.shared.CarbohydrateGold
-import com.olive.app.ui.shared.DistanceGreen
-import com.olive.app.ui.shared.EatenBrown
-import com.olive.app.ui.shared.FatPlum
-import com.olive.app.ui.shared.FitnessAccent
-import com.olive.app.ui.shared.FitnessSurface
-import com.olive.app.ui.shared.Ink
-import com.olive.app.ui.shared.LightSage
-import com.olive.app.ui.shared.LocalOliveDark
-import com.olive.app.ui.shared.Muted
-import com.olive.app.ui.shared.OliveProgressTrack
-import com.olive.app.ui.shared.ProteinGreen
+import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.ceil
@@ -78,29 +71,20 @@ private data class ChartAxisScale(
 
 /**
  * Draws the fitness history charts for the fitness cover.
+ *
+ * @param full Includes the title and the steps chart. The history page leaves both out, since it already shows them.
  */
 @Composable
-internal fun FitnessHistoryCharts(days: List<FitnessHistoryDay>) {
+internal fun FitnessHistoryCharts(days: List<FitnessHistoryDay>, full: Boolean = true) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        FitnessHistoryHeader()
-        FitnessStepsHistoryCard(days)
+        if (full) {
+            FitnessHistoryHeader()
+            FitnessStepsHistoryCard(days)
+        }
         FitnessDistanceHistoryCard(days)
         FitnessCaloriesHistoryCard(days)
         FitnessMacrosHistoryCard(days)
     }
-}
-
-/**
- * Emits the fitness history header and each chart card as individual lazy items so charts compose on scroll.
- *
- * @receiver The lazy list scope receiving the chart items.
- */
-internal fun LazyListScope.fitnessHistoryCharts(days: List<FitnessHistoryDay>) {
-    item(key = "history_header") { FitnessHistoryHeader() }
-    item(key = "history_steps") { FitnessStepsHistoryCard(days) }
-    item(key = "history_distance") { FitnessDistanceHistoryCard(days) }
-    item(key = "history_calories") { FitnessCaloriesHistoryCard(days) }
-    item(key = "history_macros") { FitnessMacrosHistoryCard(days) }
 }
 
 /**
@@ -112,14 +96,14 @@ private fun FitnessHistoryHeader() {
         Text(
             text = stringResource(R.string.fitness_history_title),
             style = MaterialTheme.typography.titleLarge,
-            color = Ink,
+            color = FitColors.ink,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.semantics { heading() },
         )
         Text(
             text = stringResource(R.string.fitness_history_description),
             style = MaterialTheme.typography.bodyMedium,
-            color = Muted,
+            color = FitColors.subtle,
         )
     }
 }
@@ -135,11 +119,12 @@ private fun FitnessStepsHistoryCard(days: List<FitnessHistoryDay>) {
     HistoryLineChartCard(
         title = stringResource(R.string.fitness_steps),
         unit = stepsUnit,
+        tone = FitTone.Ember,
         days = days,
         series = listOf(
             HistorySeries(
                 stringResource(R.string.fitness_steps),
-                FitnessAccent,
+                FitTone.Ember.vivid,
                 days.map { it.steps.toFloat() },
             )
         ),
@@ -159,11 +144,12 @@ private fun FitnessDistanceHistoryCard(days: List<FitnessHistoryDay>) {
     HistoryLineChartCard(
         title = stringResource(R.string.distance),
         unit = kilometresUnit,
+        tone = FitTone.Sky,
         days = days,
         series = listOf(
             HistorySeries(
                 stringResource(R.string.distance),
-                DistanceGreen,
+                FitTone.Sky.vivid,
                 days.map(FitnessHistoryDay::distanceKm),
             )
         ),
@@ -183,16 +169,17 @@ private fun FitnessCaloriesHistoryCard(days: List<FitnessHistoryDay>) {
     HistoryLineChartCard(
         title = stringResource(R.string.calories),
         unit = kilocaloriesUnit,
+        tone = FitTone.Ember,
         days = days,
         series = listOf(
             HistorySeries(
                 stringResource(R.string.fitness_calories_burned),
-                BurnedOrange,
+                FitTone.Ember.vivid,
                 days.map(FitnessHistoryDay::caloriesBurned),
             ),
             HistorySeries(
                 stringResource(R.string.fitness_calories_eaten),
-                EatenBrown,
+                FitTone.Sky.vivid,
                 days.map(FitnessHistoryDay::caloriesEaten),
             ),
         ),
@@ -212,21 +199,22 @@ private fun FitnessMacrosHistoryCard(days: List<FitnessHistoryDay>) {
     HistoryLineChartCard(
         title = stringResource(R.string.fitness_macros),
         unit = gramsUnit,
+        tone = FitTone.Slate,
         days = days,
         series = listOf(
             HistorySeries(
                 stringResource(R.string.protein),
-                ProteinGreen,
+                FitTone.Teal.vivid,
                 days.map(FitnessHistoryDay::proteinGrams),
             ),
             HistorySeries(
                 stringResource(R.string.fitness_carbs),
-                CarbohydrateGold,
+                FitTone.Ember.vivid,
                 days.map(FitnessHistoryDay::carbohydrateGrams),
             ),
             HistorySeries(
                 stringResource(R.string.fat),
-                FatPlum,
+                FitTone.Slate.vivid,
                 days.map(FitnessHistoryDay::fatGrams),
             ),
         ),
@@ -242,6 +230,7 @@ private fun FitnessMacrosHistoryCard(days: List<FitnessHistoryDay>) {
  * @param valueText Formats a raw series value for the legend and labels.
  * @param useBars Whether to use bars.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HistoryLineChartCard(
     title: String,
@@ -250,6 +239,7 @@ private fun HistoryLineChartCard(
     series: List<HistorySeries>,
     valueText: (Float) -> String,
     useBars: Boolean,
+    tone: FitTone,
 ) {
     val highestValue = series.maxOfOrNull { line -> line.values.maxOrNull() ?: 0f }
         ?.coerceAtLeast(1f) ?: 1f
@@ -278,50 +268,43 @@ private fun HistoryLineChartCard(
         }
     }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = FitnessCardShape,
-        colors = CardDefaults.cardColors(containerColor = FitnessSurface),
-        border = FitnessCardBorder,
-        elevation = FitnessCardElevation,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    val empty = series.all { line -> line.values.none { it > 0f } }
+    FitCard(Modifier.fillMaxWidth(), spacing = FitSpace.md) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().clearAndSetSemantics {
+                contentDescription = overviewDescription
+            },
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().clearAndSetSemantics {
-                    contentDescription = overviewDescription
-                },
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        stringResource(R.string.fitness_history_daily_total),
-                        color = Muted,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    stringResource(
-                        R.string.fitness_history_max,
-                        valueText(highestValue),
-                        unit,
-                    ),
-                    color = Muted,
+                    stringResource(R.string.fitness_history_daily_total),
+                    color = FitColors.subtle,
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
+            if (!empty) FitChip(
+                stringResource(R.string.fitness_history_max, valueText(highestValue), unit),
+                tone,
+            )
+        }
 
-            Row(
-                modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                series.forEach { line -> HistoryLegendItem(line, unit, valueText) }
-            }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            series.forEach { line -> HistoryLegendItem(line, unit, valueText) }
+        }
 
+        if (empty) Text(
+            stringResource(R.string.fitness_fitpages_no_history),
+            color = FitColors.subtle,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+
+        else {
             HistoryChart(
                 series = series,
                 axisScale = axisScale,
@@ -351,14 +334,14 @@ private fun HistoryLegendItem(
     ) {
         Spacer(Modifier.size(12.dp).background(series.color, CircleShape))
         Column {
-            Text(series.name, color = Ink, style = MaterialTheme.typography.labelMedium)
+            Text(series.name, color = FitColors.ink, style = MaterialTheme.typography.labelMedium)
             Text(
                 stringResource(
                     R.string.fitness_history_latest,
                     valueText(series.values.lastOrNull() ?: 0f),
                     unit,
                 ),
-                color = Muted,
+                color = FitColors.subtle,
                 style = MaterialTheme.typography.labelSmall,
             )
         }
@@ -379,8 +362,10 @@ private fun HistoryChart(
     useBars: Boolean,
     valueText: (Float) -> String,
 ) {
-    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-    Row(Modifier.fillMaxWidth().height(145.dp * fontScale.coerceAtLeast(1f))) {
+    val fontScale = LocalDensity.current.fontScale
+    // Bars and lines grow from the baseline the first time the chart shows.
+    val reveal = rememberFitProgress(1f)
+    Row(Modifier.fillMaxWidth().height(160.dp * fontScale.coerceAtLeast(1f))) {
         Column(
             modifier = Modifier.width(52.dp * fontScale.coerceIn(1f, 1.65f)).fillMaxHeight().padding(vertical = 8.dp)
                 .clearAndSetSemantics { },
@@ -391,17 +376,13 @@ private fun HistoryChart(
             axisScale.labelsDescending.forEach { axisValue ->
                 Text(
                     text = valueText(axisValue),
-                    color = Muted,
+                    color = FitColors.subtle,
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
         }
         Spacer(Modifier.width(8.dp))
-        val chartGridColor = if (LocalOliveDark.current) {
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f)
-        } else {
-            LightSage.copy(alpha = 0.7f)
-        }
+        val chartGridColor = FitColors.hairline
         Canvas(
             modifier = Modifier.weight(1f).fillMaxHeight().clearAndSetSemantics {
                 contentDescription = description
@@ -428,7 +409,7 @@ private fun HistoryChart(
             if (useBars) {
                 drawHistoryBars(
                     series,
-                    axisScale.maximum,
+                    axisScale.maximum / reveal.value.coerceAtLeast(.001f),
                     horizontalPadding,
                     verticalPadding,
                     chartWidth,
@@ -448,7 +429,7 @@ private fun HistoryChart(
                     }
                     val x = horizontalPadding + chartWidth * fraction
                     val safeValue = value.takeIf(Float::isFinite)?.coerceAtLeast(0f) ?: 0f
-                    val y = verticalPadding + chartHeight * (1f - safeValue / axisScale.maximum)
+                    val y = verticalPadding + chartHeight * (1f - reveal.value * safeValue / axisScale.maximum)
                     if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
                 drawPath(
@@ -467,7 +448,7 @@ private fun HistoryChart(
                     }
                     val x = horizontalPadding + chartWidth * fraction
                     val safeValue = value.takeIf(Float::isFinite)?.coerceAtLeast(0f) ?: 0f
-                    val y = verticalPadding + chartHeight * (1f - safeValue / axisScale.maximum)
+                    val y = verticalPadding + chartHeight * (1f - reveal.value * safeValue / axisScale.maximum)
                     drawCircle(line.color, radius = 3.dp.toPx(), center = Offset(x, y))
                 }
             }
@@ -512,7 +493,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHistoryBars(
     if (dayCount == 0) return
     val groupWidth = chartWidth / dayCount.toFloat()
     val barCount = series.size.coerceAtLeast(1)
-    val barWidth = (groupWidth * 0.58f / barCount).coerceAtLeast(2.dp.toPx())
+    val barWidth = (groupWidth * 0.7f / barCount).coerceAtLeast(2.dp.toPx())
 
     // Give each measure its own position inside the day's bar group.
     series.forEachIndexed { seriesIndex, line ->
@@ -547,15 +528,15 @@ private fun HistoryDateAxis(days: List<FitnessHistoryDay>) {
     Row(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
         Spacer(Modifier.width(50.dp))
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(days.first().date.format(dateFormat), color = Muted, style = MaterialTheme.typography.labelSmall)
-            Text(middle, color = Muted, style = MaterialTheme.typography.labelSmall)
-            Text(days.last().date.format(dateFormat), color = Muted, style = MaterialTheme.typography.labelSmall)
+            Text(days.first().date.format(dateFormat), color = FitColors.subtle, style = MaterialTheme.typography.labelSmall)
+            Text(middle, color = FitColors.subtle, style = MaterialTheme.typography.labelSmall)
+            Text(days.last().date.format(dateFormat), color = FitColors.subtle, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
 
 /**
- * Shows today's movement summary and the 14-day activity graphs.
+ * The activity page's leading card: today's steps in a thick coral ring, with distance and energy beside it.
  *
  * @param snapshot Fitness snapshot with today's totals and recent history.
  */
@@ -574,100 +555,81 @@ internal fun FitnessActivityDashboard(snapshot: FitnessSnapshot) {
         burned,
     )
 
-    Card(
-        modifier = Modifier.fillMaxWidth().clearAndSetSemantics {
-            contentDescription = description
-        },
-        shape = FitnessCardShape,
-        colors = CardDefaults.cardColors(containerColor = FitnessSurface, contentColor = Ink),
-        border = FitnessCardBorder,
-        elevation = FitnessCardElevation,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
+    val large = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val ring: @Composable (Modifier) -> Unit = { modifier ->
+        FitRing(progress, modifier.size(160.dp), FitTone.Ember, stroke = 16.dp) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                FitNumber(snapshot.stepsToday, style = MaterialTheme.typography.headlineMedium, color = FitColors.ink)
+                Text(
+                    stringResource(R.string.fitness_steps_unit), color = FitColors.subtle,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
+    }
+    val metrics: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(FitSpace.md)) {
+            DashboardMetric(
+                Icons.Outlined.Route, FitTone.Sky,
+                String.format(Locale.ROOT, "%.2f", distance),
+                stringResource(R.string.fitness_kilometres_unit),
+            )
+            DashboardMetric(
+                Icons.Outlined.LocalFireDepartment, FitTone.Ember,
+                burned.roundToInt().toString(),
+                stringResource(R.string.fitness_kilocalories_unit),
+            )
+        }
+    }
+    FitHero(Modifier.clearAndSetSemantics { contentDescription = description }) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FitSpace.lg)) {
             Text(
                 stringResource(R.string.daily_activity),
-                color = Ink,
+                color = FitColors.ink,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
             )
-            Row(
+            if (large) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ring(Modifier) }
+                metrics(Modifier.fillMaxWidth())
+            } else Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(FitSpace.lg),
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(13.dp),
-                ) {
-                    DashboardMetric(
-                        snapshot.stepsToday.toString(),
-                        stringResource(R.string.fitness_steps_unit),
-                        FitnessAccent,
-                    )
-                    DashboardMetric(
-                        String.format(Locale.ROOT, "%.2f", distance),
-                        stringResource(R.string.fitness_kilometres_unit),
-                        DistanceGreen,
-                    )
-                    DashboardMetric(
-                        burned.roundToInt().toString(),
-                        stringResource(R.string.fitness_kilocalories_unit),
-                        BurnedOrange,
-                    )
-                }
-                ActivityProgressRings(progress)
+                ring(Modifier)
+                metrics(Modifier.weight(1f))
             }
         }
     }
 }
 
 /**
- * Builds the dashboard metric that the fitness cover needs.
+ * One metric on the activity card: a pale icon square, the value and its unit.
  *
- * @param label Caption shown beneath the metric value.
+ * @param label Caption shown beside the value.
  */
 @Composable
-private fun DashboardMetric(value: String, label: String, color: Color) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Spacer(Modifier.size(13.dp).background(color, CircleShape))
-        Text(value, color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(label, color = Muted)
+private fun DashboardMetric(icon: ImageVector, tone: FitTone, value: String, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FitSpace.md)) {
+        FitIconBadge(icon, tone, size = 44.dp)
+        Column {
+            Text(value, color = FitColors.ink, style = MaterialTheme.typography.headlineSmall.tabularDigits, fontWeight = FontWeight.ExtraBold)
+            Text(label, color = FitColors.subtle, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 
 /**
- * Draws progress for steps, active time, and burned calories.
+ * The distance, calories and macros charts, shown below the history page's day list.
+ *
+ * @param days Daily history entries to plot, in date order.
  */
 @Composable
-private fun ActivityProgressRings(progress: Float) {
-    val colours = listOf(FitnessAccent, DistanceGreen, BurnedOrange)
-    val track = OliveProgressTrack
-    Canvas(Modifier.size(142.dp)) {
-        val centre = Offset(size.width / 2f, size.height / 2f)
-        val widths = floatArrayOf(11.dp.toPx(), 10.dp.toPx(), 9.dp.toPx())
-        val radii = floatArrayOf(size.minDimension * 0.43f, size.minDimension * 0.32f, size.minDimension * 0.21f)
-        radii.indices.forEach { index ->
-            drawCircle(
-                color = track,
-                radius = radii[index],
-                center = centre,
-                style = Stroke(widths[index]),
-            )
-            drawArc(
-                color = colours[index],
-                startAngle = -90f,
-                sweepAngle = 360f * progress,
-                useCenter = false,
-                topLeft = Offset(centre.x - radii[index], centre.y - radii[index]),
-                size = androidx.compose.ui.geometry.Size(radii[index] * 2f, radii[index] * 2f),
-                style = Stroke(widths[index], cap = StrokeCap.Round),
-            )
-        }
+internal fun FitnessHistoryMoreCharts(days: List<FitnessHistoryDay>) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        FitnessDistanceHistoryCard(days)
+        FitnessCaloriesHistoryCard(days)
+        FitnessMacrosHistoryCard(days)
     }
 }

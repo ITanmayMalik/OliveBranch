@@ -1,44 +1,42 @@
 package com.olive.app.ui.users.shared.messaging
 
-import com.olive.app.ui.shared.OliveIconButton as IconButton
-import com.olive.app.ui.shared.OliveTextButton as TextButton
-import kotlin.time.Duration.Companion.milliseconds
-
-import android.content.Context
 import android.media.MediaPlayer
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.olive.app.ui.shared.OliveHairline
-import com.olive.app.ui.shared.OliveSpace
-import com.olive.app.ui.shared.OliveTrack
-import com.olive.app.ui.shared.Paper
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -46,11 +44,25 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.olive.app.R
 import com.olive.app.data.media.MediaTransferStatus
 import com.olive.app.data.media.MediaUploadPresentation
+import com.olive.app.ui.shared.ElevatedPaper
+import com.olive.app.ui.shared.OliveHairline
+import com.olive.app.ui.shared.OliveIconButton as IconButton
+import com.olive.app.ui.shared.OliveLevel
+import com.olive.app.ui.shared.OlivePill
+import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveTextButton as TextButton
+import com.olive.app.ui.shared.OliveTint
+import com.olive.app.ui.shared.OliveTrack
+import com.olive.app.ui.shared.Paper
+import com.olive.app.ui.shared.oliveLayer
+import com.olive.app.ui.shared.olivePress
+import com.olive.app.ui.shared.rememberOliveInteraction
+import com.olive.app.ui.users.shared.navigation.SessionViewModel
+import java.io.File
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import com.olive.app.ui.users.shared.navigation.SessionViewModel
-import java.io.File
 
 /**
  * Composes the voice message upload status UI element.
@@ -60,23 +72,44 @@ import java.io.File
 @Composable
 internal fun VoiceMessageUploadStatus(upload: MediaUploadPresentation? = null, onRetry: (() -> Unit)? = null) {
     val failed = upload?.status == MediaTransferStatus.FAILED
-    Row(
-        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    val scheme = MaterialTheme.colorScheme
+    val container = if (failed) scheme.errorContainer else OliveTrack
+    val content = if (failed) scheme.onErrorContainer else scheme.onSurfaceVariant
+    val edge = if (failed) BorderStroke(1.dp, scheme.error.copy(alpha = .32f)) else null
+    Surface(
+        color = container,
+        contentColor = content,
+        shape = RoundedCornerShape(16.dp),
+        border = edge,
+        modifier = Modifier
+            .oliveSwap(failed, onEntry = true)
+            .fillMaxWidth()
+            .padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
     ) {
-        val color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(if (failed) R.string.voice_send_failed else R.string.voice_sending),
-                style = MaterialTheme.typography.bodySmall,
-                color = color,
-            )
-            upload?.error?.takeIf { failed }?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = color)
+        Row(
+            Modifier.padding(start = OliveSpace.md, end = OliveSpace.xs, top = OliveSpace.xs, bottom = OliveSpace.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        ) {
+            if (failed) Icon(Icons.Outlined.ErrorOutline, contentDescription = null, modifier = Modifier.size(18.dp), tint = content)
+            Column(Modifier.weight(1f).padding(vertical = OliveSpace.xs)) {
+                Text(
+                    stringResource(if (failed) R.string.voice_send_failed else R.string.voice_sending),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = content,
+                )
+                upload?.error?.takeIf { failed }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = content)
+                }
+            }
+            if (failed && onRetry != null) TextButton(
+                onClick = onRetry,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(stringResource(R.string.retry), fontWeight = FontWeight.SemiBold)
             }
         }
-        if (failed && onRetry != null) TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
     }
 }
 
@@ -188,12 +221,19 @@ internal fun VoiceMessageComposer(
 
     Column {
         if (active || draft != null || feedback != 0) {
+            val trayShape = MaterialTheme.shapes.large
             Surface(
-                color = OliveTrack,
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.padding(horizontal = OliveSpace.sm).padding(top = OliveSpace.sm).fillMaxWidth(),
+                color = ElevatedPaper,
+                shape = trayShape,
+                border = BorderStroke(1.dp, OliveHairline),
+                modifier = Modifier
+                    .padding(horizontal = OliveSpace.md)
+                    .padding(top = OliveSpace.sm)
+                    .fillMaxWidth()
+                    .oliveLayer(OliveLevel.Group, trayShape, rim = false)
+                    .oliveSwap(active to (draft != null), onEntry = true),
             ) {
-                Column(Modifier.padding(horizontal = 6.dp, vertical = 3.dp)) {
+                Column(Modifier.padding(horizontal = OliveSpace.sm, vertical = OliveSpace.xs)) {
                     if (active) {
                         val recordingStatus = stringResource(R.string.voice_recording)
                         Row(
@@ -203,11 +243,15 @@ internal fun VoiceMessageComposer(
                             IconButton(onClick = ::discard) {
                                 Icon(Icons.Outlined.Close, stringResource(R.string.cancel))
                             }
-                            Text("${voiceTime(elapsed)} / ${voiceTime(VOICE_MESSAGE_LIMIT_MS.toInt())}",
-                                style = MaterialTheme.typography.labelLarge)
+                            VoiceLevelDot(recentSamples.lastOrNull() ?: 0)
+                            Text(
+                                "${voiceTime(elapsed)} / ${voiceTime(VOICE_MESSAGE_LIMIT_MS.toInt())}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                             VoiceWaveform(
                                 recentSamples.toList(), 1f,
-                                Modifier.weight(1f).padding(horizontal = 10.dp),
+                                Modifier.weight(1f).widthIn(min = 48.dp).padding(horizontal = OliveSpace.sm),
                                 MaterialTheme.colorScheme.primary,
                             )
                         }
@@ -217,7 +261,10 @@ internal fun VoiceMessageComposer(
                             withContext(Dispatchers.IO) { readVoiceDuration(file) }?.let { value = it }
                         }
                         val waveform = samples.waveform()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                        ) {
                             IconButton(onClick = ::discard) {
                                 Icon(Icons.Outlined.Close, stringResource(R.string.cancel))
                             }
@@ -236,11 +283,24 @@ internal fun VoiceMessageComposer(
                                         discard()
                                     }
                                 },
-                            ) { Icon(Icons.AutoMirrored.Outlined.Send, stringResource(R.string.send)) }
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .background(if (enabled) OliveTint.Olive.fill else OliveTrack, CircleShape),
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.Send,
+                                    stringResource(R.string.send),
+                                    tint = if (enabled) OliveTint.Olive.onSolid else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
                     if (feedback != 0) Text(
-                        stringResource(feedback), Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        stringResource(feedback),
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -249,24 +309,45 @@ internal fun VoiceMessageComposer(
 
         content(active || draft != null) {
             val tint = MaterialTheme.colorScheme.primary
+            val motion = rememberMessagingMotion()
+            val canTap = active || (enabled && draft == null)
+            val source = rememberOliveInteraction()
+            // A soft ring around the stop button follows how loud the voice is.
+            val halo by animateFloatAsState(
+                if (active) (recentSamples.lastOrNull() ?: 0) / 9f else 0f,
+                if (motion) tween(120) else snap(),
+                label = "Voice halo",
+            )
             androidx.compose.material3.IconButton(
                 onClick = {
                     if (active) stop()
                     else withMicrophonePermission(::start)
                 },
-                enabled = active || (enabled && draft == null),
-                modifier = Modifier.size(48.dp).testTag("record_voice_message"),
+                enabled = canTap,
+                interactionSource = source,
+                modifier = Modifier
+                    .size(48.dp)
+                    .olivePress(source, canTap, depth = .08f)
+                    .drawBehind {
+                        if (active) drawCircle(tint.copy(alpha = .22f), size.minDimension * (.36f + .2f * halo))
+                    }
+                    .testTag("record_voice_message"),
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = if (active) tint else Color.Transparent,
+                    color = when {
+                        active -> tint
+                        enabled && draft == null -> OliveTint.Olive.soft
+                        else -> Color.Transparent
+                    },
+                    shadowElevation = if (active) 4.dp else 0.dp,
                 ) {
                     Icon(
                         if (active) Icons.Outlined.Stop else Icons.Outlined.Mic,
                         contentDescription = recordingLabel,
                         tint = when {
                             active -> MaterialTheme.colorScheme.onPrimary
-                            enabled && draft == null -> tint
+                            enabled && draft == null -> OliveTint.Olive.solid
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         modifier = Modifier.padding(6.dp).size(24.dp),
@@ -274,6 +355,18 @@ internal fun VoiceMessageComposer(
                 }
             }
         }
+    }
+}
+
+/** A dot that swells with the recording level. */
+@Composable
+private fun VoiceLevelDot(level: Int) {
+    val motion = rememberMessagingMotion()
+    val shown by animateFloatAsState(level / 9f, if (motion) tween(120) else snap(), label = "Voice level")
+    val tint = MaterialTheme.colorScheme.primary
+    Canvas(Modifier.padding(end = 8.dp).size(20.dp)) {
+        drawCircle(tint.copy(alpha = .24f), size.minDimension * (.25f + .25f * shown))
+        drawCircle(tint, size.minDimension * .2f)
     }
 }
 
@@ -301,17 +394,17 @@ internal fun VoiceMessageButtonUnavailable() {
  */
 @Composable
 private fun VoiceWaveform(samples: List<Int>, progress: Float, modifier: Modifier, tint: Color) {
-    Canvas(modifier.height(26.dp)) {
+    Canvas(modifier.height(28.dp)) {
         val bars = samples.ifEmpty { List(WAVEFORM_BARS) { 0 } }
         val step = size.width / bars.size
         bars.forEachIndexed { index, level ->
             val x = (index + .5f) * step
-            val height = size.height * (.15f + level * .85f / 9f)
+            val height = size.height * (.16f + level * .84f / 9f)
             drawLine(
-                color = tint.copy(alpha = if (index < progress * bars.size) 1f else .72f),
+                color = tint.copy(alpha = if (index < progress * bars.size) 1f else .42f),
                 start = Offset(x, (size.height - height) / 2),
                 end = Offset(x, (size.height + height) / 2),
-                strokeWidth = minOf(2.dp.toPx(), step * .55f),
+                strokeWidth = minOf(3.dp.toPx(), step * .58f),
                 cap = StrokeCap.Round,
             )
         }
@@ -411,7 +504,11 @@ private fun VoiceAudioButton(
             delay(80.milliseconds)
         }
     }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+    ) {
         IconButton(
             enabled = !opening,
             onClick = {
@@ -462,15 +559,17 @@ private fun VoiceAudioButton(
                     }
                 }
             },
+            modifier = Modifier.size(48.dp).background(tint.copy(alpha = .14f), CircleShape),
         ) {
-            if (opening) CircularProgressIndicator(Modifier.size(20.dp), color = tint)
+            if (opening) CircularProgressIndicator(Modifier.size(20.dp), color = tint, strokeWidth = 2.dp)
             else Icon(
                 if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                 stringResource(if (playing) R.string.voice_pause else R.string.voice_play),
                 tint = tint,
+                modifier = Modifier.size(24.dp),
             )
         }
-        Column(Modifier.weight(1f).widthIn(min = 64.dp).padding(end = 4.dp)) {
+        Column(Modifier.weight(1f).widthIn(min = 64.dp).padding(end = OliveSpace.xs)) {
             VoiceWaveform(
                 samples, if (duration > 0) position.toFloat() / duration else 0f,
                 Modifier.fillMaxWidth(), tint,
@@ -483,6 +582,8 @@ private fun VoiceAudioButton(
                 },
                 color = tint,
                 style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
         if (playing) {
@@ -503,11 +604,24 @@ private fun VoiceAudioButton(
                     runCatching { current.playbackParams = current.playbackParams.setSpeed(nextSpeed) }
                         .onSuccess { speed = nextSpeed }
                 },
-                contentPadding = PaddingValues(horizontal = 4.dp),
-                modifier = Modifier.width(48.dp).semantics {
-                    contentDescription = speedDescription
-                },
-            ) { Text(speedLabel, color = tint, style = MaterialTheme.typography.labelMedium) }
+                shape = OlivePill,
+                contentPadding = PaddingValues(horizontal = OliveSpace.sm),
+                modifier = Modifier
+                    .widthIn(min = 48.dp)
+                    .heightIn(min = 48.dp)
+                    .padding(vertical = OliveSpace.xs)
+                    .background(tint.copy(alpha = .14f), OlivePill)
+                    .semantics {
+                        contentDescription = speedDescription
+                    },
+            ) {
+                Text(
+                    speedLabel,
+                    color = tint,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
     }
 }

@@ -23,7 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.olive.app.R
@@ -38,6 +41,7 @@ import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTopBar
+import com.olive.app.ui.shared.oliveAppear
 import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.user.documents.SafetyDocumentViewer
@@ -105,6 +109,8 @@ internal fun SharedEntryViewer(session: SessionViewModel) {
                                 Text(
                                     text = stringResource(R.string.secure_shared_entry),
                                     style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.semantics { heading() },
                                     color = MaterialTheme.colorScheme.primary,
                                 )
@@ -124,8 +130,9 @@ internal fun SharedEntryViewer(session: SessionViewModel) {
                                 .padding(
                                     start = OliveSpace.xl, top = OliveSpace.sm, end = OliveSpace.xl,
                                     bottom = if (quickExit != null) OlivePrivateLayout.FloatingActionClearance + OliveSpace.md else OliveSpace.xxl,
-                                ),
-                            verticalArrangement = Arrangement.spacedBy(OliveSpace.xxl),
+                                )
+                                .oliveAppear(0),
+                            verticalArrangement = Arrangement.spacedBy(OliveSpace.xl),
                         ) {
                             if (entry.kind == PrivateEntryKind.Incident) {
                                 OliveSection {
@@ -136,16 +143,18 @@ internal fun SharedEntryViewer(session: SessionViewModel) {
                                     SharedIncidentField(stringResource(R.string.incident_body), entry.body, divider = false)
                                 }
                             } else {
-                                Text(
+                                // Large, airy text so a shared note is easy to read in one pass.
+                                if (entry.title.isNotBlank()) Text(
                                     text = entry.title,
-                                    style = MaterialTheme.typography.headlineSmall,
+                                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onBackground,
                                     modifier = Modifier.semantics { heading() },
                                 )
                                 OliveSection {
                                     Text(
-                                        text = entry.body,
-                                        style = MaterialTheme.typography.bodyLarge,
+                                        text = entry.body.ifBlank { stringResource(R.string.not_provided) },
+                                        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 28.sp),
+                                        color = if (entry.body.isBlank()) Muted else MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.fillMaxWidth().padding(OliveSpace.lg),
                                     )
                                 }
@@ -161,7 +170,7 @@ internal fun SharedEntryViewer(session: SessionViewModel) {
                         }
                     }
                 }
-                if (quickExit != null) FloatingQuickExit(quickExit, Modifier.align(Alignment.BottomEnd).padding(horizontal = 12.dp, vertical = 12.dp))
+                if (quickExit != null) FloatingQuickExit(quickExit, Modifier.align(Alignment.BottomEnd).padding(OliveSpace.md))
             }
         }
     }
@@ -176,11 +185,16 @@ internal fun SharedEntryViewer(session: SessionViewModel) {
  */
 @Composable
 private fun SharedIncidentField(label: String, value: String, divider: Boolean = true) {
-    Column(Modifier.fillMaxWidth().padding(start = OliveSpace.lg, top = OliveSpace.md)) {
+    Column(
+        Modifier.fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .padding(start = OliveSpace.lg, top = OliveSpace.md),
+    ) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = Muted)
         Text(
             value.ifBlank { stringResource(R.string.not_provided) },
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 28.sp),
+            color = if (value.isBlank()) Muted else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(end = OliveSpace.lg, top = OliveSpace.xs, bottom = OliveSpace.md),
         )
         if (divider) HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)

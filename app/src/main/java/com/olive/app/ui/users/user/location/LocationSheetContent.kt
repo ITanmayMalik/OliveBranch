@@ -2,27 +2,31 @@
 package com.olive.app.ui.users.user.location
 
 import com.olive.app.ui.shared.OlivePill
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Navigation
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
+import com.olive.app.ui.shared.OliveFilterChip as FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -36,14 +40,16 @@ import com.olive.app.data.location.MapLocationPoint
 import com.olive.app.data.messaging.Friend
 import com.olive.app.ui.shared.AccessibleMessage
 import com.olive.app.ui.shared.LoadingSkeleton
+import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveBlock
-import com.olive.app.ui.shared.OliveCurve
-import com.olive.app.ui.shared.oliveBlockShape
 import com.olive.app.ui.shared.OliveButton
-import com.olive.app.ui.shared.OliveOutlinedButton
+import com.olive.app.ui.shared.OliveFilledTonalButton
+import com.olive.app.ui.shared.OliveNotice
 import com.olive.app.ui.shared.OliveRow
+import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveSwitch
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.SkeletonLayout
@@ -67,8 +73,30 @@ internal fun MapProblems(state: LocationMapState, permissionDenied: Boolean, onA
             textAlign = TextAlign.Center,
         )
     }
-    state.error?.let { AccessibleMessage(it, color = MaterialTheme.colorScheme.error) }
-    state.routeError?.let { AccessibleMessage(it, color = MaterialTheme.colorScheme.error) }
+    state.error?.let { MapProblemNotice(it) }
+    state.routeError?.let { MapProblemNotice(it) }
+}
+
+@Composable
+private fun MapProblemNotice(message: String) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(OliveSpace.md),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.ErrorOutline, contentDescription = null, Modifier.size(20.dp))
+            AccessibleMessage(
+                message,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
 }
 
 /**
@@ -95,7 +123,7 @@ internal fun MapSharingChoices(
     onStart: () -> Unit,
     onStop: () -> Unit,
 ) {
-    OliveBlock(OliveTint.Mint) {
+    OliveBlock(OliveTint.Olive) {
         Text(
             stringResource(R.string.share_live_location_with),
             Modifier.semantics { heading() },
@@ -111,10 +139,14 @@ internal fun MapSharingChoices(
             onSelectionChange = onSelect,
         )
         // The status line also stops sharing; this one stays in reach after scrolling.
-        if (state.liveActive) OliveOutlinedButton(
+        if (state.liveActive) OliveFilledTonalButton(
             onClick = onStop,
+            border = null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            ),
         ) { Text(stringResource(R.string.stop_sharing_location)) }
         else OliveButton(
             onClick = onStart,
@@ -149,10 +181,10 @@ internal fun ContactNavigationChoices(
         Modifier.semantics { heading() },
         style = MaterialTheme.typography.titleLarge,
     )
-    if (liveUsers.isEmpty()) Text(
-        stringResource(R.string.location_no_shared_users),
-        style = MaterialTheme.typography.bodyMedium,
-        color = Muted,
+    if (liveUsers.isEmpty()) OliveNotice(
+        text = stringResource(R.string.location_no_shared_users),
+        icon = Icons.Outlined.LocationOff,
+        tint = OliveTileColor.Sky,
     ) else {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -164,9 +196,9 @@ internal fun ContactNavigationChoices(
                     selected = selected,
                     onClick = { onTarget(point.uid) },
                     label = { Text(point.name) },
-                    colors = oliveFilterChipColors(),
+                    colors = oliveFilterChipColors(selected),
                     shape = OlivePill,
-                    border = oliveFilterChipBorder(selected),
+                    border = if (LocalOliveDark.current && !selected) oliveFilterChipBorder(false) else null,
                 )
             }
         }
@@ -186,16 +218,18 @@ internal fun ContactNavigationChoices(
  */
 @Composable
 internal fun SavedLocationSharingRow(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    OliveRow(
-        title = stringResource(R.string.share_saved_location),
-        subtitle = stringResource(R.string.share_saved_location_help),
-        icon = Icons.Outlined.LocationOn,
-        iconTint = OliveTileColor.Teal,
-        divider = false,
-        trailing = {
-            Switch(checked, onChange, enabled = enabled, modifier = Modifier.testTag("share_saved_location"))
-        },
-    )
+    OliveSection {
+        OliveRow(
+            title = stringResource(R.string.share_saved_location),
+            subtitle = stringResource(R.string.share_saved_location_help),
+            icon = Icons.Outlined.LocationOn,
+            iconTint = OliveTileColor.Teal,
+            divider = false,
+            trailing = {
+                OliveSwitch(checked, onChange, enabled = enabled, modifier = Modifier.testTag("share_saved_location"))
+            },
+        )
+    }
 }
 
 /**
@@ -216,8 +250,8 @@ internal fun ActiveRouteCard(
     onStop: () -> Unit,
 ) {
     OliveBlock(
-        OliveTint.Sun,
-        Modifier.border(mapBorder(), oliveBlockShape(OliveCurve.None)).testTag("active_route_card"),
+        OliveTint.Gold,
+        Modifier.testTag("active_route_card"),
     ) {
         val route = state.route
         TripSummaryMetrics(
@@ -241,7 +275,10 @@ internal fun ActiveRouteCard(
             OliveButton(
                 onClick = onStop,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("location_navigate"),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
             ) { MapButtonLabel(Icons.Outlined.Close, stringResource(R.string.map4_end)) }
         }
     }

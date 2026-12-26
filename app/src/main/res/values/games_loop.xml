@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_loop_how">Join letters into words around the circle.\nTwo letters in a row must come from different arcs.\nEach word starts with the last letter of the one before.\nUse all twelve letters in as few words as you can.</string>
+    <string name="games_loop_start_hint">Tap or drag letters to make a word</string>
+    <string name="games_loop_none_yet">No words yet</string>
+    <string name="games_loop_same_arc">Pick a letter from another arc</string>
+    <string name="games_loop_used_in_word">That letter is already in this word</string>
+    <string name="games_loop_taken_back">The last word is back for editing</string>
+    <string name="games_loop_pick">Pick this letter</string>
+    <string name="games_loop_letter">%1$s, %2$s</string>
+    <string name="games_loop_arc">Arc %1$d</string>
+    <string name="games_loop_filled">in a word</string>
+    <string name="games_loop_in_word">in this word</string>
+    <string name="games_loop_free">not used yet</string>
+</resources>

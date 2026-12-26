@@ -112,6 +112,19 @@ internal class ZenStore(context: Context, accountId: String) {
         }
     }
 
+    /** Returns the IDs of the practices done on [date]. */
+    fun doneOn(date: LocalDate): Set<String> = preferences.getStringSet(KEY_DONE + date, null).orEmpty().toSet()
+
+    /** Marks a practice as done on [date] and forgets every other day. */
+    fun markDone(id: String, date: LocalDate = LocalDate.now()) {
+        val done = doneOn(date) + id
+        val old = preferences.all.keys.filter { it.startsWith(KEY_DONE) }
+        preferences.edit {
+            old.forEach { remove(it) }
+            putStringSet(KEY_DONE + date, done)
+        }
+    }
+
     /** Finds dated keys that are too old to show. */
     private fun expired(prefix: String, date: LocalDate): List<String> {
         val oldest = prefix + date.minusDays(ZEN_KEEP_DAYS.toLong())
@@ -123,6 +136,7 @@ internal class ZenStore(context: Context, accountId: String) {
         const val KEY_FAVOURITES = "favourites"
         const val KEY_NOTE = "note_"
         const val KEY_HABITS = "habits_"
+        const val KEY_DONE = "done_"
         const val KEY_SECONDS = "seconds_"
         const val KEY_PATTERN = "pattern"
         const val KEY_SCENE = "scene"

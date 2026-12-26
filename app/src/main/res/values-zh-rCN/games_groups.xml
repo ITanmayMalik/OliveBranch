@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_groups_how">找出四组，每组四个词。\n选择四个词，然后点击提交。\n三个正确会提示“差一个”。四次错误结束今天的游戏。</string>
+    <string name="games_groups_one_away">差一个</string>
+    <string name="games_groups_mistakes_left">剩余错误次数：%1$d / %2$d</string>
+    <string name="games_groups_selected">已选中</string>
+    <string name="games_groups_not_selected">未选中</string>
+    <string name="games_groups_band">%1$s，第 %2$d 级：%3$s</string>
+</resources>

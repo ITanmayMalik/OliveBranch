@@ -163,6 +163,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <activity-alias android:name=".PuzzleLauncher" android:targetActivity=".OliveActivity"
+            android:exported="true" android:enabled="false" android:label="@string/park_app_name"
+            android:icon="@mipmap/ic_launcher_puzzle" android:roundIcon="@mipmap/ic_launcher_puzzle">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GamesLauncher" android:targetActivity=".OliveActivity"
+            android:exported="true" android:enabled="false" android:label="@string/games_app_name"
+            android:icon="@mipmap/ic_launcher_games" android:roundIcon="@mipmap/ic_launcher_games">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <activity-alias android:name=".BranchLauncher" android:targetActivity=".OliveActivity"
             android:exported="true" android:enabled="false" android:label="@string/olive_branch"
             android:icon="@mipmap/ic_launcher_branch" android:roundIcon="@mipmap/ic_launcher_branch">

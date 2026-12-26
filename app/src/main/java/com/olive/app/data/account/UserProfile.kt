@@ -174,13 +174,13 @@ enum class AccountRole(val title: String, val description: String) {
 // Pick the visible cover here. Add another option before wiring its screen and launcher icon.
 @Serializable(with = CoverTypeSerializer::class)
 enum class CoverType(val title: String) {
-    NEWS("Daily Digest"), FITNESS("Olive Fitness"), ZEN("Zen");
+    NEWS("Daily Digest"), FITNESS("Olive Fitness"), ZEN("Zen"), PUZZLE("Park Out"), GAMES("Morning Puzzles");
 
     companion object {
         /**
          * Rebuilds an account profile from its stored JSON fields.
          *
-         * @param value Stored cover type name, such as NEWS, FITNESS or ZEN. Unknown names use FITNESS.
+         * @param value Stored cover type name, such as NEWS, FITNESS, ZEN, PUZZLE or GAMES. Unknown names use FITNESS.
          */
         fun fromStored(value: String) = entries.firstOrNull { it.name == value } ?: FITNESS
     }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_wheel_how">组成四个或更多字母的单词，每个单词都要用到中间的字母。\n字母可以重复。四个字母得 1 分，更长的单词按字母数计分。\n用上全部七个字母额外加 7 分。\n达到第一个星星标记后点击“完成”。达到最后一个标记则以三颗星结束。</string>
+    <string name="games_wheel_missing">今天的谜题还没有准备好。</string>
+    <string name="games_wheel_no_centre">请使用中间的字母 %1$s</string>
+    <string name="games_wheel_progress">%1$d / %2$d 分</string>
+    <string name="games_wheel_finish">完成</string>
+    <string name="games_wheel_found">已找到：%1$d</string>
+    <string name="games_wheel_show_all">全部显示</string>
+    <string name="games_wheel_show_less">收起</string>
+    <string name="games_wheel_empty">你找到的单词会显示在这里。</string>
+    <string name="games_wheel_centre">中间的字母 %1$s</string>
+    <string name="games_wheel_letter">字母 %1$s</string>
+</resources>

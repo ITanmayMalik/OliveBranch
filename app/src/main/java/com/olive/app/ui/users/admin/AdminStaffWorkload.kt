@@ -2,10 +2,7 @@
 package com.olive.app.ui.users.admin
 
 import com.olive.app.ui.users.staff.reasonedText
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.rememberScrollState
@@ -20,8 +17,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -70,7 +69,14 @@ internal fun StaffManagement(session: SessionViewModel, onBack: () -> Unit) {
             else if (staff.isEmpty() && session.adminStaffError == null) {
                 OliveEmptyState(Icons.Outlined.Badge, stringResource(R.string.admin_no_staff_accounts), "")
             }
-            else staff.forEach { account -> OliveSection { StaffWorkloadRow(account) } }
+            else {
+                val busiest = staff.maxOfOrNull { it.openChats() } ?: 0
+                staff.forEachIndexed { index, account ->
+                    key(account.uid) {
+                        OliveSection(Modifier.oliveAppear(index.coerceAtMost(5))) { StaffWorkloadRow(account, busiest) }
+                    }
+                }
+            }
             session.adminStaffError?.let {
                 AccessibleMessage(
                     reasonedText(it, session.runtime.adminPreloader.staffErrorReason),
@@ -99,7 +105,7 @@ private fun AdminAccountSummary.availabilityLabel(): String? = when {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StaffWorkloadRow(account: AdminAccountSummary) {
+private fun StaffWorkloadRow(account: AdminAccountSummary, busiest: Int) {
     val summary = pluralStringResource(
         R.plurals.admin_staff_workload_accessibility,
         account.safetyPlans,
@@ -123,9 +129,9 @@ private fun StaffWorkloadRow(account: AdminAccountSummary) {
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             OliveAvatar(account.username)
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(account.username, style = MaterialTheme.typography.titleMedium)
-                if (account.fullName.isNotBlank()) Text(account.fullName, color = Muted)
+                if (account.fullName.isNotBlank()) Text(account.fullName, style = MaterialTheme.typography.bodyMedium, color = Muted)
             }
         }
         FlowRow(
@@ -146,6 +152,8 @@ private fun StaffWorkloadRow(account: AdminAccountSummary) {
                 tint = OliveTileColor.Sky,
             )
         }
+        // Open chats compared with the busiest person.
+        AdminBar(if (busiest > 0) open.toFloat() / busiest else 0f, OliveTint.Sky.solid)
         val plans: @Composable (Modifier) -> Unit = { modifier ->
             WorkloadTotal(
                 stringResource(R.string.admin_safety_plan_tasks),
@@ -153,7 +161,7 @@ private fun StaffWorkloadRow(account: AdminAccountSummary) {
                 account.completedSafetyPlans,
                 stringResource(R.string.admin_completed),
                 modifier,
-                OliveTint.Lilac,
+                OliveTint.Plum,
             )
         }
         val chats: @Composable (Modifier) -> Unit = { modifier ->
@@ -169,9 +177,12 @@ private fun StaffWorkloadRow(account: AdminAccountSummary) {
         if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) {
             plans(Modifier.fillMaxWidth())
             chats(Modifier.fillMaxWidth())
-        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-            plans(Modifier.weight(1f))
-            chats(Modifier.weight(1f))
+        } else Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        ) {
+            plans(Modifier.weight(1f).fillMaxHeight())
+            chats(Modifier.weight(1f).fillMaxHeight())
         }
     }
 }
@@ -182,11 +193,12 @@ private fun StaffWorkloadRow(account: AdminAccountSummary) {
 @Composable
 private fun WorkloadTotal(label: String, total: Int, finished: Int, finishedLabel: String, modifier: Modifier, tint: OliveTint) {
     Column(
-        modifier.clip(RoundedCornerShape(24.dp)).background(tint.soft).padding(OliveSpace.lg),
+        modifier.clip(oliveBlockShape()).oliveWash(tint).padding(OliveSpace.lg),
         verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
     ) {
-        Text("$total", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
+        Text("${adminCount(total)}", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = tint.solid)
         Text(label, style = MaterialTheme.typography.bodyMedium)
-        Text("$finished $finishedLabel", style = MaterialTheme.typography.bodySmall, color = Muted)
+        AdminBar(if (total > 0) finished.toFloat() / total else 0f, tint.solid)
+        Text("$finished $finishedLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
     }
 }

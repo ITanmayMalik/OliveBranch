@@ -4,6 +4,8 @@ package com.olive.app.ui.covers.zen
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,24 +27,30 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -51,6 +59,9 @@ import com.olive.app.R
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveIconButton as IconButton
+
+/** Days in a row of practice, shown when a session ends. Zero hides it. */
+internal val LocalZenStreak = compositionLocalOf { 0 }
 
 /** Tells the cover to hide its header and tabs while a session owns the screen. */
 @Composable
@@ -68,6 +79,7 @@ internal fun ZenImmersion(immersive: Boolean, onImmersive: (Boolean) -> Unit) {
  * @param active Whether the cover is in front.
  * @param onClose Ends the session and returns to the page before.
  * @param leading Optional control opposite the close button.
+ * @param running Whether a session is counting. The scene rests while it is not.
  */
 @Composable
 internal fun ZenSessionScreen(
@@ -76,19 +88,38 @@ internal fun ZenSessionScreen(
     active: Boolean,
     onClose: () -> Unit,
     leading: @Composable () -> Unit = {},
+    running: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val context = LocalContext.current
     val motion = remember(context) { isMotionEnabled(context) }
-    val drift = rememberZenDrift(motion && active)
     val ripples = remember { ZenRipples() }
+    val rippling = rememberZenRippling(ripples)
+    val drift = rememberZenDrift(motion && active && (running || rippling))
+    // The player settles into place once as it opens.
+    val enter = remember { Animatable(if (motion) 0f else 1f) }
+    LaunchedEffect(enter) { if (enter.value < 1f) enter.animateTo(1f, tween(450, easing = OliveArrive)) }
     rememberOliveBack(active, preview = false) { onClose() }
     if (active) ZenHideSystemBars()
     ZenNightTheme {
-        Box(Modifier.fillMaxSize().testTag(tag).zenTouchRipples(ripples, drift, motion && active)) {
-            ZenScenePicture(scene, drift, Modifier.fillMaxSize())
-            // Dims the scene a little so white text stays readable on every one.
-            Box(Modifier.fillMaxSize().background(ZenColor.night.copy(alpha = .34f)))
+        Box(
+            Modifier.fillMaxSize().background(ZenColor.night).testTag(tag)
+                .zenTouchRipples(ripples, drift, motion && active),
+        ) {
+            ZenScenePicture(
+                scene, drift,
+                Modifier.fillMaxSize().graphicsLayer {
+                    alpha = enter.value
+                    scaleX = 1.08f - .08f * enter.value
+                    scaleY = scaleX
+                },
+            )
+            // Dims the scene so white text stays readable, a little more towards the controls.
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(ZenColor.night.copy(alpha = .34f), ZenColor.night.copy(alpha = .62f))),
+                ),
+            )
             ZenTouchLayer(ripples, drift, Modifier.fillMaxSize())
             Column(
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
@@ -112,7 +143,12 @@ internal fun ZenSessionScreen(
                 BoxWithConstraints(Modifier.weight(1f).widthIn(max = 520.dp).fillMaxWidth()) {
                     val height = maxHeight
                     Column(
-                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                        Modifier.fillMaxWidth()
+                            .graphicsLayer {
+                                alpha = enter.value
+                                translationY = (1f - enter.value) * 24.dp.toPx()
+                            }
+                            .verticalScroll(rememberScrollState())
                             .heightIn(min = height).padding(horizontal = OliveSpace.xl, vertical = OliveSpace.md),
                         verticalArrangement = Arrangement.spacedBy(OliveSpace.lg, Alignment.CenterVertically),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -147,7 +183,42 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-/** Start and end buttons, with a short thank-you once a session is complete. */
+/** A warm card for a finished session: the minutes practised today and the days in a row. */
+@Composable
+private fun ZenCompletionCard(minutesToday: Int, tag: String) {
+    val streak = LocalZenStreak.current
+    Column(
+        Modifier.zenArrive().fillMaxWidth().clip(ZenPetal)
+            .background(ZenColor.marigold)
+            .padding(OliveSpace.xl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+    ) {
+        Box(Modifier.size(56.dp).clip(CircleShape).background(ZenColor.ink), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Check, null, Modifier.size(32.dp), tint = ZenColor.marigold)
+        }
+        Text(
+            stringResource(
+                R.string.zen_done_today,
+                pluralStringResource(R.plurals.zen_minutes, minutesToday, minutesToday),
+            ),
+            Modifier.testTag(tag),
+            style = MaterialTheme.typography.headlineSmall,
+            color = ZenColor.ink,
+            textAlign = TextAlign.Center,
+        )
+        if (streak > 0) Text(
+            pluralStringResource(R.plurals.zen_streak, streak, streak),
+            Modifier.clip(ZenPill).background(Color.White.copy(alpha = .55f))
+                .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
+            style = MaterialTheme.typography.titleMedium,
+            color = ZenColor.ink,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** Start and end buttons, with a warm card once a session is complete. */
 @Composable
 internal fun ColumnScope.ZenSessionControls(
     state: BreathingState,
@@ -157,14 +228,7 @@ internal fun ColumnScope.ZenSessionControls(
     tagPrefix: String,
     minutesToday: Int,
 ) {
-    if (state == BreathingState.Complete) OliveChip(
-        stringResource(
-            R.string.zen_done_today,
-            pluralStringResource(R.plurals.zen_minutes, minutesToday, minutesToday),
-        ),
-        Modifier.align(Alignment.CenterHorizontally).testTag("${tagPrefix}_done"),
-        tint = ZenColor.violet,
-    )
+    if (state == BreathingState.Complete) ZenCompletionCard(minutesToday, "${tagPrefix}_done")
     BreathingToggle(state, onToggle, active, tagPrefix, R.string.zen_again)
     if (state == BreathingState.Running || state == BreathingState.Paused) OliveOutlinedButton(
         onClick = onEnd,

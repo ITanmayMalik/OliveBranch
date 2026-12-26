@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Library, daily plan and extra sessions of the Zen cover. -->
+<resources>
+    <string name="zen_scene_sunrise">Amanecer</string>
+    <string name="zen_scene_shore">Orilla</string>
+    <string name="zen_scene_peaks">Cumbres</string>
+    <string name="zen_scene_bamboo">Bambú</string>
+    <string name="zen_library">Biblioteca</string>
+    <string name="zen_need_all">Todo</string>
+    <string name="zen_need_sleep">Sueño</string>
+    <string name="zen_need_stress">Estrés</string>
+    <string name="zen_need_focus">Concentración</string>
+    <string name="zen_need_energy">Energía</string>
+    <string name="zen_daily">Sesión del día</string>
+    <string name="zen_plan">Tu día</string>
+    <string name="zen_part_morning">Mañana</string>
+    <string name="zen_part_afternoon">Tarde</string>
+    <string name="zen_part_evening">Noche</string>
+    <string name="zen_guide_focus">Una sola cosa</string>
+    <string name="zen_guide_focus_detail">Reúne tu atención en un solo lugar.</string>
+    <string name="zen_guide_focus_1">Elige un objeto cercano. Descansa la mirada en él.</string>
+    <string name="zen_guide_focus_2">Recorre sus bordes despacio, como si los dibujaras.</string>
+    <string name="zen_guide_focus_3">Si la mente se va, vuelve al objeto.</string>
+    <string name="zen_guide_focus_4">Ahora elige la única cosa que harás después.</string>
+    <string name="zen_guide_settle">Aterrizaje suave</string>
+    <string name="zen_guide_settle_detail">Deja que un día agitado baje el ritmo.</string>
+    <string name="zen_guide_settle_1">Apoya los dos pies en el suelo. Siéntelo debajo.</string>
+    <string name="zen_guide_settle_2">Suelta el aire despacio, como una ola que se retira.</string>
+    <string name="zen_guide_settle_3">Junta las palmas con fuerza y luego deja que se abran.</string>
+    <string name="zen_guide_settle_4">Nombra una cosa que pueda esperar a mañana.</string>
+    <string name="zen_guide_settle_5">Quédate con las olas un poco más.</string>
+    <string name="zen_guide_morning">Primera luz</string>
+    <string name="zen_guide_morning_detail">Despierta a tu ritmo.</string>
+    <string name="zen_guide_morning_1">Gira hacia una ventana o una lámpara. Deja que te llegue la luz.</string>
+    <string name="zen_guide_morning_2">Inspira hondo y estira los dedos.</string>
+    <string name="zen_guide_morning_3">Piensa en algo pequeño que quieras de este día.</string>
+    <string name="zen_guide_morning_4">Gira los hombros una vez más. Ya puedes empezar.</string>
+    <string name="zen_guide_walk">Paseo lento</string>
+    <string name="zen_guide_walk_detail">Unos pasos, dentro o fuera.</string>
+    <string name="zen_guide_walk_1">Primero quédate de pie. Siente tu peso en ambos pies.</string>
+    <string name="zen_guide_walk_2">Camina a la mitad de tu ritmo habitual.</string>
+    <string name="zen_guide_walk_3">Nota el talón, luego la planta y después los dedos.</string>
+    <string name="zen_guide_walk_4">Mira alrededor. Busca un color que no habías visto.</string>
+    <string name="zen_guide_walk_5">Ve frenando hasta parar. Respira con calma una vez.</string>
+    <string name="zen_month">Últimos 30 días</string>
+    <string name="zen_range_week">Semana</string>
+    <string name="zen_range_month">Mes</string>
+</resources>

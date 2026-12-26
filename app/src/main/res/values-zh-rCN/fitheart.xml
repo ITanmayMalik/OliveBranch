@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitheart_gauge_description">最近心率 %1$d 次/分钟</string>
+    <string name="fitheart_no_reading_title">暂无心率数据</string>
+    <string name="fitheart_resting_gaps">没有读数的日期会留空。</string>
+    <string name="fitheart_resting_none">最近 14 天没有静息心率读数。</string>
+    <string name="fitheart_decrease">减少%1$s</string>
+    <string name="fitheart_increase">增加%1$s</string>
+    <string name="fitheart_macro_split">三大营养素占比</string>
+    <string name="fitheart_macro_percent">%1$d%%</string>
+    <string name="fitheart_heart_now">当前心率</string>
+    <string name="fitheart_heart_today">今日心率</string>
+    <string name="fitheart_peak">峰值</string>
+    <string name="fitheart_resting_14">静息心率，14 天</string>
+    <string name="fitheart_with_time">%1$s · %2$s</string>
+</resources>

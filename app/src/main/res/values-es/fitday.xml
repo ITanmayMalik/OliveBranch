@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitday_workout_in_progress">Entrenamiento en curso</string>
+    <string name="fitday_last_workout">Último entrenamiento · %1$s</string>
+    <string name="fitday_history_row_title">Historial</string>
+    <string name="fitday_history_row_detail">14 días de pasos, entrenamientos y comida</string>
+    <string name="fitday_food_left">Comida restante</string>
+    <string name="fitday_water_left">Agua restante</string>
+    <string name="fitday_of">de %1$s</string>
+    <string name="fitday_date_range">%1$s a %2$s</string>
+    <string name="fitday_per_day">%1$s por día</string>
+    <string name="fitday_last_days">Últimos 14 días</string>
+    <string name="fitday_tab_food">Comida</string>
+    <string name="fitday_tab_workouts">Entrenamientos</string>
+    <string name="fitday_average">Media %1$s</string>
+    <string name="fitday_goal_line">Objetivo %1$s</string>
+    <string name="fitday_day_empty">No hay nada registrado este día.</string>
+    <string name="fitday_no_workouts">Sin entrenamientos</string>
+    <string name="fitday_heart_range">Media %1$d ppm, máximo %2$d ppm</string>
+    <string name="fitday_loading_day">Cargando este día</string>
+    <string name="fitday_selected">Seleccionado</string>
+</resources>

@@ -24,7 +24,6 @@ import com.olive.app.data.account.TriggerEvent
 import com.olive.app.data.news.NewsArticle
 import com.olive.app.support.OliveUiTestHost
 import com.olive.app.support.createUiTestSession
-import com.olive.app.ui.covers.fitness.CoachGoalsCard
 import com.olive.app.ui.covers.fitness.FitnessActivityDashboard
 import com.olive.app.ui.covers.fitness.FitnessHealthConnection
 import com.olive.app.ui.covers.fitness.FitnessOutdoorWorkoutCard
@@ -92,11 +91,6 @@ class CoversAndDashboardDeepUiTest {
                     0 -> Column(Modifier.verticalScroll(rememberScrollState())) {
                         FitnessOutdoorWorkoutCard(accountId = accountId, enabled = true)
                         FitnessHealthConnection(accountId = accountId, enabled = true)
-                        CoachGoalsCard(
-                            title = R.string.settings,
-                            goals = mapOf("steps" to 8000, "calories" to 2100, "protein" to 120),
-                            onApply = {},
-                        )
                     }
                     1 -> FitnessVitalsPage(snapshot = snapshot)
                     2 -> FitnessActivityDashboard(snapshot = snapshot)

@@ -83,7 +83,7 @@ internal fun SafetyStepsCard(steps: List<HomeStep>, modifier: Modifier = Modifie
     val done = steps.count { it.state == HomeStepState.Done }
     val shape = oliveCorners(28.dp)
     Column(
-        modifier.fillMaxWidth().testTag("home_safety_steps").clip(shape)
+        modifier.fillMaxWidth().testTag("home_safety_steps").oliveLayer(OliveLevel.Group, shape).clip(shape)
             .background(ElevatedPaper).padding(vertical = OliveSpace.lg),
         verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
     ) {
@@ -176,7 +176,7 @@ private fun HomeStatTile(stat: HomeStat, modifier: Modifier) {
     val click = stat.onClick
     val shape = oliveCorners(20.dp)
     Box(
-        modifier.testTag(stat.tag).clip(shape).background(ElevatedPaper)
+        modifier.testTag(stat.tag).oliveLayer(OliveLevel.Group, shape).clip(shape).background(ElevatedPaper)
             .then(if (click != null) Modifier.clickable(role = Role.Button, onClick = click) else Modifier)
             .semantics(mergeDescendants = true) { contentDescription = description },
     ) {

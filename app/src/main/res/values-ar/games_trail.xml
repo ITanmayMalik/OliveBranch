@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_trail_how">تتبّع الكلمات عبر الحروف المتجاورة، بما في ذلك الأقطار.\nاسحب فوق الحروف، أو اضغط عليها واحدًا تلو الآخر ثم اضغط على الأخير مرة أخرى.\nاعثر على كل كلمات الموضوع. ثلاث كلمات أخرى تكسب تلميحًا.</string>
+    <string name="games_trail_clue">الموضوع</string>
+    <string name="games_trail_found">تم العثور على %1$d من %2$d</string>
+    <string name="games_trail_meter_short">%1$d من 3</string>
+    <string name="games_trail_ready">التلميح جاهز</string>
+    <string name="games_trail_pick">تتبّع كلمة، أو اضغط على الحروف بالترتيب</string>
+    <string name="games_trail_found_it">أحسنت!</string>
+    <string name="games_trail_bonus">كلمة إضافية</string>
+    <string name="games_trail_hint_given">ابحث عن الكلمة ذات الإطار</string>
+    <string name="games_trail_earn">اعثر على كلمات إضافية لتكسب تلميحًا</string>
+    <string name="games_trail_cell">%1$s، الصف %2$d، العمود %3$d</string>
+    <string name="games_trail_state_found">تم العثور عليها</string>
+    <string name="games_trail_state_key_found">الكلمة المفتاحية، تم العثور عليها</string>
+    <string name="games_trail_state_path">في الكلمة التي يتم تتبعها</string>
+    <string name="games_trail_state_hint">محددة بتلميح</string>
+    <string name="games_trail_tap">أضف هذا الحرف إلى الكلمة</string>
+</resources>

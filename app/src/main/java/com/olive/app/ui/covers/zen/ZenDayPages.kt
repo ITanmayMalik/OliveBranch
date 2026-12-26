@@ -2,7 +2,18 @@
 package com.olive.app.ui.covers.zen
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +32,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Search
@@ -33,7 +43,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,6 +110,7 @@ internal fun ResourceText.detail(practice: ZenPractice): String = when (practice
  * @param query Text in the search field. The cover owns it and never saves it.
  * @param mood Mood already chosen today, or null.
  * @param favourites IDs of favourite practices.
+ * @param done IDs of the practices finished today.
  * @param active Whether the cover is in front.
  * @param onSearch Runs when Enter or the search button is pressed.
  */
@@ -110,6 +120,7 @@ internal fun ZenTodayPage(
     query: String,
     mood: ZenMood?,
     favourites: Set<String>,
+    done: Set<String>,
     active: Boolean,
     onQuery: (String) -> Unit,
     onSearch: () -> Unit,
@@ -149,8 +160,10 @@ internal fun ZenTodayPage(
             colors = zenFieldColors(),
         )
         if (!searching) {
-            ZenMoodCheckIn(mood, active, onMood, onOpen)
-            ZenPosterShelf(active, onOpen)
+            Box(Modifier.zenArrive(1)) { ZenMoodCheckIn(mood, active, onMood, onOpen) }
+            Box(Modifier.zenArrive(2)) { ZenDayPlan(today, done, active, onOpen) }
+            Box(Modifier.zenArrive(3)) { ZenDaily(zenDailySession(today), active, onOpen) }
+            Box(Modifier.zenArrive(4)) { ZenLibrary(done, active, onOpen) }
         }
         Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
             ZenHeading(stringResource(if (searching) R.string.zen_practices else R.string.zen_for_you))
@@ -180,12 +193,12 @@ private fun ZenReflection(reflection: String, active: Boolean) {
     val ripples = remember { ZenRipples() }
     val (greeting, scene) = remember(active) {
         when (LocalTime.now().hour) {
-            in 5..11 -> R.string.zen_morning to ZenScene.LEAVES
-            in 12..17 -> R.string.zen_afternoon to ZenScene.RIPPLES
+            in 5..11 -> R.string.zen_morning to ZenScene.SUNRISE
+            in 12..17 -> R.string.zen_afternoon to ZenScene.SHORE
             else -> R.string.zen_evening to ZenScene.DUSK
         }
     }
-    Box(Modifier.fillMaxWidth().clip(ZenPetal).zenTouchRipples(ripples, drift, motion && active)) {
+    Box(Modifier.zenArrive().fillMaxWidth().zenLift().clip(ZenPetal).zenTouchRipples(ripples, drift, motion && active)) {
         ZenScenePicture(scene, drift, Modifier.matchParentSize())
         ZenTouchLayer(ripples, drift, Modifier.matchParentSize())
         ZenScrim(Modifier.matchParentSize())
@@ -229,14 +242,15 @@ private fun ZenMoodCheckIn(mood: ZenMood?, active: Boolean, onMood: (ZenMood) ->
             ZenMood.entries.forEach { option ->
                 val chosen = option == mood
                 val hue = option.hue
+                val source = remember { MutableInteractionSource() }
                 Column(
-                    (if (largeText) Modifier.width(112.dp) else Modifier.weight(1f)).clip(ZenPetalSmall)
-                        .selectable(chosen, enabled = active, role = Role.RadioButton, onClick = { onMood(option) })
+                    (if (largeText) Modifier.width(112.dp) else Modifier.weight(1f)).olivePress(source, active).clip(ZenPetalSmall)
+                        .selectable(chosen, source, LocalIndication.current, active, Role.RadioButton) { onMood(option) }
                         .testTag("zen_mood_${option.name.lowercase()}").padding(vertical = OliveSpace.xs),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    val fill = if (chosen) hue.accent(dark) else if (dark) hue.darkSoft else hue.lightSoft
+                    val fill by animateColorAsState(if (chosen) hue.accent(dark) else hue.soft(dark), tween(220), label = "Zen mood")
                     Box(Modifier.size(54.dp).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
                         Icon(option.icon, null, Modifier.size(28.dp), tint = if (chosen) colors.onPrimary else hue.accent(dark))
                     }
@@ -253,8 +267,8 @@ private fun ZenMoodCheckIn(mood: ZenMood?, active: Boolean, onMood: (ZenMood) ->
         if (mood != null) {
             val practice = mood.practice
             Row(
-                Modifier.fillMaxWidth().clip(ZenPetalSmall).background(colors.primaryContainer)
-                    .clickable(enabled = active, role = Role.Button) { onOpen(practice) }
+                Modifier.zenArrive().fillMaxWidth().zenTap(active, ZenPetalSmall) { onOpen(practice) }
+                    .background(colors.primaryContainer)
                     .testTag("zen_mood_suggestion").heightIn(min = 56.dp)
                     .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
                 verticalAlignment = Alignment.CenterVertically,
@@ -271,42 +285,42 @@ private fun ZenMoodCheckIn(mood: ZenMood?, active: Boolean, onMood: (ZenMood) ->
     }
 }
 
-/** Guided sessions as tall pictures of different widths that slide sideways. */
+/** Three quiet steps for the day. A finished one gets a check mark, and the current part of the day stands out. */
 @Composable
-private fun ZenPosterShelf(active: Boolean, onOpen: (ZenPractice) -> Unit) {
-    val still = remember { mutableFloatStateOf(8f) }
+private fun ZenDayPlan(today: LocalDate, done: Set<String>, active: Boolean, onOpen: (ZenPractice) -> Unit) {
+    val text = rememberResourceText()
+    val colors = MaterialTheme.colorScheme
+    val now = remember(today, active) { ZenDayPart.at(LocalTime.now().hour) }
     Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-        ZenHeading(stringResource(R.string.zen_guided))
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("zen_posters"),
-            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
-        ) {
-            zenPosters.forEachIndexed { index, kind ->
-                Box(
-                    Modifier.width(if (index % 2 == 0) 196.dp else 152.dp).clip(ZenPetal)
-                        .clickable(enabled = active, role = Role.Button) { onOpen(ZenPractice.Guide(kind)) }
-                        .testTag("zen_poster_${kind.name.lowercase()}"),
-                    contentAlignment = Alignment.BottomStart,
-                ) {
-                    ZenScenePicture(kind.scene, still, Modifier.matchParentSize())
-                    ZenScrim(Modifier.matchParentSize())
-                    Column(
-                        Modifier.heightIn(min = 208.dp).padding(OliveSpace.lg),
-                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Bottom),
+        ZenHeading(stringResource(R.string.zen_plan))
+        ZenCard(Modifier.testTag("zen_plan"), padding = OliveSpace.sm) {
+            Column {
+                ZenDayPart.entries.forEach { part ->
+                    val practice = part.practice(today)
+                    val finished = practice.id in done
+                    Row(
+                        Modifier.fillMaxWidth().zenTap(active, ZenPetalSmall) { onOpen(practice) }
+                            .background(if (part == now && !finished) colors.primaryContainer else Color.Transparent)
+                            .testTag("zen_plan_${part.name.lowercase()}").heightIn(min = 76.dp).padding(OliveSpace.sm),
+                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            stringResource(kind.title),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                        )
-                        kind.minutes?.let {
+                        ZenPracticeArt(practice, Modifier.size(58.dp).clip(ZenPetalSmall))
+                        Column(Modifier.weight(1f)) {
                             Text(
-                                stringResource(R.string.zen_minutes_short, it),
+                                stringResource(part.title),
                                 style = MaterialTheme.typography.labelLarge,
-                                color = ZenColor.petal,
+                                color = if (part == now) colors.primary else colors.onSurfaceVariant,
                             )
+                            Text(text.title(practice), style = MaterialTheme.typography.titleMedium)
                         }
+                        if (finished) Icon(
+                            Icons.Outlined.CheckCircle, stringResource(R.string.zen_done), Modifier.size(28.dp),
+                            tint = ZenHue.SEA.accent(LocalOliveDark.current),
+                        ) else Icon(
+                            Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(26.dp),
+                            tint = colors.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -314,24 +328,85 @@ private fun ZenPosterShelf(active: Boolean, onOpen: (ZenPractice) -> Unit) {
     }
 }
 
+/** One large session that changes every day. */
+@Composable
+private fun ZenDaily(kind: ZenGuideKind, active: Boolean, onOpen: (ZenPractice) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+        ZenHeading(stringResource(R.string.zen_daily))
+        ZenSceneCard(
+            kind.scene, stringResource(kind.title), kind.minutes?.let { stringResource(R.string.zen_minutes_short, it) },
+            "zen_daily", active, { onOpen(ZenPractice.Guide(kind)) }, Modifier.fillMaxWidth(), minHeight = 200.dp,
+        )
+    }
+}
+
+/** Every kind of practice as picture cards that slide sideways, sorted by what the person needs. */
+@Composable
+private fun ZenLibrary(done: Set<String>, active: Boolean, onOpen: (ZenPractice) -> Unit) {
+    var need by rememberSaveable { mutableStateOf(ZenNeed.ALL) }
+    val practices = if (need == ZenNeed.ALL) zenPosters.map { ZenPractice.Guide(it) } else need.practices
+    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+        ZenHeading(stringResource(R.string.zen_library))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().testTag("zen_needs"),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        ) {
+            ZenNeed.entries.forEach { option ->
+                ZenChip(
+                    stringResource(option.title), option == need, "zen_need_${option.name.lowercase()}", active,
+                    { need = option },
+                )
+            }
+        }
+        // A new choice starts its shelf from the beginning.
+        key(need) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("zen_posters"),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            ) {
+                practices.forEachIndexed { index, practice ->
+                    ZenLibraryCard(practice, practice.id in done, active, Modifier.zenArrive(index)) { onOpen(practice) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZenLibraryCard(practice: ZenPractice, done: Boolean, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val text = rememberResourceText()
+    val minutes = when (practice) {
+        is ZenPractice.Guide -> practice.kind.minutes
+        is ZenPractice.Timer -> practice.minutes
+        else -> null
+    }
+    val tag = if (practice is ZenPractice.Guide) "zen_poster_${practice.kind.name.lowercase()}" else "zen_library_${practice.id}"
+    Column(
+        modifier.width(156.dp).zenTap(active, ZenPetalSmall, onClick = onClick).testTag(tag).padding(bottom = OliveSpace.sm),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+    ) {
+        Box {
+            ZenPracticeArt(practice, Modifier.fillMaxWidth().height(156.dp).clip(ZenPetalSmall))
+            if (done) Box(
+                Modifier.align(Alignment.TopEnd).padding(OliveSpace.sm).size(28.dp).clip(CircleShape).background(Color.White),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Outlined.Check, stringResource(R.string.zen_done), Modifier.size(18.dp), tint = ZenColor.violet) }
+        }
+        Text(text.title(practice), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleMedium)
+        if (minutes != null) Text(
+            stringResource(R.string.zen_minutes_short, minutes),
+            Modifier.padding(horizontal = 4.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** Way into the evening page. */
 @Composable
 private fun ZenSleepBand(active: Boolean, onOpen: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(ZenPetal).background(Brush.horizontalGradient(listOf(ZenColor.plum, ZenColor.grape)))
-            .clickable(enabled = active, role = Role.Button, onClick = onOpen).testTag("zen_sleep_open")
-            .padding(OliveSpace.xl),
-        horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Outlined.Bedtime, null, Modifier.size(38.dp), tint = ZenColor.marigold)
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.zen_wind_down), style = MaterialTheme.typography.titleLarge, color = Color.White)
-            Text(
-                stringResource(R.string.zen_wind_down_detail),
-                style = MaterialTheme.typography.bodyMedium,
-                color = ZenColor.petal,
-            )
-        }
-    }
+    ZenSceneCard(
+        ZenScene.DUSK, stringResource(R.string.zen_wind_down), stringResource(R.string.zen_wind_down_detail),
+        "zen_sleep_open", active, onOpen, Modifier.fillMaxWidth(), minHeight = 148.dp,
+    )
 }

@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -74,20 +75,31 @@ import com.olive.app.data.location.supportDistanceMeters
 import com.olive.app.data.safety.HotlineResource
 import com.olive.app.ui.shared.AccessibleMessage
 import com.olive.app.ui.shared.Ink
+import com.olive.app.ui.shared.LoadingSkeleton
+import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveBlock
 import com.olive.app.ui.shared.OliveButton
+import com.olive.app.ui.shared.OliveFilledTonalButton
 import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveIconButton
 import com.olive.app.ui.shared.OliveLevel
-import com.olive.app.ui.shared.OliveOutlinedButton
 import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.RaisedPaper
+import com.olive.app.ui.shared.SkeletonLayout
 import com.olive.app.ui.shared.oliveLayer
+import com.olive.app.ui.shared.oliveAppear
+import com.olive.app.ui.shared.olivePress
+import com.olive.app.ui.shared.rememberOliveInteraction
+import com.olive.app.ui.shared.OliveArrive
+import com.olive.app.ui.shared.isMotionEnabled
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.platform.LocalContext
 import com.olive.app.ui.shared.walkthroughTarget
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
@@ -257,19 +269,20 @@ internal fun MapSearchBar(
     dropdown: (@Composable () -> Unit)? = null,
 ) {
     val open = dropdown != null
-    val shape = if (open) RoundedCornerShape(28.dp) else OlivePill
+    val shape = if (open) RoundedCornerShape(24.dp) else OlivePill
     Surface(
         modifier = modifier
             .walkthroughTarget("map_gps_destination_card")
             .testTag("map_gps_destination_card")
-            .then(if (open) Modifier.oliveLayer(OliveLevel.Floating, shape) else Modifier),
+            .oliveLayer(OliveLevel.Floating, shape, rim = LocalOliveDark.current),
         shape = shape,
         color = RaisedPaper,
         contentColor = Ink,
-        shadowElevation = if (open) 0.dp else MapShadow,
-        border = mapBorder(),
     ) {
-        Column(Modifier.fillMaxWidth()) {
+        // The results unfold from the field instead of jumping open.
+        val context = LocalContext.current
+        val motion = remember(context) { isMotionEnabled(context) }
+        Column(Modifier.fillMaxWidth().then(if (motion) Modifier.animateContentSize(tween(260, easing = OliveArrive)) else Modifier)) {
             Row(Modifier.padding(start = OliveSpace.xs), verticalAlignment = Alignment.CenterVertically) {
                 OliveIconButton(onClick = onBack, modifier = Modifier.size(48.dp).testTag("location_back")) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), Modifier.size(24.dp))
@@ -293,12 +306,15 @@ internal fun MapSearchBar(
                         ) { Icon(Icons.Outlined.Clear, stringResource(R.string.map4_clear_search), Modifier.size(24.dp)) }
                     }),
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
                         unfocusedContainerColor = Color.Transparent,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
+                        cursorColor = MaterialTheme.colorScheme.primary,
+                        focusedTextColor = Ink,
+                        unfocusedTextColor = Ink,
                     ),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
@@ -337,25 +353,38 @@ internal fun MapSearchResults(
     onChoose: (DestinationSuggestion) -> Unit,
 ) {
     if (results.isEmpty()) {
-        AccessibleMessage(
-            stringResource(if (loading) R.string.location_gps_searching else R.string.map4_no_results),
-            Modifier.padding(vertical = OliveSpace.md),
-            color = Muted,
-            style = MaterialTheme.typography.bodyLarge,
-        )
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = OliveSpace.md),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        ) {
+            AccessibleMessage(
+                stringResource(if (loading) R.string.location_gps_searching else R.string.map4_no_results),
+                color = Muted,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            if (loading) LoadingSkeleton(SkeletonLayout.Action)
+        }
         return
     }
     Column(Modifier.fillMaxWidth()) {
         results.forEachIndexed { index, place ->
             if (index > 0) HorizontalDivider(Modifier.padding(start = 56.dp), color = OliveHairline)
+            val source = rememberOliveInteraction()
             Surface(
                 onClick = { onChoose(place) },
-                modifier = Modifier.fillMaxWidth().testTag("map_gps_suggestion_$index"),
+                interactionSource = source,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .olivePress(source, depth = .016f)
+                    .oliveAppear(index)
+                    .testTag("map_gps_suggestion_$index"),
+                shape = MaterialTheme.shapes.medium,
                 color = Color.Transparent,
                 contentColor = Ink,
             ) {
                 Row(
-                    Modifier.heightIn(min = 64.dp).padding(vertical = OliveSpace.sm),
+                    Modifier.heightIn(min = 64.dp).padding(horizontal = OliveSpace.xs, vertical = OliveSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
@@ -406,7 +435,7 @@ internal fun MapPlaceCard(
     onDetails: (() -> Unit)?,
     onClose: () -> Unit,
 ) {
-    OliveBlock(OliveTint.Sky, Modifier.testTag("map_place_card")) {
+    OliveBlock(OliveTint.Sky, Modifier.oliveAppear(0).testTag("map_place_card")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             MapPlaceBadge(place.kind)
             Column(Modifier.weight(1f)) {
@@ -439,10 +468,18 @@ internal fun MapPlaceCard(
             OliveButton(onClick = onDirections, enabled = !busy, modifier = Modifier.testTag("map_gps_start_route")) {
                 MapButtonLabel(Icons.Outlined.Navigation, stringResource(R.string.map4_directions))
             }
-            if (onShare != null) OliveOutlinedButton(onClick = onShare, modifier = Modifier.testTag("map_place_share")) {
+            if (onShare != null) OliveFilledTonalButton(
+                onClick = onShare,
+                border = null,
+                modifier = Modifier.testTag("map_place_share"),
+            ) {
                 MapButtonLabel(Icons.Outlined.PersonPinCircle, stringResource(R.string.map4_share_location))
             }
-            if (onDetails != null) OliveOutlinedButton(onClick = onDetails, modifier = Modifier.testTag("map_place_details")) {
+            if (onDetails != null) OliveFilledTonalButton(
+                onClick = onDetails,
+                border = null,
+                modifier = Modifier.testTag("map_place_details"),
+            ) {
                 MapButtonLabel(Icons.Outlined.Info, stringResource(R.string.map4_details))
             }
         }
@@ -466,8 +503,9 @@ internal fun TravelModeSheet(onPick: (RouteProfile) -> Unit, onDismiss: () -> Un
             onClick = { onPick(RouteProfile.WALKING) },
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("map_travel_walk"),
         ) { MapButtonLabel(Icons.AutoMirrored.Outlined.DirectionsWalk, stringResource(R.string.location_route_walking)) }
-        OliveButton(
+        OliveFilledTonalButton(
             onClick = { onPick(RouteProfile.DRIVING) },
+            border = null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("map_travel_drive"),
         ) { MapButtonLabel(Icons.Outlined.DirectionsCar, stringResource(R.string.location_route_driving)) }
     }

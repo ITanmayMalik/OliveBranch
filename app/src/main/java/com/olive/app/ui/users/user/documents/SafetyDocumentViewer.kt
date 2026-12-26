@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.outlined.NavigateBefore
 import androidx.compose.material.icons.automirrored.outlined.NavigateNext
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.*
@@ -58,6 +59,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -448,7 +450,7 @@ private fun VideoViewer(file: File) {
             scaleY = scale,
             rotationZ = rotation.toFloat(),
         ))
-        if (failed) AccessibleMessage(stringResource(R.string.documents_preview_unavailable))
+        if (failed) ViewerUnavailableNotice(Modifier.padding(OliveSpace.xl))
         else if (!ready) LoadingSkeleton(SkeletonLayout.Video, Modifier.fillMaxWidth().padding(16.dp))
         else ZoomControls(
             scale = scale,
@@ -494,7 +496,10 @@ private fun PdfViewer(file: File) {
     }
     val result = rendered
     when {
-        result == null && failedPage -> AccessibleMessage(stringResource(R.string.documents_preview_unavailable))
+        result == null && failedPage -> Box(
+            Modifier.fillMaxSize().padding(OliveSpace.xl),
+            contentAlignment = Alignment.Center,
+        ) { ViewerUnavailableNotice() }
         result == null -> Box(
             Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
@@ -502,13 +507,14 @@ private fun PdfViewer(file: File) {
         else -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             // Keep page controls above the preview in a compact pill bar, clear of floating safety actions.
             Surface(
-                modifier = Modifier.padding(top = OliveSpace.sm, bottom = OliveSpace.xs),
+                modifier = Modifier.padding(top = OliveSpace.sm, bottom = OliveSpace.xs)
+                    .oliveLayer(OliveLevel.Group, OlivePill, rim = false),
                 shape = OlivePill,
                 color = OliveTint.Sky.soft,
                 contentColor = Ink,
             ) {
                 Row(
-                    Modifier.padding(horizontal = 4.dp),
+                    Modifier.padding(horizontal = OliveSpace.xs),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 ) {
@@ -519,6 +525,7 @@ private fun PdfViewer(file: File) {
                     Text(
                         stringResource(R.string.documents_pdf_page, page + 1, result.count),
                         style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.testTag("pdf_page_number"),
                     )
                     IconButton(onClick = { page++ }, enabled = page + 1 < result.count,
@@ -563,7 +570,7 @@ private fun PdfViewer(file: File) {
                 },
                 contentAlignment = Alignment.Center,
             ) {
-                if (failedPage) AccessibleMessage(stringResource(R.string.documents_preview_unavailable))
+                if (failedPage) ViewerUnavailableNotice(Modifier.padding(OliveSpace.xl))
                 else if (result.index != page) LoadingSkeleton(SkeletonLayout.DocumentPage, Modifier.fillMaxWidth().padding(16.dp))
                 else Image(
                     result.bitmap.asImageBitmap(),
@@ -640,28 +647,36 @@ private fun TextViewer(file: File, docx: Boolean) {
         Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) { LoadingSkeleton(SkeletonLayout.TextDocument, Modifier.fillMaxWidth().padding(16.dp), rows = 3) }
-    else if (content?.isFailure == true) AccessibleMessage(stringResource(R.string.documents_preview_unavailable))
+    else if (content?.isFailure == true) Box(
+        Modifier.fillMaxSize().padding(OliveSpace.xl),
+        contentAlignment = Alignment.Center,
+    ) { ViewerUnavailableNotice() }
     else Column(Modifier.fillMaxSize()) {
         ZoomControls(
             scale = scale,
             onZoomOut = { scale = (scale / 1.2f).coerceAtLeast(1f) },
             onReset = { scale = 1f },
             onZoomIn = { scale = (scale * 1.2f).coerceAtMost(3f) },
-            modifier = Modifier.align(Alignment.End).padding(8.dp),
+            modifier = Modifier.align(Alignment.End).padding(OliveSpace.sm),
         )
         val listState = rememberLazyListState()
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth().oliveScrollbar(listState),
             state = listState,
             contentPadding = PaddingValues(
-                start = 20.dp,
-                top = 20.dp,
-                end = 20.dp,
+                start = OliveSpace.xl,
+                top = OliveSpace.xl,
+                end = OliveSpace.xl,
                 bottom = maxOf(ViewerQuickExitClearance, LocalPrivateBottomClearance.current),
             ),
         ) {
             item {
-                Text(content?.getOrNull().orEmpty(), fontSize = (16f * scale).sp)
+                Text(
+                    content?.getOrNull().orEmpty(),
+                    fontSize = (16f * scale).sp,
+                    lineHeight = (24f * scale).sp,
+                    color = Ink,
+                )
             }
         }
     }
@@ -689,9 +704,9 @@ private fun ZoomControls(
 ) {
     val resetDescription = stringResource(R.string.a11y_reset_zoom)
     Surface(
-        modifier,
+        modifier.oliveLayer(OliveLevel.Floating, OlivePill),
         shape = OlivePill,
-        color = ElevatedPaper.copy(alpha = 0.94f),
+        color = ElevatedPaper,
         contentColor = Ink,
     ) {
         FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
@@ -709,7 +724,7 @@ private fun ZoomControls(
                 modifier = Modifier.semantics { contentDescription = resetDescription }
                     .testTag("media_zoom_reset"),
             ) {
-                Text("${(scale * 100).toInt()}%")
+                Text("${(scale * 100).toInt()}%", fontWeight = FontWeight.SemiBold)
             }
             IconButton(
                 onClick = onZoomIn,
@@ -775,6 +790,16 @@ private fun readDocx(file: File): String {
         }
         return text.toString().trim()
     }
+}
+
+@Composable
+private fun ViewerUnavailableNotice(modifier: Modifier = Modifier) {
+    OliveNotice(
+        text = stringResource(R.string.documents_preview_unavailable),
+        modifier = modifier,
+        icon = Icons.Outlined.ErrorOutline,
+        tint = MaterialTheme.colorScheme.error,
+    )
 }
 
 /**

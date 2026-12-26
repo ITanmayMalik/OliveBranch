@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_tiles_how">Elige una ficha y luego otra que tenga una capa igual.\nLas capas iguales desaparecen y la racha continúa.\nSi nada coincide, la ficha elegida empieza una racha nueva.\nLimpia el tablero. Las rachas largas dan más estrellas.</string>
+    <string name="games_tiles_run">Racha: %1$d</string>
+    <string name="games_tiles_pick">Elige una ficha para empezar</string>
+    <string name="games_tiles_next">Ahora elige una ficha con una capa igual</string>
+    <string name="games_tiles_no_match">No hay nada en común. Esta ficha empieza una racha nueva.</string>
+    <string name="games_tiles_describe">Ficha %1$d: fondo %2$s; medio %3$s; centro %4$s</string>
+    <string name="games_tiles_layer">%1$s, %2$s</string>
+    <string name="games_tiles_nothing">nada</string>
+    <string name="games_tiles_empty">Ficha %1$d, vacía</string>
+    <string name="games_tiles_selected">seleccionada</string>
+    <string name="games_tiles_pick_tile">Elegir esta ficha</string>
+    <string name="games_tiles_shape_circle">círculo</string>
+    <string name="games_tiles_shape_square">cuadrado</string>
+    <string name="games_tiles_shape_triangle">triángulo</string>
+    <string name="games_tiles_shape_diamond">rombo</string>
+    <string name="games_tiles_shape_half">semicírculo</string>
+    <string name="games_tiles_shape_ring">anillo</string>
+    <string name="games_tiles_shape_petal">pétalo</string>
+    <string name="games_tiles_shape_leaf">hoja</string>
+    <string name="games_tiles_shape_wave">ola</string>
+    <string name="games_tiles_shape_star">estrella</string>
+    <string name="games_tiles_hue_red">rojo</string>
+    <string name="games_tiles_hue_orange">naranja</string>
+    <string name="games_tiles_hue_gold">dorado</string>
+    <string name="games_tiles_hue_green">verde</string>
+    <string name="games_tiles_hue_teal">turquesa</string>
+    <string name="games_tiles_hue_blue">azul</string>
+    <string name="games_tiles_hue_indigo">índigo</string>
+    <string name="games_tiles_hue_purple">morado</string>
+    <string name="games_tiles_hue_pink">rosa</string>
+    <string name="games_tiles_hue_brown">marrón</string>
+</resources>

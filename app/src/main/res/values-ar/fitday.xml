@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitday_workout_in_progress">تمرين جارٍ</string>
+    <string name="fitday_last_workout">آخر تمرين · %1$s</string>
+    <string name="fitday_history_row_title">السجل</string>
+    <string name="fitday_history_row_detail">14 يومًا من الخطوات والتمارين والطعام</string>
+    <string name="fitday_food_left">المتبقي من الطعام</string>
+    <string name="fitday_water_left">المتبقي من الماء</string>
+    <string name="fitday_of">من %1$s</string>
+    <string name="fitday_date_range">من %1$s إلى %2$s</string>
+    <string name="fitday_per_day">%1$s يوميًا</string>
+    <string name="fitday_last_days">آخر 14 يومًا</string>
+    <string name="fitday_tab_food">الطعام</string>
+    <string name="fitday_tab_workouts">التمارين</string>
+    <string name="fitday_average">المتوسط %1$s</string>
+    <string name="fitday_goal_line">الهدف %1$s</string>
+    <string name="fitday_day_empty">لا يوجد ما يُسجَّل في هذا اليوم.</string>
+    <string name="fitday_no_workouts">لا توجد تمارين</string>
+    <string name="fitday_heart_range">المتوسط %1$d نبضة/دقيقة، الذروة %2$d نبضة/دقيقة</string>
+    <string name="fitday_loading_day">جارٍ تحميل هذا اليوم</string>
+    <string name="fitday_selected">محدد</string>
+</resources>

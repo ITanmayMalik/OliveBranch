@@ -1,6 +1,12 @@
 // All safe app roles, captures photos, video, and OCR documents.
 package com.olive.app.ui.users.shared.camera
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
@@ -220,6 +226,13 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
                 })
 
             else -> {
+                val haptics = LocalHapticFeedback.current
+                val motion = remember(context) { isMotionEnabled(context) }
+                var shots by remember { mutableIntStateOf(0) }
+                var flips by remember { mutableIntStateOf(0) }
+                val turn by animateFloatAsState(
+                    flips * 180f, if (motion) tween(320) else snap(), label = "camera flip",
+                )
                 AndroidView(
                     factory = {
                         preview.apply {
@@ -241,6 +254,7 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
                     LoadingSkeleton(SkeletonLayout.Image, Modifier.fillMaxWidth().padding(16.dp))
                 }
                 DocumentGuide(mode == CameraMode.Document)
+                CameraFlash(shots)
                 Surface(
                     modifier = Modifier.align(Alignment.CenterEnd).padding(end = OliveSpace.md),
                     color = CameraControlScrim,
@@ -329,19 +343,24 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
                     ) {
                         CameraRoundButton {
                             IconButton(
-                                onClick = { viewModel.flip(lifecycleOwner, preview) },
+                                onClick = {
+                                    flips++
+                                    viewModel.flip(lifecycleOwner, preview)
+                                },
                                 enabled = ready && !busy && !recording,
                                 modifier = Modifier.fillMaxSize().testTag("camera_flip"),
                             ) {
                                 Icon(
                                     Icons.Outlined.Cameraswitch,
                                     stringResource(R.string.camera_flip),
-                                    Modifier.size(28.dp),
+                                    Modifier.size(28.dp).graphicsLayer { rotationZ = turn },
                                     tint = Color.White,
                                 )
                             }
                         }
                         CameraShutter(mode, recording, busy, ready, Modifier) {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (mode != CameraMode.Video) shots++
                             // Returns to the camera or closes it based on how capture was opened.
                             when {
                                 mode == CameraMode.Photo -> {

@@ -1,10 +1,7 @@
-// Fitness cover non-UI logic, coach SQLite history, food label/barcode scanning, and Health Connect sync.
+// Fitness cover non-UI logic, food label/barcode scanning, and Health Connect sync.
 package com.olive.app.ui.covers.fitness
 
-import android.content.ContentValues
 import android.content.Context
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
 import android.graphics.BitmapFactory
 import androidx.core.content.edit
 import androidx.health.connect.client.HealthConnectClient
@@ -37,114 +34,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
-
-/**
- * Determines whether a message or reply discusses workouts, exercises, or meal plans.
- *
- * @param query The user's query text.
- * @param reply The coach's response text.
- * @return True if workout or meal advice keywords are detected.
- */
-internal fun isWorkoutOrMealAdvice(query: String, reply: String): Boolean {
-    val keywords = listOf(
-        "workout", "exercise", "routine", "gym", "training", "squat", "push-up", "lifting", "cardio",
-        "meal", "diet", "recipe", "breakfast", "lunch", "dinner", "snack", "nutrition plan", "eating plan", "food plan",
-    )
-    val lowerQuery = query.lowercase()
-    val lowerReply = reply.lowercase()
-    return keywords.any { it in lowerQuery } || keywords.any { it in lowerReply }
-}
-
-/**
- * Persists and manages local SQLite chat history for [FitnessCoachPage] per fitness account.
- *
- * @property context Android context used to open the local SQLite database.
- * @property accountId Active fitness account identifier partitioned under [fitnessAccountKey].
- */
-internal class FitnessCoachHistory(context: Context, accountId: String) {
-    private val appContext = context.applicationContext
-    private val owner = fitnessAccountKey(accountId)
-
-    /**
-     * Loads all stored conversation turns for this owner in chronological order.
-     *
-     * @return Ordered list of alternating user and model [CoachTurn] entries.
-     */
-    fun load(): List<CoachTurn> = HistoryDatabase(appContext).use { database ->
-        database.readableDatabase.query(
-            "exchanges",
-            arrayOf("question", "reply"),
-            "owner = ?",
-            arrayOf(owner),
-            null,
-            null,
-            "id ASC",
-        ).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) {
-                    add(CoachTurn("user", cursor.getString(0)))
-                    add(CoachTurn("model", cursor.getString(1)))
-                }
-            }
-        }
-    }
-
-    /**
-     * Appends a completed user question and model reply exchange to persistent history.
-     *
-     * @param question Question submitted by the user.
-     * @param reply Response returned by the fitness coach service.
-     */
-    fun append(question: String, reply: String) {
-        HistoryDatabase(appContext).use { database ->
-            val exchange = ContentValues().apply {
-                put("owner", owner)
-                put("question", question)
-                put("reply", reply)
-            }
-            database.writableDatabase.insertOrThrow("exchanges", null, exchange)
-        }
-    }
-
-    /**
-     * Clears all stored exchanges for this owner.
-     */
-    fun clear() {
-        HistoryDatabase(appContext).use { database ->
-            database.writableDatabase.delete("exchanges", "owner = ?", arrayOf(owner))
-        }
-    }
-
-    private class HistoryDatabase(context: Context) : SQLiteOpenHelper(context, "fitness_coach.db", null, 1) {
-        /**
-         * Initializes the SQLite schema and owner index when the database is created.
-         *
-         * @param db Writable SQLite database handle being initialized.
-         */
-        override fun onCreate(db: SQLiteDatabase) {
-            db.execSQL(
-                """
-                CREATE TABLE exchanges (
-                    id INTEGER PRIMARY KEY,
-                    owner TEXT NOT NULL,
-                    question TEXT NOT NULL,
-                    reply TEXT NOT NULL
-                )
-                """.trimIndent(),
-            )
-            db.execSQL("CREATE INDEX exchanges_owner ON exchanges (owner, id)")
-        }
-
-        /**
-         * Handles schema upgrades between database versions.
-         *
-         * @param db Writable SQLite database handle.
-         * @param oldVersion Previous database schema version.
-         * @param newVersion Target database schema version.
-         */
-        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
-    }
-}
 
 /**
  * Extracts text from a captured nutrition label photo on device using [PaddleOcrManager].
