@@ -333,7 +333,7 @@ class LiveLocationService : Service() {
      */
     internal fun notification(): Notification {
         return NotificationCompat.Builder(this, OliveNotificationManager.CHANNEL_LOCATION)
-            .setSmallIcon(R.drawable.ic_notification_olive_branch)
+            .setSmallIcon(CoverNotificationIdentity.smallIcon(this))
             .setContentTitle(if (CoverNotificationIdentity.isDisguised(this)) CoverNotificationIdentity.title(this) else getString(R.string.location_notification_title))
             .setContentText(CoverNotificationIdentity.locationText(this))
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
@@ -536,7 +536,7 @@ class AdminLocationService : Service() {
      * Returns the notification.
      */
     internal fun notification(): Notification = NotificationCompat.Builder(this, OliveNotificationManager.CHANNEL_LOCATION)
-        .setSmallIcon(R.drawable.ic_notification_olive_branch)
+        .setSmallIcon(CoverNotificationIdentity.smallIcon(this))
         .setContentTitle(if (CoverNotificationIdentity.isDisguised(this)) CoverNotificationIdentity.title(this) else getString(R.string.location_notification_title))
         .setContentText(CoverNotificationIdentity.locationText(this))
         .setOngoing(true)

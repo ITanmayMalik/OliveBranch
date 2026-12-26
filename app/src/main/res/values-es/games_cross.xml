@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_cross_how">Toca una casilla para seleccionarla. Toca otra vez para cambiar entre horizontal y vertical.\nEscribe letras y el cursor avanza solo.\nComprobar marca las letras incorrectas. Menos comprobaciones dan más estrellas.</string>
+    <string name="games_cross_missing">Este crucigrama no está disponible hoy.</string>
+    <string name="games_cross_clues">Pistas</string>
+    <string name="games_cross_all_clues">Todas las pistas</string>
+    <string name="games_cross_across">Horizontal</string>
+    <string name="games_cross_down">Vertical</string>
+    <string name="games_cross_clue_label">%1$d %2$s</string>
+    <string name="games_cross_cell">Fila %1$d, columna %2$d</string>
+    <string name="games_cross_empty">vacía</string>
+    <string name="games_cross_wrong">letra incorrecta</string>
+    <string name="games_cross_letter">letra %1$s</string>
+    <string name="games_cross_full_wrong">La cuadrícula está llena, pero hay letras incorrectas.</string>
+    <string name="games_cross_no_wrong">Hasta ahora no hay letras incorrectas.</string>
+    <string name="games_cross_some_wrong">Algunas letras son incorrectas. Están marcadas.</string>
+    <string name="games_cross_prev">Pista anterior</string>
+    <string name="games_cross_next">Siguiente pista</string>
+    <string name="games_cross_close">Cerrar</string>
+</resources>

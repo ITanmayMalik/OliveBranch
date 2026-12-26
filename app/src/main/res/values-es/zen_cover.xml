@@ -32,11 +32,9 @@
     <string name="zen_timer_detail">Siéntate ante una escena tranquila.</string>
     <string name="zen_grounding">Cinco sentidos 5-4-3-2-1</string>
     <string name="zen_grounding_detail">Observa lo que te rodea, un sentido a la vez.</string>
-    <string name="zen_grounding_close">Volver a Hoy</string>
     <string name="zen_search">Buscar una práctica</string>
     <string name="zen_search_empty">No se encontraron prácticas.</string>
     <string name="zen_practices">Prácticas</string>
-    <string name="zen_reflection_title">Reflexión de hoy</string>
     <string name="zen_week">Últimos 7 días</string>
     <string name="zen_day_minutes">%1$s: %2$s</string>
     <string name="zen_progress_start">Cuando te apetezca. Una sola respiración ya es un comienzo.</string>

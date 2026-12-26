@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitmove_start_title">ابدأ تمرينا</string>
+    <string name="fitmove_gps">GPS</string>
+    <string name="fitmove_state_paused">متوقف مؤقتا</string>
+    <string name="fitmove_time">الوقت</string>
+    <string name="fitmove_week_title">الخطوات هذا الأسبوع</string>
+    <string name="fitmove_avg_per_day">المتوسط / يوم</string>
+    <string name="fitmove_goal">الهدف %1$s</string>
+    <string name="fitmove_week_description">خطوات آخر 7 أيام مقارنة بهدفك %1$s.</string>
+    <string name="fitmove_history_link">السجل</string>
+    <string name="fitmove_minutes">%1$d دقيقة</string>
+    <string name="fitmove_heart_rate">معدل ضربات القلب</string>
+</resources>

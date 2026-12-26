@@ -1,7 +1,18 @@
-// Cards for the notes and incidents board, with every body hidden until its owner reveals it.
+// Cards for the notes and incidents board. Bodies always show.
 package com.olive.app.ui.users.user.notes
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
+import com.olive.app.ui.shared.OliveTint
+import com.olive.app.ui.shared.oliveBump
+import com.olive.app.ui.shared.olivePress
+import com.olive.app.ui.shared.rememberOliveInteraction
+import com.olive.app.ui.shared.rememberOliveMotion
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +21,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,10 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +56,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,20 +88,20 @@ import java.time.format.FormatStyle
 internal fun NoteKindLine(kind: PrivateEntryKind, attachments: Int, attachmentTag: String) {
     val isIncident = kind == PrivateEntryKind.Incident
     val accent = noteAccent(kind)
+    val onAccent = if (isIncident) OliveTint.Gold.onSolid else OliveTint.Olive.onSolid
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         Row(
-            modifier = Modifier.clip(OlivePill).background(ElevatedPaper)
-                .border(1.dp, accent.copy(alpha = .5f), OlivePill)
+            modifier = Modifier.clip(OlivePill).background(accent)
                 .padding(horizontal = 10.dp, vertical = OliveSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(noteKindIcon(kind), contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+            Icon(noteKindIcon(kind), contentDescription = null, tint = onAccent, modifier = Modifier.size(18.dp))
             Text(
                 stringResource(if (isIncident) R.string.incident else R.string.note),
                 style = MaterialTheme.typography.labelMedium,
-                color = accent,
-                fontWeight = FontWeight.SemiBold,
+                color = onAccent,
+                fontWeight = FontWeight.Bold,
             )
         }
         if (attachments > 0) Row(
@@ -99,11 +110,18 @@ internal fun NoteKindLine(kind: PrivateEntryKind, attachments: Int, attachmentTa
         ) {
             Icon(
                 Icons.Outlined.AttachFile,
-                contentDescription = stringResource(R.string.note_attachment_count, attachments),
+                contentDescription = null,
                 tint = Muted,
                 modifier = Modifier.size(20.dp).testTag(attachmentTag),
             )
-            Text(attachments.toString(), style = MaterialTheme.typography.labelSmall, color = Muted)
+            val count = stringResource(R.string.note_attachment_count, attachments)
+            // Spoken as text so it does not replace the note's title and preview.
+            Text(
+                attachments.toString(),
+                Modifier.clearAndSetSemantics { text = AnnotatedString(count) },
+                style = MaterialTheme.typography.labelSmall,
+                color = Muted,
+            )
         }
     }
 }
@@ -122,7 +140,7 @@ private fun HiddenLines(accent: Color) {
     }
 }
 
-/** Private text behind soft placeholder lines, with an explicit control that shows or hides it. */
+/** Private text behind soft placeholder lines, with a control that shows or hides it. Documents use it. */
 @Composable
 internal fun ConcealedNotePreviewRow(
     body: String,
@@ -134,6 +152,7 @@ internal fun ConcealedNotePreviewRow(
     accent: Color = MaterialTheme.colorScheme.primary,
 ) {
     val label = stringResource(if (revealed) R.string.profile_private_hide else R.string.profile_private_show)
+    val press = rememberOliveInteraction()
     Column(Modifier.fillMaxWidth()) {
         if (revealed) NoteBodyPreview(body, maxLines, textModifier) else HiddenLines(accent)
         // Only the pill reveals. The rest of the card still opens the entry.
@@ -141,12 +160,19 @@ internal fun ConcealedNotePreviewRow(
             Modifier.heightIn(min = 48.dp).clip(OlivePill)
                 .testTag(toggleTag)
                 .semantics { contentDescription = label }
-                .clickable(role = Role.Button, onClick = onToggle),
+                .clickable(
+                    interactionSource = press,
+                    indication = LocalIndication.current,
+                    role = Role.Button,
+                    onClick = onToggle,
+                ),
             contentAlignment = Alignment.CenterStart,
         ) {
             Row(
-                Modifier.clip(OlivePill).background(ElevatedPaper)
-                    .border(1.2.dp, accent.copy(alpha = .62f), OlivePill)
+                Modifier.olivePress(press, depth = .04f)
+                    .oliveLayer(OliveLevel.Group, OlivePill, rim = false)
+                    .clip(OlivePill).background(ElevatedPaper)
+                    .border(1.dp, accent.copy(alpha = .38f), OlivePill)
                     .padding(horizontal = OliveSpace.md, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -170,9 +196,9 @@ internal fun ConcealedNotePreviewRow(
     }
 }
 
-/** Date, time and place of an incident. Callers show it only after the card is revealed. */
+/** Date, time and place of an incident. */
 @Composable
-private fun RevealedIncidentLine(entry: PrivateEntry) {
+private fun IncidentLine(entry: PrivateEntry) {
     val details = listOf(entry.incidentDate, entry.incidentTime, entry.incidentLocation).filter(String::isNotBlank)
     if (entry.kind != PrivateEntryKind.Incident || details.isEmpty()) return
     Text(
@@ -195,28 +221,44 @@ private fun NotePaper(
     modifier: Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = oliveCorners(20.dp)
+    val shape = oliveCorners(22.dp)
     val primary = MaterialTheme.colorScheme.primary
+    val motion = rememberOliveMotion()
+    // A chosen card steps back a little, so the selection is easy to see.
+    val step by animateFloatAsState(
+        if (chosen) .96f else 1f,
+        if (motion) spring(dampingRatio = .6f, stiffness = 500f) else snap(),
+        label = "note chosen",
+    )
+    val press = rememberOliveInteraction()
     CompositionLocalProvider(LocalContentColor provides Ink) {
         Column(
             modifier.fillMaxWidth()
-                .oliveLayer(OliveLevel.Card, shape)
+                .graphicsLayer { scaleX = step; scaleY = step }
+                .olivePress(press, depth = .025f)
+                .oliveLayer(OliveLevel.Card, shape, rim = false)
                 .clip(shape)
                 .background(noteShade(entry.kind))
-                .then(if (chosen) Modifier.border(3.dp, primary, shape) else Modifier)
+                .border(
+                    if (chosen) 3.dp else 1.dp,
+                    if (chosen) primary else noteAccent(entry.kind).copy(alpha = .18f),
+                    shape,
+                )
                 .combinedClickable(
+                    interactionSource = press,
+                    indication = LocalIndication.current,
                     onClick = onClick,
                     onLongClick = onSelect,
                     onLongClickLabel = if (onSelect != null) stringResource(R.string.notes_keep_select) else null,
                 )
-                .padding(start = 14.dp, end = OliveSpace.xs, top = OliveSpace.xs, bottom = OliveSpace.xs),
+                .padding(start = OliveSpace.lg, end = OliveSpace.xs, top = OliveSpace.xs, bottom = OliveSpace.xs),
             content = content,
         )
     }
 }
 
 /**
- * One of the user's own notes or incidents. The body, attachments and incident details stay hidden until revealed.
+ * One of the user's own notes or incidents. Attachment thumbnails stay blurred.
  *
  * @param compact Whether the card shares its row with others, so it uses shorter dates and leaves out the edit log.
  * @param selecting Whether other cards are being selected, so a tap selects instead of opening.
@@ -237,8 +279,6 @@ internal fun PrivateNoteCard(
     chosen: Boolean = false,
     onSelect: (() -> Unit)? = null,
 ) {
-    // Kept only while the card is on screen, so leaving the board hides the text again.
-    var revealed by remember(entry.id) { mutableStateOf(false) }
     val shortDate = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault()) }
     val entryDetails = listOfNotNull(
         stringResource(R.string.pinned).takeIf { entry.pinned },
@@ -270,6 +310,7 @@ internal fun PrivateNoteCard(
                         if (chosen) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.oliveBump(chosen),
                     )
                 }
             } else {
@@ -278,43 +319,39 @@ internal fun PrivateNoteCard(
                         if (entry.pinned) Icons.Filled.FilledPushPin else Icons.Outlined.PushPin,
                         stringResource(if (entry.pinned) R.string.ui_unpin_entry else R.string.ui_pin_entry),
                         tint = if (entry.pinned) MaterialTheme.colorScheme.primary else Muted,
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(24.dp).oliveBump(entry.pinned),
                     )
                 }
             }
         }
         Column(
-            Modifier.fillMaxWidth().padding(end = 10.dp, bottom = OliveSpace.sm),
+            Modifier.fillMaxWidth().padding(end = OliveSpace.md, bottom = OliveSpace.md),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             NoteKindLine(entry.kind, entry.attachmentIds.size, "private_entry_attachment_icon")
-            if (revealed) RevealedIncidentLine(entry)
-            ConcealedNotePreviewRow(
-                body = entry.body,
-                revealed = revealed,
-                toggleTag = "private_preview_toggle",
-                onToggle = { revealed = !revealed },
-                maxLines = if (compact) 8 else 12,
-                accent = noteAccent(entry.kind),
-            )
-            if (revealed && entry.attachmentIds.isNotEmpty() && documentsController != null) {
+            IncidentLine(entry)
+            NoteBodyPreview(entry.body, if (compact) 8 else 12)
+            if (entry.attachmentIds.isNotEmpty() && documentsController != null) {
                 NoteAttachmentPreviewStrip(
                     attachmentIds = entry.attachmentIds,
                     viewerUid = viewerUid,
                     controller = documentsController,
                 )
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                itemVerticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            ) {
                 Text(
                     (if (entry.edits.isNotEmpty()) "${stringResource(R.string.edited)} · " else "") +
                         (if (compact) shortDate else formatter).format(Instant.ofEpochMilli(entry.updatedAt)),
                     style = MaterialTheme.typography.bodySmall,
                     color = Muted,
-                    modifier = Modifier.weight(1f),
                 )
                 if (!compact && !selecting && entry.edits.isNotEmpty()) TextButton(
                     onClick = openLog,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = OliveSpace.sm, vertical = OliveSpace.xs),
                     modifier = Modifier.testTag("private_edit_log"),
                 ) {
                     Text(
@@ -327,7 +364,7 @@ internal fun PrivateNoteCard(
     }
 }
 
-/** A read-only note or incident another account shared with this user, hidden in the same way. */
+/** A read-only note or incident another account shared with this user. */
 @Composable
 internal fun SharedPrivateNoteCard(
     item: SharedPrivateEntry,
@@ -339,7 +376,6 @@ internal fun SharedPrivateNoteCard(
     documentsController: SafetyDocumentsController? = null,
 ) {
     val entry = item.entry
-    var revealed by remember(entry.id) { mutableStateOf(false) }
     val sharedByLabel = stringResource(R.string.notes_shared_by, ownerDisplayName)
     val timestampLabel = formatter.format(Instant.ofEpochMilli(entry.updatedAt))
     NotePaper(
@@ -351,7 +387,7 @@ internal fun SharedPrivateNoteCard(
             .semantics { stateDescription = "$sharedByLabel, $timestampLabel" },
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(top = OliveSpace.md, end = 10.dp, bottom = OliveSpace.sm),
+            Modifier.fillMaxWidth().padding(top = OliveSpace.md, end = OliveSpace.md, bottom = OliveSpace.md),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
@@ -362,16 +398,9 @@ internal fun SharedPrivateNoteCard(
                 overflow = TextOverflow.Ellipsis,
             )
             NoteKindLine(entry.kind, entry.attachmentIds.size, "shared_private_entry_attachment_icon")
-            if (revealed) RevealedIncidentLine(entry)
-            ConcealedNotePreviewRow(
-                body = entry.body,
-                revealed = revealed,
-                toggleTag = "shared_private_preview_toggle",
-                onToggle = { revealed = !revealed },
-                maxLines = 8,
-                accent = noteAccent(entry.kind),
-            )
-            if (revealed && entry.attachmentIds.isNotEmpty() && documentsController != null) {
+            IncidentLine(entry)
+            NoteBodyPreview(entry.body, 8)
+            if (entry.attachmentIds.isNotEmpty() && documentsController != null) {
                 NoteAttachmentPreviewStrip(
                     attachmentIds = entry.attachmentIds,
                     viewerUid = viewerUid,

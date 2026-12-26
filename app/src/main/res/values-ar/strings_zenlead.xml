@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Library, daily plan and extra sessions of the Zen cover. -->
+<resources>
+    <string name="zen_scene_sunrise">الشروق</string>
+    <string name="zen_scene_shore">الشاطئ</string>
+    <string name="zen_scene_peaks">القمم</string>
+    <string name="zen_scene_bamboo">الخيزران</string>
+    <string name="zen_library">المكتبة</string>
+    <string name="zen_need_all">الكل</string>
+    <string name="zen_need_sleep">النوم</string>
+    <string name="zen_need_stress">التوتر</string>
+    <string name="zen_need_focus">التركيز</string>
+    <string name="zen_need_energy">النشاط</string>
+    <string name="zen_daily">جلسة اليوم</string>
+    <string name="zen_plan">يومك</string>
+    <string name="zen_part_morning">الصباح</string>
+    <string name="zen_part_afternoon">بعد الظهر</string>
+    <string name="zen_part_evening">المساء</string>
+    <string name="zen_guide_focus">شيء واحد</string>
+    <string name="zen_guide_focus_detail">اجمع انتباهك في مكان واحد.</string>
+    <string name="zen_guide_focus_1">اختر شيئًا قريبًا منك وأرح نظرك عليه.</string>
+    <string name="zen_guide_focus_2">تتبّع حوافه ببطء كأنك ترسمها.</string>
+    <string name="zen_guide_focus_3">إذا شرد ذهنك فعد إلى ذلك الشيء.</string>
+    <string name="zen_guide_focus_4">اختر الآن الشيء الوحيد الذي ستفعله بعد ذلك.</string>
+    <string name="zen_guide_settle">هبوط هادئ</string>
+    <string name="zen_guide_settle_detail">دع اليوم المزدحم يتباطأ.</string>
+    <string name="zen_guide_settle_1">ضع قدميك على الأرض واشعر بها تحتهما.</string>
+    <string name="zen_guide_settle_2">أخرج زفيرًا طويلًا مثل موجة تنسحب من الشاطئ.</string>
+    <string name="zen_guide_settle_3">اضغط راحتيك معًا ثم دعهما تنفتحان.</string>
+    <string name="zen_guide_settle_4">سمِّ شيئًا واحدًا يمكنه الانتظار إلى الغد.</string>
+    <string name="zen_guide_settle_5">ابقَ مع الأمواج قليلًا.</string>
+    <string name="zen_guide_morning">أول الضوء</string>
+    <string name="zen_guide_morning_detail">استيقظ على مهلك.</string>
+    <string name="zen_guide_morning_1">التفت نحو نافذة أو مصباح ودع الضوء يصل إليك.</string>
+    <string name="zen_guide_morning_2">خذ شهيقًا عميقًا ومدّ أصابعك.</string>
+    <string name="zen_guide_morning_3">فكّر في شيء صغير تتمناه من هذا اليوم.</string>
+    <string name="zen_guide_morning_4">أدر كتفيك مرة أخرى. أنت جاهز.</string>
+    <string name="zen_guide_walk">مشي بطيء</string>
+    <string name="zen_guide_walk_detail">بضع خطوات في الداخل أو الخارج.</string>
+    <string name="zen_guide_walk_1">قف ساكنًا أولًا واشعر بوزنك على قدميك.</string>
+    <string name="zen_guide_walk_2">امشِ بنصف سرعتك المعتادة.</string>
+    <string name="zen_guide_walk_3">لاحظ الكعب ثم مقدمة القدم ثم الأصابع.</string>
+    <string name="zen_guide_walk_4">انظر حولك وابحث عن لون لم تلاحظه.</string>
+    <string name="zen_guide_walk_5">أبطئ حتى تتوقف ثم خذ نفسًا مريحًا.</string>
+    <string name="zen_month">آخر 30 يومًا</string>
+    <string name="zen_range_week">أسبوع</string>
+    <string name="zen_range_month">شهر</string>
+</resources>

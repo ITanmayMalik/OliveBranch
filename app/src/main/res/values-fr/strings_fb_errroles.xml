@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="err_org_profile_finish">Impossible de terminer votre profil.</string>
+    <string name="err_org_profile_save">Impossible d’enregistrer votre profil.</string>
+    <string name="err_account_create">Impossible de créer le compte.</string>
+    <string name="err_username_taken">Ce nom d’utilisateur est déjà pris. Choisissez-en un autre.</string>
+    <string name="err_account_delete">Impossible de supprimer le compte.</string>
+    <string name="err_accounts_load">Impossible de charger les comptes.</string>
+    <string name="err_staff_load">Impossible de charger le personnel.</string>
+    <string name="err_summary_load">Impossible de charger les totaux du tableau de bord.</string>
+    <string name="err_shift_load">Impossible de charger votre service.</string>
+    <string name="err_shift_save">Impossible de mettre à jour votre service.</string>
+    <string name="err_shift_extend_only">Vous pouvez seulement prolonger un service en cours. Choisissez une fin plus tardive.</string>
+    <string name="err_shift_start_first">Commencez un service avant de pointer la sortie.</string>
+    <string name="err_shift_chats">Certaines discussions n’ont pas été mises à jour. Réessayez.</string>
+    <string name="err_ticket_closed">Ce ticket est fermé.</string>
+    <string name="err_no_staff_to_wait">Aucun membre du personnel à attendre. Demandez-en un autre.</string>
+    <string name="err_alerts_refresh">Impossible d’actualiser les demandes d’urgence.</string>
+    <string name="err_alert_update">Impossible de mettre à jour cette demande d’urgence.</string>
+    <string name="err_location_load">Impossible de charger la position.</string>
+    <string name="err_map_load">Impossible de charger les positions en direct.</string>
+    <string name="err_safety_sync">Impossible de synchroniser le plan de sécurité.</string>
+    <string name="err_sync_plan_first">Synchronisez le plan avant de le partager.</string>
+    <string name="err_open_shared_entry">Impossible d’ouvrir cette entrée partagée. %1$s</string>
+</resources>

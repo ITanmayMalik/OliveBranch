@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="activity">النشاط</string>
-    <string name="nutrition">التغذية</string>
-    <string name="nutrition_work_in_progress">التغذية (قيد التطوير)</string>
-    <string name="fitness_home_message">نشاطك وتغذيتك اليومية في مكان واحد.</string>
     <string name="today_summary">ملخص اليوم</string>
     <string name="edit_fitness_goals">تحديث أهداف النشاط والتغذية</string>
-    <string name="activity_message">واصل الحركة بالوتيرة المناسبة لك. كل خطوة تضيف إلى تقدم اليوم.</string>
     <string name="daily_activity">النشاط اليومي</string>
     <string name="distance">المسافة</string>
     <string name="active_calories">السعرات النشطة</string>
@@ -70,7 +66,6 @@
     </plurals>
     <string name="fitness_steps">الخطوات</string>
     <string name="fitness_vitals">المؤشرات الحيوية</string>
-    <string name="fitness_vitals_today_description">ملخصات معدل نبض القلب من ساعة Wear OS متصلة.</string>
     <string name="fitness_watch_connected">الساعة متصلة</string>
     <string name="fitness_watch_not_connected">الساعة غير متصلة حاليًا</string>
     <string name="fitness_vitals_updated">آخر تحديث %1$s</string>

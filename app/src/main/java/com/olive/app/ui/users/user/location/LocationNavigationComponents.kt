@@ -16,23 +16,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Navigation
-import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.RoundaboutRight
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Straight
@@ -43,10 +38,8 @@ import androidx.compose.material.icons.outlined.TurnSlightRight
 import androidx.compose.material.icons.outlined.UTurnLeft
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -57,7 +50,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -76,26 +68,21 @@ import com.olive.app.data.location.MapLocationPoint
 import com.olive.app.data.location.RouteDirection
 import com.olive.app.data.location.RouteProfile
 import com.olive.app.data.location.supportDistanceMeters
-import com.olive.app.data.safety.HotlineResource
-import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.LocalPrivateBottomClearance
 import com.olive.app.ui.shared.LocalPrivateFrame
 import com.olive.app.ui.shared.LocalTopEndReserve
-import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveButton
 import com.olive.app.ui.shared.OliveChip
-import com.olive.app.ui.shared.OliveIconButton as IconButton
-import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import com.olive.app.ui.shared.OlivePrivateLayout
-import com.olive.app.ui.shared.OliveProgressTrack
+import com.olive.app.ui.shared.OliveFilledTonalButton
+import com.olive.app.ui.shared.OliveProgressBar
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.OliveTileColor
-import com.olive.app.ui.shared.PaleOlive
+import com.olive.app.ui.shared.OliveTint
+import com.olive.app.ui.shared.RaisedPaper
 import com.olive.app.ui.shared.WalkthroughInWindowDialog
+import com.olive.app.ui.shared.oliveBlockShape
 import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.users.shared.navigation.LocalQuickExit
-import com.olive.app.ui.users.user.dashboard.hotlineKindLabel
-import com.olive.app.ui.users.user.dashboard.hotlineRegionName
 import kotlin.math.ceil
 
 /**
@@ -193,7 +180,13 @@ internal fun FullScreenLocationMap(
             sheet != null && !wide -> sheetPeek
             else -> clearance
         }
+        // Credits sit at the very bottom left, under floating cards. A sheet or side panel pushes them clear.
+        val navigationBar = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+        val sheetInPortrait = !guiding && sheet != null && !wide
+        val sidePanel = !guiding && sheet != null && wide
         InteractiveLocationMap(
+            creditsBottom = if (sheetInPortrait) sheetPeek else navigationBar,
+            creditsStart = if (sidePanel) maxWidth * 0.5f else 0.dp,
             points = points,
             modifier = Modifier.fillMaxSize(),
             ownPointUid = ownPoint?.uid,
@@ -330,25 +323,11 @@ internal fun TripSummaryMetrics(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = PaleOlive,
-                contentColor = Ink,
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(Icons.Outlined.Schedule, null, Modifier.size(14.dp))
-                    Text(
-                        formatArrivalTime(remainingSeconds),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
-                }
-            }
+            OliveChip(
+                text = formatArrivalTime(remainingSeconds),
+                icon = Icons.Outlined.Schedule,
+                tint = OliveTileColor.Leaf,
+            )
         }
     }
     Row(
@@ -357,7 +336,8 @@ internal fun TripSummaryMetrics(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
-            imageVector = Icons.AutoMirrored.Outlined.DirectionsWalk,
+            imageVector = if (routeProfile == RouteProfile.DRIVING) Icons.Outlined.DirectionsCar
+            else Icons.AutoMirrored.Outlined.DirectionsWalk,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(16.dp),
@@ -370,11 +350,10 @@ internal fun TripSummaryMetrics(
         )
     }
     if (route != null && remainingMeters != null) {
-        LinearProgressIndicator(
-            progress = { routeCompletionProgress(route.distanceMeters, remainingMeters) },
-            modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = OliveProgressTrack,
+        OliveProgressBar(
+            progress = routeCompletionProgress(route.distanceMeters, remainingMeters),
+            tint = OliveTint.Olive,
+            height = 6.dp,
         )
     }
 }
@@ -485,10 +464,25 @@ internal fun formatRouteDistance(meters: Double): String =
     else String.format(java.util.Locale.getDefault(), "%.1f km", meters / 1_000)
 
 /**
- * Rounds the remaining route time up to a whole number of minutes.
+ * Splits the remaining route time, rounded up to a whole minute, into hours and minutes.
+ *
+ * @param seconds Remaining travel time.
  */
-internal fun formatRouteDuration(seconds: Double): String =
-    "${ceil(seconds / 60.0).toInt().coerceAtLeast(1)} min"
+internal fun routeDurationParts(seconds: Double): Pair<Int, Int> {
+    val total = ceil(seconds / 60.0).toInt().coerceAtLeast(1)
+    return total / 60 to total % 60
+}
+
+/** Shows the remaining route time as hours and minutes, or minutes alone under an hour. */
+@Composable
+internal fun formatRouteDuration(seconds: Double): String {
+    val (hours, minutes) = routeDurationParts(seconds)
+    return when {
+        hours == 0 -> stringResource(R.string.map_fb_duration_minutes, minutes)
+        minutes == 0 -> stringResource(R.string.map_fb_duration_hours, hours)
+        else -> stringResource(R.string.map_fb_duration_hours_minutes, hours, minutes)
+    }
+}
 
 /**
  * Lets a user choose how long trusted contacts may see their live location.
@@ -517,18 +511,20 @@ internal fun ShareDurationDialog(onDismiss: () -> Unit, inWindow: Boolean, onSel
             if (inWindow) Modifier else Modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedButton(
+            OliveFilledTonalButton(
                 onClick = { onSelected(ShareDurationPolicy.TEST_DURATION_MILLISECONDS) },
-                modifier = Modifier.fillMaxWidth().testTag("location_duration_10_seconds"),
+                border = null,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("location_duration_10_seconds"),
             ) {
                 Text(stringResource(R.string.location_ten_seconds_testing))
             }
             listOf(1L, 2L, 8L, 24L).forEach { hours ->
-                OutlinedButton(
+                OliveFilledTonalButton(
                     onClick = {
                         ShareDurationPolicy.millisecondsForHours(hours)?.let(onSelected)
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    border = null,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Text(
                         if (hours == 1L) stringResource(R.string.location_one_hour)
@@ -549,7 +545,7 @@ internal fun ShareDurationDialog(onDismiss: () -> Unit, inWindow: Boolean, onSel
         }
     }
     val confirmBtn: @Composable () -> Unit = {
-        TextButton(
+        OliveButton(
             onClick = { customDuration?.let(onSelected) },
             enabled = customDuration != null,
             modifier = Modifier.testTag("location_custom_confirm"),
@@ -572,6 +568,8 @@ internal fun ShareDurationDialog(onDismiss: () -> Unit, inWindow: Boolean, onSel
     } else {
         AlertDialog(
             onDismissRequest = onDismiss,
+            shape = oliveBlockShape(),
+            containerColor = RaisedPaper,
             title = { Text(stringResource(R.string.location_choose_duration)) },
             text = bodyContent,
             confirmButton = confirmBtn,
@@ -594,98 +592,4 @@ internal fun formatShareTime(timestamp: Long): String {
     val formatter = if (sameDay) java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
     else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
     return formatter.format(expiry)
-}
-
-/**
- * Detailed place card shown when tapping a directory marker on the map.
- *
- * @param resource The hotline resource to display or act on.
- * @param saved The existing saved record, if one is available.
- * @param onToggleSave Runs when the user changes whether the item is saved.
- * @param onDial Runs when the user chooses to call a resource.
- * @param onStartNavigation Runs when the user starts directions to the selected place.
- * @param onDismiss Runs when the user dismisses the dialog.
- */
-@Composable
-internal fun DirectoryPlaceDetailDialog(
-    resource: HotlineResource,
-    saved: Boolean,
-    onToggleSave: () -> Unit,
-    onDial: () -> Unit,
-    onStartNavigation: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(resource.name, Modifier.weight(1f))
-                IconButton(
-                    onClick = onToggleSave,
-                    modifier = Modifier.testTag("map_detail_save"),
-                ) {
-                    Icon(
-                        imageVector = if (saved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                        contentDescription = stringResource(
-                            if (saved) R.string.support_unsave_resource else R.string.support_save_resource,
-                            resource.name,
-                        ),
-                        tint = if (saved) MaterialTheme.colorScheme.error else Muted,
-                    )
-                }
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OliveChip(hotlineKindLabel(resource.kind), tint = OliveTileColor.Teal)
-                    if (resource.is247) {
-                        OliveChip(
-                            stringResource(R.string.support_badge_247),
-                            icon = Icons.Outlined.Schedule,
-                            tint = OliveTileColor.Leaf,
-                        )
-                    }
-                }
-                Text(
-                    "${resource.city}, ${hotlineRegionName(resource.region)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Muted,
-                )
-                Text(resource.description, style = MaterialTheme.typography.bodyMedium)
-                if (resource.address.isNotBlank()) {
-                    Text(
-                        stringResource(R.string.support_address_label, resource.address),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                if (resource.hours.isNotBlank()) {
-                    Text(
-                        stringResource(R.string.resource_hours, resource.hours),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted,
-                    )
-                }
-                Text(resource.phone, style = MaterialTheme.typography.titleMedium)
-            }
-        },
-        confirmButton = {
-            OliveButton(onClick = onStartNavigation) {
-                MapButtonLabel(Icons.Outlined.Navigation, stringResource(R.string.location_start_navigation))
-            }
-        },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedButton(onClick = onDial) {
-                    MapButtonLabel(Icons.Outlined.Phone, stringResource(R.string.support_open_dialer))
-                }
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        },
-    )
 }

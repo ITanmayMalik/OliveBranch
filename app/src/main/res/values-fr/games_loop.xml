@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_loop_how">Forme des mots en passant d’une lettre à l’autre autour du cercle.\nDeux lettres de suite ne viennent jamais du même arc.\nChaque mot commence par la dernière lettre du mot précédent.\nUtilise les douze lettres avec le moins de mots possible.</string>
+    <string name="games_loop_start_hint">Touche ou fais glisser les lettres pour former un mot</string>
+    <string name="games_loop_none_yet">Aucun mot pour le moment</string>
+    <string name="games_loop_same_arc">Choisis une lettre d’un autre arc</string>
+    <string name="games_loop_used_in_word">Cette lettre est déjà dans ce mot</string>
+    <string name="games_loop_taken_back">Le dernier mot revient pour être modifié</string>
+    <string name="games_loop_pick">Choisir cette lettre</string>
+    <string name="games_loop_letter">%1$s, %2$s</string>
+    <string name="games_loop_arc">Arc %1$d</string>
+    <string name="games_loop_filled">dans un mot</string>
+    <string name="games_loop_in_word">dans ce mot</string>
+    <string name="games_loop_free">pas encore utilisée</string>
+</resources>

@@ -1,19 +1,15 @@
 // Shows conversation members and shared items away from the message timeline.
 package com.olive.app.ui.users.shared.messaging
 
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.olive.app.ui.shared.OliveTextButton as TextButton
-import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
-import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -25,7 +21,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
@@ -75,6 +70,27 @@ internal fun sharedChatItems(messages: List<ChatMessage>): List<SharedChatItem> 
     .distinctBy(SharedChatItem::key)
     .toList()
 
+/** A raised row with a shaped icon, used for the actions of the chat details. */
+@Composable
+private fun ChatInfoAction(
+    icon: ImageVector,
+    label: String,
+    tint: OliveTint,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    OliveBlock(onClick = onClick, modifier = modifier.fillMaxWidth(), enabled = enabled) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        ) {
+            OliveShapeIcon(icon, tint, size = 44.dp)
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
 /**
  * Displays the chat info dialog overlay.
  *
@@ -95,6 +111,7 @@ internal fun ChatInfoDialog(
     }
     val conversation = session.messages.activeConversation ?: return
     val quickExit = LocalQuickExit.current
+    val sheet = rememberOliveSlideSheet(onClose)
     val personalViewer = session.accountRole in setOf(AccountRole.USER, AccountRole.SAFE_CONTACT)
     val sharedItems = sharedChatItems(session.messages.chatMessages)
     val canAddPeople = conversation.closedAt == 0L && when {
@@ -155,19 +172,17 @@ internal fun ChatInfoDialog(
     }
 
     val title = stringResource(if (showAddPeople) R.string.chat_add_people else R.string.chat_info)
-    BackHandler { if (showAddPeople) showAddPeople = false else onClose() }
-    ChatInfoSheet(title, onClose, quickExit) {
+    BackHandler { if (showAddPeople) showAddPeople = false else sheet.close() }
+    OliveSlideSheet(sheet, title, "chat_info_screen", quickExit) {
         Box(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth()) {
                 Row(
-                    Modifier.fillMaxWidth().background(
-                        if (LocalOliveDark.current) MaterialTheme.colorScheme.surfaceContainerLow else Paper
-                    )
+                    Modifier.fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (!showAddPeople) {
-                        IconButton(onClick = onClose, modifier = Modifier.testTag("chat_info_back")) {
+                        IconButton(onClick = sheet::close, modifier = Modifier.testTag("chat_info_back")) {
                             Icon(Icons.Outlined.Close, stringResource(R.string.close))
                         }
                     }
@@ -208,9 +223,10 @@ internal fun ChatInfoDialog(
                 val contentPadding = PaddingValues(
                     start = 20.dp, top = 16.dp, end = 20.dp, bottom = 24.dp,
                 )
+                val swap = Modifier.oliveSwap(showAddPeople)
                 if (showAddPeople) {
                     LazyColumn(
-                        modifier = Modifier.fillMaxWidth().testTag("chat_add_people_list"),
+                        modifier = Modifier.fillMaxWidth().then(swap).testTag("chat_add_people_list"),
                         contentPadding = contentPadding,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -222,29 +238,23 @@ internal fun ChatInfoDialog(
                             )
                         }
                         items(candidates, key = { it.uid }) { friend ->
-                            OutlinedButton(
-                                onClick = {
-                                    session.messages.addConversationParticipant(conversation.id, friend.uid) {
-                                        showAddPeople = false
-                                    }
-                                },
+                            ChatInfoAction(
+                                Icons.Outlined.PersonAdd,
+                                stringResource(R.string.chat_add_person, friend.username),
+                                OliveTint.Olive,
                                 enabled = session.staffSupport.saving == 0,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                                    .testTag("chat_add_${friend.uid}"),
+                                modifier = Modifier.testTag("chat_add_${friend.uid}"),
                             ) {
-                                Icon(Icons.Outlined.PersonAdd, null)
-                                Text(
-                                    stringResource(R.string.chat_add_person, friend.username),
-                                    Modifier.padding(start = 8.dp),
-                                )
+                                session.messages.addConversationParticipant(conversation.id, friend.uid) {
+                                    showAddPeople = false
+                                }
                             }
                         }
                     }
                     return@Column
                 }
                 LazyColumn(
-                    Modifier.fillMaxWidth(),
+                    Modifier.fillMaxWidth().then(swap),
                     state = chatInfoScroll,
                     contentPadding = contentPadding,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -254,11 +264,13 @@ internal fun ChatInfoDialog(
                             Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            OliveAvatar(
-                                conversation.displayName(currentUid, session.accountRole),
-                                size = 80.dp,
-                                symbol = conversationSymbol(conversation),
-                            )
+                            ChatAvatar(conversation, pictureUid(conversation, currentUid), 80.dp) {
+                                OliveAvatar(
+                                    conversation.displayName(currentUid, session.accountRole),
+                                    size = 80.dp,
+                                    symbol = conversationSymbol(conversation),
+                                )
+                            }
                             Spacer(Modifier.height(12.dp))
                             Text(
                                 conversation.displayName(currentUid, session.accountRole),
@@ -271,65 +283,63 @@ internal fun ChatInfoDialog(
                             )
                         }
                     }
-                    item {
-                        Text(stringResource(R.string.chat_members).uppercase(),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Muted,
-                            modifier = Modifier.padding(start = 16.dp, top = 12.dp).semantics { heading() })
-                    }
-                    // One grouped card, so hairlines sit between people instead of around each of them.
+                    // One grouped section, so hairlines sit between people instead of around each of them.
                     item("members") {
-                        Surface(
-                            shape = MaterialTheme.shapes.large,
-                            color = ElevatedPaper,
+                        OliveSection(
+                            title = stringResource(R.string.chat_members),
+                            modifier = Modifier.padding(top = OliveSpace.sm),
                         ) {
-                            Column {
-                                conversation.participantIds.forEachIndexed { index, uid ->
-                                    val organizationMember = conversation.type == "SUPPORT" && personalViewer &&
-                                        uid in setOf(conversation.staffUid, conversation.adminUid).filter(String::isNotBlank)
-                                    val anonymousPersonalMember = conversation.type == "SUPPORT" &&
-                                        session.accountRole in setOf(AccountRole.STAFF, AccountRole.ADMIN) &&
-                                        uid !in setOf(conversation.staffUid, conversation.adminUid).filter(String::isNotBlank)
-                                    val name = when {
-                                        conversation.isChatAdmin(uid) -> stringResource(R.string.support_admin_chat_name)
-                                        organizationMember -> stringResource(R.string.chat_organization_member)
-                                        anonymousPersonalMember -> if (uid == conversation.ownerUid) {
-                                            "Ticket ${conversation.ticketNumber()}"
-                                        } else {
-                                            "Friend"
-                                        }
-                                        else -> conversation.participantUsernames[uid].orEmpty().ifBlank { stringResource(R.string.account) }
+                            conversation.participantIds.forEachIndexed { index, uid ->
+                                val organizationMember = conversation.type == "SUPPORT" && personalViewer &&
+                                    uid in setOf(conversation.staffUid, conversation.adminUid).filter(String::isNotBlank)
+                                val anonymousPersonalMember = conversation.type == "SUPPORT" &&
+                                    session.accountRole in setOf(AccountRole.STAFF, AccountRole.ADMIN) &&
+                                    uid !in setOf(conversation.staffUid, conversation.adminUid).filter(String::isNotBlank)
+                                val name = when {
+                                    conversation.isChatAdmin(uid) -> stringResource(R.string.support_admin_chat_name)
+                                    organizationMember -> stringResource(R.string.chat_organization_member)
+                                    anonymousPersonalMember -> if (uid == conversation.ownerUid) {
+                                        "Ticket ${conversation.ticketNumber()}"
+                                    } else {
+                                        "Friend"
                                     }
-                                    if (index > 0) HorizontalDivider(Modifier.padding(start = 70.dp), color = OliveHairline)
-                                    ListItem(
-                                        modifier = Modifier.fillMaxWidth().testTag("chat_member_$uid"),
-                                        content = { Text(name) },
-                                        supportingContent = if (uid == currentUid) ({ Text(stringResource(R.string.you)) }) else null,
-                                        leadingContent = { OliveAvatar(name, size = 42.dp) },
-                                        trailingContent = if (uid != currentUid && when {
-                                            ownsOpenTicket -> uid in ticketFriends && uid != conversation.staffUid && uid != conversation.adminUid
-                                            else -> conversation.type == "GROUP" && conversation.closedAt == 0L &&
-                                                conversation.ownerUid == currentUid && conversation.participantIds.size > 2
-                                        }) ({
-                                            IconButton(
-                                                onClick = {
-                                                    session.messages.removeConversationParticipant(conversation.id, uid)
-                                                },
-                                                enabled = session.staffSupport.saving == 0,
-                                                modifier = Modifier.testTag("chat_remove_$uid"),
-                                            ) {
-                                                Icon(
-                                                    Icons.Outlined.PersonRemove,
-                                                    stringResource(R.string.chat_remove_person, name),
-                                                    tint = MaterialTheme.colorScheme.error,
-                                                )
-                                            }
-                                        }) else null,
-                                        colors = ListItemDefaults.colors(
-                                            containerColor = Color.Transparent,
-                                        ),
-                                    )
+                                    else -> conversation.participantUsernames[uid].orEmpty().ifBlank { stringResource(R.string.account) }
                                 }
+                                if (index > 0) HorizontalDivider(Modifier.padding(start = 70.dp), color = OliveHairline)
+                                ListItem(
+                                    modifier = Modifier.fillMaxWidth().testTag("chat_member_$uid"),
+                                    content = { Text(name) },
+                                    supportingContent = if (uid == currentUid) ({ Text(stringResource(R.string.you)) }) else null,
+                                    leadingContent = {
+                                        // In a ticket only its owner is shown as the ticket itself.
+                                        ChatAvatar(
+                                            conversation.takeIf { conversation.type != "SUPPORT" || uid == it.ownerUid },
+                                            uid, 42.dp,
+                                        ) { OliveAvatar(name, size = 42.dp) }
+                                    },
+                                    trailingContent = if (uid != currentUid && when {
+                                        ownsOpenTicket -> uid in ticketFriends && uid != conversation.staffUid && uid != conversation.adminUid
+                                        else -> conversation.type == "GROUP" && conversation.closedAt == 0L &&
+                                            conversation.ownerUid == currentUid && conversation.participantIds.size > 2
+                                    }) ({
+                                        IconButton(
+                                            onClick = {
+                                                session.messages.removeConversationParticipant(conversation.id, uid)
+                                            },
+                                            enabled = session.staffSupport.saving == 0,
+                                            modifier = Modifier.testTag("chat_remove_$uid"),
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.PersonRemove,
+                                                stringResource(R.string.chat_remove_person, name),
+                                                tint = MaterialTheme.colorScheme.error,
+                                            )
+                                        }
+                                    }) else null,
+                                    colors = ListItemDefaults.colors(
+                                        containerColor = Color.Transparent,
+                                    ),
+                                )
                             }
                         }
                     }
@@ -337,25 +347,13 @@ internal fun ChatInfoDialog(
                     if (canAddPeople) {
                         item {
                             Spacer(Modifier.height(4.dp))
-                            OutlinedButton(
-                                onClick = { showAddPeople = true },
+                            ChatInfoAction(
+                                Icons.Outlined.PersonAdd,
+                                stringResource(R.string.chat_add_people),
+                                OliveTint.Olive,
                                 enabled = session.staffSupport.saving == 0,
-                                shape = MaterialTheme.shapes.large,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                                    .testTag("chat_add_people"),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(Icons.Outlined.PersonAdd, null)
-                                    Text(
-                                        stringResource(R.string.chat_add_people),
-                                        Modifier.padding(start = 8.dp),
-                                    )
-                                }
-                            }
+                                modifier = Modifier.testTag("chat_add_people"),
+                            ) { showAddPeople = true }
                         }
                     }
 
@@ -372,22 +370,16 @@ internal fun ChatInfoDialog(
                             )
                         }
                         item {
-                            OutlinedButton(
-                                onClick = {
-                                    session.messages.requestStaffForConversation(conversation.id) {
-                                        requestedConversationId = it
-                                    }
-                                },
+                            ChatInfoAction(
+                                Icons.Outlined.SupportAgent,
+                                stringResource(R.string.chat_request_staff_button),
+                                OliveTint.Teal,
                                 enabled = session.staffSupport.saving == 0,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                                    .testTag("chat_request_staff"),
+                                modifier = Modifier.testTag("chat_request_staff"),
                             ) {
-                                Icon(Icons.Outlined.SupportAgent, null)
-                                Text(
-                                    stringResource(R.string.chat_request_staff_button),
-                                    Modifier.padding(start = 8.dp),
-                                )
+                                session.messages.requestStaffForConversation(conversation.id) {
+                                    requestedConversationId = it
+                                }
                             }
                         }
                     }
@@ -412,84 +404,41 @@ internal fun ChatInfoDialog(
                                 onOpenMedia,
                                 onLightSurface = true,
                             )
-                            "SHARED_NOTE", "SHARED_INCIDENT" -> Button(
-                                onClick = {
-                                    onClose()
-                                    session.messages.openSharedPrivateEntry(item.id)
+                            "SHARED_NOTE", "SHARED_INCIDENT" -> ChatInfoAction(
+                                icon = if (item.kind == "SHARED_INCIDENT") Icons.Outlined.Warning else Icons.Outlined.FolderShared,
+                                label = item.title.ifBlank {
+                                    stringResource(
+                                        if (item.kind == "SHARED_INCIDENT") R.string.shared_incident_report
+                                        else R.string.shared_private_note
+                                    )
                                 },
-                                modifier = Modifier.fillMaxWidth(),
+                                tint = if (item.kind == "SHARED_INCIDENT") OliveTint.Clay else OliveTint.Gold,
+                                enabled = true,
                             ) {
-                                Icon(Icons.Outlined.FolderShared, null)
-                                Text(
-                                    item.title.ifBlank {
-                                        stringResource(
-                                            if (item.kind == "SHARED_INCIDENT") R.string.shared_incident_report
-                                            else R.string.shared_private_note
-                                        )
-                                    },
-                                    Modifier.padding(start = 8.dp),
-                                )
+                                onClose()
+                                session.messages.openSharedPrivateEntry(item.id)
                             }
-                            "SHARED_SAFETY_PLAN" -> Button(
-                                onClick = {
-                                    onClose()
-                                    session.navigation.openSafePage(SafePage.SafetyPlan)
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text(stringResource(R.string.shared_safety_plan)) }
-                            "SHARED_LOCATION" -> Button(
-                                onClick = {
-                                    onClose()
-                                    session.navigation.openSafePage(SafePage.Location)
-                                },
-                                modifier = Modifier.fillMaxWidth(),
+                            "SHARED_SAFETY_PLAN" -> ChatInfoAction(
+                                icon = Icons.Outlined.HealthAndSafety,
+                                label = stringResource(R.string.shared_safety_plan),
+                                tint = OliveTint.Olive,
+                                enabled = true,
                             ) {
-                                Icon(Icons.Outlined.LocationOn, null)
-                                Text(stringResource(R.string.shared_live_location), Modifier.padding(start = 8.dp))
+                                onClose()
+                                session.navigation.openSafePage(SafePage.SafetyPlan)
+                            }
+                            "SHARED_LOCATION" -> ChatInfoAction(
+                                icon = Icons.Outlined.LocationOn,
+                                label = stringResource(R.string.shared_live_location),
+                                tint = OliveTint.Sky,
+                                enabled = true,
+                            ) {
+                                onClose()
+                                session.navigation.openSafePage(SafePage.Location)
                             }
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-/**
- * Hosts Chat Info in the conversation window with a scrim and a bounded, scrollable panel.
- *
- * @param title The accessibility pane title.
- * @param onClose Dismisses the panel when the scrim is pressed.
- * @param quickExit Leaves the private area. Shown at the bottom end of the panel, or null to hide it.
- * @param content The details or contact picker.
- */
-@Composable
-private fun ChatInfoSheet(title: String, onClose: () -> Unit, quickExit: (() -> Unit)?, content: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val sheetHeight = maxHeight * 0.94f
-        Box(
-            Modifier.matchParentSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClickLabel = stringResource(R.string.close),
-                    onClick = onClose,
-                ),
-        )
-        Surface(
-            modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 640.dp).fillMaxWidth()
-                .heightIn(max = sheetHeight).testTag("chat_info_screen")
-                .semantics { paneTitle = title },
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            color = Cream,
-        ) {
-            // Quick Exit sits at the bottom end, under the content, so it never covers the list or the actions.
-            Column(Modifier.fillMaxWidth()) {
-                Box(Modifier.weight(1f, fill = false)) { content() }
-                if (quickExit != null) Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.End,
-                ) { FloatingQuickExit(quickExit, compact = true) }
             }
         }
     }

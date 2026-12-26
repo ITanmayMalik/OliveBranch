@@ -10,7 +10,6 @@
     <string name="home_step_stay">Indiquez chez qui vous pouvez rester</string>
     <string name="home_step_profile">Remplissez votre profil</string>
     <string name="home_step_saved">Enregistrez une note ou un fichier</string>
-    <string name="hub_camera_unavailable">Nécessite un compte en ligne</string>
     <string name="hub_profile">Vos informations et votre photo</string>
     <string name="hub_settings">Confidentialité, mot de passe et apparence</string>
     <string name="hub_breathing">Prenez un moment de calme</string>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_five_how">在六次尝试内猜出隐藏的五个字母单词。\n圆点表示字母正确且位置正确。\n圆环表示字母在单词中，但位置不对。\n没有标记表示字母不在单词中。</string>
+    <string name="games_five_right">字母和位置都正确</string>
+    <string name="games_five_near">在单词中，但位置不对</string>
+    <string name="games_five_miss">不在单词中</string>
+    <string name="games_five_empty">空</string>
+    <string name="games_five_typed">已输入</string>
+    <string name="games_five_tile">%1$s，%2$s</string>
+</resources>

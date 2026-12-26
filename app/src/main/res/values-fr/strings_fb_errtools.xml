@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_doc_action_failed">Ce changement dans vos fichiers n’a pas été enregistré. Réessayez.</string>
+    <string name="ft_doc_delete_failed">Le fichier n’a pas été supprimé. Réessayez.</string>
+    <string name="ft_doc_evidence_failed">La marque de preuve n’a pas été enregistrée. Réessayez.</string>
+    <string name="ft_doc_share_failed">Le fichier n’a pas été partagé. Réessayez.</string>
+    <string name="ft_upload_failed">Le fichier n’a pas été envoyé. Réessayez ou choisissez-en un autre.</string>
+    <string name="ft_file_empty">Ce fichier est vide. Choisissez-en un autre.</string>
+    <string name="ft_file_unreadable">Ce téléphone ne peut pas ouvrir le fichier choisi. Choisissez-le à nouveau dans l’app Fichiers.</string>
+    <string name="ft_file_format">Cette photo ou vidéo est abîmée ou dans un format illisible sur ce téléphone. Choisissez-en une autre.</string>
+    <string name="ft_recovery_needed">Configurez d’abord la récupération du compte, puis renvoyez le fichier.</string>
+    <string name="ft_review_retake">La numérisation n’a pas passé le contrôle qualité. Recommencez.</string>
+    <string name="ft_picker_failed">Aucune application n’a pu ouvrir le sélecteur de fichiers. Activez une app Fichiers, puis réessayez.</string>
+    <string name="ft_emergency_failed">Le PDF d’urgence n’a pas été créé. Réessayez.</string>
+    <string name="ft_camera_start_failed">La caméra n’a pas démarré. Fermez les autres apps photo, puis rouvrez-la.</string>
+    <string name="ft_camera_photo_failed">La photo n’a pas été prise. Réessayez ou rouvrez la caméra.</string>
+    <string name="ft_camera_mic">Autorisez le micro dans les réglages du téléphone pour filmer avec le son.</string>
+    <string name="ft_location_no_fix">Pas encore de signal de position. Activez la localisation, approchez-vous d’une fenêtre et réessayez.</string>
+    <string name="ft_location_permission_off">L’autorisation de localisation est désactivée. Activez-la dans les réglages du téléphone.</string>
+    <string name="ft_contact_not_ready">Un contact choisi ne peut pas encore recevoir votre position. Demandez-lui d’ouvrir l’app et de se connecter.</string>
+    <string name="ft_address_share_failed">Votre adresse enregistrée n’a pas été partagée. Réessayez.</string>
+    <string name="ft_map_offline">Vous êtes hors ligne. Connectez-vous à internet pour charger la carte.</string>
+    <string name="ft_address_offline">Vous êtes hors ligne. Les suggestions d’adresse nécessitent internet.</string>
+    <string name="ft_notes_load_failed">Vos entrées n’ont pas pu être lues sur ce téléphone. Fermez puis rouvrez cette page.</string>
+    <string name="ft_area_lookup_failed">Impossible de trouver votre région. Choisissez votre province dans la liste.</string>
+    <string name="ft_area_no_fix">Aucun signal de position. Activez la localisation ou choisissez votre province.</string>
+    <string name="ft_resources_unreadable">La liste des ressources est illisible. Mettez l’app à jour ou utilisez l’annuaire officiel.</string>
+    <string name="ft_link_failed">Aucune application ne peut l’ouvrir. Notez le numéro ou l’adresse et utilisez un autre téléphone ou navigateur.</string>
+</resources>

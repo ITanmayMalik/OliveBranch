@@ -86,7 +86,7 @@ internal fun LocationSharingBar(sharing: FullScreenSharing, modifier: Modifier =
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         }
     }
-    OliveBlock(OliveTint.Mint, modifier.testTag("location_sharing_status")) {
+    OliveBlock(OliveTint.Olive, modifier.testTag("location_sharing_status")) {
         if (stacked) {
             details(Modifier.fillMaxWidth())
             if (sharing.active) SharingTimeLeft(sharing.expiresAt)
@@ -147,7 +147,10 @@ private fun SharingButton(sharing: FullScreenSharing, modifier: Modifier = Modif
         OliveButton(
             onClick = sharing.onStop,
             modifier = modifier.heightIn(min = 48.dp).testTag("stop_location_sharing").semantics { contentDescription = label },
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError,
+            ),
         ) { Text(stringResource(R.string.map4_stop), fontWeight = FontWeight.SemiBold) }
     } else {
         val label = stringResource(R.string.map4_share_location)

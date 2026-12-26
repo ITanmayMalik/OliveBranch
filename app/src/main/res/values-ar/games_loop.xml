@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_loop_how">كوّن كلمات بين الحروف حول الدائرة.\nلا يمكن أخذ حرفين متتاليين من القوس نفسه.\nتبدأ كل كلمة بآخر حرف من الكلمة السابقة.\nاستخدم الحروف الاثني عشر كلها بأقل عدد من الكلمات.</string>
+    <string name="games_loop_start_hint">اضغط على الحروف أو اسحبها لتكوين كلمة</string>
+    <string name="games_loop_none_yet">لا توجد كلمات بعد</string>
+    <string name="games_loop_same_arc">اختر حرفا من قوس آخر</string>
+    <string name="games_loop_used_in_word">هذا الحرف موجود في هذه الكلمة</string>
+    <string name="games_loop_taken_back">أُعيدت الكلمة الأخيرة للتعديل</string>
+    <string name="games_loop_pick">اختر هذا الحرف</string>
+    <string name="games_loop_letter">%1$s، %2$s</string>
+    <string name="games_loop_arc">القوس %1$d</string>
+    <string name="games_loop_filled">في كلمة</string>
+    <string name="games_loop_in_word">في هذه الكلمة</string>
+    <string name="games_loop_free">لم يُستخدم بعد</string>
+</resources>

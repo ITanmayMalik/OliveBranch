@@ -1,12 +1,19 @@
 // All safe app roles, shows messages, attachments, and chat actions.
 package com.olive.app.ui.users.shared.messaging
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveFilledIconButton as FilledIconButton
+import androidx.compose.material3.FilledIconButton
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
@@ -17,7 +24,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
@@ -38,6 +44,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.core.content.ContextCompat
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
@@ -53,7 +62,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
 /**
- * The open chat: header, grouped timeline and composer. Bubbles cap at 320dp and sent bubbles use OliveGreen.
+ * The open chat: header, grouped timeline and composer. Bubbles cap at 320dp and sent bubbles use the olive primary.
  *
  * @param session Shared session view model owning application state and actions.
  * @param showBack Whether to show back.
@@ -112,8 +121,24 @@ internal fun ChatPane(
             .sortedWith(compareBy(ConversationTimelineItem::timestamp, ConversationTimelineItem::key))
             .filter { item ->
                 messageSearch.isBlank() || (item is ConversationTimelineItem.Message && !item.value.unsent &&
-                    item.value.body.contains(messageSearch.trim(), ignoreCase = true))
+                    parseReply(item.value.body).text.contains(messageSearch.trim(), ignoreCase = true))
             }
+    }
+    var replyToId by rememberSaveable(active.id) { mutableStateOf("") }
+    val replyTarget = session.messages.chatMessages.firstOrNull { it.id == replyToId && !it.unsent }
+        ?.takeIf { active.closedAt == 0L }
+    var readState by remember(active.id, currentUid) { mutableStateOf(emptyMap<String, Long>()) }
+    DisposableEffect(active.id, currentUid) {
+        val subscription = session.messages.observeReadState(active.id) { readState = it }
+        onDispose { subscription?.close() }
+    }
+    // Seen only while the chat itself is in front of the person.
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val seen = lifecycle.isAtLeast(Lifecycle.State.RESUMED) && !session.privacyBlackout && !showChatInfo &&
+        openedMedia == null && !session.messages.loadingConversation
+    LaunchedEffect(active.id, latestIncoming?.id, latestIncoming?.sentAt, seen) {
+        val incoming = latestIncoming ?: return@LaunchedEffect
+        if (seen) session.messages.markSeen(active.id, incoming.sentAt)
     }
     var permissionAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val microphonePermission = rememberLauncherForActivityResult(
@@ -128,6 +153,10 @@ internal fun ChatPane(
             if (granted) action?.invoke()
             else session.calls.report(uiText(R.string.ui_microphone_permission_required))
         }
+    }
+    // A chat closed while Android is asking never gets the answer, so the lock on leaving must work again.
+    DisposableEffect(Unit) {
+        onDispose { if (permissionAction != null) session.endCallPermissionRequest() }
     }
     val withMicrophonePermission: (() -> Unit) -> Unit = { action ->
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
@@ -240,12 +269,7 @@ internal fun ChatPane(
                         label = { Text(uiText(R.string.chat_search_messages)) },
                         singleLine = true,
                         shape = OlivePill,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = OliveTrack,
-                            unfocusedContainerColor = OliveTrack,
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = OliveHairline,
-                        ),
+                        colors = oliveTextFieldColors(),
                         leadingIcon = { Icon(Icons.Outlined.Search, null, tint = Muted) },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
                         trailingIcon = {
@@ -262,6 +286,8 @@ internal fun ChatPane(
                     callState = callState,
                     withMicrophonePermission = withMicrophonePermission,
                     modifier = Modifier.weight(1f),
+                    readUpTo = readState.filterKeys { it != currentUid }.values.maxOrNull() ?: 0L,
+                    onReply = if (active.closedAt == 0L) { { message -> replyToId = message.id } } else null,
                 ) { document, file -> openedMedia = document to file }
                 val transfers = session.media
                 val pendingVoice = transfers?.uploads?.firstOrNull {
@@ -281,8 +307,22 @@ internal fun ChatPane(
                     )
                     layout(bar.width, bar.height) { bar.place(0, 0) }
                 })
+                val header = replyTarget?.let { target ->
+                    val label = quoteLabel(target)
+                    ReplyBanner(
+                        author = if (target.senderUid == currentUid) stringResource(R.string.chat_you)
+                            else timelineSenderName(
+                                active, formerStaffUids(membershipEvents), currentUid, session.accountRole,
+                                target.senderUid, target.senderUsername, uiText,
+                            ),
+                        quote = label,
+                    ) { replyToId = "" }
+                    replyHeader(target.id, label)
+                }.orEmpty()
                 if (active.closedAt == 0L) ConversationComposer(
                     session, active, currentUid, callState, draft,
+                    replyHeader = header,
+                    onReplySent = { replyToId = "" },
                     canAttachMedia = canAttachMedia,
                     withMicrophonePermission = withMicrophonePermission,
                     onDraftChange = { draft = it },
@@ -368,14 +408,21 @@ private fun ConversationHeader(
                 ) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, uiText(R.string.all_conversations))
                 } else Spacer(Modifier.width(12.dp))
-                OliveAvatar(title, size = 40.dp, symbol = conversationSymbol(active))
+                ChatAvatar(active, pictureUid(active, currentUid), 40.dp) {
+                    OliveAvatar(title, size = 40.dp, symbol = conversationSymbol(active))
+                }
                 Column(
                     Modifier.weight(1f).padding(start = 10.dp).heightIn(min = 48.dp)
                         .focusProperties { canFocus = true }.focusRequester(focus)
                         .clip(MaterialTheme.shapes.small)
-                        .clickable(interactionSource = titleTaps, indication = titleIndication, onClick = onOpenInfo)
-                        .testTag("open_chat_info")
-                        .semantics { contentDescription = uiText(R.string.chat_open_info) },
+                        .clickable(
+                            interactionSource = titleTaps,
+                            indication = titleIndication,
+                            onClickLabel = uiText(R.string.chat_open_info),
+                            role = Role.Button,
+                            onClick = onOpenInfo,
+                        )
+                        .testTag("open_chat_info"),
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
@@ -452,7 +499,7 @@ private fun ChatQuickExitButton(exit: () -> Unit) {
 @Composable
 private fun ConversationComposer(
     session: SessionViewModel, active: ChatConversation, currentUid: String, callState: VoipSessionState,
-    draft: String, canAttachMedia: Boolean, withMicrophonePermission: (() -> Unit) -> Unit,
+    draft: String, replyHeader: String, onReplySent: () -> Unit, canAttachMedia: Boolean, withMicrophonePermission: (() -> Unit) -> Unit,
     onDraftChange: (String) -> Unit, onAttach: () -> Unit,
 ) {
     // A clean row on the page: one pill field and a round send button, no glass or shadow.
@@ -464,11 +511,15 @@ private fun ConversationComposer(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
             ) {
+                // Plain buttons while off, so a loading chat never shows stacked grey circles.
                 if (canAttachMedia) {
                     IconButton(
                         onClick = onAttach,
-                        enabled = !voiceOpen && !session.messages.busy,
-                        modifier = Modifier.size(48.dp).testTag("attach_private_entry"),
+                        enabled = !voiceOpen,
+                        modifier = Modifier.size(48.dp).then(
+                            if (voiceOpen) Modifier else Modifier.oliveLayer(OliveLevel.Group, CircleShape)
+                                .background(ElevatedPaper, CircleShape),
+                        ).testTag("attach_private_entry"),
                     ) {
                         Icon(
                             Icons.Outlined.AttachFile,
@@ -481,19 +532,14 @@ private fun ConversationComposer(
                 Box(Modifier.weight(1f)) {
                     OutlinedTextField(
                         draft,
-                        { if (it.length <= 2_000) onDraftChange(it) },
+                        { if (it.length <= MAX_MESSAGE_LENGTH - replyHeader.length) onDraftChange(it) },
                         placeholder = { Text(stringResource(R.string.message), color = Muted) },
                         modifier = Modifier.fillMaxWidth().testTag("message_body")
                             .keepVisibleWhileTyping(),
                         readOnly = voiceOpen,
                         maxLines = 4,
                         shape = OlivePill,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = ElevatedPaper,
-                            unfocusedContainerColor = ElevatedPaper,
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = OliveOutline,
-                        ),
+                        colors = oliveTextFieldColors(),
                         trailingIcon = if (mic != null) { { Spacer(Modifier.size(48.dp)) } } else null,
                     )
                     if (mic != null) Box(
@@ -501,24 +547,69 @@ private fun ConversationComposer(
                         contentAlignment = Alignment.CenterEnd,
                     ) { mic() }
                 }
+                // Ready as soon as there is text. A chat without its key yet keeps the message queued.
+                val ready = !voiceOpen && draft.isNotBlank()
+                val sendSource = rememberOliveInteraction()
+                val motion = rememberMessagingMotion()
+                val morph by animateFloatAsState(
+                    if (ready) 1f else 0f,
+                    if (motion) spring(dampingRatio = .55f, stiffness = 500f) else snap(),
+                    label = "Send button",
+                )
+                val fill by animateColorAsState(
+                    when {
+                        ready -> MaterialTheme.colorScheme.primary
+                        session.messages.loadingConversation -> Color.Transparent
+                        else -> MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    if (motion) tween(200) else snap(),
+                    label = "Send colour",
+                )
+                val ink = if (ready) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                 FilledIconButton(
-                    onClick = { session.messages.sendMessage(draft) { onDraftChange("") } },
-                    enabled = !voiceOpen && draft.isNotBlank() && !session.messages.busy &&
-                        (active.type != "SUPPORT" || active.participantIds.size >= 2),
-                    modifier = Modifier.size(48.dp).testTag("send_message"),
-                ) { Icon(Icons.AutoMirrored.Outlined.Send, stringResource(R.string.send), Modifier.size(26.dp)) }
+                    onClick = {
+                        val body = if (replyHeader.isEmpty()) draft else
+                            replyHeader + draft.trim().take(MAX_MESSAGE_LENGTH - replyHeader.length)
+                        session.messages.sendMessage(body) {
+                            onDraftChange("")
+                            onReplySent()
+                        }
+                    },
+                    enabled = ready,
+                    interactionSource = sendSource,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = fill,
+                        contentColor = ink,
+                        disabledContainerColor = fill,
+                        disabledContentColor = ink,
+                    ),
+                    modifier = Modifier.size(48.dp)
+                        .olivePress(sendSource, ready, depth = .08f)
+                        .then(if (ready) Modifier.oliveLayer(OliveLevel.Group, CircleShape) else Modifier)
+                        .testTag("send_message"),
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.Send, stringResource(R.string.send),
+                        Modifier.size(26.dp).graphicsLayer {
+                            scaleX = .8f + .2f * morph
+                            scaleY = scaleX
+                            rotationZ = -35f * (1f - morph)
+                        },
+                        tint = LocalContentColor.current,
+                    )
+                }
             }
         }
         if (!session.localMode && !session.privacyBlackout && callState == VoipSessionState.Idle) {
             key(currentUid, active.id) {
                 VoiceMessageComposer(
-                    enabled = session.preparingVoiceConversationId == null && !session.messages.busy &&
-                        active.participantIds.size >= 2,
+                    enabled = session.preparingVoiceConversationId == null && active.participantIds.size >= 2,
                     withMicrophonePermission = withMicrophonePermission,
                     onSend = session::sendVoiceMessage,
                     content = composer,
                 )
             }
-        } else composer(false, null)
+        // Offline or during a call nothing can be recorded, but the mic stays in its place, switched off.
+        } else composer(false) { VoiceMessageButtonUnavailable() }
     }
 }

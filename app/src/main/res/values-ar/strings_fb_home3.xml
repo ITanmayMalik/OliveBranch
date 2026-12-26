@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_home3_update_available">يتوفر تحديث</string>
+    <string name="fb_home3_update_downloading">جارٍ تنزيل التحديث، %1$d%%</string>
+    <string name="fb_home3_add_pin">إضافة رمز PIN للتطبيق</string>
+    <string name="fb_home3_add_pin_info">طريقة ثانية للدخول غير قفل الجهاز</string>
+    <string name="fb_home3_sign_out_title">تسجيل الخروج؟</string>
+    <string name="fb_home3_sign_out_body">ستُحذف الرسائل التي لم تُرسل بعد من هذا الهاتف.</string>
+</resources>

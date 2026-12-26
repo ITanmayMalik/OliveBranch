@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_doc_action_failed">لم يتم حفظ هذا التغيير في ملفاتك. حاول مرة أخرى.</string>
+    <string name="ft_doc_delete_failed">لم يتم حذف الملف. حاول مرة أخرى.</string>
+    <string name="ft_doc_evidence_failed">لم يتم حفظ علامة الدليل. حاول مرة أخرى.</string>
+    <string name="ft_doc_share_failed">لم تتم مشاركة الملف. حاول مرة أخرى.</string>
+    <string name="ft_upload_failed">لم يتم رفع الملف. حاول مرة أخرى أو اختر ملفًا آخر.</string>
+    <string name="ft_file_empty">هذا الملف فارغ. اختر ملفًا آخر.</string>
+    <string name="ft_file_unreadable">لا يستطيع هذا الهاتف فتح الملف المختار. اختره مرة أخرى من تطبيق الملفات.</string>
+    <string name="ft_file_format">هذه الصورة أو هذا الفيديو تالف أو بصيغة لا يقرؤها هذا الهاتف. اختر غيره.</string>
+    <string name="ft_recovery_needed">أعدّ استرداد الحساب أولًا ثم ارفع الملف مرة أخرى.</string>
+    <string name="ft_review_retake">لم يجتز المسح فحص الجودة. التقطه مرة أخرى.</string>
+    <string name="ft_picker_failed">لا يوجد تطبيق يفتح منتقي الملفات. فعّل تطبيق ملفات ثم حاول مرة أخرى.</string>
+    <string name="ft_emergency_failed">لم يتم إنشاء ملف PDF للطوارئ. حاول مرة أخرى.</string>
+    <string name="ft_camera_start_failed">تعذر تشغيل الكاميرا. أغلق تطبيقات الكاميرا الأخرى ثم أعد فتحها.</string>
+    <string name="ft_camera_photo_failed">لم يتم التقاط الصورة. حاول مرة أخرى أو أعد فتح الكاميرا.</string>
+    <string name="ft_camera_mic">اسمح بالميكروفون في إعدادات الهاتف لتسجيل فيديو بصوت.</string>
+    <string name="ft_location_no_fix">لا توجد إشارة موقع بعد. فعّل الموقع واقترب من نافذة وحاول مرة أخرى.</string>
+    <string name="ft_location_permission_off">إذن الموقع متوقف. اسمح به في إعدادات الهاتف.</string>
+    <string name="ft_contact_not_ready">أحد جهات الاتصال المختارة لا يمكنه استلام موقعك بعد. اطلب منه فتح التطبيق وتسجيل الدخول.</string>
+    <string name="ft_address_share_failed">لم تتم مشاركة عنوانك المحفوظ. حاول مرة أخرى.</string>
+    <string name="ft_map_offline">أنت غير متصل. اتصل بالإنترنت لتحميل الخريطة.</string>
+    <string name="ft_address_offline">أنت غير متصل. اقتراحات العناوين تحتاج إلى الإنترنت.</string>
+    <string name="ft_notes_load_failed">تعذرت قراءة مدخلاتك من هذا الهاتف. أغلق هذه الصفحة وأعد فتحها.</string>
+    <string name="ft_area_lookup_failed">تعذر تحديد منطقتك. اختر مقاطعتك من القائمة.</string>
+    <string name="ft_area_no_fix">لا توجد إشارة موقع. فعّل الموقع أو اختر مقاطعتك.</string>
+    <string name="ft_resources_unreadable">تعذرت قراءة قائمة الموارد على هذا الهاتف. حدّث التطبيق أو استخدم الدليل الرسمي.</string>
+    <string name="ft_link_failed">لا يوجد تطبيق يفتح هذا. دوّن الرقم أو العنوان واستخدم هاتفًا أو متصفحًا آخر.</string>
+</resources>

@@ -2,7 +2,10 @@
 package com.olive.app.ui.users.user.location
 
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,11 +55,13 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.shared.Ink
-import com.olive.app.ui.shared.OliveOutline
+import com.olive.app.ui.shared.LocalOliveDark
+import com.olive.app.ui.shared.OliveLevel
 import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.RaisedPaper
 import com.olive.app.ui.shared.isMotionEnabled
+import com.olive.app.ui.shared.oliveLayer
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -136,7 +142,9 @@ internal class MapSheetState(private val scope: CoroutineScope, private val moti
             return
         }
         move = scope.launch {
-            animate(height, goal, upwardVelocity, tween(SHEET_MOVE_MILLIS)) { value, _ -> height = value }
+            // A soft spring carries on from the speed of the finger.
+            val settle = spring(dampingRatio = .86f, stiffness = 380f, visibilityThreshold = .5f)
+            animate(height, goal, upwardVelocity, settle) { value, _ -> height = value }
         }
     }
 
@@ -231,18 +239,25 @@ internal fun MapSheet(
         }
     }
     val drag = rememberDraggableState { state.dragBy(it) }
-    val shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+    val handleSource = remember { MutableInteractionSource() }
+    val held by handleSource.collectIsDraggedAsState()
+    // The handle stretches while the finger holds it.
+    val handleWidth by animateDpAsState(if (held) 56.dp else 40.dp, label = "Map sheet handle")
+    val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
     val handleLabel = stringResource(if (state.stop == MapSheetStop.Full) R.string.map4_show_less else R.string.map4_show_more)
     Surface(
-        modifier = modifier.fillMaxWidth().layout { measurable, constraints ->
-            val height = state.height.roundToInt().coerceIn(0, constraints.maxHeight)
-            val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
-            layout(placeable.width, height) { placeable.place(0, 0) }
-        }.testTag("map_sheet"),
+        modifier = modifier
+            .fillMaxWidth()
+            .layout { measurable, constraints ->
+                val height = state.height.roundToInt().coerceIn(0, constraints.maxHeight)
+                val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                layout(placeable.width, height) { placeable.place(0, 0) }
+            }
+            .oliveLayer(OliveLevel.Floating, shape, rim = LocalOliveDark.current)
+            .testTag("map_sheet"),
         shape = shape,
         color = RaisedPaper,
         contentColor = Ink,
-        shadowElevation = 0.dp,
     ) {
         Column(Modifier.fillMaxWidth()) {
             Box(
@@ -250,6 +265,7 @@ internal fun MapSheet(
                     .draggable(
                         state = drag,
                         orientation = Orientation.Vertical,
+                        interactionSource = handleSource,
                         onDragStopped = { velocity -> state.release(velocity, flingSpeed) },
                     )
                     .clickable(role = Role.Button) {
@@ -265,7 +281,10 @@ internal fun MapSheet(
                     .testTag("map_sheet_handle"),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.size(width = 40.dp, height = 5.dp).background(OliveOutline, OlivePill))
+                Box(
+                    Modifier.size(width = handleWidth, height = 5.dp)
+                        .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), OlivePill),
+                )
             }
             Column(
                 Modifier.weight(1f).fillMaxWidth().nestedScroll(nested).verticalScroll(rememberScrollState()),
@@ -289,8 +308,7 @@ internal fun MapSheet(
     }
 }
 
-private val HANDLE_HEIGHT = 28.dp
+private val HANDLE_HEIGHT = 48.dp
 private val FLING_SPEED = 400.dp
-private const val SHEET_MOVE_MILLIS = 240
 private const val HALF_SHARE = 0.55f
 private const val MAX_PEEK_SHARE = 0.5f

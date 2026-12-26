@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_cross_how">Tap a square to select it. Tap again to switch between across and down.\nType letters and the cursor moves on by itself.\nCheck marks the wrong letters. Fewer checks means more stars.</string>
+    <string name="games_cross_missing">This puzzle is not available today.</string>
+    <string name="games_cross_clues">Clues</string>
+    <string name="games_cross_all_clues">All clues</string>
+    <string name="games_cross_across">Across</string>
+    <string name="games_cross_down">Down</string>
+    <string name="games_cross_clue_label">%1$d %2$s</string>
+    <string name="games_cross_cell">Row %1$d, column %2$d</string>
+    <string name="games_cross_empty">empty</string>
+    <string name="games_cross_wrong">wrong letter</string>
+    <string name="games_cross_letter">letter %1$s</string>
+    <string name="games_cross_full_wrong">The grid is full, but some letters are wrong.</string>
+    <string name="games_cross_no_wrong">No wrong letters so far.</string>
+    <string name="games_cross_some_wrong">Some letters are wrong. They are marked.</string>
+    <string name="games_cross_prev">Previous clue</string>
+    <string name="games_cross_next">Next clue</string>
+    <string name="games_cross_close">Close</string>
+</resources>

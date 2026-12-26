@@ -3,7 +3,7 @@ package com.olive.app.ui.shared
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
@@ -61,6 +62,9 @@ import kotlinx.coroutines.launch
 
 /** Size of the breathing circle when the lungs are empty, relative to the full circle. */
 internal const val SMALL_BREATH_CIRCLE = .55f
+
+/** Starts and ends each breath gently, the way lungs fill and empty. */
+private val BreathEasing = CubicBezierEasing(.37f, 0f, .63f, 1f)
 
 /** Where a breathing or timer session currently is. */
 internal enum class BreathingState { Ready, Running, Paused, Complete }
@@ -153,7 +157,7 @@ internal class BreathingPacer(val pattern: BreathPattern, val rounds: Int, autoS
                 phase = next
                 coroutineScope {
                     val growth = if (motion) launch {
-                        scale.animateTo(next.size, tween(seconds * 1000, easing = LinearEasing))
+                        scale.animateTo(next.size, tween(seconds * 1000, easing = BreathEasing))
                     } else null
                     // Seconds are timed with delay so the pace holds even without animation.
                     for (second in seconds downTo 1) {
@@ -309,6 +313,7 @@ internal fun BreathDots(pacer: BreathingPacer, modifier: Modifier = Modifier) {
  *
  * @param tagPrefix Start of the test tag, so two tools never share one.
  * @param completeLabel Text shown after the last breath.
+ * @param style Type of the words, or null for the usual heading.
  */
 @Composable
 internal fun BreathPhaseText(
@@ -316,17 +321,24 @@ internal fun BreathPhaseText(
     modifier: Modifier = Modifier,
     tagPrefix: String = "breathing",
     @StringRes completeLabel: Int = R.string.home_breathing_complete,
+    style: TextStyle? = null,
 ) {
+    val context = LocalContext.current
+    val motion = remember(context) { isMotionEnabled(context) }
+    val words = stringResource(when (pacer.state) {
+        BreathingState.Ready -> R.string.zen_ready
+        BreathingState.Running -> pacer.phase.label
+        BreathingState.Paused -> R.string.home_breathing_paused
+        BreathingState.Complete -> completeLabel
+    })
+    // Each new word fades up softly.
+    val fade = remember(words) { Animatable(if (motion) .2f else 1f) }
+    LaunchedEffect(fade) { fade.animateTo(1f, tween(350)) }
     Text(
-        stringResource(when (pacer.state) {
-            BreathingState.Ready -> R.string.zen_ready
-            BreathingState.Running -> pacer.phase.label
-            BreathingState.Paused -> R.string.home_breathing_paused
-            BreathingState.Complete -> completeLabel
-        }),
-        modifier = modifier.fillMaxWidth().testTag("${tagPrefix}_phase")
+        words,
+        modifier = modifier.fillMaxWidth().graphicsLayer { alpha = fade.value }.testTag("${tagPrefix}_phase")
             .semantics { liveRegion = LiveRegionMode.Polite },
-        style = MaterialTheme.typography.headlineSmall,
+        style = style ?: MaterialTheme.typography.headlineSmall,
         textAlign = TextAlign.Center,
     )
 }

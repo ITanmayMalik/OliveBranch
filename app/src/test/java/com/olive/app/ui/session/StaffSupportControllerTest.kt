@@ -1,6 +1,7 @@
 package com.olive.app.ui.session
 
 import com.olive.app.R
+import com.olive.app.data.errors.withReason
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.messaging.*
 import com.olive.app.support.SessionRuntimeFixture
@@ -42,10 +43,13 @@ class StaffSupportControllerTest {
         SessionRuntimeFixture().use { f ->
             val repo = mock(SupportRepository::class.java)
             val controller = StaffSupportController(f.runtime) { repo }
-            `when`(repo.addParticipant("chat", "friend")).thenAnswer { error("Friend required") }
+            `when`(repo.addParticipant("chat", "friend")).thenAnswer { error("Only an accepted contact can join.") }
             controller.addParticipant("chat", "friend")
             f.await { controller.saving == 0 }
-            assertEquals("Friend required", controller.addParticipantError)
+            assertEquals(
+                f.runtime.application.withReason(R.string.chat_add_person_failed, R.string.fb_roles_srv_contact_only),
+                controller.addParticipantError,
+            )
             controller.clearChatInfoErrors()
             assertNull(controller.addParticipantError)
             controller.removeParticipant("chat", "friend")
@@ -56,10 +60,18 @@ class StaffSupportControllerTest {
             controller.requestStaffForConversation("chat") { opened = it }
             f.await { controller.saving == 0 }
             assertEquals("new-ticket", opened)
-            `when`(repo.requestStaffForConversation("chat")).thenAnswer { error("No available staff") }
+            `when`(repo.requestStaffForConversation("chat")).thenAnswer { error("No staff member is available.") }
             controller.requestStaffForConversation("chat") { fail("Must not open on failure") }
             f.await { controller.saving == 0 }
-            assertEquals("No available staff", controller.requestStaffError)
+            assertEquals(
+                f.runtime.application.withReason(R.string.support_request_error, R.string.fb_roles_srv_no_staff),
+                controller.requestStaffError,
+            )
+            // Text nobody recognizes is never shown raw.
+            org.mockito.Mockito.doAnswer { error("internal detail") }.`when`(repo).requestStaffForConversation("chat")
+            controller.requestStaffForConversation("chat") { fail("Must not open on failure") }
+            f.await { controller.saving == 0 }
+            assertEquals(f.runtime.application.getString(R.string.support_request_error), controller.requestStaffError)
         }
     }
 
@@ -119,7 +131,7 @@ class StaffSupportControllerTest {
             `when`(repo.removeParticipant("chat", "friend")).thenAnswer { error("Minimum two members") }
             controller.removeParticipant("chat", "friend")
             f.await { controller.saving == 0 }
-            assertEquals("Minimum two members", controller.addParticipantError)
+            assertEquals(f.runtime.application.getString(R.string.chat_remove_person_failed), controller.addParticipantError)
         }
 
         SessionRuntimeFixture(localMode = true).use { local ->

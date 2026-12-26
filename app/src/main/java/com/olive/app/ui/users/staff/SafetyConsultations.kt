@@ -2,6 +2,12 @@
 package com.olive.app.ui.users.staff
 
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.LocalizedIcon as Icon
@@ -9,8 +15,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material3.AlertDialog
@@ -22,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -82,6 +88,9 @@ internal fun SafetyConsultations(
         completionTarget?.let { target ->
             AlertDialog(
                 onDismissRequest = { completionTarget = null },
+                shape = oliveBlockShape(),
+                containerColor = ElevatedPaper,
+                tonalElevation = 0.dp,
                 title = { Text(stringResource(R.string.safety_complete_consultation_title)) },
                 text = { Text(stringResource(R.string.safety_complete_consultation_description)) },
                 confirmButton = {
@@ -122,12 +131,14 @@ internal fun SafetyConsultations(
                 Text(
                     stringResource(R.string.olive_tree),
                     style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                 )
             },
             leading = {
                 TextButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
+                    Spacer(Modifier.width(OliveSpace.xs))
                     Text(stringResource(R.string.safety_back))
                 }
             },
@@ -151,14 +162,15 @@ internal fun SafetyConsultations(
                 StaffShiftPhase.ClockedOut
             if (session.accountRole == AccountRole.STAFF && !clockedOut) {
                 OliveSection {
-                    StaffAvailabilityRow(session, Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs))
+                    StaffAvailabilityRow(session, Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm))
                 }
             }
             controller.error?.let {
-                AccessibleMessage(stringResource(it), color = MaterialTheme.colorScheme.error)
+                AccessibleMessage(safetyErrorText(it, controller.errorReason), color = MaterialTheme.colorScheme.error)
             }
             if (controller.consultations.isEmpty() && controller.error == null) OliveNotice(
                 text = stringResource(R.string.safety_inbox_empty),
+                modifier = Modifier.oliveEaseIn(),
                 icon = Icons.Outlined.HealthAndSafety,
             )
             val assigned = controller.consultations.filter { it.staffUid.isNotBlank() }
@@ -173,12 +185,15 @@ internal fun SafetyConsultations(
                 expanded = assignedExpanded,
                 onExpandedChange = { assignedExpanded = it },
                 showStaffName = session.accountRole == AccountRole.ADMIN,
-                onSelected = { selected = it },
+                onSelected = {
+                    session.staffSupport.clearError()
+                    selected = it
+                },
             )
             if (session.accountRole == AccountRole.ADMIN) {
                 ConsultationGroup(
                     title = stringResource(R.string.safety_waiting_for_staff),
-                    tint = OliveTint.Sun,
+                    tint = OliveTint.Gold,
                     consultations = waiting,
                     expanded = waitingExpanded,
                     onExpandedChange = { waitingExpanded = it },
@@ -210,27 +225,35 @@ private fun ConsultationGroup(
     onSelected: (SafetyConsultation) -> Unit,
 ) {
     val state = stringResource(if (expanded) R.string.staff_group_open else R.string.staff_group_closed)
-    // Each group is a colour block; its header and every plan sit on white cards.
-    OliveBlock(tint = tint, curve = OliveCurve.TopEnd) {
+    val turn by animateFloatAsState(
+        if (expanded) 180f else 0f, if (staffMotion()) tween(250, easing = OliveArrive) else snap(), label = "Consultation group arrow",
+    )
+    // A header card, then one raised row for each plan.
+    Column(
+        Modifier.fillMaxWidth().staffSmoothSize().padding(horizontal = 2.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+    ) {
         OliveCard(
             onClick = { onExpandedChange(!expanded) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).semantics { stateDescription = state },
+            modifier = Modifier.fillMaxWidth().semantics { stateDescription = state },
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).background(tint.soft)
+                    .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
-                OliveShapeIcon(Icons.Outlined.HealthAndSafety, tint, oliveShapeOf(OliveTileColor.Leaf), size = 44.dp, solid = true)
-                Text("$title (${consultations.size})", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Icon(
-                    if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = null,
+                OliveShapeIcon(Icons.Outlined.HealthAndSafety, tint, size = 48.dp, solid = true)
+                Text(
+                    "$title (${consultations.size})", Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                    color = Ink,
                 )
+                Icon(Icons.Outlined.ExpandMore, contentDescription = null, Modifier.graphicsLayer { rotationZ = turn }, tint = Ink)
             }
         }
         if (expanded) {
-            if (consultations.isEmpty()) OliveCard(modifier = Modifier.fillMaxWidth()) {
+            if (consultations.isEmpty()) OliveCard(modifier = Modifier.fillMaxWidth().staffArrive()) {
                 Text(
                     stringResource(R.string.safety_no_plans_in_category),
                     modifier = Modifier.padding(OliveSpace.lg),
@@ -238,30 +261,61 @@ private fun ConsultationGroup(
                 )
             }
             consultations.forEach { consultation ->
-                OliveCard(
-                    onClick = { onSelected(consultation) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
-                        .testTag("safety_consultation_${consultation.ownerUid}"),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                key(consultation.ownerUid) {
+                    OliveCard(
+                        onClick = { onSelected(consultation) },
+                        modifier = Modifier.fillMaxWidth().staffArrive().heightIn(min = 72.dp)
+                            .testTag("safety_consultation_${consultation.ownerUid}"),
                     ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
-                            Text(consultTicketLabel(consultation), style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                if (showStaffName && consultation.staffName.isNotBlank()) {
-                                    stringResource(R.string.safety_assigned_staff_value, consultation.staffName)
-                                } else stringResource(R.string.safety_open_anonymous_plan),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Muted,
-                            )
+                        Row(
+                            Modifier.fillMaxWidth().padding(OliveSpace.md),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                        ) {
+                            OliveShapeIcon(Icons.Outlined.Description, tint, size = 44.dp)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+                                Text(
+                                    consultTicketLabel(consultation),
+                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    if (showStaffName && consultation.staffName.isNotBlank()) {
+                                        stringResource(R.string.safety_assigned_staff_value, consultation.staffName)
+                                    } else stringResource(R.string.safety_open_anonymous_plan),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Muted,
+                                )
+                            }
+                            if (LocalDensity.current.fontScale < LARGE_TEXT_SCALE) StaffGoDisc(tint)
                         }
-                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
                     }
                 }
             }
         }
     }
 }
+
+/**
+ * Says what failed and, when the cause is known, why.
+ *
+ * @param what Sentence naming the failed action.
+ * @param reason Sentence for the cause, or null when none was recorded.
+ */
+@Composable
+internal fun reasonedText(what: Int, reason: Int?): String =
+    if (reason == null || reason == R.string.error_reason_unknown) stringResource(what)
+    else stringResource(R.string.error_with_reason, stringResource(what), stringResource(reason))
+
+/**
+ * Explains a safety plan or consultation error.
+ *
+ * @param error Error recorded by the safety plan controller.
+ * @param reason Cause of that error, or null when none was recorded.
+ */
+@Composable
+internal fun safetyErrorText(error: Int, reason: Int?): String = reasonedText(
+    if (error == R.string.safety_sync_error && reason != null && reason != R.string.error_reason_unknown) {
+        R.string.err_safety_sync
+    } else error,
+    reason,
+)

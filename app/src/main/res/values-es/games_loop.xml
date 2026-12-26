@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_loop_how">Forma palabras uniendo letras alrededor del círculo.\nDos letras seguidas no pueden venir del mismo arco.\nCada palabra empieza con la última letra de la anterior.\nUsa las doce letras con el menor número de palabras.</string>
+    <string name="games_loop_start_hint">Toca o arrastra letras para formar una palabra</string>
+    <string name="games_loop_none_yet">Todavía no hay palabras</string>
+    <string name="games_loop_same_arc">Elige una letra de otro arco</string>
+    <string name="games_loop_used_in_word">Esa letra ya está en esta palabra</string>
+    <string name="games_loop_taken_back">La última palabra vuelve para editarla</string>
+    <string name="games_loop_pick">Elegir esta letra</string>
+    <string name="games_loop_letter">%1$s, %2$s</string>
+    <string name="games_loop_arc">Arco %1$d</string>
+    <string name="games_loop_filled">en una palabra</string>
+    <string name="games_loop_in_word">en esta palabra</string>
+    <string name="games_loop_free">sin usar</string>
+</resources>

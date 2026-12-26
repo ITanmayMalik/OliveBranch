@@ -1,55 +1,71 @@
 // Starts and controls private GPS-tracked outdoor workouts.
 package com.olive.app.ui.covers.fitness
 
-import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveCard as Card
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.DirectionsBike
-import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
-import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.outlined.LocationOff
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.olive.app.R
-import com.olive.app.ui.shared.*
+import com.olive.app.ui.shared.LARGE_TEXT_SCALE
+import com.olive.app.ui.shared.LocalizedIcon as Icon
+import com.olive.app.ui.shared.requestFocusSafely
 import kotlinx.coroutines.delay
-import java.text.DateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Shows workout type, live controls, route, and recent outdoor workouts.
+ * Shows the workout tiles and the start button, or the live map, stats and controls while a workout runs.
+ * Recent workouts sit under it unless [showRecent] is false, for a page that draws them itself.
  *
  * @param enabled Whether the workout controls accept input.
  * @param workoutStore Optional local [FitnessWorkoutStore] instance for workout persistence.
  * @param initialState Optional preloaded active workout and recent history pair.
+ * @param showRecent Whether the recent workouts list is drawn under the card.
+ * @param heartRate Latest heart rate data. The arc only shows a reading from the last two minutes.
  */
 @Composable
 internal fun FitnessOutdoorWorkoutCard(
@@ -57,6 +73,8 @@ internal fun FitnessOutdoorWorkoutCard(
     enabled: Boolean,
     workoutStore: FitnessWorkoutStore? = null,
     initialState: Pair<OutdoorWorkoutSnapshot, List<OutdoorWorkoutSnapshot>>? = null,
+    showRecent: Boolean = true,
+    heartRate: HeartRateVitals? = null,
 ) {
     val context = LocalContext.current
     val store = workoutStore ?: remember(context, accountId) { FitnessWorkoutStore(context, accountId) }
@@ -67,7 +85,7 @@ internal fun FitnessOutdoorWorkoutCard(
     var pendingType by remember { mutableStateOf<OutdoorWorkoutType?>(null) }
     var permissionDenied by remember { mutableStateOf(false) }
     var previousActive by remember { mutableStateOf(workout.active) }
-    val workoutHeadingFocus = remember { FocusRequester() }
+    val headingFocus = remember { FocusRequester() }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
@@ -102,12 +120,12 @@ internal fun FitnessOutdoorWorkoutCard(
             currentTime = System.currentTimeMillis()
         }
     }
-    // Keep focus in the workout card when starting or finishing changes its controls.
+    // Keep focus in the card when starting or finishing changes its controls.
     LaunchedEffect(workout.active) {
         if (workout.active != previousActive) {
             previousActive = workout.active
             withFrameNanos { }
-            workoutHeadingFocus.requestFocusSafely()
+            headingFocus.requestFocusSafely()
         }
     }
 
@@ -132,134 +150,67 @@ internal fun FitnessOutdoorWorkoutCard(
         }
     }
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = FitnessCardShape,
-            colors = CardDefaults.cardColors(containerColor = ElevatedPaper, contentColor = Ink),
-            border = FitnessCardBorder,
-            elevation = FitnessCardElevation,
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(OliveSpace.lg),
-                verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FitSpace.md)) {
+        if (workout.active) {
+            ActiveWorkoutContent(
+                workout = workout,
+                currentTime = currentTime,
+                enabled = enabled,
+                heartRate = heartRate,
+                headingFocus = headingFocus,
+                onPause = { FitnessWorkoutController.pause(context, accountId) },
+                onResume = { FitnessWorkoutController.resume(context, accountId) },
+                onFinish = { FitnessWorkoutController.finish(context, accountId) },
+            )
+        } else {
+            Text(
+                stringResource(R.string.fitmove_start_title),
+                color = FitColors.ink,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.focusRequester(headingFocus).focusable().semantics { heading() },
+            )
+            WorkoutTypeSelector(selectedType) { selectedType = it }
+            FitButton(
+                onClick = { startWorkout(selectedType) },
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
+                tone = FitTone.Sky,
             ) {
+                Icon(Icons.Outlined.PlayArrow, null, Modifier.size(28.dp))
+                Spacer(Modifier.size(FitSpace.sm))
+                Text(stringResource(R.string.fitness_start_outdoor_workout), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            if (permissionDenied) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                    Modifier.fillMaxWidth().clip(FitShape.tile).background(FitTone.Ember.soft)
+                        .padding(FitSpace.md)
+                        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(FitSpace.sm),
                 ) {
-                    val workoutTitle = stringResource(R.string.fitness_outdoor_workout)
-                    OliveIconBadge(Icons.Outlined.Terrain, OliveTileColor.Leaf, 44.dp)
+                    Icon(Icons.Outlined.LocationOff, null, Modifier.size(24.dp), tint = FitTone.Ember.solid)
                     Text(
-                        workoutTitle,
-                        color = Ink,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f).focusRequester(workoutHeadingFocus).focusable()
-                            .clearAndSetSemantics {
-                                contentDescription = workoutTitle
-                                heading()
-                            },
+                        stringResource(R.string.fitness_precise_location_required),
+                        color = FitColors.ink,
+                        style = MaterialTheme.typography.bodyMedium,
                     )
-                }
-
-                // Show live controls during a workout. Otherwise show the start choices.
-                if (workout.active) {
-                    ActiveWorkoutContent(
-                        workout = workout,
-                        currentTime = currentTime,
-                        enabled = enabled,
-                        onPause = { FitnessWorkoutController.pause(context, accountId) },
-                        onResume = { FitnessWorkoutController.resume(context, accountId) },
-                        onFinish = { FitnessWorkoutController.finish(context, accountId) },
-                    )
-                } else {
-                    WorkoutTypeSelector(selectedType) { selectedType = it }
-                    Button(
-                        onClick = { startWorkout(selectedType) },
-                        enabled = enabled,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                    ) {
-                        Icon(Icons.Outlined.PlayArrow, null, Modifier.size(28.dp))
-                        Spacer(Modifier.size(OliveSpace.sm))
-                        Text(stringResource(R.string.fitness_start_outdoor_workout))
-                    }
-                    if (permissionDenied) {
-                        OliveNotice(
-                            stringResource(R.string.fitness_precise_location_required),
-                            modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                            icon = Icons.Outlined.LocationOff,
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                    }
                 }
             }
-        }
-        if (!workout.active && recentWorkouts.isNotEmpty()) {
-            RecentWorkoutHistory(recentWorkouts)
-        }
-    }
-}
-
-/**
- * Draws the workout type selector for the fitness cover.
- *
- * @param onSelected Receives the selected workout type.
- */
-@Composable
-private fun WorkoutTypeSelector(
-    selected: OutdoorWorkoutType,
-    onSelected: (OutdoorWorkoutType) -> Unit,
-) {
-    val perRow = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) 1 else 2
-    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
-        OutdoorWorkoutType.entries.chunked(perRow).forEach { types ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-                types.forEach { type -> WorkoutTypeChip(Modifier.weight(1f), type, selected, onSelected) }
+            if (showRecent && recentWorkouts.isNotEmpty()) {
+                FitnessRecentWorkouts(recentWorkouts)
             }
         }
     }
 }
 
 /**
- * Draws one selectable walking, running, cycling, or hiking option.
- *
- * @param modifier Modifier applied to the option button.
- * @param onSelected Receives the workout type chosen by the user.
- */
-@Composable
-private fun WorkoutTypeChip(
-    modifier: Modifier,
-    type: OutdoorWorkoutType,
-    selected: OutdoorWorkoutType,
-    onSelected: (OutdoorWorkoutType) -> Unit,
-) {
-    val label = workoutTypeLabel(type)
-    FilterChip(
-        selected = selected == type,
-        onClick = { onSelected(type) },
-        label = { Text(label) },
-        leadingIcon = { Icon(fitnessWorkoutIcon(type), null, Modifier.size(24.dp)) },
-        shape = com.olive.app.ui.shared.OlivePill,
-        colors = com.olive.app.ui.shared.oliveFilterChipColors(),
-        border = com.olive.app.ui.shared.oliveFilterChipBorder(selected == type),
-        modifier = modifier.heightIn(min = 48.dp),
-    )
-}
-
-/** Picks the icon that stands for a workout type. */
-private fun fitnessWorkoutIcon(type: OutdoorWorkoutType): ImageVector = when (type) {
-    OutdoorWorkoutType.WALK -> Icons.AutoMirrored.Outlined.DirectionsWalk
-    OutdoorWorkoutType.RUN -> Icons.AutoMirrored.Outlined.DirectionsRun
-    OutdoorWorkoutType.CYCLE -> Icons.AutoMirrored.Outlined.DirectionsBike
-    OutdoorWorkoutType.HIKE -> Icons.Outlined.Hiking
-}
-
-/**
- * Shows live distance, duration, pace, map, pause, and finish controls, with an optional full screen map.
+ * The live workout: the map in a rounded card, the stats card, and the pause and finish pills.
+ * The map opens full screen, where the same stats card and pills sit under it.
  *
  * @param enabled Whether the live workout controls accept input.
+ * @param heartRate Heart rate data used for the current reading.
+ * @param headingFocus Focus target moved here when a workout starts or ends.
  * @param onPause Called when pause is triggered.
  * @param onResume Called when resume is triggered.
  * @param onFinish Called when finish is triggered.
@@ -269,6 +220,8 @@ private fun ActiveWorkoutContent(
     workout: OutdoorWorkoutSnapshot,
     currentTime: Long,
     enabled: Boolean,
+    heartRate: HeartRateVitals?,
+    headingFocus: FocusRequester,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onFinish: () -> Unit,
@@ -279,217 +232,56 @@ private fun ActiveWorkoutContent(
     val typeLabel = workoutTypeLabel(workout.type)
     val mapState = remember(workout.startedAt) { FitnessWorkoutMapState() }
     var fullScreen by rememberSaveable { mutableStateOf(false) }
+    val bpm = heartRate?.samples?.lastOrNull()
+        ?.takeIf { currentTime - it.recordedAt in 0..FITMOVE_HEART_FRESH_MS }?.bpm
 
-    val distanceMetric: @Composable (Modifier, TextStyle) -> Unit = { modifier, style ->
-        WorkoutMetric(formatDistance(workout.distanceMeters), stringResource(R.string.distance), style, modifier)
-    }
-    val timeMetric: @Composable (Modifier) -> Unit = { modifier ->
-        WorkoutMetric(
-            formatDuration(elapsed),
-            stringResource(R.string.fitness_duration),
-            MaterialTheme.typography.headlineMedium,
-            modifier,
+    val stats: @Composable (Modifier, Modifier) -> Unit = { modifier, heading ->
+        WorkoutStatsCard(
+            elapsed = formatWorkoutDuration(elapsed),
+            distance = formatWorkoutDistance(workout.distanceMeters),
+            pace = formatWorkoutPace(pace),
+            paused = workout.paused,
+            stacked = stacked,
+            heartBpm = bpm,
+            modifier = modifier,
+            headingModifier = heading,
         )
     }
-    val paceMetric: @Composable (Modifier) -> Unit = { modifier ->
-        WorkoutMetric(
-            formatPace(pace),
-            stringResource(R.string.fitness_pace),
-            MaterialTheme.typography.headlineMedium,
-            modifier,
+    val pills: @Composable (Modifier) -> Unit = { modifier ->
+        WorkoutPills(
+            paused = workout.paused,
+            enabled = enabled,
+            stacked = stacked,
+            onPause = onPause,
+            onResume = onResume,
+            onFinish = onFinish,
+            modifier = modifier,
         )
     }
-    val pauseButton: @Composable (Modifier) -> Unit = { modifier ->
-        Button(
-            onClick = if (workout.paused) onResume else onPause,
-            enabled = enabled,
-            modifier = modifier.heightIn(min = 64.dp),
-        ) {
-            Icon(if (workout.paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause, null, Modifier.size(28.dp))
-            Spacer(Modifier.size(OliveSpace.xs))
-            Text(
-                stringResource(
-                    if (workout.paused) R.string.fitness_resume else R.string.fitness_pause
-                )
-            )
-        }
-    }
-    val finishButton: @Composable (Modifier) -> Unit = { modifier ->
-        Button(
-            onClick = onFinish,
-            enabled = enabled,
-            modifier = modifier.heightIn(min = 64.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = FitnessStopRed, contentColor = Paper),
-        ) {
-            Icon(Icons.Outlined.Stop, null, Modifier.size(28.dp))
-            Spacer(Modifier.size(OliveSpace.xs))
-            Text(stringResource(R.string.fitness_finish))
-        }
-    }
-    val controls: @Composable () -> Unit = {
-        if (stacked) {
-            pauseButton(Modifier.fillMaxWidth())
-            finishButton(Modifier.fillMaxWidth())
-        } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-                pauseButton(Modifier.weight(1f))
-                finishButton(Modifier.weight(1f))
-            }
-        }
-    }
 
-    OliveChip(typeLabel, icon = fitnessWorkoutIcon(workout.type))
-    val mapModifier = Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(16.dp))
+    FitChip(typeLabel, fitnessWorkoutTone(workout.type), icon = fitnessWorkoutIcon(workout.type))
+    val mapModifier = Modifier.fillMaxWidth().height(300.dp).clip(FitShape.card)
     if (fullScreen) {
         // Only one map is live at a time; this keeps the card from jumping behind the full screen view.
-        Box(mapModifier.background(OliveTrack))
+        Box(mapModifier.background(FitColors.track))
     } else {
         FitnessWorkoutMapSurface(workout, typeLabel, mapState, mapModifier) { fullScreen = true }
     }
-    distanceMetric(Modifier.fillMaxWidth(), MaterialTheme.typography.displayMedium)
-    if (stacked) {
-        timeMetric(Modifier.fillMaxWidth())
-        paceMetric(Modifier.fillMaxWidth())
-    } else {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-            timeMetric(Modifier.weight(1f))
-            paceMetric(Modifier.weight(1f))
-        }
-    }
-    controls()
+    stats(Modifier.fillMaxWidth(), Modifier.focusRequester(headingFocus).focusable())
+    pills(Modifier.fillMaxWidth())
 
     if (fullScreen) {
         FitnessWorkoutFullScreen(workout, typeLabel, mapState, onExit = { fullScreen = false }) {
             // Large text makes the panel scroll instead of pushing the map off the screen.
-            val panel = if (stacked) Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()) else Modifier
+            val panel = if (stacked) Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()) else Modifier
             Column(
-                Modifier.fillMaxWidth().background(ElevatedPaper).navigationBarsPadding()
-                    .then(panel).padding(OliveSpace.lg),
-                verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                Modifier.fillMaxWidth().background(FitColors.page).navigationBarsPadding()
+                    .then(panel).padding(FitSpace.lg),
+                verticalArrangement = Arrangement.spacedBy(FitSpace.md),
             ) {
-                if (stacked) {
-                    timeMetric(Modifier.fillMaxWidth())
-                    distanceMetric(Modifier.fillMaxWidth(), MaterialTheme.typography.headlineMedium)
-                    paceMetric(Modifier.fillMaxWidth())
-                } else {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-                        timeMetric(Modifier.weight(1f))
-                        distanceMetric(Modifier.weight(1f), MaterialTheme.typography.headlineMedium)
-                        paceMetric(Modifier.weight(1f))
-                    }
-                }
-                controls()
+                stats(Modifier.fillMaxWidth(), Modifier)
+                pills(Modifier.fillMaxWidth())
             }
         }
     }
 }
-
-/**
- * Shows up to five recent outdoor workouts.
- */
-@Composable
-private fun RecentWorkoutHistory(workouts: List<OutdoorWorkoutSnapshot>) {
-    val recent = workouts.take(5)
-    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-        Text(
-            stringResource(R.string.fitness_recent_outdoor_workouts),
-            style = MaterialTheme.typography.titleLarge,
-            color = Ink,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.semantics { heading() },
-        )
-        FitnessFoodCard {
-            recent.forEachIndexed { index, workout ->
-                val workoutDescription = buildString {
-                    append(workoutTypeLabel(workout.type))
-                    append(". ${formatWorkoutDate(workout.finishedAt)}. ")
-                    append("${stringResource(R.string.distance)}, ${formatDistance(workout.distanceMeters)}. ")
-                    append("${stringResource(R.string.fitness_duration)}, ${formatDuration(workout.elapsedMillis())}.")
-                }
-                OliveRow(
-                    title = workoutTypeLabel(workout.type),
-                    subtitle = formatWorkoutDate(workout.finishedAt),
-                    value = "${formatDistance(workout.distanceMeters)} \u00B7 ${formatDuration(workout.elapsedMillis())}",
-                    icon = fitnessWorkoutIcon(workout.type),
-                    divider = index < recent.lastIndex,
-                    modifier = Modifier.clearAndSetSemantics { contentDescription = workoutDescription },
-                )
-            }
-        }
-    }
-}
-
-/**
- * Draws one large live workout value and its label.
- *
- * @param label Caption shown beneath the live value.
- * @param style Type size of the value.
- */
-@Composable
-private fun WorkoutMetric(value: String, label: String, style: TextStyle, modifier: Modifier = Modifier) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.clearAndSetSemantics {
-            contentDescription = "$label, $value"
-        },
-    ) {
-        Text(value, color = Ink, style = style.tabularDigits, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Text(label, color = Muted, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-    }
-}
-
-/**
- * Formats the workout type label shown by the fitness cover.
- *
- * @return The localized name of the workout type.
- */
-@Composable
-private fun workoutTypeLabel(type: OutdoorWorkoutType) = stringResource(
-    // Gives each workout type its translated label.
-    when (type) {
-        OutdoorWorkoutType.WALK -> R.string.fitness_walking
-        OutdoorWorkoutType.RUN -> R.string.fitness_running
-        OutdoorWorkoutType.CYCLE -> R.string.fitness_cycling
-        OutdoorWorkoutType.HIKE -> R.string.fitness_hiking
-    }
-)
-
-/**
- * Formats workout metres as kilometres.
- */
-private fun formatDistance(distanceMeters: Double) =
-    String.format(Locale.ROOT, "%.2f km", distanceMeters / 1_000.0)
-
-/**
- * Formats workout time as hours, minutes, and seconds.
- *
- * @param elapsedMillis Elapsed time to format, in milliseconds.
- */
-private fun formatDuration(elapsedMillis: Long): String {
-    val totalSeconds = elapsedMillis / 1_000L
-    val hours = totalSeconds / 3_600L
-    val minutes = (totalSeconds % 3_600L) / 60L
-    val seconds = totalSeconds % 60L
-    return if (hours > 0L) {
-        String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
-    } else {
-        String.format(Locale.ROOT, "%02d:%02d", minutes, seconds)
-    }
-}
-
-/**
- * Formats average workout pace in minutes per kilometre.
- */
-private fun formatPace(pace: Double?) = pace?.let {
-    val minutes = it.toInt()
-    val seconds = ((it - minutes) * 60.0).toInt().coerceIn(0, 59)
-    String.format(Locale.ROOT, "%d:%02d /km", minutes, seconds)
-} ?: "--"
-
-/**
- * Formats the completed workout date for recent history.
- *
- * @param timestamp Completion time of the workout, in epoch milliseconds.
- */
-private fun formatWorkoutDate(timestamp: Long): String =
-    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(timestamp))

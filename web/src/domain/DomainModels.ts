@@ -1,5 +1,5 @@
 // All app roles: defines web app account, cover, contact, and message data.
-export type Cover = "NEWS" | "FITNESS" | "ZEN" | "GAME";
+export type Cover = "NEWS" | "FITNESS" | "ZEN" | "PUZZLE" | "GAMES" | "GAME";
 export type Role = "USER" | "SAFE_CONTACT" | "STAFF" | "ADMIN";
 export type Page =
   | "Home"
@@ -138,6 +138,20 @@ export const covers: {
     name: "Zen",
     description: "Room to breathe.",
     caption: "Breathing, timers, and quiet moments in one place.",
+  },
+  {
+    id: "PUZZLE",
+    slug: "park-out",
+    name: "Park Out",
+    description: "Clear the way.",
+    caption: "Sliding car puzzles, with a new one every day.",
+  },
+  {
+    id: "GAMES",
+    slug: "morning-puzzles",
+    name: "Morning Puzzles",
+    description: "Start with a small win.",
+    caption: "Ten word and logic games, new every day.",
   },
   {
     id: "GAME",

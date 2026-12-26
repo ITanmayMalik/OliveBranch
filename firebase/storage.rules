@@ -46,11 +46,15 @@ service firebase.storage {
 
     // Media stays in its owner's folder; the Firestore metadata controls any later sharing.
     match /users/{userId}/media/{fileId} {
+      // Anyone can create a record for an unused ID under their own account, so the owner must match this folder.
+      function sharedByOwner() {
+        let record = firestore.get(/databases/(default)/documents/files/$(fileId)).data;
+        return record.owner_id == userId && request.auth.uid in record.allowed_users;
+      }
       allow create, update: if owner(userId) && request.resource.size <= 250 * 1024 * 1024;
       allow read: if owner(userId)
         || (request.auth != null && resource.metadata['access_' + request.auth.uid] == 'true')
-        || (request.auth != null
-          && request.auth.uid in firestore.get(/databases/(default)/documents/files/$(fileId)).data.allowed_users);
+        || (request.auth != null && sharedByOwner());
       allow delete: if owner(userId);
     }
 

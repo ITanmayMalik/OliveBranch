@@ -1,12 +1,25 @@
 // Private camera modal for taking a profile picture without saving to documents, notes, or the phone gallery.
 package com.olive.app.ui.users.shared.onboarding
 
+import com.olive.app.ui.shared.failureText
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
+import android.util.Rational
+import android.view.Surface as AndroidSurface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.Preview
+import androidx.camera.core.UseCaseGroup
+import androidx.camera.core.ViewPort
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.lifecycle.awaitInstance
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +27,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,7 +58,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -58,10 +78,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.compose.AsyncImage
 import com.olive.app.R
-import com.olive.app.data.safety.CameraManager
 import com.olive.app.ui.shared.CallControlBackground
 import com.olive.app.ui.shared.CameraControlScrim
 import com.olive.app.ui.shared.FloatingQuickExit
@@ -77,12 +97,15 @@ import com.olive.app.ui.shared.Paper
 import com.olive.app.ui.shared.SkeletonLayout
 import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
-import java.io.File
-import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /** Bottom space that keeps profile camera controls above the floating Quick Exit button. */
 private val ProfileCameraBottomGap = 88.dp
@@ -91,7 +114,7 @@ private val ProfileCameraBottomGap = 88.dp
 private val ProfileCameraButtonSize = 56.dp
 
 /**
- * Full-screen secure modal that captures one profile photo using the app's own [CameraManager].
+ * Full-screen secure modal that captures one profile photo framed by the circle that is saved.
  * Temporary captures stay inside app cache and are deleted on cancel, retake, error, or dispose;
  * the caller owns deleting the file handed to [onCaptured].
  *
@@ -110,7 +133,7 @@ internal fun ProfilePhotoCameraDialog(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val quickExit = LocalQuickExit.current
-    val camera = remember(appContext) { CameraManager(appContext) }
+    val camera = remember(appContext) { ProfilePhotoCapture(appContext) }
     val captureFolder = remember(appContext) {
         File(appContext.cacheDir, "profile-photo-capture").apply { mkdirs() }
     }
@@ -128,7 +151,11 @@ internal fun ProfilePhotoCameraDialog(
     var pendingFile by remember { mutableStateOf<File?>(null) }
     var handedOffFile by remember { mutableStateOf<File?>(null) }
     val preview = remember(context) {
-        PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
+        PreviewView(context).apply {
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            // A texture stays inside the square it is given, so nothing shows that will not be saved.
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         session.endExternalFilePicker()
@@ -155,7 +182,7 @@ internal fun ProfilePhotoCameraDialog(
         ready = false
         cameraError = null
         val bound = try {
-            camera.bindCamera(lifecycleOwner, preview, frontFacing)
+            camera.bind(lifecycleOwner, preview, frontFacing)
             true
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -166,20 +193,20 @@ internal fun ProfilePhotoCameraDialog(
             ready = true
         } else {
             try {
-                camera.bindCamera(lifecycleOwner, preview, !frontFacing)
+                camera.bind(lifecycleOwner, preview, !frontFacing)
                 frontFacing = !frontFacing
                 ready = true
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                cameraError = failure.localizedMessage ?: appContext.getString(R.string.camera_unavailable)
+                cameraError = appContext.failureText(R.string.ft_camera_start_failed, failure)
             }
         }
     }
 
     DisposableEffect(Unit) {
         onDispose {
-            camera.release()
+            camera.unbind()
             capturedFile?.takeIf { it != handedOffFile }?.delete()
             pendingFile?.takeIf { it != handedOffFile }?.delete()
             captureFolder.listFiles()?.forEach { file ->
@@ -232,7 +259,10 @@ internal fun ProfilePhotoCameraDialog(
                 )
 
                 else -> {
-                    AndroidView(factory = { preview }, modifier = Modifier.fillMaxSize())
+                    Box(Modifier.align(Alignment.Center).fillMaxWidth().aspectRatio(1f).clipToBounds()) {
+                        AndroidView(factory = { preview }, modifier = Modifier.fillMaxSize())
+                        ProfileCameraCircleGuide(Modifier.fillMaxSize())
+                    }
                     if (!ready && cameraError == null) {
                         Surface(Modifier.fillMaxSize(), color = Color.Black) {
                             LoadingSkeleton(
@@ -302,7 +332,7 @@ internal fun ProfilePhotoCameraDialog(
                                 pendingFile = file
                                 scope.launch {
                                     try {
-                                        val saved = camera.capturePhoto(file)
+                                        val saved = camera.capture(file)
                                         camera.unbind()
                                         ready = false
                                         pendingFile = null
@@ -314,8 +344,7 @@ internal fun ProfilePhotoCameraDialog(
                                     } catch (failure: Exception) {
                                         file.delete()
                                         pendingFile = null
-                                        cameraError = failure.localizedMessage
-                                            ?: appContext.getString(R.string.camera_photo_failed)
+                                        cameraError = appContext.failureText(R.string.ft_camera_photo_failed, failure)
                                     } finally {
                                         busy = false
                                     }
@@ -357,6 +386,91 @@ internal fun ProfilePhotoCameraDialog(
     }
 }
 
+/**
+ * Camera for the profile picture. Preview and capture share one square view port, so the saved file
+ * holds exactly the square on screen and the circle drawn inside it is the avatar.
+ */
+private class ProfilePhotoCapture(private val context: Context) {
+    private var provider: ProcessCameraProvider? = null
+    private var imageCapture: ImageCapture? = null
+    private var mirrored = false
+
+    /** Shows the chosen camera in [view] until the screen stops or [unbind] is called. */
+    suspend fun bind(owner: LifecycleOwner, view: PreviewView, frontFacing: Boolean) {
+        val cameras = ProcessCameraProvider.awaitInstance(context)
+        val rotation = view.display?.rotation ?: AndroidSurface.ROTATION_0
+        val preview = Preview.Builder().setTargetRotation(rotation).build()
+            .also { it.surfaceProvider = view.surfaceProvider }
+        val capture = ImageCapture.Builder()
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+            .setTargetRotation(rotation)
+            .build()
+        val group = UseCaseGroup.Builder()
+            .setViewPort(ViewPort.Builder(Rational(1, 1), rotation).build())
+            .addUseCase(preview)
+            .addUseCase(capture)
+            .build()
+        cameras.unbindAll()
+        provider = cameras
+        cameras.bindToLifecycle(
+            owner,
+            if (frontFacing) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA,
+            group,
+        )
+        mirrored = frontFacing
+        imageCapture = capture
+    }
+
+    /** Saves the square on screen to [file]; a front camera picture is mirrored like its preview. */
+    suspend fun capture(file: File): File = suspendCancellableCoroutine { continuation ->
+        val capture = imageCapture
+        if (capture == null) {
+            continuation.resumeWithException(IllegalStateException("Camera not ready"))
+            return@suspendCancellableCoroutine
+        }
+        val options = ImageCapture.OutputFileOptions.Builder(file)
+            .setMetadata(ImageCapture.Metadata().apply { isReversedHorizontal = mirrored })
+            .build()
+        capture.takePicture(
+            options,
+            ContextCompat.getMainExecutor(context),
+            object : ImageCapture.OnImageSavedCallback {
+                override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                    // A picture that lands after the dialog is gone must not stay in the cache.
+                    if (continuation.isActive) continuation.resume(file) else file.delete()
+                }
+
+                override fun onError(exception: ImageCaptureException) {
+                    file.delete()
+                    if (continuation.isActive) continuation.resumeWithException(exception)
+                }
+            },
+        )
+    }
+
+    /** Stops the camera. */
+    fun unbind() {
+        provider?.unbindAll()
+        imageCapture = null
+    }
+}
+
+/** Dims the corners of the square preview and rings the circle that becomes the profile picture. */
+@Composable
+private fun ProfileCameraCircleGuide(modifier: Modifier = Modifier) {
+    Canvas(modifier.testTag("profile_camera_circle")) {
+        val circle = Rect(center, size.minDimension / 2f)
+        val outside = Path().apply {
+            fillType = PathFillType.EvenOdd
+            addRect(Rect(Offset.Zero, size))
+            addOval(circle)
+        }
+        drawPath(outside, Color.Black.copy(alpha = 0.65f))
+        val ring = 3.dp.toPx()
+        drawCircle(Color.White, radius = circle.width / 2f - ring / 2f, style = Stroke(ring))
+    }
+}
+
 @Composable
 private fun ProfileCameraPermissionPrompt(onRequest: () -> Unit, onCancel: () -> Unit) {
     Column(
@@ -391,7 +505,8 @@ private fun ProfileCameraReview(file: File, onRetake: () -> Unit, onUse: () -> U
             contentDescription = stringResource(R.string.captured_photo_review),
             contentScale = ContentScale.Crop,
             modifier = Modifier.align(Alignment.Center)
-                .size(260.dp)
+                .fillMaxWidth()
+                .aspectRatio(1f)
                 .clip(CircleShape)
                 .border(3.dp, Color.White, CircleShape),
         )

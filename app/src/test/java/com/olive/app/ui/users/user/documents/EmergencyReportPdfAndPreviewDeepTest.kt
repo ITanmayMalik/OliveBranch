@@ -182,7 +182,8 @@ class EmergencyReportPdfAndPreviewDeepTest {
         assertEquals(R.string.documents_video_memory_failed, preparationFailureResource(MediaPreparationMemoryException(), MediaKind.VIDEO))
         assertEquals(R.string.documents_media_memory_failed, preparationFailureResource(OutOfMemoryError(), MediaKind.IMAGE))
         assertNull(preparationFailureResource(IllegalStateException(), MediaKind.DOCUMENT))
-        assertTrue(preparationFailureMessage(context, RuntimeException("boom"), MediaKind.IMAGE).contains("boom"))
+        assertEquals(context.getString(com.olive.app.R.string.ft_upload_failed),
+            preparationFailureMessage(context, RuntimeException("boom"), MediaKind.IMAGE))
         assertTrue(preparationFailureMessage(context, RuntimeException(), MediaKind.IMAGE).isNotBlank())
 
         // DocumentPreviewCache lifecycle

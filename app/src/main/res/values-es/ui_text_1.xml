@@ -48,7 +48,7 @@
     <string name="ui_value_of_value_required">%1$s de %2$s requerido</string>
     <string name="ui_set_your_private_entry">Configura tu entrada privada</string>
     <string name="ui_choose_your_trigger_word">Elija su palabra desencadenante.</string>
-    <string name="ui_invalid_trigger">Activador no válido</string>
+    <string name="ui_invalid_trigger">Use de 3 a 64 caracteres</string>
     <string name="ui_3_64_characters">3 a 64 caracteres</string>
     <string name="ui_personal_details">Datos personales</string>
     <string name="ui_contact_details">Detalles de contacto</string>
@@ -57,7 +57,7 @@
     <string name="ui_birthday_required">Cumpleaños requerido</string>
     <string name="ui_email_required">Correo electrónico (requerido)</string>
     <string name="ui_invalid_email">Correo electrónico no válido</string>
-<string name="ui_invalid_pin">PIN no válido</string>
+<string name="ui_invalid_pin">Use de 4 a 6 dígitos</string>
     <string name="ui_4_6_digits">4 a 6 dígitos</string>
     <string name="ui_pins_differ">Los PIN difieren</string>
     <string name="ui_pins_match">Los PIN coinciden</string>
@@ -143,9 +143,9 @@
     <string name="ui_invalid_username_10e538">Nombre de usuario no válido.</string>
     <string name="ui_invalid_password_a2df22">Contraseña no válida.</string>
     <string name="ui_password_required_ec4e2c">Se requiere contraseña.</string>
-    <string name="ui_this_value_account_has_not_been_provisioned_by_an_administrator">Esta cuenta %1$s no ha sido aprovisionada por un administrador.</string>
+    <string name="ui_this_value_account_has_not_been_provisioned_by_an_administrator">Esta cuenta de %1$s aún no está configurada. Pida a un administrador que termine de crearla.</string>
     <string name="ui_this_account_is_registered_as_value_select_that_account_type_to_s">Esta cuenta está registrada como %1$s. Seleccione ese tipo de cuenta para iniciar sesión.</string>
-    <string name="ui_account_type_mismatch">El tipo de cuenta no coincide.</string>
+    <string name="ui_account_type_mismatch">El tipo de cuenta cambió durante la configuración. Vuelva atrás y elíjalo de nuevo.</string>
     <string name="ui_the_trigger_word_could_not_be_saved_retry_here">No se pudo guardar la palabra desencadenante. Vuelva a intentarlo aquí.</string>
     <string name="ui_unable_to_load_this_conversation_value">No se puede cargar esta conversación. %1$s</string>
     <string name="ui_enter_your_account_password_to_reconnect_friends_and_messages">Ingrese la contraseña de su cuenta para volver a conectar amigos y mensajes.</string>

@@ -336,7 +336,7 @@ fun profileChanges(before: UserProfile, after: UserProfile): List<FieldChange> =
          * @param contacts Safe contacts to format into the history summary.
          */
         fun summary(contacts: List<SafeContact>) = contacts.joinToString("; ") {
-            "${it.name}: ${it.details}${if (it.safeToStay) " (Safe to stay)" else ""}${if (it.linkedUid.isNotBlank()) " (Linked chat account)" else ""}"
+            "${it.name}: ${it.details}${if (it.address.isNotBlank()) " (Address: ${it.address})" else ""}${if (it.safeToStay) " (Safe to stay)" else ""}${if (it.linkedUid.isNotBlank()) " (Linked chat account)" else ""}"
         }
         add(FieldChange("Safe contacts", summary(before.contacts), summary(after.contacts)))
     }
@@ -493,6 +493,10 @@ class FirebaseAccountRepository(
         try {
             profileObject(identity.uid).putBytes(bytes, jsonMetadata()).await()
             accountSync.notifyChanged(identity.uid)
+            // Keeps the admin account list's name and setup status current. The profile is already saved if this fails.
+            if (profile.role == AccountRole.USER || profile.role == AccountRole.SAFE_CONTACT) {
+                runCatching { functions.getHttpsCallable("syncAccountSummary").call() }
+            }
         } finally {
             bytes.fill(0)
         }

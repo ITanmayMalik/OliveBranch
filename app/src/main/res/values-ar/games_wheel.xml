@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_wheel_how">كوّن كلمات من أربعة أحرف أو أكثر. يجب أن تستخدم كل كلمة الحرف الأوسط.\nيمكن تكرار الأحرف. الكلمة من أربعة أحرف تساوي نقطة، والأطول تساوي عدد أحرفها.\nاستخدام الحروف السبعة كلها يضيف 7 نقاط.\nبلوغ أول علامة نجمة ثم اضغط إنهاء. وبلوغ العلامة الأخيرة ينهي اليوم بثلاث نجوم.</string>
+    <string name="games_wheel_missing">لغز اليوم غير جاهز.</string>
+    <string name="games_wheel_no_centre">استخدم الحرف الأوسط %1$s</string>
+    <string name="games_wheel_progress">%1$d من %2$d نقطة</string>
+    <string name="games_wheel_finish">إنهاء</string>
+    <string name="games_wheel_found">الكلمات المكتشفة: %1$d</string>
+    <string name="games_wheel_show_all">عرض الكل</string>
+    <string name="games_wheel_show_less">عرض أقل</string>
+    <string name="games_wheel_empty">تظهر هنا الكلمات التي تجدها.</string>
+    <string name="games_wheel_centre">الحرف الأوسط %1$s</string>
+    <string name="games_wheel_letter">الحرف %1$s</string>
+</resources>

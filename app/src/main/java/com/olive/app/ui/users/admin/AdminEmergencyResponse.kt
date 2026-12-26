@@ -1,6 +1,7 @@
 // Displays active and resolved emergency alerts, alert popup previews, and report tracking actions.
 package com.olive.app.ui.users.admin
 
+import com.olive.app.data.errors.errorWithReason
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveFilledTonalButton as FilledTonalButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
@@ -12,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalContext
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -57,10 +59,11 @@ internal fun observeEmergencyAlerts(session: SessionViewModel): Pair<List<Emerge
     }
     var error by remember(session.coverAccountId) { mutableStateOf<String?>(null) }
     val unavailable = stringResource(R.string.emergency_alerts_load_failed)
+    val context = LocalContext.current
     DisposableEffect(session.coverAccountId, session.localMode) {
         val listener = if (session.localMode) null else session.emergencyResponses.observeAlerts(
             onUpdate = { alerts = it; error = null },
-            onError = { error = it },
+            onError = { error = context.errorWithReason(R.string.err_alerts_refresh, it) },
             // Before the first server answer a cached snapshot is normal, so keep showing the checking state.
             onStale = { if (alerts != null && error == null) error = unavailable },
         )
@@ -110,7 +113,8 @@ internal fun EmergencyResponseScreen(
     }
     val activeCount = alerts.orEmpty().count { !(pendingResolutions[it.id] ?: (it.resolvedAt > 0L)) }
     val resolvedCount = alerts.orEmpty().count { pendingResolutions[it.id] ?: (it.resolvedAt > 0L) }
-    val updateFailed = stringResource(R.string.emergency_alerts_load_failed)
+    val context = LocalContext.current
+    val verificationFailed = stringResource(R.string.emergency_report_device_verification_failed)
     // pendingResolutions holds only server-confirmed changes that the alert listener has not delivered yet.
     LaunchedEffect(alerts, resolving, error) {
         val syncing = pendingResolutions.filter { (id, resolved) ->
@@ -147,18 +151,13 @@ internal fun EmergencyResponseScreen(
             }
             error?.let { item { AccessibleMessage(it, color = colors.error) } }
             item {
-                // The tabs sit on a white card, so the segmented track reads as one control.
-                OliveCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(OliveSpace.sm)) {
-                        EmergencyFilterTabs(
-                            // A zero from data that could not be refreshed is unknown, not "nothing open".
-                            activeCount = alerts?.let { activeCount }?.takeIf { error == null || it > 0 },
-                            resolvedCount = alerts?.let { resolvedCount }?.takeIf { error == null || it > 0 },
-                            showResolved = showResolved,
-                            onSelect = { showResolved = it },
-                        )
-                    }
-                }
+                EmergencyFilterTabs(
+                    // A zero from data that could not be refreshed is unknown, not "nothing open".
+                    activeCount = alerts?.let { activeCount }?.takeIf { error == null || it > 0 },
+                    resolvedCount = alerts?.let { resolvedCount }?.takeIf { error == null || it > 0 },
+                    showResolved = showResolved,
+                    onSelect = { showResolved = it },
+                )
             }
             if (alerts == null && error == null) item { LoadingSkeleton(SkeletonLayout.EmergencyAlerts) }
             if (alerts != null && visibleAlerts.isEmpty() && error == null) item {
@@ -174,6 +173,7 @@ internal fun EmergencyResponseScreen(
             items(visibleAlerts, key = { it.id }) { alert ->
                 val completed = pendingResolutions[alert.id] ?: (alert.resolvedAt > 0L)
                 EmergencyAlertCard(
+                    modifier = Modifier.animateItem(),
                     alert = alert,
                     completed = completed,
                     openingPdf = alert.mediaId in session.documents.state.openingDocumentIds,
@@ -200,7 +200,9 @@ internal fun EmergencyResponseScreen(
                                 pendingResolutions = pendingResolutions + (alert.id to !completed)
                             } catch (failure: Exception) {
                                 if (failure is kotlinx.coroutines.CancellationException) throw failure
-                                resolveErrors = resolveErrors + (alert.id to (failure.localizedMessage ?: updateFailed))
+                                val reason = if (failure.message == verificationFailed) verificationFailed
+                                else context.errorWithReason(R.string.err_alert_update, failure)
+                                resolveErrors = resolveErrors + (alert.id to reason)
                             } finally {
                                 resolving = resolving - alert.id
                             }
@@ -227,9 +229,13 @@ private fun EmergencyFilterTabs(
     showResolved: Boolean,
     onSelect: (Boolean) -> Unit,
 ) {
-    val track = if (LocalOliveDark.current) OliveDepth.segmentTrackDark else OliveDepth.segmentTrackLight
-    val group = Modifier.fillMaxWidth().clip(OlivePill).background(track)
-        .padding(4.dp).selectableGroup()
+    val dark = LocalOliveDark.current
+    val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val track = if (dark) OliveDepth.segmentTrackDark else OliveDepth.segmentTrackLight
+    val trackShape = if (largeText) MaterialTheme.shapes.large else OlivePill
+    val trackBorder = if (dark) Modifier.border(1.dp, OliveHairline, trackShape) else Modifier
+    val group = Modifier.fillMaxWidth().clip(trackShape).then(trackBorder).background(track)
+        .padding(OliveSpace.xs).selectableGroup()
     val tabs: @Composable (Modifier) -> Unit = { modifier ->
         EmergencyFilterTab(
             label = stringResource(R.string.emergency_response_active),
@@ -248,8 +254,8 @@ private fun EmergencyFilterTabs(
             modifier = modifier,
         )
     }
-    if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) {
-        Column(group) { tabs(Modifier.fillMaxWidth()) }
+    if (largeText) {
+        Column(group, verticalArrangement = Arrangement.spacedBy(2.dp)) { tabs(Modifier.fillMaxWidth()) }
     } else {
         Row(group.height(IntrinsicSize.Min)) { tabs(Modifier.weight(1f).fillMaxHeight()) }
     }
@@ -295,7 +301,7 @@ private fun EmergencyFilterTab(
         Icon(
             if (urgentCount) Icons.Outlined.WarningAmber else Icons.Outlined.CheckCircle,
             contentDescription = null,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(20.dp),
             tint = labelColor,
         )
         Text(
@@ -305,10 +311,14 @@ private fun EmergencyFilterTab(
             color = labelColor,
         )
         if (count != null) {
-            Surface(shape = OlivePill, color = if (urgent) colors.error else colors.surfaceContainerHigh) {
+            Surface(
+                modifier = Modifier.oliveBump(count),
+                shape = OlivePill,
+                color = if (urgent) colors.error else colors.surfaceContainerHigh,
+            ) {
                 Text(
                     "$count",
-                    modifier = Modifier.padding(horizontal = OliveSpace.sm),
+                    modifier = Modifier.padding(horizontal = OliveSpace.sm, vertical = 2.dp),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = if (urgent) colors.onError else colors.onSurfaceVariant,
@@ -334,6 +344,7 @@ private fun EmergencyFilterTab(
  */
 @Composable
 private fun EmergencyAlertCard(
+    modifier: Modifier,
     alert: EmergencyAlert,
     completed: Boolean,
     openingPdf: Boolean,
@@ -346,43 +357,53 @@ private fun EmergencyAlertCard(
     onToggleResolved: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val cardShape = oliveCorners(28.dp)
+    val cardShape = oliveBlockShape()
+    val time = if (alert.createdAt > 0) {
+        DateTimeFormatter.ofPattern("MMM d, yyyy · HH:mm:ss")
+            .withZone(ZoneId.systemDefault())
+            .format(Instant.ofEpochMilli(alert.createdAt))
+    } else null
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().oliveLayer(OliveLevel.Card, cardShape),
         shape = cardShape,
-        // Only open requests are red, as a soft colour block. Finished requests are plain white cards.
+        // Only open requests are red. Finished requests are plain cards.
         color = if (!completed) oliveTintWash(colors.error, ElevatedPaper, if (LocalOliveDark.current) .14f else .05f) else ElevatedPaper,
         contentColor = colors.onSurface,
-        border = null,
     ) {
+        Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth()
+                .then(if (!completed) Modifier.background(AdminEmergencyBrush) else Modifier)
+                .padding(OliveSpace.lg),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        ) {
+            OliveAvatar(alert.ownerName)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+                Text(
+                    alert.ownerName,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (!completed) Color.White else colors.onSurface,
+                )
+                time?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (!completed) Color.White else colors.onSurfaceVariant,
+                    )
+                }
+                if (!completed) AdminAlertPill(stringResource(R.string.emergency_response_active), Icons.Outlined.WarningAmber)
+                else OliveChip(
+                    stringResource(R.string.emergency_response_resolved),
+                    icon = Icons.Outlined.CheckCircle,
+                    tint = OliveTileColor.Leaf,
+                )
+            }
+        }
         Column(
             Modifier.fillMaxWidth().padding(OliveSpace.lg),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-                OliveAvatar(alert.ownerName)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
-                    Text(alert.ownerName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    if (alert.createdAt > 0) {
-                        Text(
-                            DateTimeFormatter.ofPattern("MMM d, yyyy · HH:mm:ss")
-                                .withZone(ZoneId.systemDefault())
-                                .format(Instant.ofEpochMilli(alert.createdAt)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
-                        )
-                    }
-                    OliveChip(
-                        stringResource(
-                            if (!completed) R.string.emergency_response_active
-                            else R.string.emergency_response_resolved,
-                        ),
-                        icon = if (!completed) Icons.Outlined.WarningAmber else Icons.Outlined.CheckCircle,
-                        tint = if (!completed) colors.error else OliveTileColor.Leaf,
-                        onTintedCard = !completed,
-                    )
-                }
-            }
             if (!completed) {
                 Text(
                     stringResource(
@@ -393,13 +414,13 @@ private fun EmergencyAlertCard(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Button(onClick = onTrack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.MyLocation, null, Modifier.size(24.dp))
+                    Icon(Icons.Outlined.MyLocation, null, Modifier.size(20.dp))
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(stringResource(R.string.emergency_response_track))
                 }
             } else {
                 OutlinedButton(onClick = onTrack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.MyLocation, null, Modifier.size(24.dp))
+                    Icon(Icons.Outlined.MyLocation, null, Modifier.size(20.dp))
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(stringResource(R.string.emergency_response_track))
                 }
@@ -418,12 +439,12 @@ private fun EmergencyAlertCard(
                 ) {
                     if (openingPdf) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(20.dp),
                             strokeWidth = 2.dp,
                             color = colors.primary,
                         )
                     } else {
-                        Icon(Icons.Outlined.Description, null, Modifier.size(24.dp))
+                        Icon(Icons.Outlined.Description, null, Modifier.size(20.dp))
                     }
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(stringResource(R.string.emergency_response_pdf))
@@ -437,7 +458,7 @@ private fun EmergencyAlertCard(
             ) {
                 if (resolveInProgress) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(20.dp),
                         strokeWidth = 2.dp,
                         color = colors.primary,
                     )
@@ -445,7 +466,7 @@ private fun EmergencyAlertCard(
                     Icon(
                         if (!completed) Icons.Outlined.CheckCircle else Icons.Outlined.Replay,
                         null,
-                        Modifier.size(24.dp),
+                        Modifier.size(20.dp),
                     )
                 }
                 Spacer(Modifier.width(OliveSpace.sm))
@@ -460,6 +481,7 @@ private fun EmergencyAlertCard(
                 )
             }
             resolveError?.let { AccessibleMessage(it, color = colors.error) }
+        }
         }
     }
 }

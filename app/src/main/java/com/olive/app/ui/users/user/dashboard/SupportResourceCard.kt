@@ -36,9 +36,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
@@ -47,7 +50,6 @@ import com.olive.app.data.safety.HotlineResourceKind
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveCard
 import com.olive.app.ui.shared.OliveChip
-import com.olive.app.ui.shared.OliveEmptyState
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveFilledTonalButton
 import com.olive.app.ui.shared.OliveOutlinedButton
@@ -90,15 +92,15 @@ internal fun HotlineResourceCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
-                OliveIconBadge(kindIcon, kindColor, 40.dp)
+                OliveIconBadge(kindIcon, kindColor, 52.dp)
                 Column(
                     Modifier.weight(1f).semantics(mergeDescendants = true) {},
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
                         resource.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { heading() },
                     )
                     Text(
@@ -150,7 +152,7 @@ internal fun HotlineResourceCard(
                         val description = stringResource(R.string.hotline_available_247)
                         OliveChip(
                             stringResource(R.string.support_badge_247),
-                            modifier = Modifier.semantics { contentDescription = description },
+                            modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(description) },
                             icon = Icons.Outlined.Schedule,
                             tint = OliveTileColor.Leaf,
                         )
@@ -203,9 +205,9 @@ internal fun HotlineResourceCard(
             val callLabel = stringResource(R.string.v4_resource_call_label, resource.name, resource.phone)
             Button(
                 onClick = { onOpen(resource.phoneUri, true) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)
                     .testTag("hotline_call_${resource.id}").semantics { contentDescription = callLabel },
-            ) { ResourceAction(Icons.Outlined.Phone, stringResource(R.string.v4_resource_call)) }
+            ) { ResourceAction(Icons.Outlined.Phone, stringResource(R.string.v4_resource_call), large = true) }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
@@ -235,21 +237,28 @@ internal fun HotlineResourceCard(
 
 /** Icon and label inside one of the entry's buttons. */
 @Composable
-private fun ResourceAction(icon: ImageVector, label: String) {
-    Icon(icon, null, Modifier.size(22.dp))
+private fun ResourceAction(icon: ImageVector, label: String, large: Boolean = false) {
+    Icon(icon, null, Modifier.size(if (large) 26.dp else 22.dp))
     Spacer(Modifier.width(OliveSpace.sm))
-    Text(label)
+    if (large) Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    else Text(label)
 }
 
-/** Empty state shown in the Saved tab when the account has not hearted any resources yet. */
+/**
+ * Shown under the Saved filter before anything is hearted: a plain hint, then the way back to the listings.
+ *
+ * @param onShowAll Turns the Saved filter off so a listing can be saved.
+ */
 @Composable
-internal fun SavedResourcesEmptyCard() {
-    OliveEmptyState(
-        icon = Icons.Outlined.FavoriteBorder,
-        title = stringResource(R.string.support_saved_empty_title),
-        message = stringResource(R.string.support_saved_empty_body),
-        modifier = Modifier.fillMaxWidth().testTag("hotline_saved_empty"),
-    )
+internal fun SavedResourcesEmptyCard(onShowAll: () -> Unit) {
+    Column(Modifier.fillMaxWidth().testTag("hotline_saved_empty")) {
+        Text(stringResource(R.string.support_saved_empty_title), style = MaterialTheme.typography.titleMedium)
+        OliveHint(stringResource(R.string.fb_home_saved_hint), tint = OliveTint.Clay)
+        OliveOutlinedButton(
+            onClick = onShowAll,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("hotline_saved_show_all"),
+        ) { Text(stringResource(R.string.fb_home_show_all)) }
+    }
 }
 
 /**

@@ -42,6 +42,18 @@ class SafeContactTest {
         assertEquals("friend-uid", restored.contacts.single().linkedUid)
     }
 
+    // Inputs: a contact with an address. Expected: it survives storage, and is left out of the map when blank.
+    @Test
+    fun addressSurvivesStorageAndOlderContactsHaveNone() {
+        val saved = profile(SafeContact("friend", "Trusted Friend", address = "100 Main St, Edmonton"))
+        assertEquals("100 Main St, Edmonton", UserProfile.fromJson(saved.toJson()).contacts.single().address)
+        val older = JSONObject(saved.toJson().toString())
+        older.getJSONArray("contacts").getJSONObject(0).remove("address")
+        assertEquals("", UserProfile.fromJson(older).contacts.single().address)
+        val blank = profile(SafeContact("friend", "Trusted Friend")).toMap()["contacts"] as List<*>
+        assertFalse((blank.single() as Map<*, *>).containsKey("address"))
+    }
+
     // Inputs: the values shown below. Expected: contacts saved before safe to stay default to false.
     @Test
     fun contactsSavedBeforeSafeToStayDefaultToFalse() {

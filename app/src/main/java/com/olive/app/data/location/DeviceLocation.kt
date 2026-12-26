@@ -4,6 +4,7 @@
 // Users and approved supporters, reads the device position for safe app maps.
 package com.olive.app.data.location
 
+import com.google.firebase.firestore.FirebaseFirestoreException
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -625,6 +626,18 @@ private const val EARTH_RADIUS_METERS = 6_371_000.0
 
 // Reads the user locations published for the protected organization map.
 
+/** Keeps the database failure type, so the screen can say why the feed stopped. */
+private fun feedFailure(error: DatabaseError): Throwable {
+    val code = when (error.code) {
+        DatabaseError.PERMISSION_DENIED -> FirebaseFirestoreException.Code.PERMISSION_DENIED
+        DatabaseError.EXPIRED_TOKEN, DatabaseError.INVALID_TOKEN -> FirebaseFirestoreException.Code.UNAUTHENTICATED
+        DatabaseError.UNAVAILABLE -> FirebaseFirestoreException.Code.UNAVAILABLE
+        DatabaseError.NETWORK_ERROR, DatabaseError.DISCONNECTED -> return java.net.SocketException(error.message)
+        else -> return IllegalStateException(error.message)
+    }
+    return FirebaseFirestoreException(error.message.orEmpty().ifBlank { code.name }, code)
+}
+
 /** Listens to the organization location feed after Firebase verifies the account role. */
 internal class AdminLocationRepository(
     private val databaseProvider: () -> FirebaseDatabase = LocationDatabase::instance,
@@ -638,7 +651,7 @@ internal class AdminLocationRepository(
      */
     fun observe(
         onUpdate: (List<MapLocationPoint>) -> Unit,
-        onError: (String) -> Unit,
+        onError: (Throwable) -> Unit,
     ): ChatSubscription {
         val reference = databaseProvider().reference.child(ADMIN_LOCATION_PATH)
         val listener = object : ValueEventListener {
@@ -658,7 +671,7 @@ internal class AdminLocationRepository(
              * @param error Database error reported when the listener is cancelled.
              */
             override fun onCancelled(error: DatabaseError) {
-                onError(error.message)
+                onError(feedFailure(error))
             }
         }
         reference.addValueEventListener(listener)

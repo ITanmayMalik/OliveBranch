@@ -1,6 +1,7 @@
 // Controls safety plan access, editing, sharing, and sync.
 package com.olive.app.ui.session
 
+import com.olive.app.data.errors.errorReasonRes
 import kotlin.time.Duration.Companion.milliseconds
 
 import com.olive.app.ui.users.shared.navigation.*
@@ -20,6 +21,7 @@ import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.messaging.Friend
 import com.olive.app.data.network.hasValidatedInternetConnection
+import com.olive.app.data.safety.SAFETY_CHECKLIST_SECTIONS
 import com.olive.app.data.safety.SAFETY_FIELD_KEYS
 import com.olive.app.data.safety.SafetyAccessIndexStore
 import com.olive.app.data.safety.SafetyConsultation
@@ -47,8 +49,11 @@ import android.os.SystemClock
 
 internal data class SafetyPlansUiState(
     val plan: SafetyPlan? = null,
+    /** Ticked and total steps of the user's own primary plan. Home keeps it while the plan itself is closed. */
+    val ownProgress: Pair<Int, Int>? = null,
     val error: Int? = null,
     val sharingError: String? = null,
+    val errorReason: Int? = null,
     val sharingSaved: Boolean = false,
     val saving: Int = 0,
     val syncing: Boolean = false,
@@ -103,10 +108,16 @@ internal class SessionSafetyPlans(
 
     var plan: SafetyPlan?
         get() = uiStateSnapshot.plan
-        private set(value) = updateUiState { it.copy(plan = value) }
+        private set(value) {
+            val progress = value?.takeIf {
+                runtime.state.accountRole == AccountRole.USER && it.ownerUid == runtime.coverAccountId
+            }?.primaryProgress()
+            updateUiState { it.copy(plan = value, ownProgress = progress ?: it.ownProgress) }
+        }
     var error: Int?
         get() = uiStateSnapshot.error
-        private set(value) = updateUiState { it.copy(error = value) }
+        private set(value) = updateUiState { it.copy(error = value, errorReason = null) }
+    val errorReason: Int? get() = uiStateSnapshot.errorReason
     var saving: Int
         get() = uiStateSnapshot.saving
         private set(value) = updateUiState { it.copy(saving = value) }
@@ -173,7 +184,8 @@ internal class SessionSafetyPlans(
                 AccountRole.USER,
                 AccountRole.SAFE_CONTACT
             ) && runtime.state.screen == SessionScreen.Safe && (runtime.state.page in setOf(SafePage.SafetyPlan, SafePage.StaffHelp) ||
-                    (runtime.state.accountRole == AccountRole.USER && runtime.state.page == SafePage.Helper))) ||
+                    // Home shows the user's own progress, and a safe contact's Home lists the plans shared with them.
+                    runtime.state.page == SafePage.Home)) ||
                     (runtime.state.accountRole in setOf(AccountRole.STAFF, AccountRole.ADMIN) &&
                             runtime.state.screen == SessionScreen.Portal))
 
@@ -219,6 +231,7 @@ internal class SessionSafetyPlans(
             consultations = emptyList()
             sharedPlans = emptyList()
             available = true
+            updateUiState { it.copy(ownProgress = null) }
             accessListener?.remove()
             accessListener = null
             accessActor = null
@@ -230,12 +243,14 @@ internal class SessionSafetyPlans(
      *
      * @param ownerUid UID of the account that owns the plan.
      * @param defaults Default field values used when no saved plan exists.
+     * @param watchOnly Follows the plan for Home, which has no edits of its own to send.
      */
     suspend fun open(
         ownerUid: String,
         ownerName: String,
         defaults: Map<String, String>,
-        screenLease: Any
+        screenLease: Any,
+        watchOnly: Boolean = false,
     ) {
         if (!authorized() || (runtime.state.accountRole == AccountRole.USER && ownerUid != runtime.coverAccountId)) return
         val actor = runtime.coverAccountId ?: return
@@ -261,7 +276,7 @@ internal class SessionSafetyPlans(
             )
             if (current(actor, ownerUid, token)) plan = value
             if (!runtime.localMode && current(actor, ownerUid, token)) {
-                runtime.scope.launch {
+                if (!watchOnly) runtime.scope.launch {
                     try {
                         if (current(actor, ownerUid, token)) {
                             runtime.messaging.registerMessagingIdentity(AccountIdentity(actor, runtime.state.coverUsername))
@@ -306,11 +321,11 @@ internal class SessionSafetyPlans(
                     },
                 )
             }
-            refresh()
+            if (!watchOnly) refresh()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) { // Keep locally available plan data on screen and report that cloud storage could not be loaded.
-            if (current(actor, ownerUid, token)) error = R.string.safety_storage_error
+        } catch (failure: Exception) { // Keep locally available plan data on screen and report that cloud storage could not be loaded.
+            if (current(actor, ownerUid, token)) fail(R.string.safety_storage_error, failure)
         } finally {
             if (current(actor, ownerUid, token)) loadingPlan = false
         }
@@ -360,8 +375,8 @@ internal class SessionSafetyPlans(
                     if (current(actor, actor, token)) plan = updated
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
-                    if (current(actor, actor, token)) error = R.string.safety_sync_error
+                } catch (failure: Exception) {
+                    if (current(actor, actor, token)) fail(R.string.safety_sync_error, failure)
                 } finally {
                     if (current(actor, actor, token)) saving = (saving - 1).coerceAtLeast(0)
                 }
@@ -427,9 +442,9 @@ internal class SessionSafetyPlans(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) { // The edit is already local, so queue an encrypted retry instead of losing the user's change.
+            } catch (failure: Exception) { // The edit is already local, so queue an encrypted retry instead of losing the user's change.
                 SafetyPlanSyncWorker.enqueue(runtime.application, actor, actor)
-                if (current(actor, actor, token)) error = R.string.safety_sync_error
+                if (current(actor, actor, token)) fail(R.string.safety_sync_error, failure)
             } finally {
                 if (current(actor, actor, token)) saving = (saving - 1).coerceAtLeast(0)
             }
@@ -454,8 +469,8 @@ internal class SessionSafetyPlans(
                 runtime.conversationActions.openConversation(conversation)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                if (current(actor, actor, token)) error = R.string.safety_sync_error
+            } catch (failure: Exception) {
+                if (current(actor, actor, token)) fail(R.string.safety_sync_error, failure)
             }
         }
     }
@@ -516,8 +531,9 @@ internal class SessionSafetyPlans(
                 throw cancelled
             } catch (failure: Exception) { // Preserve the local conflict resolution and tell the user that cloud sync must be retried.
                 if (current(actor, actor, token)) {
-                    error = R.string.safety_sync_error
-                    updateUiState { it.copy(sharingError = failure.localizedMessage?.takeIf(String::isNotBlank), sharingSaved = false) }
+                    fail(R.string.safety_sync_error, failure)
+                    val hint = R.string.err_sync_plan_first.takeIf { failure.message.orEmpty().contains("Sync the plan") }
+                    updateUiState { it.copy(sharingError = hint?.let(runtime.application::getString), sharingSaved = false) }
                 }
             } finally {
                 if (current(actor, actor, token)) saving = (saving - 1).coerceAtLeast(0)
@@ -550,8 +566,8 @@ internal class SessionSafetyPlans(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) { // Contact sharing stays unchanged when the server rejects or cannot receive the update.
-                if (current(actor, actor, token)) error = R.string.safety_sync_error
+            } catch (failure: Exception) { // Contact sharing stays unchanged when the server rejects or cannot receive the update.
+                if (current(actor, actor, token)) fail(R.string.safety_sync_error, failure)
             } finally {
                 if (current(actor, actor, token)) saving = (saving - 1).coerceAtLeast(0)
             }
@@ -579,9 +595,8 @@ internal class SessionSafetyPlans(
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) { // Keep the current consultation state and show a storage error when the request fails.
-                    if (actor != null && runtime.coverAccountId == actor && authorized()) error =
-                        R.string.safety_sync_error
+                } catch (failure: Exception) { // Keep the current consultation state and show a storage error when the request fails.
+                    if (actor != null && runtime.coverAccountId == actor && authorized()) fail(R.string.safety_sync_error, failure)
                 } finally {
                     if (runtime.coverAccountId == actor && authorized()) loadingAccess = false
                 }
@@ -636,14 +651,10 @@ internal class SessionSafetyPlans(
         runtime.scope.launch {
             // Use the fallback when persist is unavailable.
             try {
-                withContext(Dispatchers.IO) {
-                    writes.withLock {
-                        store.update(
-                            actor,
-                            owner,
-                            change
-                        )
-                    }
+                val updated = withContext(Dispatchers.IO) { writes.withLock { store.update(actor, owner, change) } }
+                // Another page may have opened the same plan just before this edit was stored.
+                if (generation != token && activeOwner == owner && authorized() && runtime.coverAccountId == actor) {
+                    plan = mergeVisibleSafetyPlan(plan, updated, actor)
                 }
                 if (!runtime.localMode) {
                     SafetyPlanSyncWorker.enqueue(runtime.application, actor, owner)
@@ -653,8 +664,8 @@ internal class SessionSafetyPlans(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) { // Keep the local draft and show a storage error when saving fails.
-                if (current(actor, owner, token)) error = R.string.safety_storage_error
+            } catch (failure: Exception) { // Keep the local draft and show a storage error when saving fails.
+                if (current(actor, owner, token)) fail(R.string.safety_storage_error, failure)
             } finally {
                 if (current(actor, owner, token)) saving = (saving - 1).coerceAtLeast(0)
             }
@@ -715,8 +726,8 @@ internal class SessionSafetyPlans(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                if (current(actor, owner, token)) error = R.string.safety_sync_error
+            } catch (failure: Exception) {
+                if (current(actor, owner, token)) fail(R.string.safety_sync_error, failure)
             } finally {
                 syncing = false
                 if (foregroundSync === currentCoroutineContext()[Job]) foregroundSync = null
@@ -846,12 +857,16 @@ internal class SessionSafetyPlans(
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) { // Retain the last plan snapshot and tell the signed in account that refresh failed.
-            if (authorized() && actor == runtime.coverAccountId && runtime.epoch == session.second && accessRevision == revision) error = R.string.safety_sync_error
+        } catch (failure: Exception) { // Retain the last plan snapshot and tell the signed in account that refresh failed.
+            if (authorized() && actor == runtime.coverAccountId && runtime.epoch == session.second && accessRevision == revision) fail(R.string.safety_sync_error, failure)
         } finally {
             if (authorized() && actor == runtime.coverAccountId && runtime.epoch == session.second && accessRevision == revision) loadingAccess = false
         }
     }
+
+    /** Records what failed together with why. */
+    private fun fail(what: Int, failure: Throwable) =
+        updateUiState { it.copy(error = what, errorReason = errorReasonRes(failure)) }
 
     /**
      * Updates whether this staff member can receive new consultation requests.
@@ -876,10 +891,10 @@ internal class SessionSafetyPlans(
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
+                } catch (failure: Exception) {
                     if (authorized() && operation == (runtime.coverAccountId to runtime.epoch)) {
                         available = previous
-                        error = R.string.safety_sync_error
+                        fail(R.string.safety_sync_error, failure)
                     }
                 } finally {
                     if (availabilityWrite == operation) availabilityWrite = null
@@ -887,4 +902,11 @@ internal class SessionSafetyPlans(
             }
         }
     }
+}
+
+/** Ticked and total steps of the primary plan. Contacts are people, not steps. */
+private fun SafetyPlan.primaryProgress(): Pair<Int, Int> {
+    val steps = SAFETY_CHECKLIST_SECTIONS.filterNot { it == "contacts" }
+        .flatMap { section -> fields["primary_$section"]?.let { readSafetyChecklist(it.value) }.orEmpty() }
+    return steps.count { it.checked } to steps.size
 }

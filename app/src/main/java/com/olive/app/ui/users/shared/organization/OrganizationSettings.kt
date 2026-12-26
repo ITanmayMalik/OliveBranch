@@ -1,14 +1,13 @@
 // All safe app roles, shows staff and admin account settings and the live organization map.
 package com.olive.app.ui.users.shared.organization
 
+import androidx.compose.ui.platform.LocalContext
+import com.olive.app.data.errors.errorWithReason
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import android.util.Patterns
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.*
@@ -16,13 +15,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.security.InputPolicy
@@ -31,7 +27,6 @@ import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.onboarding.*
 import com.olive.app.ui.users.user.location.InteractiveLocationMap
-import com.olive.app.ui.users.user.account.SettingsSection
 import com.olive.app.ui.users.user.account.SettingsCategory
 import com.olive.app.ui.users.user.account.SettingsHeading
 import com.olive.app.ui.users.user.account.SettingsTabs
@@ -67,13 +62,15 @@ internal fun OrganizationSettings(
     var passwordShake by remember { mutableIntStateOf(0) }
     var pendingPasswordCheck by remember { mutableStateOf(false) }
     var currentPasswordRejected by remember { mutableStateOf(false) }
+    val wrongPassword = stringResource(R.string.err_current_password)
     val sessionErrorVersion = session.inputErrorVersion
     var lastSeenErrorVersion by remember { mutableIntStateOf(sessionErrorVersion) }
     LaunchedEffect(sessionErrorVersion) {
         if (sessionErrorVersion > lastSeenErrorVersion) {
             lastSeenErrorVersion = sessionErrorVersion
             if (pendingPasswordCheck) {
-                currentPasswordRejected = true
+                // An offline phone or a full one must not read as a wrong password.
+                currentPasswordRejected = session.message == wrongPassword
                 pendingPasswordCheck = false
                 passwordErrors = true
             }
@@ -90,8 +87,8 @@ internal fun OrganizationSettings(
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 OliveTopBar(
-                    // The appearance cord hangs from the end of this bar, so the title stops before it.
-                    title = { SettingsHeading(Modifier.padding(end = 44.dp)) },
+                    // The appearance cord hangs from the end of this bar; touches pass through the upper cord.
+                    title = { SettingsHeading() },
                     leading = {
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack, uiText(R.string.ui_back))
@@ -101,13 +98,17 @@ internal fun OrganizationSettings(
                 SettingsTabs(
                     accountSettingsTabs,
                     selectedTab,
+                    // The appearance cord hangs over the end of this row, so no tab may sit under it.
                     Modifier.padding(start = 12.dp, end = 62.dp, bottom = OliveSpace.sm),
                 ) { selectedTab = it }
                 FormColumn(scrollResetKey = selectedTab) {
+                    // Each tab rises into place when chosen.
+                    key(selectedTab) {
+                    Column(Modifier.fillMaxWidth().oliveAppear(0), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
                     when (selectedTab) {
                         SettingsCategory.Permissions -> SafePermissionsSettings()
                         SettingsCategory.Profile -> {
-                            SettingsSection(uiText(R.string.settings_category_profile)) {
+                            SettingsGroup(uiText(R.string.settings_category_profile)) {
                                 Field(
                                     uiText(R.string.full_name),
                                     fullName,
@@ -127,7 +128,7 @@ internal fun OrganizationSettings(
                                     shakeTrigger = profileShake,
                                 ) { birthday = it }
                             }
-                            SettingsSection(uiText(R.string.ui_contact_details)) {
+                            SettingsGroup(uiText(R.string.ui_contact_details)) {
                                 Field(
                                     uiText(R.string.ui_email),
                                     email,
@@ -157,9 +158,9 @@ internal fun OrganizationSettings(
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             ) { Text(stringResource(R.string.save_profile)) }
                         }
-                    else -> SettingsSection(uiText(R.string.change_password)) {
+                    else -> SettingsGroup(uiText(R.string.change_password)) {
                         val currentError = when {
-                            currentPasswordRejected -> uiText(R.string.ui_incorrect_password)
+                            currentPasswordRejected -> wrongPassword
                             passwordErrors && currentPassword.isEmpty() -> uiText(R.string.enter_your_current_password)
                             else -> null
                         }
@@ -230,6 +231,8 @@ internal fun OrganizationSettings(
                         ) { Text(stringResource(R.string.change_password)) }
                     }
                 }
+                    }
+                    }
                 Status(session)
                 UpdateAppSection()
                 AppVersionFooter()
@@ -239,6 +242,14 @@ internal fun OrganizationSettings(
                 modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp),
             )
         }
+    }
+}
+
+/** One raised card of related settings. */
+@Composable
+private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    OliveSection(title = title) {
+        Column(Modifier.fillMaxWidth().padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.md), content = content)
     }
 }
 
@@ -367,16 +378,19 @@ internal fun OrganizationMap(session: SessionViewModel, onBack: () -> Unit, init
             initialFollowUid = initialFollowUid,
             modifier = Modifier.fillMaxSize(),
         )
+        val topBarShape = MaterialTheme.shapes.large
         Surface(
-            modifier = Modifier.align(Alignment.TopStart).padding(12.dp).widthIn(max = 280.dp),
-            shape = MaterialTheme.shapes.large,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(OliveSpace.md)
+                .widthIn(max = 280.dp)
+                .oliveLayer(OliveLevel.Floating, topBarShape),
+            shape = topBarShape,
             color = RaisedPaper,
             contentColor = Ink,
-            border = BorderStroke(1.dp, OliveOutline),
-            shadowElevation = 4.dp,
         ) {
             Row(
-                Modifier.padding(end = 12.dp),
+                Modifier.padding(end = OliveSpace.md).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.testTag("organization_map_back")) {
@@ -389,20 +403,25 @@ internal fun OrganizationMap(session: SessionViewModel, onBack: () -> Unit, init
                 )
             }
         }
-        val status = state.error ?: if (!state.loading && state.points.isEmpty())
+        val context = LocalContext.current
+        val status = state.error?.let { context.errorWithReason(R.string.err_map_load, it) } ?: if (!state.loading && state.points.isEmpty())
             stringResource(R.string.organization_location_feed_empty) else null
         status?.let {
+            val statusShape = MaterialTheme.shapes.large
             Surface(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(OliveSpace.md)
+                    .fillMaxWidth()
+                    .oliveEaseIn()
+                    .oliveLayer(OliveLevel.Floating, statusShape),
+                shape = statusShape,
                 color = RaisedPaper,
                 contentColor = Ink,
-                border = BorderStroke(1.dp, OliveOutline),
-                shadowElevation = 4.dp,
             ) {
                 AccessibleMessage(
                     it,
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(OliveSpace.lg),
                     color = if (state.error != null) MaterialTheme.colorScheme.error else Muted,
                 )
             }

@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="activity">Activity</string>
-    <string name="nutrition">Nutrition</string>
-    <string name="nutrition_work_in_progress">Nutrition (WORK IN PROGRESS)</string>
-    <string name="fitness_home_message">Your daily activity and nutrition, all in one place.</string>
     <string name="today_summary">Today’s summary</string>
     <string name="edit_fitness_goals">Update activity and nutrition goals</string>
-    <string name="activity_message">Keep moving at your own pace. Every step adds to today’s progress.</string>
     <string name="daily_activity">Daily activity</string>
     <string name="distance">Distance</string>
     <string name="active_calories">Active calories</string>
@@ -63,7 +59,6 @@
     </plurals>
     <string name="fitness_steps">Steps</string>
     <string name="fitness_vitals">Vitals</string>
-    <string name="fitness_vitals_today_description">Heart-rate summaries from a connected Wear OS watch.</string>
     <string name="fitness_watch_connected">Watch connected</string>
     <string name="fitness_watch_not_connected">Watch not currently connected</string>
     <string name="fitness_vitals_updated">Updated %1$s</string>

@@ -3,19 +3,7 @@
 <resources>
     <string name="profile_title_hint">Lo que Olive Branch tiene guardado de ti.</string>
     <string name="profile_username_at">@%1$s</string>
-    <string name="profile_copy_username">Copiar nombre de usuario</string>
-    <string name="profile_username_copied">Nombre de usuario copiado</string>
     <string name="profile_edit_details">Editar datos</string>
-    <string name="profile_complete_title">Tus datos</string>
-    <string name="profile_complete_count">%1$d de %2$d añadidos</string>
-    <string name="profile_complete_missing">Aún sin añadir: %1$s. Añade solo lo que te parezca seguro.</string>
-    <string name="profile_complete_done">Todo está completo.</string>
-    <string name="profile_field_name">nombre</string>
-    <string name="profile_field_birthday">fecha de nacimiento</string>
-    <string name="profile_field_city">ciudad</string>
-    <string name="profile_field_email">correo</string>
-    <string name="profile_field_contact">contacto seguro</string>
-    <string name="profile_list_separator">", "</string>
     <string name="profile_check_title">Revisión de seguridad</string>
     <string name="profile_check_footer">Revisado ahora en este teléfono. Toca una línea para cambiarla.</string>
     <string name="profile_check_clear">No hay problemas en estas revisiones</string>

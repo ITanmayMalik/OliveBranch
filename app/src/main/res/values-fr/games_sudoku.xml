@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_sudoku_how">Remplissez chaque case vide pour que chaque ligne, chaque colonne et chaque carré de 3 sur 3 contienne les chiffres de 1 à 9 une seule fois.\nAppuyez sur une case, puis sur un chiffre. Notes ajoute de petits chiffres au crayon.\nUn chiffre faux s’affiche en rouge et compte comme une erreur.\nL’indice remplit une case pour vous et compte aussi comme une erreur.</string>
+    <string name="games_sudoku_unavailable">Ce puzzle n’a pas pu être chargé.</string>
+    <string name="games_sudoku_pick_cell">Appuyez d’abord sur une case</string>
+    <string name="games_sudoku_wrong">Ce chiffre n’est pas la réponse</string>
+    <string name="games_sudoku_hint_used">Une case est remplie pour vous (une erreur)</string>
+    <string name="games_sudoku_easy">Facile</string>
+    <string name="games_sudoku_medium">Moyen</string>
+    <string name="games_sudoku_hard">Difficile</string>
+    <string name="games_sudoku_notes">Notes</string>
+    <string name="games_sudoku_on">Activé</string>
+    <string name="games_sudoku_off">Désactivé</string>
+    <string name="games_sudoku_pad">Chiffre %1$d, %2$d restants</string>
+    <string name="games_sudoku_cell_empty">Vide</string>
+    <string name="games_sudoku_cell_given_value">Donné %1$d</string>
+    <string name="games_sudoku_cell_wrong_value">%1$d, pas la réponse</string>
+    <string name="games_sudoku_cell_filled_value">%1$d</string>
+    <string name="games_sudoku_cell_spoken">Ligne %1$d, colonne %2$d, %3$s</string>
+</resources>

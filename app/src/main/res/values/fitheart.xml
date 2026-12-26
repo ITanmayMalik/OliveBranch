@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitheart_gauge_description">Latest heart rate %1$d bpm</string>
+    <string name="fitheart_no_reading_title">No heart rate yet</string>
+    <string name="fitheart_resting_gaps">Days without a reading are left empty.</string>
+    <string name="fitheart_resting_none">No resting readings in the last 14 days.</string>
+    <string name="fitheart_decrease">Decrease %1$s</string>
+    <string name="fitheart_increase">Increase %1$s</string>
+    <string name="fitheart_macro_split">Macro split</string>
+    <string name="fitheart_macro_percent">%1$d%%</string>
+    <string name="fitheart_heart_now">Heart rate now</string>
+    <string name="fitheart_heart_today">Heart rate today</string>
+    <string name="fitheart_peak">Peak</string>
+    <string name="fitheart_resting_14">Resting, 14 days</string>
+    <string name="fitheart_with_time">%1$s · %2$s</string>
+</resources>

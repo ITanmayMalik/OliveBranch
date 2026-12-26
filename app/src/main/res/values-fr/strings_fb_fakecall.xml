@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_fakecall_account">Mobile</string>
+    <string name="fb_fakecall_title">Faux appel</string>
+    <string name="fb_fakecall_subtitle">Votre téléphone sonne comme pour un vrai appel. Personne n\'est appelé.</string>
+    <string name="fb_fakecall_number">Numéro à afficher</string>
+    <string name="fb_fakecall_name">Nom de l\'appelant (facultatif)</string>
+    <string name="fb_fakecall_when">Quand</string>
+    <string name="fb_fakecall_now">Maintenant</string>
+    <string name="fb_fakecall_seconds">Dans %1$d secondes</string>
+    <string name="fb_fakecall_minutes">Dans %1$d min</string>
+    <string name="fb_fakecall_pick_time">Choisir l\'heure</string>
+    <string name="fb_fakecall_at">À %1$s</string>
+    <string name="fb_fakecall_ring">Sonner maintenant</string>
+    <string name="fb_fakecall_set">Programmer l\'appel</string>
+    <string name="fb_fakecall_pending_title">Appel programmé</string>
+    <string name="fb_fakecall_pending_body">%1$s, %2$s</string>
+    <string name="fb_fakecall_pending_late">Cet appel est en retard. Votre téléphone le retient pour économiser la batterie.</string>
+    <string name="fb_fakecall_cancel">Annuler cet appel</string>
+    <string name="fb_fakecall_setup_title">Réglage unique</string>
+    <string name="fb_fakecall_setup_body">Ouvrez les comptes d\'appel et activez « %1$s ». S\'il n\'y figure pas, ouvrez l\'application Téléphone, puis Paramètres et Comptes d\'appel.</string>
+    <string name="fb_fakecall_setup_button">Ouvrir les comptes d\'appel</string>
+    <string name="fb_fakecall_exact_body">Android n\'autorise pas les alarmes exactes, l\'appel peut donc sonner avec plusieurs minutes de retard.</string>
+    <string name="fb_fakecall_exact_button">Autoriser l\'heure exacte</string>
+    <string name="fb_fakecall_history_title">Il apparaît dans l\'historique des appels</string>
+    <string name="fb_fakecall_history_body">Supprimez-le dans l\'application Téléphone si nécessaire. Rappeler ou répondre par message joint le vrai numéro.</string>
+    <string name="fb_fakecall_silent">Le mode silencieux et Ne pas déranger restent actifs.</string>
+    <string name="fb_fakecall_last_title">Le dernier appel n\'a pas sonné</string>
+    <string name="fb_fakecall_error_empty">Entrez un numéro de téléphone.</string>
+    <string name="fb_fakecall_error_characters">Utilisez seulement des chiffres, espaces, parenthèses, points, tirets et un + au début.</string>
+    <string name="fb_fakecall_error_short">Ce numéro est trop court. Entrez au moins 3 chiffres.</string>
+    <string name="fb_fakecall_error_long">Ce numéro est trop long. Entrez 15 chiffres ou moins.</string>
+    <string name="fb_fakecall_error_emergency">C\'est un numéro d\'urgence ou de crise. Choisissez-en un autre.</string>
+    <string name="fb_fakecall_error_time">Choisissez l\'heure à laquelle l\'appel doit sonner.</string>
+    <string name="fb_fakecall_error_save">L\'appel n\'a pas été programmé, car votre téléphone n\'a pas pu l\'enregistrer. Libérez de l\'espace, puis réessayez.</string>
+    <string name="fb_fakecall_error_register">Android a refusé d\'ajouter le compte d\'appel. Redémarrez le téléphone, puis réessayez.</string>
+    <string name="fb_fakecall_error_accounts_page">La page des comptes d\'appel ne s\'est pas ouverte. Ouvrez l\'application Téléphone, puis Paramètres et Comptes d\'appel.</string>
+    <string name="fb_fakecall_error_exact_page">La page des alarmes exactes ne s\'est pas ouverte. Cherchez « Alarmes et rappels » dans les Paramètres Android, sous Applications, Accès spécial.</string>
+    <string name="fb_fakecall_error_no_telecom">Ce téléphone n\'a pas le système d\'appel d\'Android, un faux appel ne peut donc pas sonner ici.</string>
+    <string name="fb_fakecall_error_no_phone_app">Aucune application Téléphone par défaut. Choisissez-en une dans les Paramètres Android, sous Applications, Applications par défaut.</string>
+    <string name="fb_fakecall_error_not_enabled">« %1$s » est désactivé dans les comptes d\'appel. Activez-le d\'abord.</string>
+    <string name="fb_fakecall_error_on_call">Vous étiez déjà en appel ou un autre appel sonnait. Réessayez une fois l\'appel terminé.</string>
+    <string name="fb_fakecall_error_refused">Android a bloqué l\'appel avant qu\'il ne sonne. Réessayez dans une minute.</string>
+    <string name="fb_fakecall_error_phone_off">Le téléphone était éteint ou l\'application arrêtée à l\'heure prévue.</string>
+</resources>

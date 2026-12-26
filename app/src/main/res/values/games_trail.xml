@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_trail_how">Trace words through touching letters, diagonals included.\nDrag across the letters, or tap them in turn and tap the last one again.\nFind every theme word. Three other words earn a hint.</string>
+    <string name="games_trail_clue">Theme</string>
+    <string name="games_trail_found">%1$d of %2$d found</string>
+    <string name="games_trail_meter_short">%1$d of 3</string>
+    <string name="games_trail_ready">Hint ready</string>
+    <string name="games_trail_pick">Trace a word, or tap letters in turn</string>
+    <string name="games_trail_found_it">Found it!</string>
+    <string name="games_trail_bonus">Bonus word</string>
+    <string name="games_trail_hint_given">Look for the outlined word</string>
+    <string name="games_trail_earn">Find bonus words to earn a hint</string>
+    <string name="games_trail_cell">%1$s, row %2$d, column %3$d</string>
+    <string name="games_trail_state_found">Found</string>
+    <string name="games_trail_state_key_found">Key word, found</string>
+    <string name="games_trail_state_path">In the word being traced</string>
+    <string name="games_trail_state_hint">Outlined by a hint</string>
+    <string name="games_trail_tap">Add this letter to the word</string>
+</resources>

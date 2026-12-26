@@ -1,6 +1,10 @@
 // All safe app roles, routes each account role to its allowed screen.
 package com.olive.app.ui.users.shared.navigation
 
+import androidx.compose.ui.layout.onSizeChanged
+
+import androidx.compose.ui.platform.LocalConfiguration
+
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.*
@@ -33,6 +37,8 @@ import com.olive.app.data.account.AccountIdentity
 import com.olive.app.R
 import com.olive.app.ui.covers.fitness.FitnessCover
 import com.olive.app.ui.covers.news.NewsCover
+import com.olive.app.ui.covers.games.GamesCover
+import com.olive.app.ui.covers.park.ParkCover
 import com.olive.app.ui.covers.zen.ZenCover
 import com.olive.app.ui.users.admin.AdminPortal
 import com.olive.app.ui.users.safecontact.SafeContactArea
@@ -75,6 +81,12 @@ import com.olive.app.ui.session.SessionRuntime
  */
 internal fun shouldComposeCover(usesCover: Boolean) = usesCover
 
+/** Screens where an account is created or signed in to. Quick Exit sits at their top, away from Next. */
+private val accountSetupScreens = setOf(
+    SessionScreen.Welcome, SessionScreen.NewCredentials, SessionScreen.ReturningCredentials, SessionScreen.ProfileSetup,
+    SessionScreen.TriggerSetup, SessionScreen.OrganizationProfileSetup, SessionScreen.DevicePin,
+)
+
 internal val LocalQuickExit = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /**
@@ -102,9 +114,8 @@ internal fun OliveRoot(
     val context = LocalContext.current
     val callPermissions = rememberCallPermissions(session)
     LaunchedEffect(callAccountId, session.accountRole) {
-        if (callAccountId.isNotBlank()) {
-            session.calls.observeInvitations(callAccountId, session.accountRole)
-        }
+        // A blank id stops the polling after sign-out.
+        session.calls.observeInvitations(callAccountId, session.accountRole)
     }
     val fullActiveCallVisible = shouldShowCallOverlay(navigation.screen, session.accountRole) &&
         shouldShowActiveCall(callState) && !callMinimized
@@ -181,6 +192,9 @@ internal fun OliveRoot(
                     TextButton(onClick = session::dismissEncryptedAccess) {
                         Text(stringResource(R.string.later))
                     }
+                } else if (session.accountRole == AccountRole.USER) {
+                    // This dialog cannot be closed while it works, so it needs its own way out.
+                    com.olive.app.ui.shared.OliveSheetQuickExit(session::quickExit)
                 }
             },
         )
@@ -244,16 +258,19 @@ internal fun OliveRoot(
     val safeUser = navigation.screen == SessionScreen.Safe && session.accountRole == AccountRole.USER
     val chatHasQuickExit = navigation.screen == SessionScreen.Safe && inActiveChat
     val userQuickExit = session.accountRole == AccountRole.USER
-    val showQuickExit = userQuickExit && !isCover && !chatHasQuickExit &&
-        (!safeUser || showPinAnimation || navigation.page == SafePage.Camera || session.profile == null)
-    // Setup and PIN pages leave room for Quick Exit, so it never covers their buttons. It moves to the top while
-    // typing, because beside the keyboard it could be tapped instead of Enter.
+    // The camera draws Quick Exit inside its own controls.
+    val cameraOwnsQuickExit = safeUser && !showPinAnimation && navigation.page == SafePage.Camera && session.profile != null
+    val showQuickExit = userQuickExit && !isCover && !chatHasQuickExit && !cameraOwnsQuickExit &&
+        (!safeUser || showPinAnimation || session.profile == null)
+    // Quick Exit floats over setup and PIN pages with no strip of its own. On account setup it sits at the top end,
+    // beside the heading, far from Next. Anywhere it moves there while typing, away from Enter.
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val quickExitRoom = when {
-        !showQuickExit || safeUser -> PaddingValues()
-        typing -> PaddingValues(top = 64.dp)
-        else -> PaddingValues(bottom = 76.dp)
-    }
+    val exitAtTop = typing || navigation.screen in accountSetupScreens
+    val exitCompact = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE ||
+        (exitAtTop && LocalConfiguration.current.screenWidthDp < 360)
+    var exitWidth by remember { mutableIntStateOf(0) }
+    val exitReserve = with(LocalDensity.current) { exitWidth.toDp() } + OliveSpace.sm
+    val floatsOnSetup = showQuickExit && !safeUser
     val activeTourStep = remember(session.accountRole, navigation.walkthroughTourStepId) {
         walkthroughTourStepsForRole(session.accountRole).firstOrNull { it.id == navigation.walkthroughTourStepId }
     }
@@ -300,6 +317,9 @@ internal fun OliveRoot(
                                 CoverType.FITNESS -> FitnessCover(session, isCover)
 
                                 CoverType.ZEN -> ZenCover(session, isCover && !navigation.privacyBlackout)
+
+                                CoverType.PUZZLE -> ParkCover(session, isCover && !navigation.privacyBlackout)
+                                CoverType.GAMES -> GamesCover(session, isCover && !navigation.privacyBlackout)
                             }
                         }
                     }
@@ -351,7 +371,7 @@ internal fun OliveRoot(
                                 navigation.screen == SessionScreen.Portal
                             ) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,
                         ) { padding ->
-                            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).padding(quickExitRoom)) {
+                            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                                 AnimatedContent(
                                     targetState = navigation.screen, label = "session screen",
                                     transitionSpec = {
@@ -365,11 +385,11 @@ internal fun OliveRoot(
                                             )
                                         )
                                             EnterTransition.None.togetherWith(ExitTransition.None)
-                                        else (fadeIn(tween(180)) + scaleIn(
-                                            tween(180),
-                                            initialScale = .985f
+                                        else (fadeIn(tween(240)) + scaleIn(
+                                            tween(340, easing = OliveArrive),
+                                            initialScale = .965f
                                         ))
-                                            .togetherWith(fadeOut(tween(120)))
+                                            .togetherWith(fadeOut(tween(140)))
                                     }) { targetScreen ->
                                     val pane = when (targetScreen) {
                                         SessionScreen.Pin -> uiText(if (session.account.usesDeviceLock || !session.account.canUseAppPin) R.string.entry_device_lock else R.string.enter_pin)
@@ -403,7 +423,8 @@ internal fun OliveRoot(
                                                 R.string.location_map
                                             )
                                             SafePage.Walkthrough -> uiText(R.string.support_walkthrough)
-                                            SafePage.Helper -> uiText(R.string.helper_title)
+                                            SafePage.FakeCall -> uiText(R.string.fb_fakecall_title)
+                                            SafePage.CheckIn -> uiText(R.string.fb_checkin_title)
                                         }
 
                                         SessionScreen.Loading -> uiText(R.string.ui_loading)
@@ -431,6 +452,8 @@ internal fun OliveRoot(
                                         LocalSafeSystemLauncher provides systemLaunchers.open,
                                         LocalSafePermissionActions provides systemLaunchers.permissions,
                                         LocalSafeUpdateReminder provides update,
+                                        LocalTopEndReserve provides if (floatsOnSetup && exitAtTop) exitReserve else 0.dp,
+                                        LocalSetupBottomClearance provides if (floatsOnSetup && !exitAtTop) 96.dp else 40.dp,
                                     ) {
                                         // Entry setup owns its pane title because choosing New PIN changes its local screen.
                                         Box((if (targetScreen == SessionScreen.DevicePin) Modifier else Modifier.semantics {
@@ -506,11 +529,12 @@ internal fun OliveRoot(
                         if (showQuickExit) Box(Modifier.fillMaxSize()) {
                             FloatingQuickExit(
                                 exit,
-                                // The same place as in PrivateFrame, so it never moves between pages.
-                                Modifier.align(if (typing) Alignment.TopEnd else Alignment.BottomEnd)
+                                // At the top it lines up with the heading; at the bottom with PrivateFrame's button.
+                                Modifier.align(if (exitAtTop) Alignment.TopEnd else Alignment.BottomEnd)
                                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                                    .padding(horizontal = OliveSpace.lg, vertical = if (typing) 4.dp else 12.dp),
-                                compact = navigation.page == SafePage.Camera && safeUser || LocalDensity.current.fontScale >= LARGE_TEXT_SCALE,
+                                    .padding(horizontal = OliveSpace.lg, vertical = if (exitAtTop) OliveSpace.lg else 12.dp)
+                                    .onSizeChanged { exitWidth = it.width },
+                                compact = exitCompact,
                             )
                         }
                         if (navigation.screen == SessionScreen.Safe && session.profile != null &&
@@ -558,7 +582,7 @@ internal fun OliveRoot(
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)
                     .widthIn(min = 160.dp, max = 280.dp).testTag("cover_emergency_done"),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 shadowElevation = 4.dp,
@@ -577,7 +601,7 @@ internal fun OliveRoot(
                 ) {}
                 .testTag("privacy_blackout"))
         if (shouldShowCallOverlay(navigation.screen, session.accountRole)) {
-            incomingCall?.takeIf { callState == VoipSessionState.Idle }?.let { invitation ->
+            incomingCall?.takeIf { callState == VoipSessionState.Idle && !navigation.privacyBlackout }?.let { invitation ->
                 val answer: (Boolean) -> Unit = { video ->
                     session.calls.hide(invitation)
                     callPermissions.request(video) { cameraAllowed ->
@@ -598,7 +622,8 @@ internal fun OliveRoot(
                     }) else null,
                 )
             }
-            val showFullCall = shouldShowActiveCall(callState) && !callMinimized
+            // A blackout hides the call window too, not only the page under it.
+            val showFullCall = shouldShowActiveCall(callState) && !callMinimized && !navigation.privacyBlackout
             CallScreenVisibility(showFullCall, session.calls::setCallScreenVisible)
             if (showFullCall) ActiveCallDialog(
                 state = callState,
@@ -652,7 +677,7 @@ internal fun shouldShowPinSafeAnimation(
 ): Boolean = screen == SessionScreen.Safe && unlockAnimationVersion > completedUnlockAnimation
 
 internal enum class SessionScreen { Loading, Welcome, NewCredentials, ReturningCredentials, ProfileSetup, TriggerSetup, OrganizationProfileSetup, DevicePin, Cover, Pin, Safe, Portal, StorageError }
-internal enum class SafePage { Home, Safety, Vault, More, Notes, Messages, Profile, Contacts, Settings, Activity, Hotlines, SafetyPlan, StaffHelp, Documents, Camera, Location, Walkthrough, Helper }
+internal enum class SafePage { Home, Safety, Vault, More, Notes, Messages, Profile, Contacts, Settings, Activity, Hotlines, SafetyPlan, StaffHelp, Documents, Camera, Location, Walkthrough, FakeCall, CheckIn }
 internal enum class ActivityCategory { Settings, Triggers, PinAttempts, Privacy }
 internal enum class CredentialFieldError { InvalidUsername, InvalidPassword, UsernameTaken, IncorrectPassword }
 
@@ -808,7 +833,7 @@ internal class SessionAccountEntry(private val runtime: SessionRuntime) {
     /**
      * Opens private authentication after the hidden olive is double-tapped.
      */
-    fun beginDiscreetEntry() = runtime.access.beginDiscreetEntry()
+    fun beginDiscreetEntry(source: String = "Cover olive") = runtime.access.beginDiscreetEntry(source)
     /**
      * Checks the entered app PIN against the current private entry challenge.
      *

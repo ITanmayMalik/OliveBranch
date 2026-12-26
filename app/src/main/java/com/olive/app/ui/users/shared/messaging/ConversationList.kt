@@ -1,6 +1,11 @@
 // All safe app roles, the pieces of the conversation list: tabs, search and rows.
 package com.olive.app.ui.users.shared.messaging
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -33,6 +38,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
@@ -105,7 +112,7 @@ internal fun ChatTabSegments(
     }
 }
 
-/** One switcher choice. The selected pill is solid green and the others are white with an outline. */
+/** One switcher choice. The selected pill is solid green and the others are raised white pills. */
 @Composable
 internal fun InboxPill(
     label: String,
@@ -115,10 +122,23 @@ internal fun InboxPill(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val finish = if (selected) Modifier.clip(OlivePill).background(scheme.primary)
-    else Modifier.clip(OlivePill).background(ElevatedPaper).border(1.dp, scheme.outline, OlivePill)
+    val motion = rememberMessagingMotion()
+    val interaction = remember { MutableInteractionSource() }
+    val change = if (motion) tween<Color>(220) else snap<Color>()
+    val fill by animateColorAsState(if (selected) scheme.primary else ElevatedPaper, change, label = "Tab fill")
+    val ink by animateColorAsState(if (selected) scheme.onPrimary else scheme.onSurface, change, label = "Tab text")
+    val finish = Modifier.olivePress(interaction, enabled = true, depth = .03f)
+        .oliveLayer(OliveLevel.Group, OlivePill, rim = !selected)
+        .clip(OlivePill)
+        .background(fill)
     Row(
-        finish.selectable(selected = selected, role = Role.Tab, onClick = onClick).then(modifier)
+        finish.selectable(
+            selected = selected,
+            interactionSource = interaction,
+            indication = ripple(),
+            role = Role.Tab,
+            onClick = onClick,
+        ).then(modifier)
             .heightIn(min = 48.dp).padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
@@ -128,7 +148,7 @@ internal fun InboxPill(
             Modifier.weight(1f, fill = false),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-            color = if (selected) scheme.onPrimary else scheme.onSurface,
+            color = ink,
         )
         if (count > 0) InboxCount(count, inverted = selected)
     }
@@ -140,9 +160,9 @@ internal fun InboxCount(count: Int, modifier: Modifier = Modifier, inverted: Boo
     val scheme = MaterialTheme.colorScheme
     val label = stringResource(R.string.kit_new_count, count)
     Box(
-        modifier.clip(OlivePill).background(if (inverted) scheme.onPrimary else scheme.primary)
+        modifier.oliveBump(count).clip(OlivePill).background(if (inverted) scheme.onPrimary else scheme.primary)
             .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp).padding(horizontal = 6.dp, vertical = 2.dp)
-            .clearAndSetSemantics { contentDescription = label },
+            .clearAndSetSemantics { text = AnnotatedString(label) },
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -174,7 +194,7 @@ internal fun ChatListSearch(
             onValueChange = { onQueryChange(it.take(120)) },
             placeholder = if (large) null else { { Text(label, color = Muted) } },
             singleLine = true,
-            shape = MaterialTheme.shapes.medium,
+            shape = OlivePill,
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = container,
                 unfocusedContainerColor = container,
@@ -218,10 +238,15 @@ internal fun ConversationRow(
     val time = chatListTime(conversation.updatedAt)
     val interaction = remember { MutableInteractionSource() }
     val shape = MaterialTheme.shapes.large
-    // Every chat is a white rounded row on the lavender page. The open chat gets a green outline.
-    val surface = if (selected) Modifier.clip(shape).background(ElevatedPaper)
-        .border(2.dp, MaterialTheme.colorScheme.primary, shape)
-    else Modifier.clip(shape).background(ElevatedPaper)
+    val motion = rememberMessagingMotion()
+    // Every chat is a raised row. Unread ones get a soft green wash and the open chat a green outline.
+    val fill by animateColorAsState(
+        if (unread) lerp(ElevatedPaper, OliveTint.Olive.soft, .6f) else ElevatedPaper,
+        if (motion) tween(260) else snap(),
+        label = "Chat row",
+    )
+    val lifted = Modifier.oliveLayer(OliveLevel.Card, shape, rim = !selected).clip(shape).background(fill)
+    val surface = if (selected) lifted.border(2.dp, MaterialTheme.colorScheme.primary, shape) else lifted
     Box(modifier.olivePress(interaction, enabled = true, depth = .017f).then(surface)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 76.dp)
@@ -234,12 +259,14 @@ internal fun ConversationRow(
                 )
                 .testTag("conversation_${conversation.id}")
                 .semantics { if (unread) stateDescription = unreadState }
-                .padding(horizontal = OliveSpace.sm, vertical = OliveSpace.sm),
+                .padding(horizontal = OliveSpace.md, vertical = OliveSpace.md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             // Unread chats get the strong colour, read ones a soft wash, so the unread state reads at a glance.
-            InboxShapeAvatar(title, size = 56.dp, solid = unread, symbol = conversationSymbol(conversation))
+            ChatAvatar(conversation, directPeer(conversation), 56.dp) {
+                InboxShapeAvatar(title, size = 56.dp, solid = unread, symbol = conversationSymbol(conversation))
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (organizationAccount) OliveChip(
                     text = supportTagLabel(conversation.supportTag),
@@ -289,7 +316,8 @@ internal fun ConversationRow(
                     color = if (unread) MaterialTheme.colorScheme.primary else Muted,
                 )
                 if (unread) Box(
-                    Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                    Modifier.olivePop(Unit, onEntry = true).size(10.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
                 )
             }
         }

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_dots_how">把托盘里的每块多米诺骨牌放到棋盘上。每块骨牌盖住两个相邻的格子。\n每个彩色区域都有点数规则：总和、全部相等、全部不同，或每个都大于或小于某个数。\n把骨牌拖到棋盘上，或点一下它转动，再点一个格子。\n点一下已放好的骨牌可收回。提示会放入一块正确的骨牌，并计为一次提示。</string>
+    <string name="games_dots_unavailable">无法加载这道题。</string>
+    <string name="games_dots_no_fit">这块骨牌放不到这里</string>
+    <string name="games_dots_pick_first">请先点一下托盘里的骨牌</string>
+    <string name="games_dots_rules_broken">骨牌已全部放好，但有一条规则不成立</string>
+    <string name="games_dots_hint_used">已为你放入一块骨牌（计为一次提示）</string>
+    <string name="games_dots_hint_none">所有骨牌都已放对</string>
+    <string name="games_dots_place_here">把选中的骨牌放在这里</string>
+    <string name="games_dots_turn">转动骨牌</string>
+    <string name="games_dots_tray_spoken">骨牌，%1$d 点和 %2$d 点</string>
+    <string name="games_dots_cell_empty">空</string>
+    <string name="games_dots_cell_dots">%1$d 点</string>
+    <string name="games_dots_cell_spoken">第 %1$d 行，第 %2$d 列，区域 %3$s，%4$s</string>
+    <string name="games_dots_rule_sum">总和为 %1$d</string>
+    <string name="games_dots_rule_equal">全部相等</string>
+    <string name="games_dots_rule_different">全部不同</string>
+    <string name="games_dots_rule_more">每个都大于 %1$d</string>
+    <string name="games_dots_rule_less">每个都小于 %1$d</string>
+    <string name="games_dots_rule_free">无规则</string>
+</resources>

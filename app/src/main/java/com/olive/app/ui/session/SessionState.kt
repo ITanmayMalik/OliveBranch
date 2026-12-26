@@ -27,7 +27,6 @@ import com.olive.app.ui.users.shared.navigation.CredentialFieldError
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
 import com.olive.app.ui.users.user.notes.PrivateNoteDraft
-import com.olive.app.ui.users.user.notes.QuickNoteDraft
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.updateAndGet
@@ -72,7 +71,6 @@ internal data class SessionActivityState(
     val triggerHistory: List<TriggerEvent> = emptyList<TriggerEvent>(),
     val privateEntries: List<PrivateEntry> = emptyList<PrivateEntry>(),
     val noteDraft: PrivateNoteDraft? = null,
-    val quickNoteDraft: QuickNoteDraft? = null,
     val sharedPrivateEntries: List<SharedPrivateEntry> = emptyList<SharedPrivateEntry>(),
     val sharedEntryRecipients: Map<String, List<String>> = emptyMap<String, List<String>>(),
     val viewedSharedEntry: PrivateEntry? = null,
@@ -274,9 +272,6 @@ internal class SessionState(private val canEnterSafe: () -> Boolean) {
     var noteDraft: PrivateNoteDraft?
         get() = activitySnapshot.noteDraft
         set(value) = updateActivity { it.copy(noteDraft = value) }
-    var quickNoteDraft: QuickNoteDraft?
-        get() = activitySnapshot.quickNoteDraft
-        set(value) = updateActivity { it.copy(quickNoteDraft = value) }
     var sharedPrivateEntries: List<SharedPrivateEntry>
         get() = activitySnapshot.sharedPrivateEntries
         set(value) = updateActivity { it.copy(sharedPrivateEntries = value) }

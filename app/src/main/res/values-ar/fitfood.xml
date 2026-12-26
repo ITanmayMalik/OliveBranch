@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitfood_eaten">تم تناوله</string>
+    <string name="fitfood_serving_less">حصص أقل</string>
+    <string name="fitfood_serving_more">حصص أكثر</string>
+    <string name="fitfood_label_tile">املأ القيم من صورة الملصق، ثم تحقّق من كل قيمة.</string>
+    <string name="fitfood_label_filled">تمت تعبئة %1$d قيم من الملصق</string>
+    <string name="fitfood_from_label">من الملصق</string>
+    <string name="fitfood_total">الإجمالي</string>
+    <string name="fitfood_kcal">سعرة</string>
+    <string name="fitfood_meal">الوجبة</string>
+    <string name="fitfood_portion">الحصة</string>
+    <string name="fitfood_details">تفاصيل الطعام</string>
+    <string name="fitfood_nutrients">العناصر الغذائية لكل حصة</string>
+    <string name="fitfood_calories_left">السعرات المتبقية</string>
+    <string name="fitfood_of_goal">من هدف %1$s سعرة حرارية</string>
+    <string name="fitfood_of">%1$s من %2$s</string>
+</resources>

@@ -106,7 +106,6 @@ class StaffDashboardUiDeepTest {
             compose.onNodeWithTag("staff_tab_messages").assertDoesNotExist()
             compose.onNodeWithTag("staff_quick_menu_toggle").performClick()
             compose.mainClock.advanceTimeBy(300)
-            compose.onNodeWithTag("staff_menu_helper").assertExists()
             compose.onNodeWithTag("staff_menu_settings").assertExists()
             compose.onNodeWithTag("staff_menu_messages").assertDoesNotExist()
             compose.onNodeWithTag("staff_quick_menu_toggle").performClick()

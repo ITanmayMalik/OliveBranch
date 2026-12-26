@@ -107,7 +107,10 @@ class CallStagesUiTest {
         assertStatus(R.string.calls2_connected, "00:00")
 
         compose.runOnUiThread { state = VoipSessionState.Error(outgoing, "Room disconnected") }
-        assertStatus(R.string.calls2_failed, "Room disconnected")
+        assertStatus(
+            R.string.calls2_failed,
+            ApplicationProvider.getApplicationContext<Application>().getString(R.string.fb_errchat_call_dropped),
+        )
     }
 
     @Test
@@ -202,7 +205,7 @@ class CallStagesUiTest {
 
     @Test
     fun whiteTextIsReadableOnTheWholeStage() {
-        (CallPalette.Stage + CallPalette.Glow).forEach { green ->
+        listOf(CallPalette.Background, CallPalette.Surface, CallPalette.Bottom).forEach { green ->
             assertTrue("White on $green", contrast(Color.White, green) >= 4.5f)
         }
     }

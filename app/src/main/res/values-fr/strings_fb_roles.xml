@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_roles_wt_plan_summary">Lisez les plans partagés avec vous.</string>
+    <string name="fb_roles_wt_plan_step_1">Ouvrez Plan de sécurité pour voir qui en a partagé un avec vous.</string>
+    <string name="fb_roles_wt_plan_step_2">Vous pouvez lire un plan partagé, mais pas le modifier.</string>
+    <string name="fb_roles_wt_plan_step_3">La personne qui l’a partagé peut arrêter à tout moment.</string>
+    <string name="fb_roles_wt_settings_summary">Votre compte et les autorisations.</string>
+    <string name="fb_roles_wt_settings_step_1">Modifiez vos informations et votre adresse dans Profil.</string>
+    <string name="fb_roles_wt_settings_step_2">Changez votre mot de passe dans Mot de passe.</string>
+    <string name="fb_roles_wt_settings_step_3">Autorisez l’appareil photo, le micro et la position dans Autorisations.</string>
+    <string name="fb_roles_wt_shared_title">Plans de sécurité partagés</string>
+    <string name="fb_roles_wt_shared_body">Ouvrez un plan partagé avec vous. Vous pouvez le lire, pas le modifier.</string>
+    <string name="fb_roles_srv_contact_only">Seul un contact accepté peut participer.</string>
+    <string name="fb_roles_srv_cannot_add">Cette discussion ne peut pas accueillir une autre personne.</string>
+    <string name="fb_roles_srv_members_add">Seul un membre de cette discussion peut ajouter quelqu’un.</string>
+    <string name="fb_roles_srv_requester_adds">Seule la personne ayant demandé de l’aide peut ajouter un contact.</string>
+    <string name="fb_roles_srv_personal_only">Seul un compte personnel ou de contact sûr peut être ajouté.</string>
+    <string name="fb_roles_srv_org_members">Les comptes du personnel et d’administration ne peuvent pas modifier un groupe personnel.</string>
+    <string name="fb_roles_srv_open_group_remove">On ne peut retirer quelqu’un que d’un groupe ouvert.</string>
+    <string name="fb_roles_srv_owner_removes">Seul le propriétaire du groupe peut retirer quelqu’un.</string>
+    <string name="fb_roles_srv_not_in_group">Cette personne n’est plus dans le groupe.</string>
+    <string name="fb_roles_srv_not_in_ticket">Cette personne n’est plus dans cette discussion d’aide.</string>
+    <string name="fb_roles_srv_two_people">Un groupe doit compter au moins deux personnes.</string>
+    <string name="fb_roles_srv_ticket_closed">Cette discussion d’aide est fermée.</string>
+    <string name="fb_roles_srv_ticket_owner">Seule la personne ayant ouvert cette discussion peut retirer des amis.</string>
+    <string name="fb_roles_srv_staff_stay">Le personnel et l’administration ne peuvent pas être retirés.</string>
+    <string name="fb_roles_srv_own_friends">Vous ne pouvez retirer que les amis que vous avez ajoutés.</string>
+    <string name="fb_roles_srv_cannot_leave">On ne peut quitter qu’un groupe personnel ouvert.</string>
+    <string name="fb_roles_srv_not_member">Vous n’êtes pas dans ce groupe.</string>
+    <string name="fb_roles_srv_no_staff">Aucun membre du personnel n’est disponible. Réessayez plus tard.</string>
+    <string name="fb_roles_srv_open_chat_only">Le personnel ne peut être demandé que depuis une discussion personnelle ouverte.</string>
+    <string name="fb_roles_srv_two_accounts">Une discussion avec le personnel exige au moins deux comptes personnels.</string>
+    <string name="fb_roles_srv_has_staff">Cette discussion inclut déjà un compte du personnel ou d’administration.</string>
+    <string name="fb_roles_srv_no_admin">Aucun administrateur n’est disponible pour le moment.</string>
+    <string name="fb_roles_srv_assigned_only">Seul le membre du personnel assigné peut le faire.</string>
+    <string name="fb_roles_srv_cannot_close">Seul le personnel ou l’administration de cette discussion peut la fermer.</string>
+    <string name="fb_roles_srv_consult_closed">Cette consultation est déjà close.</string>
+    <string name="fb_roles_list_not_refreshed">La liste n’a pas été actualisée. %1$s</string>
+</resources>

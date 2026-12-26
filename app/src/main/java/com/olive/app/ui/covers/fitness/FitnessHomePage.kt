@@ -1,13 +1,10 @@
 // Shows today's summary, step progress, and the goals shortcut.
 package com.olive.app.ui.covers.fitness
 
-import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveCard as Card
-import com.olive.app.ui.shared.OliveFilledTonalButton as FilledTonalButton
 import com.olive.app.ui.shared.OliveFilledTonalIconButton as FilledTonalIconButton
 import com.olive.app.ui.shared.OliveIconButton as IconButton
-import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
+import androidx.compose.material.icons.outlined.LocalDrink
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -21,35 +18,24 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.outlined.Restaurant
-import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -66,17 +52,22 @@ import com.olive.app.R
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import kotlin.math.PI
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Shows a quick summary of steps, calories, macros, and goals.
+ * The fitness home, top to bottom: today's date, the rings, four tiles, the workout card, the history and goals rows,
+ * and the goal prompt when it is asked for. Heart rate is reached from the Vitals tab.
  *
  * @param snapshot Fitness snapshot with today's totals, goals and history.
  * @param onGoals Called when goals is triggered.
  * @param showGoalQuestionnairePrompt Whether to show the guided initial goal questionnaire card.
  * @param onStartQuestionnaire Callback invoked to open the initial goal setup questionnaire.
  * @param onDismissQuestionnaire Callback invoked when the user dismisses the setup prompt.
+ * @param history Recent days, kept for the goal count.
+ * @param workouts Finished outdoor workouts, newest first.
+ * @param onStartWorkout Opens the activity page at the workout controls.
+ * @param activeWorkout The workout being recorded now, or null.
+ * @param onOpenDay Opens history at a day, counted back from today. Today is 0.
  */
 @Composable
 internal fun FitnessHomePage(
@@ -86,30 +77,22 @@ internal fun FitnessHomePage(
     onStartQuestionnaire: () -> Unit = {},
     onDismissQuestionnaire: () -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
+    history: List<FitnessHistoryDay> = emptyList(),
+    workouts: List<OutdoorWorkoutSnapshot> = emptyList(),
+    onOpenActivity: () -> Unit = {},
+    onOpenVitals: () -> Unit = {},
+    onOpenNutrition: () -> Unit = {},
+    onStartWorkout: () -> Unit = onOpenActivity,
+    activeWorkout: OutdoorWorkoutSnapshot? = null,
+    onOpenDay: (daysAgo: Int) -> Unit = {},
 ) {
-    val waterLabel = stringResource(R.string.nutrition_water)
-    val waterAmount = "${snapshot.waterTodayMl} / " +
-        stringResource(R.string.fitness_diary_volume, snapshot.profile.waterGoalMl)
-    val summaryDescription = buildString {
-        append(stringResource(R.string.today_summary))
-        append(". ${snapshot.stepsToday} ${stringResource(R.string.steps_today)}. ")
-        append("${snapshot.nutrition.calories.displayAmount()} ${stringResource(R.string.calories)}. ")
-        append("${snapshot.nutrition.proteinGrams.displayAmount()} ${stringResource(R.string.protein)}. ")
-        append("$waterLabel, $waterAmount.")
-    }
     LazyColumn(
         Modifier.fillMaxSize().oliveScrollbar(listState).testTag("fitness_home"),
         state = listState,
-        contentPadding = PaddingValues(OliveSpace.lg),
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
+        contentPadding = PaddingValues(FitSpace.lg),
+        verticalArrangement = Arrangement.spacedBy(FitSpace.md),
     ) {
-        item {
-            Text(
-                stringResource(R.string.fitness_home_message),
-                color = FitnessSubtle,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
+        item { FitnessDateHeading() }
         if (showGoalQuestionnairePrompt) {
             item {
                 FitnessGoalSetupCard(
@@ -119,77 +102,21 @@ internal fun FitnessHomePage(
                 )
             }
         }
+        item { FitnessRingsHero(snapshot) }
+        item { FitnessStatTiles(snapshot, onOpenActivity, onOpenNutrition) }
+        item { FitnessWorkoutsCard(activeWorkout, workouts.firstOrNull(), onStartWorkout, onOpenActivity) }
         item {
-            StepSummaryCard(snapshot)
+            FitLinkCard(
+                Icons.Outlined.History, FitTone.Sky,
+                stringResource(R.string.fitday_history_row_title), stringResource(R.string.fitday_history_row_detail),
+                onClick = { onOpenDay(0) },
+            )
         }
-        item {
-            Card(
-                Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = summaryDescription },
-                shape = FitnessCardShape,
-                colors = CardDefaults.cardColors(containerColor = ElevatedPaper, contentColor = Ink),
-                border = FitnessCardBorder,
-                elevation = FitnessCardElevation,
-            ) {
-                Column(
-                    Modifier.fillMaxWidth().padding(OliveSpace.lg),
-                    verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
-                ) {
-                    Text(
-                        stringResource(R.string.today_summary),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Ink,
-                    )
-                    SummaryMetric(
-                        snapshot.nutrition.calories.displayAmount(),
-                        stringResource(R.string.calories),
-                        Icons.Outlined.LocalFireDepartment,
-                        OliveTileColor.Honey,
-                    )
-                    HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
-                    SummaryMetric(
-                        "${snapshot.nutrition.proteinGrams.displayAmount()} g",
-                        stringResource(R.string.protein),
-                        Icons.Outlined.Restaurant,
-                        OliveTileColor.Sky,
-                    )
-                    HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
-                    SummaryMetric(
-                        waterAmount,
-                        stringResource(R.string.nutrition_water),
-                        Icons.Outlined.WaterDrop,
-                        OliveTileColor.Teal,
-                    )
-                }
-            }
-        }
-        if (!showGoalQuestionnairePrompt) {
-            item {
-                Card(
-                    shape = FitnessCardShape,
-                    colors = CardDefaults.cardColors(
-                        containerColor = ElevatedPaper,
-                        contentColor = FitnessText,
-                    ),
-                    border = FitnessCardBorder,
-                    elevation = FitnessCardElevation,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = onGoals,
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(OliveSpace.lg),
-                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OliveIconBadge(Icons.Outlined.Flag, OliveTileColor.Leaf, 44.dp)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(stringResource(R.string.goals), style = MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.edit_fitness_goals), style = MaterialTheme.typography.bodySmall, color = FitnessSubtle)
-                        }
-                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = Muted)
-                    }
-                }
-            }
+        if (!showGoalQuestionnairePrompt) item {
+            FitLinkCard(
+                Icons.Outlined.Flag, FitTone.Teal,
+                stringResource(R.string.goals), stringResource(R.string.edit_fitness_goals), onGoals,
+            )
         }
     }
 }
@@ -207,251 +134,42 @@ private fun FitnessGoalSetupCard(
     onManualGoals: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Card(
-        shape = FitnessCardShape,
-        colors = CardDefaults.cardColors(containerColor = ElevatedPaper, contentColor = FitnessText),
-        border = FitnessCardBorder,
-        elevation = FitnessCardElevation,
-        modifier = Modifier.fillMaxWidth().testTag("fitness_goal_setup_card"),
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(OliveSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OliveIconBadge(Icons.Outlined.AutoAwesome, OliveTileColor.Plum, 44.dp)
-                Text(
-                    stringResource(R.string.fitness_questionnaire_card_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(48.dp).testTag("fitness_dismiss_questionnaire"),
-                ) {
-                    Icon(Icons.Outlined.Close, stringResource(R.string.fitness_questionnaire_dismiss))
-                }
-            }
-            Text(
-                stringResource(R.string.fitness_questionnaire_card_description),
-                style = MaterialTheme.typography.bodySmall,
-                color = FitnessSubtle,
-            )
-            Spacer(Modifier.height(2.dp))
-            Button(
-                onClick = onStartQuestionnaire,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("fitness_start_questionnaire"),
-            ) {
-                Text(stringResource(R.string.fitness_questionnaire_start))
-            }
-            TextButton(
-                onClick = onManualGoals,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("fitness_edit_goals_manual"),
-            ) {
-                Text(stringResource(R.string.edit_fitness_goals))
-            }
-        }
-    }
-}
-/**
- * Draws one large summary value on the fitness home page.
- *
- * @param label Caption shown beneath the summary value.
- */
-@Composable
-private fun SummaryMetric(
-    value: String,
-    label: String,
-    icon: ImageVector,
-    tint: Color = OliveTileColor.Leaf,
-) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        OliveIconBadge(icon, tint, 44.dp)
-        Text(label, color = Ink, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text(
-            value,
-            color = Ink,
-            style = MaterialTheme.typography.titleMedium.tabularDigits,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.widthIn(max = 160.dp),
-        )
-    }
-}
-
-/**
- * Daily step overview combining today's real step ring, goal progress,
- * distance, and active walking calories in one scannable card.
- *
- * @param snapshot Fitness snapshot shown in the step summary card.
- */
-@Composable
-private fun StepSummaryCard(snapshot: FitnessSnapshot) {
-    val stacked = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
-    val progress = (snapshot.stepsToday.toFloat() / snapshot.profile.stepGoal.coerceAtLeast(1)).coerceIn(0f, 1f)
-    val distance = FitnessMath.distanceKm(snapshot.stepsToday, snapshot.profile.heightCm).displayAmount()
-    val activeCalories = FitnessMath.walkingCalories(snapshot.stepsToday, snapshot.profile).displayAmount()
-    val description = buildString {
-        append("${stringResource(R.string.steps_today)}, ${snapshot.stepsToday}. ")
-        append("${stringResource(R.string.daily_step_goal)}, ${snapshot.profile.stepGoal}. ")
-        append("${stringResource(R.string.distance)}, $distance km. ")
-        append("${stringResource(R.string.active_calories)}, $activeCalories kcal.")
-    }
-    val ringColor = MaterialTheme.colorScheme.primary
-    val trackColor = OliveProgressTrack
-    Card(
-        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
-        shape = FitnessCardShape,
-        colors = CardDefaults.cardColors(containerColor = ElevatedPaper, contentColor = Ink),
-        border = FitnessCardBorder,
-        elevation = FitnessCardElevation,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(OliveSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
-        ) {
-            val ring: @Composable () -> Unit = {
-                Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val strokeWidth = 11.dp.toPx()
-                        val inset = strokeWidth / 2f
-                        val ringSize = Size(size.width - strokeWidth, size.height - strokeWidth)
-                        drawCircle(color = trackColor, radius = ringSize.minDimension / 2f, style = Stroke(width = strokeWidth))
-                        drawArc(
-                            color = ringColor,
-                            startAngle = -90f,
-                            sweepAngle = 360f * progress,
-                            useCenter = false,
-                            topLeft = Offset(inset, inset),
-                            size = ringSize,
-                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.DirectionsWalk,
-                            null,
-                            Modifier.size(28.dp),
-                            tint = ringColor,
-                        )
-                        Text(
-                            "${(progress * 100).roundToInt()}%",
-                            style = MaterialTheme.typography.labelLarge.tabularDigits,
-                            fontWeight = FontWeight.Bold,
-                            color = Ink,
-                        )
-                    }
-                }
-            }
-            val count: @Composable (Modifier) -> Unit = { modifier ->
-                Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        stringResource(R.string.steps_today),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = FitnessSubtle,
-                    )
-                    Text(
-                        snapshot.stepsToday.toString(),
-                        style = MaterialTheme.typography.displaySmall.tabularDigits,
-                        fontWeight = FontWeight.Bold,
-                        color = Ink,
-                    )
-                    Text(
-                        "${stringResource(R.string.daily_step_goal)}: ${snapshot.profile.stepGoal}",
-                        style = MaterialTheme.typography.bodySmall.tabularDigits,
-                        color = FitnessSubtle,
-                    )
-                }
-            }
-            if (stacked) {
-                Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-                    ring()
-                    count(Modifier.fillMaxWidth())
-                }
-            } else {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ring()
-                    count(Modifier.weight(1f))
-                }
-            }
-            HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
-            val distanceStat: @Composable (Modifier) -> Unit = { modifier ->
-                CompactStepStat(
-                    value = "$distance km",
-                    label = stringResource(R.string.distance),
-                    icon = Icons.Outlined.Route,
-                    tint = OliveTileColor.Sky,
-                    modifier = modifier,
-                )
-            }
-            val calorieStat: @Composable (Modifier) -> Unit = { modifier ->
-                CompactStepStat(
-                    value = "$activeCalories kcal",
-                    label = stringResource(R.string.active_calories),
-                    icon = Icons.Outlined.LocalFireDepartment,
-                    tint = OliveTileColor.Honey,
-                    modifier = modifier,
-                )
-            }
-            if (stacked) {
-                Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-                    distanceStat(Modifier.fillMaxWidth())
-                    calorieStat(Modifier.fillMaxWidth())
-                }
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-                    distanceStat(Modifier.weight(1f))
-                    calorieStat(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompactStepStat(
-    value: String,
-    label: String,
-    icon: ImageVector,
-    tint: Color,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = OliveTrack.copy(alpha = 0.55f),
-    ) {
+    FitCard(Modifier.fillMaxWidth().testTag("fitness_goal_setup_card")) {
         Row(
-            Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            OliveIconBadge(icon, tint, 36.dp)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    value,
-                    style = MaterialTheme.typography.titleSmall.tabularDigits,
-                    fontWeight = FontWeight.Bold,
-                    color = Ink,
-                )
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = FitnessSubtle,
-                )
+            FitIconBadge(Icons.Outlined.Flag, FitTone.Teal)
+            Text(
+                stringResource(R.string.fitness_questionnaire_card_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(48.dp).testTag("fitness_dismiss_questionnaire"),
+            ) {
+                Icon(Icons.Outlined.Close, stringResource(R.string.fitness_questionnaire_dismiss))
             }
+        }
+        Text(
+            stringResource(R.string.fitness_questionnaire_card_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = FitColors.subtle,
+        )
+        FitButton(
+            onClick = onStartQuestionnaire,
+            modifier = Modifier.fillMaxWidth().testTag("fitness_start_questionnaire"),
+        ) {
+            Text(stringResource(R.string.fitness_questionnaire_start))
+        }
+        TextButton(
+            onClick = onManualGoals,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("fitness_edit_goals_manual"),
+        ) {
+            Text(stringResource(R.string.edit_fitness_goals))
         }
     }
 }
@@ -463,13 +181,13 @@ internal val TextStyle.balancedHeadline: TextStyle
     get() = copy(lineBreak = LineBreak.Heading)
 
 /** One card look for every fitness tab. */
-internal val FitnessCardShape = RoundedCornerShape(20.dp)
+internal val FitnessCardShape = FitShape.card
 
 internal val FitnessCardBorder: BorderStroke
-    @Composable get() = BorderStroke(1.dp, OliveHairline)
+    @Composable get() = BorderStroke(1.dp, FitColors.hairline)
 
 internal val FitnessCardElevation: CardElevation
-    @Composable get() = CardDefaults.cardElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp, 0.dp)
+    @Composable get() = CardDefaults.cardElevation(defaultElevation = 2.dp, pressedElevation = 0.dp)
 
 /**
  * Shows daily water intake and opens the water logging controls.
@@ -493,10 +211,19 @@ internal fun WaterTracker(totalMl: Int, goalMl: Int, enabled: Boolean, onAdd: (I
             progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
         },
     ) {
-        WaterGlass(fraction, Modifier.size(42.dp, 56.dp))
-        Column(Modifier.padding(start = 4.dp).clearAndSetSemantics { }) {
-            Text(stringResource(R.string.nutrition_water), style = MaterialTheme.typography.labelLarge)
-            Text(stringResource(R.string.fitness_diary_volume, totalMl), style = MaterialTheme.typography.bodySmall.tabularDigits)
+        Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FitSpace.sm)) {
+            FitIconBadge(Icons.Outlined.LocalDrink, FitTone.Teal)
+            Column(Modifier.widthIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    stringResource(R.string.fitness_diary_volume, totalMl), color = FitColors.ink,
+                    style = MaterialTheme.typography.titleMedium.tabularDigits, fontWeight = FontWeight.ExtraBold,
+                )
+                FitProgressBar(fraction, tone = FitTone.Teal, thickness = 8.dp)
+                Text(
+                    stringResource(R.string.fitday_of, stringResource(R.string.fitness_diary_volume, goalMl)), color = FitColors.subtle,
+                    style = MaterialTheme.typography.labelMedium.tabularDigits,
+                )
+            }
         }
     }
     if (open) WaterLogDialog(totalMl, goalMl, enabled, onDismiss = { open = false }) { amount, goal ->
@@ -540,6 +267,7 @@ private fun WaterLogDialog(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheet,
+        containerColor = FitColors.card,
         modifier = Modifier.testTag("fitness_water_sheet"),
     ) {
         Column(Modifier.fillMaxHeight(.86f).imePadding().padding(horizontal = 18.dp)) {
@@ -551,14 +279,9 @@ private fun WaterLogDialog(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Card(
-                    shape = FitnessCardShape,
-                    colors = CardDefaults.cardColors(containerColor = ElevatedPaper, contentColor = Ink),
-                    border = FitnessCardBorder,
-                    elevation = FitnessCardElevation,
-                ) {
+                FitCard(padding = FitSpace.xl) {
                     Column(
-                        Modifier.fillMaxWidth().padding(20.dp),
+                        Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -577,7 +300,8 @@ private fun WaterLogDialog(
                     }
                     listOf(250, 500, 1000).forEach { amount ->
                         val actionLabel = stringResource(R.string.fitness_diary_add_volume, amount)
-                        FilledTonalButton(
+                        FitTonalButton(
+                            tone = FitTone.Teal,
                             modifier = Modifier.weight(1f).semantics {
                                 contentDescription = actionLabel
                             },
@@ -589,7 +313,7 @@ private fun WaterLogDialog(
                         }
                     }
                 }
-                OutlinedButton(onClick = { customVisible = !customVisible }, modifier = Modifier.fillMaxWidth()) {
+                FitTonalButton(onClick = { customVisible = !customVisible }, modifier = Modifier.fillMaxWidth(), tone = FitTone.Teal) {
                     Text(stringResource(R.string.fitness_diary_custom_water))
                 }
                 if (customVisible) {
@@ -619,9 +343,10 @@ private fun WaterLogDialog(
                     colors = oliveTextFieldColors(),
                 )
             }
-            Button(
+            FitButton(
                 onClick = { updatedGoal?.let { onSave(adjustment, it) } },
                 enabled = enabled && adjustment != 0 && updatedGoal != null && updatedGoal in 250..10_000,
+                tone = FitTone.Teal,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
             ) { Text(stringResource(R.string.save)) }
         }
@@ -637,8 +362,8 @@ private fun WaterLogDialog(
 private fun WaterGlass(fraction: Float, modifier: Modifier) {
     val target = (fraction).coerceIn(0f, 1f)
     val fill by animateFloatAsState(target, animationSpec = tween(1000), label = "water_fill")
-    val water = oliveReadableTint(OliveTileColor.Teal, ElevatedPaper)
-    val glassFill = OliveTrack
+    val water = FitTone.Teal.solid
+    val glassFill = FitColors.track
     val ripples = rememberInfiniteTransition(label = "water_ripples")
     val phase by ripples.animateFloat(0f, (2 * PI).toFloat(),
         animationSpec = infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "water_wave_phase")

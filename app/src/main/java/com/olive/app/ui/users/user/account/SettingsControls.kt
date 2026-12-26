@@ -1,6 +1,15 @@
 // Choice cards, switch rows and tabs shared by the settings pages.
 package com.olive.app.ui.users.user.account
 
+import com.olive.app.ui.shared.rememberOliveInteraction
+import com.olive.app.ui.shared.olivePress
+import com.olive.app.ui.shared.oliveLayer
+import com.olive.app.ui.shared.OliveLevel
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.border
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -29,7 +38,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.olive.app.ui.shared.OliveSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -66,13 +75,11 @@ import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveBlock
-import com.olive.app.ui.shared.OliveCurve
 import com.olive.app.ui.shared.OliveDepth
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveRow
 import com.olive.app.ui.shared.OliveShapeIcon
-import com.olive.app.ui.shared.OliveShapes
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.OliveTint
@@ -81,6 +88,52 @@ import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.walkthroughTarget
 import com.olive.app.ui.users.shared.navigation.LocalSafeUpdateReminder
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
+
+/** Raises a choice card and fades in a green edge when its choice is selected. */
+@Composable
+internal fun Modifier.settingsChoiceEdge(selected: Boolean, enabled: Boolean, shape: Shape): Modifier {
+    val context = LocalContext.current
+    val motion = remember(context) { isMotionEnabled(context) }
+    val green = MaterialTheme.colorScheme.primary
+    val edge by animateColorAsState(
+        if (selected) green else green.copy(alpha = 0f),
+        if (motion) tween(180) else snap(),
+        label = "settings choice edge",
+    )
+    return olivePress(rememberOliveInteraction(), enabled, depth = .018f)
+        .border(2.dp, edge, shape).oliveLayer(OliveLevel.Group, shape)
+}
+
+/** Card colour of a choice: plain, or a light green while it is selected. */
+@Composable
+internal fun settingsChoiceFill(selected: Boolean): Color {
+    val context = LocalContext.current
+    val motion = remember(context) { isMotionEnabled(context) }
+    val fill by animateColorAsState(
+        if (selected) lerp(ElevatedPaper, OliveTint.Olive.soft, .6f) else ElevatedPaper,
+        if (motion) tween(180) else snap(),
+        label = "settings choice fill",
+    )
+    return fill
+}
+
+/** Empty ring, or a check that pops in when its choice is selected. */
+@Composable
+internal fun SettingsChoiceMark(selected: Boolean) {
+    val context = LocalContext.current
+    val motion = remember(context) { isMotionEnabled(context) }
+    val markSize by animateFloatAsState(
+        if (selected) 1f else .84f,
+        if (motion) spring(dampingRatio = .45f, stiffness = 500f) else snap(),
+        label = "settings choice mark",
+    )
+    Icon(
+        if (selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+        null,
+        Modifier.size(28.dp).graphicsLayer { scaleX = markSize; scaleY = markSize },
+        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+    )
+}
 
 /**
  * Large card for one choice in a list. The selected card has a thick green border and a filled check.
@@ -101,21 +154,12 @@ internal fun SettingsChoiceCard(
     iconModifier: Modifier = Modifier,
     subtitle: String? = null,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val context = LocalContext.current
-    val motion = remember(context) { isMotionEnabled(context) }
-    val edge by animateColorAsState(
-        if (selected) scheme.primary else scheme.outlineVariant,
-        if (motion) tween(180) else snap(),
-        label = "settings choice edge",
-    )
+    val shape = MaterialTheme.shapes.large
     Surface(
-        Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = ElevatedPaper,
-        contentColor = scheme.onSurface,
-        // Only the chosen card gets an outline. The others are plain white cards, with no grey border.
-        border = if (selected) BorderStroke(2.dp, edge) else null,
+        Modifier.fillMaxWidth().settingsChoiceEdge(selected, enabled, shape),
+        shape = shape,
+        color = settingsChoiceFill(selected),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 72.dp)
@@ -135,12 +179,7 @@ internal fun SettingsChoiceCard(
                 )
                 if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Muted)
             }
-            Icon(
-                if (selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                null,
-                Modifier.size(26.dp),
-                tint = if (selected) scheme.primary else scheme.outline,
-            )
+            SettingsChoiceMark(selected)
         }
     }
 }
@@ -208,7 +247,7 @@ internal fun SettingsSwitchRow(
         iconTint = tint,
         enabled = enabled,
         divider = divider,
-        trailing = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
+        trailing = { OliveSwitch(checked = checked, onCheckedChange = null, enabled = enabled) },
     )
 }
 
@@ -243,14 +282,14 @@ internal fun EmailNotificationsRow(session: SessionViewModel, profile: UserProfi
             divider = false,
             onChange = settings::setEmailNotifications,
         )
-        if (settings.emailPreferenceFailed) Text(
-            stringResource(R.string.settings_email_failed),
+        settings.emailPreferenceFailure?.let { reason -> Text(
+            stringResource(R.string.error_with_reason, stringResource(R.string.err_email_choice), stringResource(reason)),
             Modifier.padding(horizontal = OliveSpace.lg).padding(bottom = OliveSpace.md)
                 .testTag("profile_email_notifications_failed")
                 .semantics { liveRegion = LiveRegionMode.Polite },
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium,
-        )
+        ) }
     }
 }
 
@@ -262,7 +301,7 @@ internal fun UpdateAppSection() {
     val scheme = MaterialTheme.colorScheme
     val subtitle = stringResource(
         when {
-            update.launchFailed -> R.string.app_update_failed
+            update.launchFailed -> R.string.err_update_open
             update.required -> R.string.app_update_required
             else -> R.string.settings_update_ready
         },
@@ -270,8 +309,6 @@ internal fun UpdateAppSection() {
     val downloadLabel = stringResource(R.string.list_account_download)
     OliveBlock(
         onClick = update.onDownload,
-        tint = OliveTint.Sky,
-        curve = OliveCurve.BottomEnd,
         modifier = Modifier.fillMaxWidth().testTag("settings_update_app"),
     ) {
         val downloadPill: @Composable () -> Unit = {
@@ -296,7 +333,7 @@ internal fun UpdateAppSection() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                 ) {
-                    OliveShapeIcon(Icons.Outlined.FileDownload, OliveTint.Sky, OliveShapes.Flower, size = 44.dp, solid = true)
+                    OliveShapeIcon(Icons.Outlined.FileDownload, OliveTint.Sky, size = 44.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             stringResource(R.string.settings_update_app),
@@ -315,7 +352,7 @@ internal fun UpdateAppSection() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
-                OliveShapeIcon(Icons.Outlined.FileDownload, OliveTint.Sky, OliveShapes.Flower, size = 44.dp, solid = true)
+                OliveShapeIcon(Icons.Outlined.FileDownload, OliveTint.Sky, size = 44.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         stringResource(R.string.settings_update_app),

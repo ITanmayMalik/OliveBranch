@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="park_background_notification">Park Out 正在后台运行。</string>
+    <string name="park_checkin_reminder">今日谜题已准备好。</string>
+    <string name="park_daily">每日谜题</string>
+    <string name="park_play">开始</string>
+    <string name="park_play_again">再玩一次</string>
+    <string name="park_resume">继续</string>
+    <string name="park_level">第 %1$d 关</string>
+    <string name="park_levels">关卡</string>
+    <string name="park_easy">简单</string>
+    <string name="park_medium">中等</string>
+    <string name="park_hard">困难</string>
+    <string name="park_expert">专家</string>
+    <string name="park_progress">%1$d / %2$d</string>
+    <string name="park_find">查找关卡</string>
+    <string name="park_find_empty">未找到关卡。</string>
+    <string name="park_moves">步数</string>
+    <string name="park_best">最佳</string>
+    <string name="park_goal">目标</string>
+    <string name="park_undo">撤销</string>
+    <string name="park_restart">重新开始</string>
+    <string name="park_hint">提示</string>
+    <string name="park_next">下一关</string>
+    <string name="park_solved">成功驶出！</string>
+    <string name="park_solved_moves">%1$d 步</string>
+    <string name="park_streak">连续天数</string>
+    <string name="park_solved_count">已解决</string>
+    <string name="park_stars">星星</string>
+    <string name="park_how">滑动车辆，让红色汽车开出去。</string>
+    <string name="park_stars_spoken">%1$d 颗星，共 3 颗</string>
+    <string name="park_red_car">红色汽车</string>
+    <string name="park_car">汽车 %1$d</string>
+    <string name="park_truck">卡车 %1$d</string>
+    <string name="park_place">第 %1$d 行，第 %2$d 列</string>
+    <string name="park_move_left">向左移动</string>
+    <string name="park_move_right">向右移动</string>
+    <string name="park_move_up">向上移动</string>
+    <string name="park_move_down">向下移动</string>
+    <string name="park_done_today">今日已完成</string>
+    <string name="park_win_perfect">完美！</string>
+    <string name="park_win_good">开得真稳！</string>
+    <string name="park_new_best">新纪录</string>
+    <string name="park_pack_done">%1$s 全部完成！</string>
+    <string name="park_see_board">查看棋盘</string>
+</resources>

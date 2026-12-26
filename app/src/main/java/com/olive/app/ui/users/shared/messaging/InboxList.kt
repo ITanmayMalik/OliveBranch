@@ -100,11 +100,14 @@ internal fun MessagingSidebar(
     val requestCount = session.messages.incomingFriendRequests.size
     val addSomeone = { overlay = InboxOverlay.Invite }
     val loading = messaging.conversations.isEmpty() && session.messages.loadingIndex
-    val archiveError = stringResource(R.string.unable_to_update_archived_chat)
-    val reconnectError = stringResource(R.string.ui_could_not_reconnect_check_your_password_and_try_again)
+    val archiveError = stringResource(R.string.fb_errchat_archive)
+    val reconnectPrompt = stringResource(R.string.ui_enter_your_account_password_to_reconnect_friends_and_messages)
     val unavailable = stringResource(R.string.messaging_needs_a_firebase_connected_build)
     val message = session.message
     val dismissMessage: () -> Unit = { session.runtime.state.message = null }
+
+    // The list below settles in again when the tab, filter or folder changes.
+    val swap = Modifier.oliveSwap(listOf(ticketChats, showingArchived, supportFilter, showingRequests, unreadOnly))
 
     Column(modifier.background(MaterialTheme.colorScheme.background)) {
         if (!LocalPrivateFrame.current || role != AccountRole.USER) InboxStandaloneHeader(session, organizationAccount, exit)
@@ -114,7 +117,7 @@ internal fun MessagingSidebar(
             // The last row clears the Quick Exit button that floats at the bottom end.
             contentPadding = PaddingValues(
                 start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.md,
-                bottom = com.olive.app.ui.shared.LocalPrivateBottomClearance.current,
+                bottom = LocalPrivateBottomClearance.current,
             ),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
@@ -150,11 +153,11 @@ internal fun MessagingSidebar(
                 SupportInboxFilters(session, supportFilter, onSupportFilterChange)
             }
             if (messaging.messagingNeedsReconnect) item("reconnect") {
-                InboxReconnect(session, reconnectError.takeIf { message == it })
+                InboxReconnect(session, message?.takeIf { it != reconnectPrompt })
             }
             if (showingRequests) {
                 if (message != null && message != unavailable && !messaging.messagingNeedsReconnect) item("request_error") {
-                    InboxFailure(stringResource(R.string.handover_action_failed), onDismiss = dismissMessage)
+                    InboxFailure(message, onDismiss = dismissMessage)
                 }
                 friendRequestLists(session)
                 return@LazyColumn
@@ -187,12 +190,12 @@ internal fun MessagingSidebar(
             }
             if (messaging.conversationLoadFailed) item("chat_load_failure") {
                 InboxFailure(
-                    stringResource(R.string.inbox_load_failed),
+                    message ?: stringResource(R.string.inbox_load_failed),
                     onRetry = { session.runtime.messaging.startMessaging() },
                 )
             }
             if (!loading && !messaging.conversationLoadFailed && visibleConversations.isEmpty()) item("chat_empty") {
-                InboxEmpty(
+                Box(swap) { InboxEmpty(
                     queryActive = query.isNotBlank(),
                     unreadFiltered = unreadOnly && list.isNotEmpty(),
                     archived = showingArchived,
@@ -202,11 +205,11 @@ internal fun MessagingSidebar(
                     clearUnread = { unreadOnly = false },
                     hasContacts = messaging.friends.isNotEmpty(),
                     onAdd = addSomeone,
-                )
+                ) }
             }
             items(visibleConversations, key = { "conversation-${it.id}" }) { conversation ->
                 ConversationRow(
-                    conversation, currentUid, role, Modifier.animateItem().fillMaxWidth(),
+                    conversation, currentUid, role, Modifier.animateItem().then(swap).fillMaxWidth(),
                     unread = session.messages.isUnread(conversation),
                     onOpen = { session.messages.openConversation(conversation) },
                     onActions = { overlay = InboxOverlay.Conversation(conversation) },
@@ -221,7 +224,7 @@ internal fun MessagingSidebar(
                     !messaging.conversationLoadFailed && !messaging.messagingNeedsReconnect &&
                     overlay !is InboxOverlay.Note
                 ) item("people_error") {
-                    InboxFailure(stringResource(R.string.handover_action_failed), onDismiss = dismissMessage)
+                    InboxFailure(message, onDismiss = dismissMessage)
                 }
                 friendLists(
                     session = session,

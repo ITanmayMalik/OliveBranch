@@ -1,11 +1,11 @@
 // All safe app roles, lets chat participants choose a photo, video, or document.
 package com.olive.app.ui.users.shared.camera
 
+import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.OliveSheetQuickExit
 import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 import com.olive.app.ui.shared.OliveEmptyState
 import com.olive.app.ui.shared.OliveHairline
-import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedCard as OutlinedCard
 import com.olive.app.ui.shared.OliveTileColor
@@ -213,7 +213,7 @@ internal fun AttachmentPicker(
                     com.olive.app.ui.shared.LoadingSkeleton(SkeletonLayout.Documents)
                 } else if (documentState.error != null) {
                     Text(
-                        stringResource(R.string.documents_load_failed),
+                        stringResource(R.string.fb_errchat_files_load),
                         Modifier.padding(16.dp),
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -241,7 +241,7 @@ internal fun AttachmentPicker(
                                         session.messages.shareSafetyDocumentInChat(document)
                                         onDismiss()
                                     },
-                                colors = CardDefaults.outlinedCardColors(containerColor = OliveTint.Sky.soft),
+                                colors = CardDefaults.outlinedCardColors(containerColor = ElevatedPaper),
                                 border = BorderStroke(0.dp, Color.Transparent),
                             ) {
                                 Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -286,7 +286,7 @@ internal fun AttachmentPicker(
                                         session.messages.sharePrivateEntryInChat(note)
                                         onDismiss()
                                     },
-                                    colors = CardDefaults.outlinedCardColors(containerColor = OliveTint.Sun.soft),
+                                    colors = CardDefaults.outlinedCardColors(containerColor = ElevatedPaper),
                                     border = BorderStroke(0.dp, Color.Transparent),
                                 ) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -330,7 +330,7 @@ internal fun AttachmentPicker(
                                         session.messages.sharePrivateEntryInChat(incident)
                                         onDismiss()
                                     },
-                                    colors = CardDefaults.outlinedCardColors(containerColor = OliveTint.Rose.soft),
+                                    colors = CardDefaults.outlinedCardColors(containerColor = ElevatedPaper),
                                     border = BorderStroke(0.dp, Color.Transparent),
                                 ) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

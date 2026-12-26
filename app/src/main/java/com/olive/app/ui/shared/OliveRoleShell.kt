@@ -126,12 +126,12 @@ internal fun OliveRoleTopBar(
         Column(
             Modifier.fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)))
-                .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs)
+                .padding(horizontal = OliveSpace.lg)
                 .padding(end = LocalTopEndReserve.current),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                Modifier.fillMaxWidth().heightIn(min = OliveHeaderHeight),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
             ) {

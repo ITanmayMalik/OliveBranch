@@ -1,5 +1,6 @@
 package com.olive.app.ui.users.user.documents
 
+import com.olive.app.ui.shared.failureText
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -572,9 +573,19 @@ internal fun preparationFailureMessage(
     kind: MediaKind,
 ): String {
     val resource = preparationFailureResource(failure, kind)
-    return resource?.let(context::getString)
-        ?: failure.localizedMessage
-        ?: context.getString(R.string.documents_upload_failed)
+    if (resource != null) return context.getString(resource)
+    val text = failure.message.orEmpty()
+    // The message is only read to pick the right sentence. It is never shown.
+    val specific = when {
+        "Media source is empty" in text -> R.string.ft_file_empty
+        "Unable to read the selected file" in text -> R.string.ft_file_unreadable
+        "account recovery" in text -> R.string.ft_recovery_needed
+        "could not be decoded" in text || "Video dimensions" in text || "Video duration" in text ||
+            "Video track" in text || "compression" in text -> R.string.ft_file_format
+        failure is java.io.FileNotFoundException || failure is SecurityException -> R.string.ft_file_unreadable
+        else -> null
+    }
+    return specific?.let(context::getString) ?: context.failureText(R.string.ft_upload_failed, failure)
 }
 
 internal interface MediaTransferOperations {

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitfood_eaten">已摄入</string>
+    <string name="fitfood_serving_less">减少份量</string>
+    <string name="fitfood_serving_more">增加份量</string>
+    <string name="fitfood_label_tile">用标签照片填入数值，然后逐项核对。</string>
+    <string name="fitfood_label_filled">已从标签填入 %1$d 项数值</string>
+    <string name="fitfood_from_label">来自标签</string>
+    <string name="fitfood_total">合计</string>
+    <string name="fitfood_kcal">千卡</string>
+    <string name="fitfood_meal">餐次</string>
+    <string name="fitfood_portion">份量</string>
+    <string name="fitfood_details">食物详情</string>
+    <string name="fitfood_nutrients">每份营养成分</string>
+    <string name="fitfood_calories_left">剩余热量</string>
+    <string name="fitfood_of_goal">目标 %1$s 千卡</string>
+    <string name="fitfood_of">%1$s / %2$s</string>
+</resources>

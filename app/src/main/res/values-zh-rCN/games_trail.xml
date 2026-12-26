@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_trail_how">沿相邻的字母划出单词，包括斜角方向。\n拖过字母，或依次点按字母，再点按最后一个字母即可提交。\n找出所有主题词。另外三个单词可获得一次提示。</string>
+    <string name="games_trail_clue">主题</string>
+    <string name="games_trail_found">已找到 %1$d / %2$d</string>
+    <string name="games_trail_meter_short">%1$d / 3</string>
+    <string name="games_trail_ready">提示可用</string>
+    <string name="games_trail_pick">划出单词，或依次点按字母</string>
+    <string name="games_trail_found_it">找到了！</string>
+    <string name="games_trail_bonus">额外单词</string>
+    <string name="games_trail_hint_given">找找有轮廓线的单词</string>
+    <string name="games_trail_earn">找到额外单词即可获得提示</string>
+    <string name="games_trail_cell">%1$s，第 %2$d 行，第 %3$d 列</string>
+    <string name="games_trail_state_found">已找到</string>
+    <string name="games_trail_state_key_found">关键词，已找到</string>
+    <string name="games_trail_state_path">正在划出的单词中</string>
+    <string name="games_trail_state_hint">提示标出</string>
+    <string name="games_trail_tap">把这个字母加入单词</string>
+</resources>

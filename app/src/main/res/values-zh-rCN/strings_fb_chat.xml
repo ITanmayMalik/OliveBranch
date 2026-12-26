@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_call">通话</string>
+    <string name="chat_call_voice">语音</string>
+    <string name="chat_call_video">视频</string>
+</resources>

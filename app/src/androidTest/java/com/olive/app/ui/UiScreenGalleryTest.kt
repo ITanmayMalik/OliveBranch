@@ -13,12 +13,8 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -73,11 +69,23 @@ import com.olive.app.data.messaging.VoipVideoState
 import com.olive.app.data.messaging.VoipVideoView
 import com.olive.app.data.safety.SafetyDocument
 import com.olive.app.security.DeviceEnrollment
-import com.olive.app.ui.covers.fitness.CoachTurn
-import com.olive.app.ui.covers.fitness.FitnessCoachChat
-import com.olive.app.ui.covers.fitness.FitnessCoachFrame
-import com.olive.app.ui.shared.FitnessBackground
-import com.olive.app.ui.shared.OliveCoverDesign
+import com.olive.app.ui.covers.fitness.FitnessGallerySample
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.onNodeWithTag
+import com.olive.app.ui.covers.games.GameId
+import com.olive.app.ui.covers.games.GameResult
+import com.olive.app.ui.covers.games.GamesStore
+import com.olive.app.ui.covers.games.forDay
+import com.olive.app.ui.covers.games.gameLines
+import com.olive.app.ui.covers.games.parseWheel
+import com.olive.app.ui.covers.park.ParkResult
+import com.olive.app.ui.covers.park.ParkStore
+import com.olive.app.ui.covers.park.parkDailyId
+import com.olive.app.ui.covers.park.parkLevels
+import java.time.LocalDate
 import com.olive.app.ui.shared.OliveTheme
 import com.olive.app.ui.users.admin.EmergencyAlertDialog
 import com.olive.app.ui.users.admin.EmergencyResponseScreen
@@ -87,6 +95,8 @@ import com.olive.app.ui.users.shared.messaging.FriendInviteDialog
 import com.olive.app.ui.users.shared.messaging.IncomingCallDialog
 import com.olive.app.ui.users.shared.navigation.IdleLockWarningDialog
 import com.olive.app.ui.users.shared.navigation.LocalQuickExit
+import com.olive.app.ui.users.shared.navigation.LocalSafeUpdatePreview
+import com.olive.app.ui.users.shared.navigation.SafeAppUpdateUi
 import com.olive.app.ui.users.shared.navigation.OliveRoot
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
@@ -120,6 +130,8 @@ class UiScreenGalleryTest {
         val prepare: (SessionViewModel) -> Unit = {},
         val cleanup: () -> Unit = {},
         val content: (@Composable (SessionViewModel) -> Unit)? = null,
+        /** A pretend release, so update states can be pictured without any download. */
+        val update: SafeAppUpdateUi? = null,
         val steps: Steps.() -> Unit = {},
     )
 
@@ -143,6 +155,48 @@ class UiScreenGalleryTest {
         fun scrollTo(list: String, id: Int) {
             compose.onNodeWithTag(list).performScrollToNode(hasText(text(id)))
             settle()
+        }
+        /** Drags the cars the way a finger does, along a shortest way out, for up to [count] moves. */
+        fun playPark(number: Int, count: Int = Int.MAX_VALUE) {
+            val board = parkLevels[number - 1].board
+            val places = board.start.toMutableList()
+            checkNotNull(board.solve(places)).take(count).forEach { move ->
+                val steps = move.to - places[move.piece]
+                compose.onNodeWithTag("park_piece_${move.piece}").performTouchInput {
+                    val cell = minOf(width, height).toFloat()
+                    val far = cell * steps + viewConfiguration.touchSlop * (if (steps > 0) 1 else -1)
+                    val way = if (board.pieces[move.piece].horizontal) Offset(far, 0f) else Offset(0f, far)
+                    swipe(center, center + way, 300)
+                }
+                places[move.piece] = move.to
+                settle(500)
+            }
+        }
+        /** Opens a daily game from its card. */
+        fun openGame(key: String) {
+            compose.onNodeWithTag("games_card_$key").performScrollTo()
+            tap("games_card_$key")
+            settle(1_800)
+        }
+
+        fun puzzleToday(key: String) = gameLines(InstrumentationRegistry.getInstrumentation().targetContext, key).forDay(LocalDate.now())
+        /** Fills in the first [count] letters of a crossword. */
+        fun fillCross(key: String, count: Int) {
+            puzzleToday(key).substringBefore('|').replace("/", "").withIndex().filter { it.value != '#' }.take(count).forEach { (cell, letter) ->
+                compose.onNodeWithTag("games_${key}_cell_$cell").performScrollTo().performClick()
+                compose.onNodeWithTag("games_key_${letter.uppercaseChar()}").performScrollTo().performClick()
+            }
+        }
+
+        /** A common word from today's wheel. */
+        fun wheelWord() = checkNotNull(parseWheel(puzzleToday("wheel"))).common.first()
+
+        /** Types the hidden word of the five letter game on the keyboard. */
+        fun solveFive() {
+            val word = puzzleToday("five").take(5).uppercase()
+            word.forEach { tap("games_key_$it") }
+            tap("games_key_enter")
+            settle(3_500)
         }
         fun ui(block: () -> Unit) {
             compose.runOnUiThread(block)
@@ -199,8 +253,42 @@ class UiScreenGalleryTest {
     private fun coverShots(): List<Shot> {
         fun news(name: String, steps: Steps.() -> Unit = {}) =
             Shot(name, screen = SessionScreen.Cover, cover = CoverType.NEWS, settleMs = 9_000, parts = 2, steps = steps)
-        fun fit(name: String, parts: Int = 4, steps: Steps.() -> Unit = {}) =
-            Shot(name, screen = SessionScreen.Cover, settleMs = 900, parts = parts, steps = steps)
+        val sample = FitnessGallerySample(InstrumentationRegistry.getInstrumentation().targetContext)
+        fun fit(name: String, parts: Int = 4, running: Boolean = false, steps: Steps.() -> Unit = {}) = Shot(
+            name, screen = SessionScreen.Cover, settleMs = 1_200, parts = parts,
+            prepare = { sample.fill("snapshot-user", running) }, cleanup = { sample.restore() }, steps = steps,
+        )
+        val parkContext = InstrumentationRegistry.getInstrumentation().targetContext
+        fun clearPark() = parkContext.deleteSharedPreferences("park_cover_" + com.olive.app.data.network.sha256Hex("snapshot-user"))
+        fun park(name: String, steps: Steps.() -> Unit = {}) = Shot(
+            name, screen = SessionScreen.Cover, cover = CoverType.PUZZLE, settleMs = 900,
+            prepare = {
+                clearPark()
+                val store = ParkStore(parkContext, "snapshot-user")
+                (1..6).forEach { store.save("$it", ParkResult(1 + it % 3, 5)) }
+                (21..23).forEach { store.save("$it", ParkResult(2, 14)) }
+                (1L..4L).forEach { store.save(parkDailyId(LocalDate.now().minusDays(it)), ParkResult(3, 12)) }
+            },
+            cleanup = { clearPark() }, steps = steps,
+        )
+        fun clearGames() = parkContext.deleteSharedPreferences("games_cover_" + com.olive.app.data.network.sha256Hex("snapshot-user"))
+        fun games(name: String, played: Boolean = false, steps: Steps.() -> Unit = {}) = Shot(
+            name, screen = SessionScreen.Cover, cover = CoverType.GAMES, settleMs = 900,
+            prepare = {
+                clearGames()
+                val store = GamesStore(parkContext, "snapshot-user")
+                GameId.entries.forEach(store::saveKnowsRules)
+                if (played) {
+                    listOf(GameId.FIVE to 3, GameId.QUICK to 2, GameId.SUDOKU to 3).forEach { (game, stars) ->
+                        store.saveResult(game, LocalDate.now(), GameResult(stars, 3, 184))
+                    }
+                    (1L..5L).forEach { back ->
+                        GameId.entries.take((3 * back % 11).toInt()).forEach { store.saveResult(it, LocalDate.now().minusDays(back), GameResult(2, 4, 200)) }
+                    }
+                }
+            },
+            cleanup = { clearGames() }, steps = steps,
+        )
         fun zen(name: String, steps: Steps.() -> Unit = {}) =
             Shot(name, screen = SessionScreen.Cover, cover = CoverType.ZEN, settleMs = 900, steps = steps)
         return listOf(
@@ -218,14 +306,13 @@ class UiScreenGalleryTest {
             news("news-settings") { tapText(R.string.account) },
             fit("fitness-home"),
             fit("fitness-activity") { tapLabel(R.string.activity) },
+            fit("fitness-workout-paused", running = true) { tapLabel(R.string.activity) },
+            fit("fitness-history") { tap("fitness_history_open") },
             fit("fitness-vitals") { tapLabel(R.string.fitness_vitals) },
-            fit("fitness-nutrition") { tapLabel(R.string.nutrition) },
-            fit("fitness-coach") { tapLabel(R.string.fitness_coach_tab) },
-            Shot("fitness-coach-chat", screen = SessionScreen.Cover, settleMs = 1_500, content = { CoachChat(null) }),
-            Shot("fitness-coach-typing", screen = SessionScreen.Cover, parts = 1, content = { CoachChat("How can I sleep better?") }),
-            fit("fitness-find-food") { tapLabel(R.string.nutrition); tap("fitness_log_BREAKFAST") },
+            fit("fitness-nutrition") { tapLabel(R.string.fitring_food) },
+            fit("fitness-find-food") { tapLabel(R.string.fitring_food); tapText(R.string.add_food) },
             fit("fitness-add-own-food") {
-                tapLabel(R.string.nutrition); tap("fitness_log_BREAKFAST"); tap("nutrition_manual_entry")
+                tapLabel(R.string.fitring_food); tapText(R.string.add_food); tap("nutrition_food_more"); tap("nutrition_manual_entry")
             },
             fit("fitness-goals") {
                 scrollTo("fitness_home", R.string.edit_fitness_goals); tapText(R.string.edit_fitness_goals)
@@ -235,6 +322,28 @@ class UiScreenGalleryTest {
                 tap("open_goal_questionnaire")
             },
             fit("fitness-settings") { tap("fitness_account_settings") },
+            park("park-home"),
+            park("park-search") { compose.onNodeWithTag("park_search").performTextReplacement("4"); settle() },
+            park("park-levels") { tap("park_pack_easy") },
+            park("park-game") { tap("park_pack_medium"); tap("park_level_24"); playPark(24, 3) },
+            park("park-hint") { tap("park_pack_expert"); tap("park_level_65"); tap("park_hint"); settle(2_500) },
+            park("park-solved") { tap("park_pack_easy"); tap("park_level_7"); playPark(7); settle(3_200) },
+            park("park-settings") { tap("park_account_settings") },
+            games("games-home", played = true),
+            games("games-search") { compose.onNodeWithTag("games_search").performTextReplacement("cross"); settle() },
+            games("games-five") { openGame("five"); "HOUSETRAIN".chunked(5).forEach { word -> word.forEach { tap("games_key_$it") }; tap("games_key_enter"); settle(1_600) } },
+            games("games-groups") { openGame("groups"); puzzleToday("groups").substringBefore('|').substringAfter(':').split(',').forEach { tap("games_groups_tile_$it") }; tap("games_groups_submit"); settle(2_500) },
+            games("games-quick") { openGame("quick"); fillCross("quick", 9); tap("games_quick_check"); settle(1_400) },
+            games("games-quick-win") { openGame("quick"); fillCross("quick", 99); settle(3_800) },
+            games("games-trail") { openGame("trail") },
+            games("games-wheel") { openGame("wheel"); wheelWord().forEach { tap("games_wheel_letter_${it.uppercaseChar()}") }; tapText(R.string.games_submit); settle(1_500) },
+            games("games-sudoku") { openGame("sudoku"); repeat(3) { tap("games_sudoku_hint") }; settle(900) },
+            games("games-loop") { openGame("loop"); (0..11 step 3).forEach { tap("games_loop_letter_$it") }; settle(600) },
+            games("games-tiles") { openGame("tiles"); (0..5).forEach { tap("games_tiles_tile_$it") }; settle(900) },
+            games("games-dots") { openGame("dots"); repeat(2) { tap("games_dots_hint") }; settle(1_200) },
+            games("games-cross") { openGame("cross"); fillCross("cross", 14); settle(700) },
+            games("games-rules") { openGame("five"); tap("games_rules") },
+            games("games-win") { openGame("five"); solveFive(); settle(2_600) },
             zen("zen-today"),
             zen("zen-breathe") { tap("zen_tab_breathe") },
             zen("zen-breathe-running") { 
@@ -262,8 +371,13 @@ class UiScreenGalleryTest {
                 settle()
             },
             safe("quick-menu-home", SafePage.Home, parts = 1) { tap("support_menu_toggle") },
-            safe("quick-menu-inner-page", SafePage.Hotlines, 1_200, parts = 1) { tap("support_menu_toggle") },
             safe("safety-plan", SafePage.SafetyPlan, 1_500, parts = 6),
+            // Ticks real steps, then returns to Home, which must show the same progress.
+            safe("home-plan-progress", SafePage.SafetyPlan, 1_500, parts = 1) {
+                repeat(3) { tap("safety_check_primary_documents_$it") }
+                tap("safety_back")
+                settle(2_000)
+            },
             safe("safety-plan-backup", SafePage.SafetyPlan, 1_500, parts = 1) { tap("safety_backup") },
             safe("live-location", SafePage.Location, 7_000),
             safe("live-location-full-map", SafePage.Location, 7_000, parts = 1) { tap("location_expand_map"); settle(1_500) },
@@ -311,17 +425,18 @@ class UiScreenGalleryTest {
             safe("activity", SafePage.Activity),
             safe("contacts", SafePage.Contacts),
             safe("settings", SafePage.Settings),
+            safe("home-cover-picker", SafePage.Settings, parts = 1) { tap("settings_tab_profile"); compose.onNodeWithTag("cover_choice_puzzle").performScrollTo(); settle() },
             settings("settings-profile", SettingsCategory.Profile),
             settings("settings-password", SettingsCategory.Password),
             settings("settings-privacy", SettingsCategory.Privacy),
             settings("settings-permissions", SettingsCategory.Permissions),
-            safe("helper", SafePage.Helper),
-            safe("helper-urgent", SafePage.Helper) { ask("I need help right now") },
-            safe("helper-who-to-contact", SafePage.Helper) { ask("Who can I stay with?") },
-            safe("helper-advice", SafePage.Helper) { ask("How do I plan to leave safely?") },
-            safe("helper-settings", SafePage.Helper) { tap("helper_settings") },
             safe("walkthrough", SafePage.Walkthrough),
             Shot("idle-lock-warning", content = { IdleLockWarningDialog(20, true, 120, {}, {}, {}) }),
+            Shot("home-update-available", parts = 1, update = SafeAppUpdateUi(false, false) {},
+                steps = { awaitTag("safe_update_reminder") }),
+            Shot("home-update-downloading", parts = 1, update = SafeAppUpdateUi(false, false, .45f) {},
+                steps = { awaitTag("safe_update_progress") }),
+            safe("sign-out-confirm", SafePage.Home, parts = 1) { tap("sign_out") },
         )
     }
 
@@ -399,7 +514,6 @@ class UiScreenGalleryTest {
             page("settings-profile", SafePage.Settings),
             page("settings-password", SafePage.Settings) { tap("settings_tab_password") },
             page("settings-permissions", SafePage.Settings) { tap("settings_tab_permissions") },
-            page("helper", SafePage.Helper),
             page("walkthrough", SafePage.Walkthrough),
             page("camera-permission", SafePage.Camera, parts = 1),
         )
@@ -423,7 +537,6 @@ class UiScreenGalleryTest {
             portal("chat-info") { tap("staff_tab_messages"); openChat("snapshot-staff", support = true); tap("open_chat_info") },
             portal("map") { tap("staff_tab_map"); settle(6_000) },
             portal("resources") { tap("staff_tab_resources"); settle(800) },
-            menu("helper", "staff_menu_helper"),
             menu("settings-profile", "staff_menu_settings"),
             menu("settings-password", "staff_menu_settings") { tap("settings_tab_password") },
             menu("settings-permissions", "staff_menu_settings") { tap("settings_tab_permissions") },
@@ -455,7 +568,6 @@ class UiScreenGalleryTest {
             },
             portal("staff-management") { tap("admin_menu_staff"); settle(1_200) },
             portal("safety-plan-inbox") { tap("admin_menu_plans"); settle(1_200) },
-            menu("helper", "admin_menu_helper"),
             menu("settings-profile", "admin_menu_settings"),
             menu("settings-password", "admin_menu_settings") { tap("settings_tab_password") },
             menu("settings-permissions", "admin_menu_settings") { tap("settings_tab_permissions") },
@@ -547,13 +659,6 @@ class UiScreenGalleryTest {
         phone = "", profileComplete = true, protected = false,
     )
 
-    private fun Steps.ask(question: String) {
-        compose.onNodeWithTag("helper_input").performTextInput(question)
-        tap("helper_send")
-        compose.waitUntil(20_000) { compose.onAllNodesWithTag("helper_typing").fetchSemanticsNodes().isEmpty() }
-        settle(3_500)
-    }
-
     private fun Steps.openChat(uid: String, support: Boolean) {
         val conversation = chat(uid, support)
         val other = conversation.participantIds.last()
@@ -619,22 +724,6 @@ class UiScreenGalleryTest {
     private val selfFeed = Feed(android.graphics.Color.rgb(96, 116, 104))
     private val remoteFeed = Feed(android.graphics.Color.rgb(58, 72, 84))
 
-    @Composable private fun CoachChat(pending: String?) = OliveCoverDesign {
-        Surface(Modifier.fillMaxSize(), color = FitnessBackground) {
-            Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
-                FitnessCoachFrame(onSettings = {}) {
-                    FitnessCoachChat(
-                        turns = listOf(
-                            CoachTurn("user", "I want to walk more this week."),
-                            CoachTurn("model", "**Great goal!** Here is a small plan:\n\n- Walk 10 minutes after lunch\n- Take the stairs once a day\n- Rest on Sunday\n\nReady for day one?"),
-                        ),
-                        pendingMessage = pending, draft = "", onDraftChange = {}, onSend = {}, billingBusy = false, error = null,
-                        appliedGoals = emptyMap(), proposed = if (pending == null) mapOf("steps" to 6_000) else emptyMap(), onApplyGoals = {},
-                    )
-                }
-            }
-        }
-    }
     private var outcomeState by mutableStateOf<VoipSessionState>(VoipSessionState.Idle)
 
     private fun connectedState(call: VoipCall, others: Int, video: VoipVideoState = VoipVideoState()) =
@@ -695,7 +784,9 @@ class UiScreenGalleryTest {
                     OliveTheme {
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                             val content = shot.content
-                            if (content == null) OliveRoot(session)
+                            if (content == null) CompositionLocalProvider(LocalSafeUpdatePreview provides shot.update) {
+                                OliveRoot(session)
+                            }
                             else CompositionLocalProvider(LocalQuickExit provides {}) { content(session) }
                         }
                     }

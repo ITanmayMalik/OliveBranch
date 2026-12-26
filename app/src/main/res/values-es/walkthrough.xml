@@ -20,8 +20,8 @@
     <string name="walkthrough_cat_account">Cuenta y seguridad</string>
 
     <string name="walkthrough_topic_cover_title">Pestañas de Ajustes y entrada secreta</string>
-    <string name="walkthrough_topic_cover_step_1">Elige Daily Digest, Olive Fitness o Zen en Ajustes para que el icono y nombre de la app pasen desapercibidos.</string>
-    <string name="walkthrough_topic_cover_step_2">En Daily Digest o Zen, escribe tu frase secreta en la búsqueda. En cualquier portada, puedes tocar dos veces la pequeña aceituna en su página de Cuenta o Ajustes.</string>
+    <string name="walkthrough_topic_cover_step_1">Elige Daily Digest, Olive Fitness, Zen, Park Out o Morning Puzzles en Ajustes para que el icono y nombre de la app pasen desapercibidos.</string>
+    <string name="walkthrough_topic_cover_step_2">En cualquier portada con búsqueda, escribe tu frase secreta en la búsqueda. En cualquier portada, puedes tocar dos veces la pequeña aceituna en su página de Cuenta o Ajustes. En Park Out y Morning Puzzles también puedes mantener pulsado 2 segundos el nombre de un nivel o juego abierto.</string>
     <string name="walkthrough_topic_cover_step_3">Supera tu PIN de 4–6 dígitos o el bloqueo del dispositivo Android para abrir Tu Espacio Seguro.</string>
 
     <string name="walkthrough_topic_exit_title">Atajos de Inicio y Salida rápida</string>

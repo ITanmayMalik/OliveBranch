@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_dots_how">Lay every domino from the tray on the board. Each domino covers two next-door squares.\nEach coloured area has a rule for its dots: a total, all equal, all different, or more or less than a number.\nDrag a domino onto the board, or tap it to turn it and then tap a square.\nTap a placed domino to take it back. A hint places one right domino and counts as a hint.</string>
+    <string name="games_dots_unavailable">This puzzle could not be loaded.</string>
+    <string name="games_dots_no_fit">That domino does not fit there</string>
+    <string name="games_dots_pick_first">Tap a domino in the tray first</string>
+    <string name="games_dots_rules_broken">Every domino is placed, but a rule is broken</string>
+    <string name="games_dots_hint_used">A domino is placed for you (a hint)</string>
+    <string name="games_dots_hint_none">Every domino is already right</string>
+    <string name="games_dots_place_here">Place the chosen domino here</string>
+    <string name="games_dots_turn">Turn the domino</string>
+    <string name="games_dots_tray_spoken">Domino with %1$d and %2$d dots</string>
+    <string name="games_dots_cell_empty">empty</string>
+    <string name="games_dots_cell_dots">%1$d dots</string>
+    <string name="games_dots_cell_spoken">Row %1$d, column %2$d, area %3$s, %4$s</string>
+    <string name="games_dots_rule_sum">total of %1$d</string>
+    <string name="games_dots_rule_equal">all equal</string>
+    <string name="games_dots_rule_different">all different</string>
+    <string name="games_dots_rule_more">each more than %1$d</string>
+    <string name="games_dots_rule_less">each less than %1$d</string>
+    <string name="games_dots_rule_free">no rule</string>
+</resources>

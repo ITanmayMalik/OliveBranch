@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitfood_eaten">Consommées</string>
+    <string name="fitfood_serving_less">Moins de portions</string>
+    <string name="fitfood_serving_more">Plus de portions</string>
+    <string name="fitfood_label_tile">Remplissez les valeurs avec une photo de l’étiquette, puis vérifiez-les.</string>
+    <string name="fitfood_label_filled">%1$d valeurs remplies à partir de l’étiquette</string>
+    <string name="fitfood_from_label">De l’étiquette</string>
+    <string name="fitfood_total">Total</string>
+    <string name="fitfood_kcal">kcal</string>
+    <string name="fitfood_meal">Repas</string>
+    <string name="fitfood_portion">Portion</string>
+    <string name="fitfood_details">Détails de l’aliment</string>
+    <string name="fitfood_nutrients">Nutriments par portion</string>
+    <string name="fitfood_calories_left">Calories restantes</string>
+    <string name="fitfood_of_goal">sur l’objectif de %1$s kcal</string>
+    <string name="fitfood_of">%1$s sur %2$s</string>
+</resources>

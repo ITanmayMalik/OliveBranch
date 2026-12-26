@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cover_guest_email">Email</string>
+    <string name="cover_guest_sign_out">Sign out</string>
+    <string name="cover_guest_required">Fill in every box.</string>
+</resources>

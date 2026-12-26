@@ -1,6 +1,15 @@
 // Checklists kept as plain "[ ] item" lines inside the note body, drawn as real checkboxes.
 package com.olive.app.ui.users.user.notes
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
+import com.olive.app.ui.shared.isMotionEnabled
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +43,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -111,7 +122,7 @@ internal fun withoutBlankChecks(body: String): String =
 internal fun withoutTrailingBlankChecks(body: String): String =
     body.split('\n').dropLastWhile { checkLine(it)?.text?.isBlank() == true }.joinToString("\n")
 
-/** Body text for a card whose owner has asked to see it. */
+/** Body text on a note card. */
 @Composable
 internal fun NoteBodyPreview(body: String, maxLines: Int, modifier: Modifier = Modifier) {
     val blocks = remember(body) { noteBlocks(body) }
@@ -140,11 +151,15 @@ internal fun NoteBodyPreview(body: String, maxLines: Int, modifier: Modifier = M
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
+                    // Spoken as text so the card's words are still read.
+                    val state = stringResource(
+                        if (block.done) R.string.notes_keep_checked else R.string.notes_keep_unchecked,
+                    )
                     Icon(
                         if (block.done) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
-                        stringResource(if (block.done) R.string.notes_keep_checked else R.string.notes_keep_unchecked),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
+                        null,
+                        tint = if (block.done) MaterialTheme.colorScheme.primary else Muted,
+                        modifier = Modifier.size(20.dp).semantics { text = AnnotatedString(state) },
                     )
                     Text(
                         block.text,
@@ -214,6 +229,7 @@ internal fun NoteChecklistEditor(
                         onValueChange = { update(replace(index, listOf(NoteBlock.Words(it)))) },
                         placeholder = { Text(stringResource(R.string.note)) },
                         textStyle = MaterialTheme.typography.bodyLarge,
+                        shape = MaterialTheme.shapes.medium,
                         colors = oliveTextFieldColors(),
                         enabled = enabled,
                         modifier = Modifier.fillMaxWidth().focusRequester(requester).keepVisibleWhileTyping(),
@@ -258,12 +274,29 @@ private fun ChecklistRow(
     onRemove: () -> Unit,
 ) {
     val itemLabel = stringResource(R.string.notes_keep_item)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val context = LocalContext.current
+    val motion = remember(context) { isMotionEnabled(context) }
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val pop = remember { Animatable(1f) }
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+    ) {
         Checkbox(
             checked = block.done,
-            onCheckedChange = onToggle,
+            onCheckedChange = { done ->
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onToggle(done)
+                // The box jumps a little when ticked.
+                if (motion) scope.launch {
+                    pop.snapTo(if (done) 1.35f else .85f)
+                    pop.animateTo(1f, spring(dampingRatio = .4f, stiffness = 500f))
+                }
+            },
             enabled = enabled,
-            modifier = Modifier.testTag("private_check_box")
+            modifier = Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value }.testTag("private_check_box")
                 .semantics { contentDescription = block.text.ifBlank { itemLabel } },
         )
         OutlinedTextField(
@@ -272,7 +305,9 @@ private fun ChecklistRow(
             placeholder = { Text(itemLabel) },
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 textDecoration = if (block.done) TextDecoration.LineThrough else null,
+                color = if (block.done) Muted else Ink,
             ),
+            shape = MaterialTheme.shapes.medium,
             colors = oliveTextFieldColors(),
             enabled = enabled,
             modifier = Modifier.weight(1f).focusRequester(requester).testTag("private_check_text").keepVisibleWhileTyping(),

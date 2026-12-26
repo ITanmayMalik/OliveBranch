@@ -35,28 +35,34 @@ class CameraUiTest : OliveUiTestBase() {
         val camera = compose.onNodeWithTag("camera_screen").getUnclippedBoundsInRoot()
         val exit = compose.onNodeWithTag("quick_exit").assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue(exit.bottom <= camera.bottom && exit.right - exit.left < camera.right - camera.left)
-        // Every capture control ends above the bottom-end Quick Exit, so nothing sits under it.
+        // Quick Exit shares the shutter row, opposite the flip button, and covers no capture control.
         listOf("camera_mode_photo", "camera_mode_video", "camera_mode_document", "camera_shutter", "camera_flip")
-            .forEach { assertAboveQuickExit(it, exit) }
+            .forEach { assertClearOfQuickExit(it, exit) }
+        val shutter = compose.onNodeWithTag("camera_shutter").getUnclippedBoundsInRoot()
+        val flip = compose.onNodeWithTag("camera_flip").getUnclippedBoundsInRoot()
+        assertTrue("Flip and Quick Exit sit on opposite sides of the shutter",
+            (flip.right <= shutter.left && exit.left >= shutter.right) ||
+                (flip.left >= shutter.right && exit.right <= shutter.left))
+        assertTrue("Quick Exit is in the shutter row", exit.top < shutter.bottom && exit.bottom > shutter.top)
         waitFor("camera_ready")
         compose.onNodeWithTag("camera_flip").assertIsDisplayed().performClick()
         waitFor("camera_ready")
         compose.onNodeWithTag("camera_shutter").assertIsDisplayed().performClick()
         waitFor("camera_save")
         compose.onNodeWithTag("camera_save").assertIsDisplayed()
-        assertAboveQuickExit("camera_save", exit)
-        assertAboveQuickExit("camera_retake", exit)
+        assertClearOfQuickExit("camera_save", quickExitBounds())
+        assertClearOfQuickExit("camera_retake", quickExitBounds())
         compose.onNodeWithTag("camera_retake").performClick()
         waitFor("camera_ready")
         compose.onNodeWithTag("camera_mode_video").performClick()
         compose.onNodeWithTag("camera_shutter").performClick()
         waitFor("camera_recording_active")
-        assertAboveQuickExit("camera_shutter", exit)
+        assertClearOfQuickExit("camera_shutter", quickExitBounds())
         Thread.sleep(3_000)
         compose.onNodeWithTag("camera_shutter").performClick()
         waitFor("camera_save")
         compose.onNodeWithTag("camera_save").assertIsDisplayed()
-        assertAboveQuickExit("camera_save", exit)
+        assertClearOfQuickExit("camera_save", quickExitBounds())
         compose.onNodeWithTag("camera_retake").performClick()
         waitFor("camera_ready")
 
@@ -65,20 +71,27 @@ class CameraUiTest : OliveUiTestBase() {
         compose.waitUntil(60_000) { compose.onAllNodesWithTag("camera_save").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("camera_save").performClick()
         waitFor("camera_upload_error")
-        assertAboveQuickExit("camera_upload_error", exit)
-        assertAboveQuickExit("camera_retake", exit)
+        assertClearOfQuickExit("camera_upload_error", quickExitBounds())
+        assertClearOfQuickExit("camera_retake", quickExitBounds())
         compose.onNodeWithTag("camera_retake").performClick()
         compose.onNodeWithTag("camera_upload_error").assertDoesNotExist()
     }
 
+    /** Where Quick Exit is now. It moves between the capture row and the review buttons. */
+    private fun quickExitBounds() = compose.onNodeWithTag("quick_exit").assertIsDisplayed().getUnclippedBoundsInRoot()
+
     /**
-     * Fails when the control is not fully displayed or when any part of it sits at or below the top of Quick Exit.
+     * Fails when the control is not fully displayed or when any part of it sits under Quick Exit.
      *
      * @param tag Test tag of the control.
      * @param exit Bounds of Quick Exit in the window.
      */
-    private fun assertAboveQuickExit(tag: String, exit: DpRect) {
+    private fun assertClearOfQuickExit(tag: String, exit: DpRect) {
         val control = compose.onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertTrue("$tag sits under Quick Exit", control.bottom <= exit.top)
+        assertTrue(
+            "$tag sits under Quick Exit",
+            control.bottom <= exit.top || control.top >= exit.bottom ||
+                control.right <= exit.left || control.left >= exit.right,
+        )
     }
 }

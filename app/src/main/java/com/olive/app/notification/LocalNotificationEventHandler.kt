@@ -246,6 +246,7 @@ object LocalNotificationEventHandler {
     ) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
         val conversationId = data["conversationId"].orEmpty()
+        if (com.olive.app.data.checkin.CheckInReminders.onPush(context, uid, data)) return
         if (data["type"] == "emergency") {
             if (data["recipientId"] == uid && !data["emergencyId"].isNullOrBlank()) {
                 OliveNotificationManager.showSafeUpdate(context, R.string.emergency_admin_notification, "emergency:$uid:${data["emergencyId"]}")
@@ -461,7 +462,7 @@ object OliveNotificationManager {
             context, callId.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_CALL_INVITES)
-            .setSmallIcon(R.drawable.ic_notification_olive)
+            .setSmallIcon(CoverNotificationIdentity.smallIcon(context, R.drawable.ic_notification_olive))
             .setContentTitle(if (CoverNotificationIdentity.isDisguised(context)) CoverNotificationIdentity.title(context) else context.getString(if (video) R.string.call_incoming_video else R.string.ui_incoming_call))
             .setContentText(context.getString(if (CoverNotificationIdentity.isDisguised(context)) R.string.notification_neutral_update else R.string.ui_open_olive_to_respond_to_this_call))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -494,7 +495,7 @@ object OliveNotificationManager {
             context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_SAFE_UPDATES)
-            .setSmallIcon(R.drawable.ic_notification_olive_branch)
+            .setSmallIcon(CoverNotificationIdentity.smallIcon(context))
             .setContentTitle(if (CoverNotificationIdentity.isDisguised(context)) CoverNotificationIdentity.title(context) else context.getString(R.string.notification_safe_app_updates))
             .setContentText(context.getString(if (CoverNotificationIdentity.isDisguised(context)) R.string.notification_neutral_update else body))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -570,7 +571,7 @@ internal object CoverNotificationIdentity {
      * Persists the active cover type and role so background location notifications stay disguised.
      *
      * @param context Android context used to access notification identity preferences.
-     * @param cover Selected cover experience ([CoverType.FITNESS], [CoverType.NEWS] or [CoverType.ZEN]).
+     * @param cover Selected cover experience ([CoverType.FITNESS], [CoverType.NEWS], [CoverType.ZEN], [CoverType.PUZZLE] or [CoverType.GAMES]).
      * @param role Active account role controlling whether notifications use disguised copy.
      */
     fun save(context: Context, cover: CoverType, role: AccountRole) {
@@ -595,7 +596,7 @@ internal object CoverNotificationIdentity {
      * @param context Android context used to read saved notification identity preferences.
      * @return Name of the stored [CoverType], defaulting to [CoverType.FITNESS].
      */
-    private fun selectedCover(context: Context): String =
+    internal fun selectedCover(context: Context): String =
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
             .getString(KEY_COVER, CoverType.FITNESS.name) ?: CoverType.FITNESS.name
 
@@ -609,9 +610,26 @@ internal object CoverNotificationIdentity {
         when (selectedCover(context)) {
             CoverType.NEWS.name -> R.string.ui_daily_digest
             CoverType.ZEN.name -> R.string.zen_app_name
+            CoverType.PUZZLE.name -> R.string.park_app_name
+            CoverType.GAMES.name -> R.string.games_app_name
             else -> R.string.olive_fitness
         },
     )
+
+    /**
+     * Returns the status bar icon, which matches the cover while notifications are disguised.
+     *
+     * @param context Android context used to read cover preferences.
+     * @param standard Olive Branch icon used for roles without a cover.
+     */
+    fun smallIcon(context: Context, standard: Int = R.drawable.ic_notification_olive_branch): Int =
+        if (!isDisguised(context)) standard else when (selectedCover(context)) {
+            CoverType.NEWS.name -> R.drawable.ic_notification_cover_news
+            CoverType.ZEN.name -> R.drawable.ic_notification_cover_zen
+            CoverType.PUZZLE.name -> R.drawable.ic_notification_cover_puzzle
+            CoverType.GAMES.name -> R.drawable.ic_notification_cover_games
+            else -> R.drawable.ic_notification_cover_fitness
+        }
 
     /**
      * Returns the body text used for the ongoing foreground location sharing notification.
@@ -625,6 +643,8 @@ internal object CoverNotificationIdentity {
             when (selectedCover(context)) {
                 CoverType.NEWS.name -> R.string.location_notification_news_text
                 CoverType.ZEN.name -> R.string.zen_background_notification
+                CoverType.PUZZLE.name -> R.string.park_background_notification
+                CoverType.GAMES.name -> R.string.games_background_notification
                 else -> R.string.location_notification_fitness_text
             },
         )

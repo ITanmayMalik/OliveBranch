@@ -1,22 +1,30 @@
-// Shows the calorie, macro and other nutrient totals for today.
+// The food diary's summary in the Rings look: calorie donut by meal, macro bars, water and other nutrients.
 package com.olive.app.ui.covers.fitness
 
+import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveTextButton as TextButton
+import com.olive.app.R
+import com.olive.app.ui.shared.LARGE_TEXT_SCALE
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.LocalDrink
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,185 +34,243 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.olive.app.R
-import com.olive.app.ui.shared.*
-import com.olive.app.ui.shared.LocalizedIcon as Icon
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.semantics.*
 
 /**
- * Renders the daily nutrition card composable.
+ * The calorie card: a donut split by meal with the eaten calories in its middle, and the calories left
+ * beside it. A colour key for the meals sits underneath.
  *
- * @param snapshot Fitness snapshot supplying the nutrition totals.
+ * @param snapshot Fitness snapshot supplying the calorie totals and each meal's foods.
  */
 @Composable
-internal fun DailyNutritionCard(snapshot: FitnessSnapshot) {
-    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-        CaloriesOverview(snapshot)
-        MacroOverview(snapshot)
-    }
-}
-
-/**
- * Shows calories logged and progress toward the daily calorie goal.
- *
- * @param snapshot Fitness snapshot supplying the calorie totals.
- */
-@Composable
-private fun CaloriesOverview(snapshot: FitnessSnapshot) {
+internal fun CaloriesHero(snapshot: FitnessSnapshot) {
     val totals = snapshot.nutrition
     val profile = snapshot.profile
     val caloriesLabel = stringResource(R.string.calories)
-    val remaining = (profile.calorieGoal - totals.calories).coerceAtLeast(0f)
-    val remainingLabel = stringResource(R.string.fitness_diary_remaining, remaining.displayAmount())
-    FitnessFoodCard {
-        Column(
-            Modifier.fillMaxWidth().padding(OliveSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
-        ) {
-            Column(
-                Modifier.fillMaxWidth().clearAndSetSemantics {
-                    contentDescription = "$caloriesLabel, " +
-                        "${totals.calories.displayAmount()} / ${profile.calorieGoal} kcal, $remainingLabel"
-                },
-                verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
-            ) {
+    val eaten = totals.calories
+    val remaining = (profile.calorieGoal - eaten).coerceAtLeast(0f)
+    val remainingText = remaining.displayAmount()
+    val summary = "$caloriesLabel, ${eaten.displayAmount()} / ${profile.calorieGoal} kcal, " +
+        stringResource(R.string.fitness_diary_remaining, remainingText)
+    // Each meal takes its share of the goal. Past the goal, the ring is full and the shares are scaled to fit it.
+    val denominator = maxOf(profile.calorieGoal.toFloat(), eaten, 1f)
+    val segments = ArrayList<Pair<Float, Color>>()
+    for (meal in MealType.entries) {
+        val kcal = snapshot.foodsToday.filter { it.meal == meal }.sumOf { (it.food.calories * it.servings).toDouble() }.toFloat()
+        segments += (kcal / denominator) to meal.tone.vivid
+    }
+    val track = FitColors.track
+    FitCard(padding = FitSpace.lg, spacing = FitSpace.lg) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FitSpace.lg)) {
+            CalorieRing(segments, track, summary, Modifier.size(150.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        eaten.displayAmount(),
+                        style = MaterialTheme.typography.titleLarge.tabularDigits,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = FitColors.ink,
+                        maxLines = 1,
+                    )
+                    Text(stringResource(R.string.fitfood_eaten), style = MaterialTheme.typography.labelMedium, color = FitColors.subtle)
+                }
+            }
+            Column(Modifier.weight(1f)) {
                 Text(
-                    remainingLabel,
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.headlineLarge.tabularDigits.balancedHeadline,
+                    stringResource(R.string.fitfood_calories_left),
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
+                    color = FitColors.subtle,
                 )
-                Text(caloriesLabel, style = MaterialTheme.typography.labelLarge, color = FitnessSubtle)
-                Text(totals.calories.displayAmount(), style = MaterialTheme.typography.titleLarge.tabularDigits, fontWeight = FontWeight.Bold)
                 Text(
-                    stringResource(R.string.calorie_goal) + " · " +
-                        stringResource(R.string.fitness_diary_energy, profile.calorieGoal.toString()),
-                    style = MaterialTheme.typography.bodySmall.tabularDigits,
-                    color = FitnessSubtle,
+                    remainingText,
+                    style = MaterialTheme.typography.displaySmall.tabularDigits,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = FitTone.Sky.solid,
+                    maxLines = 1,
+                )
+                Text(
+                    stringResource(R.string.fitfood_of_goal, profile.calorieGoal),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = FitColors.subtle,
                 )
             }
-            val calorieProgress = (totals.calories / profile.calorieGoal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-            LinearProgressIndicator(
-                progress = { calorieProgress },
-                modifier = Modifier.fillMaxWidth().height(12.dp).clip(CircleShape)
-                    .clearAndSetSemantics { },
-                trackColor = OliveProgressTrack,
-                gapSize = 0.dp,
-                drawStopIndicator = {},
-            )
+        }
+        MealKey()
+        MacroBars(snapshot)
+    }
+}
+
+/** The colour of each meal in the donut, two to a row, with its name. */
+@Composable
+private fun MealKey() {
+    MealType.entries.chunked(2).forEach { pair ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FitSpace.md)) {
+            pair.forEach { meal ->
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(FitSpace.sm),
+                ) {
+                    Spacer(Modifier.size(12.dp).background(meal.tone.vivid, CircleShape))
+                    Text(meal.localizedName(), style = MaterialTheme.typography.bodyMedium, color = FitColors.ink)
+                }
+            }
         }
     }
 }
 
 /**
- * Shows carbohydrates, fat, and protein against their daily goals.
+ * One thick donut split into arcs, one per segment, on a track. The first segment starts at the top.
+ * The arcs are the only part described as the summary; the text placed in the middle stays readable on its own.
  *
- * @param snapshot Fitness snapshot supplying the macro totals.
+ * @param segments Share of the ring for each arc, with its colour. The shares add up to at most one.
+ * @param track Colour of the part of the ring nothing has filled.
+ * @param description What the ring says for screen readers.
+ * @param content Placed in the middle of the ring.
  */
 @Composable
-private fun MacroOverview(snapshot: FitnessSnapshot) {
+private fun CalorieRing(
+    segments: List<Pair<Float, Color>>,
+    track: Color,
+    description: String,
+    modifier: Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val reveal = rememberFitProgress(1f)
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().clearAndSetSemantics { contentDescription = description }) {
+            val stroke = 16.dp.toPx()
+            val inset = stroke / 2f
+            val arc = Size(size.width - inset * 2f, size.height - inset * 2f)
+            val corner = Offset(inset, inset)
+            drawArc(track, 0f, 360f, false, corner, arc, style = Stroke(stroke))
+            var start = -90f
+            segments.forEach { (share, color) ->
+                val sweep = 360f * share * reveal.value
+                if (sweep > 0f) drawArc(color, start, sweep, false, corner, arc, style = Stroke(stroke))
+                start += sweep
+            }
+        }
+        content()
+    }
+}
+
+/** Protein, carbohydrate and fat, each as a bar against its daily goal. */
+@Composable
+private fun MacroBars(snapshot: FitnessSnapshot) {
     val totals = snapshot.nutrition
     val profile = snapshot.profile
-    FitnessFoodCard {
-        Column(
-            Modifier.fillMaxWidth().padding(OliveSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
-        ) {
-            NutritionProgress(stringResource(R.string.carbohydrates), totals.carbohydrateGrams,
-                profile.carbohydrateGoal, CarbohydrateGold)
-            NutritionProgress(stringResource(R.string.fat), totals.fatGrams, profile.fatGoal, FatPlum)
-            NutritionProgress(stringResource(R.string.protein), totals.proteinGrams, profile.proteinGoal,
-                ProteinGreen)
+    Column(verticalArrangement = Arrangement.spacedBy(FitSpace.md)) {
+        NutritionProgress(stringResource(R.string.protein), totals.proteinGrams, profile.proteinGoal, FitTone.Sky)
+        NutritionProgress(stringResource(R.string.carbohydrates), totals.carbohydrateGrams, profile.carbohydrateGoal, FitTone.Teal)
+        NutritionProgress(stringResource(R.string.fat), totals.fatGrams, profile.fatGoal, FitTone.Ember)
+    }
+}
+
+/**
+ * Today's water: the total against the goal, which opens the custom amounts, and two quick buttons.
+ *
+ * @param enabled Whether the buttons accept input.
+ * @param onAddWater Receives the amount in millilitres and the daily goal.
+ */
+@Composable
+internal fun WaterCard(snapshot: FitnessSnapshot, enabled: Boolean, onAddWater: (Int, Int) -> Unit) {
+    val goal = snapshot.profile.waterGoalMl
+    val quick: @Composable (Modifier) -> Unit = { modifier ->
+        listOf(250, 500).forEach { amount ->
+            FitButton(
+                onClick = { onAddWater(amount, goal) }, enabled = enabled, tone = FitTone.Teal, modifier = modifier,
+                contentPadding = PaddingValues(horizontal = 14.dp),
+            ) { Text("+$amount", fontWeight = FontWeight.Bold) }
+        }
+    }
+    val large = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    FitCard(padding = FitSpace.md) {
+        if (large) {
+            WaterTracker(snapshot.waterTodayMl, goal, enabled, onAddWater)
+            Row(horizontalArrangement = Arrangement.spacedBy(FitSpace.sm)) { quick(Modifier.weight(1f)) }
+        } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FitSpace.sm)) {
+            Box(Modifier.weight(1f)) { WaterTracker(snapshot.waterTodayMl, goal, enabled, onAddWater) }
+            quick(Modifier)
         }
     }
 }
 
 /**
  * Shows the expandable breakdown of additional nutrients.
+ *
+ * @param totals Nutrient totals for today.
  */
 @Composable
 internal fun OtherNutrients(totals: NutritionTotals) {
     var nutrientsExpanded by rememberSaveable { mutableStateOf(false) }
-    FitnessFoodCard {
-        Column(Modifier.fillMaxWidth().padding(horizontal = OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-            TextButton(onClick = { nutrientsExpanded = !nutrientsExpanded }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.nutrition_other_nutrients), modifier = Modifier.weight(1f))
-                Icon(if (nutrientsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
-            }
-            if (nutrientsExpanded) {
-                HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
-                NutritionAmountRow(stringResource(R.string.saturated_fat), totals.saturatedFatGrams, "g")
-                NutritionAmountRow(stringResource(R.string.trans_fat), totals.transFatGrams, "g")
-                NutritionAmountRow(stringResource(R.string.fiber), totals.fiberGrams, "g")
-                NutritionAmountRow(stringResource(R.string.sugar), totals.sugarGrams, "g")
-                NutritionAmountRow(stringResource(R.string.sodium), totals.sodiumMilligrams, "mg")
-                NutritionAmountRow(stringResource(R.string.cholesterol), totals.cholesterolMilligrams, "mg")
-                NutritionAmountRow(stringResource(R.string.potassium), totals.potassiumMilligrams, "mg")
-                Spacer(Modifier.height(4.dp))
-            }
+    FitCard(padding = FitSpace.sm) {
+        TextButton(onClick = { nutrientsExpanded = !nutrientsExpanded }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.nutrition_other_nutrients), modifier = Modifier.weight(1f), color = FitColors.ink)
+            Icon(if (nutrientsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
+        }
+        if (nutrientsExpanded) {
+            HorizontalDivider(thickness = 0.5.dp, color = FitColors.hairline)
+            NutritionAmountRow(stringResource(R.string.saturated_fat), totals.saturatedFatGrams, "g")
+            NutritionAmountRow(stringResource(R.string.trans_fat), totals.transFatGrams, "g")
+            NutritionAmountRow(stringResource(R.string.fiber), totals.fiberGrams, "g")
+            NutritionAmountRow(stringResource(R.string.sugar), totals.sugarGrams, "g")
+            NutritionAmountRow(stringResource(R.string.sodium), totals.sodiumMilligrams, "mg")
+            NutritionAmountRow(stringResource(R.string.cholesterol), totals.cholesterolMilligrams, "mg")
+            NutritionAmountRow(stringResource(R.string.potassium), totals.potassiumMilligrams, "mg")
         }
     }
 }
 
 /**
- * Shows eaten, target, and remaining calories in one row.
+ * One nutrient name with its amount, read out as one phrase.
  *
- * @param label Caption for the calorie figure shown in the row.
+ * @param label Name of the nutrient.
  */
 @Composable
 private fun NutritionAmountRow(label: String, value: Float, unit: String) {
     Row(
-        Modifier.fillMaxWidth().clearAndSetSemantics {
+        Modifier.fillMaxWidth().padding(vertical = FitSpace.xs).clearAndSetSemantics {
             contentDescription = "$label, ${value.displayAmount()} $unit"
         },
-        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        horizontalArrangement = Arrangement.spacedBy(FitSpace.md),
     ) {
-        Text(label, Modifier.weight(1f), color = FitnessSubtle, style = MaterialTheme.typography.bodyMedium)
-        Text("${value.displayAmount()} $unit", style = MaterialTheme.typography.bodyMedium.tabularDigits)
+        Text(label, Modifier.weight(1f), color = FitColors.subtle, style = MaterialTheme.typography.bodyMedium)
+        Text("${value.displayAmount()} $unit", color = FitColors.ink, style = MaterialTheme.typography.bodyMedium.tabularDigits)
     }
 }
+
 /**
- * Draws progress toward one calorie or macro goal.
+ * Progress toward one macro goal: its name, the amount against the goal, and a bar.
  *
  * @param label Caption naming the goal being tracked.
- * @param modifier Modifier applied to the progress indicator.
+ * @param tone Colour of the bar.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NutritionProgress(label: String, value: Float, goal: Int, tint: Color) {
+private fun NutritionProgress(label: String, value: Float, goal: Int, tone: FitTone) {
     val progress = (value / goal.coerceAtLeast(1)).coerceIn(0f, 1f)
     Column(
         modifier = Modifier.fillMaxWidth().clearAndSetSemantics {
             contentDescription = "$label, ${value.displayAmount()} / $goal g"
         },
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        verticalArrangement = Arrangement.spacedBy(FitSpace.sm),
     ) {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-            ) {
-                Spacer(Modifier.size(12.dp).background(tint, CircleShape))
-                Text(label, style = MaterialTheme.typography.titleSmall)
-            }
-            Text("${value.displayAmount()} / $goal g", style = MaterialTheme.typography.titleSmall.tabularDigits)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Text(label, style = MaterialTheme.typography.titleSmall, color = FitColors.ink)
+            Text(
+                stringResource(R.string.fitfood_of, value.displayAmount(), "$goal g"),
+                style = MaterialTheme.typography.titleSmall.tabularDigits,
+                color = FitColors.subtle,
+            )
         }
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).clearAndSetSemantics { },
-            color = tint,
-            trackColor = OliveProgressTrack,
-            gapSize = 0.dp,
-            drawStopIndicator = {},
-        )
+        FitProgressBar(progress, tone = tone, thickness = 10.dp)
     }
 }

@@ -615,7 +615,7 @@ internal fun AccessibleMessage(
         }
         return
     }
-    val semantics = modifier.semantics {
+    val semantics = modifier.oliveEaseIn().semantics {
         if (visible) {
             liveRegion = LiveRegionMode.Polite
         } else hideFromAccessibility()

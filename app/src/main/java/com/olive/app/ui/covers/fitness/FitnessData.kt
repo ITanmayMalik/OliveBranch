@@ -32,7 +32,7 @@ internal class FitnessStore(private val context: Context, private val accountId:
     /**
      * Saves calorie, macro, activity, and body goals for the fitness cover.
      */
-    fun saveProfile(value: FitnessProfile, coachUpdateDate: LocalDate? = null) = preferences.edit {
+    fun saveProfile(value: FitnessProfile) = preferences.edit {
         putFloat("weight_kg", value.weightKg.coerceIn(30f, 300f))
         putFloat("height_cm", value.heightCm.coerceIn(100f, 230f))
         putInt("step_goal", value.stepGoal.coerceIn(500, 100_000))
@@ -41,7 +41,6 @@ internal class FitnessStore(private val context: Context, private val accountId:
         putInt("carbohydrate_goal", value.carbohydrateGoal.coerceIn(10, 2_000))
         putInt("fat_goal", value.fatGoal.coerceIn(10, 1_000))
         putInt("water_goal_ml", value.waterGoalMl.coerceIn(250, 10000))
-        coachUpdateDate?.let { putString("coach_goal_update", it.toString()) }
     }
 
     /**
@@ -166,29 +165,10 @@ internal class FitnessStore(private val context: Context, private val accountId:
                 proteinGrams = dailySnapshot.nutrition.proteinGrams,
                 carbohydrateGrams = dailySnapshot.nutrition.carbohydrateGrams,
                 fatGrams = dailySnapshot.nutrition.fatGrams,
+                waterMl = waterTotal(date),
             )
         }
     }
-
-    /**
-     * Reads up to 14 days of logged activity and meals for the coach.
-     *
-     * @param today Most recent date to include, even if today's log is still empty.
-     * @return Chronological entries with missing activity or nutrition kept separate from zero.
-     */
-    fun coachHistory(today: LocalDate = LocalDate.now()): List<FitnessCoachDay> =
-        (FITNESS_COACH_HISTORY_DAYS - 1 downTo 0).mapNotNull { daysAgo ->
-            val date = today.minusDays(daysAgo.toLong())
-            val steps = activitySteps(date).takeIf {
-                preferences.contains(activityStepsKey(date)) || preferences.contains(legacyStepsKey(date))
-            }
-            val meals = foods(date)
-            if (steps == null && meals.isEmpty() && date != today) return@mapNotNull null
-            val nutrition = meals.takeIf { it.isNotEmpty() }?.nutritionTotals()
-            val foodNames = meals.asSequence().map { it.food.name.trim().take(60) }
-                .filter { it.isNotEmpty() }.distinct().take(8).toList()
-            FitnessCoachDay(date, steps, nutrition, foodNames)
-        }
 
     /**
      * Phone fitness users, counts phone steps only while a worn watch is not actively reporting.
@@ -913,6 +893,7 @@ internal data class FitnessHistoryDay(
     val proteinGrams: Float,
     val carbohydrateGrams: Float,
     val fatGrams: Float,
+    val waterMl: Int = 0,
 )
 
 internal object FitnessHistory {

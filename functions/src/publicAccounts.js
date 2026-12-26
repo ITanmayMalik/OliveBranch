@@ -1,8 +1,8 @@
 // Users and safe contacts: creates accounts with usernames unique across all roles.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {auth, db, FieldValue} = require("./firebaseAdminClient");
-const {normalizedUsername, normalizedRole, validPassword, signInEmail} = require("./accountPolicy");
-const {usernameExistsGlobally} = require("./accountStorage");
+const {text, normalizedUsername, normalizedRole, validPassword, signInEmail, roleFromUser, profileComplete} = require("./accountPolicy");
+const {usernameExistsGlobally, readProfile} = require("./accountStorage");
 
 exports.createPublicAccount = onCall(async (request) => {
   const input = request.data || {};
@@ -50,3 +50,22 @@ exports.createPublicAccount = onCall(async (request) => {
   }
 });
 
+
+// Copies the caller's own saved profile details into their admin directory row after onboarding or an edit.
+exports.syncAccountSummary = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  const user = await auth.getUser(request.auth.uid);
+  const role = roleFromUser(user);
+  const username = text(user.displayName, 24).toLowerCase();
+  if ((role !== "USER" && role !== "SAFE_CONTACT") || !username) return {updated: false};
+  const directory = db.collection("accountDirectory").doc(username);
+  const [row, profile] = await Promise.all([directory.get(), readProfile(user.uid)]);
+  if (!profile || row.data()?.uid !== user.uid) return {updated: false};
+  await directory.set({
+    fullName: text(profile.fullName, 120),
+    contactEmail: text(profile.email, 254),
+    phone: text(profile.phone, 40),
+    profileComplete: profileComplete(role, profile),
+  }, {merge: true});
+  return {updated: true};
+});

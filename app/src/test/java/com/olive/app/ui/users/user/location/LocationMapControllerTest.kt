@@ -154,7 +154,7 @@ class LocationMapControllerTest {
         controller.startSharingWith(config, listOf(friend), 10000, { true }, "Permission denied", "Unable to start",
             onError = { callback = it })
         assertEquals(listOf(listOf(friend), emptyList()), source.recipientUpdates)
-        assertEquals("Friend has no usable key", callback)
+        assertEquals("Unable to start", callback)
         assertFalse(controller.state.working)
         assertFalse(controller.state.liveActive)
         controller.selectContact("trusted", false)
@@ -405,6 +405,11 @@ class LocationMapControllerTest {
                 map.clearPrivateDestination()
                 map.selectPrivateDestination("Library", 53.6, -113.6)
                 assertFalse(map.consumePendingAutoStart())
+                map.queuePrivateDestination("Clinic", 53.5, -113.5, autoStart = true)
+                map.requestContactPlace(ContactPlaceRequest("trusted", "Trusted"))
+                map.forgetWaitingPlaces()
+                assertFalse(map.consumePendingAutoStart())
+                assertNull(map.takeContactPlace())
 
                 map.selectPrivateDestination("Edmonton City Hall", 53.5459, -113.4903)
                 map.startNavigation("No key", "Unavailable", "Route failed")

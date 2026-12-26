@@ -1,16 +1,17 @@
 package com.olive.app.ui.users.user.account
 
+import com.olive.app.ui.users.user.dashboard.HomeToolRow
+import com.olive.app.ui.users.user.dashboard.HomeToolGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -25,12 +26,12 @@ import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.onboarding.ProfilePhotoAvatar
 import com.olive.app.ui.users.shared.onboarding.rememberProfilePhoto
 
-/** Icon and accent colour that identify a settings group. */
-private fun SettingsCategory.look(): Pair<ImageVector, Color> = when (this) {
-    SettingsCategory.Profile -> Icons.Outlined.PersonOutline to OliveTileColor.Sky
-    SettingsCategory.Password -> Icons.Outlined.Key to OliveTileColor.Plum
-    SettingsCategory.Privacy -> Icons.Outlined.LockClock to OliveTileColor.Teal
-    SettingsCategory.Permissions -> Icons.Outlined.Tune to OliveTileColor.Honey
+/** Icon and tint that identify a settings group, in the list and on its own page. */
+internal fun SettingsCategory.look(): Pair<ImageVector, OliveTint> = when (this) {
+    SettingsCategory.Profile -> Icons.Outlined.PersonOutline to OliveTint.Sky
+    SettingsCategory.Password -> Icons.Outlined.Key to OliveTint.Plum
+    SettingsCategory.Privacy -> Icons.Outlined.LockClock to OliveTint.Teal
+    SettingsCategory.Permissions -> Icons.Outlined.Tune to OliveTint.Gold
 }
 
 /**
@@ -57,36 +58,23 @@ internal fun SettingsGroups(session: SessionViewModel, profile: UserProfile, cho
         verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
         @Composable
-        fun group(tab: SettingsCategory, info: String, divider: Boolean) {
+        fun group(tab: SettingsCategory, info: String, first: Boolean = false, last: Boolean = false) {
             val (icon, tint) = tab.look()
-            OliveRow(
-                text(tab.label),
+            HomeToolRow(
+                text(tab.label), icon, tint,
                 Modifier.testTag(tab.tag).walkthroughTarget(tab.tag),
-                icon = icon,
-                iconTint = tint,
-                subtitle = info,
-                divider = divider,
-                onClick = { choose(tab) },
-            )
+                subtitle = info, first = first, last = last,
+            ) { choose(tab) }
         }
         SettingsProfileCard(session, profile)
         UpdateAppSection()
-        OliveSection(title = text(R.string.nav_groups)) {
-            group(SettingsCategory.Profile, session.coverType.localizedTitle(text) + " · " + entryMethod, divider = true)
-            group(SettingsCategory.Password, text(R.string.settings_password_info), divider = false)
+        HomeToolGroup(text(R.string.nav_groups)) {
+            group(SettingsCategory.Profile, session.coverType.localizedTitle(text) + " · " + entryMethod, first = true)
+            group(SettingsCategory.Password, text(R.string.settings_password_info), last = true)
         }
-        OliveSection(title = text(R.string.nav_device)) {
-            group(SettingsCategory.Privacy, text(R.string.settings_lock_after, duration), divider = true)
-            group(SettingsCategory.Permissions, text(R.string.settings_permissions_info), divider = true)
-            OliveRow(
-                text(R.string.camera_title),
-                Modifier.testTag("settings_camera"),
-                icon = Icons.Outlined.PhotoCamera,
-                iconTint = OliveTileColor.Leaf,
-                subtitle = text(R.string.list_account_camera_info),
-                divider = false,
-                onClick = { session.navigation.openSafePage(SafePage.Camera) },
-            )
+        HomeToolGroup(text(R.string.nav_device), Modifier.padding(top = OliveSpace.xs)) {
+            group(SettingsCategory.Privacy, text(R.string.settings_lock_after, duration), first = true)
+            group(SettingsCategory.Permissions, text(R.string.settings_permissions_info), last = true)
         }
         AppVersionFooter()
     }
@@ -97,23 +85,27 @@ internal fun SettingsGroups(session: SessionViewModel, profile: UserProfile, cho
 private fun SettingsProfileCard(session: SessionViewModel, profile: UserProfile) {
     val photo = rememberProfilePhoto(session.coverAccountId)
     val name = profile.fullName.ifBlank { profile.username }
-    // A block of colour at the top of the page. It stops short of the pull chain, which hangs at the top end.
-    OliveBlock(
+    // The card at the top of the page. The pull chain hangs over its end; only the ball takes the tap.
+    OliveActionSurface(
         onClick = { session.navigation.openSafePage(SafePage.Profile) },
-        tint = OliveTint.Mint,
-        modifier = Modifier.fillMaxWidth().padding(end = SettingsChainReserve).testTag("settings_profile_card"),
-        curve = OliveCurve.BottomEnd,
+        modifier = Modifier.fillMaxWidth().testTag("settings_profile_card"),
+        shape = oliveBlockShape(),
+        contentColor = Ink,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-            ProfilePhotoAvatar(photo.image, name, 72.dp)
+        Row(
+            Modifier.fillMaxWidth().oliveWash(OliveTint.Olive).padding(OliveSpace.lg),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        ) {
+            Box(Modifier.border(2.5.dp, OliveTint.Olive.solid, CircleShape).padding(5.dp)) {
+                ProfilePhotoAvatar(photo.image, name, 66.dp)
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(stringResource(R.string.my_profile), style = MaterialTheme.typography.bodyMedium, color = Muted)
             }
-            Icon(
-                Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.outline,
-            )
+            // Room for the chain, so it never covers the name.
+            Spacer(Modifier.width(SettingsChainReserve - OliveSpace.xxl))
         }
     }
 }

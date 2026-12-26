@@ -1,6 +1,15 @@
 // Safe app PIN setup and lock prompt screens.
 package com.olive.app.ui.users.shared.auth
 
+import com.olive.app.ui.shared.rememberOliveMotion
+import com.olive.app.ui.shared.OliveTint
+import com.olive.app.ui.shared.OliveShapeIcon
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +31,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,11 +65,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.security.InputPolicy
-import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveNotice
 import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
-import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.oliveErrorShake
 import com.olive.app.ui.shared.rememberResourceText
@@ -112,6 +118,7 @@ internal fun AppPinSetup(session: SessionViewModel, onBack: () -> Unit) {
         OnboardingTitle(
             uiText(R.string.entry_setup_title), uiText(R.string.v4_pin_hint),
             stringResource(R.string.olive_branch),
+            icon = Icons.Outlined.Lock,
         )
         OnboardingProgress(
             completedBeforePin + listOf(pinValid, confirmationValid).count { it },
@@ -198,6 +205,7 @@ internal fun PinPrompt(session: SessionViewModel) {
                 stringResource(R.string.entry_device_lock),
                 stringResource(R.string.entry_restore_lock),
                 stringResource(R.string.olive_branch),
+                icon = Icons.Outlined.Lock,
             )
             OliveNotice(
                 stringResource(R.string.entry_missing_backup_pin),
@@ -277,6 +285,12 @@ internal fun SystemPinPrompt(session: SessionViewModel, challenge: Int) {
         }
         openedKeyboard = true
     }
+    val motion = rememberOliveMotion()
+    val edge by animateColorAsState(
+        if (pinError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+        if (motion) tween(180) else snap(),
+        label = "PIN field edge",
+    )
     FormColumn {
         Column(
             Modifier.align(Alignment.CenterHorizontally).widthIn(max = 360.dp)
@@ -284,7 +298,7 @@ internal fun SystemPinPrompt(session: SessionViewModel, challenge: Int) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         ) {
-            OliveIconBadge(Icons.Outlined.Lock, OliveTileColor.Leaf, 64.dp)
+            OliveShapeIcon(Icons.Outlined.Lock, OliveTint.Olive, CircleShape, size = 72.dp, solid = true)
             Text(
                 stringResource(R.string.enter_pin),
                 style = MaterialTheme.typography.headlineLarge,
@@ -322,7 +336,7 @@ internal fun SystemPinPrompt(session: SessionViewModel, challenge: Int) {
                             Box(
                                 Modifier.fillMaxWidth().heightIn(min = 80.dp).border(
                                     2.dp,
-                                    if (pinError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                    edge,
                                     MaterialTheme.shapes.large,
                                 ),
                                 contentAlignment = Alignment.Center,
@@ -363,14 +377,22 @@ private fun PinDots(expectedLength: Int?, enteredLength: Int, isError: Boolean) 
     }
     val outline = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
     val fill = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val motion = rememberOliveMotion()
     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         repeat(expectedLength ?: enteredLength) { index ->
+            val entered = index < enteredLength
+            val dotSize by animateFloatAsState(
+                if (entered) 1f else 0f,
+                if (motion) spring(dampingRatio = .65f, stiffness = 900f) else snap(),
+                label = "PIN dot",
+            )
             Box(
                 Modifier.size(24.dp)
                     .testTag("unlock_pin_dot_$index")
-                    .background(if (index < enteredLength) fill else Color.Transparent, CircleShape)
-                    .border(1.5.dp, if (index < enteredLength) fill else outline, CircleShape),
-            )
+                    .border(1.5.dp, if (entered) fill else outline, CircleShape),
+            ) {
+                Box(Modifier.matchParentSize().graphicsLayer { scaleX = dotSize; scaleY = dotSize }.background(fill, CircleShape))
+            }
         }
     }
 }

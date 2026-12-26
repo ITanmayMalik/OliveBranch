@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="park_background_notification">يعمل Park Out في الخلفية.</string>
+    <string name="park_checkin_reminder">لغزك اليومي جاهز.</string>
+    <string name="park_daily">لغز اليوم</string>
+    <string name="park_play">العب</string>
+    <string name="park_play_again">العب مجددًا</string>
+    <string name="park_resume">متابعة</string>
+    <string name="park_level">المستوى %1$d</string>
+    <string name="park_levels">المستويات</string>
+    <string name="park_easy">سهل</string>
+    <string name="park_medium">متوسط</string>
+    <string name="park_hard">صعب</string>
+    <string name="park_expert">خبير</string>
+    <string name="park_progress">%1$d من %2$d</string>
+    <string name="park_find">ابحث عن مستوى</string>
+    <string name="park_find_empty">لم يتم العثور على مستويات.</string>
+    <string name="park_moves">الحركات</string>
+    <string name="park_best">الأفضل</string>
+    <string name="park_goal">الهدف</string>
+    <string name="park_undo">تراجع</string>
+    <string name="park_restart">إعادة</string>
+    <string name="park_hint">تلميح</string>
+    <string name="park_next">المستوى التالي</string>
+    <string name="park_solved">لقد خرجت!</string>
+    <string name="park_solved_moves">%1$d حركة</string>
+    <string name="park_streak">أيام متتالية</string>
+    <string name="park_solved_count">تم حلّها</string>
+    <string name="park_stars">النجوم</string>
+    <string name="park_how">حرّك السيارات لتخرج السيارة الحمراء.</string>
+    <string name="park_stars_spoken">%1$d من 3 نجوم</string>
+    <string name="park_red_car">السيارة الحمراء</string>
+    <string name="park_car">السيارة %1$d</string>
+    <string name="park_truck">الشاحنة %1$d</string>
+    <string name="park_place">الصف %1$d، العمود %2$d</string>
+    <string name="park_move_left">تحريك لليسار</string>
+    <string name="park_move_right">تحريك لليمين</string>
+    <string name="park_move_up">تحريك لأعلى</string>
+    <string name="park_move_down">تحريك لأسفل</string>
+    <string name="park_done_today">تم الحل اليوم</string>
+    <string name="park_win_perfect">مثالي!</string>
+    <string name="park_win_good">قيادة سلسة!</string>
+    <string name="park_new_best">رقم قياسي جديد</string>
+    <string name="park_pack_done">اكتملت مجموعة %1$s!</string>
+    <string name="park_see_board">عرض اللوحة</string>
+</resources>

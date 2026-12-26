@@ -3,19 +3,7 @@
 <resources>
     <string name="profile_title_hint">Olive Branch 为你保存的信息。</string>
     <string name="profile_username_at">@%1$s</string>
-    <string name="profile_copy_username">复制用户名</string>
-    <string name="profile_username_copied">用户名已复制</string>
     <string name="profile_edit_details">编辑资料</string>
-    <string name="profile_complete_title">你的资料</string>
-    <string name="profile_complete_count">已填写 %1$d/%2$d 项</string>
-    <string name="profile_complete_missing">尚未填写：%1$s。只填写你觉得安全的内容。</string>
-    <string name="profile_complete_done">这里的内容都已填写。</string>
-    <string name="profile_field_name">姓名</string>
-    <string name="profile_field_birthday">出生日期</string>
-    <string name="profile_field_city">城市</string>
-    <string name="profile_field_email">邮箱</string>
-    <string name="profile_field_contact">安全联系人</string>
-    <string name="profile_list_separator">、</string>
     <string name="profile_check_title">安全检查</string>
     <string name="profile_check_footer">刚刚在这部手机上检查过。点按任意一项即可更改。</string>
     <string name="profile_check_clear">这些检查未发现问题</string>

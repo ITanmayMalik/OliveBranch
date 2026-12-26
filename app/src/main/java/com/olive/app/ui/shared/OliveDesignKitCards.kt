@@ -106,8 +106,12 @@ internal fun OliveCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val source = rememberOliveInteraction(interactionSource)
+    val pressed by source.collectIsPressedAsState()
     androidx.compose.material3.Card(
-        onClick, modifier.olivePress(source, enabled, depth = .018f), enabled, shape,
+        onClick,
+        modifier.olivePress(source, enabled, depth = .018f)
+            .oliveLayer(OliveLevel.Card, shape, pressed || !enabled, rim = border == null),
+        enabled, shape,
         colors.onGroupedPage(), elevation, border ?: oliveCardBorder(), source, content,
     )
 }
@@ -160,8 +164,13 @@ internal fun OliveOutlinedCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val source = rememberOliveInteraction(interactionSource)
+    val pressed by source.collectIsPressedAsState()
     androidx.compose.material3.OutlinedCard(
-        onClick, modifier.olivePress(source, enabled, depth = .018f), enabled, shape,
+        onClick,
+        // The card has its own outline, so only the shadow is added.
+        modifier.olivePress(source, enabled, depth = .018f)
+            .oliveLayer(OliveLevel.Group, shape, pressed || !enabled, rim = false),
+        enabled, shape,
         colors.onGroupedPage(), elevation, border, source, content,
     )
 }
@@ -199,7 +208,7 @@ internal fun OliveActionSurface(
     )
     Surface(
         onClick = onClick,
-        modifier = modifier.oliveLayer(OliveLevel.Card, shape, pressed).olivePress(source, enabled, depth = .018f),
+        modifier = modifier.olivePress(source, enabled, depth = .018f).oliveLayer(OliveLevel.Card, shape, pressed),
         enabled = enabled,
         shape = shape,
         color = color,

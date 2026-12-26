@@ -1,9 +1,11 @@
 // Shows deleted notes that a user can restore.
 package com.olive.app.ui.users.user.notes
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
 import com.olive.app.ui.shared.OliveCard as Card
+import com.olive.app.ui.shared.OliveFilledTonalButton
 import com.olive.app.ui.shared.OliveIconButton as IconButton
-import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
@@ -22,28 +24,32 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.olive.app.R
 import com.olive.app.data.account.PRIVATE_ENTRY_TRASH_RETENTION_MS
 import com.olive.app.data.account.PrivateEntry
-import com.olive.app.data.account.PrivateEntryKind
+import com.olive.app.data.account.SafeContact
 import com.olive.app.data.account.parseIncidentDate
 import com.olive.app.data.account.trashDaysRemaining
 import com.olive.app.data.account.trashSecondsRemaining
+import com.olive.app.data.messaging.Friend
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
+import com.olive.app.ui.shared.OliveButton as Button
+import com.olive.app.ui.users.user.documents.NoteAttachmentPreviewStrip
+import com.olive.app.ui.users.user.documents.SafetyDocumentsController
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -52,14 +58,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
-import com.olive.app.ui.shared.OliveButton as Button
-import androidx.compose.material.icons.outlined.FolderShared
-import androidx.compose.ui.text.style.TextOverflow
-import com.olive.app.data.account.SafeContact
-import com.olive.app.data.messaging.Friend
-import com.olive.app.data.safety.SharedPrivateEntry
-import com.olive.app.ui.users.user.documents.NoteAttachmentPreviewStrip
-import com.olive.app.ui.users.user.documents.SafetyDocumentsController
 
 /**
  * Shows trashed notes with restore and permanent-delete actions.
@@ -75,11 +73,14 @@ internal fun Trash(
     documentsController: SafetyDocumentsController? = null,
 ) {
     val uiText = rememberResourceText()
+    val motion = rememberOliveMotion()
     var now by remember(entries) { mutableLongStateOf(System.currentTimeMillis()) }
-    // Reload deleted notes after a restore or permanent delete.
+    // Update the countdown only while entries are waiting in the trash.
     LaunchedEffect(entries) {
+        if (entries.isEmpty()) return@LaunchedEffect
+        val tick = if (PRIVATE_ENTRY_TRASH_RETENTION_MS < 60_000L) 1_000.milliseconds else 60_000.milliseconds
         while (true) {
-            delay(1_000.milliseconds)
+            delay(tick)
             now = System.currentTimeMillis()
         }
     }
@@ -103,7 +104,10 @@ internal fun Trash(
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth().oliveScrollbar(listState),
             state = listState,
-            contentPadding = PaddingValues(start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.xs, bottom = OliveSpace.xxl),
+            contentPadding = PaddingValues(
+                start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.xs,
+                bottom = maxOf(OliveSpace.xxl, LocalPrivateBottomClearance.current),
+            ),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             item {
@@ -124,31 +128,23 @@ internal fun Trash(
                 )
             }
             items(entries, key = { it.id }) { entry ->
-                var bodyRevealed by remember(entry.id) { mutableStateOf(false) }
                 Card(
-                    Modifier.animateItem().fillMaxWidth().testTag("scratchpad_entry"),
+                    (if (motion) Modifier.animateItem() else Modifier).fillMaxWidth().testTag("scratchpad_entry"),
                     colors = CardDefaults.cardColors(containerColor = noteShade(entry.kind), contentColor = Ink),
+                    border = BorderStroke(1.dp, noteAccent(entry.kind).copy(alpha = .18f)),
                 ) {
                     Column(
-                        Modifier.padding(start = OliveSpace.lg, end = OliveSpace.xs, top = OliveSpace.md, bottom = OliveSpace.sm),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        Modifier.padding(start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.md, bottom = OliveSpace.md),
+                        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                     ) {
                         NoteKindLine(entry.kind, entry.attachmentIds.size, "trash_entry_attachment_icon")
                         Text(
                             entry.title.ifBlank { uiText(R.string.untitled_entry) },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(end = OliveSpace.md),
                         )
-                        ConcealedNotePreviewRow(
-                            body = entry.body,
-                            revealed = bodyRevealed,
-                            toggleTag = "trash_preview_toggle",
-                            onToggle = { bodyRevealed = !bodyRevealed },
-                            maxLines = 3,
-                            accent = noteAccent(entry.kind),
-                        )
-                        if (bodyRevealed && entry.attachmentIds.isNotEmpty() && documentsController != null) {
+                        NoteBodyPreview(entry.body, 3)
+                        if (entry.attachmentIds.isNotEmpty() && documentsController != null) {
                             NoteAttachmentPreviewStrip(
                                 attachmentIds = entry.attachmentIds,
                                 viewerUid = viewerUid,
@@ -156,9 +152,10 @@ internal fun Trash(
                             )
                         }
                         FlowRow(
-                            Modifier.fillMaxWidth().padding(end = OliveSpace.sm),
+                            Modifier.fillMaxWidth(),
                             itemVerticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 OliveChip(
@@ -179,13 +176,14 @@ internal fun Trash(
                                     color = Muted,
                                 )
                             }
-                            TextButton(
+                            OliveFilledTonalButton(
                                 onClick = { restore(entry.id) },
+                                contentPadding = PaddingValues(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
                                 modifier = Modifier.testTag("restore_private_entry"),
                             ) {
-                                Icon(Icons.Outlined.RestoreFromTrash, null)
+                                Icon(Icons.Outlined.RestoreFromTrash, null, Modifier.size(20.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(stringResource(R.string.restore))
+                                Text(stringResource(R.string.restore), fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -196,7 +194,7 @@ internal fun Trash(
 }
 
 /**
- * UI sizing/color, revision cards use 16dp padding, black outlines, soft olive badges, and small Muted timestamps.
+ * Revision history for a private note or incident: raised cards with soft olive badges and muted timestamps.
  *
  * @param close Action or callback executed for close.
  */
@@ -207,88 +205,116 @@ internal fun PrivateEntryEditLog(
     close: () -> Unit
 ) {
     val uiText = rememberResourceText()
+    val motion = rememberOliveMotion()
     val listState = rememberLazyListState()
-    LazyColumn(
-        Modifier.fillMaxSize().oliveScrollbar(listState),
-        state = listState,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            TextButton(onClick = close, modifier = Modifier.testTag("close_private_edit_log")) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.ArrowBack,
-                    null
-                )
-                Text(stringResource(R.string.close))
+    val scrolled by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
+    }
+    Column(Modifier.fillMaxSize()) {
+        OliveTopBar(
+            title = {},
+            scrolled = scrolled,
+            leading = {
+                TextButton(onClick = close, modifier = Modifier.testTag("close_private_edit_log")) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, null)
+                    Spacer(Modifier.width(OliveSpace.xs))
+                    Text(stringResource(R.string.close))
+                }
+            },
+        )
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth().oliveScrollbar(listState),
+            state = listState,
+            contentPadding = PaddingValues(
+                start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.xs,
+                bottom = maxOf(OliveSpace.xxl, LocalPrivateBottomClearance.current),
+            ),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        ) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+                    OliveLargeTitle(
+                        stringResource(R.string.edit_log),
+                        subtitle = entry.title.ifBlank { stringResource(R.string.untitled_entry) },
+                    )
+                    Text(
+                        "${entry.edits.size} ${stringResource(R.string.revisions)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Muted,
+                    )
+                }
             }
-            OliveLargeTitle(
-                stringResource(R.string.edit_log),
-                subtitle = entry.title.ifBlank { stringResource(R.string.untitled_entry) },
-            )
-            Text(
-                "${entry.edits.size} ${stringResource(R.string.revisions)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = Muted
-            )
-        }
-        items(entry.edits.asReversed(), key = { it.id }) { edit ->
-            val revision = entry.edits.indexOf(edit) + 1
-            Card(
-                Modifier.animateItem().fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = ElevatedPaper)
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = CircleShape, color = NoteTagMint) {
-                            Text(
-                                revision.toString(),
-                                Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                                fontWeight = FontWeight.Bold,
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                "${stringResource(R.string.revision)} $revision",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                formatter.format(Instant.ofEpochMilli(edit.timestamp)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Muted
-                            )
-                        }
-                    }
-                    edit.changes.forEach { change ->
-                        Surface(
+            items(entry.edits.asReversed(), key = { it.id }) { edit ->
+                val revision = entry.edits.indexOf(edit) + 1
+                Card(
+                    (if (motion) Modifier.animateItem() else Modifier).fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = ElevatedPaper),
+                ) {
+                    Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+                        Row(
                             Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.medium,
-                            color = NoteMutedSurface
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                         ) {
-                            Column(
-                                Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            Box(
+                                Modifier.sizeIn(minWidth = 34.dp, minHeight = 34.dp)
+                                    .clip(CircleShape)
+                                    .background(OliveTint.Olive.soft)
+                                    .padding(horizontal = OliveSpace.sm, vertical = OliveSpace.xs),
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    change.field,
+                                    revision.toString(),
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                                    fontWeight = FontWeight.Bold,
+                                    color = OliveTint.Olive.solid,
+                                )
+                            }
+                            Column {
+                                Text(
+                                    "${stringResource(R.string.revision)} $revision",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    stringResource(R.string.before),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Muted
+                                    formatter.format(Instant.ofEpochMilli(edit.timestamp)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Muted,
                                 )
-                                Text(change.before.ifBlank { uiText(R.string.empty) })
-                                HorizontalDivider(Modifier.padding(vertical = 3.dp), color = OliveHairline)
-                                Text(
-                                    stringResource(R.string.after),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Muted
-                                )
-                                Text(change.after.ifBlank { uiText(R.string.empty) })
+                            }
+                        }
+                        edit.changes.forEach { change ->
+                            Surface(
+                                Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.medium,
+                                color = NoteMutedSurface,
+                            ) {
+                                Column(
+                                    Modifier.padding(OliveSpace.md),
+                                    verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                                ) {
+                                    Text(
+                                        change.field,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Text(
+                                        stringResource(R.string.before),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Muted,
+                                    )
+                                    Text(change.before.ifBlank { uiText(R.string.empty) })
+                                    HorizontalDivider(Modifier.padding(vertical = OliveSpace.xs), color = OliveHairline)
+                                    Text(
+                                        stringResource(R.string.after),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Muted,
+                                    )
+                                    Text(change.after.ifBlank { uiText(R.string.empty) })
+                                }
                             }
                         }
                     }
@@ -406,27 +432,31 @@ internal fun IncidentDateTimeFields(
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
                 Surface(
-                    modifier = Modifier.padding(16.dp).widthIn(max = 400.dp).fillMaxWidth(),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = RaisedPaper
+                    modifier = Modifier.padding(OliveSpace.lg).widthIn(max = 400.dp).fillMaxWidth()
+                        .oliveLayer(OliveLevel.Floating, oliveBlockShape()),
+                    shape = oliveBlockShape(),
+                    color = RaisedPaper,
                 ) {
                     Column(
-                        Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        Modifier.verticalScroll(rememberScrollState()).padding(OliveSpace.lg),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
                             stringResource(R.string.select_time),
                             style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.align(Alignment.Start).padding(bottom = 16.dp)
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.align(Alignment.Start)
+                                .padding(bottom = OliveSpace.lg)
+                                .semantics { heading() },
                         )
                         TimePicker(
                             state = picker,
                             modifier = Modifier.testTag("incident_clock"),
-                            layoutType = TimePickerLayoutType.Vertical
+                            layoutType = TimePickerLayoutType.Vertical,
                         )
                         Row(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
+                            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.End),
                         ) {
                             TextButton(onClick = { openPicker = null }) { Text(stringResource(R.string.cancel)) }
                             TextButton(
@@ -434,8 +464,8 @@ internal fun IncidentDateTimeFields(
                                 onClick = {
                                     onTimeChange(LocalTime.of(picker.hour, picker.minute).toString())
                                     openPicker = null
-                                }
-                            ) { Text(stringResource(R.string.apply)) }
+                                },
+                            ) { Text(stringResource(R.string.apply), fontWeight = FontWeight.Bold) }
                         }
                     }
                 }
@@ -466,28 +496,34 @@ private fun IncidentPickerField(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val fieldShape = MaterialTheme.shapes.medium
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = OutlinedTextFieldDefaults.shape,
+        modifier = Modifier.fillMaxWidth().oliveLayer(OliveLevel.Group, fieldShape, rim = false),
+        shape = fieldShape,
         color = if (enabled) ElevatedPaper else scheme.surfaceVariant,
         contentColor = if (enabled) Ink else scheme.onSurfaceVariant,
-        border = BorderStroke(1.dp, scheme.outline),
+        border = BorderStroke(1.dp, if (enabled) OliveOutline else OliveHairline),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
                 modifier = Modifier.weight(1f)
+                    .heightIn(min = 56.dp)
                     .testTag(tag)
                     .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                    .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                    .padding(start = OliveSpace.lg, end = OliveSpace.sm, top = OliveSpace.md, bottom = OliveSpace.md),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
-                icon()
-                Column {
-                    Text(label, style = MaterialTheme.typography.labelMedium)
+                CompositionLocalProvider(
+                    LocalContentColor provides if (enabled) scheme.primary else scheme.onSurfaceVariant,
+                ) { icon() }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = Muted)
                     Text(
                         value.ifBlank { stringResource(R.string.olive_not_selected) },
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (value.isNotBlank()) FontWeight.Medium else FontWeight.Normal,
+                        color = if (value.isNotBlank() && enabled) Ink else Muted,
                     )
                 }
             }
@@ -495,7 +531,7 @@ private fun IncidentPickerField(
                 IconButton(
                     onClick = onClear,
                     enabled = enabled,
-                    modifier = Modifier.padding(end = 4.dp).testTag("${tag}_clear"),
+                    modifier = Modifier.padding(end = OliveSpace.xs).testTag("${tag}_clear"),
                     colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) {
                     Icon(Icons.Outlined.Close, contentDescription = clearLabel)
@@ -529,37 +565,59 @@ internal fun NoteSharingDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.notes_share_title)) },
+        title = { Text(stringResource(R.string.notes_share_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
             ) {
                 Text(
                     stringResource(R.string.notes_share_help),
                     style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
                 )
                 if (friends.isEmpty()) {
-                    Text(stringResource(R.string.share_v4_needs_contact), color = Muted)
+                    Text(
+                        stringResource(R.string.share_v4_needs_contact),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Muted,
+                    )
                 }
                 friends.forEach { friend ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        val trusted = contacts.firstOrNull { it.linkedUid == friend.uid }
-                        Checkbox(
-                            checked = friend.uid in selected,
-                            onCheckedChange = { checked ->
+                    val canToggle = friend.uid in selected || selected.size < 10
+                    // The whole row is one control so TalkBack reads the name with the checkbox.
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .testTag("note_share_friend_${friend.uid}")
+                            .toggleable(
+                                value = friend.uid in selected,
+                                enabled = canToggle,
+                                role = Role.Checkbox,
+                            ) { checked ->
                                 selected = if (checked) selected + friend.uid else selected - friend.uid
-                            },
-                            enabled = friend.uid in selected || selected.size < 10,
-                            modifier = Modifier.testTag("note_share_friend_${friend.uid}"),
-                        )
-                        Column {
-                            Text(trusted?.name ?: friend.username)
+                            }
+                            .padding(end = OliveSpace.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val trusted = contacts.firstOrNull { it.linkedUid == friend.uid }
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            Checkbox(friend.uid in selected, null, enabled = canToggle)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                trusted?.name ?: friend.username,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             if (trusted != null) {
                                 Text(
                                     "@${friend.username}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Muted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }

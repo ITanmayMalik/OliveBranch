@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_home_hint">提示：%1$s</string>
+    <string name="fb_home_contacts_hint">建议添加：住在附近的人、可以让您暂住的人、您的医生或支持人员。</string>
+    <string name="fb_home_saved_hint">点按某项资源上的爱心即可保存。</string>
+    <string name="fb_home_show_all">显示全部资源</string>
+</resources>

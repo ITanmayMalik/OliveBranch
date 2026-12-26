@@ -100,7 +100,7 @@ function buildEmail({ subject, heading, paragraphs = [], footerNote = "", brand 
 
 // Fitness is the default cover, so it also brands missing or unknown cover types.
 const DEFAULT_COVER_BRAND = "Olive Fitness";
-const COVER_BRAND_BY_TYPE = new Map([["NEWS", "Daily Digest"], ["FITNESS", DEFAULT_COVER_BRAND], ["ZEN", "Zen"]]);
+const COVER_BRAND_BY_TYPE = new Map([["NEWS", "Daily Digest"], ["FITNESS", DEFAULT_COVER_BRAND], ["ZEN", "Zen"], ["PUZZLE", "Park Out"], ["GAMES", "Morning Puzzles"]]);
 const COVER_BRANDS = new Set(COVER_BRAND_BY_TYPE.values());
 
 async function sendEmail({ to, subject, text: textBody, html, coverBrand }) {

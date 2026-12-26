@@ -1,6 +1,7 @@
 // All safe app roles, the row of round avatars at the top of the inbox.
 package com.olive.app.ui.users.shared.messaging
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -119,12 +120,14 @@ internal fun InboxContactRail(
                 enabled = enabled,
                 onClick = { onOpen(entry) },
             ) {
-                InboxShapeAvatar(
-                    entry.name,
-                    size = RailAvatarSize,
-                    solid = entry.unread,
-                    symbol = entry.conversation?.let(::conversationSymbol),
-                )
+                ChatAvatar(entry.conversation, entry.friend?.uid ?: entry.conversation?.let(::directPeer), RailAvatarSize) {
+                    InboxShapeAvatar(
+                        entry.name,
+                        size = RailAvatarSize,
+                        solid = entry.unread,
+                        symbol = entry.conversation?.let(::conversationSymbol),
+                    )
+                }
             }
         }
     }
@@ -164,11 +167,15 @@ private fun RailItem(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box {
-                avatar()
+                // Unread chats wear a green ring. Read ones keep the same room, so names stay in line.
+                Box(
+                    Modifier.border(2.dp, if (unread) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape)
+                        .padding(4.dp),
+                ) { avatar() }
                 if (unread) Box(
-                    Modifier.align(Alignment.BottomEnd).size(24.dp).clip(CircleShape)
+                    Modifier.align(Alignment.BottomEnd).olivePop(unread, onEntry = true).size(24.dp).clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
-                        .border(2.dp, ElevatedPaper, CircleShape),
+                        .border(2.dp, MaterialTheme.colorScheme.background, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Icons.Outlined.Forum, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onPrimary)
@@ -192,7 +199,8 @@ private fun RailItem(
 private fun AddAvatar() {
     val scheme = MaterialTheme.colorScheme
     Box(
-        Modifier.size(RailAvatarSize).clip(CircleShape).background(scheme.primary),
+        Modifier.padding(4.dp).size(RailAvatarSize).oliveLayer(OliveLevel.Group, CircleShape)
+            .clip(CircleShape).background(scheme.primary),
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Outlined.Add, null, Modifier.size(34.dp), tint = scheme.onPrimary)

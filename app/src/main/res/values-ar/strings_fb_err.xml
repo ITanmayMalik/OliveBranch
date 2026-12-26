@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Why something failed. Shown on every screen, cover apps included, so none of these names the private app. -->
+    <string name="error_reason_offline">أنت غير متصل بالإنترنت. اتصل بالإنترنت ثم حاول مرة أخرى.</string>
+    <string name="error_reason_timeout">استغرق هذا وقتاً طويلاً. تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى.</string>
+    <string name="error_reason_unavailable">الخدمة لا تستجيب. تحقق من اتصالك بالإنترنت أو حاول مرة أخرى بعد بضع دقائق.</string>
+    <string name="error_reason_denied">لا يُسمح لهذا الحساب بذلك. إذا بدا ذلك خطأً، فسجّل الخروج ثم سجّل الدخول مجدداً.</string>
+    <string name="error_reason_phone_permission">حظر هاتفك هذا الإجراء. اسمح به من أذونات التطبيق في إعدادات Android ثم حاول مرة أخرى.</string>
+    <string name="error_reason_signed_out">انتهت جلسة تسجيل الدخول. سجّل الدخول مجدداً ثم أعد المحاولة.</string>
+    <string name="error_reason_not_found">لم يعد هذا موجوداً. حدّث الصفحة ثم حاول مرة أخرى.</string>
+    <string name="error_reason_exists">هذا مستخدم بالفعل. اختر غيره.</string>
+    <string name="error_reason_too_large">الحجم كبير جداً. اختر شيئاً أصغر ثم حاول مرة أخرى.</string>
+    <string name="error_reason_storage_full">امتلأت مساحة التخزين في هاتفك. أفرغ بعض المساحة ثم حاول مرة أخرى.</string>
+    <string name="error_reason_too_many">محاولات كثيرة جداً. انتظر بضع دقائق ثم حاول مرة أخرى.</string>
+    <string name="error_reason_credentials">بيانات تسجيل الدخول غير متطابقة. تحقق منها ثم حاول مرة أخرى.</string>
+    <string name="error_reason_weak_password">كلمة المرور هذه سهلة التخمين. اختر كلمة أطول تضم حروفاً وأرقاماً ورموزاً.</string>
+    <string name="error_reason_rejected">لم يُقبل جزء من هذا الطلب. تحقق مما أدخلته ثم حاول مرة أخرى.</string>
+    <string name="error_reason_changed">تغيّر هذا أو لم يصبح جاهزاً بعد. حدّث الصفحة ثم حاول مرة أخرى.</string>
+    <string name="error_reason_unknown">واجه التطبيق مشكلة غير متوقعة. أغلقه وافتحه ثم حاول مرة أخرى. إذا تكرر ذلك، فحدّث التطبيق.</string>
+    <!-- Joins what failed with why. -->
+    <string name="error_with_reason">%1$s %2$s</string>
+    <!-- What failed. Each is followed by one of the reasons above. -->
+    <string name="err_sign_in">تعذّر تسجيل دخولك.</string>
+    <string name="err_create_account">لم يكتمل إنشاء الحساب.</string>
+    <string name="err_profile_setup">حسابك جاهز، لكن لم يُحفظ ملفك الشخصي.</string>
+    <string name="err_pin_save">لم يُحفظ رمز PIN.</string>
+    <string name="err_trigger_save">لم تُحفظ كلمة التفعيل.</string>
+    <string name="err_account_settings">لم تُحفظ إعدادات حسابك.</string>
+    <string name="err_profile_save">لم تُحفظ تغييرات ملفك الشخصي.</string>
+    <string name="err_email_choice">تعذّر تأكيد تغيير البريد الإلكتروني هذا.</string>
+    <string name="err_cover_change">لم يتغير تطبيق الواجهة.</string>
+    <string name="err_sync">حُفظ على هذا الهاتف، لكن ليس على الإنترنت بعد.</string>
+    <string name="err_refresh_account">لم تُحمَّل أحدث تغييرات حسابك.</string>
+    <string name="err_password_change">لم تتغير كلمة مرورك.</string>
+    <string name="err_entry_settings">لم تتغير إعدادات الدخول.</string>
+    <string name="err_cover_send">لم يتم الإرسال.</string>
+    <string name="err_photo_save">لم تُحفظ هذه الصورة.</string>
+    <string name="err_update_download">لم يُنزَّل التحديث.</string>
+    <!-- Messages that already hold both the reason and the next step. -->
+    <string name="err_login_mismatch">اسم المستخدم وكلمة المرور غير متطابقين. تحقق منهما ثم حاول مرة أخرى.</string>
+    <string name="err_account_type">هذا الحساب من نوع آخر. ارجع واختر نوع الحساب الصحيح ثم سجّل الدخول.</string>
+    <string name="err_username_new">استخدم من 8 إلى 24 حرفاً أو رقماً أو شرطة سفلية، مع حرف واحد على الأقل.</string>
+    <string name="err_username_existing">تحقق من اسم المستخدم. يتكون من 4 إلى 24 حرفاً أو رقماً أو شرطة سفلية.</string>
+    <string name="err_email_login">تحقق من البريد الإلكتروني. يكون بالشكل name@example.com.</string>
+    <string name="err_password_missing">أدخل كلمة المرور.</string>
+    <string name="err_current_password">كلمة المرور الحالية غير صحيحة. تحقق منها ثم حاول مرة أخرى.</string>
+    <string name="err_photo_unreadable">تعذّرت قراءة هذه الصورة. اختر صورة JPG أو PNG.</string>
+    <string name="err_photo_picker">لم يفتح هاتفك أداة اختيار الصور. التقط صورة بدلاً من ذلك.</string>
+    <string name="err_update_server">التحديث غير متوفر على الخادم الآن. حاول مرة أخرى بعد بضع دقائق.</string>
+    <string name="err_update_damaged">وصل التحديث تالفاً ولم يُستخدم. نزّله مرة أخرى.</string>
+    <string name="err_update_settings">لم يفتح هاتفك هذا الإعداد. من إعدادات Android، اسمح لهذا التطبيق بتثبيت التطبيقات ثم حاول مرة أخرى.</string>
+    <string name="err_update_installer">لم يتمكن هاتفك من فتح مثبّت التطبيقات. أعد تشغيل الهاتف ثم حاول مرة أخرى.</string>
+    <string name="err_update_open">لم تُفتح صفحة التحديث. أغلق التطبيق وافتحه ثم حاول مرة أخرى.</string>
+</resources>

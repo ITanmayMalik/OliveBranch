@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import com.olive.app.R
+import com.olive.app.data.errors.errorWithReason
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.UserProfile
 import com.olive.app.data.messaging.ChatConversation
@@ -99,7 +100,7 @@ class ConversationAndFriendsUiDeepTest {
     fun reconnectRejectsBlankCredentialsAndKeepsThePasswordFormAfterAuthenticationFails() {
         val password = "synthetic-wrong-password"
         val missingPassword = context.getString(R.string.enter_your_current_password)
-        val rejected = context.getString(R.string.ui_could_not_reconnect_check_your_password_and_try_again)
+        val rejected = context.errorWithReason(R.string.fb_errchat_reconnect, IllegalArgumentException("Credentials rejected"))
         createUiTestSession(localMode = false, page = SafePage.Messages).use { handle ->
             val session = handle.session
             session.runtime.state.messagingNeedsReconnect = true

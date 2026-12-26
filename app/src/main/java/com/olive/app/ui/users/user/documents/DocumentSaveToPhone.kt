@@ -137,6 +137,7 @@ internal fun rememberDocumentSaver(
     val saving = stringResource(R.string.docs_v4_saving)
     val saved = stringResource(R.string.docs_v4_saved)
     val failed = stringResource(R.string.docs_v4_save_failed)
+    val noPicker = stringResource(R.string.ft_picker_failed)
     var confirming by remember { mutableStateOf<SafetyDocument?>(null) }
     var pickingId by rememberSaveable { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -162,7 +163,7 @@ internal fun rememberDocumentSaver(
         runCatching { picker.launch(saveDocumentIntent(document)) }.onFailure {
             pickingId = null
             session.finishSafeSystemActivity(marker)
-            onMessage(DocumentMessage(failed, failed = true))
+            onMessage(DocumentMessage(noPicker, failed = true))
         }
     }
     confirming?.let { document ->

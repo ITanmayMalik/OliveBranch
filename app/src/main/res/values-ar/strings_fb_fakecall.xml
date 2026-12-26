@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_fakecall_account">الجوال</string>
+    <string name="fb_fakecall_title">مكالمة وهمية</string>
+    <string name="fb_fakecall_subtitle">يرن هاتفك كأنها مكالمة حقيقية. لا يتم الاتصال بأحد.</string>
+    <string name="fb_fakecall_number">الرقم الذي سيظهر</string>
+    <string name="fb_fakecall_name">اسم المتصل (اختياري)</string>
+    <string name="fb_fakecall_when">متى</string>
+    <string name="fb_fakecall_now">الآن</string>
+    <string name="fb_fakecall_seconds">بعد %1$d ثانية</string>
+    <string name="fb_fakecall_minutes">بعد %1$d د</string>
+    <string name="fb_fakecall_pick_time">اختر الوقت</string>
+    <string name="fb_fakecall_at">عند %1$s</string>
+    <string name="fb_fakecall_ring">رن الآن</string>
+    <string name="fb_fakecall_set">جدولة المكالمة</string>
+    <string name="fb_fakecall_pending_title">تمت جدولة المكالمة</string>
+    <string name="fb_fakecall_pending_body">%1$s، %2$s</string>
+    <string name="fb_fakecall_pending_late">تأخرت هذه المكالمة. هاتفك يؤجلها لتوفير البطارية.</string>
+    <string name="fb_fakecall_cancel">إلغاء هذه المكالمة</string>
+    <string name="fb_fakecall_setup_title">إعداد لمرة واحدة</string>
+    <string name="fb_fakecall_setup_body">افتح حسابات الاتصال وفعّل \"%1$s\". إذا لم يظهر هناك، فافتح تطبيق الهاتف ثم الإعدادات ثم حسابات الاتصال.</string>
+    <string name="fb_fakecall_setup_button">فتح حسابات الاتصال</string>
+    <string name="fb_fakecall_exact_body">لم يسمح أندرويد بالمنبهات الدقيقة، لذلك قد ترن المكالمة متأخرة عدة دقائق.</string>
+    <string name="fb_fakecall_exact_button">السماح بالوقت الدقيق</string>
+    <string name="fb_fakecall_history_title">تظهر في سجل المكالمات</string>
+    <string name="fb_fakecall_history_body">احذفها من تطبيق الهاتف إذا احتجت. معاودة الاتصال أو الرد برسالة يصل إلى الرقم الحقيقي.</string>
+    <string name="fb_fakecall_silent">يبقى الوضع الصامت وعدم الإزعاج ساريين.</string>
+    <string name="fb_fakecall_last_title">لم ترن المكالمة الأخيرة</string>
+    <string name="fb_fakecall_error_empty">أدخل رقم هاتف.</string>
+    <string name="fb_fakecall_error_characters">استخدم الأرقام والمسافات والأقواس والنقاط والشرطات فقط، وعلامة + في البداية.</string>
+    <string name="fb_fakecall_error_short">هذا الرقم قصير جدًا. أدخل 3 أرقام على الأقل.</string>
+    <string name="fb_fakecall_error_long">هذا الرقم طويل جدًا. أدخل 15 رقمًا أو أقل.</string>
+    <string name="fb_fakecall_error_emergency">هذا رقم طوارئ أو أزمات. اختر رقمًا آخر.</string>
+    <string name="fb_fakecall_error_time">اختر الوقت الذي سترن فيه المكالمة.</string>
+    <string name="fb_fakecall_error_save">لم تتم جدولة المكالمة لأن هاتفك لم يتمكن من حفظها. أفرغ بعض المساحة ثم حاول مرة أخرى.</string>
+    <string name="fb_fakecall_error_register">رفض أندرويد إضافة حساب الاتصال. أعد تشغيل الهاتف ثم حاول مرة أخرى.</string>
+    <string name="fb_fakecall_error_accounts_page">لم تفتح صفحة حسابات الاتصال. افتح تطبيق الهاتف ثم الإعدادات ثم حسابات الاتصال.</string>
+    <string name="fb_fakecall_error_exact_page">لم تفتح صفحة المنبهات الدقيقة. ابحث عن \"المنبهات والتذكيرات\" في إعدادات أندرويد، ضمن التطبيقات ثم الوصول الخاص.</string>
+    <string name="fb_fakecall_error_no_telecom">لا يحتوي هذا الهاتف على نظام مكالمات أندرويد، لذلك لا يمكن أن ترن مكالمة وهمية هنا.</string>
+    <string name="fb_fakecall_error_no_phone_app">لا يوجد تطبيق هاتف افتراضي. اختر واحدًا في إعدادات أندرويد، ضمن التطبيقات ثم التطبيقات الافتراضية.</string>
+    <string name="fb_fakecall_error_not_enabled">\"%1$s\" متوقف في حسابات الاتصال. فعّله أولًا.</string>
+    <string name="fb_fakecall_error_on_call">كنت في مكالمة أو كانت مكالمة أخرى ترن. حاول مرة أخرى عند انتهائها.</string>
+    <string name="fb_fakecall_error_refused">حظر أندرويد المكالمة قبل أن ترن. حاول مرة أخرى بعد دقيقة.</string>
+    <string name="fb_fakecall_error_phone_off">كان الهاتف مغلقًا أو كان التطبيق متوقفًا في الوقت المحدد.</string>
+</resources>

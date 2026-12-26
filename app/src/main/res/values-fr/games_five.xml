@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_five_how">Devinez le mot caché de cinq lettres en six essais.\nUn point indique une bonne lettre à la bonne place.\nUn anneau indique une lettre présente dans le mot, mais à une autre place.\nSans marque, la lettre n’est pas dans le mot.</string>
+    <string name="games_five_right">bonne lettre, bonne place</string>
+    <string name="games_five_near">dans le mot, à une autre place</string>
+    <string name="games_five_miss">pas dans le mot</string>
+    <string name="games_five_empty">vide</string>
+    <string name="games_five_typed">saisie</string>
+    <string name="games_five_tile">%1$s, %2$s</string>
+</resources>

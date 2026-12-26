@@ -21,12 +21,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.messaging.VoipCall
@@ -152,6 +154,9 @@ internal fun IncomingCallDialog(
 private fun AnswerWithoutVideo(onClick: () -> Unit) = Button(
     onClick = onClick,
     colors = ButtonDefaults.buttonColors(containerColor = CallControlBackground, contentColor = Color.White),
+    border = BorderStroke(1.dp, CallPalette.Hairline),
+    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp, pressedElevation = 1.dp),
+    contentPadding = PaddingValues(horizontal = OliveSpace.xl, vertical = OliveSpace.md),
     modifier = Modifier.heightIn(min = 56.dp).testTag("accept_audio_only_call"),
 ) {
     Icon(Icons.Outlined.VideocamOff, null, Modifier.size(22.dp))
@@ -159,6 +164,7 @@ private fun AnswerWithoutVideo(onClick: () -> Unit) = Button(
     Text(
         stringResource(R.string.calls2_answer_without_video),
         style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
         textAlign = TextAlign.Center,
         modifier = Modifier.weight(1f, fill = false),
     )
@@ -365,6 +371,7 @@ private fun CallPeople(names: List<String>) {
                     name,
                     color = Color.White,
                     style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f, fill = false),
                 )
             }
@@ -383,6 +390,7 @@ private fun MinimizeCall(onMinimize: () -> Unit) = Button(
     shape = CircleShape,
     colors = ButtonDefaults.buttonColors(containerColor = CallPalette.Scrim, contentColor = Color.White),
     border = BorderStroke(1.dp, CallPalette.Hairline),
+    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp, pressedElevation = 1.dp),
     modifier = Modifier.size(48.dp).testTag("minimize_voice_call"),
     contentPadding = PaddingValues(0.dp),
 ) {
@@ -416,10 +424,14 @@ private fun CallTopBar(
         MinimizeCall(onMinimize)
         if (title != null) CallPanel(Modifier.weight(1f, fill = false)) {
             Column(Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                     CallStatusText(status, isError, MaterialTheme.typography.labelMedium)
-                    if (detail != null) Text(detail, style = MaterialTheme.typography.labelMedium)
+                    if (detail != null) Text(
+                        detail,
+                        color = Color.White.copy(alpha = .86f),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                 }
             }
         }
@@ -444,7 +456,7 @@ private fun CallControls(
     val speakerOn = active?.speakerEnabled == true
     val cameraOn = active?.video?.cameraEnabled == true
     CallPanel(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
-        CallControlRow(Modifier.padding(horizontal = OliveSpace.sm, vertical = OliveSpace.md)) {
+        CallControlRow(Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.md)) {
             CallAction(
                 label = stringResource(if (muted) R.string.ui_unmute else R.string.ui_mute),
                 icon = if (muted) Icons.Outlined.MicOff else Icons.Outlined.Mic,
@@ -499,13 +511,19 @@ private fun CameraNotice(notice: Int?, onShown: () -> Unit) {
         delay(10_000.milliseconds)
         shown()
     }
+    val noticeShape = RoundedCornerShape(20.dp)
     Text(
         stringResource(notice),
         color = Color.White,
         style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.Medium,
         textAlign = TextAlign.Center,
-        modifier = Modifier.padding(bottom = OliveSpace.md).fillMaxWidth()
-            .background(CallPalette.Scrim, RoundedCornerShape(16.dp))
+        modifier = Modifier
+            .oliveSwap(notice, onEntry = true)
+            .padding(bottom = OliveSpace.md)
+            .fillMaxWidth()
+            .background(CallPalette.Scrim, noticeShape)
+            .border(1.dp, CallPalette.Hairline, noticeShape)
             .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md)
             .semantics { liveRegion = LiveRegionMode.Polite }
             .testTag("camera_notice_call"),
@@ -528,15 +546,23 @@ internal fun DraggableCallBubble(
     val duration = if (active != null && active.remoteParticipantCount > 0) {
         callDuration(active)
     } else null
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val edgeInset = with(LocalDensity.current) { OliveSpace.md.toPx() }
+    val source = rememberOliveInteraction()
     DraggableInside(
-        // Starts near the right edge, clear of the page title and the controls at the bottom.
+        // Starts near the end edge, clear of the page title and the controls at the bottom.
         start = { area, child ->
-            Offset((area.width - child.width - 24).toFloat(), (area.height - child.height) / 2f)
+            val startX = if (rtl) edgeInset else (area.width - child.width - edgeInset)
+            Offset(startX.coerceAtLeast(0f), (area.height - child.height) / 2f)
         },
     ) { drag ->
         Surface(
             onClick = onOpen,
-            modifier = drag.widthIn(max = 240.dp).heightIn(min = 56.dp)
+            interactionSource = source,
+            modifier = drag
+                .olivePress(source)
+                .widthIn(max = 240.dp)
+                .heightIn(min = 56.dp)
                 .semantics {
                     contentDescription = label
                     role = Role.Button
@@ -545,7 +571,7 @@ internal fun DraggableCallBubble(
             shape = OlivePill,
             color = CallBackground,
             contentColor = Color.White,
-            border = BorderStroke(1.dp, Color.White.copy(alpha = .28f)),
+            border = BorderStroke(1.dp, CallPalette.Hairline),
             shadowElevation = 6.dp,
         ) {
             Row(
@@ -554,11 +580,20 @@ internal fun DraggableCallBubble(
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
                 Box(Modifier.size(40.dp).background(CallGreen, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.Call, contentDescription = null, tint = Color.White)
+                    Icon(Icons.Outlined.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                 }
                 Column(Modifier.weight(1f, fill = false)) {
-                    Text(label, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.labelLarge)
-                    if (duration != null) Text(duration, style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        label,
+                        Modifier.clearAndSetSemantics { },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (duration != null) Text(
+                        duration,
+                        color = Color.White.copy(alpha = .86f),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                 }
             }
         }
@@ -590,22 +625,36 @@ internal fun CallHistoryRow(
     val joinable = active && canJoin
     val stacked = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     val scheme = MaterialTheme.colorScheme
+    val cardShape = MaterialTheme.shapes.large
+    val source = rememberOliveInteraction()
+    val badgeColor = if (unanswered) scheme.errorContainer else OliveTint.Olive.soft
+    val badgeIconTint = if (unanswered) scheme.error else OliveTint.Olive.solid
     val join: @Composable () -> Unit = {
         FilledTonalButton(
             onClick = onJoin,
-            modifier = Modifier.testTag("join_call_${call.callId}"),
+            modifier = Modifier.heightIn(min = 48.dp).testTag("join_call_${call.callId}"),
         ) {
-            Text(stringResource(R.string.ui_join_call))
+            Text(stringResource(R.string.ui_join_call), fontWeight = FontWeight.SemiBold)
         }
     }
     Surface(
         color = ElevatedPaper,
         contentColor = scheme.onSurface,
-        border = if (active) BorderStroke(1.dp, scheme.primary) else null,
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = OliveSpace.xl)
+        border = if (active) BorderStroke(1.5.dp, scheme.primary) else null,
+        shape = cardShape,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = OliveSpace.xl)
+            .oliveLayer(OliveLevel.Card, cardShape, rim = !active)
+            .then(if (joinable) Modifier.olivePress(source) else Modifier)
             .testTag("call_history_${call.callId}")
-            .then(if (joinable) Modifier.clickable(onClick = onJoin) else Modifier),
+            .then(
+                if (joinable) Modifier.clickable(
+                    interactionSource = source,
+                    indication = LocalIndication.current,
+                    onClick = onJoin,
+                ) else Modifier,
+            ),
     ) {
         Row(
             Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
@@ -613,7 +662,7 @@ internal fun CallHistoryRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(40.dp).background(scheme.surfaceVariant, CircleShape),
+                Modifier.size(44.dp).background(badgeColor, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -623,12 +672,12 @@ internal fun CallHistoryRow(
                         else -> Icons.Outlined.Call
                     },
                     contentDescription = null,
-                    tint = if (unanswered) scheme.error else scheme.primary,
+                    tint = badgeIconTint,
                     modifier = Modifier.size(20.dp),
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
-                Text(label, style = MaterialTheme.typography.titleSmall)
+                Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 val timestamp = call.endedAt.takeIf { it > 0 } ?: call.createdAt
                 if (timestamp > 0) Text(
                     DateTimeFormatter.ofPattern("MMM d, HH:mm")

@@ -109,7 +109,7 @@ test("R2 upload tickets do not sign the checksum of an empty body", async () => 
 test("deployment keeps the existing callable endpoint names", () => {
   const endpoints = require("./index");
   const names = ["friendInviteCurrent", "friendInviteCreate", "friendInviteClaim", "messagingAuthorizePeer",
-    "adminListAccounts", "adminCreateAccount", "adminDeleteAccount", "createPublicAccount",
+    "adminListAccounts", "adminCreateAccount", "adminDeleteAccount", "createPublicAccount", "syncAccountSummary",
     "opaqueRecoveryBeginRegistration", "opaqueRecoveryFinishRegistration", "opaqueRecoveryBeginUnlock",
     "opaqueRecoveryFinishUnlock", "opaqueRecoveryRotate", "opaqueRecoveryRemove",
     "opaqueRecoveryPrepareRotation", "opaqueRecoveryCompleteRotation",
@@ -125,7 +125,7 @@ test("deployment keeps the existing callable endpoint names", () => {
     "syncConversationDeviceKeyInvalidation", "syncAccountInvalidation",
     "emailOnFriendInviteClaimed", "emailOnLiveLocationSession", "checkExpiringLocationShares",
     "emailOnConversationUpdated", "emailOnSafetyPlanUpdated", "emailOnAppRelease",
-    "emailOnEmergencyCreated", "recordDeviceSignIn",
+    "emailOnEmergencyCreated", "recordDeviceSignIn", "checkIn", "checkInSweep",
     "emergencyStart", "emergencyResolve", "emergencyReopen", "emergencyAttachUpload", "emergencyUploadLinked", "emergencyUploadCompleted", "notifyEmergency"];
   assert.deepEqual(Object.keys(endpoints).filter((name) => name !== "_test").sort(), names.sort());
   names.forEach((name) => assert.equal(typeof endpoints[name], "function"));

@@ -149,7 +149,8 @@ data class SafeContact(
     val details: String = "",
     val safeToStay: Boolean = false,
     val linkedUid: String = "",
-    val relationship: String = ""
+    val relationship: String = "",
+    val address: String = ""
 )
 
 // The account role decides which onboarding flow and app shell this person receives.
@@ -173,13 +174,13 @@ enum class AccountRole(val title: String, val description: String) {
 // Pick the visible cover here. Add another option before wiring its screen and launcher icon.
 @Serializable(with = CoverTypeSerializer::class)
 enum class CoverType(val title: String) {
-    NEWS("Daily Digest"), FITNESS("Olive Fitness"), ZEN("Zen");
+    NEWS("Daily Digest"), FITNESS("Olive Fitness"), ZEN("Zen"), PUZZLE("Park Out"), GAMES("Morning Puzzles");
 
     companion object {
         /**
          * Rebuilds an account profile from its stored JSON fields.
          *
-         * @param value Stored cover type name, such as NEWS, FITNESS or ZEN. Unknown names use FITNESS.
+         * @param value Stored cover type name, such as NEWS, FITNESS, ZEN, PUZZLE or GAMES. Unknown names use FITNESS.
          */
         fun fromStored(value: String) = entries.firstOrNull { it.name == value } ?: FITNESS
     }
@@ -229,14 +230,17 @@ data class UserProfile(
         "region" to region,
         "triggerHash" to triggerHash,
         "contacts" to contacts.map {
-            mapOf(
-                "id" to it.id,
-                "name" to it.name,
-                "details" to it.details,
-                "safeToStay" to it.safeToStay,
-                "linkedUid" to it.linkedUid,
-                "relationship" to it.relationship
-            )
+            buildMap<String, Any> {
+                if (it.address.isNotBlank()) put("address", it.address)
+                putAll(mapOf(
+                    "id" to it.id,
+                    "name" to it.name,
+                    "details" to it.details,
+                    "safeToStay" to it.safeToStay,
+                    "linkedUid" to it.linkedUid,
+                    "relationship" to it.relationship
+                ))
+            }
         },
         "coverType" to coverType.name,
         "role" to role.name,

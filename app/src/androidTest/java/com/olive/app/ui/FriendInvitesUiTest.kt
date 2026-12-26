@@ -1,5 +1,6 @@
 package com.olive.app.ui
 
+import com.olive.app.data.errors.errorWithReason
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.platform.ClipEntry
@@ -128,7 +129,9 @@ class FriendInvitesUiTest {
         compose.onNodeWithText(first.code).assertDoesNotExist()
         val refresh = compose.onNodeWithText(label(R.string.friend_invite_refresh))
         refresh.performScrollTo().performClick()
-        compose.onNodeWithText(label(R.string.inbox_invite_create_failed)).assertIsDisplayed()
+        compose.onNodeWithText(
+            compose.activity.errorWithReason(R.string.fb_errchat_invite_create, IllegalStateException()),
+        ).assertIsDisplayed()
         compose.onNodeWithText("Synthetic offline error").assertDoesNotExist()
         refresh.performClick()
         compose.onNodeWithText(renewed.code).assertIsDisplayed()

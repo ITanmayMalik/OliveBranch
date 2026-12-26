@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_trail_how">Trace des mots à travers des lettres voisines, diagonales comprises.\nGlisse sur les lettres, ou touche-les à la suite et touche la dernière une seconde fois.\nTrouve tous les mots du thème. Trois autres mots donnent un indice.</string>
+    <string name="games_trail_clue">Thème</string>
+    <string name="games_trail_found">%1$d sur %2$d trouvés</string>
+    <string name="games_trail_meter_short">%1$d sur 3</string>
+    <string name="games_trail_ready">Indice prêt</string>
+    <string name="games_trail_pick">Trace un mot, ou touche les lettres à la suite</string>
+    <string name="games_trail_found_it">Trouvé !</string>
+    <string name="games_trail_bonus">Mot bonus</string>
+    <string name="games_trail_hint_given">Cherche le mot entouré</string>
+    <string name="games_trail_earn">Trouve des mots bonus pour gagner un indice</string>
+    <string name="games_trail_cell">%1$s, ligne %2$d, colonne %3$d</string>
+    <string name="games_trail_state_found">Trouvé</string>
+    <string name="games_trail_state_key_found">Mot clé, trouvé</string>
+    <string name="games_trail_state_path">Dans le mot en cours</string>
+    <string name="games_trail_state_hint">Entouré par un indice</string>
+    <string name="games_trail_tap">Ajoute cette lettre au mot</string>
+</resources>

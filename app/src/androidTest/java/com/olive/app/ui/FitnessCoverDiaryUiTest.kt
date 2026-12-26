@@ -56,7 +56,6 @@ class FitnessCoverDiaryUiTest {
         search.performScrollToNode(steps)
         compose.onNode(steps).performTextReplacement("12345")
         compose.runOnUiThread { compose.activity.dismissTestKeyboard() }
-        search.performScrollToNode(hasTestTag("save_fitness_goals"))
         compose.onNodeWithTag("save_fitness_goals").performClick()
         assertEquals(12345, fitness.snapshot().profile.stepGoal)
         compose.onNodeWithContentDescription(label(R.string.activity)).performClick().assertIsSelected()
@@ -64,25 +63,13 @@ class FitnessCoverDiaryUiTest {
         compose.onNodeWithContentDescription(label(R.string.fitness_vitals)).performClick().assertIsSelected()
         compose.onNodeWithTag("fitness_vitals").assertIsDisplayed()
         Espresso.pressBack()
-        compose.onNodeWithContentDescription(label(R.string.home)).assertIsSelected()
-    }
-
-    @Test
-    fun coachTabLocksChatWhenSubscriptionIsUnavailable() {
-        mount()
-        compose.onNodeWithContentDescription(label(R.string.fitness_coach_tab)).performClick().assertIsSelected()
-        compose.onNodeWithTag("fitness_coach_locked").assertIsDisplayed()
-        compose.onNodeWithText(label(R.string.fitness_coach_sign_in)).assertIsDisplayed()
-        compose.onNode(hasSetTextAction()).assertDoesNotExist()
-        compose.onNodeWithText(label(R.string.fitness_coach_apply)).assertDoesNotExist()
-        compose.onNodeWithContentDescription(label(R.string.home)).performClick().assertIsSelected()
-        compose.onNodeWithTag("fitness_coach_locked").assertDoesNotExist()
+        compose.onNodeWithContentDescription(label(R.string.today)).assertIsSelected()
     }
 
     @Test
     fun manualFoodCanBeLoggedEditedAndRemovedAndWaterChangesPersist() {
         mount()
-        compose.onNodeWithContentDescription(label(R.string.nutrition)).performClick()
+        compose.onNodeWithContentDescription(label(R.string.fitring_food)).performClick()
         compose.onNodeWithContentDescription(label(R.string.nutrition_water_progress, 0, 2000)).performClick()
         compose.onNodeWithContentDescription(label(R.string.nutrition_water_minus)).assertIsNotEnabled()
         compose.onNodeWithContentDescription(label(R.string.fitness_diary_add_volume, 250)).performClick()
@@ -95,6 +82,7 @@ class FitnessCoverDiaryUiTest {
         val lunch = hasTestTag("fitness_log_LUNCH")
         compose.onNodeWithTag("fitness_today").performScrollToNode(lunch)
         compose.onNode(lunch).performClick()
+        compose.onNodeWithTag("nutrition_food_more").performClick()
         compose.onNodeWithTag("nutrition_manual_entry").performClick()
         val proceed = compose.onNodeWithTag("manual_food_continue")
         proceed.assertIsEnabled().performClick()

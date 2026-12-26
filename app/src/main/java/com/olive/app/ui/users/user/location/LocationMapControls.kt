@@ -4,11 +4,17 @@ package com.olive.app.ui.users.user.location
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,15 +35,14 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Navigation
 import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.FilterChip
+import com.olive.app.ui.shared.OliveFilterChip as FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,13 +61,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.shared.Ink
+import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.Muted
-import com.olive.app.ui.shared.OliveGreen
-import com.olive.app.ui.shared.OliveOutline
+import com.olive.app.ui.shared.OliveDepth
+import com.olive.app.ui.shared.OliveHairline
+import com.olive.app.ui.shared.OliveLevel
 import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.RaisedPaper
 import com.olive.app.ui.shared.isMotionEnabled
+import com.olive.app.ui.shared.oliveFilterChipBorder
+import com.olive.app.ui.shared.oliveLayer
+import com.olive.app.ui.shared.olivePress
+import com.olive.app.ui.shared.rememberOliveMotion
 import com.olive.app.ui.shared.walkthroughTarget
 
 /**
@@ -73,7 +84,7 @@ import com.olive.app.ui.shared.walkthroughTarget
  * @param following Whether the camera follows the current position.
  * @param fullScreen Whether the map is in full screen.
  * @param onToggleFullScreen Enters or leaves full screen, or null to leave the button out.
- * @param compass Compass button, or null while north is up.
+ * @param compass Compass button that switches north up on and off.
  */
 @Composable
 internal fun LocationMapControls(
@@ -117,9 +128,16 @@ internal fun LocationMapControls(
                 enter = if (motion) fadeIn(tween(180)) else EnterTransition.None,
                 exit = if (motion) fadeOut(tween(150)) else ExitTransition.None,
             ) {
+                val source = remember { MutableInteractionSource() }
+                val pressed by source.collectIsPressedAsState()
                 Surface(
                     onClick = onRecenter,
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("recenter_map"),
+                    interactionSource = source,
+                    modifier = Modifier
+                        .olivePress(source)
+                        .oliveLayer(OliveLevel.Floating, OlivePill, pressed, rim = LocalOliveDark.current)
+                        .heightIn(min = 48.dp)
+                        .testTag("recenter_map"),
                     shape = OlivePill,
                     color = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -129,7 +147,7 @@ internal fun LocationMapControls(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                     ) {
-                        Icon(Icons.Outlined.Navigation, null, Modifier.size(24.dp))
+                        Icon(Icons.Outlined.Navigation, null, Modifier.size(22.dp))
                         Text(
                             stringResource(R.string.map4_recenter),
                             style = MaterialTheme.typography.titleMedium,
@@ -142,7 +160,48 @@ internal fun LocationMapControls(
     }
 }
 
-/** One 48dp round button: white, or solid green while switched on. */
+/**
+ * The compass button that is always on the main map. On keeps north up; off turns the map the way the user
+ * is heading, or along the route during guidance.
+ *
+ * @param northUp Whether north stays at the top.
+ * @param bearingDegrees Current map bearing for the needle.
+ * @param onClick Switches north up on or off.
+ */
+@Composable
+internal fun MapCompassToggle(northUp: Boolean, bearingDegrees: Float, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    Surface(
+        checked = northUp,
+        onCheckedChange = { onClick() },
+        interactionSource = source,
+        modifier = Modifier
+            .olivePress(source)
+            .oliveLayer(OliveLevel.Floating, OlivePill, pressed, rim = LocalOliveDark.current)
+            .size(48.dp)
+            .testTag("map_compass_mode"),
+        shape = OlivePill,
+        color = if (northUp) MaterialTheme.colorScheme.primary else RaisedPaper,
+        contentColor = if (northUp) MaterialTheme.colorScheme.onPrimary else Ink,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            // The needle sits on its own light disc, so it stays readable on the green button.
+            Surface(shape = OlivePill, color = RaisedPaper) {
+                CompassNeedleIcon(bearingDegrees, stringResource(R.string.location_compass_north_up))
+            }
+        }
+    }
+}
+
+/** Shadow that lifts cards and buttons off a white map. */
+internal val MapShadow = 6.dp
+
+/** Subtle hairline edge that keeps floating surfaces readable on a white map. */
+@Composable
+internal fun mapBorder() = BorderStroke(1.dp, OliveHairline)
+
+/** One 48dp round button: clean solid fill with one soft shadow, or solid green while switched on. */
 @Composable
 private fun MapControl(
     icon: ImageVector,
@@ -151,14 +210,21 @@ private fun MapControl(
     selected: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(48.dp).testTag(tag),
+        interactionSource = source,
+        modifier = Modifier
+            .olivePress(source)
+            .oliveLayer(OliveLevel.Floating, OlivePill, pressed, rim = LocalOliveDark.current)
+            .size(48.dp)
+            .testTag(tag),
         shape = OlivePill,
         color = if (selected) MaterialTheme.colorScheme.primary else RaisedPaper,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else Ink,
     ) {
-        Box(contentAlignment = Alignment.Center) { Icon(icon, description, Modifier.size(26.dp)) }
+        Box(contentAlignment = Alignment.Center) { Icon(icon, description, Modifier.size(24.dp)) }
     }
 }
 
@@ -184,7 +250,7 @@ internal fun CompassNeedleIcon(bearingDegrees: Float, contentDescription: String
             drawPath(Path().apply { moveTo(cx, cy - needleLength); lineTo(cx + halfWidth, cy); lineTo(cx - halfWidth, cy); close() }, needleNorth)
             drawPath(Path().apply { moveTo(cx, cy + needleLength); lineTo(cx + halfWidth, cy); lineTo(cx - halfWidth, cy); close() }, needleShade.copy(alpha = 0.72f))
             drawCircle(ComposeColor.White, 2.dp.toPx(), Offset(cx, cy))
-            drawCircle(OliveGreen, 1.dp.toPx(), Offset(cx, cy))
+            drawCircle(OliveDepth.petrol, 1.dp.toPx(), Offset(cx, cy))
         }
     }
 }
@@ -210,18 +276,25 @@ internal fun DirectoryMapFilterRow(
     onToggleHeadingUp: () -> Unit,
     onOpenDirectoryList: () -> Unit,
 ) {
+    val dark = LocalOliveDark.current
+    val motion = rememberOliveMotion()
+    val scheme = MaterialTheme.colorScheme
+    val colorSpec: AnimationSpec<ComposeColor> = if (motion) tween(200) else snap()
+    val chipFill by animateColorAsState(if (showSavedOnly) scheme.primary else RaisedPaper, colorSpec, label = "Saved chip fill")
+    val chipInk by animateColorAsState(if (showSavedOnly) scheme.onPrimary else Ink, colorSpec, label = "Saved chip ink")
+    val chipIcon by animateColorAsState(if (showSavedOnly) scheme.onPrimary else scheme.primary, colorSpec, label = "Saved chip icon")
     val filterColors = FilterChipDefaults.filterChipColors(
-        containerColor = RaisedPaper,
-        labelColor = Ink,
-        iconColor = MaterialTheme.colorScheme.primary,
-        selectedContainerColor = MaterialTheme.colorScheme.primary,
-        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+        containerColor = chipFill,
+        labelColor = chipInk,
+        iconColor = chipIcon,
+        selectedContainerColor = chipFill,
+        selectedLabelColor = chipInk,
+        selectedLeadingIconColor = chipIcon,
     )
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FilterChip(
@@ -242,50 +315,57 @@ internal fun DirectoryMapFilterRow(
                 },
                 shape = OlivePill,
                 colors = filterColors,
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = showSavedOnly,
-                    borderColor = OliveOutline,
-                    selectedBorderColor = MaterialTheme.colorScheme.primary,
-                ),
-                modifier = Modifier.testTag("map_filter_saved_only"),
+                border = if (dark && !showSavedOnly) oliveFilterChipBorder(false) else null,
+                elevation = if (dark) null else FilterChipDefaults.filterChipElevation(elevation = MapShadow, pressedElevation = 1.dp),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("map_filter_saved_only"),
             )
             if (visibleCount > 0) {
-                AssistChip(
+                val listSource = remember { MutableInteractionSource() }
+                val listPressed by listSource.collectIsPressedAsState()
+                Surface(
                     onClick = onOpenDirectoryList,
-                    label = {
+                    interactionSource = listSource,
+                    modifier = Modifier
+                        .olivePress(listSource)
+                        .oliveLayer(OliveLevel.Floating, OlivePill, listPressed, rim = dark)
+                        .heightIn(min = 48.dp)
+                        .testTag("nearby_support_list"),
+                    shape = OlivePill,
+                    color = RaisedPaper,
+                    contentColor = Ink,
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            Icons.Outlined.LocationOn,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = scheme.primary,
+                        )
                         Text(
                             stringResource(
                                 if (showSavedOnly) R.string.support_saved_map_locations
                                 else R.string.support_directory_map_locations,
                                 visibleCount,
                             ),
+                            style = MaterialTheme.typography.labelLarge,
                             maxLines = 2,
                         )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Outlined.LocationOn,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    },
-                    colors = AssistChipDefaults.assistChipColors(
-                        containerColor = RaisedPaper,
-                        labelColor = Ink,
-                        leadingIconContentColor = MaterialTheme.colorScheme.primary,
-                    ),
-                    border = AssistChipDefaults.assistChipBorder(
-                        enabled = true,
-                        borderColor = OliveOutline,
-                    ),
-                    modifier = Modifier.testTag("nearby_support_list"),
-                )
+                    }
+                }
             }
         }
         if (showSavedOnly && visibleCount == 0) {
-            Surface(shape = OlivePill, color = RaisedPaper, contentColor = Ink) {
+            val hintShape = MaterialTheme.shapes.large
+            Surface(
+                modifier = Modifier.oliveLayer(OliveLevel.Card, hintShape, rim = dark),
+                shape = hintShape,
+                color = RaisedPaper,
+                contentColor = Ink,
+            ) {
                 Text(
                     stringResource(R.string.support_map_saved_empty),
                     style = MaterialTheme.typography.bodyMedium,

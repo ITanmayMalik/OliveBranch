@@ -141,7 +141,7 @@ internal fun FitnessWorkoutMapSurface(
         }
     }
 
-    BoxWithConstraints(modifier.background(OliveTrack), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.background(FitColors.track), contentAlignment = Alignment.Center) {
         val compact = maxHeight < 310.dp
         if (hasFix) {
             key(attempt) {
@@ -185,7 +185,7 @@ internal fun FitnessWorkoutMapSurface(
                 ) {
                     Text(
                         stringResource(R.string.location_map_unavailable),
-                        color = Ink,
+                        color = FitColors.ink,
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
                     )
@@ -201,10 +201,10 @@ internal fun FitnessWorkoutMapSurface(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
-                Icon(Icons.Outlined.GpsNotFixed, null, Modifier.size(40.dp), tint = Muted)
+                Icon(Icons.Outlined.GpsNotFixed, null, Modifier.size(40.dp), tint = FitColors.subtle)
                 Text(
                     stringResource(R.string.fitness_waiting_for_gps),
-                    color = Muted,
+                    color = FitColors.subtle,
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                 )
@@ -272,7 +272,7 @@ internal fun FitnessWorkoutFullScreen(
         onDismissRequest = onExit,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Surface(Modifier.fillMaxSize(), color = Cream, contentColor = Ink) {
+        Surface(Modifier.fillMaxSize(), color = FitColors.page, contentColor = FitColors.ink) {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     FitnessWorkoutMapSurface(workout, label, state, Modifier.fillMaxSize())
@@ -286,8 +286,8 @@ internal fun FitnessWorkoutFullScreen(
                             .heightIn(min = 48.dp)
                             .testTag("fitness_map_exit_full_screen"),
                         shape = OlivePill,
-                        color = RaisedPaper,
-                        contentColor = Ink,
+                        color = FitColors.card,
+                        contentColor = FitColors.ink,
                         shadowElevation = 4.dp,
                     ) {
                         Row(
@@ -328,7 +328,7 @@ private fun RecenterButton(visible: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** One 48dp map control: white with a neutral shadow, or solid green while switched on. */
+/** One 48dp map control: a card-coloured button with a soft shadow, or solid Sky while switched on. */
 @Composable
 private fun MapButton(
     icon: ImageVector,
@@ -341,8 +341,8 @@ private fun MapButton(
         onClick = onClick,
         modifier = Modifier.size(48.dp).testTag(tag),
         shape = RoundedCornerShape(14.dp),
-        color = if (selected) MaterialTheme.colorScheme.primary else RaisedPaper,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else Ink,
+        color = if (selected) FitColors.primary else FitColors.card,
+        contentColor = if (selected) FitColors.onPrimary else FitColors.ink,
         shadowElevation = 4.dp,
     ) {
         Box(contentAlignment = Alignment.Center) {

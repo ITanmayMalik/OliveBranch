@@ -101,7 +101,8 @@ class AppReleaseIntegrityTest {
             for (invalid in listOf(apkBytes.copyOf(apkBytes.size - 1), apkBytes + 1.toByte(),
                 apkBytes.copyOf().also { it[0] = 0 })) {
                 response = invalid
-                assertThrows(IllegalStateException::class.java) { client.download(release) }
+                val stopped = assertThrows(IllegalStateException::class.java) { client.download(release) }
+                assertEquals(context.getString(com.olive.app.R.string.err_update_damaged), appUpdateFailure(app, stopped))
                 assertArrayEquals(apkBytes, destination.readBytes())
             }
             response = apkBytes

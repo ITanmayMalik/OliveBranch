@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_sudoku_how">املأ كل مربع فارغ بحيث يحتوي كل صف وكل عمود وكل مربع 3×3 على الأرقام من 1 إلى 9 مرة واحدة.\nاضغط على مربع ثم على رقم. الملاحظات تضيف أرقاما صغيرة بالقلم الرصاص بدلا من ذلك.\nالرقم الخاطئ يظهر باللون الأحمر ويُحسب خطأ.\nالتلميح يملأ مربعا لك ويُحسب خطأ أيضا.</string>
+    <string name="games_sudoku_unavailable">تعذر تحميل هذا اللغز.</string>
+    <string name="games_sudoku_pick_cell">اضغط على مربع أولا</string>
+    <string name="games_sudoku_wrong">هذا الرقم ليس الإجابة</string>
+    <string name="games_sudoku_hint_used">تم ملء مربع لك (يُحسب خطأ)</string>
+    <string name="games_sudoku_easy">سهل</string>
+    <string name="games_sudoku_medium">متوسط</string>
+    <string name="games_sudoku_hard">صعب</string>
+    <string name="games_sudoku_notes">ملاحظات</string>
+    <string name="games_sudoku_on">تشغيل</string>
+    <string name="games_sudoku_off">إيقاف</string>
+    <string name="games_sudoku_pad">الرقم %1$d، متبق %2$d</string>
+    <string name="games_sudoku_cell_empty">فارغ</string>
+    <string name="games_sudoku_cell_given_value">معطى %1$d</string>
+    <string name="games_sudoku_cell_wrong_value">%1$d، ليس الجواب</string>
+    <string name="games_sudoku_cell_filled_value">%1$d</string>
+    <string name="games_sudoku_cell_spoken">الصف %1$d، العمود %2$d، %3$s</string>
+</resources>

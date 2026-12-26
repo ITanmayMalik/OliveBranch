@@ -1,8 +1,19 @@
 // All safe app roles, shows the grouped message timeline with day separators.
 package com.olive.app.ui.users.shared.messaging
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -12,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -75,7 +85,7 @@ private fun continuesGroup(first: ConversationTimelineItem?, next: ConversationT
  *
  * @param formerStaff Staff who were replaced in this chat.
  */
-private fun timelineSenderName(
+internal fun timelineSenderName(
     active: ChatConversation, formerStaff: Set<String>, currentUid: String, viewerRole: AccountRole,
     senderUid: String, senderUsername: String, text: ResourceText,
 ): String {
@@ -112,14 +122,21 @@ internal fun ConversationTimeline(
     session: SessionViewModel, active: ChatConversation, currentUid: String, listState: LazyListState,
     timeline: List<ConversationTimelineItem>, formerStaff: Set<String>, hasSearch: Boolean,
     callState: VoipSessionState, withMicrophonePermission: (() -> Unit) -> Unit, modifier: Modifier,
+    readUpTo: Long = 0L,
+    onReply: ((ChatMessage) -> Unit)? = null,
     onOpenMedia: (SafetyDocument, File) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val awayFromLatest by remember(listState) { derivedStateOf { listState.canScrollForward } }
-    // Only the newest message of your own says "Sent".
+    // Only the newest message of your own says "Sent" or "Read".
     val latestOwnKey = timeline.lastOrNull {
         it is ConversationTimelineItem.Message && it.value.senderUid == currentUid
     }?.key
+    val motion = rememberMessagingMotion()
+    val arrivals = remember(active.id) { MessageArrivals() }
+    remember(arrivals, timeline, session.messages.loadingConversation) {
+        arrivals.update(timeline, session.messages.loadingConversation)
+    }
     Box(modifier.fillMaxWidth()) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -127,7 +144,8 @@ internal fun ConversationTimeline(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            if (session.messages.loadingConversation) {
+            // Anything already typed shows at once instead of waiting behind the placeholder.
+            if (session.messages.loadingConversation && session.messages.chatMessages.isEmpty()) {
                 item { LoadingSkeleton(SkeletonLayout.Conversation, modifier = Modifier.fillMaxWidth().clearAndSetSemantics { }, rows = 3) }
                 return@LazyColumn
             }
@@ -151,12 +169,14 @@ internal fun ConversationTimeline(
                 val startsGroup = !continuesGroup(previous, entry)
                 val newDay = entry.timestamp > 0 &&
                     (previous == null || !isSameChatDay(previous.timestamp, entry.timestamp))
+                val fresh = remember(entry.key) { arrivals.claim(entry.key) }
                 Column(Modifier.animateItem().fillMaxWidth().padding(top = if (startsGroup) 8.dp else 0.dp)) {
                     if (newDay) Box(
                         Modifier.fillMaxWidth().padding(top = OliveSpace.xs, bottom = OliveSpace.md),
                         contentAlignment = Alignment.Center,
                     ) {
                         Surface(
+                            modifier = Modifier.oliveAppear(0),
                             shape = OlivePill,
                             color = OliveTrack,
                         ) {
@@ -185,33 +205,77 @@ internal fun ConversationTimeline(
                             val chat = entry.value
                             val mine = chat.senderUid == currentUid
                             val uiText = rememberResourceText()
-                            MessageBubbleRow(
-                                session, chat, mine,
-                                sender = if (mine && !active.isChatAdmin(chat.senderUid)) session.coverUsername
-                                    else timelineSenderName(
-                                        active, formerStaff, currentUid, session.accountRole,
-                                        chat.senderUid, chat.senderUsername, uiText,
-                                    ),
-                                startsGroup = startsGroup,
-                                endsGroup = !continuesGroup(entry, next),
-                                latestOwn = entry.key == latestOwnKey,
-                                onOpenMedia = onOpenMedia,
-                            )
+                            val reply = remember(chat.body) { parseReply(chat.body) }
+                            val quoted = reply.replyToId.takeIf { it.isNotEmpty() }
+                                ?.let { id -> session.messages.chatMessages.firstOrNull { it.id == id } }
+                            val quote: (@Composable () -> Unit)? = if (chat.unsent || reply.quote.isEmpty()) null else {
+                                {
+                                    QuoteBlock(
+                                        author = quoted?.let {
+                                            if (it.senderUid == currentUid) stringResource(R.string.chat_you)
+                                            else timelineSenderName(
+                                                active, formerStaff, currentUid, session.accountRole,
+                                                it.senderUid, it.senderUsername, uiText,
+                                            )
+                                        },
+                                        // An unsent message must not live on inside a reply to it.
+                                        quote = when {
+                                            quoted == null -> reply.quote
+                                            quoted.unsent -> stringResource(R.string.message_unsent)
+                                            else -> quoteLabel(quoted)
+                                        },
+                                    ) {
+                                        val target = timeline.indexOfFirst { it.key == "message-${reply.replyToId}" }
+                                        if (target >= 0) scope.launch { listState.animateScrollToItem(target) }
+                                    }
+                                }
+                            }
+                            val replyAction = if (onReply != null && !chat.unsent &&
+                                chat.deliveryStatus == MessageDeliveryStatus.SENT
+                            ) { { onReply(chat) } } else null
+                            Box(Modifier.oliveMessageArrive(fresh, mine)) { SwipeToReply(chat.id, replyAction) {
+                                MessageBubbleRow(
+                                    session, chat, mine,
+                                    sender = if (mine && !active.isChatAdmin(chat.senderUid)) session.coverUsername
+                                        else timelineSenderName(
+                                            active, formerStaff, currentUid, session.accountRole,
+                                            chat.senderUid, chat.senderUsername, uiText,
+                                        ),
+                                    startsGroup = startsGroup,
+                                    endsGroup = !continuesGroup(entry, next),
+                                    latestOwn = entry.key == latestOwnKey,
+                                    read = chat.sentAt <= readUpTo,
+                                    currentUid = currentUid,
+                                    canReact = active.closedAt == 0L && !session.localMode &&
+                                        chat.deliveryStatus == MessageDeliveryStatus.SENT,
+                                    shownBody = reply.text,
+                                    quote = quote,
+                                    onReply = replyAction,
+                                    onOpenMedia = onOpenMedia,
+                                )
+                            } }
                         }
                     }
                 }
             }
         }
-        if (awayFromLatest && timeline.isNotEmpty()) Surface(
-            onClick = { scope.launch { listState.animateScrollToItem(timeline.lastIndex) } },
-            shape = CircleShape,
-            color = ElevatedPaper,
-            contentColor = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(OliveSpace.md).size(48.dp)
-                .testTag("chat_scroll_latest"),
+        AnimatedVisibility(
+            visible = awayFromLatest && timeline.isNotEmpty(),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(OliveSpace.md),
+            enter = if (motion) fadeIn(tween(180)) + scaleIn(spring(dampingRatio = .6f, stiffness = 500f), initialScale = .5f)
+                else EnterTransition.None,
+            exit = if (motion) fadeOut(tween(150)) + scaleOut(tween(150), targetScale = .5f) else ExitTransition.None,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.chat_scroll_latest))
+            OliveActionSurface(
+                onClick = { scope.launch { listState.animateScrollToItem(timeline.lastIndex) } },
+                shape = CircleShape,
+                color = ElevatedPaper,
+                contentColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(48.dp).testTag("chat_scroll_latest"),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.chat_scroll_latest))
+                }
             }
         }
     }
@@ -276,21 +340,36 @@ private fun MembershipLine(
 }
 
 /**
- * One bubble with its sender name, time and delivery state. Tap or long press your own message for actions.
+ * One bubble with its sender name, time and delivery state. Press and hold a message for its actions.
  *
  * @param sender The already anonymized name of the author.
  * @param startsGroup Whether the sender name should be shown above.
  * @param endsGroup Whether this bubble carries the time and the pointed corner.
  * @param latestOwn Whether this is the newest message you sent.
+ * @param read Whether someone else has opened it.
+ * @param shownBody The typed text without any reply header.
+ * @param quote The quoted message of a reply.
  */
 @Composable
 private fun MessageBubbleRow(
     session: SessionViewModel, chat: ChatMessage, mine: Boolean, sender: String,
-    startsGroup: Boolean, endsGroup: Boolean, latestOwn: Boolean,
+    startsGroup: Boolean, endsGroup: Boolean, latestOwn: Boolean, read: Boolean, currentUid: String,
+    canReact: Boolean, shownBody: String, quote: (@Composable () -> Unit)?, onReply: (() -> Unit)?,
     onOpenMedia: (SafetyDocument, File) -> Unit,
 ) {
     val uiText = rememberResourceText()
     var menuOpen by remember(chat.id) { mutableStateOf(false) }
+    val actionable = !chat.unsent && chat.deliveryStatus == MessageDeliveryStatus.SENT
+    val replyLabel = stringResource(R.string.chat_reply)
+    val motion = rememberMessagingMotion()
+    // The held bubble lifts a little while its menu is open.
+    val lift by animateFloatAsState(
+        if (menuOpen) 1.04f else 1f,
+        if (motion) spring(dampingRatio = .6f, stiffness = 500f) else snap(),
+        label = "Held bubble",
+    )
+    val firstReactions = remember(chat.id) { chat.reactions.values.toSet() }
+    val wasPending = remember(chat.id) { chat.deliveryStatus != MessageDeliveryStatus.SENT }
     val senderDescription = stringResource(R.string.chat_attachment_sender, sender)
     // Very round bubbles with one tighter corner on the end of each group, like the website.
     val shape = RoundedCornerShape(
@@ -299,20 +378,22 @@ private fun MessageBubbleRow(
         bottomStart = if (!mine && endsGroup) 8.dp else 28.dp,
         bottomEnd = if (mine && endsGroup) 8.dp else 28.dp,
     )
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
-        if (!mine && startsGroup) Text(
-            sender,
-            style = MaterialTheme.typography.labelMedium,
-            color = Muted,
-            modifier = Modifier.padding(start = 14.dp, bottom = 2.dp),
-        )
+    Column(
+        Modifier.fillMaxWidth().semantics {
+            if (onReply != null) customActions = listOf(CustomAccessibilityAction(replyLabel) { onReply(); true })
+        },
+        horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
+    ) {
+        if (!mine && startsGroup) Row(
+            Modifier.padding(start = 14.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            // Pictures that have loaded show beside the name. Staff and admins never load any.
+            if (chat.senderUid in ChatPictures.byUid) ChatAvatar(null, chat.senderUid, 22.dp) {}
+            Text(sender, style = MaterialTheme.typography.labelMedium, color = Muted)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // Cards inside a bubble take the tap and long press, so they need their own actions button.
-            if (mine && !chat.unsent && chat.deliveryStatus == MessageDeliveryStatus.SENT &&
-                chat.body.startsWith("SHARED_")
-            ) IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Outlined.MoreVert, uiText(R.string.a11y_message_actions), tint = Muted)
-            }
             Box(Modifier.weight(1f, fill = false)) {
                 val dark = LocalOliveDark.current
                 val bubbleColor = when {
@@ -327,45 +408,53 @@ private fun MessageBubbleRow(
                     shape = shape,
                     // Grey already stands out on the light page. The dark page needs a thin edge.
                     border = if (dark && !mine) BorderStroke(1.dp, OliveHairline) else null,
-                    modifier = Modifier.widthIn(max = 320.dp).then(
-                        if (mine && !chat.unsent) Modifier.heightIn(min = 48.dp).clip(shape).combinedClickable(
-                            onClickLabel = uiText(R.string.a11y_message_actions),
-                            onClick = { menuOpen = true },
-                            onLongClickLabel = uiText(R.string.a11y_message_actions),
-                            onLongClick = { menuOpen = true },
-                        ).semantics { stateDescription = senderDescription } else Modifier
+                    shadowElevation = if (menuOpen) 8.dp else 0.dp,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = lift
+                        scaleY = lift
+                    }.widthIn(max = 320.dp).then(
+                        if (actionable) Modifier.heightIn(min = 48.dp).clip(shape)
+                            .oliveHold(uiText(R.string.a11y_message_actions)) { menuOpen = true }
+                            .semantics(mergeDescendants = !chat.body.startsWith("SHARED_")) { stateDescription = senderDescription } else Modifier
                     ),
                 ) {
                     Column(
                         Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        ChatMessageBody(chat, session, mine, sender, onOpenMedia)
+                        quote?.invoke()
+                        ChatMessageBody(
+                            if (chat.unsent) chat else chat.copy(body = shownBody),
+                            session, mine, sender, onOpenMedia,
+                        )
                     }
                 }
-                if (mine && !chat.unsent && chat.deliveryStatus == MessageDeliveryStatus.SENT) {
-                    DropdownMenu(menuOpen, { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.unsend_message)) },
-                            onClick = {
-                                menuOpen = false
-                                session.messages.unsendMessage(chat)
-                            })
-                    }
-                }
+                if (actionable) MessageActionsMenu(
+                    menuOpen, chat, chat.reactions[currentUid], onDismiss = { menuOpen = false },
+                    onReply = onReply,
+                    onReact = if (canReact) { { session.messages.react(chat.id, it) } } else null,
+                    onUnsend = if (mine) { { session.messages.unsendMessage(chat) } } else null,
+                )
             }
         }
-        if (mine && chat.deliveryStatus != MessageDeliveryStatus.SENT) DeliveryState(session, chat)
+        if (!chat.unsent && chat.reactions.isNotEmpty()) ReactionChips(
+            chat.reactions, currentUid,
+            onRemove = if (canReact) { { session.messages.react(chat.id, null) } } else null,
+            initial = firstReactions,
+        )
+        if (mine && chat.deliveryStatus != MessageDeliveryStatus.SENT) Box(Modifier.oliveSwap(chat.deliveryStatus)) {
+            DeliveryState(session, chat)
+        }
         val time = if (endsGroup && chat.sentAt > 0) chatClockTime(chat.sentAt) else null
         val sent = if (mine && latestOwn && !chat.unsent && chat.deliveryStatus == MessageDeliveryStatus.SENT) {
-            stringResource(R.string.message_delivery_sent)
+            stringResource(if (read) R.string.chat_read else R.string.message_delivery_sent)
         } else null
         val footer = listOfNotNull(time, sent).joinToString(" · ")
         if (footer.isNotEmpty()) Text(
             footer,
             style = MaterialTheme.typography.labelSmall,
             color = Muted,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            modifier = Modifier.oliveSwap(footer, onEntry = wasPending).padding(horizontal = 6.dp, vertical = 2.dp),
         )
     }
 }
@@ -379,14 +468,24 @@ private fun DeliveryState(session: SessionViewModel, chat: ChatMessage) {
         when (chat.deliveryStatus) {
             MessageDeliveryStatus.QUEUED -> R.string.message_delivery_queued_retry
             MessageDeliveryStatus.SENDING -> R.string.message_delivery_sending
-            MessageDeliveryStatus.FAILED_RETRYABLE -> R.string.message_delivery_failed_retry
+            MessageDeliveryStatus.FAILED_RETRYABLE -> when (chat.deliveryFailureCode) {
+                "ACCOUNT_UNAVAILABLE", "UNAUTHENTICATED" -> R.string.fb_errchat_sent_account
+                "RESOURCE_EXHAUSTED" -> R.string.fb_errchat_sent_limit
+                else -> R.string.fb_errchat_sent_offline
+            }
             MessageDeliveryStatus.FAILED_PERMANENT ->
                 if (chat.deliveryFailureCode in setOf(
                         "ATTACHMENT_ACCESS_REVOKED",
                         "ATTACHMENT_KEY_UNAVAILABLE",
                     )
                 ) R.string.message_delivery_attachment_access_revoked
-                else R.string.message_delivery_failed_permanent
+                else when (chat.deliveryFailureCode) {
+                    "PERMISSION_DENIED" -> R.string.fb_errchat_sent_denied
+                    "NOT_FOUND", "CONVERSATION_NOT_FOUND" -> R.string.fb_errchat_sent_gone
+                    "RECIPIENT_UNAVAILABLE" -> R.string.fb_errchat_sent_recipient
+                    "INVALID_ARGUMENT", "OUT_OF_RANGE", "FAILED_PRECONDITION" -> R.string.fb_errchat_sent_rejected
+                    else -> R.string.message_delivery_failed_permanent
+                }
             MessageDeliveryStatus.SENT -> R.string.message_delivery_sent
         }
     )
@@ -401,7 +500,7 @@ private fun DeliveryState(session: SessionViewModel, chat: ChatMessage) {
                 else session.messages.discardFailedMessage(chat)
             },
             border = BorderStroke(1.dp, tint),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = tint),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = ElevatedPaper, contentColor = tint),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             modifier = statusModifier.padding(top = 4.dp).widthIn(max = 320.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },

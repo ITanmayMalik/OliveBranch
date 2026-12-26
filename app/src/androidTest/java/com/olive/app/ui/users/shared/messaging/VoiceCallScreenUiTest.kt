@@ -178,7 +178,7 @@ class VoiceCallScreenUiTest {
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_leave_call)).assertIsDisplayed()
         compose.onNodeWithTag("finish_voice_call").performClick()
         compose.runOnIdle { assertTrue(left) }
-        compose.onNodeWithText("Synthetic connection error").assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.fb_errchat_call_dropped)).assertIsDisplayed()
         compose.onNodeWithTag("finish_voice_call").performClick()
         compose.runOnIdle { assertTrue(dismissed) }
     }

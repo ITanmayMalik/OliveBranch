@@ -14,11 +14,6 @@
     <string name="maps_topic_newstaff_step_2">Si la personne a terminé son service, vous pouvez attendre ou en demander une autre.</string>
     <string name="maps_topic_newstaff_step_3">La discussion et son historique restent avec vous.</string>
     <string name="maps_step_newstaff_title">Messages · Demander un membre du personnel</string>
-    <string name="maps_topic_helper_title">Assistant privé</string>
-    <string name="maps_topic_helper_step_1">Ouvrez l’assistant privé depuis l’accueil.</string>
-    <string name="maps_topic_helper_step_2">Posez votre question avec vos mots.</string>
-    <string name="maps_topic_helper_step_3">Touchez la page proposée. En cas de danger, appelez les services d\'urgence.</string>
-    <string name="maps_step_helper_title">Accueil · Assistant privé</string>
     <string name="maps_topic_security_title">Bilan de sécurité</string>
     <string name="maps_topic_security_step_1">Ouvrez Mon profil.</string>
     <string name="maps_topic_security_step_2">Parcourez le bilan de sécurité.</string>

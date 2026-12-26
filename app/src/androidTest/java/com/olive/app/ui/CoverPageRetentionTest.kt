@@ -45,7 +45,7 @@ class CoverPageRetentionTest {
         val session = session()
         val restoration = StateRestorationTester(compose)
         restoration.setContent { FitnessCover(session) }
-        val nutrition = hasContentDescription(context.getString(R.string.nutrition)) and
+        val nutrition = hasContentDescription(context.getString(R.string.fitring_food)) and
             SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         compose.onNode(nutrition).performClick().assertIsSelected()
         compose.runOnIdle {
@@ -62,10 +62,26 @@ class CoverPageRetentionTest {
         restoration.emulateSavedInstanceStateRestore()
         compose.onNode(nutrition).assertIsSelected()
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        val home = hasContentDescription(context.getString(R.string.home)) and
+        val home = hasContentDescription(context.getString(R.string.today)) and
             SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         compose.onNode(home).assertIsSelected()
     }
+    @Test fun returningToAFitnessTabStartsAtTheTop() {
+        val session = session()
+        compose.setContent { FitnessCover(session) }
+        val tabRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        fun tab(label: Int) = compose.onNode(hasContentDescription(context.getString(label)) and tabRole)
+        fun offset() = compose.onNodeWithTag("fitness_today").fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange].value()
+        tab(R.string.fitring_food).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("fitness_today").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("fitness_today").performScrollToNode(hasText(context.getString(R.string.nutrition_other_nutrients)))
+        compose.runOnIdle { assertTrue(offset() > 0f) }
+        tab(R.string.today).performClick()
+        tab(R.string.fitring_food).performClick()
+        compose.runOnIdle { assertEquals(0f, offset(), 0f) }
+    }
+
     @Test fun manualFoodFormSurvivesRecreationWhileAnExternalCameraIsOpen() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent { OliveTheme { ManualFoodEntryDialog({}, {}) } }
@@ -76,21 +92,6 @@ class CoverPageRetentionTest {
         compose.onNodeWithTag("manual_food_serving").assertTextContains("100 g")
     }
 
-    @Test fun coachKeepsTheFitnessTabsVisible() {
-        val session = session()
-        compose.setContent { FitnessCover(session) }
-        val tabRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
-        val coach = hasContentDescription(context.getString(R.string.fitness_coach_tab)) and tabRole
-        compose.onNode(coach).performClick().assertIsSelected()
-        compose.onNodeWithTag("fitness_coach_screen").assertIsDisplayed()
-        for (label in listOf(R.string.home, R.string.activity, R.string.fitness_vitals, R.string.nutrition)) {
-            compose.onNode(hasContentDescription(context.getString(label)) and tabRole).assertIsDisplayed()
-        }
-        val nutrition = hasContentDescription(context.getString(R.string.nutrition)) and tabRole
-        compose.onNode(nutrition).performClick().assertIsSelected()
-        compose.onNodeWithTag("fitness_coach_screen").assertDoesNotExist()
-    }
-
     @Test fun removingFoodUpdatesTheDiaryImmediatelyAndUndoRestoresIt() {
         val session = session()
         val store = FitnessStore(context, session.coverAccountId ?: "guest")
@@ -98,7 +99,7 @@ class CoverPageRetentionTest {
         val entry = store.addFood(food, 1f, MealType.BREAKFAST).foodsToday.last()
         try {
             compose.setContent { FitnessCover(session) }
-            val nutrition = hasContentDescription(context.getString(R.string.nutrition)) and
+            val nutrition = hasContentDescription(context.getString(R.string.fitring_food)) and
                 SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
             compose.onNode(nutrition).performClick()
             compose.waitUntil(10_000) {

@@ -75,7 +75,7 @@ class ZenCoverUiTest : OliveUiTestBase() {
         waitCover()
         val session = openZen()
         assertNull(session.coverAccountId)
-        for (page in listOf("breathe", "timer", "progress", "today")) {
+        for (page in listOf("breathe", "timer", "journal", "progress", "today")) {
             click("zen_tab_$page")
             waitFor("zen_$page")
         }
@@ -129,18 +129,49 @@ class ZenCoverStateUiTest {
     @Test
     fun coverResetLeavesSettingsClearsTheSearchAndEndsTheSession() {
         val session = show()
+        // The guest login page is the signed-out one, whatever an earlier run left on this device.
+        compose.runOnIdle { session.runtime.enrollment = null }
         compose.onNodeWithTag("zen_search").performScrollTo().performTextReplacement("box")
         compose.onNodeWithTag("zen_practice_breathe_box").assertExists()
         compose.onNodeWithTag("zen_account_settings").performClick()
-        compose.onNodeWithTag("cover_full_name").assertExists()
+        compose.onNodeWithTag("cover_guest_panel").assertExists()
         compose.runOnIdle { session.runtime.navigation.quickExit() }
-        compose.onNodeWithTag("cover_full_name").assertDoesNotExist()
+        compose.onNodeWithTag("cover_guest_panel").assertDoesNotExist()
         compose.onNodeWithTag("zen_search").assert(emptyText())
 
         startBreathing()
         compose.runOnUiThread { session.runtime.navigation.quickExit() }
         compose.mainClock.advanceTimeBy(500)
         phase(R.string.zen_ready)
+    }
+
+    @Test
+    fun runningSessionTakesTheWholeScreenAndCanBeLeft() {
+        show()
+        startBreathing()
+        compose.onNodeWithTag("zen_navigation").assertDoesNotExist()
+        compose.onNodeWithTag("zen_account_settings").assertDoesNotExist()
+        compose.onNodeWithTag("zen_session_close").performClick()
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithTag("zen_navigation").assertExists()
+        compose.onNodeWithTag("zen_session_close").assertDoesNotExist()
+        phase(R.string.zen_ready)
+
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithTag("zen_tab_timer").performClick()
+        compose.onNodeWithTag("zen_scene_rain").performScrollTo().performClick()
+        compose.onNodeWithTag("zen_scene_rain").assertIsSelected()
+        compose.onNodeWithTag("zen_timer_toggle").performScrollTo()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("zen_timer_toggle").performClick()
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithTag("zen_navigation").assertDoesNotExist()
+        compose.onNodeWithTag("zen_timer_time").assertExists()
+        compose.onNodeWithTag("zen_timer_end").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithTag("zen_navigation").assertExists()
+        compose.onNodeWithTag("zen_timer_status").assertTextEquals(compose.activity.getString(R.string.zen_ready))
     }
 
     @Test

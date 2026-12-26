@@ -10,7 +10,6 @@
     <string name="home_step_stay">标记一位可以投宿的人</string>
     <string name="home_step_profile">填写个人资料</string>
     <string name="home_step_saved">保存一条笔记或一个文件</string>
-    <string name="hub_camera_unavailable">需要在线账户</string>
     <string name="hub_profile">您的资料和头像</string>
     <string name="hub_settings">隐私、密码与外观</string>
     <string name="hub_breathing">给自己一点安静时间</string>

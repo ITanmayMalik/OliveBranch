@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_five_how">خمّن الكلمة المخفية المكوّنة من خمسة أحرف في ست محاولات.\nالنقطة تعني حرفاً صحيحاً في المكان الصحيح.\nالحلقة تعني أن الحرف موجود في الكلمة، لكن في مكان آخر.\nبدون علامة، فالحرف غير موجود في الكلمة.</string>
+    <string name="games_five_right">حرف صحيح في المكان الصحيح</string>
+    <string name="games_five_near">موجود في الكلمة، في مكان آخر</string>
+    <string name="games_five_miss">غير موجود في الكلمة</string>
+    <string name="games_five_empty">فارغ</string>
+    <string name="games_five_typed">مكتوب</string>
+    <string name="games_five_tile">%1$s، %2$s</string>
+</resources>

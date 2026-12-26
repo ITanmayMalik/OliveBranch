@@ -18,8 +18,8 @@
     <string name="walkthrough_cat_account">账户与安全</string>
 
     <string name="walkthrough_topic_cover_title">设置选项卡与秘密入口</string>
-    <string name="walkthrough_topic_cover_step_1">在“设置”中选择“每日摘要”、“Olive Fitness”或“Zen”，桌面图标和应用名称会随之切换。</string>
-    <string name="walkthrough_topic_cover_step_2">在“每日摘要”或“Zen”的搜索栏输入秘密触发短语。在任何伪装应用中，也可以在其“账户”或“设置”页面双击小橄榄图标。</string>
+    <string name="walkthrough_topic_cover_step_1">在“设置”中选择“每日摘要”、“Olive Fitness”、“Zen”、“Park Out”或“Morning Puzzles”，桌面图标和应用名称会随之切换。</string>
+    <string name="walkthrough_topic_cover_step_2">在任何带搜索栏的伪装应用的搜索栏输入秘密触发短语。在任何伪装应用中，也可以在其“账户”或“设置”页面双击小橄榄图标。在“Park Out”和“Morning Puzzles”中，还可以按住已打开关卡或游戏的名称 2 秒。</string>
     <string name="walkthrough_topic_cover_step_3">通过 4–6 位应用 PIN 码或 Android 设备锁验证，即可解锁您的安全空间。</string>
 
     <string name="walkthrough_topic_exit_title">首页快捷方式与快速退出</string>

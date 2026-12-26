@@ -2,7 +2,7 @@
 <resources>
     <string name="load_more_hotline_locations">Load more hotline locations</string>
     <string name="loaded_hotline_locations">Loaded support locations (%1$d)</string>
-    <string name="account_history_load_failed">Could not load the saved data. Reopen this screen to try again.</string>
+    <string name="account_history_load_failed">The data saved on this phone could not be read. Close this page and open it again. If this keeps happening, restart your phone.</string>
     <string name="emergency_alerts_load_failed">Could not refresh emergency requests. Check your connection.</string>
     <string name="nearby_support_title">Nearby support services</string>
     <string name="nearby_support_location_required">Allow location access to find nearby support services.</string>
@@ -75,7 +75,6 @@
     <string name="support_load_failed">Resources could not be loaded. You can still open the official directory.</string>
     <string name="support_open_failed">No app could open this link.</string>
     <string name="support_open_dialer">Open dialer</string>
-    <string name="support_dial_label">Open dialer for %1$s, %2$s</string>
     <string name="support_canada">Canada-wide</string>
     <string name="support_region_ab">Alberta</string>
     <string name="support_region_bc">British Columbia</string>

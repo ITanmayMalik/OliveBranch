@@ -1,83 +1,70 @@
 // Sharing, consultation and the safe contact list of shared safety plans.
 package com.olive.app.ui.users.shared.safetyplan
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import com.olive.app.ui.users.staff.safetyErrorText
+import com.olive.app.ui.users.user.dashboard.OliveHint
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SupportAgent
-import androidx.compose.material3.*
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.*
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
-import com.olive.app.data.account.AccountRole
-import com.olive.app.data.account.SafetyPlanIntake
-import com.olive.app.data.safety.SAFETY_CHECKLIST_SECTIONS
-import com.olive.app.data.safety.SafetyDocument
 import com.olive.app.data.safety.SafetyPlan
 import com.olive.app.data.safety.SharedSafetyPlan
-import com.olive.app.data.safety.readSafetyChecklist
-import com.olive.app.data.safety.safetyChecklistAttachmentTag
-import com.olive.app.data.safety.writeSafetyChecklist
-import com.olive.app.ui.shared.*
-import com.olive.app.ui.shared.AccessibleMessage
-import com.olive.app.ui.shared.LightSage
 import com.olive.app.ui.shared.LoadingSkeleton
 import com.olive.app.ui.shared.Muted
+import com.olive.app.ui.shared.OliveAvatar
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveIconButton as IconButton
+import com.olive.app.ui.shared.OliveChip
+import com.olive.app.ui.shared.OliveEmptyState
+import com.olive.app.ui.shared.OliveFilterChip as FilterChip
+import com.olive.app.ui.shared.OliveIconBadge
+import com.olive.app.ui.shared.OliveLargeTitle
+import com.olive.app.ui.shared.OliveNotice
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import com.olive.app.ui.shared.OliveOutlinedCard as OutlinedCard
-import com.olive.app.ui.shared.OliveTextButton as TextButton
+import com.olive.app.ui.shared.OlivePill
+import com.olive.app.ui.shared.OliveRow
+import com.olive.app.ui.shared.OliveSection
+import com.olive.app.ui.shared.OliveSpace
+import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.SkeletonLayout
+import com.olive.app.ui.shared.oliveEaseIn
+import com.olive.app.ui.shared.oliveFilterChipColors
 import com.olive.app.ui.shared.walkthroughTarget
-import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.navigation.FormColumn
-import com.olive.app.ui.users.shared.navigation.Heading
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
-import com.olive.app.ui.users.shared.onboarding.SafetyPlanQuestionnaireDialog
-import com.olive.app.ui.users.user.documents.SafetyDocumentUploadFlow
-import com.olive.app.ui.users.user.documents.SafetyDocumentViewer
-import java.io.File
-import kotlinx.coroutines.launch
 
 /**
  * Lets a trusted contact view the safety plans shared with them.
@@ -87,7 +74,8 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun SafeContactSafetyPlansScreen(session: SessionViewModel) {
     val controller = session.safetyPlans
-    var selected by rememberSaveable { mutableStateOf<SharedSafetyPlan?>(null) }
+    // Not saveable: the plan owner's name stays out of the saved state, and a recreated screen shows the list.
+    var selected by remember { mutableStateOf<SharedSafetyPlan?>(null) }
     LaunchedEffect(session.coverAccountId) {
         controller.observeAccess()
         controller.refreshSharedPlans()
@@ -99,11 +87,13 @@ internal fun SafeContactSafetyPlansScreen(session: SessionViewModel) {
         onBack = {
             controller.close()
             selected = null
+            // Closing also stopped the live list updates, so start them again.
+            controller.observeAccess()
             controller.refreshSharedPlans()
         },
     ) else SharedSafetyPlanList(
         controller.sharedPlans, controller.loadingAccess, session.localMode, controller.error,
-        onBack = session.navigation::back, onOpen = { selected = it },
+        onBack = session.navigation::back, errorReason = controller.errorReason, onOpen = { selected = it },
     )
 }
 
@@ -113,6 +103,7 @@ internal fun SafeContactSafetyPlansScreen(session: SessionViewModel) {
  * @param loading Whether an asynchronous operation is currently in progress.
  * @param error Throwable or error message describing a failure, or null when not provided.
  * @param onBack Callback invoked when the user navigates back.
+ * @param errorReason Cause of [error], when it is known.
  * @param onOpen Called when the user opens a shared safety plan.
  */
 @Composable
@@ -122,6 +113,7 @@ internal fun SharedSafetyPlanList(
     localMode: Boolean,
     error: Int?,
     onBack: () -> Unit,
+    errorReason: Int? = null,
     onOpen: (SharedSafetyPlan) -> Unit,
 ) {
     FormColumn {
@@ -132,7 +124,14 @@ internal fun SharedSafetyPlanList(
         )
         if (localMode) OliveNotice(stringResource(R.string.safety_account_required))
         if (loading && !localMode) LoadingSkeleton(SkeletonLayout.SharedPlans)
-        error?.let { AccessibleMessage(stringResource(it)) }
+        error?.let {
+            OliveNotice(
+                text = safetyErrorText(it, errorReason),
+                icon = Icons.Outlined.ErrorOutline,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.oliveEaseIn().semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
         val visiblePlans = if (loading) emptyList() else plans
         if (visiblePlans.isEmpty() && (!loading || localMode) && error == null) OliveEmptyState(
             icon = Icons.Outlined.HealthAndSafety,
@@ -153,7 +152,6 @@ internal fun SharedSafetyPlanList(
                 )
             }
         }
-        error?.let { AccessibleMessage(stringResource(it)) }
     }
 }
 
@@ -166,7 +164,7 @@ internal fun SharedSafetyPlanList(
 @Composable
 internal fun SafetyContactSharingControls(session: SessionViewModel, plan: SafetyPlan) {
     var selected by remember(plan.safeContactUids) { mutableStateOf(plan.safeContactUids.toSet()) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
@@ -182,26 +180,32 @@ internal fun SafetyContactSharingControls(session: SessionViewModel, plan: Safet
             text = stringResource(R.string.plan4_share_hint),
             detail = stringResource(R.string.safety_share_safe_contacts_help),
         )
-        if (session.messages.friends.isEmpty()) Text(
-            stringResource(R.string.share_v4_needs_contact),
-            color = Muted,
-        )
+        if (session.messages.friends.isEmpty()) OliveHint(stringResource(R.string.share_v4_needs_contact))
         session.messages.friends.forEach { friend ->
             val trusted = session.profile?.contacts?.firstOrNull { it.linkedUid == friend.uid }
+            val displayName = trusted?.name ?: friend.username
+            val canToggle = friend.uid in selected || selected.size < 10
+            // The whole row is one control so TalkBack reads the name with the checkbox.
             Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(
-                    friend.uid in selected,
-                    { checked ->
+                Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .testTag("safety_share_contact_${friend.uid}")
+                    .toggleable(
+                        value = friend.uid in selected,
+                        enabled = canToggle,
+                        role = Role.Checkbox,
+                    ) { checked ->
                         selected = if (checked) selected + friend.uid else selected - friend.uid
                     },
-                    enabled = friend.uid in selected || selected.size < 10,
-                    modifier = Modifier.testTag("safety_share_contact_${friend.uid}"),
-                )
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            ) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Checkbox(friend.uid in selected, null, enabled = canToggle)
+                }
+                OliveAvatar(displayName, size = 36.dp)
                 Column(Modifier.weight(1f)) {
-                    Text(trusted?.name ?: friend.username)
+                    Text(displayName, style = MaterialTheme.typography.bodyLarge)
                     if (trusted != null) Text(
                         "@${friend.username}",
                         style = MaterialTheme.typography.bodySmall,
@@ -212,11 +216,21 @@ internal fun SafetyContactSharingControls(session: SessionViewModel, plan: Safet
         }
         val controller = session.safetyPlans
         val uiState by controller.uiState.collectAsState()
-        val inlineError = uiState.sharingError ?: controller.error?.let { stringResource(it) }
+        val inlineError = uiState.sharingError ?: controller.error?.let { safetyErrorText(it, controller.errorReason) }
         if (inlineError != null) {
-            AccessibleMessage(inlineError)
+            OliveNotice(
+                text = inlineError,
+                icon = Icons.Outlined.ErrorOutline,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.oliveEaseIn().semantics { liveRegion = LiveRegionMode.Polite },
+            )
         } else if (uiState.sharingSaved && selected == plan.safeContactUids.toSet()) {
-            Text(stringResource(R.string.safety_sharing_saved), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            OliveChip(
+                text = stringResource(R.string.safety_sharing_saved),
+                icon = Icons.Outlined.Check,
+                tint = OliveTileColor.Leaf,
+                modifier = Modifier.oliveEaseIn(),
+            )
         }
         Button(
             onClick = { controller.shareWithContacts(session.messages.friends.filter { it.uid in selected }) },
@@ -264,10 +278,14 @@ internal fun SafetyConsultationControls(session: SessionViewModel, plan: SafetyP
         if (message != null) Text(
             message,
             style = MaterialTheme.typography.bodySmall,
+            color = Muted,
             modifier = Modifier.testTag("safety_sharing_status").semantics { liveRegion = LiveRegionMode.Polite },
         )
         if (plan.consultationRequested && plan.consultationConversationId.isNotBlank()) {
-            OutlinedButton(onClick = { controller.openConsultation(plan.consultationConversationId) }) {
+            OutlinedButton(
+                onClick = { controller.openConsultation(plan.consultationConversationId) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(stringResource(R.string.safety_open_consultation))
             }
         }
@@ -275,19 +293,19 @@ internal fun SafetyConsultationControls(session: SessionViewModel, plan: SafetyP
             OutlinedButton(
                 onClick = { controller.consult() },
                 enabled = !plan.hasConflicts && controller.saving == 0,
-                modifier = Modifier.testTag("safety_request_consultation"),
+                modifier = Modifier.fillMaxWidth().testTag("safety_request_consultation"),
             ) { Text(stringResource(R.string.safety_request)) }
         } else OutlinedButton(
             onClick = { controller.consult(stop = true) },
             enabled = plan.shareAction != "stop" && controller.saving == 0,
-            modifier = Modifier.testTag("safety_stop_sharing"),
+            modifier = Modifier.fillMaxWidth().testTag("safety_stop_sharing"),
         ) { Text(stringResource(R.string.safety_stop)) }
         // Show sharing choices only when the plan is not already shared with staff or a safe contact.
         if (plan.staffUid.isNotBlank() && plan.safeContactUids.isNotEmpty()) {
             Text(stringResource(R.string.support_chat_contact), style = MaterialTheme.typography.titleSmall)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
             ) {
                 plan.safeContactUids.forEach { uid ->
                     val selected = plan.supportSafeContactUid == uid
@@ -302,8 +320,7 @@ internal fun SafetyConsultationControls(session: SessionViewModel, plan: SafetyP
                         },
                         enabled = controller.saving == 0,
                         shape = OlivePill,
-                        colors = oliveFilterChipColors(),
-                        border = oliveFilterChipBorder(selected),
+                        colors = oliveFilterChipColors(selected),
                     )
                 }
             }

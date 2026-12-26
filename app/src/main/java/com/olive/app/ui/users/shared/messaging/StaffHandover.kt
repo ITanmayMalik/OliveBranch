@@ -81,7 +81,8 @@ internal fun StaffHandoverBar(
         modifier = modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm)
             .testTag("staff_handover_bar"),
         shape = MaterialTheme.shapes.large,
-        color = OliveTint.Sun.soft,
+        color = OliveTint.Gold.soft,
+        contentColor = Ink,
     ) {
         // Only the message scrolls when the chat page caps the height, so the button always stays in view.
         Column(
@@ -93,7 +94,7 @@ internal fun StaffHandoverBar(
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                 verticalAlignment = Alignment.Top,
             ) {
-                OliveIconBadge(Icons.Outlined.Schedule, OliveTileColor.Honey, 34.dp)
+                OliveShapeIcon(Icons.Outlined.Schedule, OliveTint.Gold, size = 36.dp, solid = true)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                     Text(
                         stringResource(
@@ -192,10 +193,7 @@ internal fun StaffClockedOutPopup(session: SessionViewModel) {
                     modifier = Modifier.heightIn(min = 48.dp).testTag("handover_not_now"),
                 ) { Text(stringResource(R.string.handover_not_now)) }
                 // The dialog covers the floating Quick Exit button, so it carries its own.
-                if (session.usesCover) TextButton(
-                    onClick = { session.quickExit() },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("handover_quick_exit"),
-                ) { Text(stringResource(R.string.quick_exit)) }
+                if (session.usesCover) OliveSheetQuickExit({ session.quickExit() })
             }
         },
     )

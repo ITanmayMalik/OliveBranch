@@ -4,7 +4,7 @@
     <string name="v4_pin_hint">De 4 a 6 dígitos. No use el PIN de su teléfono.</string>
     <string name="v4_org_sign_in">Use el acceso de su administrador.</string>
     <string name="v4_exit_tip">Salida rápida bloquea y vuelve a su portada.</string>
-    <string name="v4_photo_private">Privada. Solo usted la ve.</string>
+    <string name="v4_photo_private">Se ve en sus chats. El personal y los administradores no la ven.</string>
     <string name="wt4_home_header_shortcuts">Su foto abre Mi perfil. El engranaje abre Configuración.</string>
     <string name="wt4_home_profile_activity">Actividad, este recorrido y cerrar sesión.</string>
     <string name="wt4_home_feature_grid">Plan de seguridad, mensajes, notas y documentos.</string>
@@ -12,7 +12,6 @@
     <string name="wt4_support_menu_quick_links">Accesos al mapa, líneas de ayuda, contactos y ayuda.</string>
     <string name="wt4_support_menu_staff">Pida personal de apoyo. Puede cancelar mientras espera.</string>
     <string name="wt4_support_menu_emergency">Guarda un informe privado de ubicación y avisa a los administradores.</string>
-    <string name="wt4_helper_home">Abra el asistente del dispositivo.</string>
     <string name="wt4_plan_primary_tab">Edite aquí sus pasos principales.</string>
     <string name="wt4_plan_section_jumps">Toque una etiqueta para ir a una sección.</string>
     <string name="wt4_plan_backup_tab">Un segundo plan por si falla el primero.</string>
@@ -58,7 +57,6 @@
     <string name="v4_wt_sum_exit">Accesos de inicio y salir rápido.</string>
     <string name="v4_wt_sum_staff">Reciba ayuda del personal.</string>
     <string name="v4_wt_sum_newstaff">Pida otra persona del equipo en su chat.</string>
-    <string name="v4_wt_sum_helper">Respuestas rápidas en su dispositivo.</string>
     <string name="v4_wt_sum_emergency">Envíe una alerta con un informe privado.</string>
     <string name="v4_wt_sum_plan">Cree y comparta su plan de seguridad.</string>
     <string name="v4_wt_sum_notes">Notas privadas y registros de incidentes.</string>

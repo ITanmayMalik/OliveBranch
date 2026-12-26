@@ -14,11 +14,6 @@
     <string name="maps_topic_newstaff_step_2">Si la persona terminó su turno, puedes esperar o pedir a otra.</string>
     <string name="maps_topic_newstaff_step_3">El chat y su historial se quedan contigo.</string>
     <string name="maps_step_newstaff_title">Mensajes · Solicitar personal</string>
-    <string name="maps_topic_helper_title">Ayudante privado</string>
-    <string name="maps_topic_helper_step_1">Abre el ayudante privado desde Inicio.</string>
-    <string name="maps_topic_helper_step_2">Haz tu pregunta con tus propias palabras.</string>
-    <string name="maps_topic_helper_step_3">Toca la página que sugiere. Si hay peligro, llama a emergencias.</string>
-    <string name="maps_step_helper_title">Inicio · Ayudante privado</string>
     <string name="maps_topic_security_title">Revisión de seguridad</string>
     <string name="maps_topic_security_step_1">Abre Mi perfil.</string>
     <string name="maps_topic_security_step_2">Revisa la sección de seguridad.</string>

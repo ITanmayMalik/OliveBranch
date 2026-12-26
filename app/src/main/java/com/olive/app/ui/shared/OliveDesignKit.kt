@@ -1,10 +1,8 @@
 // Shared page building blocks: titles, grouped sections, rows, tiles, and feature cards.
 package com.olive.app.ui.shared
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +41,6 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -128,10 +126,13 @@ internal fun oliveFreshTint(tint: Color, saturation: Float = .58f, value: Float 
  */
 internal val LocalPrivateBarFooter = compositionLocalOf<(@Composable () -> Unit)?> { null }
 
+/** Height of every page header. It holds the 56dp Quick Exit with 4dp above and below. */
+internal val OliveHeaderHeight = 64.dp
+
 /**
- * Compact 56dp top bar shared across private pages. Transitions smoothly to a lifted surface with a
- * bottom hairline once scrolled, honoring the system reduced-motion setting. Inside the private frame
- * the bar also shows the frame's footer under its title, so the title stays the first line.
+ * Top bar shared across private pages. It keeps the page background while content scrolls under it, so
+ * [scrolled] changes nothing. Inside the private frame it also shows the frame's footer under its title,
+ * so the title stays the first line.
  */
 @Composable
 internal fun OliveTopBar(
@@ -141,17 +142,10 @@ internal fun OliveTopBar(
     leading: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    val context = LocalContext.current
-    val motion = remember(context) { isMotionEnabled(context) }
-    val barColor by animateColorAsState(
-        targetValue = if (scrolled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.background,
-        animationSpec = if (motion) tween(180) else snap(),
-        label = "Olive top bar color",
-    )
-    Surface(color = barColor, modifier = modifier.fillMaxWidth(), shadowElevation = if (scrolled) 3.dp else 0.dp) {
+    Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxWidth()) {
         Column {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = OliveSpace.lg)
+                Modifier.fillMaxWidth().heightIn(min = OliveHeaderHeight).padding(horizontal = OliveSpace.lg)
                     .padding(end = LocalTopEndReserve.current),
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
@@ -225,14 +219,14 @@ internal fun OliveSection(
             Text(
                 title,
                 Modifier.padding(horizontal = OliveSpace.xs).semantics { heading() },
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = if (LocalOliveCover.current) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                color = if (LocalOliveCover.current) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
             )
         }
         Surface(
             Modifier.fillMaxWidth().oliveLayer(OliveLevel.Group, MaterialTheme.shapes.large),
             shape = MaterialTheme.shapes.large,
-            color = if (LocalOliveDark.current) ElevatedPaper else OliveDepth.pearl,
+            color = ElevatedPaper,
             contentColor = MaterialTheme.colorScheme.onSurface,
             border = null,
         ) { Column(Modifier.fillMaxWidth(), content = content) }
@@ -247,7 +241,7 @@ internal fun OliveSection(
     }
 }
 
-/** Icon on a playful shape in the accent's soft tint. Covers keep a plain rounded square. */
+/** Icon on a rounded square in the accent's soft tint. Covers keep a plain rounded square. */
 @Composable
 internal fun OliveIconBadge(
     icon: ImageVector,
@@ -258,7 +252,7 @@ internal fun OliveIconBadge(
 ) {
     val family = oliveTintOf(tint)
     if (family != null && !LocalOliveCover.current) {
-        OliveShapeIcon(icon, family, oliveShapeOf(tint), modifier, size)
+        OliveShapeIcon(icon, family, modifier = modifier, size = size, solid = true)
         return
     }
     val dark = LocalOliveDark.current
@@ -314,8 +308,9 @@ internal fun OliveRow(
     val hairline = OliveHairline
     val stacked = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     val inset = OliveSpace.lg + if (icon != null) RowIconSize + RowIconGap else 0.dp
+    val source = rememberOliveInteraction()
     val interaction = when {
-        onClick != null -> Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        onClick != null -> Modifier.clickable(source, LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick)
         // Keep controls inside the row separately focusable.
         trailing == null -> Modifier.semantics(mergeDescendants = true) {}
         else -> Modifier
@@ -335,6 +330,8 @@ internal fun OliveRow(
                     )
                 }
             }
+            // Only the row's content sinks. The divider and the touch ripple stay still.
+            .then(if (onClick != null) Modifier.olivePress(source, enabled, depth = .014f) else Modifier)
             .heightIn(min = 62.dp)
             .padding(horizontal = OliveSpace.lg, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -352,6 +349,7 @@ internal fun OliveRow(
             Text(
                 title,
                 style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (LocalOliveCover.current) null else FontWeight.SemiBold,
                 color = when {
                     !enabled -> scheme.onSurfaceVariant
                     destructive -> scheme.error
@@ -362,13 +360,13 @@ internal fun OliveRow(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
             if (stacked && !value.isNullOrBlank()) {
-                Text(value, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                Text(value, Modifier.oliveFreshen(value), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
         }
         if (!stacked && !value.isNullOrBlank()) {
             Text(
                 value,
-                Modifier.padding(start = OliveSpace.md).widthIn(max = 160.dp),
+                Modifier.padding(start = OliveSpace.md).widthIn(max = 160.dp).oliveFreshen(value),
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
                 textAlign = TextAlign.End,
@@ -412,7 +410,8 @@ internal fun OliveTile(
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = LocalOliveDark.current
-    val surfaceColor = if (tintedSurface && enabled) {
+    // Private tiles are plain cards; only their icon carries colour.
+    val surfaceColor = if (tintedSurface && enabled && LocalOliveCover.current) {
         oliveTintWash(tint, ElevatedPaper, if (dark) .16f else .045f)
     } else ElevatedPaper
     OliveActionSurface(
@@ -461,7 +460,7 @@ internal fun OliveTile(
 internal fun OliveCountBadge(count: Int, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.kit_new_count, count)
     Box(
-        modifier.clip(OlivePill).background(MaterialTheme.colorScheme.error)
+        modifier.oliveBump(count).clip(OlivePill).background(MaterialTheme.colorScheme.error)
             .heightIn(min = 24.dp).widthIn(min = 24.dp).padding(horizontal = 7.dp, vertical = 2.dp)
             .clearAndSetSemantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -474,28 +473,14 @@ internal fun OliveCountBadge(count: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** Restrained tonal feature card for the single most important thing on a page. */
+/** The single most important thing on a page: the gold line card, or a quiet tonal card inside a cover. */
 @Composable
 internal fun OliveHero(
     modifier: Modifier = Modifier,
-    accent: Color = OliveTileColor.Sky,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (LocalPrivateFrame.current) {
-        val shape = oliveBlockShape(OliveCurve.BottomEnd)
-        Column(
-            modifier.fillMaxWidth().oliveLayer(OliveLevel.Hero, shape).clip(shape)
-                .background(accent)
-                .padding(OliveSpace.xl),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
-        ) {
-            CompositionLocalProvider(LocalContentColor provides Color.White) {
-                val scheme = MaterialTheme.colorScheme
-                MaterialTheme(colorScheme = scheme.copy(primary = Color.White, onPrimary = accent)) {
-                    content()
-                }
-            }
-        }
+    if (!LocalOliveCover.current) {
+        OliveGoldCard(modifier, faintBranch = true, content = content)
         return
     }
     CompositionLocalProvider(LocalContentColor provides Ink) {
@@ -531,7 +516,7 @@ internal fun OliveStat(
             verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
             if (icon != null) OliveIconBadge(icon, tint, 32.dp, Modifier.padding(bottom = OliveSpace.xs))
-            Text(value, style = MaterialTheme.typography.headlineMedium)
+            Text(value, Modifier.oliveFreshen(value), style = MaterialTheme.typography.headlineMedium)
             Text(
                 label,
                 style = MaterialTheme.typography.bodySmall,
@@ -548,7 +533,7 @@ internal fun OliveStat(
         )
     } else {
         Surface(
-            modifier.semantics(mergeDescendants = true) {},
+            modifier.oliveLayer(OliveLevel.Card, shape).semantics(mergeDescendants = true) {},
             shape = shape, color = ElevatedPaper, contentColor = ink, content = content,
         )
     }

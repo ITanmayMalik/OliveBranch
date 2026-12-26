@@ -1,6 +1,11 @@
 // All safe app roles, the camera mode switch, shutter, round buttons and document guide.
 package com.olive.app.ui.users.shared.camera
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -20,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -54,26 +60,39 @@ import com.olive.app.ui.users.shared.navigation.*
 /** Length of every camera mode animation. */
 private const val CAMERA_ANIMATION_MS = 220
 
-/** Size of the round Close and flip buttons. */
+/** Size of the round Close, flip and Quick Exit buttons. */
 internal val CameraButtonSize = 56.dp
-
-/**
- * Space kept free above the safe bottom edge for the bottom-end Quick Exit: its 12 dp gap, its 56 dp height
- * and a margin. Camera controls and the review panel stop above this line, so nothing sits under Quick Exit.
- */
-internal val CameraQuickExitClearance = 88.dp
 
 /** Dark round backing that keeps a white camera icon readable over any scene. */
 @Composable
-internal fun CameraRoundButton(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun CameraRoundButton(
+    modifier: Modifier = Modifier,
+    color: Color = CameraControlScrim,
+    content: @Composable () -> Unit,
+) {
     Surface(
         modifier.size(CameraButtonSize),
-        color = CameraControlScrim,
+        color = color,
         contentColor = Color.White,
         shape = CircleShape,
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)),
         content = content,
     )
+}
+
+/** Quick Exit sits in a row with the other camera buttons, in its own red so it is found at once. */
+@Composable
+internal fun CameraQuickExit(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.a11y_quick_exit)
+    CameraRoundButton(modifier, QuickExitRed) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier.fillMaxSize().walkthroughTarget("quick_exit").testTag("quick_exit")
+                .semantics { contentDescription = label },
+        ) {
+            Icon(Icons.AutoMirrored.Outlined.ExitToApp, null, Modifier.size(28.dp), tint = Color.White)
+        }
+    }
 }
 
 /** Red dot and label shown while a video records. */
@@ -112,7 +131,7 @@ internal fun BoxScope.DocumentGuide(visible: Boolean) {
     AnimatedVisibility(
         visible,
         Modifier.matchParentSize().statusBarsPadding().navigationBarsPadding()
-            .padding(start = 40.dp, end = 72.dp, top = 80.dp, bottom = 232.dp),
+            .padding(start = 40.dp, end = 72.dp, top = 80.dp, bottom = 188.dp),
         enter = if (motion) fadeIn(tween(CAMERA_ANIMATION_MS)) else EnterTransition.None,
         exit = if (motion) fadeOut(tween(CAMERA_ANIMATION_MS)) else ExitTransition.None,
     ) {
@@ -135,8 +154,22 @@ internal fun BoxScope.DocumentGuide(visible: Boolean) {
     }
 }
 
+/** A quick white blink over the preview each time a picture is taken. It takes no touches. */
+@Composable
+internal fun BoxScope.CameraFlash(shots: Int) {
+    val context = LocalContext.current
+    val motion = remember(context) { isMotionEnabled(context) }
+    val light = remember { Animatable(0f) }
+    LaunchedEffect(shots) {
+        if (shots == 0 || !motion) return@LaunchedEffect
+        light.snapTo(.7f)
+        light.animateTo(0f, tween(300))
+    }
+    Box(Modifier.matchParentSize().graphicsLayer { alpha = light.value }.background(Color.White))
+}
+
 /**
- * Photo, Video and Document in three equal segments with a white pill that slides to the selection.
+ * Photo, Video and Document in three equal segments with a soft green pill that slides to the selection.
  * A sideways swipe moves to the neighbouring mode.
  *
  * @param enabled Whether this feature or control is currently enabled.
@@ -154,9 +187,10 @@ internal fun CameraModeSelector(
     val motion = remember(context) { isMotionEnabled(context) }
     val position by animateFloatAsState(
         mode.ordinal.toFloat(),
-        if (motion) tween(CAMERA_ANIMATION_MS) else snap(),
+        if (motion) spring(dampingRatio = .8f, stiffness = 500f) else snap(),
         label = "camera mode",
     )
+    val pill = OliveTint.Olive.darkSolid
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val currentMode by rememberUpdatedState(mode)
     val select by rememberUpdatedState(onModeSelected)
@@ -193,7 +227,7 @@ internal fun CameraModeSelector(
                     val x = if (layoutDirection == LayoutDirection.Ltr) position * width
                     else size.width - (position + 1f) * width
                     drawRoundRect(
-                        Color.White,
+                        pill,
                         topLeft = Offset(x, 0f),
                         size = Size(width, size.height),
                         cornerRadius = CornerRadius(size.height / 2f),
@@ -337,17 +371,25 @@ internal fun CameraShutter(
         if (motion) tween(CAMERA_ANIMATION_MS) else snap(),
         label = "shutter colour",
     )
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val squeeze by animateFloatAsState(
+        if (pressed) .84f else 1f,
+        if (motion) spring(dampingRatio = .5f, stiffness = 700f) else snap(),
+        label = "shutter press",
+    )
     Box(
         modifier.size(88.dp).border(4.dp, Color.White.copy(alpha = if (enabled) 1f else .4f), CircleShape).padding(8.dp),
     ) {
         IconButton(
             onClick = onClick,
             enabled = enabled,
+            interactionSource = source,
             modifier = Modifier.fillMaxSize().testTag("camera_shutter")
                 .semantics { contentDescription = description },
         ) {
             Box(
-                Modifier.size(width, height)
+                Modifier.graphicsLayer { scaleX = squeeze; scaleY = squeeze }.size(width, height)
                     .background(color.copy(alpha = if (enabled) 1f else .4f), RoundedCornerShape(corner)),
                 contentAlignment = Alignment.Center,
             ) {

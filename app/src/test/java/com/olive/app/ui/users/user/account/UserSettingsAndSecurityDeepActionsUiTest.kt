@@ -9,12 +9,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
@@ -128,9 +130,10 @@ class UserSettingsAndSecurityDeepActionsUiTest {
                 compose.waitForIdle()
             }
 
-            // Toggle safe_to_stay switch
-            compose.onNodeWithTag("safe_to_stay_c-1").performScrollTo().performClick()
+            // The safe-to-stay badge beside the name is also its switch
+            compose.onNodeWithTag("safe_to_stay_c-1").performScrollTo().assertIsOff().performClick()
             waitUntilNotBusy()
+            assertEquals(true, session.profile!!.contacts.single().safeToStay)
 
             // Validation failure on empty form, then on details that are neither a phone number nor an email
             val saved = session.profile!!.contacts.size
@@ -196,6 +199,53 @@ class UserSettingsAndSecurityDeepActionsUiTest {
             editAndSave { compose.onNodeWithTag("contact_relationship").performScrollTo().performTextReplacement("Mother") }
             val saved = session.profile!!.contacts.single()
             assertEquals(listOf("Mom", "Mother", "front desk"), listOf(saved.name, saved.relationship, saved.details))
+        }
+    }
+
+    @Test
+    fun anAddressAloneSavesAContactThatCanBeOpenedOnTheMap() {
+        createUiTestSession(role = AccountRole.USER, screen = SessionScreen.Safe, page = SafePage.Contacts, localMode = true).use { handle ->
+            val session = handle.session
+            session.runtime.state.profile = UserProfile(username = "alex_u", fullName = "Alex User", role = AccountRole.USER)
+            compose.setContent { OliveUiTestHost { ContactEditor(session, session.profile!!) } }
+
+            compose.onNodeWithTag("contact_address").performScrollTo().performTextInput("100 Main St")
+            compose.onNodeWithTag("save_contact").performScrollTo().performClick()
+            compose.waitUntil(5_000) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                !session.busy
+            }
+            compose.waitForIdle()
+            val saved = session.profile!!.contacts.single()
+            assertEquals(listOf("100 Main St", "100 Main St", ""), listOf(saved.name, saved.address, saved.details))
+
+            compose.onNodeWithTag("contact_directions_${saved.id}").performScrollTo().performClick()
+            compose.waitForIdle()
+            val request = session.locationMap.takeContactPlace()!!
+            assertEquals("100 Main St", request.address)
+            assertEquals(true, request.directions)
+            assertEquals(null, session.locationMap.takeContactPlace())
+        }
+    }
+
+    @Test
+    fun missingAppPinIsOfferedAsASecondEntryMethod() {
+        createUiTestSession(role = AccountRole.USER, screen = SessionScreen.Safe, localMode = true).use { handle ->
+            val session = handle.session
+            session.runtime.enrollment = com.olive.app.security.DeviceEnrollment(
+                "second-entry", "", AccountRole.USER, com.olive.app.security.SafeEntryMethod.DEVICE_LOCK, false,
+            )
+            var opened = 0
+            compose.setContent {
+                OliveUiTestHost {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        SafeEntryMethodSettings(session) { opened++ }
+                    }
+                }
+            }
+            compose.onNodeWithTag("entry_use_pin").assertDoesNotExist()
+            compose.onNodeWithTag("entry_add_pin").performScrollTo().performClick()
+            compose.runOnIdle { org.junit.Assert.assertEquals(1, opened) }
         }
     }
 

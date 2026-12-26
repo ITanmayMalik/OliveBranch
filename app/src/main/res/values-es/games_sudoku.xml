@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_sudoku_how">Rellena cada casilla vacía para que cada fila, cada columna y cada cuadro de 3 por 3 tenga los números del 1 al 9 una sola vez.\nToca una casilla y luego un número. Notas añade números pequeños a lápiz.\nUn número incorrecto aparece en rojo y cuenta como error.\nLa pista rellena una casilla por ti y también cuenta como error.</string>
+    <string name="games_sudoku_unavailable">No se pudo cargar este puzle.</string>
+    <string name="games_sudoku_pick_cell">Toca primero una casilla</string>
+    <string name="games_sudoku_wrong">Ese número no es la respuesta</string>
+    <string name="games_sudoku_hint_used">Se rellena una casilla por ti (un error)</string>
+    <string name="games_sudoku_easy">Fácil</string>
+    <string name="games_sudoku_medium">Medio</string>
+    <string name="games_sudoku_hard">Difícil</string>
+    <string name="games_sudoku_notes">Notas</string>
+    <string name="games_sudoku_on">Sí</string>
+    <string name="games_sudoku_off">No</string>
+    <string name="games_sudoku_pad">Número %1$d, quedan %2$d</string>
+    <string name="games_sudoku_cell_empty">Vacía</string>
+    <string name="games_sudoku_cell_given_value">Dado %1$d</string>
+    <string name="games_sudoku_cell_wrong_value">%1$d, no es la respuesta</string>
+    <string name="games_sudoku_cell_filled_value">%1$d</string>
+    <string name="games_sudoku_cell_spoken">Fila %1$d, columna %2$d, %3$s</string>
+</resources>

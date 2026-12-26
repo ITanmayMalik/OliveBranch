@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="park_background_notification">Park Out fonctionne en arrière-plan.</string>
+    <string name="park_checkin_reminder">Votre puzzle du jour est prêt.</string>
+    <string name="park_daily">Puzzle du jour</string>
+    <string name="park_play">Jouer</string>
+    <string name="park_play_again">Rejouer</string>
+    <string name="park_resume">Continuer</string>
+    <string name="park_level">Niveau %1$d</string>
+    <string name="park_levels">Niveaux</string>
+    <string name="park_easy">Facile</string>
+    <string name="park_medium">Moyen</string>
+    <string name="park_hard">Difficile</string>
+    <string name="park_expert">Expert</string>
+    <string name="park_progress">%1$d sur %2$d</string>
+    <string name="park_find">Trouver un niveau</string>
+    <string name="park_find_empty">Aucun niveau trouvé.</string>
+    <string name="park_moves">Coups</string>
+    <string name="park_best">Record</string>
+    <string name="park_goal">Objectif</string>
+    <string name="park_undo">Annuler</string>
+    <string name="park_restart">Recommencer</string>
+    <string name="park_hint">Indice</string>
+    <string name="park_next">Niveau suivant</string>
+    <string name="park_solved">Vous êtes sorti !</string>
+    <string name="park_solved_moves">%1$d coups</string>
+    <string name="park_streak">Jours de suite</string>
+    <string name="park_solved_count">Résolus</string>
+    <string name="park_stars">Étoiles</string>
+    <string name="park_how">Faites glisser les voitures pour libérer la rouge.</string>
+    <string name="park_stars_spoken">%1$d étoiles sur 3</string>
+    <string name="park_red_car">Voiture rouge</string>
+    <string name="park_car">Voiture %1$d</string>
+    <string name="park_truck">Camion %1$d</string>
+    <string name="park_place">ligne %1$d, colonne %2$d</string>
+    <string name="park_move_left">Déplacer à gauche</string>
+    <string name="park_move_right">Déplacer à droite</string>
+    <string name="park_move_up">Déplacer vers le haut</string>
+    <string name="park_move_down">Déplacer vers le bas</string>
+    <string name="park_done_today">Résolu aujourd’hui</string>
+    <string name="park_win_perfect">Parfait !</string>
+    <string name="park_win_good">Belle conduite !</string>
+    <string name="park_new_best">Nouveau record</string>
+    <string name="park_pack_done">%1$s : tout est réussi !</string>
+    <string name="park_see_board">Voir le plateau</string>
+</resources>

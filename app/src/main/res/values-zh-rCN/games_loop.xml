@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_loop_how">沿圆圈连接字母组成单词。\n相邻的两个字母不能来自同一段弧。\n每个单词以上一个单词的最后一个字母开头。\n用尽可能少的单词用完十二个字母。</string>
+    <string name="games_loop_start_hint">点击或拖动字母组成单词</string>
+    <string name="games_loop_none_yet">还没有单词</string>
+    <string name="games_loop_same_arc">请选择另一段弧上的字母</string>
+    <string name="games_loop_used_in_word">这个字母已在当前单词中</string>
+    <string name="games_loop_taken_back">上一个单词已取回以便修改</string>
+    <string name="games_loop_pick">选择此字母</string>
+    <string name="games_loop_letter">%1$s，%2$s</string>
+    <string name="games_loop_arc">第 %1$d 段弧</string>
+    <string name="games_loop_filled">已用于单词</string>
+    <string name="games_loop_in_word">在当前单词中</string>
+    <string name="games_loop_free">尚未使用</string>
+</resources>

@@ -36,7 +36,7 @@ class AdminDashboardAndWorkloadDeepUiTest {
             compose.setContent { OliveUiTestHost { AdminPortal(handle.session) } }
             compose.waitForIdle()
             compose.onNodeWithTag("admin_quick_menu_toggle").assertDoesNotExist()
-            listOf("admin_tab_emergencies", "admin_tab_messages", "admin_tab_map", "safe_helper").forEach {
+            listOf("admin_tab_emergencies", "admin_tab_messages", "admin_tab_map").forEach {
                 compose.onNodeWithTag(it).assertExists()
             }
             compose.onNodeWithTag("admin_tab_manage").performScrollTo().performClick()

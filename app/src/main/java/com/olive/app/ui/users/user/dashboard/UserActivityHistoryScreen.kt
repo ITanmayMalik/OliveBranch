@@ -273,6 +273,7 @@ internal fun ActivityHistory(session: SessionViewModel) {
                 }
             }
         }
+        com.olive.app.ui.shared.LocalPrivateBarFooter.current?.invoke()
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth().oliveScrollbar(listState).testTag("activity_list"),
             state = listState,
@@ -292,10 +293,10 @@ internal fun ActivityHistory(session: SessionViewModel) {
             }
             item {
                 ActivityCategoryChips(selected) { if (it == null) session.activityBack() else session.showActivityCategory(it) }
-                if (selected == null) OliveIdeas(
-                    listOf(OliveIdea(uiText(R.string.activity_idea_private), Icons.Outlined.Visibility, OliveTint.Lilac, OliveShapes.Flower)),
-                    Modifier.padding(top = OliveSpace.md),
-                )
+                // The hint goes away as soon as there is any history to read.
+                if (selected == null && settings.isEmpty() && triggers.isEmpty() && attempts.isEmpty() && privacy.isEmpty()) {
+                    OliveHint(uiText(R.string.activity_idea_private), Modifier.padding(top = OliveSpace.md))
+                }
                 OliveSection(Modifier.padding(top = OliveSpace.md).walkthroughTarget("activity_date_filters")) {
                     Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                         ActivityDateTimePicker(uiText(R.string.from), from, "activity_from") { from = it }
@@ -308,8 +309,8 @@ internal fun ActivityHistory(session: SessionViewModel) {
                     ActivitySectionTitle(
                         stringResource(R.string.settings_history),
                         Icons.Outlined.Settings,
-                        OliveTint.Mint,
-                        OliveShapes.Cookie,
+                        OliveTint.Olive,
+                        OliveTint.Olive.shape,
                         Modifier.walkthroughTarget("activity_settings_section"),
                     )
                 }
@@ -340,7 +341,7 @@ internal fun ActivityHistory(session: SessionViewModel) {
             }
             // Show trigger history on the summary and its full category page.
             if (selected == null || selected == ActivityCategory.Triggers) {
-                item { ActivitySectionTitle(stringResource(R.string.trigger_history), Icons.Outlined.Warning, OliveTint.Sun, OliveShapes.Burst) }
+                item { ActivitySectionTitle(stringResource(R.string.trigger_history), Icons.Outlined.Warning, OliveTint.Gold, OliveTint.Gold.shape) }
                 if (triggers.isEmpty()) item { ActivityEmptyRow(stringResource(R.string.no_trigger_activity_yet)) }
                 val shown = visible(ActivityCategory.Triggers, triggers)
                 val times = shown.map { it.timestamp }
@@ -369,7 +370,7 @@ internal fun ActivityHistory(session: SessionViewModel) {
             }
             // Show failed PIN attempts on the summary and their full category page.
             if (selected == null || selected == ActivityCategory.PinAttempts) {
-                item { ActivitySectionTitle(stringResource(R.string.pin_attempt_history), Icons.Outlined.Lock, OliveTint.Rose, OliveShapes.Clover) }
+                item { ActivitySectionTitle(stringResource(R.string.pin_attempt_history), Icons.Outlined.Lock, OliveTint.Clay, OliveTint.Clay.shape) }
                 // Tell the user when no failed private entry attempts were recorded.
                 if (attempts.isEmpty()) item { ActivityEmptyRow(stringResource(R.string.no_failed_attempts_recorded)) }
                 val shown = visible(ActivityCategory.PinAttempts, attempts)
@@ -385,7 +386,7 @@ internal fun ActivityHistory(session: SessionViewModel) {
                 }
             }
             if (selected == null || selected == ActivityCategory.Privacy) {
-                item { ActivitySectionTitle(stringResource(R.string.privacy_events), Icons.Outlined.Visibility, OliveTint.Sky, OliveShapes.Flower) }
+                item { ActivitySectionTitle(stringResource(R.string.privacy_events), Icons.Outlined.Visibility, OliveTint.Sky, OliveTint.Sky.shape) }
                 // Tell the user when Android has not reported any screen capture events.
                 if (privacy.isEmpty()) item { ActivityEmptyRow(stringResource(R.string.no_capture_events_reported_by_android)) }
                 val shown = visible(ActivityCategory.Privacy, privacy)
@@ -416,7 +417,7 @@ private fun ActivityCategoryChips(selected: ActivityCategory?, onSelect: (Activi
     ) {
         (listOf<ActivityCategory?>(null) + ActivityCategory.entries).forEach { category ->
             val active = category == selected
-            FilterChip(
+            com.olive.app.ui.shared.OliveFilterChip(
                 selected = active,
                 onClick = { if (!active) onSelect(category) },
                 label = {

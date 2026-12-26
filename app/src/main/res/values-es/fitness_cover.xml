@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="activity">Actividad</string>
-    <string name="nutrition">Nutrición</string>
-    <string name="nutrition_work_in_progress">Nutrición (EN DESARROLLO)</string>
-    <string name="fitness_home_message">Tu actividad y nutrición diarias, juntas en un solo lugar.</string>
     <string name="today_summary">Resumen de hoy</string>
     <string name="edit_fitness_goals">Actualizar objetivos de actividad y nutrición</string>
-    <string name="activity_message">Sigue moviéndote a tu ritmo. Cada paso cuenta para el progreso de hoy.</string>
     <string name="daily_activity">Actividad diaria</string>
     <string name="distance">Distancia</string>
     <string name="active_calories">Calorías activas</string>
@@ -64,7 +60,6 @@
     </plurals>
     <string name="fitness_steps">Pasos</string>
     <string name="fitness_vitals">Signos vitales</string>
-    <string name="fitness_vitals_today_description">Resúmenes de frecuencia cardíaca de un reloj Wear OS conectado.</string>
     <string name="fitness_watch_connected">Reloj conectado</string>
     <string name="fitness_watch_not_connected">El reloj no está conectado actualmente</string>
     <string name="fitness_vitals_updated">Actualizado a las %1$s</string>

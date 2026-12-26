@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_tiles_how">اختر بلاطة ثم بلاطة أخرى لها طبقة متطابقة.\nتختفي الطبقات المتطابقة وتستمر السلسلة.\nإذا لم يتطابق شيء، تبدأ البلاطة التي اخترتها سلسلة جديدة.\nامسح اللوحة. السلاسل الأطول تمنح نجوما أكثر.</string>
+    <string name="games_tiles_run">السلسلة: %1$d</string>
+    <string name="games_tiles_pick">اختر بلاطة لبدء سلسلة</string>
+    <string name="games_tiles_next">الآن اختر بلاطة لها طبقة متطابقة</string>
+    <string name="games_tiles_no_match">لا يوجد شيء مشترك. هذه البلاطة تبدأ سلسلة جديدة.</string>
+    <string name="games_tiles_describe">البلاطة %1$d: الخلفية %2$s؛ الوسط %3$s؛ المركز %4$s</string>
+    <string name="games_tiles_layer">%1$s، %2$s</string>
+    <string name="games_tiles_nothing">لا شيء</string>
+    <string name="games_tiles_empty">البلاطة %1$d، فارغة</string>
+    <string name="games_tiles_selected">محددة</string>
+    <string name="games_tiles_pick_tile">اختر هذه البلاطة</string>
+    <string name="games_tiles_shape_circle">دائرة</string>
+    <string name="games_tiles_shape_square">مربع</string>
+    <string name="games_tiles_shape_triangle">مثلث</string>
+    <string name="games_tiles_shape_diamond">معين</string>
+    <string name="games_tiles_shape_half">نصف دائرة</string>
+    <string name="games_tiles_shape_ring">حلقة</string>
+    <string name="games_tiles_shape_petal">بتلة</string>
+    <string name="games_tiles_shape_leaf">ورقة</string>
+    <string name="games_tiles_shape_wave">موجة</string>
+    <string name="games_tiles_shape_star">نجمة</string>
+    <string name="games_tiles_hue_red">أحمر</string>
+    <string name="games_tiles_hue_orange">برتقالي</string>
+    <string name="games_tiles_hue_gold">ذهبي</string>
+    <string name="games_tiles_hue_green">أخضر</string>
+    <string name="games_tiles_hue_teal">فيروزي</string>
+    <string name="games_tiles_hue_blue">أزرق</string>
+    <string name="games_tiles_hue_indigo">نيلي</string>
+    <string name="games_tiles_hue_purple">أرجواني</string>
+    <string name="games_tiles_hue_pink">وردي</string>
+    <string name="games_tiles_hue_brown">بني</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cover_guest_email">Correo electrónico</string>
+    <string name="cover_guest_sign_out">Cerrar sesión</string>
+    <string name="cover_guest_required">Completa todos los campos.</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="games_sudoku_how">填满每个空格，使每行、每列和每个3乘3的宫都恰好包含数字1到9各一次。\n先点一个格子，再点一个数字。笔记模式则添加小的铅笔数字。\n错误的数字会显示为红色，并计为一次错误。\n提示会替你填入一个格子，同样计为一次错误。</string>
+    <string name="games_sudoku_unavailable">无法加载这道题。</string>
+    <string name="games_sudoku_pick_cell">请先点一个格子</string>
+    <string name="games_sudoku_wrong">这个数字不是答案</string>
+    <string name="games_sudoku_hint_used">已为你填入一个格子（计为一次错误）</string>
+    <string name="games_sudoku_easy">简单</string>
+    <string name="games_sudoku_medium">中等</string>
+    <string name="games_sudoku_hard">困难</string>
+    <string name="games_sudoku_notes">笔记</string>
+    <string name="games_sudoku_on">开</string>
+    <string name="games_sudoku_off">关</string>
+    <string name="games_sudoku_pad">数字 %1$d，还剩 %2$d 个</string>
+    <string name="games_sudoku_cell_empty">空</string>
+    <string name="games_sudoku_cell_given_value">题目给定 %1$d</string>
+    <string name="games_sudoku_cell_wrong_value">%1$d，不是答案</string>
+    <string name="games_sudoku_cell_filled_value">%1$d</string>
+    <string name="games_sudoku_cell_spoken">第 %1$d 行，第 %2$d 列，%3$s</string>
+</resources>

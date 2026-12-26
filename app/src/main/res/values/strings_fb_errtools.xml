@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_doc_action_failed">That change to your files was not saved. Try again.</string>
+    <string name="ft_doc_delete_failed">The file was not deleted. Try again.</string>
+    <string name="ft_doc_evidence_failed">The evidence mark was not saved. Try again.</string>
+    <string name="ft_doc_share_failed">The file was not shared. Try again.</string>
+    <string name="ft_upload_failed">The file was not uploaded. Try again or choose another file.</string>
+    <string name="ft_file_empty">This file is empty. Choose another file.</string>
+    <string name="ft_file_unreadable">This phone cannot open the chosen file. Choose it again from your Files app.</string>
+    <string name="ft_file_format">This photo or video is damaged or in a format this phone cannot read. Choose another one.</string>
+    <string name="ft_recovery_needed">Set up account recovery first, then upload the file again.</string>
+    <string name="ft_review_retake">The scan did not pass the quality review. Take it again.</string>
+    <string name="ft_picker_failed">No app could open the file picker. Turn on a Files app, then try again.</string>
+    <string name="ft_emergency_failed">The emergency PDF was not created. Try again.</string>
+    <string name="ft_camera_start_failed">The camera could not start. Close other camera apps, then reopen the camera.</string>
+    <string name="ft_camera_photo_failed">The photo was not taken. Try again or reopen the camera.</string>
+    <string name="ft_camera_mic">Allow the microphone in phone settings to record video with sound.</string>
+    <string name="ft_location_no_fix">No location signal yet. Turn on Location, move near a window and try again.</string>
+    <string name="ft_location_permission_off">Location permission is off. Allow it in phone settings.</string>
+    <string name="ft_contact_not_ready">A chosen contact cannot receive your location yet. Ask them to open the app and sign in.</string>
+    <string name="ft_address_share_failed">Your saved address was not shared. Try again.</string>
+    <string name="ft_map_offline">You are offline. Connect to the internet to load the map.</string>
+    <string name="ft_address_offline">You are offline. Address suggestions need the internet.</string>
+    <string name="ft_notes_load_failed">Your entries could not be read from this phone. Close and reopen this page.</string>
+    <string name="ft_area_lookup_failed">Your area could not be looked up. Choose your province from the list.</string>
+    <string name="ft_area_no_fix">No location signal. Turn on Location, or choose your province.</string>
+    <string name="ft_resources_unreadable">The resource list on this phone could not be read. Update the app, or use the official directory.</string>
+    <string name="ft_link_failed">No app could open this. Note the number or address and use another phone or browser.</string>
+</resources>
