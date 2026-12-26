@@ -3,9 +3,7 @@ package com.olive.app.ui.covers.fitness
 
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveCard as Card
-import com.olive.app.ui.shared.OliveFilledIconButton as FilledIconButton
 import com.olive.app.ui.shared.OliveFilledTonalButton as FilledTonalButton
-import com.olive.app.ui.shared.OliveFilledTonalIconButton as FilledTonalIconButton
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import kotlin.time.Duration.Companion.milliseconds
@@ -35,6 +33,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.BakeryDining
 import androidx.compose.material.icons.outlined.FreeBreakfast
@@ -476,13 +475,35 @@ internal fun FoodSearchPage(
         Modifier.fillMaxSize().padding(padding).padding(OliveSpace.lg),
         verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
-        Text(
-            initialMeal?.let { stringResource(R.string.fitness_diary_log_meal, it.localizedName()) }
-                ?: stringResource(R.string.find_food),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.semantics { heading() },
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                initialMeal?.let { stringResource(R.string.fitness_diary_log_meal, it.localizedName()) }
+                    ?: stringResource(R.string.find_food),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            if (section == FoodLibrarySection.Search) FitnessOverflowMenu(
+                enabled = enabled && !loading && !scanning,
+                modifier = Modifier.testTag("nutrition_food_more").then(
+                    if (library == null) Modifier.focusProperties { canFocus = true }.focusRequester(headingFocus) else Modifier),
+            ) { close ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (barcodeMode) R.string.search_foods else R.string.nutrition_barcode)) },
+                    leadingIcon = { Icon(if (barcodeMode) Icons.Outlined.Search else Icons.Outlined.PhotoCamera, null) },
+                    onClick = {
+                        close()
+                        scanFailed = false; barcodeMode = !barcodeMode; query = ""; searched = false; result = FoodSearchResult()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.nutrition_manual)) },
+                    leadingIcon = { Icon(Icons.Outlined.Edit, null) },
+                    onClick = { close(); manualEntry = true },
+                    modifier = Modifier.testTag("nutrition_manual_entry"),
+                )
+            }
+        }
         if (library != null) Row(Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FoodLibrarySection.entries.forEach { option ->
@@ -504,50 +525,34 @@ internal fun FoodSearchPage(
             // The search controls scroll with the results so large text never squeezes the list away.
             if (section == FoodLibrarySection.Search) item(key = "fitness_food_controls") {
                 Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(false to R.string.search_foods, true to R.string.nutrition_barcode).forEach { (mode, label) ->
-                                FitnessChoiceChip(stringResource(label), barcodeMode == mode, enabled = enabled && !loading && !scanning,
-                                    modifier = if (library == null && !mode) Modifier.focusProperties { canFocus = true }.focusRequester(headingFocus) else Modifier,
-                                    onClick = { scanFailed = false; barcodeMode = mode; query = ""; searched = false; result = FoodSearchResult() })
-                            }
-                        }
-                        FilledTonalIconButton(onClick = { manualEntry = true }, enabled = enabled && !loading && !scanning,
-                            modifier = Modifier.size(48.dp).testTag("nutrition_manual_entry")) {
-                            Icon(Icons.Outlined.Edit, stringResource(R.string.nutrition_manual))
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = {
-                                query = if (barcodeMode) it.filter(Char::isDigit).take(14) else it.take(80)
-                                searched = false
-                                result = FoodSearchResult()
-                            },
-                            label = { Text(stringResource(if (barcodeMode) R.string.nutrition_barcode else R.string.search_foods)) },
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = if (barcodeMode) KeyboardType.Number else KeyboardType.Text,
-                                imeAction = ImeAction.Search,
-                            ),
-                            keyboardActions = KeyboardActions(onSearch = { if (canSearch) search() }),
-                            trailingIcon = if (barcodeMode) { {
-                                IconButton(onClick = camera, enabled = enabled && !loading && !scanning) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = {
+                            query = if (barcodeMode) it.filter(Char::isDigit).take(14) else it.take(80)
+                            searched = false
+                            result = FoodSearchResult()
+                        },
+                        label = { Text(stringResource(if (barcodeMode) R.string.nutrition_barcode else R.string.search_foods)) },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = if (barcodeMode) KeyboardType.Number else KeyboardType.Text,
+                            imeAction = ImeAction.Search,
+                        ),
+                        keyboardActions = KeyboardActions(onSearch = { if (canSearch) search() }),
+                        trailingIcon = {
+                            Row {
+                                if (barcodeMode) IconButton(onClick = camera, enabled = enabled && !loading && !scanning) {
                                     Icon(Icons.Outlined.PhotoCamera, stringResource(R.string.nutrition_scan_barcode))
                                 }
-                            } } else null,
-                            singleLine = true,
-                            enabled = enabled && !loading && !scanning,
-                            colors = oliveTextFieldColors(),
-                            modifier = Modifier.weight(1f).testTag("fitness_food_search"),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        FilledIconButton(
-                            onClick = { search() },
-                            enabled = canSearch,
-                            modifier = Modifier.size(52.dp),
-                        ) { Icon(Icons.Outlined.Search, stringResource(R.string.search)) }
-                    }
+                                IconButton(onClick = { search() }, enabled = canSearch) {
+                                    Icon(Icons.Outlined.Search, stringResource(R.string.search))
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        enabled = enabled && !loading && !scanning,
+                        colors = oliveTextFieldColors(),
+                        modifier = Modifier.fillMaxWidth().testTag("fitness_food_search"),
+                    )
                     if (suggestions.isNotEmpty() && !loading) {
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             suggestions.forEach { suggestion ->
@@ -637,10 +642,8 @@ private fun FoodSearchResultCard(food: NutritionFood, enabled: Boolean, onAdd: (
         append("${stringResource(R.string.fat)} ${food.fatGrams.displayAmount()} g. ")
         append(stringResource(R.string.add_to_diary))
     }
-    Card(
-        border = FitnessCardBorder,
-        elevation = FitnessCardElevation,
-        modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onAdd)
+    FitnessFoodCard(
+        Modifier.clickable(enabled = enabled, onClick = onAdd)
             .clearAndSetSemantics {
                 contentDescription = description
                 role = Role.Button
@@ -649,34 +652,57 @@ private fun FoodSearchResultCard(food: NutritionFood, enabled: Boolean, onAdd: (
                     true
                 }
             },
-        shape = FitnessCardShape,
-        colors = CardDefaults.cardColors(containerColor = ElevatedPaper, contentColor = Ink),
     ) {
-        Column(
-            Modifier.fillMaxWidth().padding(OliveSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            Column(Modifier.semantics(mergeDescendants = true) { }) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                 Text(food.name, style = MaterialTheme.typography.titleMedium)
-                if (food.brand.isNotBlank()) Text(food.brand, color = FitnessSubtle)
-                Text("${food.servingDescription} · ${food.calories.displayAmount()} kcal")
+                Text(
+                    listOf(food.brand, food.servingDescription, "${food.calories.displayAmount()} kcal")
+                        .filter(String::isNotBlank).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = FitnessSubtle,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                ) {
+                    MacroAmount(stringResource(R.string.protein), food.proteinGrams, ProteinGreen)
+                    MacroAmount(stringResource(R.string.fitness_carbs), food.carbohydrateGrams, CarbohydrateGold)
+                    MacroAmount(stringResource(R.string.fat), food.fatGrams, FatPlum)
+                }
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
-                verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
-            ) {
-                MacroAmount(stringResource(R.string.protein), food.proteinGrams, ProteinGreen)
-                MacroAmount(stringResource(R.string.fitness_carbs), food.carbohydrateGrams, CarbohydrateGold)
-                MacroAmount(stringResource(R.string.fat), food.fatGrams, FatPlum)
-            }
-            FilledTonalButton(
-                onClick = onAdd,
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
-            ) {
-                Text(stringResource(R.string.add_to_diary))
-            }
+            FitnessAddMark()
         }
+    }
+}
+
+/** The one primary action of a food row. The whole row is the button, so this is only its picture. */
+@Composable
+internal fun FitnessAddMark() {
+    OliveIconBadge(Icons.Outlined.Add, OliveTileColor.Leaf, 40.dp)
+}
+
+/**
+ * A three-dot button that keeps secondary actions out of the way.
+ *
+ * @param items Menu entries; each calls the given function to close the menu.
+ */
+@Composable
+internal fun FitnessOverflowMenu(
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    items: @Composable ColumnScope.(close: () -> Unit) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, enabled = enabled, modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
+            Icon(Icons.Outlined.MoreVert, stringResource(R.string.fitness_food_more))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) { items { open = false } }
     }
 }
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helperui_more">خيارات أكثر</string>
+    <string name="helperui_group_ai">إجابات الذكاء الاصطناعي</string>
+    <string name="helperui_group_download">التنزيل</string>
+    <string name="helperui_group_storage">التخزين</string>
+</resources>

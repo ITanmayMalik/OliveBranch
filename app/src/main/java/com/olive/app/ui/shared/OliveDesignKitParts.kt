@@ -11,6 +11,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.BorderStroke
@@ -369,7 +370,11 @@ internal fun OliveSheet(
 @Composable
 internal fun OliveSheetQuickExit(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        OliveButton(onClick = onClick, modifier = Modifier.testTag("sheet_quick_exit")) {
+        OliveButton(
+            onClick = onClick,
+            modifier = Modifier.heightIn(min = 56.dp).testTag("sheet_quick_exit"),
+            colors = ButtonDefaults.buttonColors(containerColor = QuickExitRed, contentColor = Color.White),
+        ) {
             Icon(Icons.AutoMirrored.Outlined.ExitToApp, null, Modifier.size(20.dp))
             Spacer(Modifier.width(OliveSpace.sm))
             Text(stringResource(R.string.quick_exit))

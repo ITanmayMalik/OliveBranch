@@ -149,7 +149,8 @@ data class SafeContact(
     val details: String = "",
     val safeToStay: Boolean = false,
     val linkedUid: String = "",
-    val relationship: String = ""
+    val relationship: String = "",
+    val address: String = ""
 )
 
 // The account role decides which onboarding flow and app shell this person receives.
@@ -229,14 +230,17 @@ data class UserProfile(
         "region" to region,
         "triggerHash" to triggerHash,
         "contacts" to contacts.map {
-            mapOf(
-                "id" to it.id,
-                "name" to it.name,
-                "details" to it.details,
-                "safeToStay" to it.safeToStay,
-                "linkedUid" to it.linkedUid,
-                "relationship" to it.relationship
-            )
+            buildMap<String, Any> {
+                if (it.address.isNotBlank()) put("address", it.address)
+                putAll(mapOf(
+                    "id" to it.id,
+                    "name" to it.name,
+                    "details" to it.details,
+                    "safeToStay" to it.safeToStay,
+                    "linkedUid" to it.linkedUid,
+                    "relationship" to it.relationship
+                ))
+            }
         },
         "coverType" to coverType.name,
         "role" to role.name,

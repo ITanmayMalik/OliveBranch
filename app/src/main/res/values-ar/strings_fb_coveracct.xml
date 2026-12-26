@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cover_acct_welcome_back">مرحبًا بعودتك</string>
+    <string name="cover_acct_new_account">حساب جديد</string>
+    <string name="cover_acct_signed_out">تم تسجيل الخروج</string>
+    <string name="cover_acct_show_password">إظهار كلمة المرور</string>
+    <string name="cover_acct_hide_password">إخفاء كلمة المرور</string>
+    <string name="cover_acct_name_error">أدخل اسمك</string>
+    <string name="cover_acct_email_error">أدخل بريدًا إلكترونيًا صالحًا</string>
+    <string name="cover_acct_password_short">استخدم 8 أحرف على الأقل</string>
+    <string name="cover_acct_password_missing">أدخل كلمة المرور</string>
+    <string name="cover_acct_password_hint">8 أحرف أو أكثر</string>
+    <string name="cover_acct_sign_out_question">تسجيل الخروج؟</string>
+    <string name="cover_acct_signed_in">تم تسجيل الدخول</string>
+</resources>

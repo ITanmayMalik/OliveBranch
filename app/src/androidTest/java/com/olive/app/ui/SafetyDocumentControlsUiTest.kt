@@ -120,6 +120,24 @@ class SafetyDocumentControlsUiTest {
     }
 
     @Test
+    fun holdingAFileOpensTheSameMenuAsTheThreeDots() {
+        compose.setContent {
+            OliveTheme {
+                SafetyDocumentCard(
+                    file = file(), currentUid = "owner", friends = emptyList(), onOpen = { error("Hold opened the file") },
+                    offline = OfflineMediaAvailability.NOT_CACHED, onShare = {}, onDelete = {},
+                    onMakeOffline = {}, onRemoveOffline = {}, opening = false, evidenceUpdating = false,
+                    onEvidenceChange = {},
+                )
+            }
+        }
+        compose.onNodeWithTag("document_share_sample").assertDoesNotExist()
+        compose.onNodeWithTag("document_open_sample").performTouchInput { longClick() }
+        compose.onNodeWithTag("document_share_sample").assertExists()
+        compose.onNodeWithTag("document_delete_sample").assertExists()
+    }
+
+    @Test
     fun editingSharePreservesAnExistingRecipientOutsideTheFriendList() {
         val friends = listOf(Friend("first", "existing", "Old friend"), Friend("second", "new", "New friend"))
         var grant: Map<String, String>? = null

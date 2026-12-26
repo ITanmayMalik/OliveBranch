@@ -192,10 +192,7 @@ internal fun StaffClockedOutPopup(session: SessionViewModel) {
                     modifier = Modifier.heightIn(min = 48.dp).testTag("handover_not_now"),
                 ) { Text(stringResource(R.string.handover_not_now)) }
                 // The dialog covers the floating Quick Exit button, so it carries its own.
-                if (session.usesCover) TextButton(
-                    onClick = { session.quickExit() },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("handover_quick_exit"),
-                ) { Text(stringResource(R.string.quick_exit)) }
+                if (session.usesCover) OliveSheetQuickExit({ session.quickExit() })
             }
         },
     )

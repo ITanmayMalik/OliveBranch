@@ -12,6 +12,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -41,7 +41,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -76,16 +75,16 @@ import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveButton
-import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveIconButton
+import com.olive.app.ui.shared.OliveOutline
 import com.olive.app.ui.shared.OliveOutlinedIconButton
-import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveSheet
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton
 import com.olive.app.ui.shared.isMotionEnabled
 import com.olive.app.ui.shared.keepVisibleWhileTyping
+import com.olive.app.ui.shared.olivePress
 import com.olive.app.ui.shared.oliveScrollbar
 import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.shared.rememberEntryFocus
@@ -123,9 +122,8 @@ internal fun SafetyQuestionSheet(
 ) {
     val context = LocalContext.current
     val motion = remember(context) { isMotionEnabled(context) }
-    // The sheet covers the page's own Quick Exit, so it carries one too.
-    val quickExit = LocalQuickExit.current
-    OliveSheet(onDismiss = onDismiss) {
+    // The sheet covers the page's own Quick Exit, so it carries the shared one too.
+    OliveSheet(onDismiss = onDismiss, quickExit = LocalQuickExit.current) {
         Column(
             Modifier.fillMaxWidth().fillMaxHeight(.94f).imePadding().testTag("safety_question_sheet")
                 .semantics { paneTitle = question },
@@ -192,37 +190,6 @@ internal fun SafetyQuestionSheet(
                     Icon(Icons.AutoMirrored.Outlined.ArrowForward, stringResource(R.string.plan4_next))
                 }
             }
-            // Quick Exit sits on its own row at the bottom end, so it never covers Save or the answer field.
-            if (quickExit != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                SheetQuickExit(onClick = quickExit)
-            }
-        }
-    }
-}
-
-/** Compact Quick Exit for a question sheet. Keeps a 48dp touch area and its own unique tag. */
-@Composable
-private fun SheetQuickExit(onClick: () -> Unit) {
-    Box(
-        Modifier
-            .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .testTag("safety_question_quick_exit"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            shape = OlivePill,
-            color = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-        ) {
-            Row(
-                Modifier.padding(horizontal = OliveSpace.md, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(Icons.AutoMirrored.Outlined.ExitToApp, null, Modifier.size(18.dp))
-                Text(stringResource(R.string.quick_exit), style = MaterialTheme.typography.labelMedium)
-            }
         }
     }
 }
@@ -234,7 +201,7 @@ private fun SheetQuickExit(onClick: () -> Unit) {
  * @param items Every answer in the section, in order.
  * @param item Answer being edited.
  * @param full Whether the last change was refused because the section has no room left.
- * @param suggestions Existing prompts for this section that can be added, edited, or removed.
+ * @param suggestions Prompts offered only while filling a blank answer. They can be added, edited, or removed.
  * @param onText Called with the new text of [item].
  * @param onMove Called with the ID of the answer to show next.
  * @param onDone Called when the user saves or closes the sheet.
@@ -305,7 +272,8 @@ internal fun SafetyAnswerSheet(
             .distinctBy { it.second }
             .take(MAX_SUGGESTIONS)
         val allSuggestionTexts = suggestions.toSet() + localEdited.values
-        if (activeEntries.isNotEmpty()) {
+        // Editing an answer shows only that answer. Suggestions help to fill a blank one.
+        if (startsBlank && activeEntries.isNotEmpty()) {
             Text(
                 stringResource(R.string.plan4_suggestions),
                 style = MaterialTheme.typography.titleSmall,
@@ -390,6 +358,7 @@ private fun SafetySuggestionChip(
     val editDescription = stringResource(R.string.list_homeplan_edit_suggestion, text)
     val removeDescription = stringResource(R.string.list_homeplan_remove_suggestion, text)
     val pillShape = RoundedCornerShape(14.dp)
+    val source = remember { MutableInteractionSource() }
     Row(
         Modifier.fillMaxWidth().testTag("safety_suggestion_$index"),
         verticalAlignment = Alignment.CenterVertically,
@@ -398,21 +367,22 @@ private fun SafetySuggestionChip(
         Box(
             Modifier
                 .weight(1f)
-                .heightIn(min = 48.dp)
-                .clickable(role = Role.Button, onClick = onApply),
+                .heightIn(min = 52.dp)
+                .olivePress(source)
+                .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onApply),
             contentAlignment = Alignment.CenterStart,
         ) {
             Row(
                 Modifier
                     .clip(pillShape)
                     .background(ElevatedPaper)
-                    .border(1.dp, OliveHairline, pillShape)
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                    .border(1.dp, OliveOutline, pillShape)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Icon(Icons.Outlined.Add, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(text, style = MaterialTheme.typography.bodySmall, color = Ink)
+                Icon(Icons.Outlined.Add, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = Ink)
             }
         }
         Box(
@@ -425,7 +395,7 @@ private fun SafetySuggestionChip(
         ) {
             Box(
                 Modifier.size(30.dp).clip(CircleShape).background(ElevatedPaper)
-                    .border(1.dp, OliveHairline, CircleShape),
+                    .border(1.dp, OliveOutline, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Outlined.Edit, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
@@ -441,7 +411,7 @@ private fun SafetySuggestionChip(
         ) {
             Box(
                 Modifier.size(30.dp).clip(CircleShape).background(ElevatedPaper)
-                    .border(1.dp, OliveHairline, CircleShape),
+                    .border(1.dp, OliveOutline, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(15.dp), tint = Muted)

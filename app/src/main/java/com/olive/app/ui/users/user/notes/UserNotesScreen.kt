@@ -1,4 +1,4 @@
-// Shows the user's private notes and incidents board with concealed previews, and owns their editor state.
+// Shows the user's private notes and incidents board, and owns their editor state.
 package com.olive.app.ui.users.user.notes
 
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
@@ -61,7 +61,7 @@ private enum class NoteStepAction { Pin, Unpin, Trash, Restore }
 private data class NoteStep(val id: String, val action: NoteStepAction)
 
 /**
- * Notes stay behind the PIN, with a searchable Keep-style board and concealed body previews by default.
+ * Notes stay behind the PIN, with a searchable Keep-style board.
  *
  * @param session Session view model that supplies the notes actions and documents.
  */
@@ -111,13 +111,7 @@ internal fun PrivateNotes(session: SessionViewModel) {
     var steps by remember { mutableStateOf(emptyList<NoteStep>()) }
     var trashedTogether by remember { mutableStateOf(emptyList<String>()) }
     val resources = LocalResources.current
-    var undoVersion by remember { mutableIntStateOf(0) }
-    var undoShown by remember { mutableStateOf(false) }
     val notesListState = rememberLazyStaggeredGridState()
-    // Private words, so they stay in memory only and are never written to saved state.
-    // The session keeps them while another page is open, and drops them on exit.
-    val quickNoteDraft = session.runtime.state.quickNoteDraft?.takeIf { it.ownerUid == session.coverAccountId }
-    val quickNote = quickNoteDraft?.text.orEmpty()
     var lastBoardFilter by remember { mutableStateOf(shownKind to newestFirst) }
     LaunchedEffect(shownKind, newestFirst) {
         val current = shownKind to newestFirst
@@ -155,18 +149,6 @@ internal fun PrivateNotes(session: SessionViewModel) {
         selectedAttachments = entry?.attachmentIds.orEmpty().toSet()
         editorOpen = true
     }
-    /** Offers Undo and lets the quick note bar step out from under the message. */
-    fun showUndo(message: String, action: () -> Unit) {
-        undoVersion++
-        offerUndo(message, action)
-    }
-    LaunchedEffect(undoVersion) {
-        if (undoVersion == 0) return@LaunchedEffect
-        undoShown = true
-        // As long as the message itself stays up.
-        delay(10_000.milliseconds)
-        undoShown = false
-    }
     // Each saved change marks the session busy, and a second one asked for meanwhile would be ignored.
     LaunchedEffect(steps, session.busy) {
         val step = steps.firstOrNull()
@@ -179,7 +161,7 @@ internal fun PrivateNotes(session: SessionViewModel) {
             NoteStepAction.Trash -> session.trashPrivateEntry(step.id) {
                 trashedTogether = trashedTogether + step.id
                 val ids = trashedTogether
-                showUndo(resources.getQuantityString(R.plurals.notes_keep_trashed, ids.size, ids.size)) {
+                offerUndo(resources.getQuantityString(R.plurals.notes_keep_trashed, ids.size, ids.size)) {
                     // Undo also stops whatever is still waiting to be deleted.
                     steps = ids.map { NoteStep(it, NoteStepAction.Restore) }
                 }
@@ -375,7 +357,7 @@ internal fun PrivateNotes(session: SessionViewModel) {
             onBack = { editorOpen = false },
             onShare = { sharingEntry = it },
             onTrash = { target ->
-                session.trashPrivateEntry(target.id) { showUndo(noteTrashed) { session.restorePrivateEntry(target.id) } }
+                session.trashPrivateEntry(target.id) { offerUndo(noteTrashed) { session.restorePrivateEntry(target.id) } }
                 editorOpen = false
             },
             onKindChange = { kind = it },
@@ -482,8 +464,6 @@ internal fun PrivateNotes(session: SessionViewModel) {
         filter = NoteBoardFilter(search, shownKind, newestFirst, gridView),
         selectedIds = selectedIds,
         trashedCount = trashed.size,
-        quickNote = quickNote,
-        quickNoteLifted = undoShown,
         actions = NoteBoardActions(
             onFilter = {
                 search = it.search
@@ -511,22 +491,6 @@ internal fun PrivateNotes(session: SessionViewModel) {
             onNewIncident = {
                 openEditor(null)
                 kind = PrivateEntryKind.Incident
-            },
-            onQuickNote = {
-                session.runtime.state.quickNoteDraft = QuickNoteDraft(
-                    uid, quickNoteDraft?.entryId ?: java.util.UUID.randomUUID().toString(), it.take(NOTE_BODY_LIMIT),
-                )
-            },
-            onSaveQuickNote = {
-                val sent = quickNoteDraft ?: QuickNoteDraft(uid, java.util.UUID.randomUUID().toString(), "")
-                session.savePrivateEntry(null, PrivateEntryKind.Note, "", sent.text, newEntryId = sent.entryId) {
-                    val state = session.runtime.state
-                    state.quickNoteDraft?.takeIf { it.entryId == sent.entryId }?.let { left ->
-                        // Text typed while saving stays, under a new ID so it becomes its own note.
-                        state.quickNoteDraft = if (left.text == sent.text) null
-                        else left.copy(entryId = java.util.UUID.randomUUID().toString())
-                    }
-                }
             },
         ),
     )

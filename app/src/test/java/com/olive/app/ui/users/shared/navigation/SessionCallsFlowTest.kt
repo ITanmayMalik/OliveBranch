@@ -1,5 +1,7 @@
 package com.olive.app.ui.users.shared.navigation
 
+import com.olive.app.data.errors.errorWithReason
+
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.messaging.*
 import kotlinx.coroutines.*
@@ -130,6 +132,9 @@ class SessionCallsFlowTest {
         calls.decline(calls.invitations.single(), "friend", AccountRole.SAFE_CONTACT)
         verify(manager).declineCall("call", "friend")
         assertTrue(calls.invitations.isEmpty())
+        // Without an account, nothing from the last one stays.
+        calls.observeInvitations("", AccountRole.USER)
+        assertTrue(calls.callHistory.isEmpty())
     }
 
     @Test
@@ -201,6 +206,11 @@ class SessionCallsFlowTest {
         `when`(manager.acceptCall("err-call", "third")).thenThrow(IllegalStateException("Call broken"))
         calls.finish("third").join()
         calls.joinActive(room.copy(callId = "err-call"), "third", AccountRole.SAFE_CONTACT)
-        assertEquals("Call broken", calls.message)
+        assertEquals(
+            RuntimeEnvironment.getApplication().errorWithReason(
+                com.olive.app.R.string.fb_errchat_call_failed, IllegalStateException("Call broken"),
+            ),
+            calls.message,
+        )
     }
 }

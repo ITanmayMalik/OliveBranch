@@ -1,6 +1,7 @@
 // All safe app roles, shows safety plan content to permitted roles.
 package com.olive.app.ui.users.shared.safetyplan
 
+import com.olive.app.ui.users.staff.safetyErrorText
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -242,8 +243,23 @@ internal fun SafetyPlanScreen(
         }
         return
     }
-    val headerScrolled by remember {
-        derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
+    // The questionnaire is a page of its own in this window, so the standard Quick Exit stays on it.
+    val questionnaire: @Composable () -> Unit = {
+        SafetyPlanQuestionnaireDialog(
+            initialIntake = intake,
+            enabled = !session.busy && controller.saving == 0,
+            inWindow = wtPopup,
+            onDismiss = { questionnaireOpen = false; wtPopup = false },
+            onSave = { updated ->
+                session.saveSafetyIntake(updated)
+                applySafetyIntakeToPlan(context, controller, updated, hasAffectedPeople, documentController.state.files)
+                questionnaireOpen = false; wtPopup = false
+            },
+        )
+    }
+    if (questionnaireOpen && !wtPopup) {
+        questionnaire()
+        return
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val headerMaxHeight = maxHeight * .42f
@@ -265,7 +281,8 @@ internal fun SafetyPlanScreen(
                         }
                     }
                 },
-                scrolled = headerScrolled,
+                // The header keeps the page colour while the list scrolls.
+                scrolled = false,
                 leading = {
                     SafetyBackButton(onClick = { leaveEditor(); onBack() }, tag = "safety_back")
                 },
@@ -291,9 +308,7 @@ internal fun SafetyPlanScreen(
                 Column(
                     Modifier.fillMaxWidth().heightIn(max = headerMaxHeight)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = OliveSpace.lg)
-                        .padding(top = OliveSpace.xs, bottom = OliveSpace.xs),
-                    verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                        .padding(horizontal = OliveSpace.lg),
                 ) {
                     SafetyPlanSegmentedTabs(
                         backup = backup,
@@ -341,41 +356,46 @@ internal fun SafetyPlanScreen(
                                     progressBarRangeInfo = ProgressBarRangeInfo(ratio, 0f..1f)
                                 },
                         ) {
-                            // The progress header is a mint block with one stretched corner.
-                            OliveBlock(tint = OliveTint.Mint, curve = OliveCurve.TopEnd) {
+                            // A short strip, so the checklist keeps the screen.
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = OliveTint.Mint.soft,
+                                contentColor = Ink,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
                                 Column(
-                                    Modifier,
-                                    verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                                    Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     FlowRow(
                                         Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                                         itemVerticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Text(
                                             stringResource(R.string.safety_checklist_progress),
-                                            style = MaterialTheme.typography.titleMedium,
+                                            style = MaterialTheme.typography.titleSmall,
                                             modifier = Modifier.semantics { heading() },
                                         )
                                         Text(
                                             stringResource(R.string.safety_prepared_count, selectedCompletion.prepared, selectedCompletion.total),
-                                            style = MaterialTheme.typography.titleMedium,
+                                            style = MaterialTheme.typography.titleSmall,
                                             color = MaterialTheme.colorScheme.primary,
+                                        )
+                                        // A storage failure replaces the status with an error and a retry below.
+                                        if (controller.error != R.string.safety_storage_error) SafetySyncStatus(
+                                            saving = controller.saving > 0,
+                                            syncing = controller.syncing,
+                                            waiting = plan.pending,
+                                            hasConflicts = plan.hasConflicts,
                                         )
                                     }
                                     LinearProgressIndicator(
                                         progress = { ratio.coerceIn(0f, 1f) },
-                                        modifier = Modifier.fillMaxWidth().height(10.dp).clip(OlivePill),
+                                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(OlivePill),
                                         color = MaterialTheme.colorScheme.primary,
                                         trackColor = OliveProgressTrack,
                                         drawStopIndicator = {},
-                                    )
-                                    // A storage failure replaces the status with an error and a retry below.
-                                    if (controller.error != R.string.safety_storage_error) SafetySyncStatus(
-                                        saving = controller.saving > 0,
-                                        syncing = controller.syncing,
-                                        waiting = plan.pending,
-                                        hasConflicts = plan.hasConflicts,
                                     )
                                 }
                             }
@@ -384,7 +404,7 @@ internal fun SafetyPlanScreen(
                 }
                 if (plan != null && !largeText) {
                     Box(Modifier.padding(horizontal = OliveSpace.lg)) { progressCard() }
-                    Spacer(Modifier.height(OliveSpace.md))
+                    Spacer(Modifier.height(OliveSpace.xs))
                 }
                 Box(Modifier.weight(1f).fillMaxWidth().testTag("safety_checklist_note")) {
                 LazyColumn(
@@ -395,7 +415,7 @@ internal fun SafetyPlanScreen(
                         end = OliveSpace.lg,
                         bottom = LocalPrivateBottomClearance.current,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)
                 ) {
                     // Always present so walkthrough and section jump indices stay stable.
                     item {
@@ -403,7 +423,7 @@ internal fun SafetyPlanScreen(
                             if (largeText) progressCard()
                             controller.error?.let { error ->
                                 AccessibleMessage(
-                                    stringResource(error),
+                                    safetyErrorText(error, controller.errorReason),
                                     modifier = Modifier.testTag("safety_error")
                                 )
                                 if (error == R.string.safety_storage_error) Button(onClick = controller::retrySave) {
@@ -517,6 +537,7 @@ internal fun SafetyPlanScreen(
                                 )
                             }
                             if (session.accountRole == AccountRole.STAFF && onCompleteConsultation != null) {
+                                session.staffSupport.error?.let { AccessibleMessage(stringResource(it)) }
                                 Button(
                                     onClick = onCompleteConsultation,
                                     enabled = controller.saving == 0 && session.staffSupport.saving == 0,
@@ -553,19 +574,8 @@ internal fun SafetyPlanScreen(
             controller.edit(target.fieldKey, writeSafetyChecklist(changed))
         },
     )
-    if (questionnaireOpen) {
-        SafetyPlanQuestionnaireDialog(
-            initialIntake = intake,
-            enabled = !session.busy && controller.saving == 0,
-            inWindow = wtPopup,
-            onDismiss = { questionnaireOpen = false; wtPopup = false },
-            onSave = { updated ->
-                session.saveSafetyIntake(updated)
-                applySafetyIntakeToPlan(context, controller, updated, hasAffectedPeople, documentController.state.files)
-                questionnaireOpen = false; wtPopup = false
-            },
-        )
-    }
+    // The guided tour shows the questionnaire over the plan.
+    if (questionnaireOpen) questionnaire()
 }
 /**
  * Composes the safety conflict property label UI element.

@@ -107,7 +107,10 @@ class CallStagesUiTest {
         assertStatus(R.string.calls2_connected, "00:00")
 
         compose.runOnUiThread { state = VoipSessionState.Error(outgoing, "Room disconnected") }
-        assertStatus(R.string.calls2_failed, "Room disconnected")
+        assertStatus(
+            R.string.calls2_failed,
+            ApplicationProvider.getApplicationContext<Application>().getString(R.string.fb_errchat_call_dropped),
+        )
     }
 
     @Test

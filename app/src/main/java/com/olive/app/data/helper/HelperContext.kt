@@ -117,6 +117,10 @@ internal class HelperContext(
     val failedPinAttempts: Int,
     val hiddenEntries: Int,
     val settingsChanges: Int,
+    /** The saved details as they are, needed to add to one without losing any of it. */
+    val profile: UserProfile = UserProfile(),
+    /** Chats that are still open, by name. A blank name is a staff support chat. Messages are never read. */
+    val openChats: List<String> = emptyList(),
 )
 
 /**
@@ -182,6 +186,13 @@ internal fun buildHelperContext(
         failedPinAttempts = source.failedPinAttempts,
         hiddenEntries = source.hiddenEntries,
         settingsChanges = source.settingsChanges,
+        profile = profile,
+        openChats = source.conversations
+            .filter { uid in it.participantIds && it.closedAt == 0L && it.id !in source.archivedIds }
+            .map { chat ->
+                if (chat.type == "SUPPORT") ""
+                else (chat.participantUsernames - uid).values.joinToString(", ").oneLine()
+            },
     )
 }
 

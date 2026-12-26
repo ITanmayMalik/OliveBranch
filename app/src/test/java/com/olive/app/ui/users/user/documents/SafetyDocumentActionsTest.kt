@@ -143,7 +143,7 @@ class SafetyDocumentActionsTest {
             verify(t.repo).grantAccess(t.doc,"owner","good","good_fixture",true)
             assertNull(t.controller.state.error)
             t.controller.grantPlanAccess(listOf(t.doc),"owner",mapOf("bad" to "bad_fixture"))
-            assertEquals("Bad recipient",t.controller.state.error)
+            assertEquals(org.robolectric.RuntimeEnvironment.getApplication().getString(com.olive.app.R.string.ft_doc_action_failed),t.controller.state.error)
         }
     }
     @Test
@@ -186,7 +186,7 @@ class SafetyDocumentActionsTest {
             write.completeExceptionally(IllegalStateException("Synthetic permission denied"))
             fixture.f.await { fixture.controller.state.evidenceUpdates.isEmpty() }
             assertFalse(fixture.controller.state.files.single().evidence)
-            assertEquals("Synthetic permission denied", fixture.controller.state.error)
+            assertEquals(org.robolectric.RuntimeEnvironment.getApplication().getString(com.olive.app.R.string.ft_doc_evidence_failed), fixture.controller.state.error)
         }
     }
 

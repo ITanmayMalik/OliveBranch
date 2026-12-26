@@ -191,9 +191,9 @@ class VoipSessionControllerTest {
         )
     }
 
-    // Checks the microphone failure is visible and session can still be left step with the test's sample data.
+    // A microphone or speaker that cannot change is reported, and the call carries on.
     @Test
-    fun microphoneFailureIsVisibleAndSessionCanStillBeLeft() = runBlocking {
+    fun microphoneOrSpeakerFailureIsVisibleAndTheCallCarriesOn() = runBlocking {
         val audio = FakeLiveKitAudioSession(muteFailure = IllegalStateException("Microphone unavailable"))
         val controller = VoipSessionController(apiManager(mutableListOf()), audio)
         val call = controller.startAndJoin("Support", "caller-1", listOf("user-2"))
@@ -203,9 +203,19 @@ class VoipSessionControllerTest {
         }
 
         assertEquals("Microphone unavailable", failure.message)
-        assertEquals(VoipSessionState.Error(call, "Microphone unavailable"), controller.state.value)
+        assertEquals(VoipSessionState.Active(call, microphoneMuted = false), controller.state.value)
+
+        audio.speakerFailure = IllegalStateException("Speaker unavailable")
+        val speaker = assertThrows(IllegalStateException::class.java) {
+            runBlocking { controller.setSpeakerEnabled(true) }
+        }
+        assertEquals("Speaker unavailable", speaker.message)
+        assertEquals(VoipSessionState.Active(call, microphoneMuted = false), controller.state.value)
+        assertEquals(0, audio.disconnectCount)
 
         audio.muteFailure = null
+        controller.setMicrophoneMuted(true)
+        assertEquals(VoipSessionState.Active(call, microphoneMuted = true), controller.state.value)
         controller.leaveCall()
         assertEquals(1, audio.disconnectCount)
         assertEquals(VoipSessionState.Idle, controller.state.value)
@@ -359,6 +369,7 @@ class VoipSessionControllerTest {
         var muteFailure: Exception? = null,
         var disconnectFailure: Exception? = null
     ) : VoipAudioSession {
+        var speakerFailure: Exception? = null
         private var disconnectedListener: (String?) -> Unit = {}
         private var participantCountListener: (Int) -> Unit = {}
         val connections = mutableListOf<LiveKitConnectionDetails>()
@@ -394,6 +405,7 @@ class VoipSessionControllerTest {
         }
 
         override suspend fun setSpeakerEnabled(enabled: Boolean) {
+            speakerFailure?.let { throw it }
             speakerChanges += enabled
         }
 

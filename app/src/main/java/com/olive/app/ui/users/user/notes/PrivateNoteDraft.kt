@@ -3,9 +3,6 @@ package com.olive.app.ui.users.user.notes
 
 import com.olive.app.data.account.PrivateEntryKind
 
-/** Unsaved quick note text. Never write this to saved state, disk or logs. */
-internal data class QuickNoteDraft(val ownerUid: String?, val entryId: String, val text: String)
-
 /** Never write this to saved state, disk or logs. */
 internal data class PrivateNoteDraft(
     val ownerUid: String?,

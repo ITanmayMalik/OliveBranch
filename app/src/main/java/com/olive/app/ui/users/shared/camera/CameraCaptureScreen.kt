@@ -40,6 +40,7 @@ import com.olive.app.ui.shared.*
 import com.olive.app.ui.users.shared.navigation.*
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal enum class CameraMode { Photo, Video, Document }
 internal data class CapturedMedia(
@@ -60,9 +61,6 @@ internal data class CapturedMedia(
 internal fun isLowOcrConfidence(result: OcrResult) =
     !result.success || !result.confidence.isFinite() || result.confidence !in .75f..1f
 
-/** Space under the shutter row, which keeps the controls above the bottom-end Quick Exit. */
-private val CameraBottomGap = CameraQuickExitClearance
-
 /**
  * Embedded camera whose temporary media stays inside the app cache until it reaches safe storage.
  *
@@ -73,8 +71,10 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val uid = session.coverAccountId ?: return
+    // The camera places Quick Exit inside its own controls, so nothing is pushed up to make room for it.
+    val quickExit = LocalQuickExit.current
     val controller = session.documents
-    val uploadError = stringResource(R.string.documents_upload_failed)
+    val uploadError = stringResource(R.string.ft_upload_failed)
     var permissionGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -109,6 +109,9 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
         }
     val captureFolder = remember { File(context.cacheDir, "captured-media").apply { mkdirs() } }
 
+    // Set when the screen closes, because the camera can finish writing a file after that.
+    val closed = remember { AtomicBoolean(false) }
+
     /**
      * Stores the new camera result so the preview can show it.
      */
@@ -127,6 +130,11 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
         ocrResult: OcrResult? = null,
         previewFile: File? = null,
     ) {
+        if (closed.get()) {
+            file.delete()
+            previewFile?.delete()
+            return
+        }
         pendingFile = null
         viewModel.leaveCamera()
         captured =
@@ -156,6 +164,7 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
     // Clear the preview when the user discards the latest capture.
     DisposableEffect(Unit) {
         onDispose {
+            closed.set(true)
             session.pendingCameraUploadTags = emptySet()
             viewModel.leaveCamera()
             captured?.file?.delete()
@@ -172,7 +181,8 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
                     session.beginExternalFilePicker()
                     permissionLauncher.launch(Manifest.permission.CAMERA)
                 },
-                session.navigation::back
+                session.navigation::back,
+                quickExit,
             )
 
             captured != null -> CameraReview(
@@ -180,6 +190,7 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
                 controllerLoading = controller.state.loading,
                 uploadError = controller.state.error,
                 onRetake = ::discardCapture,
+                onQuickExit = quickExit,
                 onSave = { media ->
                     val ocr = media.ocrResult?.let {
                         DocumentOcrMetadata(
@@ -264,7 +275,7 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
                         }
                     }
                 }
-                // Only Close sits up here; the top end stays free for Quick Exit.
+                // Only Close sits up here.
                 CameraRoundButton(
                     Modifier.align(Alignment.TopStart).statusBarsPadding()
                         .padding(start = OliveSpace.md, top = OliveSpace.sm),
@@ -300,7 +311,7 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
                 }
                 Column(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-                        .padding(start = OliveSpace.lg, end = OliveSpace.lg, bottom = CameraBottomGap),
+                        .padding(start = OliveSpace.lg, end = OliveSpace.lg, bottom = OliveSpace.lg),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
                 ) {
@@ -316,8 +327,20 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
-                        // Balances the flip button so the shutter stays in the middle.
-                        Spacer(Modifier.size(CameraButtonSize))
+                        CameraRoundButton {
+                            IconButton(
+                                onClick = { viewModel.flip(lifecycleOwner, preview) },
+                                enabled = ready && !busy && !recording,
+                                modifier = Modifier.fillMaxSize().testTag("camera_flip"),
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Cameraswitch,
+                                    stringResource(R.string.camera_flip),
+                                    Modifier.size(28.dp),
+                                    tint = Color.White,
+                                )
+                            }
+                        }
                         CameraShutter(mode, recording, busy, ready, Modifier) {
                             // Returns to the camera or closes it based on how capture was opened.
                             when {
@@ -367,20 +390,9 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
                                 }
                             }
                         }
-                        CameraRoundButton {
-                            IconButton(
-                                onClick = { viewModel.flip(lifecycleOwner, preview) },
-                                enabled = ready && !busy && !recording,
-                                modifier = Modifier.fillMaxSize().testTag("camera_flip"),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Cameraswitch,
-                                    stringResource(R.string.camera_flip),
-                                    Modifier.size(28.dp),
-                                    tint = Color.White,
-                                )
-                            }
-                        }
+                        // The empty place balances the flip button, so the shutter stays in the middle.
+                        if (quickExit != null) CameraQuickExit(quickExit)
+                        else Spacer(Modifier.size(CameraButtonSize))
                     }
                 }
                 if (busy && mode == CameraMode.Document) Surface(
@@ -416,24 +428,32 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
  *
  * @param request Action or callback executed for request.
  * @param back Action or callback executed for back.
+ * @param quickExit Leaves the private area at once. Null for roles without Quick Exit.
  */
 @Composable
-private fun CameraPermissionPrompt(request: () -> Unit, back: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(Icons.Outlined.PhotoCamera, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
-        Spacer(Modifier.height(16.dp))
-        Text(
-            stringResource(R.string.camera_permission_required),
-            color = Color.White,
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
+private fun CameraPermissionPrompt(request: () -> Unit, back: () -> Unit, quickExit: (() -> Unit)?) {
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().padding(32.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(Icons.Outlined.PhotoCamera, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
+            Spacer(Modifier.height(16.dp))
+            Text(
+                stringResource(R.string.camera_permission_required),
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(24.dp))
+            Button(onClick = request) { Text(stringResource(R.string.grant_camera_permission)) }
+            TextButton(onClick = back) { Text(stringResource(R.string.cancel), color = Color.White) }
+        }
+        // The same corner as in the camera controls.
+        if (quickExit != null) CameraQuickExit(
+            quickExit,
+            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(OliveSpace.lg),
         )
-        Spacer(Modifier.height(24.dp))
-        Button(onClick = request) { Text(stringResource(R.string.grant_camera_permission)) }
-        TextButton(onClick = back) { Text(stringResource(R.string.cancel), color = Color.White) }
     }
 }

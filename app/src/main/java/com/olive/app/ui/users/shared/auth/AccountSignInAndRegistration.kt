@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -372,20 +373,28 @@ internal fun Credentials(session: SessionViewModel, create: Boolean) {
         else -> 2
     }
     val usernameError = when {
-        session.account.credentialFieldError == CredentialFieldError.UsernameTaken -> uiText(R.string.ui_username_taken)
+        session.account.credentialFieldError == CredentialFieldError.UsernameTaken -> uiText(R.string.err_username_taken)
         submitted && create && !InputPolicy.usernameHasLetter(username) -> uiText(R.string.ui_at_least_1_letter)
-        submitted && !usernameValid -> uiText(R.string.ui_invalid_username)
+        submitted && !usernameValid -> uiText(
+            when {
+                organizationLogin && '@' in username -> R.string.err_email_login
+                create -> R.string.err_username_new
+                else -> R.string.err_username_existing
+            }
+        )
         else -> null
     }
     val passwordError = when {
-        session.account.credentialFieldError == CredentialFieldError.IncorrectPassword -> uiText(R.string.ui_incorrect_password)
+        session.account.credentialFieldError == CredentialFieldError.IncorrectPassword && password.isNotEmpty() ->
+            uiText(R.string.err_login_mismatch)
         submitted && create && !InputPolicy.passwordExcludesUsername(
             password,
             username
         ) -> uiText(R.string.password_excludes_username)
 
-        submitted && !passwordValid -> if (create) uiText(R.string.ui_invalid_password) else uiText(
-            R.string.ui_password_required
+        submitted && !passwordValid -> uiText(
+            if (create) R.string.ui_use_8_24_characters_with_a_letter_number_and_special_character
+            else R.string.err_password_missing
         )
 
         else -> null
@@ -540,16 +549,23 @@ internal fun Credentials(session: SessionViewModel, create: Boolean) {
             }
         }
         Status(session, showMessage = session.account.credentialFieldError == null)
+        val focus = LocalFocusManager.current
         OnboardingNavigation(
             session.navigation::back, {
                 submitted = true
                 if (usernameValid && passwordValid && confirmationValid) {
+                    // Close the keyboard so the progress under the form is visible at once.
+                    focus.clearFocus()
                     session.account.authenticate(username, password, create)
                 } else {
                     shakeAttempt += 1
                 }
             }, nextTag = "credentials_submit", enabled = !session.account.busy,
-            nextLabel = if (create) uiText(R.string.create_account) else uiText(R.string.sign_in)
+            nextLabel = when {
+                session.account.busy -> uiText(if (create) R.string.fb_branch_creating else R.string.fb_branch_signing_in)
+                create -> uiText(R.string.create_account)
+                else -> uiText(R.string.sign_in)
+            }
         )
     }
 }

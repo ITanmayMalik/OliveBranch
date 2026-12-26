@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="err_org_profile_finish">No se pudo completar tu perfil.</string>
+    <string name="err_org_profile_save">No se pudo guardar tu perfil.</string>
+    <string name="err_account_create">No se pudo crear la cuenta.</string>
+    <string name="err_username_taken">Ese nombre de usuario ya está en uso. Elige otro.</string>
+    <string name="err_account_delete">No se pudo eliminar la cuenta.</string>
+    <string name="err_accounts_load">No se pudieron cargar las cuentas.</string>
+    <string name="err_staff_load">No se pudo cargar el personal.</string>
+    <string name="err_summary_load">No se pudieron cargar los totales del panel.</string>
+    <string name="err_shift_load">No se pudo cargar tu turno.</string>
+    <string name="err_shift_save">No se pudo actualizar tu turno.</string>
+    <string name="err_shift_extend_only">Solo puedes alargar un turno en curso. Elige una hora final posterior.</string>
+    <string name="err_shift_start_first">Inicia un turno antes de marcar la salida.</string>
+    <string name="err_shift_chats">No se actualizaron algunos chats. Inténtalo de nuevo.</string>
+    <string name="err_ticket_closed">Este ticket está cerrado.</string>
+    <string name="err_no_staff_to_wait">No hay ningún miembro del personal a quien esperar. Pide otro.</string>
+    <string name="err_alerts_refresh">No se pudieron actualizar las solicitudes de emergencia.</string>
+    <string name="err_alert_update">No se pudo actualizar esta solicitud de emergencia.</string>
+    <string name="err_location_load">No se pudo cargar la ubicación.</string>
+    <string name="err_map_load">No se pudieron cargar las ubicaciones en vivo.</string>
+    <string name="err_safety_sync">No se pudieron sincronizar los datos del plan de seguridad.</string>
+    <string name="err_sync_plan_first">Sincroniza el plan antes de compartirlo.</string>
+    <string name="err_open_shared_entry">No se pudo abrir esta entrada compartida. %1$s</string>
+</resources>

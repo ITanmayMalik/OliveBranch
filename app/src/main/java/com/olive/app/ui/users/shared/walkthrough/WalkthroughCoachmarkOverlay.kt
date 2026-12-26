@@ -253,6 +253,8 @@ internal fun WalkthroughCoachmarkOverlay(
     val highlightAlpha = if (motion) pulsingHighlightAlpha() else 1f
     val coachmarkColors = walkthroughCoachmarkColors(MaterialTheme.colorScheme, com.olive.app.ui.shared.LocalOliveDark.current)
     val titleText = stringResource(step.titleRes)
+    // A plain halo keeps the red frame readable when it sits on a green control.
+    val halo = MaterialTheme.colorScheme.surface
 
     Box(
         modifier = modifier
@@ -276,7 +278,7 @@ internal fun WalkthroughCoachmarkOverlay(
     ) {
         if (localTarget != null) {
             val padPx = with(density) { 4.dp.toPx() }
-            val strokePx = with(density) { 3.dp.toPx() }
+            val strokePx = with(density) { 3.5.dp.toPx() }
             val radiusPx = with(density) { 14.dp.toPx() }
             Canvas(
                 modifier = Modifier
@@ -297,6 +299,13 @@ internal fun WalkthroughCoachmarkOverlay(
                         topLeft = boxOffset,
                         size = boxSize,
                         cornerRadius = corner,
+                    )
+                    drawRoundRect(
+                        color = halo,
+                        topLeft = boxOffset,
+                        size = boxSize,
+                        cornerRadius = corner,
+                        style = Stroke(width = strokePx * 2.2f),
                     )
                     drawRoundRect(
                         color = coachmarkColors.highlight,

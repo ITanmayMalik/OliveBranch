@@ -89,7 +89,8 @@ class NutritionSearchUiTest {
         }
         compose.onNodeWithText(text(R.string.nutrition_saved_foods)).performClick()
         compose.onNodeWithText(recent.name).assertExists()
-        compose.onNodeWithContentDescription(text(R.string.nutrition_unsave_food)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.fitness_food_more)).performClick()
+        compose.onNodeWithText(text(R.string.nutrition_unsave_food)).performClick()
         compose.onNodeWithText(text(R.string.nutrition_no_saved_foods)).assertExists()
     }
 
@@ -107,6 +108,7 @@ class NutritionSearchUiTest {
         compose.setContent { OliveTheme {
             FoodSearchPage(true, PaddingValues(0.dp), { _, _, _, _ -> error("Must not add food") }, source)
         } }
+        compose.onNodeWithTag("nutrition_food_more").performClick()
         compose.onNodeWithText(text(R.string.nutrition_barcode)).performClick()
         val search = compose.onNodeWithContentDescription(text(R.string.search))
         search.assertIsNotEnabled()

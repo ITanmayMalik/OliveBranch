@@ -33,6 +33,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
@@ -142,7 +144,7 @@ internal fun InboxCount(count: Int, modifier: Modifier = Modifier, inverted: Boo
     Box(
         modifier.clip(OlivePill).background(if (inverted) scheme.onPrimary else scheme.primary)
             .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp).padding(horizontal = 6.dp, vertical = 2.dp)
-            .clearAndSetSemantics { contentDescription = label },
+            .clearAndSetSemantics { text = AnnotatedString(label) },
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -239,7 +241,9 @@ internal fun ConversationRow(
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             // Unread chats get the strong colour, read ones a soft wash, so the unread state reads at a glance.
-            InboxShapeAvatar(title, size = 56.dp, solid = unread, symbol = conversationSymbol(conversation))
+            ChatAvatar(conversation, directPeer(conversation), 56.dp) {
+                InboxShapeAvatar(title, size = 56.dp, solid = unread, symbol = conversationSymbol(conversation))
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (organizationAccount) OliveChip(
                     text = supportTagLabel(conversation.supportTag),

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="err_org_profile_finish">无法完成你的资料。</string>
+    <string name="err_org_profile_save">无法保存你的资料。</string>
+    <string name="err_account_create">无法创建账户。</string>
+    <string name="err_username_taken">该用户名已被使用，请换一个。</string>
+    <string name="err_account_delete">无法删除账户。</string>
+    <string name="err_accounts_load">无法加载账户。</string>
+    <string name="err_staff_load">无法加载员工。</string>
+    <string name="err_summary_load">无法加载面板统计。</string>
+    <string name="err_shift_load">无法加载你的班次。</string>
+    <string name="err_shift_save">无法更新你的班次。</string>
+    <string name="err_shift_extend_only">只能延长正在进行的班次，请选择更晚的结束时间。</string>
+    <string name="err_shift_start_first">请先开始班次，再签退。</string>
+    <string name="err_shift_chats">部分聊天未更新，请重试。</string>
+    <string name="err_ticket_closed">此工单已关闭。</string>
+    <string name="err_no_staff_to_wait">没有可等待的工作人员，请申请新的工作人员。</string>
+    <string name="err_alerts_refresh">无法刷新紧急求助。</string>
+    <string name="err_alert_update">无法更新此紧急求助。</string>
+    <string name="err_location_load">无法加载位置。</string>
+    <string name="err_map_load">无法加载实时位置。</string>
+    <string name="err_safety_sync">无法同步安全计划信息。</string>
+    <string name="err_sync_plan_first">请先同步计划，再分享。</string>
+    <string name="err_open_shared_entry">无法打开此共享条目。%1$s</string>
+</resources>

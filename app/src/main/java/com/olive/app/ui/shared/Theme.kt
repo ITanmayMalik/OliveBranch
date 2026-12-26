@@ -789,6 +789,9 @@ internal fun OlivePrivateDesign(content: @Composable () -> Unit) {
     content()
 }
 
+/** Quick Exit is this red, with white content, everywhere in both themes, so it is found at a glance. */
+internal val QuickExitRed = Color(0xFFC62828)
+
 /**
  * Displays the floating control that lets the user leave the private area.
  *
@@ -801,7 +804,6 @@ internal fun FloatingQuickExit(onClick: () -> Unit, modifier: Modifier = Modifie
     val label = stringResource(R.string.a11y_quick_exit)
     val shape = OlivePill
     val source = rememberOliveInteraction()
-    val dark = LocalOliveDark.current
     ExtendedFloatingActionButton(
         onClick = onClick,
         modifier = modifier.olivePress(source)
@@ -811,8 +813,8 @@ internal fun FloatingQuickExit(onClick: () -> Unit, modifier: Modifier = Modifie
         shape = shape,
         interactionSource = source,
         elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 10.dp, pressedElevation = 4.dp),
-        containerColor = if (dark) Color(0xFF1F5A3D) else OliveGreen,
-        contentColor = Paper,
+        containerColor = QuickExitRed,
+        contentColor = Color.White,
         icon = { Icon(Icons.AutoMirrored.Outlined.ExitToApp, contentDescription = null) },
         text = { Text(stringResource(R.string.quick_exit), Modifier.clearAndSetSemantics {}) },
     )

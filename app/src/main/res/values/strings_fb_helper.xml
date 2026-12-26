@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helper_fb_staff_no_call">Staff can\'t be called. You can send them a message or a voice message in a support chat.</string>
+    <string name="helper_fb_staff_chat_open">You already have a support chat with staff. Send a message or a voice message there.</string>
+    <string name="helper_fb_staff_chat_name">Staff support</string>
+    <string name="helper_fb_do_staff">Message staff</string>
+    <string name="helper_fb_confirm_staff">This asks for a staff member right away. A support chat opens when one is free, where you can write or send voice messages. Staff can\'t be called. It is not an emergency service.</string>
+    <string name="helper_fb_ask_name">What\'s their name?</string>
+    <string name="helper_fb_ask_relationship">What is %1$s to you? For example sister or friend. You can say skip.</string>
+    <string name="helper_fb_ask_reach">What\'s a phone number or email for %1$s? You can say skip.</string>
+    <string name="helper_fb_reach_again">I need a phone number or an email. You can also say skip, or cancel.</string>
+    <string name="helper_fb_ask_person">Who should I add? Type a name, or cancel.</string>
+    <string name="helper_fb_ask_pet">Should I add “%1$s” to “People experiencing abuse” in your private details?</string>
+    <string name="helper_fb_cancelled">Okay, nothing was saved.</string>
+    <string name="helper_fb_already">That is already saved.</string>
+    <string name="helper_fb_too_long">That is too long for this box. You can edit it in Settings.</string>
+    <string name="helper_fb_profile_first">Fill in your name, birthday and city in Settings first.</string>
+    <string name="helper_fb_bad_email">That email doesn\'t look right. You can change it in Settings.</string>
+    <string name="helper_fb_bad_birthday">Write the date as year-month-day, like 1990-03-14.</string>
+    <string name="helper_fb_settings_only">You can change that in Settings.</string>
+    <string name="helper_fb_do_profile">Save this change</string>
+    <string name="helper_fb_confirm_profile">“%1$s” will be saved as:\n%2$s\nIt syncs to your account.</string>
+    <string name="helper_fb_confirm_relationship">Relationship: %1$s</string>
+    <string name="helper_fb_done_profile">Saved to your private details.</string>
+    <string name="helper_fb_save_unsure">I couldn\'t confirm that was saved. Check your profile.</string>
+    <string name="helper_fb_contacts_title">Safe contacts</string>
+    <string name="helper_fb_contacts_summary">People you trust, on their own page.</string>
+    <string name="helper_fb_hotlines_title">Support hotlines</string>
+    <string name="helper_fb_hotlines_summary">Crisis lines and local services.</string>
+    <string name="helper_fb_open_contacts">Open safe contacts</string>
+    <string name="helper_fb_open_chats">Your open chats:</string>
+</resources>

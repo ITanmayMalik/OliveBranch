@@ -242,7 +242,8 @@ internal fun MapSheet(
         shape = shape,
         color = RaisedPaper,
         contentColor = Ink,
-        shadowElevation = 0.dp,
+        shadowElevation = MapShadow,
+        border = mapBorder(),
     ) {
         Column(Modifier.fillMaxWidth()) {
             Box(
@@ -289,7 +290,7 @@ internal fun MapSheet(
     }
 }
 
-private val HANDLE_HEIGHT = 28.dp
+private val HANDLE_HEIGHT = 48.dp
 private val FLING_SPEED = 400.dp
 private const val SHEET_MOVE_MILLIS = 240
 private const val HALF_SHARE = 0.55f

@@ -1,6 +1,7 @@
 // Staff shifts, and what happens to a chat when its staff member clocks out.
 package com.olive.app.ui.session
 
+import com.olive.app.data.errors.errorReasonRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -37,6 +38,7 @@ internal data class StaffShiftUiState(
     val openChats: Int = 0,
     val saving: Boolean = false,
     val error: Int? = null,
+    val errorReason: Int? = null,
 ) {
     /** A shift that ran past its end still counts until the staff member clocks out. */
     val onShift: Boolean get() = shiftEndsAt > 0L && clockedOutAt == 0L
@@ -83,7 +85,7 @@ internal class StaffShiftController(
             uiStateFlow.update { it.copy(loaded = true) }
             return
         }
-        val message = R.string.handover_shift_load_failed
+        val message = R.string.err_shift_load
         runShift(saving = false, refused = message, failed = message) { repository.status() }
     }
 
@@ -95,15 +97,18 @@ internal class StaffShiftController(
     fun startShift(endsAt: Long) {
         val now = System.currentTimeMillis()
         if (endsAt <= now || endsAt > now + MAX_SHIFT_MILLIS) {
-            uiStateFlow.update { it.copy(error = R.string.handover_shift_invalid_end) }
+            uiStateFlow.update { it.copy(error = R.string.handover_shift_invalid_end, errorReason = null) }
             return
         }
         changeShift(
-            refused = R.string.handover_shift_save_failed,
+            refused = R.string.err_shift_save,
             local = {
                 if (it.onShift && it.shiftEndsAt > now && endsAt < it.shiftEndsAt) {
-                    it.copy(error = R.string.handover_shift_save_failed)
-                } else it.copy(loaded = true, available = true, shiftEndsAt = endsAt, clockedOutAt = 0L, error = null)
+                    it.copy(error = R.string.err_shift_extend_only, errorReason = null)
+                } else it.copy(
+                    loaded = true, available = true, shiftEndsAt = endsAt, clockedOutAt = 0L,
+                    error = null, errorReason = null,
+                )
             },
         ) { repository.start(endsAt) }
     }
@@ -115,8 +120,8 @@ internal class StaffShiftController(
         refused = R.string.handover_clock_out_early,
         local = {
             val now = System.currentTimeMillis()
-            if (it.canClockOut(now)) it.copy(available = false, clockedOutAt = now, error = null)
-            else it.copy(error = R.string.handover_clock_out_early)
+            if (it.canClockOut(now)) it.copy(available = false, clockedOutAt = now, error = null, errorReason = null)
+            else it.copy(error = R.string.handover_clock_out_early, errorReason = null)
         },
     ) { repository.clockOut() }
 
@@ -137,7 +142,7 @@ internal class StaffShiftController(
             uiStateFlow.update(local)
             return
         }
-        runShift(saving = true, refused = refused, failed = R.string.handover_shift_save_failed, action = action)
+        runShift(saving = true, refused = refused, failed = R.string.err_shift_save, action = action)
     }
 
     /**
@@ -153,25 +158,31 @@ internal class StaffShiftController(
         val actor = runtime.coverAccountId ?: return
         val token = runtime.epoch
         shiftJob?.cancel()
-        uiStateFlow.update { it.copy(saving = saving, error = null) }
+        uiStateFlow.update { it.copy(saving = saving, error = null, errorReason = null) }
         shiftJob = runtime.scope.launch {
             var error: Int? = null
+            var reason: Int? = null
             var shift: StaffShift? = null
             try {
                 shift = withTimeout(35.seconds) { withContext(Dispatchers.IO) { action() } }
-            } catch (_: TimeoutCancellationException) {
+            } catch (timeout: TimeoutCancellationException) {
                 error = failed
+                reason = errorReasonRes(timeout)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: StaffShiftRefusedException) {
-                error = refused
-            } catch (_: Exception) { // Keep the last confirmed shift on screen.
-                error = failed
+            } catch (refusal: StaffShiftRefusedException) {
+                error = refusalMessage(refusal) ?: refused
+            } catch (failure: Exception) { // Keep the last confirmed shift on screen.
+                if (failure.message.orEmpty().startsWith("Some chats were not updated")) error = R.string.err_shift_chats
+                else {
+                    error = failed
+                    reason = errorReasonRes(failure)
+                }
             }
             if (runtime.coverAccountId != actor) return@launch
             val confirmed = shift?.takeIf { runtime.epoch == token }
             uiStateFlow.update { current ->
-                if (confirmed == null) current.copy(saving = false, error = error)
+                if (confirmed == null) current.copy(saving = false, error = error, errorReason = reason)
                 else StaffShiftUiState(
                     loaded = true,
                     available = confirmed.available,
@@ -219,6 +230,26 @@ internal class StaffShiftController(
     )
 
     /**
+     * Names the server's refusal when it is one with its own message.
+     */
+    private fun refusalMessage(refusal: StaffShiftRefusedException): Int? {
+        val text = refusal.cause?.message.orEmpty()
+        return when {
+            "can only be extended" in text -> R.string.err_shift_extend_only
+            "Start a shift first" in text -> R.string.err_shift_start_first
+            "ticket is closed" in text -> R.string.err_ticket_closed
+            "no staff member to wait for" in text -> R.string.err_no_staff_to_wait
+            else -> null
+        }
+    }
+
+    /**
+     * Says why a choice did not go through.
+     */
+    private fun handoverFailure(failure: Throwable): Int = errorReasonRes(failure)
+        .takeIf { it != R.string.error_reason_unknown } ?: R.string.handover_action_failed
+
+    /**
      * Sends the ticket owner's choice. The chat itself only changes when the server publishes it.
      *
      * @param conversationId Support ticket the choice is for.
@@ -249,14 +280,14 @@ internal class StaffShiftController(
             var error: Int? = null
             try {
                 withTimeout(35.seconds) { withContext(Dispatchers.IO) { action() } }
-            } catch (_: TimeoutCancellationException) {
-                error = R.string.handover_action_failed
+            } catch (timeout: TimeoutCancellationException) {
+                error = handoverFailure(timeout)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: StaffShiftRefusedException) {
-                error = refused
-            } catch (_: Exception) { // The chat stays exactly as the server last confirmed it.
-                error = R.string.handover_action_failed
+            } catch (refusal: StaffShiftRefusedException) {
+                error = refusalMessage(refusal) ?: refused
+            } catch (failure: Exception) { // The chat stays exactly as the server last confirmed it.
+                error = handoverFailure(failure)
             }
             if (runtime.coverAccountId != actor) return@launch
             // A quick exit during the request must not leave a message waiting on the next unlock.

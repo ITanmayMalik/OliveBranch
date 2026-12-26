@@ -74,7 +74,7 @@ class SessionMessagingActionsTest {
             }
             runtime.friendActions.searchUsers("denied")
             fixture.await { !runtime.state.messagingBusy }
-            assertTrue(runtime.state.message.orEmpty().contains("Firebase denied this action"))
+            assertTrue(runtime.state.message.orEmpty().contains("error_reason_denied"))
             runtime.state.messagingNeedsReconnect = true
             runtime.friendActions.searchUsers("blocked")
             verify(fixture.messaging, never()).searchUsers("blocked", "owner")

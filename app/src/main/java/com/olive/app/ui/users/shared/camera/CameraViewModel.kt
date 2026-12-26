@@ -1,6 +1,7 @@
 // All safe app roles, holds camera view state and converts document captures to PDF.
 package com.olive.app.ui.users.shared.camera
 
+import com.olive.app.ui.shared.failureText
 import android.app.Application
 import android.graphics.*
 import android.graphics.pdf.PdfDocument
@@ -48,6 +49,11 @@ internal class CameraViewModel(application: Application) : AndroidViewModel(appl
      */
     private fun cameraString(resId: Int): String = getApplication<Application>().getString(resId)
 
+    /** Says what the camera could not do, or that the microphone is off when that is the cause. */
+    private fun cameraFailure(what: Int, failure: Throwable): String =
+        if ("Microphone" in failure.message.orEmpty()) cameraString(R.string.ft_camera_mic)
+        else getApplication<Application>().failureText(what, failure)
+
     /**
      * Connects CameraX to this camera screen.
      */
@@ -56,7 +62,7 @@ internal class CameraViewModel(application: Application) : AndroidViewModel(appl
             _ready.value = false
             runCatching { camera.bindCamera(owner, preview, _frontFacing.value) }
                 .onSuccess { _zoomRatio.value = 1f; _ready.value = true }
-                .onFailure { _error.value = it.localizedMessage ?: cameraString(R.string.camera_unavailable) }
+                .onFailure { _error.value = cameraFailure(R.string.fb_errchat_camera_start, it) }
         }
     }
 
@@ -79,7 +85,7 @@ internal class CameraViewModel(application: Application) : AndroidViewModel(appl
                     _frontFacing.value = previous
                     runCatching { camera.bindCamera(owner, preview, previous) }
                     _ready.value = true
-                    _error.value = it.localizedMessage ?: cameraString(R.string.camera_unavailable)
+                    _error.value = cameraFailure(R.string.fb_errchat_camera_switch, it)
                 }
         }
     }
@@ -109,7 +115,7 @@ internal class CameraViewModel(application: Application) : AndroidViewModel(appl
         if (!_ready.value || (_busy.value && !_recording.value)) return
         runCatching { camera.changeZoom(multiplier) }
             .onSuccess { _zoomRatio.value = it }
-            .onFailure { _error.value = it.localizedMessage ?: cameraString(R.string.camera_zoom_unavailable) }
+            .onFailure { _error.value = cameraFailure(R.string.fb_errchat_camera_zoom, it) }
     }
 
     /**
@@ -123,7 +129,7 @@ internal class CameraViewModel(application: Application) : AndroidViewModel(appl
             _busy.value = true
             _error.value = null
             runCatching { camera.capturePhoto(file) }.onSuccess(onCaptured)
-                .onFailure { _error.value = it.localizedMessage ?: cameraString(R.string.camera_photo_failed) }
+                .onFailure { _error.value = cameraFailure(R.string.fb_errchat_camera_photo, it) }
             _busy.value = false
         }
     }
@@ -163,9 +169,7 @@ internal class CameraViewModel(application: Application) : AndroidViewModel(appl
                 throw cancelled
             } catch (failure: Exception) {
                 file.delete()
-                _error.value = failure.localizedMessage ?: getApplication<Application>().getString(
-                    com.olive.app.R.string.camera_document_capture_failed
-                )
+                _error.value = cameraFailure(R.string.fb_errchat_camera_document, failure)
             } finally {
                 if (generation == documentGeneration) {
                     pendingDocumentFile = null
@@ -193,12 +197,12 @@ internal class CameraViewModel(application: Application) : AndroidViewModel(appl
                 _recording.value = false
                 _busy.value = false
                 result.onSuccess(onCaptured)
-                    .onFailure { _error.value = it.localizedMessage ?: cameraString(R.string.camera_video_failed) }
+                    .onFailure { _error.value = cameraFailure(R.string.fb_errchat_camera_video, it) }
             }
             _busy.value = true
         }.onFailure {
             _busy.value = false
-            _error.value = it.localizedMessage ?: cameraString(R.string.camera_video_failed)
+            _error.value = cameraFailure(R.string.fb_errchat_camera_video, it)
         }
     }
 

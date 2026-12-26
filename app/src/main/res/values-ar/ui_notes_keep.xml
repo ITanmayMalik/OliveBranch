@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="notes_keep_take_note">اكتب ملاحظة…</string>
     <string name="notes_keep_others">أخرى</string>
     <string name="notes_keep_all">الكل</string>
     <string name="notes_keep_sort">ترتيب الملاحظات</string>

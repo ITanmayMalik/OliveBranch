@@ -233,7 +233,13 @@ class SafeSupportUiTest : OliveUiTestBase() {
         listOf(SafePage.Home, SafePage.Documents, SafePage.Notes, SafePage.Contacts, SafePage.Settings).forEach { page ->
             compose.runOnIdle { session.navigation.openSafePage(page) }
             compose.waitForIdle()
-            assertCornerButtons(compose.onRoot().fetchSemanticsNode().boundsInRoot, checkInsets = true)
+            val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+            // The secondary menu belongs to Home; every page keeps Quick Exit in the bottom end corner.
+            if (page == SafePage.Home) assertCornerButtons(root, checkInsets = true)
+            else {
+                assertQuickExitAtBottomEnd(root, checkInsets = true)
+                compose.onNodeWithTag("support_menu_toggle").assertDoesNotExist()
+            }
         }
         // The pull chain hangs at the top end of the settings bar, clear of Quick Exit at the bottom.
         val frame = compose.onRoot().fetchSemanticsNode().boundsInRoot
@@ -337,6 +343,10 @@ class SafeSupportUiTest : OliveUiTestBase() {
         waitFor("trusted_contacts_back")
         compose.runOnIdle { assertEquals(SafePage.Contacts, session.page) }
         compose.onNodeWithTag("safe_home_content").assertDoesNotExist()
+        assertQuickExitAtBottomEnd(compose.onRoot().fetchSemanticsNode().boundsInRoot, checkInsets = true)
+        compose.onNodeWithTag("support_menu_toggle").assertDoesNotExist()
+        click("trusted_contacts_back")
+        waitFor("safe_home_content")
         assertCornerButtons(compose.onRoot().fetchSemanticsNode().boundsInRoot, checkInsets = true)
         listOf("quick_exit", "support_menu_toggle").forEach {
             compose.onNodeWithTag(it).assert(
@@ -355,8 +365,6 @@ class SafeSupportUiTest : OliveUiTestBase() {
         )
         click("support_menu_toggle")
         compose.onNodeWithTag("support_action_list").assertDoesNotExist()
-        click("trusted_contacts_back")
-        waitFor("safe_home_content")
         compose.runOnIdle { assertEquals(SafePage.Home, session.page) }
     }
 
@@ -379,13 +387,15 @@ class SafeSupportUiTest : OliveUiTestBase() {
     @Test
     fun backClosesTheOpenMenuBeforeLeavingThePage() {
         val session = setup()
-        click("safe_notes")
         click("support_menu_toggle")
         compose.onNodeWithTag("support_action_list").assertIsDisplayed()
         androidx.test.espresso.Espresso.pressBack()
         compose.waitForIdle()
         compose.onNodeWithTag("support_action_list").assertDoesNotExist()
-        compose.runOnIdle { assertEquals(SafePage.Notes, session.page) }
+        compose.runOnIdle {
+            assertEquals(SessionScreen.Safe, session.screen)
+            assertEquals(SafePage.Home, session.page)
+        }
     }
 
     // Checks the setup step with the test's sample data.
@@ -644,8 +654,8 @@ class SafeSupportUiTest : OliveUiTestBase() {
         val session = setup()
         click("support_contacts")
         waitFor("trusted_contacts_back")
-        click("support_menu_toggle")
-        click("support_hotlines")
+        compose.onNodeWithTag("support_menu_toggle").assertDoesNotExist()
+        compose.runOnIdle { session.navigation.openSafePage(SafePage.Hotlines) }
         waitFor("hotline_page")
         androidx.test.espresso.Espresso.pressBack()
         waitFor("trusted_contacts_back")

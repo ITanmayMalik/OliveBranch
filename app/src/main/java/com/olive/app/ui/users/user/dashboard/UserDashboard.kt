@@ -1,6 +1,7 @@
 // Shows the user’s main safe app actions.
 package com.olive.app.ui.users.user.dashboard
 
+import com.olive.app.ui.shared.failureText
 import com.olive.app.ui.shared.OliveFloatingActionButton as FloatingActionButton
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
@@ -40,12 +41,14 @@ import com.olive.app.R
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.UserProfile
+import com.olive.app.data.messaging.ChatConversation
 import com.olive.app.data.location.DeviceLocation
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.users.safecontact.SharedEntryViewer
 import com.olive.app.ui.users.shared.camera.CameraScreen
 import com.olive.app.ui.users.shared.messaging.MessagesScreen
+import com.olive.app.ui.users.shared.messaging.newestStaffTicket
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.safetyplan.*
 import com.olive.app.ui.users.shared.walkthrough.SafeWalkthroughScreen
@@ -57,6 +60,8 @@ import com.olive.app.ui.users.user.helper.rememberUserHelperSession
 import com.olive.app.ui.users.user.location.LocationMapScreen
 import com.olive.app.ui.users.user.notes.PrivateNotes
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Route account-owner pages to focused screen files. Safe Contacts use their separate workspace. SafeHomeScreen owns the feature tiles. Individual screens own their layout and accessibility semantics.
@@ -94,6 +99,7 @@ internal fun SafeArea(
         }) { targetPage ->
         // Opens the selected user Safe App feature.
         saved.SaveableStateProvider("$uid:${session.coverReset}:$targetPage") {
+        com.olive.app.ui.shared.StartAtTop {
         when (targetPage) {
             SafePage.Home, SafePage.Safety, SafePage.Vault, SafePage.More -> SafeHomeScreen(session, profile)
             SafePage.Profile -> SafeProfileScreen(session, profile)
@@ -103,6 +109,8 @@ internal fun SafeArea(
             SafePage.Contacts -> ContactEditor(session, profile)
             SafePage.Activity -> ActivityHistory(session)
             SafePage.Hotlines -> SafeResourcesScreen(session, profile)
+            SafePage.FakeCall -> com.olive.app.ui.users.user.fakecall.FakeCallScreen(session)
+            SafePage.CheckIn -> com.olive.app.ui.users.user.checkin.CheckInScreen(session)
             SafePage.SafetyPlan -> SafetyPlanScreen(session)
             SafePage.StaffHelp -> StaffHelpScreen(session)
             SafePage.Documents -> SafetyDocumentsScreen(session)
@@ -115,9 +123,10 @@ internal fun SafeArea(
                     SafePage.entries.firstOrNull { it.name == name }?.let(session.navigation::openSafePage)
                 },
                 onBack = session.navigation::back,
-                region = profile.address.province.ifBlank { null },
+                address = profile.address,
                 session = rememberUserHelperSession(session),
             )
+        }
         }
     }
     }
@@ -133,19 +142,28 @@ internal fun SafeArea(
 @Composable
 private fun StaffHelpScreen(session: SessionViewModel) {
     val controller = session.staffSupport
+    // A ticket just created may not be in the list yet, so it is read directly.
+    var created by remember(session.coverAccountId) { mutableStateOf<ChatConversation?>(null) }
+    val newest = newestStaffTicket(
+        session.messages.conversations + listOfNotNull(
+            created?.takeIf { made -> session.messages.conversations.none { it.id == made.id } },
+        ),
+        session.coverAccountId.orEmpty(),
+    )
+    val currentNewest by rememberUpdatedState(newest)
     LaunchedEffect(session.coverAccountId) {
         session.messages.ensureMessagingObservation()
-        controller.requestHelp()
+        // Ask for staff only once the chat list shows there is no open ticket already.
+        if (!session.localMode) {
+            withTimeoutOrNull(10_000L) {
+                snapshotFlow { currentNewest != null || session.messages.conversationIndexLoaded }.first { it }
+            }
+        }
+        if (currentNewest == null) controller.requestHelp()
     }
-    // Watch the support request until staff are assigned or the user cancels.
     LaunchedEffect(controller.conversationId, session.messages.conversations) {
-        val chat = session.messages.conversations.firstOrNull {
-            it.id == controller.conversationId
-        } ?: session.messages.findRequestedConversation(controller.conversationId) ?: return@LaunchedEffect
-        if (chat.staffUid.isBlank() || chat.closedAt > 0L) return@LaunchedEffect
-        session.navigation.back()
-        session.navigation.openSafePage(SafePage.Messages)
-        session.messages.openConversation(chat)
+        created = session.messages.conversations.firstOrNull { it.id == controller.conversationId }
+            ?: session.messages.findRequestedConversation(controller.conversationId)
     }
     FormColumn {
         IconButton(onClick = session.navigation::back, modifier = Modifier.testTag("staff_help_back")) {
@@ -157,7 +175,8 @@ private fun StaffHelpScreen(session: SessionViewModel) {
                 stringResource(R.string.support_staff_help),
                 stringResource(R.string.support_staff_search_help)
             )
-            val searching = controller.staffUid.isBlank()
+            val assigned = newest?.staffUid?.isNotBlank() == true || controller.staffUid.isNotBlank()
+            val searching = !assigned
             if (searching && controller.error == null) Surface(
                 shape = oliveCorners(28.dp), color = ElevatedPaper, modifier = Modifier.fillMaxWidth(),
             ) {
@@ -165,13 +184,21 @@ private fun StaffHelpScreen(session: SessionViewModel) {
             }
             // An error replaces the searching status, so nobody waits for help that is not coming.
             if (!searching || controller.error == null) Text(
-                if (controller.staffUid.isBlank()) stringResource(R.string.support_looking_for_staff)
-                else stringResource(R.string.support_staff_ready),
+                if (!assigned) stringResource(R.string.support_looking_for_staff)
+                else stringResource(R.string.chat_staff_assigned),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center
             )
             controller.error?.let { OliveNotice(stringResource(it), icon = Icons.Outlined.Info) }
+            if (assigned && newest != null) Button(
+                onClick = {
+                    session.navigation.back()
+                    session.navigation.openSafePage(SafePage.Messages)
+                    session.messages.openConversation(newest)
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("open_staff_ticket"),
+            ) { Text(stringResource(R.string.chat_open_ticket, newest.ticketNumber())) }
             // Show the matching status after the user requests staff help.
             if (controller.requested) Surface(
                 shape = oliveCorners(28.dp), color = ElevatedPaper, modifier = Modifier.fillMaxWidth(),
@@ -188,14 +215,11 @@ private fun StaffHelpScreen(session: SessionViewModel) {
                 }
             }
         }
-        OliveIdeas(
-            title = stringResource(R.string.staff_ideas_title),
-            ideas = listOf(
-                OliveIdea(stringResource(R.string.staff_idea_plan), Icons.Outlined.HealthAndSafety, OliveTint.Mint, OliveShapes.Flower),
-                OliveIdea(stringResource(R.string.staff_idea_stay), Icons.Outlined.Cottage, OliveTint.Sun, OliveShapes.Burst),
-                OliveIdea(stringResource(R.string.staff_idea_next), Icons.Outlined.ChatBubbleOutline, OliveTint.Lilac, OliveShapes.Cookie),
-                OliveIdea(stringResource(R.string.staff_idea_help), Icons.Outlined.PersonOutline, OliveTint.Rose, OliveShapes.Clover),
-            ),
+        // Plain hint lines, so nothing here looks tappable.
+        OliveHint(
+            listOf(
+                R.string.staff_idea_plan, R.string.staff_idea_stay, R.string.staff_idea_next, R.string.staff_idea_help,
+            ).map { stringResource(it) }.joinToString(" · "),
         )
     }
 }
@@ -208,7 +232,6 @@ internal fun EmergencyActions(session: SessionViewModel,
     var resultMessage by remember { mutableStateOf<String?>(null) }
     var emergencyExportBusy by remember { mutableStateOf(false) }
     val emergencySavedMessage = stringResource(R.string.emergency_report_saved)
-    val emergencyFailureMessage = stringResource(R.string.emergency_report_failed)
     val emergencyVerificationFailureMessage = stringResource(R.string.emergency_report_device_verification_failed)
 
     /**
@@ -238,7 +261,7 @@ internal fun EmergencyActions(session: SessionViewModel,
                 emergencyExportBusy = false
                 resultMessage = result.fold({ emergencySavedMessage }) { error ->
                     if (error is com.olive.app.data.media.MediaDeviceVerificationException)
-                        emergencyVerificationFailureMessage else emergencyFailureMessage
+                        emergencyVerificationFailureMessage else context.failureText(R.string.ft_emergency_failed, error)
                 }
             }
         }

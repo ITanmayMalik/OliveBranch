@@ -55,7 +55,7 @@
     <string name="close">إغلاق</string>
 <string name="city">المدينة</string>
 <string name="password">كلمة المرور</string>
-<string name="safe_contacts">اتصالات آمنة</string>
+<string name="safe_contacts">جهات الاتصال الآمنة</string>
 <string name="cover_app">تطبيق الغلاف</string>
 <string name="discover">اكتشف</string>
     <string name="saved">تم الحفظ</string>
@@ -67,8 +67,8 @@
 <string name="unable_to_save_account_settings">غير قادر على حفظ إعدادات الحساب.</string>
     <string name="account_settings_saved">تم حفظ إعدادات الحساب.</string>
     <string name="quick_exit">خروج سريع</string>
-    <string name="unable_to_open_local_storage">غير قادر على فتح التخزين المحلي</string>
-    <string name="access_remains_locked_your_existing_data_has_not_been_replaced">يبقى الوصول مغلقا. لم يتم استبدال بياناتك الحالية.</string>
+    <string name="unable_to_open_local_storage">تعذّرت قراءة البيانات المحفوظة</string>
+    <string name="access_remains_locked_your_existing_data_has_not_been_replaced">لا تزال بياناتك على هذا الهاتف وتبقى مقفلة. اضغط على إعادة المحاولة. إذا تكرر ذلك، فأعد تشغيل الهاتف.</string>
     <string name="retry">أعد المحاولة</string>
     <string name="local_test_mode_accounts_stay_on_this_installation_firebase_is_not_connected_use_fictional_information_while_testing">وضع الاختبار المحلي: تبقى الحسابات على هذا التثبيت. Firebase غير متصل. استخدم معلومات خيالية أثناء الاختبار.</string>
     <string name="username">اسم المستخدم</string>
@@ -509,7 +509,7 @@
     <string name="password_recovery_use_fallback">استخدام كلمة مرور الاسترداد</string>
     <string name="password_recovery_change">تغيير كلمة مرور الاسترداد</string>
     <string name="password_recovery_changed">تم تحديث كلمة مرور الاسترداد.</string>
-    <string name="password_recovery_error_unsupported">جهاز أو بروتوكول استرداد كلمة المرور غير مدعوم. الرمز: OPK-01.</string>
+    <string name="password_recovery_error_unsupported">لا يعمل استرداد كلمة المرور في هذا الإصدار من التطبيق. حدّث التطبيق ثم حاول مرة أخرى. الرمز: OPK-01.</string>
     <string name="password_recovery_error_incorrect">كلمة مرور الاسترداد غير صحيحة. الرمز: OPK-02.</string>
     <string name="password_recovery_error_connection">تم قطع الاتصال. تحقق من الشبكة وحاول مرة أخرى. الرمز: OPK-03.</string>
     <string name="password_recovery_error_corrupted">حزمة الاسترداد تالفة. أبلغ الدعم: OPK-04.</string>
@@ -521,7 +521,7 @@
     <string name="password_recovery_error_device_lock_required">فعّل قفل شاشة الجهاز قبل إعداد أو استعادة استرداد الحساب. الرمز: OPK-10.</string>
     <string name="password_recovery_error_runtime_unavailable">تعذر تهيئة بيئة التشفير الآمنة على هذا الجهاز. يرجى إعادة تشغيل التطبيق والمحاولة مرة أخرى.</string>
     <string name="password_recovery_error_not_enrolled">لم يتم إعداد استرداد كلمة المرور لهذا الحساب، لذا لا يمكن استعادة الوصول المشفر على هذا الجهاز.</string>
-    <string name="password_recovery_error_device_verification">فشل التحقق من التطبيق. في إصدار التصحيح أو المحاكي، سجّل رمز تصحيح Firebase App Check من Logcat ثم أعد المحاولة. الرمز: OPK-11.</string>
+    <string name="password_recovery_error_device_verification">تعذّر التحقق من هذه النسخة من التطبيق. حدّثها من مصدرها الرسمي ثم حاول مرة أخرى. الرمز: OPK-11.</string>
     <string name="password_recovery_unlock_title">فتح الوصول المشفّر</string>
     <string name="password_recovery_unlock_prompt">أدخل كلمة مرور الاسترداد الخاصة بـ Olive Branch لاستعادة محادثاتك وملفاتك المشفرة على هذا الجهاز.</string>
     <string name="password_recovery_unlock_confirm">فتح</string>

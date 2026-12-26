@@ -66,6 +66,22 @@ class CoverPageRetentionTest {
             SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         compose.onNode(home).assertIsSelected()
     }
+    @Test fun returningToAFitnessTabStartsAtTheTop() {
+        val session = session()
+        compose.setContent { FitnessCover(session) }
+        val tabRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        fun tab(label: Int) = compose.onNode(hasContentDescription(context.getString(label)) and tabRole)
+        fun offset() = compose.onNodeWithTag("fitness_today").fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange].value()
+        tab(R.string.nutrition).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("fitness_today").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("fitness_today").performScrollToNode(hasText(context.getString(R.string.nutrition_other_nutrients)))
+        compose.runOnIdle { assertTrue(offset() > 0f) }
+        tab(R.string.home).performClick()
+        tab(R.string.nutrition).performClick()
+        compose.runOnIdle { assertEquals(0f, offset(), 0f) }
+    }
+
     @Test fun manualFoodFormSurvivesRecreationWhileAnExternalCameraIsOpen() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent { OliveTheme { ManualFoodEntryDialog({}, {}) } }

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helper_fb_staff_no_call">لا يمكن الاتصال بالموظفين. يمكنك إرسال رسالة مكتوبة أو صوتية في محادثة الدعم.</string>
+    <string name="helper_fb_staff_chat_open">لديك بالفعل محادثة دعم مع الموظفين. أرسل رسالة مكتوبة أو صوتية هناك.</string>
+    <string name="helper_fb_staff_chat_name">دعم الموظفين</string>
+    <string name="helper_fb_do_staff">مراسلة الموظفين</string>
+    <string name="helper_fb_confirm_staff">يطلب هذا موظفًا على الفور. تُفتح محادثة دعم عندما يتفرغ أحدهم، للكتابة أو إرسال رسائل صوتية. لا يمكن الاتصال بهم. وهي ليست خدمة طوارئ.</string>
+    <string name="helper_fb_ask_name">ما اسم الشخص؟</string>
+    <string name="helper_fb_ask_relationship">ما صلة %1$s بك؟ مثلًا أخت أو صديق. يمكنك قول تخطي.</string>
+    <string name="helper_fb_ask_reach">ما رقم هاتف أو بريد %1$s؟ يمكنك قول تخطي.</string>
+    <string name="helper_fb_reach_again">أحتاج إلى رقم هاتف أو بريد. يمكنك أيضًا قول تخطي أو إلغاء.</string>
+    <string name="helper_fb_ask_person">من أضيف؟ اكتب اسمًا، أو إلغاء.</string>
+    <string name="helper_fb_ask_pet">هل أضيف «%1$s» إلى «الأشخاص الذين يعانون من سوء المعاملة» في تفاصيلك الخاصة؟</string>
+    <string name="helper_fb_cancelled">حسنًا، لم يُحفظ شيء.</string>
+    <string name="helper_fb_already">هذا محفوظ بالفعل.</string>
+    <string name="helper_fb_too_long">هذا أطول من اللازم لهذه الخانة. يمكنك تعديله في الإعدادات.</string>
+    <string name="helper_fb_profile_first">أكمل اسمك وتاريخ ميلادك ومدينتك في الإعدادات أولًا.</string>
+    <string name="helper_fb_bad_email">هذا البريد لا يبدو صحيحًا. يمكنك تغييره في الإعدادات.</string>
+    <string name="helper_fb_bad_birthday">اكتب التاريخ بصيغة سنة-شهر-يوم، مثل 1990-03-14.</string>
+    <string name="helper_fb_settings_only">يمكنك تغيير ذلك في الإعدادات.</string>
+    <string name="helper_fb_do_profile">حفظ التغيير</string>
+    <string name="helper_fb_confirm_profile">سيُحفظ «%1$s» هكذا:\n%2$s\nويتزامن مع حسابك.</string>
+    <string name="helper_fb_confirm_relationship">الصلة: %1$s</string>
+    <string name="helper_fb_done_profile">حُفظ في تفاصيلك الخاصة.</string>
+    <string name="helper_fb_save_unsure">تعذّر التأكد من الحفظ. تحقّق من ملفك.</string>
+    <string name="helper_fb_contacts_title">جهات الاتصال الآمنة</string>
+    <string name="helper_fb_contacts_summary">من تثق بهم، في صفحة خاصة.</string>
+    <string name="helper_fb_hotlines_title">خطوط الدعم</string>
+    <string name="helper_fb_hotlines_summary">خطوط الأزمات والخدمات المحلية.</string>
+    <string name="helper_fb_open_contacts">فتح جهات الاتصال الآمنة</string>
+    <string name="helper_fb_open_chats">محادثاتك المفتوحة:</string>
+</resources>

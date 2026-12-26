@@ -1,6 +1,10 @@
 // Loads staff and admin account details.
 package com.olive.app.ui.session
 
+import com.olive.app.ui.shared.failureText
+import com.google.firebase.functions.FirebaseFunctionsException
+import com.olive.app.data.errors.errorWithReason
+import com.olive.app.data.errors.errorReasonRes
 import android.os.SystemClock
 import androidx.compose.runtime.*
 import com.olive.app.R
@@ -8,6 +12,7 @@ import com.olive.app.data.account.AccountCounts
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.AdminAccountDraft
 import com.olive.app.data.account.AdminAccountSummary
+import com.olive.app.data.account.AdminRepository
 import com.olive.app.data.account.FieldChange
 import com.olive.app.data.account.PRIVATE_ENTRY_TRASH_RETENTION_MS
 import com.olive.app.data.account.PrivateEntry
@@ -53,7 +58,10 @@ internal class OrganizationAccounts(private val runtime: SessionRuntime) {
                     failInput(runtime.application.getString(R.string.ui_full_name_a_valid_date_of_birth_and_a_real_email_are_required))
                     return
                 }
-                operations.runOperation(runtime.application.getString(R.string.ui_unable_to_finish_the_organization_profile_check_the_email_and_try)) { token ->
+                operations.runOperation(
+                    runtime.application.getString(R.string.err_org_profile_finish),
+                    failureFor = { runtime.application.errorWithReason(R.string.err_org_profile_finish, it) },
+                ) { token ->
                     val updated = repository.completeOrganizationProfile(fullName.trim(), dob.trim(), email.trim(), phone.trim())
                     val saved = withContext(Dispatchers.IO) { store.enrollWithoutPin(identity, updated) }
                     if (epoch == token) {
@@ -92,7 +100,10 @@ internal class OrganizationAccounts(private val runtime: SessionRuntime) {
                     failInput(runtime.application.getString(R.string.ui_full_name_a_valid_date_of_birth_and_a_real_email_are_required))
                     return
                 }
-                operations.runOperation(runtime.application.getString(R.string.ui_unable_to_update_your_olive_tree_profile)) { token ->
+                operations.runOperation(
+                    runtime.application.getString(R.string.err_org_profile_save),
+                    failureFor = { runtime.application.errorWithReason(R.string.err_org_profile_save, it) },
+                ) { token ->
                     val updated = repository.completeOrganizationProfile(fullName.trim(), dob.trim(), email.trim(), phone.trim())
                     withContext(Dispatchers.IO) { store.cacheProfile(device.uid, updated) }
                     if (epoch == token && screen == SessionScreen.Portal) {
@@ -138,9 +149,48 @@ internal class OrganizationAccounts(private val runtime: SessionRuntime) {
     }
 
     /**
-     * Creates managed account.
+     * Shows the directory after an account change that already succeeded. A failed reload keeps that success and
+     * says why the list is old.
+     *
+     * @param token Session epoch captured before the change.
+     * @param done Sentence that reports the change.
      */
-    fun createManagedAccount(value: AdminAccountDraft) {
+    private suspend fun showAccountChange(repository: AdminRepository, token: Long, done: String) {
+        var reloadFailure: Throwable? = null
+        val reloaded = try {
+            withTimeout(20_000.milliseconds) {
+                coroutineScope {
+                    val rows = async { repository.accounts() }
+                    val counts = async { repository.summary() }
+                    rows.await() to counts.await()
+                }
+            }
+        } catch (slow: TimeoutCancellationException) {
+            reloadFailure = slow
+            null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            reloadFailure = failure
+            null
+        }
+        with(runtime) {
+            // Apply the result only while the same organization portal is open.
+            if (epoch != token || state.screen != SessionScreen.Portal) return
+            if (reloaded != null) adminPreloader.adopt(reloaded.first, reloaded.second)
+            state.message = if (reloadFailure == null) done else done + " " + application.getString(
+                R.string.fb_roles_list_not_refreshed,
+                application.getString(errorReasonRes(reloadFailure)),
+            )
+        }
+    }
+
+    /**
+     * Creates managed account.
+     *
+     * @param onCreated Runs once the server has created the account.
+     */
+    fun createManagedAccount(value: AdminAccountDraft, onCreated: () -> Unit = {}) {
         with(runtime) {
             with(state) {
                 val repository = adminRepository ?: return
@@ -162,23 +212,27 @@ internal class OrganizationAccounts(private val runtime: SessionRuntime) {
                     return
                 }
                 operations.runOperation(
-                    runtime.application.getString(R.string.ui_unable_to_create_the_account_the_username_or_email_may_already_be),
+                    runtime.application.getString(R.string.err_account_create),
+                    failureFor = { error ->
+                        if ((error as? FirebaseFunctionsException)?.code == FirebaseFunctionsException.Code.ALREADY_EXISTS) {
+                            runtime.application.getString(R.string.err_username_taken)
+                        } else runtime.application.errorWithReason(R.string.err_account_create, error)
+                    },
                     timeoutMessage = runtime.application.getString(
                         R.string.the_operation_timed_out_check_your_connection_and_retry_your_account_may_already_exist,
                     ),
+                    // Room for the reload, which has its own limit, after the create's usual limit.
+                    timeoutMillis = 50_000,
                 ) { token ->
-                    repository.create(value)
-                    val rows = repository.accounts()
-                    val counts = repository.summary()
-                    // Apply the result only while the same organization portal is open.
-                    if (epoch == token && screen == SessionScreen.Portal) {
-                        adminPreloader.adopt(rows, counts)
-                        message =
-                            runtime.application.getString(
-                                R.string.ui_value_account_created,
-                                value.role.localizedTitle(ResourceText(runtime.application.resources))
-                            )
-                    }
+                    withTimeout(25_000.milliseconds) { repository.create(value) }
+                    if (epoch == token) onCreated()
+                    showAccountChange(
+                        repository, token,
+                        runtime.application.getString(
+                            R.string.ui_value_account_created,
+                            value.role.localizedTitle(ResourceText(runtime.application.resources))
+                        ),
+                    )
                 }
             }
         }
@@ -193,24 +247,15 @@ internal class OrganizationAccounts(private val runtime: SessionRuntime) {
                 val repository = adminRepository ?: return
                 if (accountRole != AccountRole.ADMIN || busy || value.protected) return
                 operations.runOperation(
-                    runtime.application.getString(R.string.ui_unable_to_delete_this_account),
+                    runtime.application.getString(R.string.err_account_delete),
+                    failureFor = { runtime.application.errorWithReason(R.string.err_account_delete, it) },
                     timeoutMillis = 120_000,
                 ) { token ->
                     repository.delete(value.uid)
-                    val (rows, counts) = coroutineScope {
-                        val rowsDeferred = async { repository.accounts() }
-                        val countsDeferred = async { repository.summary() }
-                        rowsDeferred.await() to countsDeferred.await()
-                    }
-                    // Apply the result only while the same organization portal is open.
-                    if (epoch == token && screen == SessionScreen.Portal) {
-                        adminPreloader.adopt(rows, counts)
-                        message =
-                            runtime.application.getString(
-                                R.string.ui_value_was_deleted,
-                                value.username
-                            )
-                    }
+                    showAccountChange(
+                        repository, token,
+                        runtime.application.getString(R.string.ui_value_was_deleted, value.username),
+                    )
                 }
             }
         }
@@ -314,7 +359,7 @@ internal class SessionNotes(private val runtime: SessionRuntime) {
                         PrivateEntryEdit(timestamp = now, changes = changes)
                     )
                 )
-                operations.runOperation(runtime.application.getString(R.string.unable_to_save_this_private_entry_please_retry)) { token ->
+                operations.runOperation(runtime.application.getString(R.string.unable_to_save_this_private_entry_please_retry), failureFor = { runtime.application.failureText(R.string.unable_to_save_this_private_entry_please_retry, it) }) { token ->
                     withContext(Dispatchers.IO) { store.savePrivateEntry(uid, entry) }
                     // Update the note list only while the same Safe App notes page is open.
                     if (epoch == token && screen == SessionScreen.Safe && page == SafePage.Notes) {
@@ -347,7 +392,7 @@ internal class SessionNotes(private val runtime: SessionRuntime) {
                 val pinned = !existing.pinned
                 // Pinning changes placement only, so it never creates a content revision in the edit log.
                 val entry = existing.copy(updatedAt = now, pinned = pinned)
-                operations.runOperation(runtime.application.getString(R.string.ui_unable_to_update_this_private_entry_please_retry)) { token ->
+                operations.runOperation(runtime.application.getString(R.string.ui_unable_to_update_this_private_entry_please_retry), failureFor = { runtime.application.failureText(R.string.ui_unable_to_update_this_private_entry_please_retry, it) }) { token ->
                     withContext(Dispatchers.IO) { store.savePrivateEntry(uid, entry) }
                     if (epoch == token && screen == SessionScreen.Safe && page == SafePage.Notes)
                         privateEntries = withContext(Dispatchers.IO) { store.privateEntries(uid) }
@@ -528,8 +573,9 @@ internal class SessionEntrySettings(private val runtime: SessionRuntime) {
                 return
             }
             operations.runOperation(
-                application.getString(R.string.entry_settings_failed),
-                timeoutMillis = 120_000
+                application.getString(R.string.err_entry_settings),
+                timeoutMillis = 120_000,
+                failureFor = { application.errorWithReason(R.string.err_entry_settings, it) },
             ) { token ->
                 /**
                  * Reads the current private entry settings before changing them.
@@ -637,12 +683,12 @@ internal class EmergencyResponseController(private val context: Context) {
      */
     fun observeAlerts(
         onUpdate: (List<EmergencyAlert>) -> Unit,
-        onError: (String?) -> Unit,
+        onError: (Throwable) -> Unit,
         onStale: () -> Unit = {},
     ): ChatSubscription {
         val listener = FirebaseFirestore.getInstance().collection("emergencyReports")
             .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, failure ->
-                if (failure != null) onError(failure.localizedMessage)
+                if (failure != null) onError(failure)
                 if (snapshot != null && snapshot.metadata.isFromCache) {
                     onStale()
                 } else if (snapshot != null) {
@@ -669,7 +715,7 @@ internal class EmergencyResponseController(private val context: Context) {
      */
     fun observeLocations(
         onUpdate: (List<MapLocationPoint>) -> Unit,
-        onError: (String) -> Unit,
+        onError: (Throwable) -> Unit,
     ): ChatSubscription = AdminLocationRepository().observe(onUpdate, onError)
 
     /**
@@ -700,6 +746,8 @@ internal data class AdminPreloaderUiState(
     val loadingStaff: Boolean = false,
     val accountsError: Int? = null,
     val staffError: Int? = null,
+    val accountsErrorReason: Int? = null,
+    val staffErrorReason: Int? = null,
 )
 
 // In memory admin data belongs to one authenticated session, including legitimately empty results.
@@ -738,10 +786,12 @@ internal class AdminDataPreloader(private val runtime: SessionRuntime) {
         private set(value) = updateUiState { it.copy(loadingStaff = value) }
     var accountsError: Int?
         get() = uiStateSnapshot.accountsError
-        private set(value) = updateUiState { it.copy(accountsError = value) }
+        private set(value) = updateUiState { it.copy(accountsError = value, accountsErrorReason = null) }
     var staffError: Int?
         get() = uiStateSnapshot.staffError
-        private set(value) = updateUiState { it.copy(staffError = value) }
+        private set(value) = updateUiState { it.copy(staffError = value, staffErrorReason = null) }
+    val accountsErrorReason: Int? get() = uiStateSnapshot.accountsErrorReason
+    val staffErrorReason: Int? get() = uiStateSnapshot.staffErrorReason
     /**
      * Returns the session.
      */
@@ -871,9 +921,14 @@ internal class AdminDataPreloader(private val runtime: SessionRuntime) {
             } catch (error: Exception) {
                 if (error is CancellationException && error !is TimeoutCancellationException) throw error
                 if (authorized(token)) when (dataset) {
-                    Dataset.Accounts -> accountsError = R.string.ui_unable_to_load_organization_accounts
-                    Dataset.Staff -> staffError = R.string.ui_unable_to_load_organization_accounts
-                    Dataset.Summary -> runtime.state.message = runtime.application.getString(R.string.ui_unable_to_load_organization_accounts)
+                    Dataset.Accounts -> updateUiState {
+                        it.copy(accountsError = R.string.err_accounts_load, accountsErrorReason = errorReasonRes(error))
+                    }
+                    Dataset.Staff -> updateUiState {
+                        it.copy(staffError = R.string.err_staff_load, staffErrorReason = errorReasonRes(error))
+                    }
+                    Dataset.Summary -> runtime.state.message =
+                        runtime.application.errorWithReason(R.string.err_summary_load, error)
                 }
             } finally {
                 if (jobs[dataset] === coroutineContext.job) {

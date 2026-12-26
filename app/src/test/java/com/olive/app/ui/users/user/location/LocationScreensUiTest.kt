@@ -294,6 +294,7 @@ class LocationScreensUiTest {
     @Test
     fun gpsDestinationCardAndInteractiveMapErrorRender() {
         var profile by mutableStateOf(RouteProfile.DRIVING)
+        var asking by mutableStateOf(false)
         compose.mainClock.autoAdvance = false
         createUiTestSession(role = AccountRole.USER, screen = SessionScreen.Safe, page = SafePage.Location, localMode = true).use { handle ->
             compose.setContent {
@@ -304,7 +305,7 @@ class LocationScreensUiTest {
                         MapSearchResults(
                             rememberMapResults(search, listOf(sampleResource)), search.loading, null, search::choose,
                         )
-                        MapRouteProfileSwitch(profile) { profile = it }
+                        if (asking) TravelModeSheet(onPick = { profile = it; asking = false }, onDismiss = { asking = false })
                         InteractiveLocationMap(
                             points = listOf(MapLocationPoint("owner", "Alex", 53.5461, -113.4938, 1000L, true)),
                             modifier = Modifier.fillMaxWidth().height(320.dp),
@@ -321,10 +322,15 @@ class LocationScreensUiTest {
             compose.onNodeWithTag("map_gps_destination_input").performTextInput("Safe Haven")
             compose.mainClock.advanceTimeBy(100)
             compose.onNodeWithTag("map_gps_suggestion_0").assertExists()
-            compose.onNodeWithText(context.getString(R.string.location_route_walking)).performClick()
-            assertEquals(RouteProfile.WALKING, profile)
             compose.onNodeWithTag("map_gps_destination_card").assertExists()
             compose.onNodeWithTag("location_map_view").assertExists()
+            asking = true
+            compose.mainClock.advanceTimeBy(600)
+            compose.onNodeWithTag("map_travel_drive").assertExists()
+            compose.onNodeWithText(context.getString(R.string.location_route_walking)).performClick()
+            compose.mainClock.advanceTimeBy(300)
+            assertEquals(RouteProfile.WALKING, profile)
+            compose.onNodeWithTag("map_travel_walk").assertDoesNotExist()
         }
     }
 }

@@ -612,8 +612,22 @@ class OliveActivity : FragmentActivity() {
         if (Build.VERSION.SDK_INT >= 33) setTaskDescription(
             ActivityManager.TaskDescription.Builder()
                 .setLabel(appTitle).setIcon(iconId).build()
-        )
+        ) else {
+            @Suppress("DEPRECATION")
+            setTaskDescription(ActivityManager.TaskDescription(appTitle, iconId))
+        }
         appliedTaskIdentity = identity
+    }
+}
+
+/**
+ * Deletes captures and opened documents that a stopped process left behind. Queued uploads are stored elsewhere.
+ *
+ * @param cacheDir App cache folder that holds the temporary files.
+ */
+internal fun deletePrivateLeftovers(cacheDir: java.io.File) {
+    listOf("captured-media", "profile-photo-capture", "opened-documents").forEach { folder ->
+        java.io.File(cacheDir, folder).listFiles()?.forEach(java.io.File::delete)
     }
 }
 
@@ -628,6 +642,7 @@ class OliveApplication : Application() {
         cacheDir.listFiles { file ->
             file.name.startsWith(com.olive.app.ui.users.shared.messaging.VOICE_DRAFT_PREFIX)
         }?.forEach(java.io.File::delete)
+        deletePrivateLeftovers(cacheDir)
         if (BuildConfig.FIREBASE_CONFIGURED) {
             com.google.firebase.firestore.FirebaseFirestore.getInstance().firestoreSettings =
                 com.google.firebase.firestore.FirebaseFirestoreSettings.Builder()

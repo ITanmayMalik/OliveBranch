@@ -1,6 +1,7 @@
 // Shows admin tools, dashboard portal, and account totals.
 package com.olive.app.ui.users.admin
 
+import com.olive.app.ui.users.user.dashboard.SignOutConfirmDialog
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import com.olive.app.ui.users.user.helper.OliveHelperScreen
@@ -85,6 +86,8 @@ internal fun AdminPortal(session: SessionViewModel) {
         if (session.messages.activeConversation != null) session.messages.closeConversation()
         trackingUid = null
         page = AdminPage.Dashboard
+        // Totals change as accounts and tickets do, so coming back to the dashboard reloads them.
+        session.refreshAdminSummary()
     }
     val back = rememberOliveBack(enabled = page != AdminPage.Dashboard, onBack = showDashboard)
     val inActiveChat = page == AdminPage.Messages && session.messages.activeConversation != null
@@ -246,6 +249,7 @@ private fun AdminDashboard(
     val uiText = rememberResourceText()
     val dashboard by session.dashboardState.collectAsState()
     val scroll = rememberScrollState()
+    // Totals change as accounts and tickets do, so each visit to the dashboard reloads them.
     Column(Modifier.fillMaxSize()) {
         OliveRoleTopBar(
             title = stringResource(R.string.olive_tree),
@@ -312,8 +316,10 @@ private fun AdminDashboard(
                 )
             }
             Status(session)
+            var confirmSignOut by remember { mutableStateOf(false) }
+            if (confirmSignOut) SignOutConfirmDialog(session::signOut) { confirmSignOut = false }
             OutlinedButton(
-                onClick = session::signOut,
+                onClick = { confirmSignOut = true },
                 enabled = !session.busy,
                 modifier = Modifier.fillMaxWidth().testTag("sign_out"),
             ) { Text(stringResource(R.string.sign_out)) }

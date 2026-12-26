@@ -1,4 +1,4 @@
-// What a new chat shows: the leaf avatar, one friendly line and a few questions to start with.
+// What a new chat shows: one friendly line and a few question chips; the leaf avatar used across the helper.
 package com.olive.app.ui.users.user.helper
 
 import androidx.compose.animation.core.LinearEasing
@@ -7,8 +7,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
@@ -21,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -33,12 +36,10 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.OliveActionSurface
-import com.olive.app.ui.shared.OliveCurve
 import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.OliveTint
-import com.olive.app.ui.shared.oliveBlockShape
 import com.olive.app.ui.shared.isMotionEnabled
 
 private const val SUGGESTION_LIMIT = 4
@@ -68,6 +69,7 @@ private fun swayModifier(): Modifier {
 }
 
 /** At most four questions: the ones that fit the app right now first, then the general ones. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HelperStart(
     starters: List<Int>,
@@ -76,36 +78,35 @@ internal fun HelperStart(
     onAsk: (String) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-        // One solid colour block with the leaf and the greeting.
-        Column(
-            Modifier.fillMaxWidth().background(OliveTint.Lilac.soft, oliveBlockShape(OliveCurve.TopEnd)).padding(OliveSpace.xl),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        Text(
+            stringResource(R.string.helper_v4_hello),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.semantics { heading() },
+        )
+        // Small chips that wrap, each tinted, so four questions take little height.
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
-            HelperLeafAvatar(56.dp)
-            Text(
-                stringResource(R.string.helper_v4_hello),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.semantics { heading() },
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
             (starters + suggestions).distinct().take(SUGGESTION_LIMIT).forEachIndexed { index, id ->
                 val question = stringResource(id)
-                // Each question sits on its own colour block, so the page reads as playful, not as a list.
                 OliveActionSurface(
                     onClick = { onAsk(question) },
                     enabled = enabled,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                         .testTag(if (id in starters) "helper_starter" else "helper_suggestion"),
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = STARTER_TINTS[index % STARTER_TINTS.size].soft,
                     contentColor = Ink,
                 ) {
-                    Text(
-                        question,
-                        Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+                    Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                        Text(
+                            question,
+                            Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
             }
         }

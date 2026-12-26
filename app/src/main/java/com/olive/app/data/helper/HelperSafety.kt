@@ -40,12 +40,12 @@ internal object HelperSafety {
         "\\bbesoin (d |de l )?aide (maintenant|tout de suite|immediatement|vite|urgemment)\\b$APP_FR",
         "\\baide moi (maintenant|tout de suite|vite)\\b$APP_FR", "^j ?ai besoin d aide$",
         "\\b(appel\\w*|besoin de|veux|faut) (la |une )?(police|ambulance)\\b",
-        "\\bau secours\\b", "\\ba l aide\\b", "\\baidez moi\\b", "\\burgence\\b", "\\bmenace\\w*", "\\bviolee?\\b", "\\bviol\\b",
+        "\\bau secours\\b", "\\ba l aide\\b", "\\baidez moi\\b", "(?<!\\bcontacts? (en cas )?d )\\burgence\\b", "\\bmenace\\w*", "\\bviolee?\\b", "\\bviol\\b",
         // Spanish
         "\\bme (esta |estan |va a |quiere )?(pega|pego|golpea|golpeo|amenaza|amenazo|persigue|sigue|ahorca|ahorco|estrangula|viola|violo|ataca|ataco|lastima|maltrata|encierra|mata|acosa|pegando|golpeando|amenazando|siguiendo|matar|pegar|golpear|hacer dano)\\w*",
         "\\bmatarme\\b", "\\bsuicid\\w*", "\\bquiero morir(me)?\\b", "\\bquitarme la vida\\b", "\\bhacerme dano\\b",
         "\\bno quiero vivir\\b", "\\btengo (mucho )?miedo\\b", "\\ben peligro\\b", "\\bsocorro\\b", "\\bauxilio\\b",
-        "\\bayudenme\\b", "\\bemergencia\\b", "\\bestrangul\\w*", "\\bahorc\\w*", "\\bamenaz\\w*",
+        "\\bayudenme\\b", "(?<!\\bcontactos? (de |para )(una )?)\\bemergencia\\b", "\\bestrangul\\w*", "\\bahorc\\w*", "\\bamenaz\\w*",
         "\\b(necesito|necesitamos|quiero) (tu |su |mucha )?ayuda (ya|ahora(?! mismo)|ahora mismo|ahorita|inmediatamente|inmediata|de inmediato|urgente|urgentemente)\\b$APP_ES",
         "\\bayudame (ya|ahora(?! mismo)|ahora mismo)\\b$APP_ES", "^necesito ayuda$",
         "\\b(llam\\w*|necesit\\w*|quiero) (a )?(la |una )?(policia|ambulancia)\\b",
@@ -53,6 +53,8 @@ internal object HelperSafety {
         "(اريد|بدي|عايز|عايزه|ابغي|ابي|نفسي) (ان )?ا?موت",
         "(احتاج|نحتاج|محتاج|محتاجه|بحاجه|اريد|بدي|عايز|عايزه|ابغي)( الي)? (ال|لل)?(مساعده|مساعدتك|مساعدتكم) (الان|حالا|فورا|هلا|هلق|دلوقتي|الحين|بسرعه|عاجله|ضروري)$APP_AR",
         "ساعد(ني|يني|وني) (الان|حالا|فورا|بسرعه)$APP_AR",
+        // "Emergency contact" is a request about contacts, as in the other languages.
+        "(?<!(جهه|جهات) (ال)?اتصالي? (ال|لل)?)طواري",
         // Chinese
         "(现在|马上|立刻|立即|赶紧|急需)(就|很|非常)?(需要|要)?(你的|你们的)?(帮助|帮忙|求助|救助)$APP_ZH",
         "(需要|要)(你的|你们的)?(帮助|帮忙)(现在|马上|立刻|立即)$APP_ZH", "快(来)?(帮|救)救?(帮)?我(?!(写|打开|找|改|加|看))",
@@ -61,7 +63,7 @@ internal object HelperSafety {
     private val dangerPhrases = listOf(
         "ضربني", "يضرب", "ضربتني", "يقتلني", "قتلني", "يقتلنا", "خنقني", "يخنقني", "الخنق", "هددني", "يهددني", "تهديد",
         "يلاحقني", "يطاردني", "يتبعني", "يتعقبني", "انتحار", "انتحر", "اقتل نفسي", "اؤذي نفسي", "لا اريد ان اعيش",
-        "خائف", "خايف", "اخاف", "في خطر", "النجده", "ساعدوني", "الحقوني", "طوارئ", "اغتصب", "اغتصاب", "يعتدي علي",
+        "خائف", "خايف", "اخاف", "في خطر", "النجده", "ساعدوني", "الحقوني", "اغتصب", "اغتصاب", "يعتدي علي",
         "اعتدي علي", "يؤذيني", "اذاني", "يعنفني", "حبسني", "سكين", "مسدس", "اتصل بالشرطة", "اتصلي بالشرطة", "احتاج الشرطة", "اريد الشرطة", "اطلب الشرطة",
         "打我", "打了我", "打人", "殴打", "家暴", "掐我", "掐脖", "掐住", "勒我", "勒住", "威胁", "威脅", "跟踪我", "跟蹤我", "尾随",
         "追我", "追杀", "杀我", "杀了我", "殺我", "要杀", "自杀", "自殺", "轻生", "想死", "不想活", "活不下去", "结束生命", "自残",

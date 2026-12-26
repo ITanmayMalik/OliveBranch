@@ -133,9 +133,13 @@ class NutritionControlsUiTest {
 
     @Test fun foodEntryModesShareOneRowAndBarcodeHasCamera() {
         compose.setContent { OliveTheme { FoodSearchPage(true, PaddingValues(0.dp), { _, _, _, _ -> }) } }
+        // One field, name search first; barcode and manual entry wait in the overflow menu.
+        compose.onNodeWithTag("fitness_food_search").assertTextContains(context.getString(R.string.search_foods))
+        compose.onNodeWithTag("nutrition_manual_entry").assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.nutrition_barcode)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.nutrition_scan_barcode)).assertDoesNotExist()
+        compose.onNodeWithTag("nutrition_food_more").performClick()
         compose.onNodeWithTag("nutrition_manual_entry").assertIsDisplayed()
-        // The only mode chips are name search and barcode, with name search chosen first.
-        compose.onNode(hasText(context.getString(R.string.search_foods)) and isSelectable()).assertIsSelected()
         compose.onNodeWithText(context.getString(R.string.nutrition_all_foods)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.nutrition_generic)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.nutrition_branded)).assertDoesNotExist()

@@ -4,7 +4,7 @@
     <string name="v4_pin_hint">4-6 digits. Do not reuse your phone PIN.</string>
     <string name="v4_org_sign_in">Use your administrator login.</string>
     <string name="v4_exit_tip">Quick exit locks and returns to your cover.</string>
-    <string name="v4_photo_private">Private. Only you see it.</string>
+    <string name="v4_photo_private">Your chats see it. Staff and admins do not.</string>
     <string name="wt4_home_header_shortcuts">Your picture opens My profile. The gear opens Settings.</string>
     <string name="wt4_home_profile_activity">Account activity, this tour and sign out.</string>
     <string name="wt4_home_feature_grid">Safety plan, messages, notes and documents.</string>

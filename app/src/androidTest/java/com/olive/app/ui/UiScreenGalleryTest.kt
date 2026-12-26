@@ -87,6 +87,8 @@ import com.olive.app.ui.users.shared.messaging.FriendInviteDialog
 import com.olive.app.ui.users.shared.messaging.IncomingCallDialog
 import com.olive.app.ui.users.shared.navigation.IdleLockWarningDialog
 import com.olive.app.ui.users.shared.navigation.LocalQuickExit
+import com.olive.app.ui.users.shared.navigation.LocalSafeUpdatePreview
+import com.olive.app.ui.users.shared.navigation.SafeAppUpdateUi
 import com.olive.app.ui.users.shared.navigation.OliveRoot
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
@@ -120,6 +122,8 @@ class UiScreenGalleryTest {
         val prepare: (SessionViewModel) -> Unit = {},
         val cleanup: () -> Unit = {},
         val content: (@Composable (SessionViewModel) -> Unit)? = null,
+        /** A pretend release, so update states can be pictured without any download. */
+        val update: SafeAppUpdateUi? = null,
         val steps: Steps.() -> Unit = {},
     )
 
@@ -225,7 +229,7 @@ class UiScreenGalleryTest {
             Shot("fitness-coach-typing", screen = SessionScreen.Cover, parts = 1, content = { CoachChat("How can I sleep better?") }),
             fit("fitness-find-food") { tapLabel(R.string.nutrition); tap("fitness_log_BREAKFAST") },
             fit("fitness-add-own-food") {
-                tapLabel(R.string.nutrition); tap("fitness_log_BREAKFAST"); tap("nutrition_manual_entry")
+                tapLabel(R.string.nutrition); tap("fitness_log_BREAKFAST"); tap("nutrition_food_more"); tap("nutrition_manual_entry")
             },
             fit("fitness-goals") {
                 scrollTo("fitness_home", R.string.edit_fitness_goals); tapText(R.string.edit_fitness_goals)
@@ -262,7 +266,6 @@ class UiScreenGalleryTest {
                 settle()
             },
             safe("quick-menu-home", SafePage.Home, parts = 1) { tap("support_menu_toggle") },
-            safe("quick-menu-inner-page", SafePage.Hotlines, 1_200, parts = 1) { tap("support_menu_toggle") },
             safe("safety-plan", SafePage.SafetyPlan, 1_500, parts = 6),
             safe("safety-plan-backup", SafePage.SafetyPlan, 1_500, parts = 1) { tap("safety_backup") },
             safe("live-location", SafePage.Location, 7_000),
@@ -319,9 +322,14 @@ class UiScreenGalleryTest {
             safe("helper-urgent", SafePage.Helper) { ask("I need help right now") },
             safe("helper-who-to-contact", SafePage.Helper) { ask("Who can I stay with?") },
             safe("helper-advice", SafePage.Helper) { ask("How do I plan to leave safely?") },
-            safe("helper-settings", SafePage.Helper) { tap("helper_settings") },
+            safe("helper-settings", SafePage.Helper) { tap("helper_more"); tap("helper_settings") },
             safe("walkthrough", SafePage.Walkthrough),
             Shot("idle-lock-warning", content = { IdleLockWarningDialog(20, true, 120, {}, {}, {}) }),
+            Shot("home-update-available", parts = 1, update = SafeAppUpdateUi(false, false) {},
+                steps = { awaitTag("safe_update_reminder") }),
+            Shot("home-update-downloading", parts = 1, update = SafeAppUpdateUi(false, false, .45f) {},
+                steps = { awaitTag("safe_update_progress") }),
+            safe("sign-out-confirm", SafePage.Home, parts = 1) { tap("sign_out") },
         )
     }
 
@@ -695,7 +703,9 @@ class UiScreenGalleryTest {
                     OliveTheme {
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                             val content = shot.content
-                            if (content == null) OliveRoot(session)
+                            if (content == null) CompositionLocalProvider(LocalSafeUpdatePreview provides shot.update) {
+                                OliveRoot(session)
+                            }
                             else CompositionLocalProvider(LocalQuickExit provides {}) { content(session) }
                         }
                     }

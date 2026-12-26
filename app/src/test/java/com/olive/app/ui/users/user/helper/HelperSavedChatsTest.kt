@@ -1,4 +1,4 @@
-// Saved chats survive leaving the helper, each visit starts empty, and deleting reaches the account copy.
+// Saved chats survive leaving the helper, coming back carries on the latest one, and deleting reaches the account copy.
 package com.olive.app.ui.users.user.helper
 
 import com.olive.app.data.helper.HELPER_CHAT_LIMIT
@@ -80,7 +80,7 @@ class HelperSavedChatsTest {
     }
 
     @Test
-    fun aChatIsSavedReloadedAndEachVisitStartsEmpty() = runBlocking<Unit> {
+    fun aChatIsSavedReloadedAndCarriedOn() = runBlocking<Unit> {
         val first = visit()
         assertTrue(library().load().isEmpty())
         first.askAndWait("packing list")
@@ -93,6 +93,16 @@ class HelperSavedChatsTest {
         assertEquals("packing list", second.title(id))
         second.open(id)
         assertEquals(listOf("packing list", "unknown"), second.messages.map { it.text })
+        // Coming back carries on the latest chat, unless the person has started a new one.
+        val third = visit()
+        third.showSaved(library().load())
+        third.resume()
+        assertEquals(id, third.current)
+        assertEquals(listOf("packing list", "unknown"), third.messages.map { it.text })
+        third.newChat()
+        third.resume()
+        assertTrue(third.messages.isEmpty())
+        assertNotEquals(id, third.current)
         assertEquals(1, library().load().size)
         assertEquals(listOf(id), remote.chats.keys.toList())
         assertTrue(library(uid = "someone_else").load().isEmpty())

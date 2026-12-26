@@ -50,17 +50,16 @@ import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 import java.text.DateFormat
 import java.util.Date
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveFilledTonalIconButton as FilledTonalIconButton
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 
 private const val SEARCH_FROM = 5
 private val ROW_TINTS = listOf(OliveTint.Mint, OliveTint.Sun, OliveTint.Rose, OliveTint.Sky)
 
-/** Always in the top bar, so the chats are one press away on any screen size. */
+/** Always in the header, so the chats are one press away on any screen size. */
 @Composable
 internal fun HelperHistoryButton(onClick: () -> Unit) {
-    FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(48.dp).testTag("helper_history")) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp).testTag("helper_history")) {
         Icon(Icons.Outlined.History, stringResource(R.string.helper_v4_show_chats))
     }
 }

@@ -4,6 +4,10 @@ import android.Manifest
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.camera.view.PreviewView
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -24,6 +28,7 @@ import com.olive.app.ocr.OcrResult
 import com.olive.app.support.OliveUiTestHost
 import com.olive.app.support.TestPdfDocumentShadow
 import com.olive.app.support.createUiTestSession
+import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
 import java.io.File
@@ -91,6 +96,34 @@ class CameraAndAttachmentsUiTest {
             compose.onNodeWithTag("camera_back").assertExists()
             compose.onNodeWithTag("camera_flip").assertExists()
             compose.onNodeWithTag("camera_shutter").assertExists()
+        }
+    }
+
+    @Test
+    fun cameraControlsAndReviewCarryQuickExit() {
+        Shadows.shadowOf(context).grantPermissions(Manifest.permission.CAMERA)
+        var exits = 0
+        createUiTestSession(role = AccountRole.USER, screen = SessionScreen.Safe, page = SafePage.Camera, localMode = true).use { handle ->
+            var review by mutableStateOf(false)
+            compose.setContent {
+                OliveUiTestHost {
+                    CompositionLocalProvider(LocalQuickExit provides { exits++ }) {
+                        if (review) CameraReview(
+                            media = CapturedMedia(tempImage(), "image/jpeg", "a.jpg", MediaKind.IMAGE),
+                            controllerLoading = false, uploadError = null, onRetake = {}, onSave = {},
+                            onQuickExit = LocalQuickExit.current,
+                        ) else CameraScreen(handle.session)
+                    }
+                }
+            }
+            compose.waitForIdle()
+            compose.onNodeWithTag("camera_flip").assertExists()
+            compose.onNodeWithTag("quick_exit").performClick()
+            review = true
+            compose.waitForIdle()
+            compose.onNodeWithTag("camera_save").assertExists()
+            compose.onNodeWithTag("quick_exit").performClick()
+            assertEquals(2, exits)
         }
     }
 

@@ -1,4 +1,4 @@
-// Draws the breathing orb and the quiet timer scenes. Everything is green and made on the phone.
+// Draws the breathing lotus and the quiet scenes. Everything is made on the phone.
 package com.olive.app.ui.covers.zen
 
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
@@ -25,14 +25,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 import com.olive.app.ui.shared.LocalOliveDark
-import com.olive.app.ui.shared.OliveDepth
+import com.olive.app.ui.shared.SMALL_BREATH_CIRCLE
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
-
-private val OrbLight = Color(0xFF467A3B)
-private val Lime = Color(0xFFDCEBA8)
 
 /**
  * Counts seconds for slow background movement and holds still while [moving] is false.
@@ -56,71 +53,87 @@ internal fun rememberZenDrift(moving: Boolean): FloatState {
 }
 
 /**
- * Layered glass orb. It grows with the breath and stays readable behind white text.
+ * Lotus seen from above. Its petals open as the breath goes in and fold as it goes out.
  *
  * @param scale Current size from 0 to 1, read while drawing so the page does not recompose.
- * @param drift Seconds of slow movement for the soft halo.
- * @param content Text drawn in the middle.
+ * @param drift Seconds of slow movement, which turns the flower a little.
+ * @param resting Whether nothing is being counted, which shows the golden heart of the flower.
+ * @param content Text drawn in the middle while it is not resting.
  */
 @Composable
-internal fun ZenOrb(
+internal fun ZenLotus(
     scale: () -> Float,
     drift: FloatState,
+    resting: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val dark = LocalOliveDark.current
-    Box(modifier.widthIn(max = 280.dp).fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+    Box(modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
             if (size.minDimension <= 0f) return@Canvas
             val full = size.minDimension / 2f
-            val radius = full * .8f * scale()
-            val sway = sin(drift.floatValue * .8f) * full * .015f
-            val glow = if (dark) OliveDepth.mint else OliveDepth.petrol
-            // Wide halo, then two drifting veils, so the orb looks as if it sits in light.
+            val open = ((scale() - SMALL_BREATH_CIRCLE) / (1f - SMALL_BREATH_CIRCLE)).coerceIn(0f, 1f)
+            val glow = if (dark) ZenColor.lilac else ZenColor.violet
             drawCircle(
-                Brush.radialGradient(listOf(glow.copy(alpha = .30f), Color.Transparent), center, full),
+                Brush.radialGradient(listOf(glow.copy(alpha = .16f + .16f * open), Color.Transparent), center, full),
                 full,
             )
-            drawCircle(OliveDepth.mint.copy(alpha = if (dark) .14f else .30f), radius * 1.2f, center + Offset(sway, -sway))
-            drawCircle(OliveDepth.teal.copy(alpha = if (dark) .22f else .16f), radius * 1.1f, center + Offset(-sway, sway))
-            drawCircle(OliveDepth.mint.copy(alpha = .45f), radius * 1.2f, center, style = Stroke(1.dp.toPx()))
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(OrbLight, OliveDepth.petrol, OliveDepth.pine),
-                    center + Offset(-radius * .3f, -radius * .35f),
-                    radius * 1.6f,
-                ),
-                radius,
-            )
-            // Light pooled at the bottom edge and a bright sheen near the top make it read as glass.
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(OliveDepth.mint.copy(alpha = .38f), Color.Transparent),
-                    center + Offset(0f, radius * .95f),
-                    radius * .6f,
-                ),
-                radius,
-            )
-            rotate(-24f, center) {
-                drawOval(
-                    Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = .5f), Color.White.copy(alpha = .02f)),
-                        center.y - radius * .88f, center.y - radius * .5f,
-                    ),
-                    Offset(center.x - radius * .44f, center.y - radius * .88f),
-                    Size(radius * .88f, radius * .38f),
-                )
+            // Rings ride the breath: they travel out as the flower opens and draw back as it folds.
+            repeat(3) { ring ->
+                val travel = fraction(ring / 3f + open * .6f + drift.floatValue * .03f)
+                softRing(center, full * (.58f + travel * .4f), sin(travel * PI.toFloat()) * .32f, 1f, glow)
             }
-            drawCircle(
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = .75f), OliveDepth.mint.copy(alpha = .35f)),
-                    center.y - radius, center.y + radius,
-                ),
-                radius, style = Stroke(1.6.dp.toPx()),
-            )
+            rotate(drift.floatValue * 1.5f, center) {
+                val outer = full * (.58f + .36f * open)
+                repeat(8) { drawPetal(center, outer, full * (.15f + .07f * open), it * 45f, ZenColor.grape, ZenColor.violet, dark) }
+                val inner = full * (.50f + .24f * open)
+                repeat(8) { drawPetal(center, inner, full * (.13f + .06f * open), it * 45f + 22.5f, Color(0xFF8E62D9), ZenColor.lilac, dark) }
+            }
+            if (resting) {
+                drawCircle(ZenColor.marigold, full * .17f)
+                repeat(8) { seed ->
+                    rotate(seed * 45f, center) {
+                        drawCircle(ZenColor.coral, full * .018f, center - Offset(0f, full * .1f))
+                    }
+                }
+            } else {
+                drawCircle(ZenColor.plum, full * .32f)
+                drawCircle(ZenColor.marigold, full * .32f, style = Stroke(2.dp.toPx()))
+            }
         }
         content()
+    }
+}
+
+/** One pointed petal that starts at [base] and points away at [angle] degrees. */
+private fun DrawScope.drawPetal(
+    base: Offset, length: Float, width: Float, angle: Float, root: Color, tip: Color, edge: Boolean,
+) = rotate(angle, base) {
+    val path = petalPath(base, length, width)
+    drawPath(path, Brush.verticalGradient(listOf(tip, root), base.y - length, base.y - length * .2f))
+    drawPath(path, Color.White.copy(alpha = if (edge) .30f else .55f), style = Stroke(1.dp.toPx()))
+}
+
+private fun petalPath(base: Offset, length: Float, width: Float) = Path().apply {
+    moveTo(base.x, base.y)
+    cubicTo(base.x - width * 1.3f, base.y - length * .4f, base.x - width, base.y - length * .75f, base.x, base.y - length)
+    cubicTo(base.x + width, base.y - length * .75f, base.x + width * 1.3f, base.y - length * .4f, base.x, base.y)
+    close()
+}
+
+/** The small side-on lotus of the app icon. */
+@Composable
+internal fun ZenMark(modifier: Modifier = Modifier) {
+    val dark = LocalOliveDark.current
+    Canvas(modifier.aspectRatio(1.35f)) {
+        val base = Offset(size.width / 2f, size.height * .96f)
+        val length = size.height * .92f
+        val shades = if (dark) listOf(Color(0xFF8E62D9), Color(0xFFAE8AF0), ZenColor.petal)
+        else listOf(ZenColor.violet, Color(0xFF9468DB), Color(0xFFC7A6FA))
+        listOf(-66f to 0, 66f to 0, -34f to 1, 34f to 1, 0f to 2).forEach { (angle, shade) ->
+            rotate(angle, base) { drawPath(petalPath(base, length * (.8f + shade * .1f), size.height * .22f), shades[shade]) }
+        }
     }
 }
 
@@ -134,44 +147,58 @@ internal fun ZenScenePicture(scene: ZenScene, drift: FloatState, modifier: Modif
             ZenScene.RIPPLES -> drawRipples(time)
             ZenScene.DUSK -> drawDusk(time)
             ZenScene.LEAVES -> drawLeaves(time)
+            ZenScene.RAIN -> drawRain(time)
         }
     }
 }
 
-/** Slow rings spreading over dark green water. */
+/** Layered violet water: light below the surface, a slow swell and spreading rings. */
 private fun DrawScope.drawRipples(time: Float) {
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF2B5A45), OliveDepth.petrol, OliveDepth.pine)))
-    val centers = listOf(Offset(.5f, .55f) to 0f, Offset(.16f, .24f) to .35f, Offset(.86f, .8f) to .7f)
-    centers.forEachIndexed { source, (place, offset) ->
-        val reach = size.maxDimension * if (source == 0) .62f else .34f
-        repeat(4) { ring ->
-            val progress = fraction(time / 14f + ring / 4f + offset)
-            val width = reach * (.08f + progress * .92f) * 2f
-            val height = width * .42f
-            drawOval(
-                OliveDepth.mint.copy(alpha = (1f - progress) * if (source == 0) .55f else .32f),
-                Offset(size.width * place.x - width / 2f, size.height * place.y - height / 2f),
-                Size(width, height),
-                style = Stroke((2.4f - progress * 1.4f).dp.toPx()),
-            )
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF5B3BB0), Color(0xFF3F2A8C), Color(0xFF231653))))
+    drawCaustics(time)
+    drawSwell(time)
+    drawSpreadingRings(time, listOf(Offset(.5f, .55f) to 0f, Offset(.16f, .24f) to .35f, Offset(.86f, .8f) to .7f))
+}
+
+/** Soft rain on a still pond. Each drop leaves its own small rings. */
+private fun DrawScope.drawRain(time: Float) {
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF31509E), Color(0xFF243A80), Color(0xFF172050))))
+    drawCaustics(time, Color(0xFF7FA6FF))
+    repeat(18) { drop ->
+        val beat = time / (3.2f + drop % 4 * .7f) + drop * .379f
+        val progress = fraction(beat)
+        // A drop lands somewhere new every time round.
+        val turn = floor(beat)
+        val place = Offset(
+            size.width * fraction(drop * .618f + turn * .331f),
+            size.height * (.12f + .86f * fraction(drop * .417f + turn * .273f)),
+        )
+        if (progress < .18f) {
+            val fall = progress / .18f
+            val top = place - Offset(0f, (1f - fall) * 90.dp.toPx())
+            drawLine(ZenColor.petal.copy(alpha = .15f + .4f * fall), top - Offset(0f, 14.dp.toPx()), top, 1.4f.dp.toPx())
+        } else {
+            val spread = (progress - .18f) / .82f
+            softRing(place, (4f + spread * 46f).dp.toPx(), (1f - spread) * .55f, .4f)
+            if (spread > .25f) softRing(place, (4f + (spread - .25f) * 46f).dp.toPx(), (1f - spread) * .3f, .4f)
         }
     }
 }
 
-/** Low pale sun behind layered hills, with a few faint stars. */
+/** Golden moon over layered hills, with a few faint stars and its light on the water. */
 private fun DrawScope.drawDusk(time: Float) {
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF12271A), Color(0xFF2A5139), Color(0xFF4A7440))))
+    drawRect(Brush.verticalGradient(listOf(ZenColor.night, Color(0xFF43216B), Color(0xFF8A3A68), Color(0xFFB4553F))))
     repeat(14) { star ->
         val x = fraction(star * .381f + .07f) * size.width
         val y = fraction(star * .617f + .11f) * size.height * .42f
         val twinkle = .35f + .25f * sin(time * .7f + star)
-        drawCircle(Lime.copy(alpha = twinkle), (1f + star % 3 * .5f).dp.toPx(), Offset(x, y))
+        drawCircle(ZenColor.petal.copy(alpha = twinkle), (1f + star % 3 * .5f).dp.toPx(), Offset(x, y))
     }
-    val sun = Offset(size.width * .72f, size.height * (.46f + .015f * sin(time * .12f)))
-    val radius = size.minDimension * .13f
-    drawCircle(Brush.radialGradient(listOf(Lime.copy(alpha = .4f), Color.Transparent), sun, radius * 3f), radius * 3f, sun)
-    drawCircle(Lime.copy(alpha = .85f), radius, sun)
-    val hills = listOf(Color(0xFF3B6647) to .58f, Color(0xFF284B31) to .7f, Color(0xFF162C1A) to .83f)
+    val moon = Offset(size.width * .3f, size.height * (.15f + .01f * sin(time * .12f)))
+    val radius = size.minDimension * .11f
+    drawCircle(Brush.radialGradient(listOf(ZenColor.marigold.copy(alpha = .45f), Color.Transparent), moon, radius * 3f), radius * 3f, moon)
+    drawCircle(ZenColor.marigold, radius, moon)
+    val hills = listOf(Color(0xFF6A3170) to .58f, Color(0xFF47235F) to .7f, Color(0xFF291545) to .83f)
     hills.forEachIndexed { layer, (color, level) ->
         val path = Path().apply {
             moveTo(0f, size.height)
@@ -185,19 +212,33 @@ private fun DrawScope.drawDusk(time: Float) {
         }
         drawPath(path, color)
     }
+    // A strip of water in front catches the light.
+    val shore = size.height * .84f
+    drawRect(
+        Brush.verticalGradient(listOf(Color(0xFF3A1D5C), ZenColor.night), shore, size.height),
+        Offset(0f, shore), Size(size.width, size.height - shore),
+    )
+    repeat(7) { line ->
+        val y = shore + (size.height - shore) * (line + .5f) / 7f
+        val half = size.width * (.03f + line * .016f) * (1f + .25f * sin(time * .9f + line * 1.4f))
+        drawLine(ZenColor.marigold.copy(alpha = .5f - line * .045f), Offset(moon.x - half, y), Offset(moon.x + half, y), 1.6f.dp.toPx())
+    }
+    drawSwell(time, .84f)
 }
 
-/** Leaves drifting down through soft light. */
+/** Warm leaves drifting down over plum water. */
 private fun DrawScope.drawLeaves(time: Float) {
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF3F6B34), Color(0xFF284A2A), OliveDepth.pine)))
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF9A3B5E), Color(0xFF6B2A5C), Color(0xFF371748))))
     drawCircle(
         Brush.radialGradient(
-            listOf(Lime.copy(alpha = .28f), Color.Transparent),
+            listOf(ZenColor.marigold.copy(alpha = .30f), Color.Transparent),
             Offset(size.width * .2f, 0f), size.maxDimension * .7f,
         ),
         size.maxDimension * .7f, Offset(size.width * .2f, 0f),
     )
-    val colors = listOf(OliveDepth.mint, Color(0xFF7FAE5C), Color(0xFFB9CF7A), Color(0xFF5E9470))
+    drawSwell(time)
+    drawSpreadingRings(time, listOf(Offset(.3f, .72f) to .2f, Offset(.74f, .4f) to .6f))
+    val colors = listOf(ZenColor.coral, ZenColor.marigold, ZenColor.rose, Color(0xFFD96B4A))
     repeat(16) { leaf ->
         val fall = fraction(leaf * .379f + time / (26f + leaf % 5 * 4f))
         val sway = sin(time * .5f + leaf * 1.3f)
@@ -216,12 +257,9 @@ private fun DrawScope.drawLeaves(time: Float) {
             val depth = .45f + .4f * ((1f + cos(leaf * 2.1f)) / 2f)
             drawPath(path, colors[leaf % colors.size].copy(alpha = depth))
             drawLine(
-                OliveDepth.pine.copy(alpha = depth * .6f),
+                ZenColor.plum.copy(alpha = depth * .6f),
                 Offset(place.x - length * .42f, place.y), Offset(place.x + length * .42f, place.y), 1.dp.toPx(),
             )
         }
     }
 }
-
-/** Keeps the part after the decimal point, so a value loops between 0 and 1. */
-private fun fraction(value: Float): Float = value - floor(value)

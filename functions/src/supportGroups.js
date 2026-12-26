@@ -51,18 +51,18 @@ async function filterKeyReadyCandidates(candidates, {strict = false} = {}) {
 
 // Finds active staff accounts that are ready to receive another support chat.
 async function eligibleStaffCandidates({strictKeyReady = false} = {}) {
-  const result = [];
-  for (const user of await listEveryUser()) {
-    if (user.disabled || user.customClaims?.role !== "STAFF") continue;
-    const profile = await readProfile(user.uid);
-    if (staffEligible(user, profile)) {
-      result.push({
-        uid: user.uid,
-        name: profile.fullName,
-        username: String(profile.username || user.displayName || "").trim().toLowerCase(),
-      });
-    }
-  }
+  const staff = (await listEveryUser())
+    .filter(user => !user.disabled && user.customClaims?.role === "STAFF");
+  // Read the profiles together; one at a time made a new ticket slow to open.
+  const profiles = await Promise.all(staff.map(user => readProfile(user.uid)));
+  const result = staff.flatMap((user, index) => {
+    const profile = profiles[index];
+    return staffEligible(user, profile) ? [{
+      uid: user.uid,
+      name: profile.fullName,
+      username: String(profile.username || user.displayName || "").trim().toLowerCase(),
+    }] : [];
+  });
   return filterKeyReadyCandidates(result, {strict: strictKeyReady});
 }
 

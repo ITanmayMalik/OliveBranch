@@ -36,6 +36,8 @@ internal data class HelperReply(
     val askModel: Boolean = false,
     val modelIntro: String? = null,
     val asked: HelperAsked? = null,
+    /** The question this answer asked, so the next message can answer it. */
+    val asking: HelperAsking? = null,
 )
 
 private const val MAX_PEOPLE = 4
@@ -84,6 +86,10 @@ internal class HelperAssistant(
         val known = context.takeIf { role == AccountRole.USER }
         if (base.urgent || HelperSafety.isUrgent(question)) return urgent(question, base.copy(urgent = true), known)
         if (HelperSafety.isHarmful(question)) return decline(question, known)
+        if (known != null) {
+            previous?.asking?.let { asking -> HelperFlows.answer(asking, question, known)?.let { return offer(it, known) } }
+            HelperProfileCommands.parse(question, known)?.let { return offer(it, known) }
+        }
         // Numbers inside words to send or keep belong to those words.
         val message = known?.let { HelperCommands.send(question, it.contacts + it.friends) }
         val dictated = message != null || (known != null && HelperCommands.note(question) != null)
@@ -303,7 +309,7 @@ internal class HelperAssistant(
                 "Documents",
             )
             HelperLookup.MESSAGES -> found(
-                facts.unread(known), "Messages",
+                facts.unread(known) + openChats(known), "Messages",
             )
             HelperLookup.CONTACTS -> found(
                 if (known.contacts.isEmpty()) text.get(R.string.assist_who_none) else text.get(R.string.assist_who_trusted),
@@ -328,6 +334,11 @@ internal class HelperAssistant(
             )
         }
     }
+
+    private fun openChats(known: HelperContext): String =
+        if (known.openChats.isEmpty()) ""
+        else "\n" + text.get(R.string.helper_fb_open_chats) + "\n" +
+            bullets(known.openChats.map { it.ifBlank { text.get(R.string.helper_fb_staff_chat_name) } })
 
     private fun notes(folded: String, known: HelperContext): Pair<String, List<HelperNote>> {
         if (known.notes.isEmpty()) return text.get(R.string.assist_notes_none) to emptyList()
@@ -386,7 +397,14 @@ internal class HelperAssistant(
             first.page == "Notes" -> HelperAction.StartNote(incident = false)
             else -> null
         }
-        return HelperReply(HelperIntent.APP_HELP, base.copy(pages = base.pages.take(1)), actions = listOfNotNull(action))
+        // Hotlines and safe contacts are two different pages, so both are linked when either is meant.
+        val partner = when (first?.id) {
+            HELPER_HOTLINES_TOPIC -> engine.topic(HELPER_CONTACTS_TOPIC)
+            HELPER_CONTACTS_TOPIC -> engine.topic(HELPER_HOTLINES_TOPIC)
+            else -> null
+        }
+        val pages = base.pages.take(1) + listOfNotNull(partner)
+        return HelperReply(HelperIntent.APP_HELP, base.copy(pages = pages), actions = listOfNotNull(action))
     }
 
     /** Things the person asked the app to do. Nothing happens here; the reply only offers a button. */
@@ -394,6 +412,15 @@ internal class HelperAssistant(
         question: String, folded: String, concepts: Set<HelperConcept>, base: HelperAnswer, known: HelperContext,
     ): HelperReply? {
         val command = HelperCommands.parse(question, folded, known) ?: openPage(folded, concepts, base) ?: return null
+        return offer(command, known)
+    }
+
+    /** A request as an answer with its buttons. An open staff chat is used again, never doubled. */
+    private fun offer(command: HelperCommand, known: HelperContext): HelperReply {
+        if (command.actions == listOf(HelperAction.RequestStaff) && "" in known.openChats) return HelperReply(
+            HelperIntent.ACTION, HelperAnswer(text.get(R.string.helper_fb_staff_chat_open)),
+            actions = listOf(HelperAction.OpenPage("Messages")),
+        )
         val asks = command.actions.any(HelperAction::needsConfirmation)
         return HelperReply(
             HelperIntent.ACTION,
@@ -403,7 +430,7 @@ internal class HelperAssistant(
                     *command.values.toTypedArray(),
                 )
             ),
-            people = command.people, actions = command.actions,
+            people = command.people, actions = command.actions, asking = command.asking,
         )
     }
 

@@ -33,7 +33,10 @@ let followFocusPending = false;
 let followCloseMode = false;
 let headingUp = false;
 let navigatingActive = false;
+let routeLocked = false;
 let userHeadingDeg = null;
+// The main map's compass is on: north stays at the top, also during guidance.
+let northUp = false;
 let lastReportedBearing = 0;
 let cameraLoopFrame = 0;
 
@@ -49,7 +52,6 @@ let pendingSelectionCall = null;
 let pendingFollowCall = null;
 let pendingHeadingCall = null;
 let activeRouteCoords = [];
-let routeInitialBearing = null;
 let chromeTop = 0;
 let chromeBottom = 0;
 let paddingFromHost = false;
@@ -68,6 +70,80 @@ function computeBearingDegrees(fromLat, fromLng, toLat, toLng) {
   const y = Math.sin(dLng) * Math.cos(lat2);
   const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
   return normalizeDeg(Math.atan2(y, x) * (180 / Math.PI));
+}
+
+// How far ahead along the route the camera looks, so a turn swings to the top as it is reached.
+const ROUTE_LOOKAHEAD_M = 25;
+
+// Direction of the route just ahead of a position, or null without a route. Guidance keeps this at the top.
+function routeAheadBearing(lat, lng) {
+  const line = activeRouteCoords;
+  if (!line || line.length < 2) return null;
+  const scale = Math.cos(lat * Math.PI / 180);
+  let best = null;
+  for (let i = 0; i < line.length - 1; i++) {
+    const ax = (line[i][1] - lng) * scale;
+    const ay = line[i][0] - lat;
+    const dx = (line[i + 1][1] - line[i][1]) * scale;
+    const dy = line[i + 1][0] - line[i][0];
+    const length = dx * dx + dy * dy;
+    const t = length > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / length)) : 0;
+    const distance = (ax + t * dx) ** 2 + (ay + t * dy) ** 2;
+    // Ties go to the later segment, so standing on a corner already faces the new street.
+    if (!best || distance <= best.distance + 1e-12) best = { index: i, t: t, distance: distance };
+  }
+  const a = line[best.index];
+  const b = line[best.index + 1];
+  const from = [a[0] + (b[0] - a[0]) * best.t, a[1] + (b[1] - a[1]) * best.t];
+  let at = from;
+  let left = ROUTE_LOOKAHEAD_M;
+  for (let i = best.index + 1; i < line.length; i++) {
+    const step = haversineMeters(at[0], at[1], line[i][0], line[i][1]);
+    if (step >= left) {
+      const share = left / step;
+      at = [at[0] + (line[i][0] - at[0]) * share, at[1] + (line[i][1] - at[1]) * share];
+      break;
+    }
+    left -= step;
+    at = line[i];
+  }
+  if (haversineMeters(from[0], from[1], at[0], at[1]) < 1) {
+    return computeBearingDegrees(a[0], a[1], b[0], b[1]);
+  }
+  return computeBearingDegrees(from[0], from[1], at[0], at[1]);
+}
+
+// During guidance the map is locked to the route: it cannot be dragged, turned or tilted by hand.
+// Pinch zoom stays, centred, so the route stays in place.
+function setRouteLock(locked) {
+  if (!mbMap || routeLocked === locked) return;
+  routeLocked = locked;
+  const change = locked ? 'disable' : 'enable';
+  mbMap.dragPan?.[change]();
+  mbMap.dragRotate?.[change]();
+  mbMap.touchPitch?.[change]();
+  mbMap.keyboard?.[change]();
+  const pinch = mbMap.touchZoomRotate;
+  if (!pinch) {
+    applyNorthLock();
+    return;
+  }
+  pinch.disable();
+  if (locked) {
+    pinch.enable({ around: 'center' });
+    pinch.disableRotation();
+  } else {
+    pinch.enable();
+    pinch.enableRotation();
+  }
+  applyNorthLock();
+}
+
+// With north up the map can still be dragged and zoomed, but not turned by hand.
+function applyNorthLock() {
+  if (!mbMap || routeLocked) return;
+  mbMap.dragRotate?.[northUp ? 'disable' : 'enable']();
+  mbMap.touchZoomRotate?.[northUp ? 'disableRotation' : 'enableRotation']();
 }
 
 function reportError() {
@@ -138,15 +214,18 @@ function moveCameraTo(move, duration) {
   move();
 }
 
-window.oliveSetChrome = function (top, bottom) {
+// Credits (logo and attribution) go to the very bottom left, or just above whatever covers that corner.
+window.oliveSetChrome = function (top, bottom, creditsBottom, creditsLeft) {
   chromeTop = Math.max(0, Number(top) || 0);
   chromeBottom = Math.max(0, Number(bottom) || 0);
   paddingFromHost = true;
-  mapEl.querySelectorAll('.mapboxgl-ctrl-bottom-left,.mapboxgl-ctrl-bottom-right').forEach(corner => {
-    corner.style.bottom = chromeBottom + 'px';
+  const creditsAt = Number.isFinite(creditsBottom) ? Math.max(0, creditsBottom) : chromeBottom;
+  mapEl.querySelectorAll('.mapboxgl-ctrl-bottom-left').forEach(corner => {
+    corner.style.bottom = creditsAt + 'px';
+    corner.style.left = Math.max(0, Number(creditsLeft) || 0) + 'px';
   });
   // A map the user has moved by hand during guidance must not shift under their finger.
-  if ((!navigatingActive || headingUp) && applyCameraPadding() &&
+  if ((!navigatingActive || headingUp || (northUp && followEnabled)) && applyCameraPadding() &&
     pendingMove && performance.now() < pendingMove.until) pendingMove.run();
 };
 
@@ -182,6 +261,22 @@ function updateOwnHeadingCones() {
   });
 }
 
+// The route ahead during guidance, otherwise the way the phone faces.
+function cameraBearing(fallback) {
+  if (navigatingActive) {
+    const at = (followUid && markerCoords[followUid]) || ownPosition();
+    const ahead = at ? routeAheadBearing(at.lat, at.lng) : null;
+    if (ahead !== null) return ahead;
+  }
+  return userHeadingDeg !== null && Number.isFinite(userHeadingDeg) ? userHeadingDeg : fallback;
+}
+
+function ownPosition() {
+  const own = points.find(point => point.own);
+  if (own) return { lat: own.latitude, lng: own.longitude };
+  return activeRouteCoords.length ? { lat: activeRouteCoords[0][0], lng: activeRouteCoords[0][1] } : null;
+}
+
 function updateHeadingCameraLoop() {
   cameraLoopFrame = 0;
   if (!mbMap || !headingUp) return;
@@ -190,9 +285,7 @@ function updateHeadingCameraLoop() {
     return;
   }
   const curBearing = mbMap.getBearing();
-  const targetBearing = (userHeadingDeg !== null && Number.isFinite(userHeadingDeg))
-    ? userHeadingDeg
-    : ((navigatingActive && routeInitialBearing !== null) ? routeInitialBearing : curBearing);
+  const targetBearing = cameraBearing(curBearing);
   const bDelta = shortestDelta(curBearing, targetBearing);
   const bearingMoving = Math.abs(bDelta) >= 0.15;
   const nextBearing = bearingMoving ? curBearing + bDelta * cameraStep(0.2) : targetBearing;
@@ -417,16 +510,18 @@ window.oliveReportMapCenter = function () {
   OliveMapViewport.selected(c.lat, c.lng);
 };
 
-window.oliveSetHeading = function (degrees, enabled, navigating) {
-  pendingHeadingCall = [degrees, enabled, navigating];
+// paused: the map was moved by hand, so it stops turning where it is instead of swinging back to north.
+window.oliveSetHeading = function (degrees, enabled, navigating, paused) {
+  pendingHeadingCall = [degrees, enabled, navigating, paused];
   const nextHeadingUp = !!enabled;
   const guidanceChanged = navigatingActive !== !!navigating;
   navigatingActive = !!navigating;
   userHeadingDeg = Number.isFinite(degrees) ? normalizeDeg(degrees) : null;
   updateOwnHeadingCones();
   if (!mbMap || !styleLoaded) return;
-  const modeChanged = headingUp !== nextHeadingUp;
+  const modeChanged = !paused && headingUp !== nextHeadingUp;
   headingUp = nextHeadingUp;
+  setRouteLock(headingUp && navigatingActive);
   if (modeChanged || guidanceChanged) applyCameraPadding();
   if (nextHeadingUp) {
     if (navigatingActive && (modeChanged || guidanceChanged)) {
@@ -446,8 +541,21 @@ window.oliveSetHeading = function (degrees, enabled, navigating) {
   }
 };
 
+// The compass of the main map. On turns north to the top and keeps it there.
+window.oliveSetNorthUp = function (on) {
+  const changed = northUp !== !!on;
+  northUp = !!on;
+  if (!northUp) {
+    applyNorthLock();
+    return;
+  }
+  if (changed || headingUp) window.oliveResetNorth();
+  applyNorthLock();
+};
+
 window.oliveResetNorth = function () {
   headingUp = false;
+  setRouteLock(false);
   pendingHeadingCall = [userHeadingDeg, false, navigatingActive];
   stopHeadingCameraLoop();
   if (mbMap) {
@@ -477,18 +585,18 @@ window.oliveRecenter = function (resumeNavigation, resumeHeading) {
   if (resumeNavigation || navigatingActive) {
     if (!ownPoint) return;
     followEnabled = true;
-    headingUp = true;
-    pendingHeadingCall = [userHeadingDeg, true, true];
-    followFocusPending = true;
+    headingUp = !northUp;
+    pendingHeadingCall = [userHeadingDeg, headingUp, true];
+    followFocusPending = !northUp;
+    navigatingActive = true;
+    setRouteLock(headingUp);
     applyCameraPadding();
-    const targetBearing = (userHeadingDeg !== null && Number.isFinite(userHeadingDeg))
-      ? userHeadingDeg
-      : (routeInitialBearing !== null ? routeInitialBearing : mbMap.getBearing());
+    const targetBearing = northUp ? 0 : cameraBearing(mbMap.getBearing());
     cameraEaseUntil = performance.now() + 490;
     mbMap.easeTo({
       center: [ownPoint.longitude, ownPoint.latitude],
       zoom: Math.max(mbMap.getZoom(), 16.5),
-      pitch: 50,
+      pitch: northUp ? 0 : 50,
       bearing: targetBearing,
       duration: 450
     });
@@ -739,15 +847,6 @@ window.oliveSetRoute = function (coordinates, fitRoute) {
   pendingRouteCall = [coordinates, !!fitRoute];
   const line = coordinates || [];
   activeRouteCoords = line;
-  routeInitialBearing = null;
-  if (line.length > 1) {
-    for (let i = 1; i < line.length; i++) {
-      if (haversineMeters(line[0][0], line[0][1], line[i][0], line[i][1]) >= 5) {
-        routeInitialBearing = computeBearingDegrees(line[0][0], line[0][1], line[i][0], line[i][1]);
-        break;
-      }
-    }
-  }
   if (!mbMap || !styleLoaded) return;
   const source = mbMap.getSource('olive-route-source');
   if (!source) return;
@@ -763,11 +862,10 @@ window.oliveSetRoute = function (coordinates, fitRoute) {
         }
       }]
     });
-    if (fitRoute) {
+    if (!fitRoute) {
+      startHeadingCameraLoop();
+    } else {
       if (navigatingActive) {
-        headingUp = true;
-        followEnabled = true;
-        followFocusPending = true;
         window.oliveRecenter(true);
       } else if (headingUp && followEnabled) {
         followFocusPending = true;
@@ -828,9 +926,11 @@ function startMap() {
       touchPitch: true,
       pitchWithRotate: true,
       maxPitch: 60,
-      attributionControl: true,
+      attributionControl: false,
       performanceMetricsCollection: false
     });
+    // Mapbox requires its logo and attribution to stay visible; both sit in the bottom left corner.
+    mbMap.addControl(new mapboxgl.AttributionControl(), 'bottom-left');
   } catch (_) {
     reportError();
     return;

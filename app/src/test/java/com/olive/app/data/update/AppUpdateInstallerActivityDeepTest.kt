@@ -39,6 +39,7 @@ class AppUpdateInstallerActivityDeepTest {
         var permissions = 0
         var retries = 0
         var cancels = 0
+        val reason = context.getString(R.string.err_update_damaged)
 
         compose.setContent {
             OliveUiTestHost(privateDesign = false) {
@@ -48,6 +49,7 @@ class AppUpdateInstallerActivityDeepTest {
                     onPermission = { permissions++ },
                     onRetry = { retries++ },
                     onCancel = { cancels++ },
+                    failure = reason,
                 )
             }
         }
@@ -56,7 +58,9 @@ class AppUpdateInstallerActivityDeepTest {
         stage = AppUpdateStage.Permission
         compose.onNodeWithText(context.getString(R.string.app_permissions_install)).performClick()
 
+        compose.onNodeWithText(reason).assertDoesNotExist()
         stage = AppUpdateStage.Failed
+        compose.onNodeWithText(reason).assertExists()
         compose.onNodeWithText(context.getString(R.string.retry)).performClick()
 
         stage = AppUpdateStage.Installing

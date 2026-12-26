@@ -2,7 +2,7 @@
 <resources>
     <string name="assist2_hello">Hello! What can I help with?</string>
     <string name="assist2_welcome">You\'re welcome.</string>
-    <string name="assist2_can_do">I can look things up in your app, get messages and notes ready, and answer everyday questions. Try one of these.\n• “Text Ana that I\'m on my way”\n• “What\'s left in my plan?”\n• “What is 15 percent of 60?”</string>
+    <string name="assist2_can_do">I can look things up in your app, get messages and notes ready, and answer everyday questions. Try one of these.\n• “Text Ana that I\'m on my way”\n• “What\'s left in my plan?”\n• “What is 15 percent of 60?”\n• “Add a safe contact”</string>
     <string name="assist2_can_do_general">I can explain the app, find support lines, help word a message, and do sums or dates.</string>
     <string name="assist2_sum">%1$s = %2$s</string>
     <string name="assist2_time">It is %1$s on this phone.</string>

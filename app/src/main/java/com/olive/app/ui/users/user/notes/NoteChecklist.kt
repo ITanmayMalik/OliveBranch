@@ -34,6 +34,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -111,7 +113,7 @@ internal fun withoutBlankChecks(body: String): String =
 internal fun withoutTrailingBlankChecks(body: String): String =
     body.split('\n').dropLastWhile { checkLine(it)?.text?.isBlank() == true }.joinToString("\n")
 
-/** Body text for a card whose owner has asked to see it. */
+/** Body text on a note card. */
 @Composable
 internal fun NoteBodyPreview(body: String, maxLines: Int, modifier: Modifier = Modifier) {
     val blocks = remember(body) { noteBlocks(body) }
@@ -140,11 +142,15 @@ internal fun NoteBodyPreview(body: String, maxLines: Int, modifier: Modifier = M
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
+                    // Spoken as text so the card's words are still read.
+                    val state = stringResource(
+                        if (block.done) R.string.notes_keep_checked else R.string.notes_keep_unchecked,
+                    )
                     Icon(
                         if (block.done) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
-                        stringResource(if (block.done) R.string.notes_keep_checked else R.string.notes_keep_unchecked),
+                        null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(20.dp).semantics { text = AnnotatedString(state) },
                     )
                     Text(
                         block.text,

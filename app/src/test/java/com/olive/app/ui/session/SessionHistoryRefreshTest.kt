@@ -92,7 +92,7 @@ class SessionHistoryRefreshTest {
                 assertEquals(CoverType.NEWS, runtime.state.coverType)
                 assertEquals("synthetic-hash", runtime.enrollment?.triggerHash)
                 db.fail(marker, FirebaseFirestoreException("Synthetic sync failure", FirebaseFirestoreException.Code.UNAVAILABLE))
-                assertEquals("Synthetic sync failure", runtime.state.message)
+                assertEquals("err_refresh_account error_reason_unavailable", runtime.state.message)
                 runtime.enrollment = DeviceEnrollment("new-owner", "")
                 db.emit(marker)
                 verify(fixture.accounts, times(1)).profile(identity)

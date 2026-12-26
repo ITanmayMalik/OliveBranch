@@ -80,7 +80,7 @@ class EncryptedMediaTransferControllerDeepTest {
                 onQueued = {},
                 onFailure = { retakeErr = it },
             )
-            assertTrue(retakeErr.contains("another capture"))
+            assertEquals(context.getString(com.olive.app.R.string.ft_review_retake), retakeErr)
             assertTrue(controller.state is MediaTransferState.Failed)
 
             // Observe uploads and enqueue a real encrypted document

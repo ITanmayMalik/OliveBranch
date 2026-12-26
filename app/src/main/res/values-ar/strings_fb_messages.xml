@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_reply">رد</string>
+    <string name="chat_copy">نسخ</string>
+    <string name="chat_react_like">إعجاب</string>
+    <string name="chat_react_love">حب</string>
+    <string name="chat_react_happy">سعيد</string>
+    <string name="chat_react_sad">حزين</string>
+    <string name="chat_replying_to">رد على %1$s</string>
+    <string name="chat_you">أنت</string>
+    <string name="chat_read">تمت القراءة</string>
+    <string name="chat_quote_voice">رسالة صوتية</string>
+    <string name="chat_quote_attachment">مرفق</string>
+    <string name="chat_quote_location">الموقع</string>
+    <string name="chat_quote_plan">خطة الأمان</string>
+    <string name="chat_quote_note">ملاحظة</string>
+    <string name="chat_reaction_failed">تعذرت إضافة التفاعل.</string>
+    <string name="chat_staff_assigned">تم تعيين أحد الموظفين.</string>
+    <string name="chat_open_ticket">فتح التذكرة %1$s</string>
+</resources>

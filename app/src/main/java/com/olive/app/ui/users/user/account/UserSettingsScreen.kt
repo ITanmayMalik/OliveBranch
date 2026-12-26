@@ -1,5 +1,8 @@
 package com.olive.app.ui.users.user.account
 
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,6 +80,16 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val entryPinDraft = remember { SafeEntryPinDraft() }
+    // Adding a PIN from Profile opens the Password page at the PIN section, not at the password fields above it.
+    var showPinSetup by remember { mutableStateOf(false) }
+    val pinSetupPlace = remember { BringIntoViewRequester() }
+    LaunchedEffect(showPinSetup, selectedTab) {
+        if (showPinSetup && selectedTab == SettingsCategory.Password) {
+            withFrameNanos { }
+            pinSetupPlace.bringIntoView()
+            showPinSetup = false
+        }
+    }
     var fullName by remember { mutableStateOf(profile.fullName) }
     var affected by remember { mutableStateOf(profile.affectedNames) }
     var abuserName by remember { mutableStateOf(profile.abuserName) }
@@ -93,6 +106,7 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
     var triggerShake by remember { mutableIntStateOf(0) }
     var pendingTriggerCheck by remember { mutableStateOf(false) }
     var triggerPinRejected by remember { mutableStateOf(false) }
+    val triggerNotSaved = stringResource(R.string.err_trigger_save)
     var currentPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
@@ -100,18 +114,20 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
     var passwordShake by remember { mutableIntStateOf(0) }
     var pendingPasswordCheck by remember { mutableStateOf(false) }
     var currentPasswordRejected by remember { mutableStateOf(false) }
+    val wrongPassword = stringResource(R.string.err_current_password)
     val sessionErrorVersion = session.inputErrorVersion
     var lastSeenErrorVersion by remember { mutableIntStateOf(sessionErrorVersion) }
     LaunchedEffect(sessionErrorVersion) {
         if (sessionErrorVersion > lastSeenErrorVersion) {
             lastSeenErrorVersion = sessionErrorVersion
             if (pendingPasswordCheck) {
-                currentPasswordRejected = true
+                // An offline phone or a full one must not read as a wrong password.
+                currentPasswordRejected = session.message == wrongPassword
                 pendingPasswordCheck = false
                 passwordErrors = true
             }
             if (pendingTriggerCheck) {
-                triggerPinRejected = true
+                triggerPinRejected = session.message?.startsWith(triggerNotSaved) != true
                 pendingTriggerCheck = false
                 triggerErrors = true
             }
@@ -190,7 +206,10 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                                     )
                                     session.changeCover(type)
                                 }
-                                SafeEntryMethodSettings(session)
+                                SafeEntryMethodSettings(session) {
+                                    showPinSetup = true
+                                    selectedTab = SettingsCategory.Password
+                                }
                             }
                         SettingsSection(uiText(R.string.settings_category_profile), headerTargetId = "settings_card_profile_header") {
                             Field(
@@ -319,7 +338,7 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                         SettingsSection(uiText(R.string.change_account_password), targetId = "settings_card_password") {
                             Text(stringResource(R.string.your_username_cannot_be_changed))
                             val currentPasswordError = when {
-                                currentPasswordRejected -> uiText(R.string.ui_incorrect_password)
+                                currentPasswordRejected -> wrongPassword
                                 passwordErrors && currentPassword.isEmpty() -> uiText(R.string.enter_your_current_password)
                                 else -> null
                             }
@@ -413,8 +432,10 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                             PasswordRecoverySyncSection(session)
                         }
                         if (userRole) {
-                            SettingsSection(uiText(R.string.entry_pin_setup), targetId = "settings_card_entry_pin") {
-                                SafeEntryPinSettings(session, entryPinDraft)
+                            Column(Modifier.bringIntoViewRequester(pinSetupPlace)) {
+                                SettingsSection(uiText(R.string.entry_pin_setup), targetId = "settings_card_entry_pin") {
+                                    SafeEntryPinSettings(session, entryPinDraft)
+                                }
                             }
                             SettingsSection(uiText(R.string.change_trigger_word), targetId = "settings_card_trigger") {
                                 val triggerError = if (triggerErrors && !InputPolicy.validTrigger(trigger)) uiText(R.string.ui_invalid_trigger) else null
@@ -518,6 +539,8 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
 @Composable
 internal fun PasswordRecoveryUnlockDialog(session: SessionViewModel) {
     val request = session.passwordRecoveryUnlockRequest ?: return
+    // This window would sit above the screen recording blackout. It returns when recording stops.
+    if (session.privacyBlackout) return
     var passwordInput by remember(request) { mutableStateOf("") }
 
     AlertDialog(

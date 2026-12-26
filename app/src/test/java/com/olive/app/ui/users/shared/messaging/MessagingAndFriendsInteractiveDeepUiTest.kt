@@ -1,6 +1,7 @@
 package com.olive.app.ui.users.shared.messaging
 
 import android.app.Application
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -127,10 +128,19 @@ class MessagingAndFriendsInteractiveDeepUiTest {
                 }
             }
             compose.waitForIdle()
+            // One call button, and nothing starts until voice or video is chosen.
+            compose.onNodeWithTag("start_voice_call").assertDoesNotExist()
+            compose.onNodeWithTag("start_video_call").assertDoesNotExist()
+            compose.onNodeWithTag("record_voice_message").assertExists().assertIsNotEnabled()
+            compose.onNodeWithTag("start_call").assertExists().performClick()
+            compose.waitForIdle()
+            assertEquals(null, session.calls.message)
+            compose.onNodeWithTag("start_video_call").assertExists()
             compose.onNodeWithTag("start_voice_call").assertExists().performClick()
             compose.waitForIdle()
+            compose.onNodeWithTag("start_voice_call").assertDoesNotExist()
             assertEquals(
-                context.getString(R.string.ui_calls_unavailable_right_now),
+                context.getString(R.string.fb_errchat_call_unavailable),
                 session.calls.message,
             )
             assertEquals(VoipSessionState.Idle, session.calls.state.value)
@@ -160,6 +170,7 @@ class MessagingAndFriendsInteractiveDeepUiTest {
                 }
             }
             compose.waitForIdle()
+            compose.onNodeWithTag("start_call").assertDoesNotExist()
             compose.onNodeWithTag("start_voice_call").assertDoesNotExist()
             compose.onNodeWithTag("start_video_call").assertDoesNotExist()
         }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_doc_action_failed">对文件的这项更改未保存。请重试。</string>
+    <string name="ft_doc_delete_failed">文件未删除。请重试。</string>
+    <string name="ft_doc_evidence_failed">证据标记未保存。请重试。</string>
+    <string name="ft_doc_share_failed">文件未分享。请重试。</string>
+    <string name="ft_upload_failed">文件未上传。请重试或选择其他文件。</string>
+    <string name="ft_file_empty">此文件为空。请选择其他文件。</string>
+    <string name="ft_file_unreadable">此手机无法打开所选文件。请在“文件”应用中重新选择。</string>
+    <string name="ft_file_format">此照片或视频已损坏，或本机无法读取其格式。请另选一个。</string>
+    <string name="ft_recovery_needed">请先设置账户恢复，然后重新上传文件。</string>
+    <string name="ft_review_retake">扫描未通过质量检查。请重新拍摄。</string>
+    <string name="ft_picker_failed">没有应用能打开文件选择器。请启用“文件”应用后重试。</string>
+    <string name="ft_emergency_failed">未能生成紧急 PDF。请重试。</string>
+    <string name="ft_camera_start_failed">相机无法启动。请关闭其他相机应用后重新打开。</string>
+    <string name="ft_camera_photo_failed">未拍到照片。请重试或重新打开相机。</string>
+    <string name="ft_camera_mic">请在手机设置中允许麦克风，才能录制有声视频。</string>
+    <string name="ft_location_no_fix">暂无定位信号。请开启定位、靠近窗户后重试。</string>
+    <string name="ft_location_permission_off">定位权限已关闭。请在手机设置中允许。</string>
+    <string name="ft_contact_not_ready">所选联系人暂时无法接收您的位置。请让对方打开应用并登录。</string>
+    <string name="ft_address_share_failed">已保存的地址未分享。请重试。</string>
+    <string name="ft_map_offline">当前处于离线状态。请联网后加载地图。</string>
+    <string name="ft_address_offline">当前处于离线状态。地址建议需要联网。</string>
+    <string name="ft_notes_load_failed">无法从本机读取您的记录。请关闭后重新打开此页面。</string>
+    <string name="ft_area_lookup_failed">无法查到您所在地区。请从列表中选择省份。</string>
+    <string name="ft_area_no_fix">没有定位信号。请开启定位或选择省份。</string>
+    <string name="ft_resources_unreadable">无法读取本机的资源列表。请更新应用或使用官方目录。</string>
+    <string name="ft_link_failed">没有应用能打开。请记下号码或地址，改用其他手机或浏览器。</string>
+</resources>

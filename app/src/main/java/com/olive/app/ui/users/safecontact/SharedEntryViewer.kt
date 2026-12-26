@@ -161,7 +161,7 @@ internal fun SharedEntryViewer(session: SessionViewModel) {
                         }
                     }
                 }
-                if (quickExit != null) FloatingQuickExit(quickExit, Modifier.align(Alignment.BottomEnd).padding(horizontal = 12.dp, vertical = 12.dp), compact = true)
+                if (quickExit != null) FloatingQuickExit(quickExit, Modifier.align(Alignment.BottomEnd).padding(horizontal = 12.dp, vertical = 12.dp))
             }
         }
     }

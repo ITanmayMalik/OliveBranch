@@ -29,6 +29,7 @@ import com.olive.app.data.helper.HELPER_NOTE_BODY_LIMIT
 import com.olive.app.data.helper.HelperContextSource
 import com.olive.app.data.helper.HelperPendingAction
 import com.olive.app.data.helper.HelperPlanEdit
+import com.olive.app.data.helper.HelperProfileField
 import com.olive.app.data.helper.helperActionProblem
 import com.olive.app.data.helper.helperPlanEdit
 import com.olive.app.data.helper.helperPlanTick
@@ -40,6 +41,8 @@ import com.olive.app.ui.shared.AppearanceMode
 import com.olive.app.ui.shared.saveAppearanceMode
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
+import com.olive.app.ui.users.shared.safetyplan.contactDetailsValid
+import com.olive.app.ui.users.shared.safetyplan.partialSafeContact
 import com.olive.app.ui.users.shared.safetyplan.safetyDefaults
 import com.olive.app.ui.users.user.dashboard.LocalLocationPermissionRequest
 import com.olive.app.ui.users.user.location.LocationMapConfiguration
@@ -183,11 +186,14 @@ private class UserHelperSession(
             }
             is HelperAction.SaveNote, is HelperAction.AddToNote, is HelperAction.PinNote, is HelperAction.TrashNote ->
                 return changeNote(action)
-            is HelperAction.AddContact -> return saveContacts { contacts ->
-                contacts + SafeContact(
-                    id = UUID.randomUUID().toString(), name = action.name, details = action.details, safeToStay = action.safeToStay,
-                )
+            is HelperAction.AddContact -> {
+                // The same rules as the contacts form.
+                val contact = partialSafeContact(UUID.randomUUID().toString(), action.name, action.relationship, action.details)
+                    ?.takeIf { contactDetailsValid(action.details) }
+                    ?: return problemText(HelperActionProblem.CHANGED)
+                return saveContacts { it + contact.copy(safeToStay = action.safeToStay) }
             }
+            is HelperAction.EditProfile -> return saveDetail(action)
             is HelperAction.EditContact -> return saveContacts { contacts ->
                 contacts.map {
                     if (it.id != action.contactId) it
@@ -294,6 +300,22 @@ private class UserHelperSession(
         return if (saved == null) R.string.assist2_fail_unsure else R.string.assist2_done_contact
     }
 
+    /** Saves through the settings form's own path and reports success only once the phone holds the value. */
+    private suspend fun saveDetail(action: HelperAction.EditProfile): Int {
+        if (session.busy) return problemText(HelperActionProblem.BUSY)
+        val profile = session.profile ?: return problemText(HelperActionProblem.CHANGED)
+        fun value(field: HelperProfileField) = if (action.field == field) action.value else field.read(profile)
+        session.saveSettings(
+            value(HelperProfileField.NAME), value(HelperProfileField.PEOPLE), value(HelperProfileField.CONCERN),
+            value(HelperProfileField.BIRTHDAY), value(HelperProfileField.SITUATION), profile.address,
+            email = value(HelperProfileField.EMAIL),
+        )
+        val saved = withTimeoutOrNull(CONTACT_SAVE_TIMEOUT_MS) {
+            snapshotFlow { session.profile }.first { it != null && action.field.read(it) == action.value.trim() }
+        }
+        return if (saved == null) R.string.helper_fb_save_unsure else R.string.helper_fb_done_profile
+    }
+
     /** Starts sharing with one person. A running share is never replaced, because it may be with someone else. */
     private suspend fun shareLocation(action: HelperAction.ShareLocation): Int {
         val controller = session.locationMap
@@ -388,6 +410,7 @@ internal fun problemText(problem: HelperActionProblem): Int = when (problem) {
     HelperActionProblem.CONTACTS_FULL -> R.string.assist2_fail_contacts_full
     HelperActionProblem.ALREADY_SHARING -> R.string.assist2_fail_sharing
     HelperActionProblem.SHARE_FAILED -> R.string.assist2_fail_share
+    HelperActionProblem.PROFILE_INCOMPLETE -> R.string.helper_fb_profile_first
 }
 
 /** Typed helper questions belong to Users only; other roles keep the general helper. */

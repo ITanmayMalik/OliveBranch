@@ -1,10 +1,7 @@
-// Search bar, filter chips, selection bar, new entry buttons and quick note bar for the notes board.
+// Search bar, filter chips, selection bar, and new entry buttons for the notes board.
 package com.olive.app.ui.users.user.notes
 
 import com.olive.app.ui.shared.OlivePill
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,12 +12,10 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
@@ -43,10 +38,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,7 +48,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
@@ -74,13 +66,11 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.PrivateEntryKind
 import com.olive.app.ui.shared.LARGE_TEXT_SCALE
-import com.olive.app.ui.shared.LocalBottomEndReserve
 import com.olive.app.ui.shared.LocalTopEndReserve
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveBlock
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveCurve
-import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveIdea
 import com.olive.app.ui.shared.OliveOutlinedIconButton as OutlinedIconButton
@@ -88,7 +78,6 @@ import com.olive.app.ui.shared.OliveShapeIcon
 import com.olive.app.ui.shared.OliveShapes
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTint
-import com.olive.app.ui.shared.isMotionEnabled
 import com.olive.app.ui.shared.keepVisibleWhileTyping
 import com.olive.app.ui.shared.oliveCorners
 import com.olive.app.ui.shared.oliveFilterChipBorder
@@ -302,7 +291,7 @@ internal fun NoteSelectionBar(
     }
 }
 
-/** Four short prompts on coloured blocks, so the quiet part of the board has useful things to write about. */
+/** Four short prompts on coloured blocks, shown while there are no notes yet. */
 @Composable
 internal fun WorthWritingDown() {
     val ideas = listOf(
@@ -376,57 +365,6 @@ internal fun NewEntryButtons(enabled: Boolean, onNote: () -> Unit, onIncident: (
         Row(page.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
             button(note.weight(1f).fillMaxHeight(), PrivateEntryKind.Note, R.string.notes_v4_new_note, onNote)
             button(incident.weight(1f).fillMaxHeight(), PrivateEntryKind.Incident, R.string.notes_v4_new_incident, onIncident)
-        }
-    }
-}
-
-/**
- * Bottom bar that writes and saves a plain note without leaving the board.
- *
- * @param lifted Whether to make room for the Undo message, which would otherwise cover the bar.
- */
-@Composable
-internal fun QuickNoteBar(
-    text: String,
-    enabled: Boolean,
-    lifted: Boolean,
-    onTextChange: (String) -> Unit,
-    onSave: () -> Unit,
-) {
-    val context = LocalContext.current
-    val motion = remember(context) { isMotionEnabled(context) }
-    val lift by animateDpAsState(
-        targetValue = if (lifted) 72.dp * LocalDensity.current.fontScale.coerceAtLeast(1f) else 0.dp,
-        animationSpec = if (motion) tween(180) else snap(),
-        label = "Quick note bar lift",
-    )
-    // With the keyboard open the board's strip under the bar is gone, so Quick Exit sits over this bar's end.
-    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val endPad = if (typing) LocalBottomEndReserve.current.coerceAtLeast(OliveSpace.lg) else OliveSpace.lg
-    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column {
-            HorizontalDivider(color = OliveHairline)
-            Row(
-                Modifier.fillMaxWidth()
-                    .padding(start = OliveSpace.lg, end = endPad, top = OliveSpace.sm, bottom = OliveSpace.sm + lift),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-            ) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = onTextChange,
-                    placeholder = { Text(stringResource(R.string.notes_keep_take_note)) },
-                    maxLines = 4,
-                    colors = oliveTextFieldColors(),
-                    enabled = enabled,
-                    modifier = Modifier.weight(1f).testTag("quick_note_text"),
-                )
-                Button(
-                    onClick = onSave,
-                    enabled = enabled && text.isNotBlank(),
-                    modifier = Modifier.heightIn(min = 52.dp).testTag("quick_note_save"),
-                ) { Text(stringResource(R.string.save)) }
-            }
         }
     }
 }

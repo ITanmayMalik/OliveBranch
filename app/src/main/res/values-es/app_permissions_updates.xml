@@ -44,7 +44,7 @@
     <string name="app_update_preparing">Preparando y verificando la actualización…</string>
     <string name="app_update_permission">Permite que Olive Branch solicite instalaciones y vuelve a esta pantalla.</string>
     <string name="app_update_installing">Confirma la actualización en el instalador de Android.</string>
-    <string name="app_update_failed">No se pudo preparar la actualización. Inténtalo de nuevo.</string>
+    <string name="app_update_failed">La actualización no terminó. Revise su conexión a internet y el espacio libre e inténtelo de nuevo.</string>
     <string name="app_update_later_camera_hint">Puedes actualizar después desde el icono junto a la cámara en la parte superior de tu panel.</string>
     <string name="app_permissions_request">Permitir %1$s</string>
     <string name="app_permissions_manage">Gestionar %1$s</string>

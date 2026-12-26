@@ -1,4 +1,4 @@
-// The open conversation and its saved earlier ones: instant engine answers, with an optional filtered model reply.
+// The open conversation and its saved earlier ones: engine answers after a short pause, with an optional filtered model reply.
 package com.olive.app.ui.users.user.helper
 
 import androidx.compose.runtime.getValue
@@ -43,9 +43,12 @@ internal class HelperTurn(
     val pause: suspend (Int) -> Unit = {},
 )
 
+/** A short wait before a reply, so it reads as an answer rather than an instant switch. */
+internal fun helperReplyPauseMillis(replyLength: Int): Long = 900L + replyLength.coerceIn(0, 260) * 5L
+
 /**
- * Holds the open chat and the list of earlier ones. A new object always starts with an empty chat, and a chat is only
- * listed and saved once it has a question. Nothing is logged, and [clear] drops everything from memory while the saved
+ * Holds the open chat and the list of earlier ones. A new object starts empty until [resume] brings back the latest
+ * saved chat, and a chat is only listed and saved once it has a question. Nothing is logged, and [clear] drops everything from memory while the saved
  * copies stay.
  *
  * @param library Saved chats of a signed-in User; null keeps chats for this visit only.
@@ -65,6 +68,11 @@ internal class HelperConversation(
     private var job: Job? = null
     private var actionJob: Job? = null
     private var nextId = 0
+    // Set once the person starts or removes a chat, after which an earlier one is never brought back by itself.
+    private var chose = false
+    /** Whether a confirmed action is still being carried out. */
+    var acting by mutableStateOf(false)
+        private set
 
     /** The open chat. It joins [chats] with its first question. */
     var current by mutableStateOf(newId())
@@ -93,8 +101,17 @@ internal class HelperConversation(
         chats.addAll((listed + listOfNotNull(open)).sortedByDescending { it.updatedAt })
     }
 
+    /** Carries on the latest chat, so leaving the helper and coming back keeps the same conversation. */
+    fun resume() {
+        if (chose || busy || messages.isNotEmpty()) return
+        val latest = chats.firstOrNull() ?: return
+        current = latest.id
+        messages.addAll(latest.messages.map(::restored))
+    }
+
     /** Starts an empty chat. The one that was open stays in the list. */
     fun newChat() {
+        chose = true
         if (messages.isEmpty()) return
         leave()
         current = newId()
@@ -110,6 +127,7 @@ internal class HelperConversation(
     }
 
     fun delete(chat: String) {
+        chose = true
         // Marked first, so putting the open chat away cannot save it again.
         deleted += chat
         if (chat == current) {
@@ -121,6 +139,7 @@ internal class HelperConversation(
     }
 
     fun deleteAll() {
+        chose = true
         deleted += chats.map { it.id }
         deleted += current
         leave()
@@ -230,12 +249,17 @@ internal class HelperConversation(
         val everyday = reply.askModel
         val useModel = modelReady && (everyday || (reply.intent == HelperIntent.APP_HELP && reply.answer.confident))
         // An installed model has nothing left to download.
-        val shown = if (modelReady) reply.copy(actions = reply.actions - HelperAction.GetModel) else reply
+        val actions = if (modelReady) reply.actions - HelperAction.GetModel else reply.actions
+        // The model writes its own draft or list, so buttons that would send or save the fixed one are left out.
+        val shown = reply.copy(
+            actions = if (useModel && everyday) actions.filterNot { it is HelperAction.SendMessage || it is HelperAction.SaveNote }
+            else actions,
+        )
         val body = reply.modelIntro.takeIf { useModel && everyday } ?: reply.answer.text
         val id = nextId++
         messages += HelperMessage(
             id, fromUser = false, text = body, answer = reply.answer,
-            done = !useModel, reply = shown, ownerUid = owner, fallback = reply.answer.text.takeIf { it != body },
+            done = !useModel, reply = shown, ownerUid = owner, fallback = reply.answer.text.takeIf { it != body }, fallbackActions = actions,
         )
         if (useModel) streamReply(id, engine, asked, languageTag, everyday)
         persist()
@@ -243,11 +267,13 @@ internal class HelperConversation(
     }
 
     /** Runs one confirmed action at a time and adds its result, such as whether a plan step was saved. */
-    fun act(perform: suspend () -> String?) {
+    fun act(pause: suspend (Int) -> Unit = {}, perform: suspend () -> String?) {
         if (actionJob?.isActive == true) return
         val asked = current
         actionJob = scope.launch {
+            acting = true
             perform()?.let {
+                pause(it.length)
                 val result = HelperMessage(nextId++, fromUser = false, text = it)
                 // The result belongs to the chat it was confirmed in, and is dropped if that chat was deleted.
                 if (asked == current) {
@@ -255,6 +281,7 @@ internal class HelperConversation(
                     persist()
                 } else chats.firstOrNull { it.id == asked }?.let { keep(asked, it, it.title, it.messages + saved(result)) }
             }
+            acting = false
         }
     }
 
@@ -283,7 +310,8 @@ internal class HelperConversation(
 
     /** Without any words from the model, the answer goes back to what the fixed rules said. */
     private fun HelperMessage.finished() =
-        copy(text = fallback?.takeIf { modelText == null } ?: text, done = true)
+        if (modelText != null || fallback == null) copy(done = true)
+        else copy(text = fallback, reply = reply?.copy(actions = fallbackActions), done = true)
 
     private fun update(id: Int, change: (HelperMessage) -> HelperMessage) {
         val index = messages.indexOfFirst { it.id == id }
@@ -306,6 +334,8 @@ internal class HelperConversation(
         stop()
         actionJob?.cancel()
         actionJob = null
+        acting = false
+        chose = false
         messages.clear()
         chats.clear()
         deleted.clear()

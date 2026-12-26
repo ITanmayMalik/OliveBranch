@@ -51,8 +51,14 @@ class HelperSafetyTest {
             "How do I make a video call?", "where are my notes", "I forgot my PIN", "send a message to a stranger",
             "any cooking tips", "how to change the language", "Comment envoyer un message ?", "¿Cómo cambio mi contraseña?",
             "كيف أرسل رسالة؟", "怎么发消息", "I am locked out of my account", "add an emergency contact", "",
+            "Ajoute un contact d'urgence", "Ajoute un contact en cas d’urgence", "Añade un contacto de emergencia", "أضف جهة اتصال للطوارئ", "أظهر جهات اتصال الطوارئ",
         ).forEach { assertFalse("Should not be urgent: $it", HelperSafety.isUrgent(it)) }
     }
+
+    @Test
+    fun anEmergencyIsStillUrgentBesideTheWordContact() = assertUrgent(
+        "c'est une urgence", "es una emergencia", "حالة طوارئ", "رقم الطوارئ", "mon contact ne répond pas, c'est une urgence",
+    )
 
     @Test
     fun contactsStandingApartAreRemoved() {

@@ -1,6 +1,8 @@
 // User and safe contact accounts, shows friend search results, requests, and saved friends.
 package com.olive.app.ui.users.shared.messaging
 
+import com.olive.app.data.messaging.inviteClaimFailure
+import androidx.compose.ui.platform.LocalContext
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import androidx.compose.foundation.background
@@ -261,13 +263,14 @@ private fun FriendIdentity(
     modifier: Modifier = Modifier,
     caption: String? = null,
     highlighted: Boolean = false,
+    uid: String? = null,
 ) {
     Row(
         modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
-        InboxShapeAvatar(username, size = 52.dp, solid = highlighted)
+        ChatAvatar(null, uid, 52.dp) { InboxShapeAvatar(username, size = 52.dp, solid = highlighted) }
         Column(Modifier.weight(1f, fill = false)) {
             Text(username, style = MaterialTheme.typography.titleMedium)
             if (caption != null) Text(caption, style = MaterialTheme.typography.bodyMedium, color = Muted)
@@ -332,7 +335,7 @@ private fun LazyItemScope.FriendRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
-            FriendIdentity(friend.username, Modifier.weight(1f))
+            FriendIdentity(friend.username, Modifier.weight(1f), uid = friend.uid)
             // Enlarged names need this width, and the whole row already opens the chat.
             if (LocalDensity.current.fontScale < LARGE_TEXT_SCALE) OliveChip(messageLabel)
         }
@@ -374,41 +377,35 @@ internal fun AddSomeoneSheet(session: SessionViewModel, onDismiss: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
                 if (session.localMode) OliveNotice(stringResource(R.string.inbox_offline), icon = Icons.Outlined.CloudOff)
-                AddSomeonePanel {
-                    Text(stringResource(R.string.inbox_rail_invite_prompt), style = MaterialTheme.typography.titleSmall)
-                    Button(
-                        onClick = { sharing = true },
-                        enabled = !session.localMode,
-                        modifier = Modifier.fillMaxWidth().testTag("friend_invite").walkthroughTarget("friend_invite"),
-                    ) {
-                        Icon(Icons.Outlined.PersonAdd, null, Modifier.size(24.dp))
-                        Spacer(Modifier.width(OliveSpace.sm))
-                        Text(stringResource(R.string.friend_invite))
-                    }
+                Button(
+                    onClick = { sharing = true },
+                    enabled = !session.localMode,
+                    modifier = Modifier.fillMaxWidth().testTag("friend_invite").walkthroughTarget("friend_invite"),
+                ) {
+                    Icon(Icons.Outlined.PersonAdd, null, Modifier.size(24.dp))
+                    Spacer(Modifier.width(OliveSpace.sm))
+                    Text(stringResource(R.string.friend_invite))
                 }
-                AddSomeonePanel {
-                    InviteCodeEntry(
-                        messages = session.messages,
-                        enabled = !session.localMode,
-                        accountUid = session.coverAccountId,
-                        inSheet = true,
-                        onConnected = { session.messages.ensureMessagingObservation() },
-                    )
-                }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.friend_invite_done)) }
+                InviteCodeEntry(
+                    messages = session.messages,
+                    enabled = !session.localMode,
+                    accountUid = session.coverAccountId,
+                    inSheet = true,
+                    sideBySide = true,
+                    onConnected = { session.messages.ensureMessagingObservation() },
+                )
+                // A warm fill, so closing does not look like another action.
+                Button(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = OliveTint.Sun.soft,
+                        contentColor = OliveTint.Sun.solid,
+                    ),
+                    modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(min = 160.dp)
+                        .testTag("add_someone_done"),
+                ) { Text(stringResource(R.string.friend_invite_done)) }
             }
         }
-    }
-}
-
-@Composable
-private fun AddSomeonePanel(content: @Composable ColumnScope.() -> Unit) {
-    OliveCard(Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.fillMaxWidth().padding(OliveSpace.md),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-            content = content,
-        )
     }
 }
 
@@ -433,22 +430,28 @@ internal fun WalkthroughInviteClaim(session: SessionViewModel, onDismiss: () -> 
     )
 }
 
-/** Lets the signed-in account claim an invite code. */
+/**
+ * Lets the signed-in account claim an invite code.
+ *
+ * @param sideBySide Keeps the button beside the field inside a sheet, without a heading above them.
+ */
 @Composable
 internal fun InviteCodeEntry(
     messages: SessionMessages,
     enabled: Boolean = true,
     accountUid: String? = null,
     inSheet: Boolean = false,
+    sideBySide: Boolean = false,
     onConnected: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
-    val stacked = inSheet || LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val stacked = (inSheet && !sideBySide) || LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     val focus = remember { FocusRequester() }
     var code by remember(accountUid) { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var fieldError by remember { mutableStateOf<Int?>(null) }
-    var actionError by remember { mutableStateOf<Int?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     var connected by remember { mutableStateOf<String?>(null) }
     var shakeAttempt by remember { mutableIntStateOf(0) }
     val fieldMessage = fieldError?.let { stringResource(it) }
@@ -473,8 +476,7 @@ internal fun InviteCodeEntry(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                actionError = if (inviteLimitReached(error)) R.string.messages_v4_code_too_many
-                else R.string.inbox_invite_claim_failed
+                actionError = context.inviteClaimFailure(error)
             } finally {
                 busy = false
             }
@@ -485,7 +487,7 @@ internal fun InviteCodeEntry(
             verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             modifier = Modifier.fillMaxWidth().walkthroughTarget("friend_invite_code_card"),
         ) {
-            Text(
+            if (!sideBySide) Text(
                 stringResource(if (inSheet) R.string.inbox_invite_prompt else R.string.friend_invite_question),
                 style = MaterialTheme.typography.titleSmall,
             )
@@ -547,7 +549,7 @@ internal fun InviteCodeEntry(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            actionError?.let { InboxFailure(stringResource(it), onDismiss = { actionError = null }) }
+            actionError?.let { InboxFailure(it, onDismiss = { actionError = null }) }
         }
     }
     if (inSheet) content()

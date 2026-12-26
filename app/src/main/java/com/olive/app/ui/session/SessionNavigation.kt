@@ -54,6 +54,7 @@ internal class SessionNavigation(private val runtime: SessionRuntime) {
     fun quickExit(endCall: Boolean = runtime.state.screen != SessionScreen.Cover) {
         with(runtime) {
             clearHelper?.invoke()
+            leavePrivateArea?.invoke()
             if (endCall && state.accountRole == AccountRole.USER) endUserCall?.invoke()
             with(state) {
                 val enrolledRole = enrollment?.role
@@ -102,7 +103,6 @@ internal class SessionNavigation(private val runtime: SessionRuntime) {
                 secureSharing.stopSharedEntriesObservation()
                 privateEntries = emptyList()
                 noteDraft = null
-                quickNoteDraft = null
                 sharedPrivateEntries = emptyList()
                 sharedEntryRecipients = emptyMap()
                 messaging.stopMessaging()
@@ -364,6 +364,11 @@ internal class StaffSupportController(
         get() = uiStateSnapshot.requestStaffError
         private set(value) = updateUiState { it.copy(requestStaffError = value) }
 
+    /** Drops an earlier failure so it does not show beside another ticket. */
+    fun clearError() {
+        error = null
+    }
+
     /**
      * Requests help for staff support controller.
      */
@@ -413,12 +418,12 @@ internal class StaffSupportController(
                     staffUid = ticket.staffUid
                     conversationId = ticket.conversationId
                 }
-            } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
-                if (runtime.coverAccountId == actor) error = R.string.support_request_error
+            } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
+                if (runtime.coverAccountId == actor) error = reasonOr(timeout, R.string.support_request_error)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) { // Keep the existing ticket state and show that the support request failed.
-                if (runtime.coverAccountId == actor) error = R.string.support_request_error
+            } catch (failure: Exception) { // Keep the existing ticket state and say why the request failed.
+                if (runtime.coverAccountId == actor) error = reasonOr(failure, R.string.support_request_error)
             } finally {
                 if (runtime.coverAccountId == actor) saving = (saving - 1).coerceAtLeast(0)
             }
@@ -440,8 +445,8 @@ internal class StaffSupportController(
                 withContext(Dispatchers.IO) { repository.requestAdmin(conversationId) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) { // Do not change the ticket category unless the admin escalation succeeds.
-                error = R.string.support_admin_request_error
+            } catch (failure: Exception) { // Do not change the ticket category unless the admin escalation succeeds.
+                error = reasonOr(failure, R.string.support_admin_request_error)
             } finally {
                 saving = (saving - 1).coerceAtLeast(0)
             }
@@ -471,8 +476,7 @@ internal class StaffSupportController(
                 throw cancelled
             } catch (exception: Exception) { // Keep the members unchanged and explain the server's actual reason.
                 if (runtime.coverAccountId == actor) {
-                    addParticipantError = exception.message?.takeIf(String::isNotBlank)
-                        ?: runtime.application.getString(R.string.chat_add_person_failed)
+                    addParticipantError = runtime.application.chatActionError(exception, R.string.chat_add_person_failed)
                 }
             } finally {
                 if (runtime.coverAccountId == actor) saving = (saving - 1).coerceAtLeast(0)
@@ -497,8 +501,7 @@ internal class StaffSupportController(
                 throw cancelled
             } catch (exception: Exception) { // Keep the member visible when the server rejects the removal.
                 if (runtime.coverAccountId == actor) {
-                    addParticipantError = exception.message?.takeIf(String::isNotBlank)
-                        ?: runtime.application.getString(R.string.chat_remove_person_failed)
+                    addParticipantError = runtime.application.chatActionError(exception, R.string.chat_remove_person_failed)
                 }
             } finally {
                 if (runtime.coverAccountId == actor) saving = (saving - 1).coerceAtLeast(0)
@@ -529,8 +532,9 @@ internal class StaffSupportController(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                if (runtime.coverAccountId == actor) addParticipantError = failure.message
-                    ?: runtime.application.getString(R.string.chat_leave_failed)
+                if (runtime.coverAccountId == actor) {
+                    addParticipantError = runtime.application.chatActionError(failure, R.string.chat_leave_failed)
+                }
             } finally {
                 if (runtime.coverAccountId == actor) saving = (saving - 1).coerceAtLeast(0)
             }
@@ -564,8 +568,7 @@ internal class StaffSupportController(
                 throw cancelled
             } catch (exception: Exception) { // Keep the personal chat open when staff assignment fails.
                 if (runtime.coverAccountId == actor) {
-                    requestStaffError = exception.message?.takeIf(String::isNotBlank)
-                        ?: runtime.application.getString(R.string.support_request_error)
+                    requestStaffError = runtime.application.chatActionError(exception, R.string.support_request_error)
                 }
             } finally {
                 if (runtime.coverAccountId == actor) saving = (saving - 1).coerceAtLeast(0)
@@ -613,7 +616,7 @@ internal class StaffSupportController(
                 throw cancelled
             } catch (failure: Exception) {
                 android.util.Log.w("OliveMessaging", "Ticket close failed", failure)
-                if (runtime.coverAccountId == actor) error = R.string.support_close_error
+                if (runtime.coverAccountId == actor) error = reasonOr(failure, R.string.support_close_error)
             } finally {
                 if (runtime.coverAccountId == actor) saving = (saving - 1).coerceAtLeast(0)
             }
@@ -684,7 +687,7 @@ internal class FriendActions(private val runtime: SessionRuntime) {
     fun acceptFriendRequest(request: FriendRequest) {
         with(runtime) {
             with(state) {
-                return messaging.runMessagingAction("Unable to accept this friend request.") { repository, device, _ ->
+                return messaging.runMessagingAction(runtime.application.getString(R.string.fb_errchat_accept)) { repository, device, _ ->
                     val identity = AccountIdentity(device.uid, coverUsername)
                     messaging.registerMessagingIdentity(identity)
                     if (enrollment?.uid == identity.uid) repository.acceptRequest(identity, request)
@@ -698,7 +701,7 @@ internal class FriendActions(private val runtime: SessionRuntime) {
      */
     fun declineFriendRequest(request: FriendRequest) {
         with(runtime) {
-            return messaging.runMessagingAction("Unable to decline this friend request.") { repository, device, _ ->
+            return messaging.runMessagingAction(runtime.application.getString(R.string.fb_errchat_decline)) { repository, device, _ ->
                 repository.declineRequest(device.uid, request)
             }
         }
@@ -709,7 +712,7 @@ internal class FriendActions(private val runtime: SessionRuntime) {
      */
     fun cancelFriendRequest(request: FriendRequest) {
         with(runtime) {
-            return messaging.runMessagingAction("Unable to cancel this friend request.") { repository, device, _ ->
+            return messaging.runMessagingAction(runtime.application.getString(R.string.fb_errchat_cancel_request)) { repository, device, _ ->
                 repository.cancelRequest(device.uid, request)
             }
         }
@@ -723,7 +726,7 @@ internal class FriendActions(private val runtime: SessionRuntime) {
     fun startConversation(friend: Friend) {
         with(runtime) {
             with(state) {
-                return messaging.runMessagingAction("Unable to open this conversation.") { repository, device, token ->
+                return messaging.runMessagingAction(runtime.application.getString(R.string.fb_errchat_open_chat)) { repository, device, token ->
                     val conversation = repository.conversationWith(
                         AccountIdentity(device.uid, coverUsername),
                         friend

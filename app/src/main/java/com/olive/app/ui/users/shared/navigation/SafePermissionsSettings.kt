@@ -1,5 +1,7 @@
 package com.olive.app.ui.users.shared.navigation
 
+import com.olive.app.data.update.AppUpdateProgress
+import androidx.compose.foundation.shape.CircleShape
 import android.Manifest
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
@@ -427,6 +429,9 @@ private inline fun launchWithSafeSession(session: SessionViewModel, launch: () -
         session.finishSafeSystemActivity(marker)
     } catch (_: SecurityException) {
         session.finishSafeSystemActivity(marker)
+    } catch (_: IllegalStateException) {
+        // The screen closed before Android could open the page.
+        session.finishSafeSystemActivity(marker)
     }
     return false
 }
@@ -436,8 +441,13 @@ internal val LocalSafeUpdateReminder = compositionLocalOf<SafeAppUpdateUi?> { nu
 internal data class SafeAppUpdateUi(
     val required: Boolean,
     val launchFailed: Boolean,
+    /** Set only by a preview. A real download reports through [AppUpdateProgress]. */
+    val progress: Float? = null,
     val onDownload: () -> Unit,
 )
+
+/** Lets the screen gallery picture the update states without any release or download. */
+internal val LocalSafeUpdatePreview = compositionLocalOf<SafeAppUpdateUi?> { null }
 
 /**
  * Observes releases while the private workspace is active and exposes the installer action.
@@ -451,6 +461,7 @@ internal fun rememberSafeAppUpdate(
     enabled: Boolean,
     launch: (Intent) -> Boolean,
 ): SafeAppUpdateUi? {
+    LocalSafeUpdatePreview.current?.let { return it }
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val store = remember(context) { AppUpdateStore(context) }
@@ -480,27 +491,39 @@ internal fun rememberSafeAppUpdate(
 }
 
 /**
- * Shows a badged download button only when a release must be installed. Ordinary updates wait quietly in Settings.
- *
- * @param tonal When `true`, renders with a filled-tonal icon button container instead of a plain icon button.
+ * Shows the download button for any newer release, with a badge when it must be installed and a ring while it
+ * downloads. It opens the installer, which downloads, verifies and hands the file to Android.
  */
 @Composable
-internal fun SafeAppUpdateReminder(tonal: Boolean = false) {
-    val update = LocalSafeUpdateReminder.current?.takeIf { it.required } ?: return
-    val status = stringResource(R.string.app_update_required)
-    val content: @Composable () -> Unit = {
-        BadgedBox(badge = { Badge(Modifier.testTag("safe_update_badge")) }) {
-            Icon(Icons.Outlined.FileDownload, contentDescription = status)
-        }
+internal fun SafeAppUpdateReminder() {
+    val update = LocalSafeUpdateReminder.current ?: return
+    val downloading by AppUpdateProgress.fraction.collectAsState()
+    val progress = update.progress ?: downloading
+    val status = when {
+        progress != null -> stringResource(R.string.fb_home3_update_downloading, (progress * 100).toInt())
+        update.required -> stringResource(R.string.app_update_required)
+        else -> stringResource(R.string.fb_home3_update_available)
     }
-    if (tonal) {
-        OliveFilledTonalIconButton(
-            onClick = update.onDownload,
-            modifier = Modifier.size(OlivePrivateLayout.HeaderActionSize).testTag("safe_update_reminder"),
-            content = content,
-        )
-    } else {
-        IconButton(onClick = update.onDownload, modifier = Modifier.testTag("safe_update_reminder"), content = content)
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = update.onDownload,
+        modifier = Modifier.size(OlivePrivateLayout.HeaderActionSize).testTag("safe_update_reminder")
+            .semantics { role = Role.Button },
+        shape = CircleShape,
+        color = colors.primary,
+        contentColor = colors.onPrimary,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            BadgedBox(badge = { if (update.required) Badge(Modifier.testTag("safe_update_badge")) }) {
+                Icon(Icons.Outlined.FileDownload, contentDescription = status)
+            }
+            if (progress != null) CircularProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxSize().padding(3.dp).testTag("safe_update_progress"),
+                color = colors.onPrimary,
+                trackColor = colors.onPrimary.copy(alpha = .3f),
+            )
+        }
     }
 }
 
@@ -510,7 +533,7 @@ internal fun SafeAppUpdateReminder(tonal: Boolean = false) {
 @Composable
 internal fun SafeAppUpdateError() {
     if (LocalSafeUpdateReminder.current?.launchFailed == true) {
-        AccessibleMessage(stringResource(R.string.app_update_failed))
+        AccessibleMessage(stringResource(R.string.err_update_open))
     }
 }
 
@@ -533,8 +556,8 @@ internal fun FormColumn(
     Column(
         Modifier.fillMaxSize().oliveScrollbar(scrollState).verticalScroll(scrollState)
             .padding(horizontal = OlivePrivateLayout.ScreenPadding)
-            // Setup pages already end above the strip that holds Quick Exit.
-            .padding(top = topPadding, bottom = if (com.olive.app.ui.shared.LocalPrivateFrame.current) maxOf(112.dp, com.olive.app.ui.shared.LocalPrivateBottomClearance.current) else 40.dp),
+            // Quick Exit floats over the page, so the last item needs room to scroll clear of it.
+            .padding(top = topPadding, bottom = if (com.olive.app.ui.shared.LocalPrivateFrame.current) maxOf(112.dp, com.olive.app.ui.shared.LocalPrivateBottomClearance.current) else LocalSetupBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(itemSpacing), content = content
     )
 }
@@ -560,10 +583,15 @@ internal fun Heading(
             focusRequester.requestFocusSafely()
         }
     }
-    Text(appName, fontFamily = FontFamily.Serif, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+    // Leaves the end of the heading to Quick Exit when it floats at the top.
+    val exitReserve = com.olive.app.ui.shared.LocalTopEndReserve.current
+    Text(
+        appName, Modifier.padding(end = exitReserve), fontFamily = FontFamily.Serif, fontSize = 20.sp,
+        color = MaterialTheme.colorScheme.primary,
+    )
     Text(
         title,
-        modifier = Modifier.focusRequester(focusRequester).focusable().semantics { heading() },
+        modifier = Modifier.padding(end = exitReserve).focusRequester(focusRequester).focusable().semantics { heading() },
         style = MaterialTheme.typography.headlineMedium,
         fontWeight = FontWeight.Bold,
     )
@@ -781,9 +809,13 @@ internal fun IdleLockWarningDialog(
             }
         },
         dismissButton = {
-            OliveTextButton(
+            Button(
                 onClick = onQuickExit,
                 modifier = Modifier.testTag("idle_quick_exit"),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = com.olive.app.ui.shared.QuickExitRed,
+                    contentColor = androidx.compose.ui.graphics.Color.White,
+                ),
             ) {
                 Text(stringResource(R.string.quick_exit))
             }

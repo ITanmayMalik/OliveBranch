@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -147,7 +150,16 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val displayedOwn = state.displayedOwn(profile.role)
-    val points = listOfNotNull(displayedOwn, state.privateDestination) + state.contacts
+    val stayNames = profile.contacts.filter { it.safeToStay && it.linkedUid.isNotBlank() }
+        .associate { it.linkedUid to it.name }
+    val stayMarker = stringResource(R.string.contacts_fb_stay_marker, "%1\$s")
+    // A shared location belonging to a safe to stay contact says so on its marker.
+    val contactPoints = if (profile.role != AccountRole.USER) state.contacts else state.contacts.map { point ->
+        stayNames[point.uid]?.let { name ->
+            point.copy(name = String.format(stayMarker, name.ifBlank { point.name }))
+        } ?: point
+    }
+    val points = listOfNotNull(displayedOwn, state.privateDestination) + contactPoints
     val liveUsers = state.contacts.filter { it.live }
     val origin = state.ownPoint
 
@@ -159,12 +171,6 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         headingUp = true
         fullScreenMap = state.navigating
         if (state.navigating) focusManager.clearFocus()
-    }
-
-    LaunchedEffect(origin != null, state.privateDestination) {
-        if (controller.consumePendingAutoStart()) {
-            controller.startNavigation(routeNotConfigured, routeUnavailable, routeFailed)
-        }
     }
 
     val liveHeadingState = rememberDeviceHeadingState(
@@ -230,45 +236,44 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         else if (wtPopup != null) { showDirectoryList = false; durationDialog = false; wtPopup = null }
     }
 
-    selectedResource?.let { resource ->
-        DirectoryPlaceDetailDialog(
-            resource = resource,
-            saved = resource.id in savedIds,
-            onToggleSave = { SavedHotlineStore.toggle(context, uid, resource.id) },
-            onDial = {
-                hotlineDialNumber(resource.phoneUri)?.let { dial ->
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", dial, null)))
-                    }
-                }
-            },
-            onStartNavigation = {
-                val lat = resource.latitude ?: return@DirectoryPlaceDetailDialog
-                val lng = resource.longitude ?: return@DirectoryPlaceDetailDialog
-                selectedResource = null
-                controller.stopNavigation()
-                controller.selectPrivateDestination(resource.name, lat, lng)
-                controller.startNavigation(routeNotConfigured, routeUnavailable, routeFailed)
-            },
-            onDismiss = { selectedResource = null },
-        )
-    }
-
     val isUser = profile.role == AccountRole.USER
     val searchPlaces = if (isUser) directoryPlaces else emptyList()
     val search = rememberMapSearch(uid, origin)
     val results = rememberMapResults(search, searchPlaces)
     var sharingOpen by rememberSaveable(uid) { mutableStateOf(false) }
 
+    // Directions always ask walk or drive first. This holds what starts once the user has answered.
+    var travelAsk by remember(uid) { mutableStateOf<(() -> Unit)?>(null) }
+    var awaitingFix by remember(uid) { mutableStateOf(false) }
+
     fun choose(place: DestinationSuggestion) {
         focusManager.clearFocus()
         keyboard?.hide()
         sharingOpen = false
+        awaitingFix = false
+        // A new destination replaces the guidance that was running to the old one.
+        if (controller.state.navigating) controller.stopNavigation()
         search.choose(place)
         controller.selectPrivateDestination(place.title, place.latitude, place.longitude)
     }
 
+    fun beginGuidance() {
+        controller.startNavigation(routeNotConfigured, routeUnavailable, routeFailed)
+        if (controller.state.navigating) {
+            focusManager.clearFocus()
+            fullScreenMap = true
+            headingUp = true
+        }
+    }
+
+    fun askTravel(start: () -> Unit) {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        travelAsk = start
+    }
+
     fun editSearch(text: String) {
+        awaitingFix = false
         search.edit(text)
         controller.clearPrivateDestination()
     }
@@ -293,16 +298,54 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         )
     }
 
-    fun directionsTo(place: DestinationSuggestion) {
-        controller.stopNavigation()
-        if (controller.state.ownPoint != null) {
-            controller.selectPrivateDestination(place.title, place.latitude, place.longitude)
-            controller.startNavigation(routeNotConfigured, routeUnavailable, routeFailed)
-        } else {
+    fun guideTo(name: String, latitude: Double, longitude: Double) {
+        sharingOpen = false
+        controller.selectPrivateDestination(name, latitude, longitude)
+        if (controller.state.ownPoint != null) beginGuidance()
+        else {
             // Guidance starts by itself once the first position arrives. Selecting drops older queued directions.
-            controller.selectPrivateDestination(place.title, place.latitude, place.longitude)
-            controller.queuePrivateDestination(place.title, place.latitude, place.longitude, autoStart = true)
+            awaitingFix = true
+            controller.queuePrivateDestination(name, latitude, longitude, autoStart = true)
         }
+    }
+
+    fun directionsTo(place: DestinationSuggestion) = askTravel { guideTo(place.title, place.latitude, place.longitude) }
+
+    // Directions queued here or from another page. Those from another page still need the travel mode.
+    LaunchedEffect(origin != null, state.privateDestination) {
+        if (controller.consumePendingAutoStart()) {
+            if (search.query != controller.state.privateDestination?.name) search.edit("")
+            if (awaitingFix) {
+                awaitingFix = false
+                beginGuidance()
+            } else askTravel(::beginGuidance)
+        }
+    }
+
+    selectedResource?.let { resource ->
+        DirectoryPlaceDetailDialog(
+            resource = resource,
+            saved = resource.id in savedIds,
+            onToggleSave = { SavedHotlineStore.toggle(context, uid, resource.id) },
+            onDial = {
+                hotlineDialNumber(resource.phoneUri)?.let { dial ->
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", dial, null)))
+                    }
+                }
+            },
+            onStartNavigation = {
+                val lat = resource.latitude ?: return@DirectoryPlaceDetailDialog
+                val lng = resource.longitude ?: return@DirectoryPlaceDetailDialog
+                selectedResource = null
+                askTravel {
+                    // The search still holds the old place, which would keep its card on screen.
+                    search.edit("")
+                    guideTo(resource.name, lat, lng)
+                }
+            },
+            onDismiss = { selectedResource = null },
+        )
     }
 
     fun openSharing() {
@@ -332,6 +375,13 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         sheetState.moveTo(if (open) MapSheetStop.Half else MapSheetStop.Peek)
     }
     LaunchedEffect(sheetState.stop) { if (sheetState.stop == MapSheetStop.Peek) sharingOpen = false }
+
+    var searchFocused by remember { mutableStateOf(false) }
+    val typingDestination = WindowInsets.ime.getBottom(LocalDensity.current) > 0 && (searchFocused || search.searching)
+    DisposableEffect(typingDestination) {
+        MapSearchTyping.active = typingDestination
+        onDispose { MapSearchTyping.active = false }
+    }
 
     val selectSupportMarker: (NearbySupportService) -> Unit = { service ->
         if (state.navigating) selectedResource = visibleDirectoryPlaces.firstOrNull { it.id == service.id }
@@ -365,6 +415,38 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
     }
     BackHandler(!guiding && (search.searching || chosen != null)) { editSearch("") }
 
+    // A saved contact opened from the contacts page: its address, or the location they share.
+    var awaitedContact by remember(uid) { mutableStateOf<String?>(null) }
+    LaunchedEffect(controller) {
+        val request = controller.takeContactPlace() ?: return@LaunchedEffect
+        if (request.address.isBlank()) {
+            awaitedContact = request.uid
+            sharingOpen = true
+            return@LaunchedEffect
+        }
+        search.edit(request.address)
+        search.resolve(
+            find = { text ->
+                DestinationAutocompleteClient.resolveFreeText(
+                    context = context,
+                    query = text,
+                    directoryPlaces = emptyList(),
+                    proximityLatitude = controller.state.ownPoint?.latitude,
+                    proximityLongitude = controller.state.ownPoint?.longitude,
+                )
+            },
+            onFound = { found ->
+                choose(found)
+                if (request.directions) directionsTo(found)
+            },
+        )
+    }
+    LaunchedEffect(awaitedContact, contactPoints) {
+        val point = contactPoints.firstOrNull { it.uid == awaitedContact } ?: return@LaunchedEffect
+        awaitedContact = null
+        choose(point.asPlace())
+    }
+
     val showSheet = !fullScreenMap || content == MapSheetContent.Place
     FullScreenLocationMap(
         points = points,
@@ -382,7 +464,6 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         onToggleHeadingUp = { headingUp = !headingUp },
         showSavedOnly = showSavedOnly,
         savedCount = savedMappedCount,
-        onUserGesture = { if (headingUp) headingUp = false },
         sharing = sharing,
         fullScreen = fullScreenMap,
         onEnterFullScreen = { fullScreenMap = true },
@@ -399,8 +480,11 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                     onEdit = ::editSearch,
                     onSubmit = ::submitSearch,
                     onBack = session.navigation::back,
-                    modifier = Modifier.padding(start = 12.dp, end = LocalTopEndReserve.current + 12.dp)
-                        .widthIn(max = 560.dp).fillMaxWidth(),
+                    modifier = Modifier
+                        // Quick Exit is away while typing here, so the field and its results use the full width.
+                        .padding(start = 12.dp, end = (if (typingDestination) 0.dp else LocalTopEndReserve.current) + 12.dp)
+                        .widthIn(max = 560.dp).fillMaxWidth()
+                        .onFocusChanged { searchFocused = it.hasFocus },
                     dropdown = if (!search.searching) null else ({
                         MapSearchResults(results, search.loading, origin, ::choose)
                     }),
@@ -436,7 +520,7 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                             state = state,
                             own = displayedOwn,
                             destinationName = navigationTarget?.name.orEmpty(),
-                            onFullScreen = { fullScreenMap = true; headingUp = true },
+                            onFullScreen = { fullScreenMap = true },
                             onStop = controller::stopNavigation,
                         )
                         MapSheetContent.Place -> if (place != null) MapPlaceCard(
@@ -453,7 +537,7 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                             state = state,
                             liveUsers = liveUsers,
                             onTarget = controller::selectNavigationTarget,
-                            onStart = { controller.startNavigation(routeNotConfigured, routeUnavailable, routeFailed) },
+                            onStart = { askTravel(::beginGuidance) },
                         ) else Unit
                     }
                 },
@@ -461,6 +545,11 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                     if (isUser) {
                         if (requestBackgroundPermission != null) BackgroundLocationButton(
                             requestBackgroundPermission, explainBackground, { explainBackground = false },
+                        )
+                        SafeToStayPlaces(
+                            names = stayNames,
+                            points = state.contacts,
+                            onShow = { point -> choose(point.asPlace()) },
                         )
                         MapSharingChoices(
                             accountId = uid,
@@ -487,6 +576,17 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
             )
         }),
     )
+    travelAsk?.let { start ->
+        TravelModeSheet(
+            onPick = { mode ->
+                travelAsk = null
+                controller.stopNavigation()
+                controller.setRouteProfile(mode)
+                start()
+            },
+            onDismiss = { travelAsk = null },
+        )
+    }
     if (profile.role == AccountRole.USER && durationDialog) {
         ShareDurationDialog(
             inWindow = wtPopup == "dur",

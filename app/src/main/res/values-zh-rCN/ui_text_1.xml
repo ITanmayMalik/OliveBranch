@@ -48,7 +48,7 @@
     <string name="ui_value_of_value_required">需要 %2$s 中的 %1$s</string>
     <string name="ui_set_your_private_entry">设置您的私人条目</string>
     <string name="ui_choose_your_trigger_word">选择您的触发词。</string>
-    <string name="ui_invalid_trigger">无效的触发器</string>
+    <string name="ui_invalid_trigger">请使用 3–64 个字符</string>
     <string name="ui_3_64_characters">3–64 个字符</string>
     <string name="ui_personal_details">个人资料</string>
     <string name="ui_contact_details">联系方式</string>
@@ -57,7 +57,7 @@
     <string name="ui_birthday_required">需要生日</string>
     <string name="ui_email_required">电子邮件（必填）</string>
     <string name="ui_invalid_email">电子邮件无效</string>
-<string name="ui_invalid_pin">PIN 码无效</string>
+<string name="ui_invalid_pin">请使用 4–6 位数字</string>
     <string name="ui_4_6_digits">4–6 位数字</string>
     <string name="ui_pins_differ">PIN 码不同</string>
     <string name="ui_pins_match">PIN 码匹配</string>
@@ -141,9 +141,9 @@
     <string name="ui_invalid_username_10e538">用户名无效。</string>
     <string name="ui_invalid_password_a2df22">密码无效。</string>
     <string name="ui_password_required_ec4e2c">需要密码。</string>
-    <string name="ui_this_value_account_has_not_been_provisioned_by_an_administrator">此 %1$s 帐户尚未由管理员配置。</string>
+    <string name="ui_this_value_account_has_not_been_provisioned_by_an_administrator">此%1$s账户尚未设置完成。请联系管理员完成创建。</string>
     <string name="ui_this_account_is_registered_as_value_select_that_account_type_to_s">该帐户注册为 %1$s。选择要登录的帐户类型。</string>
-    <string name="ui_account_type_mismatch">帐户类型不匹配。</string>
+    <string name="ui_account_type_mismatch">设置过程中账户类型已更改。请返回重新选择。</string>
     <string name="ui_the_trigger_word_could_not_be_saved_retry_here">无法保存触发词。在这里重试。</string>
     <string name="ui_unable_to_load_this_conversation_value">无法加载此对话。 %1$s</string>
     <string name="ui_enter_your_account_password_to_reconnect_friends_and_messages">输入您的帐户密码以重新连接朋友和消息。</string>

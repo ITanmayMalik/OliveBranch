@@ -265,4 +265,13 @@ class HelperFactsTest {
         assertEquals("+442079460958", helperReadableNumber("+442079460958"))
         assertEquals("416-555-0100", helperReadableNumber("416-555-0100"))
     }
+
+    @Test
+    fun aNumberKeepsItsOrderInsideArabic() {
+        val question = "what is my phone number"
+        fun answer(locale: java.util.Locale) = HelperAssistant(engine, AccountRole.USER, strings, locale)
+            .reply(question, buildHelperContext(source(), question, now)).answer.text
+        assertTrue("\u2066416 555 0177\u2069" in answer(java.util.Locale.forLanguageTag("ar")))
+        assertTrue("\u2066" !in answer(java.util.Locale.CANADA))
+    }
 }

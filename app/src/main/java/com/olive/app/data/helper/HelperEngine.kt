@@ -30,6 +30,9 @@ internal data class HelperAnswer(
 /** Translated sentences the screen supplies, so the engine needs no Android resources. */
 internal data class HelperTexts(val urgent: String, val hotlineIntro: String, val topicIntro: String, val unknown: String)
 
+internal const val HELPER_HOTLINES_TOPIC = "hotlines_contacts"
+internal const val HELPER_CONTACTS_TOPIC = "safe_contacts"
+
 private const val MAX_HOTLINES = 4
 private const val MAX_PAGES = 3
 private const val MIN_SCORE = 3.0
@@ -183,6 +186,9 @@ internal class HelperEngine(
         }
         return result.toString()
     }
+
+    /** The place in the app with this id, when this account has it. */
+    fun topic(id: String): HelperTopic? = index.firstOrNull { it.topic.id == id }?.topic
 
     /** Up to two support lines for someone who needs a person, whatever words they used. */
     fun supportFor(question: String): List<HelperHotline> =

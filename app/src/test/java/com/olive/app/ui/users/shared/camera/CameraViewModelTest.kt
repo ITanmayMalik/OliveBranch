@@ -40,7 +40,9 @@ class CameraViewModelTest {
                 `when`(camera.bindCamera(owner, preview, true)).thenThrow(IllegalStateException("Front lens unavailable"))
                 model.flip(owner, preview)
                 idle()
-                assertEquals("Front lens unavailable", model.error.value)
+                assertEquals(
+                    RuntimeEnvironment.getApplication().getString(com.olive.app.R.string.fb_errchat_camera_switch), model.error.value,
+                )
                 assertTrue(model.ready.value)
                 verify(camera, times(2)).bindCamera(owner, preview, false)
 
@@ -83,7 +85,9 @@ class CameraViewModelTest {
 
             model.startVideo(file, includeAudio = true) { fail("Failed clip must not open") }
             onFinished!!(Result.failure(IOException("Synthetic write error")))
-            assertEquals("Synthetic write error", model.error.value)
+            assertEquals(
+                    RuntimeEnvironment.getApplication().getString(com.olive.app.R.string.fb_errchat_camera_video), model.error.value,
+                )
             model.clearError()
             assertNull(model.error.value)
         }
@@ -105,7 +109,9 @@ class CameraViewModelTest {
                     doThrow(IllegalStateException("Sensor unavailable")).`when`(camera).capturePhoto(file)
                     model.capturePhoto(file) { fail("Failed photo must not open") }
                     idle()
-                    assertEquals("Sensor unavailable", model.error.value)
+                    assertEquals(
+                    RuntimeEnvironment.getApplication().getString(com.olive.app.R.string.fb_errchat_camera_photo), model.error.value,
+                )
                     assertFalse(model.busy.value)
 
                     model.captureDocument(file) { _, _, _ -> fail("Failed document must not open") }

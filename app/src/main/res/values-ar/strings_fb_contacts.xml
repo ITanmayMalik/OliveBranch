@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contacts_fb_address">العنوان (اختياري)</string>
+    <string name="contacts_fb_map">الخريطة</string>
+    <string name="contacts_fb_not_shared">لم تتم مشاركة الموقع</string>
+    <string name="contacts_fb_stay_marker">%1$s · آمن للإقامة</string>
+</resources>

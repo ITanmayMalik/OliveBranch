@@ -1,6 +1,23 @@
 // Building blocks shared by the settings pages of every role.
 package com.olive.app.ui.users.user.account
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -8,9 +25,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.Newspaper
-import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,7 +43,6 @@ import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveSpace
-import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.walkthroughTarget
 
@@ -124,7 +137,8 @@ internal object SettingsTabRequest {
 }
 
 /**
- * UI sizing/text, cover choices fill the form width and use Material button text so longer translated names can wrap.
+ * UI sizing/text, cover choices fill the form width and show each cover's real launcher icon, so the
+ * person can recognise it on the Home screen.
  *
  * @param enabled Whether the cover options can be selected.
  * @param onSelect Called with the cover type the user selects.
@@ -132,6 +146,7 @@ internal object SettingsTabRequest {
 @Composable
 internal fun CoverPicker(selected: CoverType, enabled: Boolean, onSelect: (CoverType) -> Unit) {
     val uiText = rememberResourceText()
+    val context = LocalContext.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
         Text(
             stringResource(R.string.choose_your_cover_app),
@@ -145,25 +160,55 @@ internal fun CoverPicker(selected: CoverType, enabled: Boolean, onSelect: (Cover
     }
     Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         CoverType.entries.forEach { type ->
-            val (icon, tint) = when (type) {
-                CoverType.NEWS -> Icons.Outlined.Newspaper to OliveTileColor.Sky
-                CoverType.FITNESS -> Icons.Outlined.FitnessCenter to OliveTileColor.Leaf
-                CoverType.ZEN -> Icons.Outlined.SelfImprovement to OliveTileColor.Teal
+            val (title, launcherIcon) = when (type) {
+                CoverType.NEWS -> uiText(R.string.news_app_daily_digest) to R.mipmap.ic_launcher_news
+                CoverType.FITNESS -> uiText(R.string.olive_fitness) to R.mipmap.ic_launcher_fitness
+                CoverType.ZEN -> uiText(R.string.zen_app_name) to R.mipmap.ic_launcher_zen
             }
-            SettingsChoiceCard(
-                title = when (type) {
-                    CoverType.NEWS -> uiText(R.string.news_app_daily_digest)
-                    CoverType.FITNESS -> uiText(R.string.olive_fitness)
-                    CoverType.ZEN -> uiText(R.string.zen_app_name)
-                },
-                icon = icon,
-                tint = tint,
-                selected = selected == type,
-                enabled = enabled,
-                onSelect = { onSelect(type) },
-                modifier = Modifier.testTag("cover_choice_${type.name.lowercase()}"),
-                iconModifier = Modifier.testTag("cover_choice_icon_${type.name.lowercase()}"),
-            )
+            // painterResource cannot read adaptive icons, so the launcher drawable is drawn to a bitmap.
+            val icon = remember(context, launcherIcon) {
+                val drawable = checkNotNull(context.getDrawable(launcherIcon))
+                Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888).also {
+                    drawable.setBounds(0, 0, it.width, it.height)
+                    drawable.draw(Canvas(it))
+                }.asImageBitmap()
+            }
+            val chosen = selected == type
+            Surface(
+                Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = ElevatedPaper,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = if (chosen) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                        .selectable(chosen, enabled = enabled, role = Role.RadioButton) { onSelect(type) }
+                        .testTag("cover_choice_${type.name.lowercase()}")
+                        .alpha(if (enabled) 1f else .6f)
+                        .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Image(
+                        icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp).testTag("cover_choice_icon_${type.name.lowercase()}"),
+                    )
+                    Text(
+                        title,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium,
+                    )
+                    Icon(
+                        if (chosen) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                        null,
+                        Modifier.size(26.dp),
+                        tint = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                    )
+                }
+            }
         }
     }
 }

@@ -157,13 +157,13 @@ internal fun FullScreenCallDialog(
                 } else null
                 Box(Modifier.fillMaxSize().callStageBackground(drift, strength = if (living) .42f else .22f)) {
                     content()
-                    // White rather than red, which is kept for ending and declining. The dark ring
-                    // keeps the white button visible over bright video. It is drawn last, in the top end corner.
+                    // Red like everywhere else. The dark ring keeps it visible over bright video.
+                    // It is drawn last, in the top end corner, far from the controls that end a call.
                     if (onQuickExit != null) FloatingActionButton(
                         onClick = onQuickExit,
                         shape = CircleShape,
-                        containerColor = Color.White,
-                        contentColor = CallPalette.Bottom,
+                        containerColor = com.olive.app.ui.shared.QuickExitRed,
+                        contentColor = Color.White,
                         modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding()
                             .padding(OliveSpace.lg)
                             .background(CallPalette.Bottom, CircleShape)

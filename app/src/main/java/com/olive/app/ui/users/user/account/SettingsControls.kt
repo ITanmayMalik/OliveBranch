@@ -243,14 +243,14 @@ internal fun EmailNotificationsRow(session: SessionViewModel, profile: UserProfi
             divider = false,
             onChange = settings::setEmailNotifications,
         )
-        if (settings.emailPreferenceFailed) Text(
-            stringResource(R.string.settings_email_failed),
+        settings.emailPreferenceFailure?.let { reason -> Text(
+            stringResource(R.string.error_with_reason, stringResource(R.string.err_email_choice), stringResource(reason)),
             Modifier.padding(horizontal = OliveSpace.lg).padding(bottom = OliveSpace.md)
                 .testTag("profile_email_notifications_failed")
                 .semantics { liveRegion = LiveRegionMode.Polite },
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium,
-        )
+        ) }
     }
 }
 
@@ -262,7 +262,7 @@ internal fun UpdateAppSection() {
     val scheme = MaterialTheme.colorScheme
     val subtitle = stringResource(
         when {
-            update.launchFailed -> R.string.app_update_failed
+            update.launchFailed -> R.string.err_update_open
             update.required -> R.string.app_update_required
             else -> R.string.settings_update_ready
         },

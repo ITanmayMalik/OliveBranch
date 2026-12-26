@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_fitness_heart_rate">心率</string>
+    <string name="fb_fitness_week">本周</string>
+    <string name="fb_fitness_week_average">日均 %1$s</string>
+    <string name="fb_fitness_goal_days">达标天数：%1$d / %2$d</string>
+    <string name="fb_fitness_start_workout">开始锻炼</string>
+    <string name="fb_fitness_kcal_left">还剩 %1$d 千卡</string>
+    <string name="fb_fitness_kcal_over">超出 %1$d 千卡</string>
+    <string name="fb_fitness_of">%1$s / %2$s</string>
+</resources>

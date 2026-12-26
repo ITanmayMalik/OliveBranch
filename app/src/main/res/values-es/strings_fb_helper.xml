@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helper_fb_staff_no_call">No se puede llamar al personal. Puedes enviar un mensaje escrito o de voz en un chat de ayuda.</string>
+    <string name="helper_fb_staff_chat_open">Ya tienes un chat de ayuda con el personal. Envía ahí un mensaje escrito o de voz.</string>
+    <string name="helper_fb_staff_chat_name">Ayuda del personal</string>
+    <string name="helper_fb_do_staff">Escribir al personal</string>
+    <string name="helper_fb_confirm_staff">Esto pide ayuda del personal ahora. Se abre un chat cuando alguien esté libre, para escribir o enviar mensajes de voz. No se puede llamar. No es un servicio de emergencia.</string>
+    <string name="helper_fb_ask_name">¿Cómo se llama?</string>
+    <string name="helper_fb_ask_relationship">¿Qué es %1$s para ti? Por ejemplo hermana o amigo. Puedes decir omitir.</string>
+    <string name="helper_fb_ask_reach">¿Cuál es el teléfono o correo de %1$s? Puedes decir omitir.</string>
+    <string name="helper_fb_reach_again">Necesito un teléfono o un correo. También puedes decir omitir o cancelar.</string>
+    <string name="helper_fb_ask_person">¿A quién añado? Escribe un nombre, o cancelar.</string>
+    <string name="helper_fb_ask_pet">¿Añado «%1$s» a «Personas que sufren abuso» en tus datos privados?</string>
+    <string name="helper_fb_cancelled">De acuerdo, no se guardó nada.</string>
+    <string name="helper_fb_already">Eso ya está guardado.</string>
+    <string name="helper_fb_too_long">Es demasiado largo para ese campo. Puedes editarlo en Configuración.</string>
+    <string name="helper_fb_profile_first">Primero completa tu nombre, fecha de nacimiento y ciudad en Configuración.</string>
+    <string name="helper_fb_bad_email">Ese correo no parece correcto. Puedes cambiarlo en Configuración.</string>
+    <string name="helper_fb_bad_birthday">Escribe la fecha como año-mes-día, como 1990-03-14.</string>
+    <string name="helper_fb_settings_only">Puedes cambiar eso en Configuración.</string>
+    <string name="helper_fb_do_profile">Guardar cambio</string>
+    <string name="helper_fb_confirm_profile">«%1$s» se guardará así:\n%2$s\nSe sincroniza con tu cuenta.</string>
+    <string name="helper_fb_confirm_relationship">Relación: %1$s</string>
+    <string name="helper_fb_done_profile">Guardado en tus datos privados.</string>
+    <string name="helper_fb_save_unsure">No pude confirmar que se guardó. Revisa tu perfil.</string>
+    <string name="helper_fb_contacts_title">Contactos seguros</string>
+    <string name="helper_fb_contacts_summary">Tus personas de confianza, en su propia página.</string>
+    <string name="helper_fb_hotlines_title">Líneas de ayuda</string>
+    <string name="helper_fb_hotlines_summary">Líneas de crisis y servicios locales.</string>
+    <string name="helper_fb_open_contacts">Abrir contactos seguros</string>
+    <string name="helper_fb_open_chats">Tus chats abiertos:</string>
+</resources>

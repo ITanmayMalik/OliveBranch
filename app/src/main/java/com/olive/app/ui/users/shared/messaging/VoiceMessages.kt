@@ -65,12 +65,17 @@ internal fun VoiceMessageUploadStatus(upload: MediaUploadPresentation? = null, o
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            stringResource(if (failed) R.string.voice_send_failed else R.string.voice_sending),
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodySmall,
-            color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        val color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(if (failed) R.string.voice_send_failed else R.string.voice_sending),
+                style = MaterialTheme.typography.bodySmall,
+                color = color,
+            )
+            upload?.error?.takeIf { failed }?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = color)
+            }
+        }
         if (failed && onRetry != null) TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
     }
 }
@@ -139,7 +144,7 @@ internal fun VoiceMessageComposer(
         if (recording.start()) {
             startedAt = SystemClock.elapsedRealtime()
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        } else feedback = R.string.voice_failed
+        } else feedback = R.string.fb_errchat_mic_start
     }
 
     /**
@@ -154,7 +159,7 @@ internal fun VoiceMessageComposer(
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         if (draft == null) {
             recording.discard()
-            feedback = R.string.voice_failed
+            feedback = R.string.fb_errchat_mic_short
         }
     }
 
@@ -244,7 +249,7 @@ internal fun VoiceMessageComposer(
 
         content(active || draft != null) {
             val tint = MaterialTheme.colorScheme.primary
-            IconButton(
+            androidx.compose.material3.IconButton(
                 onClick = {
                     if (active) stop()
                     else withMicrophonePermission(::start)
@@ -269,6 +274,23 @@ internal fun VoiceMessageComposer(
                 }
             }
         }
+    }
+}
+
+/** The mic while voice messages cannot be recorded: in place but off, with no circle behind it. */
+@Composable
+internal fun VoiceMessageButtonUnavailable() {
+    androidx.compose.material3.IconButton(
+        onClick = {},
+        enabled = false,
+        modifier = Modifier.size(48.dp).testTag("record_voice_message"),
+    ) {
+        Icon(
+            Icons.Outlined.Mic,
+            contentDescription = stringResource(R.string.voice_record),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp),
+        )
     }
 }
 
@@ -356,7 +378,7 @@ private fun VoiceAudioButton(
     var duration by remember(initialDuration) { mutableIntStateOf(initialDuration) }
     var position by remember { mutableIntStateOf(0) }
     var speed by remember { mutableFloatStateOf(1f) }
-    var failed by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf<Int?>(null) }
     var generation by remember { mutableIntStateOf(0) }
 
     /**
@@ -403,16 +425,16 @@ private fun VoiceAudioButton(
                         playing = !playing
                     }.onFailure {
                         release()
-                        failed = true
+                        failed = R.string.fb_errchat_voice_play
                     }
                 } else {
                     val token = generation
-                    failed = false
+                    failed = null
                     load { file ->
                         if (token != generation) {
                             if (deleteOnClose) file?.delete()
                         } else if (file == null) {
-                            failed = true
+                            failed = R.string.fb_errchat_voice_download
                         } else {
                             localFile = file
                             runCatching {
@@ -425,7 +447,7 @@ private fun VoiceAudioButton(
                                 }
                                 next.setOnErrorListener { _, _, _ ->
                                     release()
-                                    failed = true
+                                    failed = R.string.fb_errchat_voice_play
                                     true
                                 }
                                 next.prepare()
@@ -434,7 +456,7 @@ private fun VoiceAudioButton(
                                 playing = true
                             }.onFailure {
                                 release()
-                                failed = true
+                                failed = R.string.fb_errchat_voice_play
                             }
                         }
                     }
@@ -455,7 +477,7 @@ private fun VoiceAudioButton(
             )
             Text(
                 when {
-                    failed -> stringResource(R.string.voice_play_failed)
+                    failed != null -> stringResource(failed!!)
                     duration <= 0 -> stringResource(R.string.voice_message)
                     else -> voiceTime(if (playing || position > 0) position else duration)
                 },

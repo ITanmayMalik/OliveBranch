@@ -48,7 +48,7 @@
     <string name="ui_value_of_value_required">%1$s من %2$s مطلوب</string>
     <string name="ui_set_your_private_entry">قم بتعيين الإدخال الخاص بك</string>
     <string name="ui_choose_your_trigger_word">اختر كلمة الزناد الخاصة بك.</string>
-    <string name="ui_invalid_trigger">مشغل غير صالح</string>
+    <string name="ui_invalid_trigger">استخدم من 3 إلى 64 حرفاً</string>
     <string name="ui_3_64_characters">3-64 حرفًا</string>
     <string name="ui_personal_details">التفاصيل الشخصية</string>
     <string name="ui_contact_details">تفاصيل الاتصال</string>
@@ -57,7 +57,7 @@
     <string name="ui_birthday_required">مطلوب عيد ميلاد</string>
     <string name="ui_email_required">البريد الإلكتروني (مطلوب)</string>
     <string name="ui_invalid_email">بريد إلكتروني غير صالح</string>
-<string name="ui_invalid_pin">رقم التعريف الشخصي غير صالح</string>
+<string name="ui_invalid_pin">استخدم من 4 إلى 6 أرقام</string>
     <string name="ui_4_6_digits">4-6 أرقام</string>
     <string name="ui_pins_differ">تختلف أرقام التعريف الشخصية</string>
     <string name="ui_pins_match">أرقام التعريف الشخصية متطابقة</string>
@@ -146,9 +146,9 @@
     <string name="ui_invalid_username_10e538">اسم المستخدم غير صالح.</string>
     <string name="ui_invalid_password_a2df22">كلمة المرور غير صالحة.</string>
     <string name="ui_password_required_ec4e2c">كلمة المرور مطلوبة.</string>
-    <string name="ui_this_value_account_has_not_been_provisioned_by_an_administrator">لم يتم توفير حساب %1$s هذا بواسطة المسؤول.</string>
+    <string name="ui_this_value_account_has_not_been_provisioned_by_an_administrator">لم يكتمل إعداد حساب %1$s هذا بعد. اطلب من أحد المسؤولين إكمال إنشائه.</string>
     <string name="ui_this_account_is_registered_as_value_select_that_account_type_to_s">تم تسجيل هذا الحساب باسم %1$s. حدد نوع الحساب هذا لتسجيل الدخول.</string>
-    <string name="ui_account_type_mismatch">نوع الحساب غير متطابق.</string>
+    <string name="ui_account_type_mismatch">تغيّر نوع الحساب أثناء الإعداد. ارجع واختره مرة أخرى.</string>
     <string name="ui_the_trigger_word_could_not_be_saved_retry_here">لا يمكن حفظ كلمة التشغيل. أعد المحاولة هنا.</string>
     <string name="ui_unable_to_load_this_conversation_value">غير قادر على تحميل هذه المحادثة. %1$s</string>
     <string name="ui_enter_your_account_password_to_reconnect_friends_and_messages">أدخل كلمة مرور حسابك لإعادة الاتصال بالأصدقاء والرسائل.</string>

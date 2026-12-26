@@ -1,7 +1,9 @@
 // User role, the optional profile photo with initials as the fallback.
 package com.olive.app.ui.users.shared.onboarding
 
+import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.ProfilePhotoStore
 import com.olive.app.data.account.prepareProfilePhoto
+import com.olive.app.data.errors.errorWithReason
 import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.Muted
@@ -74,6 +77,15 @@ import kotlinx.coroutines.withContext
 internal class ProfilePhotoState(val uid: String?, val store: ProfilePhotoStore) {
     var image by mutableStateOf<ImageBitmap?>(null)
 }
+
+/** The chosen file is not a picture this phone can open. */
+private class UnreadablePhotoException : IllegalStateException("Unreadable photo")
+
+/** Says why a profile picture was not saved. */
+private fun photoFailure(context: Context, error: Throwable): String =
+    if (error is UnreadablePhotoException || error is ImageDecoder.DecodeException) {
+        context.getString(R.string.err_photo_unreadable)
+    } else context.errorWithReason(R.string.err_photo_save, error)
 
 /** Turns saved bytes into something Compose can draw, or null when they are unreadable. */
 private fun decodePhoto(bytes: ByteArray): ImageBitmap? =
@@ -160,7 +172,7 @@ internal fun EditableProfilePhoto(
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
     var working by remember(photo) { mutableStateOf(false) }
-    var failed by remember(photo) { mutableStateOf(false) }
+    var failure by remember(photo) { mutableStateOf<String?>(null) }
     var sheetOpen by remember(photo) { mutableStateOf(false) }
     var cameraOpen by remember(photo) { mutableStateOf(false) }
 
@@ -171,7 +183,7 @@ internal fun EditableProfilePhoto(
             return
         }
         working = true
-        failed = false
+        failure = null
         scope.launch {
             val result = withContext(NonCancellable + Dispatchers.IO) {
                 try {
@@ -181,7 +193,7 @@ internal fun EditableProfilePhoto(
                 }
             }
             result.onSuccess { photo.image = it }
-            failed = result.isFailure
+            failure = result.exceptionOrNull()?.let { photoFailure(context, it) }
             working = false
         }
     }
@@ -191,7 +203,7 @@ internal fun EditableProfilePhoto(
         val owner = uid ?: return@rememberLauncherForActivityResult
         if (uri != null) change {
             val bytes = prepare?.invoke(uri) ?: prepareProfilePhoto(context, uri)
-            val image = checkNotNull(decodePhoto(bytes))
+            val image = decodePhoto(bytes) ?: throw UnreadablePhotoException()
             photo.store.save(owner, bytes)
             image
         }
@@ -199,13 +211,13 @@ internal fun EditableProfilePhoto(
 
     /** Opens the system photo picker while keeping the private session unlocked. */
     fun launchPicker() {
-        failed = false
+        failure = null
         session.beginExternalFilePicker()
         runCatching {
             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }.onFailure {
             session.endExternalFilePicker()
-            failed = true
+            failure = context.getString(R.string.err_photo_picker)
         }
     }
 
@@ -219,7 +231,7 @@ internal fun EditableProfilePhoto(
         change(cleanup = { tempFile.delete() }) {
             val uri = Uri.fromFile(tempFile)
             val bytes = prepare?.invoke(uri) ?: prepareProfilePhoto(context, uri)
-            val image = checkNotNull(decodePhoto(bytes))
+            val image = decodePhoto(bytes) ?: throw UnreadablePhotoException()
             photo.store.save(owner, bytes)
             image
         }
@@ -265,13 +277,13 @@ internal fun EditableProfilePhoto(
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyMedium,
         )
-        if (failed) Text(
-            stringResource(R.string.profile_photo_failed),
+        failure?.let { Text(
+            it,
             modifier = Modifier.testTag("profile_photo_failed").semantics { liveRegion = LiveRegionMode.Polite },
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
-        )
+        ) }
         if (showPrivacyNote) Text(
             stringResource(R.string.v4_photo_private),
             color = Muted,
@@ -295,7 +307,7 @@ internal fun EditableProfilePhoto(
                     divider = true,
                     onClick = {
                         sheetOpen = false
-                        failed = false
+                        failure = null
                         cameraOpen = true
                     },
                 )

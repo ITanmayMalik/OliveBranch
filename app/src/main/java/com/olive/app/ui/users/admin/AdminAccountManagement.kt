@@ -1,6 +1,7 @@
 // Shows account records and controls for admins.
 package com.olive.app.ui.users.admin
 
+import com.olive.app.ui.users.staff.reasonedText
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
@@ -206,7 +207,9 @@ internal fun AdminAccounts(
                 }
             }
             item("account_status") {
-                session.adminAccountsError?.let { AccessibleMessage(stringResource(it)) }
+                session.adminAccountsError?.let {
+                    AccessibleMessage(reasonedText(it, session.runtime.adminPreloader.accountsErrorReason))
+                }
                 Status(session)
             }
         }
@@ -424,6 +427,7 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
     var situation by remember { mutableStateOf("") }
     var showErrors by remember { mutableStateOf(false) }
     var shakeAttempt by remember { mutableIntStateOf(0) }
+    var submitted by remember { mutableStateOf(false) }
     val orgRole = role in setOf(AccountRole.STAFF, AccountRole.ADMIN)
     val usernameError = if (showErrors && !InputPolicy.validUsername(username)) {
         uiText(R.string.ui_invalid_username)
@@ -567,10 +571,17 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                         }
                     }
                     }
+                    // The form stays open until the server answers, so a refusal can be fixed and sent again.
+                    if (submitted) {
+                        if (session.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        else session.message?.let {
+                            AccessibleMessage(it, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
             },
             confirmButton = {
-                Button(onClick = create@{
+                Button(enabled = !session.busy, onClick = create@{
                     showBirthdayErrors = birthday.isNotEmpty() && !InputPolicy.validDob(birthday)
                     val emailValid = !orgRole || email.isBlank() || InputPolicy.validEmail(email.trim())
                     val validCredentials = InputPolicy.validUsername(username) &&
@@ -581,6 +592,7 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                         shakeAttempt += 1
                         return@create
                     }
+                    submitted = true
                     session.createManagedAccount(
                         AdminAccountDraft(
                             username = username,
@@ -594,9 +606,9 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                             affectedNames = affected,
                             abuserName = abuser,
                             situation = situation
-                        )
+                        ),
+                        onCreated = onDismiss,
                     )
-                    onDismiss()
                 }) { Text(stringResource(R.string.create)) }
             },
             dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })

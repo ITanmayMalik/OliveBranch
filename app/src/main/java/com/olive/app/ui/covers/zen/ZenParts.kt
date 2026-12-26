@@ -1,9 +1,8 @@
-// Small glass building blocks shared by the Zen pages.
+// Small building blocks shared by the Zen pages.
 package com.olive.app.ui.covers.zen
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,10 +22,15 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.Air
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.SelfImprovement
+import androidx.compose.material.icons.outlined.Spa
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -34,20 +38,22 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.olive.app.ui.covers.CoverSegmented
+import com.olive.app.R
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
+import com.olive.app.ui.shared.OliveIconButton as IconButton
 
 /** Scrolling page that keeps lines readable on wide screens. */
 @Composable
@@ -60,35 +66,24 @@ internal fun ZenPage(
         Column(
             Modifier.widthIn(max = 640.dp).fillMaxSize().testTag(tag).oliveScrollbar(scroll).verticalScroll(scroll)
                 .padding(horizontal = OliveSpace.lg).padding(top = OliveSpace.sm, bottom = OliveSpace.xxl),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.section),
             content = content,
         )
     }
 }
 
-/** Raised glass card with an optional small heading. */
+/** Heading of a part of a page. */
 @Composable
-internal fun ZenCard(modifier: Modifier = Modifier, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxWidth().oliveGlass(oliveCorners(26.dp), 8.dp).padding(OliveSpace.lg),
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
-    ) {
-        if (title != null) Text(
-            title,
-            Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleMedium,
-        )
-        content()
-    }
+internal fun ZenHeading(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier.fillMaxWidth().semantics { heading() },
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.SemiBold,
+    )
 }
 
-/**
- * Lets the person pick one option. The options wrap when text is enlarged.
- *
- * @param label Visible text of an option.
- * @param tag Test tag of an option.
- * @param segmented Shows a few short options as one sliding switch.
- */
+/** Lets the person pick one short option. The options wrap when text is enlarged. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun <T> ZenChoices(
@@ -98,36 +93,30 @@ internal fun <T> ZenChoices(
     enabled: Boolean,
     label: @Composable (T) -> String,
     tag: (T) -> String,
-    segmented: Boolean = false,
     onSelect: (T) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        if (segmented) CoverSegmented(
-            options = options.map { label(it) },
-            tags = options.map(tag),
-            selectedIndex = options.indexOf(selected),
-            onSelect = { if (enabled) onSelect(options[it]) },
-        ) else FlowRow(
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+        ZenHeading(title)
+        FlowRow(
             Modifier.fillMaxWidth().selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
             options.forEach { option ->
                 val chosen = option == selected
-                val fill = Modifier.clip(OlivePill).background(if (chosen) colors.primary else ElevatedPaper)
-                    .border(1.dp, if (chosen) colors.primary else colors.outline, OlivePill)
                 Box(
-                    fill.selectable(chosen, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(option) })
-                        .testTag(tag(option)).heightIn(min = 48.dp).widthIn(min = 56.dp)
-                        .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
+                    Modifier.clip(ZenPetalSmall)
+                        .background(if (chosen) colors.primary else colors.primaryContainer)
+                        .selectable(chosen, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(option) })
+                        .testTag(tag(option)).heightIn(min = 52.dp).widthIn(min = 60.dp)
+                        .padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         label(option),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (chosen) colors.onPrimary else colors.onSurface,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (chosen) colors.onPrimary else colors.onPrimaryContainer,
                     )
                 }
             }
@@ -135,33 +124,72 @@ internal fun <T> ZenChoices(
     }
 }
 
-/** Glass row that opens one practice. */
+/** Icon and colour that stand for a practice everywhere in the app. */
+internal val ZenPractice.icon: ImageVector
+    get() = when (this) {
+        is ZenPractice.Breathe -> Icons.Outlined.Air
+        is ZenPractice.Timer -> Icons.Outlined.Timer
+        is ZenPractice.Guide -> Icons.Outlined.SelfImprovement
+        ZenPractice.Grounding -> Icons.Outlined.Spa
+        ZenPractice.WindDown -> Icons.Outlined.Bedtime
+    }
+
+internal val ZenPractice.hue: ZenHue
+    get() = when (this) {
+        is ZenPractice.Breathe -> ZenHue.BLUE
+        is ZenPractice.Timer -> ZenHue.CORAL
+        is ZenPractice.Guide -> ZenHue.VIOLET
+        ZenPractice.Grounding -> ZenHue.ROSE
+        ZenPractice.WindDown -> ZenHue.GOLD
+    }
+
+/** Open row, without a card, for one practice. The heart keeps it at the top of the home page. */
 @Composable
 internal fun ZenPracticeRow(
+    practice: ZenPractice,
     title: String,
     detail: String,
-    icon: ImageVector,
-    tint: Color,
+    favourite: Boolean,
     enabled: Boolean,
+    onFavourite: () -> Unit,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    val source = rememberOliveInteraction()
-    Row(
-        modifier.fillMaxWidth().olivePress(source, enabled).oliveGlass(oliveCorners(22.dp), 6.dp)
-            .clickable(source, ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = 68.dp).padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
-        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        OliveIconBadge(icon, tint, 46.dp)
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val dark = LocalOliveDark.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).clip(ZenPetalSmall)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .testTag("zen_practice_${practice.id}").heightIn(min = 64.dp).padding(vertical = OliveSpace.sm),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(46.dp).clip(ZenPetalSmall)
+                    .background(if (dark) practice.hue.darkSoft else practice.hue.lightSoft),
+                contentAlignment = Alignment.Center,
+            ) { Icon(practice.icon, null, Modifier.size(24.dp), tint = practice.hue.accent(dark)) }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    detail,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
+        ZenHeart(favourite, title, enabled, "zen_favourite_${practice.id}", onFavourite)
+    }
+}
+
+/** Heart that marks or unmarks a favourite. */
+@Composable
+internal fun ZenHeart(on: Boolean, name: String, enabled: Boolean, tag: String, onToggle: () -> Unit) {
+    IconButton(onToggle, Modifier.size(48.dp).testTag(tag), enabled) {
         Icon(
-            Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (on) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+            stringResource(if (on) R.string.zen_favourite_remove else R.string.zen_favourite_add, name),
+            Modifier.size(24.dp),
+            tint = if (on) ZenHue.ROSE.accent(LocalOliveDark.current) else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Why something failed. Shown on every screen, cover apps included, so none of these names the private app. -->
+    <string name="error_reason_offline">Vous êtes hors ligne. Connectez-vous à Internet, puis réessayez.</string>
+    <string name="error_reason_timeout">Cela a pris trop de temps. Vérifiez votre connexion Internet, puis réessayez.</string>
+    <string name="error_reason_unavailable">Le service ne répond pas. Vérifiez votre connexion Internet ou réessayez dans quelques minutes.</string>
+    <string name="error_reason_denied">Ce compte n’est pas autorisé à faire cela. Si cela semble être une erreur, déconnectez-vous puis reconnectez-vous.</string>
+    <string name="error_reason_phone_permission">Votre téléphone a bloqué cette action. Autorisez-la dans les autorisations de l’application, dans les paramètres Android, puis réessayez.</string>
+    <string name="error_reason_signed_out">Votre session a pris fin. Reconnectez-vous, puis réessayez.</string>
+    <string name="error_reason_not_found">Cet élément n’existe plus. Actualisez la page, puis réessayez.</string>
+    <string name="error_reason_exists">C’est déjà utilisé. Choisissez-en un autre.</string>
+    <string name="error_reason_too_large">C’est trop volumineux. Choisissez quelque chose de plus petit, puis réessayez.</string>
+    <string name="error_reason_storage_full">Votre téléphone n’a plus d’espace. Libérez de l’espace, puis réessayez.</string>
+    <string name="error_reason_too_many">Trop de tentatives. Attendez quelques minutes, puis réessayez.</string>
+    <string name="error_reason_credentials">Les identifiants ne correspondent pas. Vérifiez-les, puis réessayez.</string>
+    <string name="error_reason_weak_password">Ce mot de passe est trop facile à deviner. Choisissez-en un plus long avec des lettres, des chiffres et des symboles.</string>
+    <string name="error_reason_rejected">Un élément de cette demande n’a pas été accepté. Vérifiez votre saisie, puis réessayez.</string>
+    <string name="error_reason_changed">Cela a changé ou n’est pas encore prêt. Actualisez la page, puis réessayez.</string>
+    <string name="error_reason_unknown">L’application a rencontré un problème inattendu. Fermez-la, rouvrez-la et réessayez. Si cela continue, mettez-la à jour.</string>
+    <!-- Joins what failed with why. -->
+    <string name="error_with_reason">%1$s %2$s</string>
+    <!-- What failed. Each is followed by one of the reasons above. -->
+    <string name="err_sign_in">La connexion n’a pas abouti.</string>
+    <string name="err_create_account">La création du compte n’est pas terminée.</string>
+    <string name="err_profile_setup">Votre compte est prêt, mais votre profil n’a pas été enregistré.</string>
+    <string name="err_pin_save">Votre NIP n’a pas été enregistré.</string>
+    <string name="err_trigger_save">Votre mot déclencheur n’a pas été enregistré.</string>
+    <string name="err_account_settings">Les paramètres de votre compte n’ont pas été enregistrés.</string>
+    <string name="err_profile_save">Les modifications de votre profil n’ont pas été enregistrées.</string>
+    <string name="err_email_choice">Ce changement d’e-mail n’a pas pu être confirmé.</string>
+    <string name="err_cover_change">Votre application de couverture n’a pas changé.</string>
+    <string name="err_sync">Enregistré sur ce téléphone, mais pas encore en ligne.</string>
+    <string name="err_refresh_account">Les dernières modifications de votre compte n’ont pas été chargées.</string>
+    <string name="err_password_change">Votre mot de passe n’a pas changé.</string>
+    <string name="err_entry_settings">Vos paramètres d’accès n’ont pas changé.</string>
+    <string name="err_cover_send">L’envoi n’a pas abouti.</string>
+    <string name="err_photo_save">Cette image n’a pas été enregistrée.</string>
+    <string name="err_update_download">La mise à jour n’a pas été téléchargée.</string>
+    <!-- Messages that already hold both the reason and the next step. -->
+    <string name="err_login_mismatch">Ce nom d’utilisateur et ce mot de passe ne correspondent pas. Vérifiez les deux, puis réessayez.</string>
+    <string name="err_account_type">Ce compte est d’un autre type. Revenez en arrière, choisissez son type de compte, puis connectez-vous.</string>
+    <string name="err_username_new">Utilisez 8 à 24 lettres, chiffres ou traits de soulignement, dont au moins 1 lettre.</string>
+    <string name="err_username_existing">Vérifiez le nom d’utilisateur. Il contient 4 à 24 lettres, chiffres ou traits de soulignement.</string>
+    <string name="err_email_login">Vérifiez l’adresse e-mail. Elle ressemble à nom@example.com.</string>
+    <string name="err_password_missing">Saisissez votre mot de passe.</string>
+    <string name="err_current_password">Votre mot de passe actuel est incorrect. Vérifiez-le, puis réessayez.</string>
+    <string name="err_photo_unreadable">Cette image est illisible. Choisissez une image JPG ou PNG.</string>
+    <string name="err_photo_picker">Votre téléphone n’a pas ouvert le sélecteur de photos. Prenez plutôt une photo.</string>
+    <string name="err_update_server">La mise à jour n’est pas sur le serveur pour le moment. Réessayez dans quelques minutes.</string>
+    <string name="err_update_damaged">La mise à jour est arrivée endommagée et n’a pas été utilisée. Téléchargez-la de nouveau.</string>
+    <string name="err_update_settings">Votre téléphone n’a pas ouvert ce réglage. Dans les paramètres Android, autorisez cette application à installer des applications, puis réessayez.</string>
+    <string name="err_update_installer">Votre téléphone n’a pas pu ouvrir le programme d’installation. Redémarrez-le, puis réessayez.</string>
+    <string name="err_update_open">La page de mise à jour ne s’est pas ouverte. Fermez l’application, rouvrez-la, puis réessayez.</string>
+</resources>

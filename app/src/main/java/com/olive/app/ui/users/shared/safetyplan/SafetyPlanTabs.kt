@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -69,6 +70,7 @@ import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.isMotionEnabled
+import com.olive.app.ui.shared.olivePress
 import com.olive.app.ui.shared.oliveReadableTint
 import com.olive.app.ui.shared.oliveTintWash
 import com.olive.app.ui.shared.walkthroughTarget
@@ -104,8 +106,8 @@ internal fun SafetyPlanSegmentedTabs(
             .selectableGroup()
             .height(IntrinsicSize.Min)
             .drawBehind {
-                // Draw a sleek 38dp visual segmented pill centered inside the 48dp touch height.
-                val verticalInset = 5.dp.toPx()
+                // Draw the segmented pill just inside the touch height.
+                val verticalInset = 3.dp.toPx()
                 val trackHeight = (size.height - verticalInset * 2f).coerceAtLeast(28.dp.toPx())
                 val trackTop = (size.height - trackHeight) / 2f
                 val trackOutline = OlivePill.createOutline(Size(size.width, trackHeight), layoutDirection, this)
@@ -132,6 +134,7 @@ internal fun SafetyPlanSegmentedTabs(
         ).forEach { (isBackup, labelRes, meta) ->
             val (complete, tag) = meta
             val selected = backup == isBackup
+            val source = remember { MutableInteractionSource() }
             val content by animateColorAsState(
                 if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
                 if (motion) tween(180) else snap(),
@@ -141,9 +144,13 @@ internal fun SafetyPlanSegmentedTabs(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(OlivePill)
-                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(isBackup) })
-                    .heightIn(min = 48.dp)
+                    .olivePress(source)
+                    // No ripple or focus ring, which would show as a grey outline around the pill.
+                    .selectable(
+                        selected = selected, interactionSource = source, indication = null,
+                        role = Role.Tab, onClick = { onSelect(isBackup) },
+                    )
+                    .heightIn(min = 54.dp)
                     .padding(horizontal = OliveSpace.sm, vertical = OliveSpace.sm)
                     .walkthroughTarget(tag)
                     .testTag(tag)
@@ -154,19 +161,19 @@ internal fun SafetyPlanSegmentedTabs(
                 Text(
                     stringResource(labelRes),
                     modifier = Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     color = content,
                     textAlign = TextAlign.Center,
                 )
-                if (complete) Icon(Icons.Outlined.Check, null, Modifier.size(16.dp), tint = content)
+                if (complete) Icon(Icons.Outlined.Check, null, Modifier.size(18.dp), tint = content)
             }
         }
     }
 }
 
 /**
- * Scrollable compact section tabs with a 48dp touch area. The solid green tab is the section on screen,
+ * Scrollable section tabs with a 48dp touch area. The solid green tab is the section on screen,
  * and a check marks a finished one.
  *
  * @param selected Index of the section being shown.
@@ -210,12 +217,17 @@ internal fun SafetySectionTabs(
             )
             val requester = remember { BringIntoViewRequester() }
             LaunchedEffect(active) { if (active) requester.bringIntoView() }
+            val source = remember { MutableInteractionSource() }
             Box(
                 Modifier
                     .bringIntoViewRequester(requester)
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = 52.dp)
                     .widthIn(min = 48.dp)
-                    .selectable(selected = active, enabled = enabled, role = Role.Tab, onClick = { onSelect(index) })
+                    .olivePress(source, enabled)
+                    .selectable(
+                        selected = active, interactionSource = source, indication = null,
+                        enabled = enabled, role = Role.Tab, onClick = { onSelect(index) },
+                    )
                     .testTag("safety_jump_$section")
                     .semantics { if (done) stateDescription = completeLabel },
                 contentAlignment = Alignment.Center,
@@ -225,12 +237,12 @@ internal fun SafetySectionTabs(
                         .clip(OlivePill)
                         .background(fill)
                         .border(1.dp, if (active) scheme.primary else scheme.outline, OlivePill)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(if (done) Icons.Outlined.Check else safetySectionIcon(section), null, Modifier.size(15.dp), tint = content)
-                    Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = content, maxLines = 1)
+                    Icon(if (done) Icons.Outlined.Check else safetySectionIcon(section), null, Modifier.size(18.dp), tint = content)
+                    Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
                 }
             }
         }

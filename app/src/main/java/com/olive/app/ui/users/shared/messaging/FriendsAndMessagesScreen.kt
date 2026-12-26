@@ -126,7 +126,8 @@ internal fun MessagesScreen(
             else -> wtInviteOpen = false
         }
     }
-    CompositionLocalProvider(LocalInboxQuickExit provides chatExit) {
+    SyncChatPictures(session, currentUid)
+    CompositionLocalProvider(LocalInboxQuickExit provides chatExit, LocalChatViewer provides session.accountRole) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 720.dp
             // Wide screens place the conversation list and open chat beside each other.

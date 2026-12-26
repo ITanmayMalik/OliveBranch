@@ -12,6 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,7 +77,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.SafeContact
@@ -111,6 +115,7 @@ import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.OliveTrack
 import com.olive.app.ui.shared.isMotionEnabled
 import com.olive.app.ui.shared.oliveBlockShape
+import com.olive.app.ui.shared.olivePress
 import java.util.UUID
 
 /** Icon representing each safety plan checklist section. */
@@ -261,33 +266,34 @@ internal fun SafetyChecklistSection(
                 .heightIn(min = 56.dp)
                 .testTag("safety_heading_$fieldKey")
                 .clickable(role = Role.Button) { expanded = !expanded }
-                .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md)
+                .padding(horizontal = OliveSpace.md, vertical = 2.dp)
                 .semantics { stateDescription = if (expanded) expandedLabel else collapsedLabel },
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
-            OliveShapeIcon(icon, block, OliveShapes.Flower, size = 48.dp, solid = true)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() },
-                )
-                // An open section shows this count beside its progress bar.
-                if (!expanded && section != "contacts" && items.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.safety_prepared_count, prepared, items.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Ink,
-                    )
-                }
-            }
-            if (items.isNotEmpty() && prepared == items.size && section != "contacts") Icon(
-                Icons.Filled.CheckCircle,
-                contentDescription = stringResource(R.string.safety_conflict_complete),
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.primary,
+            OliveShapeIcon(icon, block, OliveShapes.Flower, size = 36.dp, solid = true)
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
+            if (section != "contacts" && items.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.safety_prepared_count, prepared, items.size),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Ink,
+                )
+            }
+            if (items.isNotEmpty() && prepared == items.size && section != "contacts") {
+                // Spoken as text so the section title and count are still read.
+                val complete = stringResource(R.string.safety_conflict_complete)
+                Icon(
+                    Icons.Filled.CheckCircle,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp).semantics { text = AnnotatedString(complete) },
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
             Icon(
                 if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                 contentDescription = null,
@@ -300,11 +306,11 @@ internal fun SafetyChecklistSection(
             exit = if (motion) fadeOut(tween(120)) + shrinkVertically(tween(150)) else fadeOut(snap()),
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(start = OliveSpace.lg, end = OliveSpace.lg, bottom = OliveSpace.md),
-                verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                Modifier.fillMaxWidth().padding(start = OliveSpace.sm, end = OliveSpace.sm, bottom = OliveSpace.sm),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (section != "contacts") SafetyChecklistProgress(prepared, items.size)
-                safetySectionHint(section)?.let {
+                // The prompt is only for an unanswered section.
+                safetySectionHint(section)?.takeIf { items.none { item -> item.text.isNotBlank() } }?.let {
                     Text(
                         stringResource(it),
                         style = MaterialTheme.typography.bodySmall,
@@ -366,10 +372,12 @@ internal fun SafetyChecklistSection(
                 }
                 if (section != "contacts" && editable) {
                     val addDescription = stringResource(R.string.safety_add_to_section, title)
+                    val source = remember { MutableInteractionSource() }
                     Box(
                         Modifier
-                            .heightIn(min = 48.dp)
-                            .clickable(role = Role.Button) {
+                            .heightIn(min = 52.dp)
+                            .olivePress(source)
+                            .clickable(interactionSource = source, indication = null, role = Role.Button) {
                                 val added = SafetyChecklistItem(UUID.randomUUID().toString(), "")
                                 update(items + added)
                                 openItemId = added.id
@@ -384,14 +392,14 @@ internal fun SafetyChecklistSection(
                                 .clip(OlivePill)
                                 .background(ElevatedPaper)
                                 .border(1.dp, MaterialTheme.colorScheme.outline, OlivePill)
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Icon(Icons.Outlined.Add, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Outlined.Add, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                             Text(
                                 stringResource(R.string.safety_add_item),
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
@@ -477,124 +485,103 @@ private fun ChecklistRow(
 ) {
     val empty = stringResource(R.string.safety_empty_item)
     val name = item.text.ifBlank { empty }
-    // White step card on the section's colour block. A ticked step keeps its line through and a filled check.
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(ElevatedPaper)
-            .padding(start = OliveSpace.xs, end = OliveSpace.xs),
-        verticalAlignment = Alignment.Top,
-    ) {
-        ReminderCheck(
-            checked = item.checked,
-            onCheckedChange = if (editable) onChecked else null,
-            modifier = Modifier.testTag("safety_check_${sectionKey}_$index")
-                .semantics { contentDescription = name },
-        )
-        Column(
-            Modifier.weight(1f).padding(vertical = OliveSpace.xs),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
-        ) {
-            val shape = RoundedCornerShape(16.dp)
-            val open = if (editable) Modifier.clip(shape)
+    // One line per step on a white card: check, text, then attach and delete.
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ElevatedPaper)) {
+        // Editable document rows offer an attach button beside delete.
+        val canUpload = sectionKey.substringAfter('_') == "documents" && attachmentsEditable && onUploadDocument != null
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            ReminderCheck(
+                checked = item.checked,
+                onCheckedChange = if (editable) onChecked else null,
+                modifier = Modifier.testTag("safety_check_${sectionKey}_$index")
+                    .semantics { contentDescription = name },
+            )
+            val open = if (editable) Modifier.clip(RoundedCornerShape(12.dp))
                 .clickable(
                     onClickLabel = stringResource(R.string.plan4_edit),
                     role = Role.Button,
                     onClick = onOpen,
                 ) else Modifier.semantics(mergeDescendants = true) {}
             Row(
-                Modifier.fillMaxWidth()
+                Modifier.weight(1f)
                     .testTag(if (index == 0) "safety_$sectionKey" else "safety_${sectionKey}_${item.id}")
                     .then(open)
-                    .heightIn(min = 48.dp)
-                    .padding(horizontal = if (editable) OliveSpace.md else 0.dp, vertical = 10.dp),
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = OliveSpace.xs, vertical = OliveSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
             ) {
+                // Read-only viewers cannot open the answer, so their text is never cut off.
                 Text(
                     name,
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (item.checked || item.text.isBlank()) Muted else Ink,
                     textDecoration = if (item.checked) TextDecoration.LineThrough else null,
+                    maxLines = if (editable) 2 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                if (editable) Icon(
+                if (editable && !canUpload) Icon(
                     Icons.Outlined.Edit,
                     null,
                     Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
-            // Editable document rows offer a compact attachment pill inside a 48dp touch area.
-            if (sectionKey.substringAfter('_') == "documents" && attachmentsEditable && onUploadDocument != null) {
+            if (canUpload) {
                 val uploadDescription = stringResource(R.string.safety_upload_for, name)
-                Box(
-                    Modifier
-                        .heightIn(min = 48.dp)
-                        .clickable(role = Role.Button, onClick = onUploadDocument)
-                        .testTag("safety_upload_${sectionKey}_$index")
+                IconButton(
+                    onClick = { onUploadDocument?.invoke() },
+                    modifier = Modifier.testTag("safety_upload_${sectionKey}_$index")
                         .semantics { contentDescription = uploadDescription },
-                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    Row(
-                        Modifier
-                            .clip(OlivePill)
-                            .background(ElevatedPaper)
-                            .border(1.dp, MaterialTheme.colorScheme.outline, OlivePill)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(Icons.Outlined.Attachment, null, Modifier.size(15.dp), tint = Ink)
-                        Text(
-                            stringResource(R.string.safety_upload_document),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Ink,
-                        )
-                    }
+                    Icon(Icons.Outlined.Attachment, null, Modifier.size(24.dp), tint = Ink)
                 }
             }
-            attachments.forEach { document ->
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+            // Editing controls are hidden from read-only safety plan viewers.
+            if (editable) {
+                val removeLabel = stringResource(R.string.safety_remove_item, name)
+                IconButton(
+                    onClick = onRemove,
+                    modifier = Modifier.testTag("safety_remove_${sectionKey}_$index"),
                 ) {
-                    TextButton(
-                        onClick = { onOpenAttachment?.invoke(document) },
-                        enabled = onOpenAttachment != null,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier.weight(1f)
-                            .testTag("safety_attachment_${item.id}_${document.id}"),
-                    ) {
-                        Icon(Icons.Outlined.Attachment, null, Modifier.size(20.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            document.name,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 2,
-                        )
-                    }
-                    if (attachmentsEditable) IconButton(
-                        onClick = { onRemoveAttachment(document) },
-                        modifier = Modifier.testTag("safety_remove_attachment_${document.id}"),
-                    ) {
-                        Icon(
-                            Icons.Outlined.Close,
-                            stringResource(R.string.safety_remove_attachment, document.name),
-                            Modifier.size(20.dp),
-                            tint = Muted,
-                        )
-                    }
+                    Icon(Icons.Outlined.DeleteOutline, removeLabel, Modifier.size(22.dp), tint = Muted)
                 }
             }
         }
-        // Editing controls are hidden from read-only safety plan viewers.
-        if (editable) {
-            val removeLabel = stringResource(R.string.safety_remove_item, name)
-            IconButton(
-                onClick = onRemove,
-                modifier = Modifier.testTag("safety_remove_${sectionKey}_$index"),
+        attachments.forEach { document ->
+            Row(
+                Modifier.fillMaxWidth().padding(start = 44.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.DeleteOutline, removeLabel, Modifier.size(20.dp), tint = Muted)
+                TextButton(
+                    onClick = { onOpenAttachment?.invoke(document) },
+                    enabled = onOpenAttachment != null,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier.weight(1f)
+                        .testTag("safety_attachment_${item.id}_${document.id}"),
+                ) {
+                    Icon(Icons.Outlined.Attachment, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        document.name,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (attachmentsEditable) IconButton(
+                    onClick = { onRemoveAttachment(document) },
+                    modifier = Modifier.testTag("safety_remove_attachment_${document.id}"),
+                ) {
+                    Icon(
+                        Icons.Outlined.Close,
+                        stringResource(R.string.safety_remove_attachment, document.name),
+                        Modifier.size(20.dp),
+                        tint = Muted,
+                    )
+                }
             }
         }
     }

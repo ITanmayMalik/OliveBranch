@@ -2,7 +2,7 @@
 <resources>
     <string name="assist2_hello">Bonjour ! Que puis-je faire pour vous ?</string>
     <string name="assist2_welcome">Je vous en prie.</string>
-    <string name="assist2_can_do">Je peux retrouver des choses dans votre application, préparer des messages et des notes, et répondre aux questions de tous les jours. Essayez par exemple :\n• « Écris à Ana que je suis en route »\n• « Que reste-t-il dans mon plan ? »\n• « Combien font 15 pour cent de 60 ? »</string>
+    <string name="assist2_can_do">Je peux retrouver des choses dans votre application, préparer des messages et des notes, et répondre aux questions de tous les jours. Essayez par exemple :\n• « Écris à Ana que je suis en route »\n• « Que reste-t-il dans mon plan ? »\n• « Combien font 15 pour cent de 60 ? »\n• « Ajoute un contact sûr »</string>
     <string name="assist2_can_do_general">Je peux expliquer l\'application, trouver des lignes d\'aide, formuler un message et faire des calculs ou des dates.</string>
     <string name="assist2_sum">%1$s = %2$s</string>
     <string name="assist2_time">Il est %1$s sur ce téléphone.</string>

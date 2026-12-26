@@ -44,7 +44,7 @@ internal fun OnboardingTitle(title: String, subtitle: String, eyebrow: String, f
         }
     }
     // The title sits on a soft colour block, the Expressive look of the entry pages.
-    OliveBlock(OliveTint.Mint) {
+    OliveBlock(OliveTint.Mint, Modifier.padding(end = com.olive.app.ui.shared.LocalTopEndReserve.current)) {
         Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
             Text(eyebrow, style = MaterialTheme.typography.titleSmall, color = OliveTint.Mint.solid)
             Text(

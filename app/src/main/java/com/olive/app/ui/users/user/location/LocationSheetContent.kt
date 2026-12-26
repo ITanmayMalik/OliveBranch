@@ -2,6 +2,7 @@
 package com.olive.app.ui.users.user.location
 
 import com.olive.app.ui.shared.OlivePill
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,8 @@ import com.olive.app.ui.shared.AccessibleMessage
 import com.olive.app.ui.shared.LoadingSkeleton
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveBlock
+import com.olive.app.ui.shared.OliveCurve
+import com.olive.app.ui.shared.oliveBlockShape
 import com.olive.app.ui.shared.OliveButton
 import com.olive.app.ui.shared.OliveOutlinedButton
 import com.olive.app.ui.shared.OliveRow
@@ -212,7 +215,10 @@ internal fun ActiveRouteCard(
     onFullScreen: () -> Unit,
     onStop: () -> Unit,
 ) {
-    OliveBlock(OliveTint.Sun, Modifier.testTag("active_route_card")) {
+    OliveBlock(
+        OliveTint.Sun,
+        Modifier.border(mapBorder(), oliveBlockShape(OliveCurve.None)).testTag("active_route_card"),
+    ) {
         val route = state.route
         TripSummaryMetrics(
             route = route,

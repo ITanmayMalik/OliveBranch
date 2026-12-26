@@ -93,7 +93,7 @@ internal object HelperIntents {
     private fun has(folded: String, list: List<String>) = list.any { HelperMatching.contains(folded, it) }
 
     private val howTo = Regex(
-        "\\bhow (do|can|to|should|would|could)\\b|\\bwhere (do|can) i (find|change|turn|set)\\b|\\bcomment\\b|\\bcomo\\b|كيف|怎么|如何|怎样"
+        "\\bhow (do|can|to|should|would|could)\\b|\\bwhere (do|can) i (find|change|turn|set)\\b|\\bcomment\\b|\\bcomo\\b(?! (no )?(es )?segur[oa]\\b)|كيف|怎么|如何|怎样"
     )
 
     /** Asks for the steps to do something, rather than for the thing itself. */
@@ -214,6 +214,12 @@ internal object HelperIntents {
     )
 
     fun asksForStaff(folded: String) = staff.containsMatchIn(folded)
+
+    private val staffWord = Regex(
+        "\\b(staff|support worker|case worker|advocate)\\b|\\b(le personnel|du personnel|intervenante?)\\b|\\b(el personal|al personal)\\b|موظف|فريق الدعم|工作人员|员工"
+    )
+
+    fun mentionsStaff(folded: String) = staffWord.containsMatchIn(folded)
 
     private val newNote = Regex(
         "\\b(write|start|take|make|create|new|add|begin|record|log)( \\w+){0,2}? (note|incident|journal entry)\\b|" +

@@ -176,29 +176,19 @@ internal fun OliveBranchAnimationContent(
             val totalLength = pathMeasure.length
             val currentLength = totalLength * FastOutSlowInEasing.transform(branchGrowth)
             val branchStroke = Stroke(width = 4.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-            fun branchBrush(alpha: Float) = Brush.linearGradient(
-                colors = listOf(
-                    palette.branchStart.copy(alpha = alpha),
-                    palette.branchMid.copy(alpha = alpha),
-                    palette.branchEnd.copy(alpha = alpha),
-                ),
-                start = Offset(0f, h * 0.12f),
-                end = Offset(w, h * 0.18f),
-            )
-
-            // Unreached branch portion uses a faded, partly transparent real green-to-brown gradient.
+            // Unreached branch portion uses a faded, partly transparent brown.
             if (currentLength < totalLength) {
                 val remainderPath = android.graphics.Path()
                 pathMeasure.getSegment(currentLength, totalLength, remainderPath, true)
-                drawPath(remainderPath.asComposePath(), branchBrush(branchAlpha * palette.unreachedAlpha), style = branchStroke)
+                drawPath(remainderPath.asComposePath(), palette.branch.copy(alpha = branchAlpha * palette.unreachedAlpha), style = branchStroke)
             }
 
             val subAndroidPath = android.graphics.Path()
             pathMeasure.getSegment(0f, currentLength, subAndroidPath, true)
-            drawPath(subAndroidPath.asComposePath(), branchBrush(branchAlpha), style = branchStroke)
+            drawPath(subAndroidPath.asComposePath(), palette.branch.copy(alpha = branchAlpha), style = branchStroke)
 
             // Draw leaves along branch nodes (unreached nodes appear in faded light green).
-            val leafFractions = floatArrayOf(0.18f, 0.32f, 0.46f, 0.60f, 0.74f, 0.88f)
+            val leafFractions = floatArrayOf(0.14f, 0.27f, 0.40f, 0.53f, 0.78f, 0.90f)
             val pos = FloatArray(2)
             val tan = FloatArray(2)
             for ((i, frac) in leafFractions.withIndex()) {
@@ -254,21 +244,14 @@ internal fun OliveBranchAnimationContent(
                 // Keep the olive attached to its stem until the falling stage begins.
                 if (oliveDrop == 0f) {
                     currentOliveX = anchorX + 2.dp.toPx()
-                    currentOliveY = anchorY + (16.dp.toPx() * budScale)
+                    currentOliveY = anchorY + (22.dp.toPx() * budScale)
                     oliveRotation = 12f
 
-                    // Connecting stem shading from brown at the branch to green at the olive.
+                    // Brown stem connecting the branch to the olive.
                     if (branchAlpha > 0.01f) {
-                        val stemEnd = Offset(currentOliveX, currentOliveY - (oliveRadius * 0.7f * budScale))
+                        val stemEnd = Offset(currentOliveX, currentOliveY - (oliveRadius * 0.9f * budScale))
                         drawLine(
-                            brush = Brush.linearGradient(
-                                colors = listOf(
-                                    palette.stemStart.copy(alpha = branchAlpha),
-                                    palette.stemEnd.copy(alpha = branchAlpha),
-                                ),
-                                start = Offset(anchorX, anchorY),
-                                end = stemEnd,
-                            ),
+                            color = palette.branch.copy(alpha = branchAlpha),
                             start = Offset(anchorX, anchorY),
                             end = stemEnd,
                             strokeWidth = 1.8.dp.toPx(),
@@ -276,7 +259,7 @@ internal fun OliveBranchAnimationContent(
                         )
                     }
                 } else {
-                    val dropStartY = anchorY + 16.dp.toPx()
+                    val dropStartY = anchorY + 22.dp.toPx()
                     val floorY = h * 0.92f
                     val dropDistance = floorY - dropStartY
 
@@ -410,7 +393,7 @@ private fun DrawScope.drawOliveFruit(
 
         // Specular highlight gloss
         drawOval(
-            color = Color.White.copy(alpha = 0.55f * alpha),
+            color = Color.White.copy(alpha = 0.28f * alpha),
             topLeft = Offset(center.x - rx * 0.45f, center.y - ry * 0.55f),
             size = Size(rx * 0.45f, ry * 0.65f)
         )

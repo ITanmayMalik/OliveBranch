@@ -39,6 +39,12 @@ class OliveContrastTest {
     }
 
     @Test
+    fun quickExitIsRedWithReadableWhiteContent() {
+        assertTrue(QuickExitRed.red > QuickExitRed.green * 3 && QuickExitRed.red > QuickExitRed.blue * 3)
+        assertSimContrast(Color.White, QuickExitRed, 4.5, "Quick Exit label and icon")
+    }
+
+    @Test
     fun darkBackgroundAndSurfacesAreNeutralCharcoalWithGreenAccents() {
         for (color in listOf(oliveDarkColors.background, oliveDarkColors.surface, oliveDarkColors.surfaceContainer)) {
             val channels = listOf(color.red, color.green, color.blue)
@@ -71,7 +77,8 @@ class OliveContrastTest {
                 scheme.surfaceContainerHigh, scheme.surfaceContainerHighest)) for (outline in listOf(scheme.outline, scheme.outlineVariant)) {
                 assertSimContrast(outline, surface, 3.0, "Theme outline")
             }
-            assertEquals(scheme.primary, coachmark.highlight)
+            val red = if (scheme == oliveDarkColors) androidx.compose.ui.graphics.Color(0xFFFF5449) else androidx.compose.ui.graphics.Color(0xFFC62828)
+            assertEquals(red, coachmark.highlight)
             assertSimContrast(coachmark.highlight, scheme.surface, 3.0, "Walkthrough highlight on surface")
             assertSimContrast(coachmark.highlight, scheme.surfaceContainerHighest, 3.0, "Walkthrough highlight on raised surface")
         }

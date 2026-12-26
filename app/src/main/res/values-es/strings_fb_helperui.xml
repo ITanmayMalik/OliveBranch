@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helperui_more">Más opciones</string>
+    <string name="helperui_group_ai">Respuestas con IA</string>
+    <string name="helperui_group_download">Descarga</string>
+    <string name="helperui_group_storage">Almacenamiento</string>
+</resources>

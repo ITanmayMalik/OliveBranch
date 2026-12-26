@@ -1,6 +1,7 @@
 // Shows and shares the account's own invite, and reads the invite codes people type or paste.
 package com.olive.app.ui.users.shared.messaging
 
+import com.olive.app.data.errors.errorWithReason
 import android.content.ClipData
 import android.content.Intent
 import android.text.format.DateFormat
@@ -157,22 +158,22 @@ internal fun FriendInviteContent(
     var invite by remember(uid) { mutableStateOf(cachedInvite) }
     var busy by remember(uid) { mutableStateOf(cachedInvite == null) }
     var unavailable by remember(uid) { mutableStateOf(false) }
-    var failed by remember(uid) { mutableStateOf(false) }
+    var failure by remember(uid) { mutableStateOf<Exception?>(null) }
     var refreshing by remember(uid) { mutableStateOf(false) }
 
     /** Loads an invite, or replaces it. No code stays visible while this runs or after it fails. */
     suspend fun generate(refresh: Boolean) {
         busy = true
         refreshing = refresh
-        failed = false
+        failure = null
         invite = null
         unavailable = false
         try {
             invite = createInvite(refresh)
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
-            failed = true
+        } catch (error: Exception) {
+            failure = error
         } finally {
             busy = false
         }
@@ -200,10 +201,10 @@ internal fun FriendInviteContent(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
-        if (failed) InboxFailure(
-            stringResource(R.string.inbox_invite_create_failed),
+        failure?.let { error -> InboxFailure(
+            context.errorWithReason(R.string.fb_errchat_invite_create, error),
             onRetry = { scope.launch { generate(refreshing) } },
-        )
+        ) }
         if (unavailable) Text(
             stringResource(R.string.friend_invite_unavailable),
             color = Muted,

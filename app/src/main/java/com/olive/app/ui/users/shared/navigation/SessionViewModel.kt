@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.olive.app.R
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.AdminAccountDraft
 import com.olive.app.data.account.AdminAccountSummary
@@ -260,8 +261,9 @@ internal class SessionViewModel @JvmOverloads constructor(
              * Executes the session view model.
              */
             override fun run() {
-                if (launchId != safeSystemLaunchId || !safeSystemActivityOpen || !view.isAttachedToWindow) return
-                if (view.hasWindowFocus()) finishSafeSystemActivity(launchId)
+                if (launchId != safeSystemLaunchId || !safeSystemActivityOpen) return
+                // A replaced window never gets focus back, so it must not keep the exemption open.
+                if (!view.isAttachedToWindow || view.hasWindowFocus()) finishSafeSystemActivity(launchId)
                 else view.postDelayed(this, 250L)
             }
         }, 250L)
@@ -275,6 +277,12 @@ internal class SessionViewModel @JvmOverloads constructor(
         runtime.endUserCall = {
             calls.finish(coverAccountId.orEmpty())
             pendingCameraUploadTags = emptySet()
+        }
+        // The closed screen may never receive its result, so its exemption from the background lock must end here.
+        runtime.leavePrivateArea = {
+            safeSystemActivityOpen = false
+            externalFilePickerOpen = false
+            locationMap.forgetWaitingPlaces()
         }
         runtime.accountSession.load()
     }
@@ -365,6 +373,9 @@ internal class SessionViewModel @JvmOverloads constructor(
      */
     fun signOut() {
         runtime.clearHelper?.invoke()
+        // Leaving for the cover hangs up a User's call. Other roles would keep a live microphone without its controls.
+        if (accountRole != AccountRole.USER) calls.finish(coverAccountId.orEmpty())
+        runtime.leavePrivateArea?.invoke()
         pendingCameraUploadTags = emptySet()
         coverEmergencyConfirmation = null
         coverEmergencyInFlight = false
@@ -408,6 +419,7 @@ internal class SessionMessages(private val runtime: SessionRuntime) {
     val activeConversation get() = runtime.state.activeConversation
     val chatMessages get() = runtime.state.chatMessages
     val loadingIndex get() = runtime.messaging.loadingIndex
+    val conversationIndexLoaded get() = runtime.messaging.serverConversationIndexLoaded
     val loadingConversation get() = runtime.conversationActions.loadingConversation
     val busy get() = runtime.state.messagingBusy
     val needsReconnect get() = runtime.state.messagingNeedsReconnect
@@ -537,6 +549,42 @@ internal class SessionMessages(private val runtime: SessionRuntime) {
     internal fun observeMembershipEvents(
         id: String, actorUid: String? = null, onUpdate: (List<ChatMembershipEvent>) -> Unit,
     ) = runtime.messagingRepository?.observeMembershipEvents(id, actorUid, onUpdate)
+
+    /** Streams how far each member of the chat has read. */
+    internal fun observeReadState(id: String, onUpdate: (Map<String, Long>) -> Unit) =
+        runtime.secureChatRepository?.observeReadState(id, onUpdate)
+
+    /** Tells the chat that this account saw messages up to [upTo]. A refusal is ignored. */
+    fun markSeen(id: String, upTo: Long) {
+        val secure = runtime.secureChatRepository ?: return
+        val uid = runtime.enrollment?.uid ?: return
+        runtime.scope.launch {
+            try {
+                secure.markSeen(id, uid, upTo)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Read receipts are optional.
+            }
+        }
+    }
+
+    /** Adds or removes this account's reaction on a message in the open chat. */
+    fun react(messageId: String, reaction: String?) {
+        val secure = runtime.secureChatRepository ?: return
+        val uid = runtime.enrollment?.uid ?: return
+        val conversation = runtime.state.activeConversation ?: return
+        val key = runtime.activeRoomKey ?: return
+        runtime.scope.launch {
+            try {
+                secure.setReaction(conversation.id, messageId, uid, reaction, key)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                runtime.state.message = runtime.application.getString(R.string.chat_reaction_failed)
+            }
+        }
+    }
 
     /**
      * Finds requested conversation.
@@ -701,6 +749,9 @@ internal interface SessionAccountManagementActions {
      * Reloads the account list shown in the admin portal.
      */
     fun refreshAdminAccounts() = runtime.organization.refreshAdminAccounts()
+
+    /** Reloads the admin dashboard totals. */
+    fun refreshAdminSummary() = runtime.organization.refreshAdminSummary()
     /**
      * Reloads staff workload rows without downloading the full account directory.
      */
@@ -708,7 +759,8 @@ internal interface SessionAccountManagementActions {
     /**
      * Creates a staff or admin account from the admin form.
      */
-    fun createManagedAccount(value: AdminAccountDraft) = runtime.organization.createManagedAccount(value)
+    fun createManagedAccount(value: AdminAccountDraft, onCreated: () -> Unit = {}) =
+        runtime.organization.createManagedAccount(value, onCreated)
     /**
      * Deletes a staff or admin account selected in the admin portal.
      */

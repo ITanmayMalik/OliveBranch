@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_home_hint">Hint: %1$s</string>
+    <string name="fb_home_contacts_hint">Good people to add are someone close by, someone you could stay with, your doctor or your support worker.</string>
+    <string name="fb_home_saved_hint">Tap the heart on a listing to save it.</string>
+    <string name="fb_home_show_all">Show all listings</string>
+</resources>

@@ -67,8 +67,8 @@
 <string name="unable_to_save_account_settings">Impossible d’enregistrer les paramètres du compte.</string>
     <string name="account_settings_saved">Paramètres du compte enregistrés.</string>
     <string name="quick_exit">Sortie rapide</string>
-    <string name="unable_to_open_local_storage">Impossible d’ouvrir le stockage local</string>
-    <string name="access_remains_locked_your_existing_data_has_not_been_replaced">L’accès reste verrouillé. Vos données existantes n’ont pas été remplacées.</string>
+    <string name="unable_to_open_local_storage">Lecture des données enregistrées impossible</string>
+    <string name="access_remains_locked_your_existing_data_has_not_been_replaced">Vos données sont toujours sur ce téléphone et restent verrouillées. Touchez Réessayer. Si cela se reproduit, redémarrez le téléphone.</string>
     <string name="retry">Réessayer</string>
     <string name="local_test_mode_accounts_stay_on_this_installation_firebase_is_not_connected_use_fictional_information_while_testing">Mode de test local : les comptes restent sur cet appareil. Firebase n’est pas connecté. Utilisez des informations fictives pour les essais.</string>
     <string name="username">Nom d’utilisateur</string>
@@ -500,7 +500,7 @@
     <string name="password_recovery_use_fallback">Utiliser le mot de passe de récupération</string>
     <string name="password_recovery_change">Changer le mot de passe de récupération</string>
     <string name="password_recovery_changed">Mot de passe de récupération mis à jour.</string>
-    <string name="password_recovery_error_unsupported">Appareil ou protocole de récupération par mot de passe non pris en charge. Code : OPK-01.</string>
+    <string name="password_recovery_error_unsupported">La récupération par mot de passe ne fonctionne pas avec cette version. Mettez l’application à jour, puis réessayez. Code : OPK-01.</string>
     <string name="password_recovery_error_incorrect">Mot de passe de récupération incorrect. Code : OPK-02.</string>
     <string name="password_recovery_error_connection">Connexion interrompue. Vérifiez votre réseau et réessayez. Code : OPK-03.</string>
     <string name="password_recovery_error_corrupted">Paquet de récupération corrompu. Signalez au support : OPK-04.</string>
@@ -512,7 +512,7 @@
     <string name="password_recovery_error_device_lock_required">Activez un verrouillage d’écran sur cet appareil avant de configurer ou restaurer la récupération. Code : OPK-10.</string>
     <string name="password_recovery_error_runtime_unavailable">Impossible d’initialiser l’environnement cryptographique sécurisé sur cet appareil. Veuillez redémarrer l’application et réessayer.</string>
     <string name="password_recovery_error_not_enrolled">La récupération par mot de passe n’est pas configurée pour ce compte ; l’accès chiffré ne peut donc pas être restauré sur cet appareil.</string>
-    <string name="password_recovery_error_device_verification">La vérification de l’application a échoué. Sur une version de débogage ou un émulateur, enregistrez le jeton de débogage Firebase App Check depuis Logcat et réessayez. Code : OPK-11.</string>
+    <string name="password_recovery_error_device_verification">Cette copie de l’application n’a pas pu être vérifiée. Mettez-la à jour depuis sa source officielle, puis réessayez. Code : OPK-11.</string>
     <string name="password_recovery_unlock_title">Déverrouiller l’accès chiffré</string>
     <string name="password_recovery_unlock_prompt">Entrez votre mot de passe de récupération Olive Branch pour restaurer vos discussions et fichiers chiffrés sur cet appareil.</string>
     <string name="password_recovery_unlock_confirm">Déverrouiller</string>

@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 internal data class AdminLocationMapState(
     val points: List<MapLocationPoint> = emptyList(),
     val loading: Boolean = false,
-    val error: String? = null,
+    val error: Throwable? = null,
 )
 
 // Opens the protected organization location feed for staff and admin accounts.
@@ -44,7 +44,7 @@ internal class AdminLocationMapController(
         state = AdminLocationMapState(loading = true)
         subscription = repository.observe(
             onUpdate = { points -> state = AdminLocationMapState(points = points) },
-            onError = { message -> state = state.copy(loading = false, error = message) },
+            onError = { failure -> state = state.copy(loading = false, error = failure) },
         )
     }
 

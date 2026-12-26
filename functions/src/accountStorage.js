@@ -88,18 +88,15 @@ async function listEveryUser() {
 
 // Checks every account store so two user types cannot claim the same username.
 async function usernameExistsGlobally(username) {
-  if ((await db.collection("accountDirectory").doc(username).get()).exists) return true;
-  if ((await listEveryUser()).some((user) => String(user.displayName || "").trim().toLowerCase() === username)) return true;
-  // Searches each historical internal-email domain used by older accounts.
-  for (const domain of ["users", "safe", "staff", "admin"]) {
-    try {
-      await auth.getUserByEmail(`${username}@${domain}.olive.invalid`);
-      return true;
-    } catch (error) {
-      if (error.code !== "auth/user-not-found") throw error;
-    }
-  }
-  return false;
+  // Each historical internal-email domain used by older accounts is checked, all lookups at once.
+  const byEmail = (domain) => auth.getUserByEmail(`${username}@${domain}.olive.invalid`)
+    .then(() => true, (error) => { if (error.code === "auth/user-not-found") return false; throw error; });
+  const found = await Promise.all([
+    db.collection("accountDirectory").doc(username).get().then((doc) => doc.exists),
+    listEveryUser().then((users) => users.some((user) => String(user.displayName || "").trim().toLowerCase() === username)),
+    ...["users", "safe", "staff", "admin"].map(byEmail),
+  ]);
+  return found.includes(true);
 }
 
 module.exports = {saveOrganizationLogin, lockedOrganizationAlias, deleteOrganizationLogin, profilePath, readProfile, writeProfile, requireAdmin, listEveryUser, usernameExistsGlobally};
