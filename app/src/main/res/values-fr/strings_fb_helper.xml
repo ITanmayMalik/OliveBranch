@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helper_fb_staff_no_call">Le personnel ne peut pas être appelé. Vous pouvez envoyer un message écrit ou vocal dans une discussion d’aide.</string>
+    <string name="helper_fb_staff_chat_open">Vous avez déjà une discussion avec le personnel. Envoyez-y un message écrit ou vocal.</string>
+    <string name="helper_fb_staff_chat_name">Aide du personnel</string>
+    <string name="helper_fb_do_staff">Écrire au personnel</string>
+    <string name="helper_fb_confirm_staff">Cela demande un membre du personnel tout de suite. Une discussion s’ouvre dès que quelqu’un est libre, pour écrire ou envoyer des messages vocaux. Les appels sont impossibles. Ce n’est pas un service d’urgence.</string>
+    <string name="helper_fb_ask_name">Quel est son nom ?</string>
+    <string name="helper_fb_ask_relationship">Qui est %1$s pour vous ? Par exemple sœur ou ami. Vous pouvez dire passer.</string>
+    <string name="helper_fb_ask_reach">Quel est le téléphone ou le courriel de %1$s ? Vous pouvez dire passer.</string>
+    <string name="helper_fb_reach_again">Il me faut un numéro ou un courriel. Vous pouvez aussi dire passer ou annuler.</string>
+    <string name="helper_fb_ask_person">Qui dois-je ajouter ? Écrivez un nom, ou annuler.</string>
+    <string name="helper_fb_ask_pet">Dois-je ajouter « %1$s » à « Personnes victimes de violence » dans vos détails privés ?</string>
+    <string name="helper_fb_cancelled">D’accord, rien n’a été enregistré.</string>
+    <string name="helper_fb_already">C’est déjà enregistré.</string>
+    <string name="helper_fb_too_long">C’est trop long pour ce champ. Vous pouvez le modifier dans les Paramètres.</string>
+    <string name="helper_fb_profile_first">Ajoutez d’abord votre nom, date de naissance et ville dans les Paramètres.</string>
+    <string name="helper_fb_bad_email">Ce courriel semble incorrect. Vous pouvez le modifier dans les Paramètres.</string>
+    <string name="helper_fb_bad_birthday">Écrivez la date en année-mois-jour, comme 1990-03-14.</string>
+    <string name="helper_fb_settings_only">Vous pouvez modifier cela dans les Paramètres.</string>
+    <string name="helper_fb_do_profile">Enregistrer</string>
+    <string name="helper_fb_confirm_profile">« %1$s » sera enregistré ainsi :\n%2$s\nCela se synchronise avec votre compte.</string>
+    <string name="helper_fb_confirm_relationship">Lien : %1$s</string>
+    <string name="helper_fb_done_profile">Enregistré dans vos détails privés.</string>
+    <string name="helper_fb_save_unsure">Impossible de confirmer l’enregistrement. Vérifiez votre profil.</string>
+    <string name="helper_fb_contacts_title">Contacts de confiance</string>
+    <string name="helper_fb_contacts_summary">Vos personnes de confiance, sur leur propre page.</string>
+    <string name="helper_fb_hotlines_title">Lignes d’aide</string>
+    <string name="helper_fb_hotlines_summary">Lignes de crise et services locaux.</string>
+    <string name="helper_fb_open_contacts">Ouvrir les contacts de confiance</string>
+    <string name="helper_fb_open_chats">Vos discussions ouvertes :</string>
+</resources>

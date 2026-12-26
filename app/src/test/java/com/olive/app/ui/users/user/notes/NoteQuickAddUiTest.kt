@@ -1,22 +1,24 @@
-// Checks that the quick note bar holds only text and Save, and that the board still opens both full editors.
+// Checks that the board has no quick entry box, shows its hint only while blank, lists pinned notes first
+// and still opens both full editors.
 package com.olive.app.ui.users.user.notes
 
 import android.app.Application
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.core.app.ApplicationProvider
+import com.olive.app.R
 import com.olive.app.data.account.AccountRole
+import com.olive.app.data.account.PrivateEntry
 import com.olive.app.support.OliveUiTestHost
 import com.olive.app.support.createUiTestSession
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
-import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,20 +32,39 @@ class NoteQuickAddUiTest {
     val compose = createComposeRule()
 
     @Test
-    fun quickNoteSavesOnlyOnceThereIsText() {
-        var text by mutableStateOf("")
-        var saves = 0
-        compose.setContent {
-            OliveUiTestHost {
-                QuickNoteBar(text = text, enabled = true, lifted = false, onTextChange = { text = it }, onSave = { saves++ })
+    fun hintShowsOnlyUntilTheFirstNote() {
+        createUiTestSession(role = AccountRole.USER, screen = SessionScreen.Safe, page = SafePage.Notes, localMode = true).use { handle ->
+            val hint = ApplicationProvider.getApplicationContext<Application>().getString(R.string.notes_expressive_heading)
+            compose.setContent {
+                OliveUiTestHost { PrivateNotes(handle.session) }
             }
+            compose.waitForIdle()
+            compose.onNodeWithTag("quick_note_text").assertDoesNotExist()
+            compose.onNodeWithTag("quick_note_save").assertDoesNotExist()
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(hint))
+            compose.onNodeWithText(hint).assertExists()
+            compose.runOnIdle {
+                handle.session.runtime.state.privateEntries = listOf(PrivateEntry(id = "one", body = "First"))
+            }
+            compose.waitForIdle()
+            compose.onNodeWithText(hint).assertDoesNotExist()
         }
-        compose.onNodeWithTag("quick_note_save").assertIsNotEnabled()
-        compose.onNodeWithTag("quick_note_text").performTextInput("Call the clinic")
-        compose.onNodeWithTag("quick_note_save").assertIsEnabled().performClick()
-        compose.runOnIdle {
-            assertEquals("Call the clinic", text)
-            assertEquals(1, saves)
+    }
+
+    @Test
+    fun pinnedNoteIsListedAboveNewerNotes() {
+        createUiTestSession(role = AccountRole.USER, screen = SessionScreen.Safe, page = SafePage.Notes, localMode = true).use { handle ->
+            handle.session.runtime.state.privateEntries = listOf(
+                PrivateEntry(id = "new", title = "Newer", body = "b", updatedAt = 2_000L),
+                PrivateEntry(id = "old", title = "Kept on top", body = "a", updatedAt = 1_000L, pinned = true),
+            )
+            compose.setContent {
+                OliveUiTestHost { PrivateNotes(handle.session) }
+            }
+            compose.waitForIdle()
+            val pinned = compose.onNodeWithText("Kept on top").fetchSemanticsNode().positionInRoot
+            val newer = compose.onNodeWithText("Newer").fetchSemanticsNode().positionInRoot
+            assertTrue(pinned.y < newer.y || (pinned.y == newer.y && pinned.x < newer.x))
         }
     }
 

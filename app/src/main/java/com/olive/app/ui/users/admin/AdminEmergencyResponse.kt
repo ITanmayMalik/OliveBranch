@@ -1,6 +1,7 @@
 // Displays active and resolved emergency alerts, alert popup previews, and report tracking actions.
 package com.olive.app.ui.users.admin
 
+import com.olive.app.data.errors.errorWithReason
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveFilledTonalButton as FilledTonalButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
@@ -57,10 +58,11 @@ internal fun observeEmergencyAlerts(session: SessionViewModel): Pair<List<Emerge
     }
     var error by remember(session.coverAccountId) { mutableStateOf<String?>(null) }
     val unavailable = stringResource(R.string.emergency_alerts_load_failed)
+    val context = LocalContext.current
     DisposableEffect(session.coverAccountId, session.localMode) {
         val listener = if (session.localMode) null else session.emergencyResponses.observeAlerts(
             onUpdate = { alerts = it; error = null },
-            onError = { error = it },
+            onError = { error = context.errorWithReason(R.string.err_alerts_refresh, it) },
             // Before the first server answer a cached snapshot is normal, so keep showing the checking state.
             onStale = { if (alerts != null && error == null) error = unavailable },
         )
@@ -110,7 +112,8 @@ internal fun EmergencyResponseScreen(
     }
     val activeCount = alerts.orEmpty().count { !(pendingResolutions[it.id] ?: (it.resolvedAt > 0L)) }
     val resolvedCount = alerts.orEmpty().count { pendingResolutions[it.id] ?: (it.resolvedAt > 0L) }
-    val updateFailed = stringResource(R.string.emergency_alerts_load_failed)
+    val context = LocalContext.current
+    val verificationFailed = stringResource(R.string.emergency_report_device_verification_failed)
     // pendingResolutions holds only server-confirmed changes that the alert listener has not delivered yet.
     LaunchedEffect(alerts, resolving, error) {
         val syncing = pendingResolutions.filter { (id, resolved) ->
@@ -200,7 +203,9 @@ internal fun EmergencyResponseScreen(
                                 pendingResolutions = pendingResolutions + (alert.id to !completed)
                             } catch (failure: Exception) {
                                 if (failure is kotlinx.coroutines.CancellationException) throw failure
-                                resolveErrors = resolveErrors + (alert.id to (failure.localizedMessage ?: updateFailed))
+                                val reason = if (failure.message == verificationFailed) verificationFailed
+                                else context.errorWithReason(R.string.err_alert_update, failure)
+                                resolveErrors = resolveErrors + (alert.id to reason)
                             } finally {
                                 resolving = resolving - alert.id
                             }

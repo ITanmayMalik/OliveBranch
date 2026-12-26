@@ -12,6 +12,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
 import com.olive.app.data.account.AccountRole
@@ -107,6 +108,8 @@ class ProfilePhotoUiTest {
         compose.onNodeWithTag("profile_photo_edit").performClick()
         compose.onNodeWithTag("profile_photo_choose").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("profile_photo_failed"), 5_000)
+        // The raw exception text is never shown.
+        compose.onNodeWithText("unreadable picture", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("profile_photo_letters").assertExists()
         assertNull(store.read("owner"))
         assertFalse(session.externalFilePickerOpen)

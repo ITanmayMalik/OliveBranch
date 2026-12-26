@@ -136,6 +136,7 @@ class SafeEntrySettingsUiTest : OliveUiTestBase() {
         waitFor("safe_home_content")
         settings(model)
         compose.onNodeWithTag("entry_use_pin").assertDoesNotExist()
+        compose.onNodeWithTag("entry_add_pin").assertExists()
         click("safe_home")
         click("settings_tab_password")
         fill("new_device_pin", "123456")

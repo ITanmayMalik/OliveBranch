@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helperui_more">更多选项</string>
+    <string name="helperui_group_ai">AI 回答</string>
+    <string name="helperui_group_download">下载</string>
+    <string name="helperui_group_storage">存储</string>
+</resources>

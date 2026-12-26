@@ -62,6 +62,7 @@ import com.olive.app.data.helper.HelperLook
 import com.olive.app.data.helper.HelperNote
 import com.olive.app.data.helper.HelperPerson
 import com.olive.app.data.helper.HelperPlanStep
+import com.olive.app.data.helper.HelperProfileField
 import com.olive.app.data.helper.HelperProgress
 import com.olive.app.data.helper.HelperReply
 import com.olive.app.data.helper.HelperStrings
@@ -304,7 +305,7 @@ private fun actionIcon(action: HelperAction): ImageVector = when (action) {
     is HelperAction.TrashNote -> Icons.Outlined.Delete
     is HelperAction.TickPlanItem -> Icons.Outlined.Check
     is HelperAction.OpenChat, is HelperAction.SendMessage -> Icons.Outlined.Email
-    is HelperAction.AddContact, is HelperAction.EditContact -> Icons.Outlined.Person
+    is HelperAction.AddContact, is HelperAction.EditContact, is HelperAction.EditProfile -> Icons.Outlined.Person
     is HelperAction.SetAppearance, is HelperAction.SetIdleMinutes -> Icons.Outlined.Settings
     is HelperAction.ShareLocation, HelperAction.StopSharing -> Icons.Outlined.LocationOn
     HelperAction.GetModel -> Icons.Outlined.AutoAwesome
@@ -318,6 +319,7 @@ private fun actionLabel(action: HelperAction): String = when (action) {
         val name = allWalkthroughTopics.firstOrNull { it.targetPage.name == action.page }?.targetLabelRes
         when {
             action.page == "SafetyPlan" -> stringResource(R.string.assist_do_open_plan)
+            action.page == "Contacts" -> stringResource(R.string.helper_fb_open_contacts)
             name == null -> stringResource(R.string.helper_open_page)
             else -> stringResource(R.string.helper_open_page_for, stringResource(name))
         }
@@ -340,7 +342,8 @@ private fun actionLabel(action: HelperAction): String = when (action) {
     HelperAction.GetModel -> stringResource(R.string.assist2_do_model)
     is HelperAction.AddPlanItem -> stringResource(R.string.assist_do_plan)
     is HelperAction.OpenChat -> stringResource(R.string.assist_do_chat_for, action.name)
-    HelperAction.RequestStaff -> stringResource(R.string.assist_do_staff)
+    HelperAction.RequestStaff -> stringResource(R.string.helper_fb_do_staff)
+    is HelperAction.EditProfile -> stringResource(R.string.helper_fb_do_profile)
     is HelperAction.Dial -> stringResource(R.string.assist_do_call_for, action.name)
 }
 
@@ -371,9 +374,16 @@ private fun confirmDetail(action: HelperAction): String {
         is HelperAction.TickPlanItem -> stringResource(
             if (action.done) R.string.assist2_confirm_tick else R.string.assist2_confirm_untick, isolated(action.text),
         )
-        is HelperAction.AddContact -> withStay(
-            stringResource(R.string.assist2_confirm_add_contact, isolated(action.name), isolated(action.details)),
-            action.safeToStay.takeIf { it },
+        is HelperAction.AddContact -> {
+            val base = stringResource(
+                R.string.assist2_confirm_add_contact, isolated(action.name), isolated(action.details.ifBlank { "-" }),
+            )
+            val related = if (action.relationship.isBlank()) base
+            else base + "\n" + stringResource(R.string.helper_fb_confirm_relationship, isolated(action.relationship))
+            withStay(related, action.safeToStay.takeIf { it })
+        }
+        is HelperAction.EditProfile -> stringResource(
+            R.string.helper_fb_confirm_profile, stringResource(profileLabel(action.field)), isolated(action.value),
         )
         is HelperAction.EditContact -> withStay(
             action.details?.let { stringResource(R.string.assist2_confirm_edit_contact, isolated(action.name), isolated(it)) }
@@ -391,7 +401,7 @@ private fun confirmDetail(action: HelperAction): String {
         is HelperAction.ShareLocation ->
             stringResource(R.string.assist2_confirm_share, isolated(action.name), action.hours.toString())
         HelperAction.StopSharing -> stringResource(R.string.assist2_confirm_stop_share)
-        else -> stringResource(R.string.assist_confirm_staff)
+        else -> stringResource(R.string.helper_fb_confirm_staff)
     }
 }
 
@@ -400,6 +410,16 @@ private fun withStay(text: String, safeToStay: Boolean?): String = when (safeToS
     null -> text
     true -> text + "\n" + stringResource(R.string.assist2_confirm_stay_on)
     false -> text + "\n" + stringResource(R.string.assist2_confirm_stay_off)
+}
+
+@StringRes
+private fun profileLabel(field: HelperProfileField): Int = when (field) {
+    HelperProfileField.NAME -> R.string.profile_field_name
+    HelperProfileField.PEOPLE -> R.string.people_experiencing_abuse
+    HelperProfileField.CONCERN -> R.string.abuser_s_name
+    HelperProfileField.SITUATION -> R.string.situation
+    HelperProfileField.EMAIL -> R.string.ui_email
+    HelperProfileField.BIRTHDAY -> R.string.date_of_birth
 }
 
 /** Shows checkboxes as a plain list. */

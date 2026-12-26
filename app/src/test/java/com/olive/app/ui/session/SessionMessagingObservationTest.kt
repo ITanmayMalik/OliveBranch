@@ -61,7 +61,7 @@ class SessionMessagingObservationTest {
             assertEquals(1,f.runtime.state.outgoingFriendRequests.size)
             assertEquals(1,f.runtime.state.friends.size)
             listeners.socialError("Synthetic failure")
-            assertTrue(f.runtime.state.message.orEmpty().contains("unable_to_load_friend"))
+            assertTrue(f.runtime.state.message.orEmpty().contains("fb_errchat_load_friends error_reason_unknown"))
             listeners.socialReady()
             f.runtime.enrollment=DeviceEnrollment("different","",AccountRole.USER)
             listeners.social(SocialSnapshot(listOf(Friend("foreign","intruder","intruder_fixture"))))

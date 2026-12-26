@@ -2,6 +2,8 @@
 package com.olive.app.ui.users.user.account
 
 
+import com.olive.app.ui.shared.OliveSection
+import com.olive.app.ui.shared.OliveRow
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveCard as Card
@@ -297,9 +299,10 @@ internal class SafeEntryPinDraft {
  * Both methods may be configured. Only the preferred method appears on a normal trigger.
  *
  * @param session Shared session view model owning application state and actions.
+ * @param onAddPin Opens PIN setup when no app PIN is saved yet.
  */
 @Composable
-internal fun SafeEntryMethodSettings(session: SessionViewModel) {
+internal fun SafeEntryMethodSettings(session: SessionViewModel, onAddPin: () -> Unit = {}) {
     var pendingMethod by remember { mutableStateOf<SafeEntryMethod?>(null) }
     /**
      * Selects the target.
@@ -348,6 +351,18 @@ internal fun SafeEntryMethodSettings(session: SessionViewModel) {
             enabled = !session.busy,
             onSelect = { if (current != SafeEntryMethod.APP_PIN) select(SafeEntryMethod.APP_PIN) },
             modifier = Modifier.testTag("entry_use_pin"),
+        )
+    }
+    if (!session.account.hasAppPin && current != SafeEntryMethod.APP_PIN) OliveSection {
+        OliveRow(
+            stringResource(R.string.fb_home3_add_pin),
+            Modifier.testTag("entry_add_pin"),
+            subtitle = stringResource(R.string.fb_home3_add_pin_info),
+            icon = Icons.Outlined.Pin,
+            iconTint = OliveTileColor.Honey,
+            divider = false,
+            enabled = !session.busy,
+            onClick = onAddPin,
         )
     }
     pendingMethod?.let { method ->

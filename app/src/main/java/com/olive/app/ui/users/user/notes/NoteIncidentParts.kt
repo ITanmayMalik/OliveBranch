@@ -1,6 +1,7 @@
 // Kind switch, date and time card, and place card for the note editor.
 package com.olive.app.ui.users.user.notes
 
+import com.olive.app.data.network.hasValidatedInternetConnection
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -187,7 +188,9 @@ internal fun IncidentPlaceCard(
                 }
             }
             if (locationSearchFailed) {
-                AccessibleMessage(uiText(R.string.incident_no_address_suggestions))
+                val searchContext = androidx.compose.ui.platform.LocalContext.current
+                AccessibleMessage(uiText(if (hasValidatedInternetConnection(searchContext))
+                    R.string.incident_no_address_suggestions else R.string.ft_address_offline))
                 OutlinedButton(onClick = onRetryLocationSearch) {
                     Text(uiText(R.string.retry))
                 }
@@ -204,7 +207,13 @@ internal fun IncidentPlaceCard(
                         },
                 )
                 if (locationLookupFailed) {
-                    AccessibleMessage(stringResource(R.string.incident_location_lookup_failed))
+                    val lookupContext = androidx.compose.ui.platform.LocalContext.current
+                    AccessibleMessage(stringResource(when {
+                        androidx.core.content.ContextCompat.checkSelfPermission(lookupContext,
+                            android.Manifest.permission.ACCESS_COARSE_LOCATION) !=
+                            android.content.pm.PackageManager.PERMISSION_GRANTED -> R.string.ft_location_permission_off
+                        else -> R.string.incident_location_lookup_failed
+                    }))
                 }
                 // Keeps this list item alive, so scrolling past the map does not load it again.
                 val pinnable = LocalPinnableContainer.current

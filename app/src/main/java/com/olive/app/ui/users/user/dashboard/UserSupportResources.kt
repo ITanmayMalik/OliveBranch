@@ -1,6 +1,8 @@
 // Lists safety resources and the hotline directory for the user.
 package com.olive.app.ui.users.user.dashboard
 
+import androidx.compose.ui.platform.LocalDensity
+import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import android.content.ActivityNotFoundException
@@ -21,9 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Message
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.Icon
@@ -43,7 +43,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -60,24 +59,20 @@ import com.olive.app.data.safety.HotlineResourceKind
 import com.olive.app.data.safety.SavedHotlineStore
 import com.olive.app.data.safety.hotlineDialNumber
 import com.olive.app.ui.shared.AccessibleMessage
-import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.LoadingSkeleton
 import com.olive.app.ui.shared.LocalPrivateBottomClearance
 import com.olive.app.ui.shared.LocalTopEndReserve
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveEmptyState
-import com.olive.app.ui.shared.OliveIdea
-import com.olive.app.ui.shared.OliveIdeas
 import com.olive.app.ui.shared.OliveNotice
 import com.olive.app.ui.shared.OliveRow
 import com.olive.app.ui.shared.OliveSection
-import com.olive.app.ui.shared.OliveShapes
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
-import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.SkeletonLayout
 import com.olive.app.ui.shared.oliveScrollbar
 import com.olive.app.ui.shared.rememberResourceText
+import com.olive.app.ui.users.shared.navigation.LocalSafeSystemLauncher
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import java.time.LocalDate
@@ -95,13 +90,6 @@ internal val LocalLocationPermissionRequest =
 internal val LocalBackgroundLocationPermissionRequest =
     staticCompositionLocalOf<(suspend () -> Boolean)?> { null }
 
-private val SecondaryHotlineTabs = setOf(
-    HotlineTab.Shelters,
-    HotlineTab.LegalAid,
-    HotlineTab.Counseling,
-    HotlineTab.CrisisServices,
-)
-
 /**
  * Start from the saved address. Device lookup is explicit and never writes the detected address to the account.
  *
@@ -113,6 +101,7 @@ internal fun SafeResourcesScreen(
     session: SessionViewModel, profile: UserProfile, onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val openSystem = LocalSafeSystemLauncher.current
     val directory by produceState<Result<HotlineDirectory>?>(null, context) {
         value = withContext(Dispatchers.IO) {
             runCatching { HotlineDirectory.readBundled(context) }
@@ -147,7 +136,7 @@ internal fun SafeResourcesScreen(
                 }
                 val found = lookupLocation(context)
                 if (found == null) {
-                    locationError = R.string.support_location_unavailable
+                    locationError = R.string.ft_area_no_fix
                     return@launch
                 }
                 selection = catalog?.regionFor(found) ?: if (catalog?.isCanada(found) == true) "CA" else ""
@@ -155,7 +144,7 @@ internal fun SafeResourcesScreen(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                locationError = R.string.support_location_unavailable
+                locationError = R.string.ft_area_lookup_failed
             } finally {
                 locating = false
             }
@@ -164,7 +153,7 @@ internal fun SafeResourcesScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var onlyAlwaysOpen by rememberSaveable { mutableStateOf(false) }
     var activeTab by rememberSaveable { mutableStateOf(HotlineTab.All) }
-    var moreFiltersOpen by rememberSaveable { mutableStateOf(false) }
+    var savedOnly by rememberSaveable { mutableStateOf(false) }
     var choosingRegion by remember { mutableStateOf(false) }
     var openFailed by remember { mutableStateOf(false) }
     val open: (String, Boolean) -> Unit =
@@ -176,7 +165,6 @@ internal fun SafeResourcesScreen(
         SavedHotlineStore.savedIds(context, accountId, catalog?.resources.orEmpty())
     }
 
-    val savedOnly = activeTab == HotlineTab.Saved
     val hasSearchRegion = savedOnly || selection.isNotBlank()
     val matched = if (hasSearchRegion) {
         catalog?.matching(
@@ -192,13 +180,12 @@ internal fun SafeResourcesScreen(
     val text = rememberResourceText()
     val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     val topEndReserve = LocalTopEndReserve.current
-    val showMoreInTopBar = catalog != null && !largeText && topEndReserve == 0.dp
     val listState = rememberLazyListState()
-    var lastFilter by remember { mutableStateOf(Triple(selection, activeTab, onlyAlwaysOpen)) }
-    LaunchedEffect(selection, activeTab, onlyAlwaysOpen) {
-        val current = Triple(selection, activeTab, onlyAlwaysOpen)
-        if (current != lastFilter) {
-            lastFilter = current
+    val filters = listOf(selection, activeTab, savedOnly, onlyAlwaysOpen)
+    var lastFilter by remember { mutableStateOf(filters) }
+    LaunchedEffect(filters) {
+        if (filters != lastFilter) {
+            lastFilter = filters
             listState.scrollToItem(0)
         }
     }
@@ -233,13 +220,6 @@ internal fun SafeResourcesScreen(
                 modifier = Modifier.weight(1f),
                 subtitleLiveRegion = true,
             )
-            if (showMoreInTopBar) {
-                MoreCategoriesToggle(
-                    expanded = moreFiltersOpen,
-                    activeExtraTab = activeTab.takeIf { it in SecondaryHotlineTabs },
-                    onToggle = { moreFiltersOpen = !moreFiltersOpen },
-                )
-            }
         }
 
         LazyColumn(
@@ -259,7 +239,7 @@ internal fun SafeResourcesScreen(
         ) {
             if (catalog == null) item {
                 if (directory == null) LoadingSkeleton(SkeletonLayout.HotlineDirectory) else {
-                    AccessibleMessage(stringResource(R.string.support_load_failed))
+                    AccessibleMessage(stringResource(R.string.ft_resources_unreadable))
                     CanadaDirectoryButton(open)
                 }
             }
@@ -298,14 +278,12 @@ internal fun SafeResourcesScreen(
                             locationError = locationError,
                             permissionDenied = permissionDenied,
                             onOpenPermissions = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(
-                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                            Uri.fromParts("package", context.packageName, null),
-                                        )
+                                openSystem(
+                                    Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.fromParts("package", context.packageName, null),
                                     )
-                                }
+                                )
                             },
                         )
 
@@ -313,19 +291,10 @@ internal fun SafeResourcesScreen(
                             selected = activeTab,
                             savedCount = savedIds.size,
                             onSelect = { activeTab = it },
+                            onlySaved = savedOnly,
+                            onToggleSaved = { savedOnly = !savedOnly },
                             onlyAlwaysOpen = onlyAlwaysOpen,
                             onToggleAlwaysOpen = { onlyAlwaysOpen = !onlyAlwaysOpen },
-                            showMore = moreFiltersOpen,
-                            inlineMoreToggle = if (!showMoreInTopBar) {
-                                {
-                                    MoreCategoriesToggle(
-                                        expanded = moreFiltersOpen,
-                                        activeExtraTab = activeTab.takeIf { it in SecondaryHotlineTabs },
-                                        onToggle = { moreFiltersOpen = !moreFiltersOpen },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                            } else null,
                         )
                     }
                 }
@@ -333,7 +302,7 @@ internal fun SafeResourcesScreen(
                 if (hasSearchRegion) {
                     if (matched.isEmpty()) item {
                         if (savedOnly && savedIds.isEmpty()) {
-                            SavedResourcesEmptyCard()
+                            SavedResourcesEmptyCard(onShowAll = { savedOnly = false })
                         } else {
                             OliveEmptyState(
                                 icon = Icons.Outlined.SearchOff,
@@ -386,14 +355,6 @@ internal fun SafeResourcesScreen(
                 }
 
                 item {
-                    OliveIdeas(
-                        listOf(
-                            OliveIdea(stringResource(R.string.support_idea_favourites), Icons.Outlined.FavoriteBorder, OliveTint.Rose, OliveShapes.Clover),
-                            OliveIdea(stringResource(R.string.support_idea_text), Icons.AutoMirrored.Outlined.Message, OliveTint.Sky, OliveShapes.Flower),
-                        ),
-                    )
-                }
-                item {
                     val date = LocalDate.parse(catalog.checkedOn)
                         .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
                     OliveSection(
@@ -418,7 +379,7 @@ internal fun SafeResourcesScreen(
             }
             if (openFailed) item {
                 AccessibleMessage(
-                    stringResource(R.string.support_open_failed),
+                    stringResource(R.string.ft_link_failed),
                     modifier = Modifier.testTag("hotline_open_failed"),
                 )
             }
@@ -473,7 +434,6 @@ private fun openHotlineDestination(context: Context, value: String, dial: Boolea
 
 internal enum class HotlineTab {
     All,
-    Saved,
     Hotlines,
     Shelters,
     LegalAid,
@@ -488,7 +448,7 @@ internal enum class HotlineTab {
  * @return The category associated with this tab, or null when the tab shows all categories.
  */
 internal fun HotlineTab.resourceKind(): HotlineResourceKind? = when (this) {
-    HotlineTab.All, HotlineTab.Saved -> null
+    HotlineTab.All -> null
     HotlineTab.Hotlines -> HotlineResourceKind.Hotline
     HotlineTab.Shelters -> HotlineResourceKind.Shelter
     HotlineTab.LegalAid -> HotlineResourceKind.LegalAid

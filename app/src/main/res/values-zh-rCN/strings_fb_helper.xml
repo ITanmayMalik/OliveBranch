@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="helper_fb_staff_no_call">无法打电话给工作人员。您可以在支持聊天中发送文字或语音消息。</string>
+    <string name="helper_fb_staff_chat_open">您已经有一个与工作人员的支持聊天。请在那里发送文字或语音消息。</string>
+    <string name="helper_fb_staff_chat_name">工作人员支持</string>
+    <string name="helper_fb_do_staff">给工作人员发消息</string>
+    <string name="helper_fb_confirm_staff">这会立即请求工作人员。有人空闲时会打开支持聊天，您可以打字或发送语音消息。无法打电话。这不是紧急服务。</string>
+    <string name="helper_fb_ask_name">对方叫什么名字？</string>
+    <string name="helper_fb_ask_relationship">%1$s是您的什么人？例如姐妹或朋友。可以说“跳过”。</string>
+    <string name="helper_fb_ask_reach">%1$s的电话号码或邮箱是什么？可以说“跳过”。</string>
+    <string name="helper_fb_reach_again">我需要电话号码或邮箱。也可以说“跳过”或“取消”。</string>
+    <string name="helper_fb_ask_person">要添加谁？请输入名字，或说“取消”。</string>
+    <string name="helper_fb_ask_pet">要把“%1$s”添加到私人资料的“遭受虐待的人”中吗？</string>
+    <string name="helper_fb_cancelled">好的，没有保存任何内容。</string>
+    <string name="helper_fb_already">这项内容已经保存过了。</string>
+    <string name="helper_fb_too_long">内容太长，可以在设置中编辑。</string>
+    <string name="helper_fb_profile_first">请先在设置中填写姓名、生日和城市。</string>
+    <string name="helper_fb_bad_email">这个邮箱似乎不正确，可以在设置中修改。</string>
+    <string name="helper_fb_bad_birthday">请按年-月-日填写日期，例如 1990-03-14。</string>
+    <string name="helper_fb_settings_only">可以在设置中修改。</string>
+    <string name="helper_fb_do_profile">保存更改</string>
+    <string name="helper_fb_confirm_profile">“%1$s”将保存为：\n%2$s\n并同步到您的账户。</string>
+    <string name="helper_fb_confirm_relationship">关系：%1$s</string>
+    <string name="helper_fb_done_profile">已保存到您的私人资料。</string>
+    <string name="helper_fb_save_unsure">无法确认是否已保存，请查看个人资料。</string>
+    <string name="helper_fb_contacts_title">安全联系人</string>
+    <string name="helper_fb_contacts_summary">您信任的人，单独一页。</string>
+    <string name="helper_fb_hotlines_title">求助热线</string>
+    <string name="helper_fb_hotlines_summary">危机热线和本地服务。</string>
+    <string name="helper_fb_open_contacts">打开安全联系人</string>
+    <string name="helper_fb_open_chats">您正在进行的聊天：</string>
+</resources>

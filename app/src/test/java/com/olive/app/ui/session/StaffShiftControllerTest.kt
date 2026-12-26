@@ -69,7 +69,7 @@ class StaffShiftControllerTest {
             assertEquals(R.string.handover_clock_out_early, controller.uiState.value.error)
             assertTrue(controller.uiState.value.onShift)
             controller.startShift(System.currentTimeMillis() + 5 * 60 * 1000L)
-            assertEquals(R.string.handover_shift_save_failed, controller.uiState.value.error)
+            assertEquals(R.string.err_shift_extend_only, controller.uiState.value.error)
             controller.clear()
             controller.refresh()
             controller.startShift(System.currentTimeMillis() + 5 * 60 * 1000L)

@@ -124,11 +124,16 @@ class LocationActiveNavAndDashboardDeepUiTest {
                 }
             }
             compose.waitForIdle()
+            compose.runOnIdle { session.navigation.openSafePage(SafePage.Home) }
+            compose.waitForIdle()
             compose.onNodeWithTag("support_menu_toggle").performClick()
             compose.waitForIdle()
             compose.onNodeWithTag("support_walkthrough").performClick()
             compose.waitForIdle()
             compose.runOnIdle { assertEquals(SafePage.Walkthrough, session.page) }
+            compose.onNodeWithTag("support_menu_toggle").assertDoesNotExist()
+            compose.runOnIdle { session.navigation.openSafePage(SafePage.Home) }
+            compose.waitForIdle()
             compose.onNodeWithTag("support_menu_toggle").performClick()
             compose.waitForIdle()
             compose.onNodeWithTag("support_location").performClick()

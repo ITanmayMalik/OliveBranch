@@ -8,7 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
@@ -24,6 +23,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
@@ -35,6 +35,7 @@ import com.olive.app.ui.shared.*
 import com.olive.app.ui.users.shared.messaging.chatListTime
 import com.olive.app.ui.users.shared.messaging.conversationTitle
 import com.olive.app.ui.users.shared.messaging.isConversationArchived
+import com.olive.app.ui.users.shared.messaging.newestStaffTicket
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.user.helper.openHelperDialer
 import java.time.LocalTime
@@ -42,9 +43,13 @@ import java.time.LocalTime
 /** The emergency number the dialer opens with. Nothing is called until the user presses call there. */
 private const val EMERGENCY_NUMBER = "911"
 
+/** One corner size and icon size for every card on Home. */
+private val HomeCorner = 24.dp
+private val HomeIconSize = 44.dp
+
 /**
  * The one hub of the private area. Greeting first, optional priority action, support, the 2x2 hub grid
- * (Documents, Safety plan, Recent chats, Quick notes), tools and account rows.
+ * (Documents, Safety plan, Recent chats, Notes), tools and account rows.
  * Profile and Settings sit in the bar above.
  *
  * @param session Shared session view model owning application state and actions.
@@ -78,9 +83,11 @@ internal fun SafeHomeScreen(session: SessionViewModel, profile: UserProfile) {
     } else {
         uiText(homeGreeting(greetingHour))
     }
+    val ticket = newestStaffTicket(messaging.conversations, uid)?.takeIf { requested && it.staffUid.isNotBlank() }
     val hasPriority = requested || unread > 0 || started
     val priorityTitle = when {
-        requested -> if (session.staffSupport.staffUid.isBlank()) R.string.support_looking_for_staff else R.string.support_staff_ready
+        requested -> if (ticket == null && session.staffSupport.staffUid.isBlank()) R.string.support_looking_for_staff
+            else R.string.chat_staff_assigned
         unread > 0 -> R.string.nav_unread
         else -> R.string.nav_plan_continue
     }
@@ -104,6 +111,8 @@ internal fun SafeHomeScreen(session: SessionViewModel, profile: UserProfile) {
     val filesCount = vault.files.count { it.ownerUid == uid }
         .takeIf { it > 0 && vault.ownerUid == uid && !vault.loading && vault.error == null }
     var dialFailed by remember { mutableStateOf(false) }
+    var confirmSignOut by remember { mutableStateOf(false) }
+    if (confirmSignOut) SignOutConfirmDialog(session::signOut) { confirmSignOut = false }
     var showChats by remember { mutableStateOf(false) }
     val nextIcon = when (destination) {
         SafePage.Messages -> Icons.Outlined.ChatBubbleOutline
@@ -128,57 +137,84 @@ internal fun SafeHomeScreen(session: SessionViewModel, profile: UserProfile) {
             Modifier
                 .then(if (!hasPriority) Modifier.testTag("home_priority") else Modifier)
                 .semantics { heading() },
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onBackground,
         )
+        SafeAppUpdateError()
         // Only show the priority card when there is an active action to open.
         if (hasPriority) {
-            OliveBlock(OliveTint.Sky, modifier = Modifier.testTag("home_priority"), curve = OliveCurve.TopEnd) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
-                    OliveShapeIcon(nextIcon, OliveTint.Sky, OliveShapes.Cookie, size = 56.dp, solid = true)
-                    Text(uiText(priorityTitle), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-                }
-                priorityDetail?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                OliveButton(
-                    onClick = { open(destination) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                ) {
-                    Text(
-                        uiText(
-                            when (destination) {
-                                SafePage.Messages -> R.string.messages
-                                SafePage.SafetyPlan -> R.string.list_homeplan_open_safety_plan
-                                else -> R.string.home_support_staff
-                            },
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+            Surface(
+                modifier = Modifier.fillMaxWidth().testTag("home_priority"),
+                shape = oliveCorners(HomeCorner),
+                color = OliveTint.Sky.soft,
+                contentColor = Ink,
+            ) {
+                Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+                        OliveShapeIcon(nextIcon, OliveTint.Sky, OliveShapes.Cookie, size = HomeIconSize, solid = true)
+                        Column(Modifier.weight(1f)) {
+                            Text(uiText(priorityTitle), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                            priorityDetail?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                        }
+                    }
+                    OliveButton(
+                        onClick = {
+                            if (ticket == null) open(destination) else {
+                                open(SafePage.Messages)
+                                session.messages.openConversation(ticket)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) {
+                        Text(
+                            if (ticket != null) uiText(R.string.chat_open_ticket, ticket.ticketNumber()) else uiText(
+                                when (destination) {
+                                    SafePage.Messages -> R.string.messages
+                                    SafePage.SafetyPlan -> R.string.list_homeplan_open_safety_plan
+                                    else -> R.string.home_support_staff
+                                },
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
             }
         }
         session.staffSupport.error?.let { OliveNotice(uiText(it), icon = Icons.Outlined.Info) }
         session.coverAccountId?.let { EmergencyReadinessCard(it, session.localMode) }
-        OliveBlock(OliveTint.Rose, curve = OliveCurve.BottomEnd) {
-            Text(uiText(R.string.home_support_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-            Text(uiText(R.string.home_support_body), style = MaterialTheme.typography.bodyMedium)
-            OliveButton(
-                onClick = { open(SafePage.StaffHelp) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                    .testTag("home_talk_to_staff").walkthroughTarget("support_staff_help"),
-            ) { Text(uiText(R.string.home_support_staff), style = MaterialTheme.typography.labelLarge) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(
-                    onClick = { dialFailed = !openHelperDialer(context, EMERGENCY_NUMBER) },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("home_call_911"),
-                ) { Text(uiText(R.string.home_call_911), style = MaterialTheme.typography.labelLarge) }
-                OliveTextButton(
-                    onClick = { open(SafePage.Hotlines) },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("support_hotlines"),
-                ) { Text(uiText(R.string.support_hotlines), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = oliveCorners(HomeCorner),
+            color = OliveTint.Rose.soft,
+            contentColor = Ink,
+        ) {
+            Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                Text(uiText(R.string.home_support_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                Text(uiText(R.string.home_support_body), style = MaterialTheme.typography.bodyMedium)
+                OliveButton(
+                    onClick = { open(SafePage.StaffHelp) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                        .testTag("home_talk_to_staff").walkthroughTarget("support_staff_help"),
+                ) { Text(uiText(R.string.home_support_staff), style = MaterialTheme.typography.labelLarge) }
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                    OutlinedButton(
+                        onClick = { dialFailed = !openHelperDialer(context, EMERGENCY_NUMBER) },
+                        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp).testTag("home_call_911"),
+                    ) { Text(uiText(R.string.home_call_911), style = MaterialTheme.typography.labelLarge) }
+                    OutlinedButton(
+                        onClick = { open(SafePage.Hotlines) },
+                        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp).testTag("support_hotlines"),
+                    ) {
+                        Text(
+                            uiText(R.string.support_hotlines), style = MaterialTheme.typography.labelLarge,
+                            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (dialFailed) Text(uiText(R.string.helper_call_failed), style = MaterialTheme.typography.bodySmall)
             }
-            if (dialFailed) Text(uiText(R.string.helper_call_failed), style = MaterialTheme.typography.bodySmall)
         }
-        // Core 2x2 hub grid (stacks into one column at large text): Documents, Safety plan, Recent chats, Quick notes.
+        // Core 2x2 hub grid (stacks into one column at large text): Documents, Safety plan, Recent chats, Notes.
         val documentsTile: @Composable (Modifier) -> Unit = { tileModifier ->
             HomeGridTile(
                 title = uiText(R.string.support_documents),
@@ -211,30 +247,6 @@ internal fun SafeHomeScreen(session: SessionViewModel, profile: UserProfile) {
                 }
                 if (items.isNotEmpty()) {
                     PlanProgressBar(prepared, items.size, OliveTint.Mint)
-                }
-                Surface(
-                    shape = OlivePill,
-                    color = ElevatedPaper,
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            uiText(R.string.list_homeplan_open_plan),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = OliveTint.Mint.solid,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Icon(
-                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = OliveTint.Mint.solid,
-                        )
-                    }
                 }
             }
         }
@@ -288,19 +300,20 @@ internal fun SafeHomeScreen(session: SessionViewModel, profile: UserProfile) {
         val quickNotesTile: @Composable (Modifier) -> Unit = { tileModifier ->
             // Note bodies stay hidden on Home; only the saved count is shown.
             HomeGridTile(
-                title = uiText(R.string.home_quick_note),
+                title = uiText(R.string.notes_incidents),
                 icon = Icons.Outlined.Edit,
                 tint = OliveTint.Sun,
                 iconShape = OliveShapes.Burst,
                 onClick = { open(SafePage.Notes) },
                 modifier = tileModifier.testTag("safe_notes"),
             ) {
-                Text(
-                    notesCount?.let { pluralStringResource(R.plurals.nav2_saved_count, it, it) }
-                        ?: uiText(R.string.notes_incidents),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Ink,
-                )
+                notesCount?.let {
+                    Text(
+                        pluralStringResource(R.plurals.nav2_saved_count, it, it),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Ink,
+                    )
+                }
             }
         }
         Column(
@@ -341,6 +354,12 @@ internal fun SafeHomeScreen(session: SessionViewModel, profile: UserProfile) {
             OliveRow(uiText(R.string.location_map), Modifier.testTag("support_location"),
                 icon = Icons.Outlined.LocationOn,
                 iconTint = OliveTileColor.Teal) { open(SafePage.Location) }
+            OliveRow(uiText(R.string.fb_checkin_title), Modifier.testTag("safe_check_in"),
+                icon = Icons.Outlined.Timer,
+                iconTint = OliveTileColor.Sky) { open(SafePage.CheckIn) }
+            OliveRow(uiText(R.string.fb_fakecall_title), Modifier.testTag("safe_fake_call"),
+                icon = Icons.Outlined.RingVolume,
+                iconTint = OliveTileColor.Rose) { open(SafePage.FakeCall) }
             OliveRow(uiText(R.string.home_helper), Modifier.testTag("safe_helper").walkthroughTarget("safe_helper"),
                 icon = Icons.Outlined.AutoAwesome,
                 iconTint = OliveTileColor.Plum) { open(SafePage.Helper) }
@@ -362,7 +381,7 @@ internal fun SafeHomeScreen(session: SessionViewModel, profile: UserProfile) {
                 iconTint = OliveTileColor.Teal) { open(SafePage.Walkthrough) }
             OliveRow(uiText(R.string.sign_out_on_this_device), Modifier.testTag("sign_out"),
                 icon = Icons.AutoMirrored.Outlined.Logout, enabled = !session.busy, divider = false,
-                showChevron = false) { session.signOut() }
+                showChevron = false) { confirmSignOut = true }
         }
         Status(session)
     }
@@ -384,7 +403,7 @@ private fun homeGreetingWithName(hour: Int): Int = when (hour) {
     else -> R.string.list_homeplan_greeting_evening_name
 }
 
-/** One equal tile in Home's 2x2 hub grid. Always exposes Role.Button and a clear chevron cue. */
+/** One equal coloured tile in Home's 2x2 hub grid. The whole tile is the button. */
 @Composable
 private fun HomeGridTile(
     title: String,
@@ -399,46 +418,30 @@ private fun HomeGridTile(
     OliveActionSurface(
         onClick = onClick,
         modifier = modifier.semantics { role = Role.Button },
-        shape = oliveBlockShape(),
+        shape = oliveCorners(HomeCorner),
         color = tint.soft,
         contentColor = Ink,
     ) {
         Column(
-            Modifier.fillMaxSize().heightIn(min = 148.dp).padding(OliveSpace.lg),
-            verticalArrangement = Arrangement.SpaceBetween,
+            Modifier.fillMaxSize().heightIn(min = 128.dp).padding(OliveSpace.lg),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                OliveShapeIcon(icon, tint, iconShape, size = 48.dp, solid = true)
-                Spacer(Modifier.weight(1f))
-                if (badge > 0) {
-                    OliveCountBadge(badge)
-                } else {
-                    Box(
-                        Modifier.size(30.dp).clip(CircleShape).background(ElevatedPaper),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = tint.solid,
-                        )
-                    }
-                }
-            }
-            Column(
-                Modifier.padding(top = OliveSpace.md),
-                verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = OliveSpace.xs),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Ink,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                detail()
+                OliveShapeIcon(icon, tint, iconShape, size = HomeIconSize, solid = true)
+                if (badge > 0) OliveCountBadge(badge)
             }
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = Ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            detail()
         }
     }
 }

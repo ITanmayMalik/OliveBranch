@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_home3_update_available">Actualización disponible</string>
+    <string name="fb_home3_update_downloading">Descargando actualización, %1$d%%</string>
+    <string name="fb_home3_add_pin">Añadir un PIN de la app</string>
+    <string name="fb_home3_add_pin_info">Otra forma de entrar, además del bloqueo del dispositivo</string>
+    <string name="fb_home3_sign_out_title">¿Cerrar sesión?</string>
+    <string name="fb_home3_sign_out_body">Se borrarán los mensajes que aún no se han enviado desde este teléfono.</string>
+</resources>

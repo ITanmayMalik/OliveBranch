@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="account_history_load_failed">No se pudieron cargar los datos guardados. Vuelve a abrir esta pantalla para reintentar.</string>
+    <string name="account_history_load_failed">No se pudieron leer los datos guardados en este teléfono. Cierre esta página y ábrala de nuevo. Si sigue pasando, reinicie el teléfono.</string>
     <string name="chat_attachment_sender">De %s</string>
     <string name="dob_spoken_range">Años de %1$s a %2$s</string>
     <string name="emergency_admin_notification">Alerta de emergencia. Abre Respuesta de emergencia para ver el informe y el mapa en directo.</string>

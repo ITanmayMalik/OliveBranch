@@ -1,4 +1,4 @@
-// Cards for the notes and incidents board, with every body hidden until its owner reveals it.
+// Cards for the notes and incidents board. Bodies always show.
 package com.olive.app.ui.users.user.notes
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -31,10 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +44,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -99,11 +98,18 @@ internal fun NoteKindLine(kind: PrivateEntryKind, attachments: Int, attachmentTa
         ) {
             Icon(
                 Icons.Outlined.AttachFile,
-                contentDescription = stringResource(R.string.note_attachment_count, attachments),
+                contentDescription = null,
                 tint = Muted,
                 modifier = Modifier.size(20.dp).testTag(attachmentTag),
             )
-            Text(attachments.toString(), style = MaterialTheme.typography.labelSmall, color = Muted)
+            val count = stringResource(R.string.note_attachment_count, attachments)
+            // Spoken as text so it does not replace the note's title and preview.
+            Text(
+                attachments.toString(),
+                Modifier.clearAndSetSemantics { text = AnnotatedString(count) },
+                style = MaterialTheme.typography.labelSmall,
+                color = Muted,
+            )
         }
     }
 }
@@ -122,7 +128,7 @@ private fun HiddenLines(accent: Color) {
     }
 }
 
-/** Private text behind soft placeholder lines, with an explicit control that shows or hides it. */
+/** Private text behind soft placeholder lines, with a control that shows or hides it. Documents use it. */
 @Composable
 internal fun ConcealedNotePreviewRow(
     body: String,
@@ -170,9 +176,9 @@ internal fun ConcealedNotePreviewRow(
     }
 }
 
-/** Date, time and place of an incident. Callers show it only after the card is revealed. */
+/** Date, time and place of an incident. */
 @Composable
-private fun RevealedIncidentLine(entry: PrivateEntry) {
+private fun IncidentLine(entry: PrivateEntry) {
     val details = listOf(entry.incidentDate, entry.incidentTime, entry.incidentLocation).filter(String::isNotBlank)
     if (entry.kind != PrivateEntryKind.Incident || details.isEmpty()) return
     Text(
@@ -216,7 +222,7 @@ private fun NotePaper(
 }
 
 /**
- * One of the user's own notes or incidents. The body, attachments and incident details stay hidden until revealed.
+ * One of the user's own notes or incidents. Attachment thumbnails stay blurred.
  *
  * @param compact Whether the card shares its row with others, so it uses shorter dates and leaves out the edit log.
  * @param selecting Whether other cards are being selected, so a tap selects instead of opening.
@@ -237,8 +243,6 @@ internal fun PrivateNoteCard(
     chosen: Boolean = false,
     onSelect: (() -> Unit)? = null,
 ) {
-    // Kept only while the card is on screen, so leaving the board hides the text again.
-    var revealed by remember(entry.id) { mutableStateOf(false) }
     val shortDate = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault()) }
     val entryDetails = listOfNotNull(
         stringResource(R.string.pinned).takeIf { entry.pinned },
@@ -288,16 +292,9 @@ internal fun PrivateNoteCard(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             NoteKindLine(entry.kind, entry.attachmentIds.size, "private_entry_attachment_icon")
-            if (revealed) RevealedIncidentLine(entry)
-            ConcealedNotePreviewRow(
-                body = entry.body,
-                revealed = revealed,
-                toggleTag = "private_preview_toggle",
-                onToggle = { revealed = !revealed },
-                maxLines = if (compact) 8 else 12,
-                accent = noteAccent(entry.kind),
-            )
-            if (revealed && entry.attachmentIds.isNotEmpty() && documentsController != null) {
+            IncidentLine(entry)
+            NoteBodyPreview(entry.body, if (compact) 8 else 12)
+            if (entry.attachmentIds.isNotEmpty() && documentsController != null) {
                 NoteAttachmentPreviewStrip(
                     attachmentIds = entry.attachmentIds,
                     viewerUid = viewerUid,
@@ -327,7 +324,7 @@ internal fun PrivateNoteCard(
     }
 }
 
-/** A read-only note or incident another account shared with this user, hidden in the same way. */
+/** A read-only note or incident another account shared with this user. */
 @Composable
 internal fun SharedPrivateNoteCard(
     item: SharedPrivateEntry,
@@ -339,7 +336,6 @@ internal fun SharedPrivateNoteCard(
     documentsController: SafetyDocumentsController? = null,
 ) {
     val entry = item.entry
-    var revealed by remember(entry.id) { mutableStateOf(false) }
     val sharedByLabel = stringResource(R.string.notes_shared_by, ownerDisplayName)
     val timestampLabel = formatter.format(Instant.ofEpochMilli(entry.updatedAt))
     NotePaper(
@@ -362,16 +358,9 @@ internal fun SharedPrivateNoteCard(
                 overflow = TextOverflow.Ellipsis,
             )
             NoteKindLine(entry.kind, entry.attachmentIds.size, "shared_private_entry_attachment_icon")
-            if (revealed) RevealedIncidentLine(entry)
-            ConcealedNotePreviewRow(
-                body = entry.body,
-                revealed = revealed,
-                toggleTag = "shared_private_preview_toggle",
-                onToggle = { revealed = !revealed },
-                maxLines = 8,
-                accent = noteAccent(entry.kind),
-            )
-            if (revealed && entry.attachmentIds.isNotEmpty() && documentsController != null) {
+            IncidentLine(entry)
+            NoteBodyPreview(entry.body, 8)
+            if (entry.attachmentIds.isNotEmpty() && documentsController != null) {
                 NoteAttachmentPreviewStrip(
                     attachmentIds = entry.attachmentIds,
                     viewerUid = viewerUid,

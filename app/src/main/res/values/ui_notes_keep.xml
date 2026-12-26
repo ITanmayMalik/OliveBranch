@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="notes_keep_take_note">Take a note…</string>
     <string name="notes_keep_others">Others</string>
     <string name="notes_keep_all">All</string>
     <string name="notes_keep_sort">Sort notes</string>

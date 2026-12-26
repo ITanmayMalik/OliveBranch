@@ -2,7 +2,7 @@
 <resources>
     <string name="assist2_hello">你好！需要我帮什么忙？</string>
     <string name="assist2_welcome">不客气。</string>
-    <string name="assist2_can_do">我可以在应用里帮你找东西，准备消息和笔记，也能回答日常问题。可以试试：\n• “告诉安娜我在路上了”\n• “我的计划还剩什么？”\n• “18乘以7等于多少？”</string>
+    <string name="assist2_can_do">我可以在应用里帮你找东西，准备消息和笔记，也能回答日常问题。可以试试：\n• “告诉安娜我在路上了”\n• “我的计划还剩什么？”\n• “18乘以7等于多少？”\n• “添加安全联系人”</string>
     <string name="assist2_can_do_general">我可以介绍应用的用法、查找求助热线、帮忙写消息，也能算数和查日期。</string>
     <string name="assist2_sum">%1$s = %2$s</string>
     <string name="assist2_time">这部手机上的时间是 %1$s。</string>

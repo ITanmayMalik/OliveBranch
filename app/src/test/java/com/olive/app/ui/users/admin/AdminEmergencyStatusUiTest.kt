@@ -98,10 +98,12 @@ class AdminEmergencyStatusUiTest {
     @Test
     fun dashboardReportsAFailedLoadInsteadOfAllClear() = withDashboard { listener ->
         val failure = mock(FirebaseFirestoreException::class.java)
-        `when`(failure.localizedMessage).thenReturn("Permission denied")
+        `when`(failure.code).thenReturn(FirebaseFirestoreException.Code.PERMISSION_DENIED)
         compose.runOnUiThread { listener().onEvent(null, failure) }
         compose.mainClock.advanceTimeBy(500)
-        assertStatus("Permission denied")
+        assertStatus(
+            "${text(R.string.err_alerts_refresh)} ${text(R.string.error_reason_denied)}",
+        )
         assertNotAllClear()
     }
 

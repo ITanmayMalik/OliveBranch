@@ -248,6 +248,7 @@ abstract class OliveUiTestBase {
         val session = ViewModelProvider(compose.activity)[SessionViewModel::class.java]
         openUserHome()
         click("sign_out")
+        compose.onNodeWithTag("sign_out_confirm").assertIsDisplayed().performClick()
         compose.waitUntil(30_000) { !session.busy && session.coverAccountId == null }
         openOnboarding()
     }

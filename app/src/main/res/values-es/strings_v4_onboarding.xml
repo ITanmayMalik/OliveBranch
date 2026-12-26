@@ -4,7 +4,7 @@
     <string name="v4_pin_hint">De 4 a 6 dígitos. No use el PIN de su teléfono.</string>
     <string name="v4_org_sign_in">Use el acceso de su administrador.</string>
     <string name="v4_exit_tip">Salida rápida bloquea y vuelve a su portada.</string>
-    <string name="v4_photo_private">Privada. Solo usted la ve.</string>
+    <string name="v4_photo_private">Se ve en sus chats. El personal y los administradores no la ven.</string>
     <string name="wt4_home_header_shortcuts">Su foto abre Mi perfil. El engranaje abre Configuración.</string>
     <string name="wt4_home_profile_activity">Actividad, este recorrido y cerrar sesión.</string>
     <string name="wt4_home_feature_grid">Plan de seguridad, mensajes, notas y documentos.</string>

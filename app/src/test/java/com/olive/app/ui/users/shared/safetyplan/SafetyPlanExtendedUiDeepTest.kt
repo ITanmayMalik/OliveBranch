@@ -10,15 +10,18 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
+import com.olive.app.data.account.SafetyPlanIntake
 import com.olive.app.data.messaging.Friend
 import com.olive.app.data.safety.SharedSafetyPlan
 import com.olive.app.support.OliveUiTestHost
 import com.olive.app.support.createUiTestSession
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
+import com.olive.app.ui.users.shared.onboarding.SafetyPlanQuestionnaireDialog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -113,5 +116,37 @@ class SafetyPlanExtendedUiDeepTest {
             compose.onNodeWithTag("safety_tailor_questionnaire").performClick()
             compose.mainClock.advanceTimeBy(250)
         }
+    }
+
+    @Test
+    fun questionnaireIsOneScrollingPageThatKeepsAllQuestionsAndSaves() {
+        var saved: SafetyPlanIntake? = null
+        var dismissed = 0
+        compose.setContent {
+            OliveUiTestHost {
+                SafetyPlanQuestionnaireDialog(
+                    initialIntake = SafetyPlanIntake(),
+                    enabled = true,
+                    onDismiss = { dismissed++ },
+                    onSave = { saved = it },
+                )
+            }
+        }
+        compose.onNodeWithTag("safety_questionnaire_page").assertExists()
+        listOf(
+            "intake_abuse_PHYSICAL", "intake_immigration_CITIZEN", "intake_dependant_PETS",
+            "intake_financial_INDEPENDENT", "intake_transport_PUBLIC_TRANSIT", "intake_circumstance_LEGAL_OR_COURT_ORDERS",
+        ).forEach { compose.onNodeWithTag(it).assertExists() }
+        compose.onNodeWithTag("safety_question_next").assertDoesNotExist()
+
+        // Unchanged answers close straight away. Changed answers ask first.
+        compose.onNodeWithTag("safety_question_close").performClick()
+        compose.onNodeWithTag("intake_dependant_PETS").performScrollTo().performClick()
+        compose.onNodeWithTag("safety_question_close").performClick()
+        compose.onNodeWithTag("safety_intake_ask_discard").assertExists()
+        assertEquals(1, dismissed)
+        compose.onNodeWithTag("safety_intake_ask_save").performClick()
+        compose.waitForIdle()
+        assertTrue(saved?.completed == true && saved?.dependants?.map { it.name } == listOf("PETS"))
     }
 }

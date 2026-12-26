@@ -95,6 +95,7 @@ class FitnessCoverDiaryUiTest {
         val lunch = hasTestTag("fitness_log_LUNCH")
         compose.onNodeWithTag("fitness_today").performScrollToNode(lunch)
         compose.onNode(lunch).performClick()
+        compose.onNodeWithTag("nutrition_food_more").performClick()
         compose.onNodeWithTag("nutrition_manual_entry").performClick()
         val proceed = compose.onNodeWithTag("manual_food_continue")
         proceed.assertIsEnabled().performClick()

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contacts_fb_address">Dirección (opcional)</string>
+    <string name="contacts_fb_map">Mapa</string>
+    <string name="contacts_fb_not_shared">Ubicación no compartida</string>
+    <string name="contacts_fb_stay_marker">%1$s · Seguro para quedarse</string>
+</resources>

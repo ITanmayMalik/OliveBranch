@@ -4,7 +4,7 @@
     <string name="v4_pin_hint">من 4 إلى 6 أرقام. لا تستخدم رمز هاتفك.</string>
     <string name="v4_org_sign_in">استخدم بيانات الدخول من المسؤول.</string>
     <string name="v4_exit_tip">الخروج السريع يقفل ويعيدك إلى الغطاء.</string>
-    <string name="v4_photo_private">خاصة. أنت وحدك تراها.</string>
+    <string name="v4_photo_private">تظهر في محادثاتك. لا يراها الموظفون ولا المشرفون.</string>
     <string name="wt4_home_header_shortcuts">صورتك تفتح ملفي الشخصي. والترس يفتح الإعدادات.</string>
     <string name="wt4_home_profile_activity">نشاط الحساب وهذه الجولة وتسجيل الخروج.</string>
     <string name="wt4_home_feature_grid">خطة السلامة والرسائل والملاحظات والمستندات.</string>

@@ -1,13 +1,19 @@
-// An urgent message must be answered even while a model reply is being written.
+// An urgent message must be answered even while a model reply is being written, and buttons match the words shown.
 package com.olive.app.ui.users.user.helper
 
+import com.olive.app.data.account.AccountRole
+import com.olive.app.data.account.UserProfile
+import com.olive.app.data.helper.HelperAction
+import com.olive.app.data.helper.HelperAssistant
 import com.olive.app.data.helper.HelperChat
+import com.olive.app.data.helper.HelperContextSource
 import com.olive.app.data.helper.HelperEngine
 import com.olive.app.data.helper.HelperModel
 import com.olive.app.data.helper.HelperModelEnvironment
 import com.olive.app.data.helper.HelperModelResponse
 import com.olive.app.data.helper.HelperModelState
 import com.olive.app.data.helper.HelperRuntime
+import com.olive.app.data.helper.HelperStrings
 import com.olive.app.data.helper.HelperTexts
 import java.io.File
 import java.security.MessageDigest
@@ -24,7 +30,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
+@RunWith(RobolectricTestRunner::class)
 class HelperUrgentInterruptTest {
     @get:Rule val folder = TemporaryFolder()
 
@@ -56,6 +66,46 @@ class HelperUrgentInterruptTest {
             },
         ),
     )
+
+    /** Asks for a packing list, which the model answers with [words], or with nothing at all. */
+    private suspend fun kotlinx.coroutines.CoroutineScope.packingList(words: String?): HelperMessage {
+        val model = model()
+        model.download(allowMetered = false)
+        withTimeout(5_000) { model.state.first { it == HelperModelState.Ready } }
+        val engine = HelperEngine(
+            topics = emptyList(), hotlines = emptyList(), curated = emptyList(),
+            texts = HelperTexts("urgent", "hotlines", "topic", "unknown"),
+        )
+        val strings = HelperStrings { id, values -> RuntimeEnvironment.getApplication().getString(id, *values) }
+        val source = HelperContextSource(
+            role = AccountRole.USER, enrolledRole = AccountRole.USER, signedInUid = "owner", username = "fixture",
+            profile = UserProfile(username = "fixture"),
+        )
+        val conversation = HelperConversation(this, model)
+        words?.let { tokens.send(it) }
+        tokens.close()
+        assertTrue(
+            conversation.ask(engine, "Make a packing list", true, "en", HelperTurn(HelperAssistant(engine, AccountRole.USER, strings), { source })),
+        )
+        withTimeout(5_000) { while (conversation.busy) delay(10) }
+        model.close()
+        return conversation.messages.last()
+    }
+
+    @Test
+    fun aListByTheModelNeverCarriesTheButtonOfTheFixedList() = runBlocking<Unit> {
+        val message = packingList("Socks and a warm coat. ")
+        assertEquals("Socks and a warm coat.", message.modelText)
+        assertTrue(message.reply!!.actions.isEmpty())
+    }
+
+    @Test
+    fun theFixedListKeepsItsButtonWhenTheModelWritesNothing() = runBlocking<Unit> {
+        val message = packingList(null)
+        assertEquals(null, message.modelText)
+        assertEquals(message.answer!!.text, message.text)
+        assertTrue(message.reply!!.actions.single() is HelperAction.SaveNote)
+    }
 
     @Test
     fun urgentMessageStopsTheReplyAndLateWordsAreNeverAdded() = runBlocking<Unit> {

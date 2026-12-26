@@ -292,10 +292,10 @@ internal fun ActivityHistory(session: SessionViewModel) {
             }
             item {
                 ActivityCategoryChips(selected) { if (it == null) session.activityBack() else session.showActivityCategory(it) }
-                if (selected == null) OliveIdeas(
-                    listOf(OliveIdea(uiText(R.string.activity_idea_private), Icons.Outlined.Visibility, OliveTint.Lilac, OliveShapes.Flower)),
-                    Modifier.padding(top = OliveSpace.md),
-                )
+                // The hint goes away as soon as there is any history to read.
+                if (selected == null && settings.isEmpty() && triggers.isEmpty() && attempts.isEmpty() && privacy.isEmpty()) {
+                    OliveHint(uiText(R.string.activity_idea_private), Modifier.padding(top = OliveSpace.md))
+                }
                 OliveSection(Modifier.padding(top = OliveSpace.md).walkthroughTarget("activity_date_filters")) {
                     Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                         ActivityDateTimePicker(uiText(R.string.from), from, "activity_from") { from = it }

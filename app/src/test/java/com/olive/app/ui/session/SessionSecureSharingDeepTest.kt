@@ -119,12 +119,12 @@ class SessionSecureSharingDeepTest {
             val incident = PrivateEntry(id = "inc-1", kind = PrivateEntryKind.Incident, title = "Event", body = "Log")
             sharing.share(incident)
             f.await { !f.runtime.state.messagingBusy }
-            assertEquals("unable_to_share_private_entry", f.runtime.state.message)
+            assertEquals("fb_errchat_share_entry error_reason_unknown", f.runtime.state.message)
 
             // Share safety plan in SUPPORT conversation (fails on mocked chat.send)
             sharing.shareSafetyPlan()
             f.await { !f.runtime.state.messagingBusy }
-            assertEquals("safety_sync_error", f.runtime.state.message)
+            assertEquals("fb_errchat_safety_plan error_reason_unknown", f.runtime.state.message)
 
             // Share durable document (queues message work without throwing)
             val doc = SafetyDocument(
@@ -181,7 +181,7 @@ class SessionSecureSharingDeepTest {
             ).thenThrow(IllegalStateException("denied"))
             sharing.open("bad-1")
             f.await { !f.runtime.state.busy }
-            assertEquals("unable_to_open_shared_entry", f.runtime.state.message)
+            assertEquals("err_open_shared_entry", f.runtime.state.message)
 
             // revokeIfShared on both SHARED_MEDIA and SHARED_NOTE
             val conv = supportConversation()

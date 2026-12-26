@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_home3_update_available">有可用更新</string>
+    <string name="fb_home3_update_downloading">正在下载更新，%1$d%%</string>
+    <string name="fb_home3_add_pin">添加应用 PIN</string>
+    <string name="fb_home3_add_pin_info">除设备锁外的另一种进入方式</string>
+    <string name="fb_home3_sign_out_title">要退出登录吗？</string>
+    <string name="fb_home3_sign_out_body">此手机上尚未发送的消息将被删除。</string>
+</resources>

@@ -1,7 +1,9 @@
 // Settings for the optional downloaded model: what it adds, its size, progress and removal.
 package com.olive.app.ui.users.user.helper
 
+import androidx.annotation.StringRes
 import com.olive.app.ui.users.shared.navigation.LocalQuickExit
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,7 +64,7 @@ internal fun HelperModelSheet(
                 .testTag("helper_model_sheet"),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            OliveSection {
+            OliveSection(title = stringResource(R.string.helperui_group_ai)) {
                 Row(
                     Modifier.fillMaxWidth().padding(OliveSpace.lg),
                     verticalAlignment = Alignment.Top,
@@ -120,12 +122,14 @@ internal fun HelperModelSheet(
                         icon = Icons.Outlined.CheckCircle,
                         tint = OliveTileColor.Leaf,
                     )
-                    HelperOption(stringResource(R.string.helper_v4_delete_line, size)) {
-                        OutlinedButton(
-                            onClick = { confirm = HelperConfirm.DELETE },
-                            modifier = wide.testTag("helper_model_delete"),
-                        ) {
-                            Text(stringResource(R.string.helper_delete_model), color = MaterialTheme.colorScheme.error)
+                    HelperGroup(R.string.helperui_group_storage) {
+                        HelperOption(stringResource(R.string.helper_v4_delete_line, size)) {
+                            OutlinedButton(
+                                onClick = { confirm = HelperConfirm.DELETE },
+                                modifier = wide.testTag("helper_model_delete"),
+                            ) {
+                                Text(stringResource(R.string.helper_delete_model), color = MaterialTheme.colorScheme.error)
+                            }
                         }
                     }
                 }
@@ -146,27 +150,31 @@ internal fun HelperModelSheet(
                     }
                     val loadFailed = state is HelperModelState.Failed && state.reason == HelperModelState.Reason.LOAD
                     // Where the file comes from is said before any download, so the person can decide who may see it.
-                    HelperOption(stringResource(R.string.helper_v4_wifi_line)) {
-                        Button(onClick = { onDownload(false) }, modifier = wide.testTag("helper_model_download")) {
-                            Text(stringResource(if (loadFailed) R.string.helper_try_again else R.string.helper_download_wifi))
+                    HelperGroup(R.string.helperui_group_download) {
+                        HelperOption(stringResource(R.string.helper_v4_wifi_line)) {
+                            Button(onClick = { onDownload(false) }, modifier = wide.testTag("helper_model_download")) {
+                                Text(stringResource(if (loadFailed) R.string.helper_try_again else R.string.helper_download_wifi))
+                            }
+                        }
+                        HelperOption(stringResource(R.string.helper_v4_mobile_line)) {
+                            OutlinedButton(
+                                onClick = { confirm = HelperConfirm.MOBILE_DATA },
+                                modifier = wide.testTag("helper_model_download_mobile"),
+                            ) { Text(stringResource(R.string.helper_download_mobile)) }
                         }
                     }
-                    HelperOption(stringResource(R.string.helper_v4_mobile_line)) {
-                        OutlinedButton(
-                            onClick = { confirm = HelperConfirm.MOBILE_DATA },
-                            modifier = wide.testTag("helper_model_download_mobile"),
-                        ) { Text(stringResource(R.string.helper_download_mobile)) }
-                    }
                     // A cancelled or unloadable download still takes space, and the state does not say so.
-                    HelperOption(stringResource(R.string.helper_v4_partial_line)) {
-                        OutlinedButton(
-                            onClick = { confirm = if (loadFailed) HelperConfirm.DELETE else HelperConfirm.DELETE_PARTIAL },
-                            modifier = wide.testTag("helper_model_remove_files"),
-                        ) {
-                            Text(
-                                stringResource(if (loadFailed) R.string.helper_delete_model else R.string.helper_delete_partial),
-                                color = MaterialTheme.colorScheme.error,
-                            )
+                    HelperGroup(R.string.helperui_group_storage) {
+                        HelperOption(stringResource(R.string.helper_v4_partial_line)) {
+                            OutlinedButton(
+                                onClick = { confirm = if (loadFailed) HelperConfirm.DELETE else HelperConfirm.DELETE_PARTIAL },
+                                modifier = wide.testTag("helper_model_remove_files"),
+                            ) {
+                                Text(
+                                    stringResource(if (loadFailed) R.string.helper_delete_model else R.string.helper_delete_partial),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
                         }
                     }
                 }
@@ -211,6 +219,18 @@ internal fun HelperModelSheet(
             dismissButton = {
                 TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) }
             },
+        )
+    }
+}
+
+/** Related choices under one short label. */
+@Composable
+private fun HelperGroup(@StringRes title: Int, content: @Composable ColumnScope.() -> Unit) {
+    OliveSection(title = stringResource(title)) {
+        Column(
+            Modifier.fillMaxWidth().padding(OliveSpace.md),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            content = content,
         )
     }
 }

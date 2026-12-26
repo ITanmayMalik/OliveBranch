@@ -1,6 +1,8 @@
 // Starts encrypted document uploads and opens downloaded media.
 package com.olive.app.ui.users.user.documents
 
+import com.olive.app.R
+import com.olive.app.ui.shared.failureText
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -38,6 +40,7 @@ import com.olive.app.data.media.OfflineMediaAvailability
 import com.olive.app.data.media.OfflineMediaCache
 import com.olive.app.data.media.MediaAccessError
 import com.olive.app.data.media.MediaAccessException
+import com.olive.app.data.media.MediaDeviceVerificationException
 import com.olive.app.data.media.OnDeviceMediaPreprocessor
 import com.olive.app.data.media.PreparedEncryptedMedia
 import com.olive.app.security.EncryptionUtils
@@ -181,8 +184,9 @@ internal class MediaTransferController(
         // Do not upload a low-confidence scan until the user chooses Retake or Save anyway.
         if(ocrReview==OcrReview.RETAKE_RECOMMENDED) {
             // OCR is advisory, pause for a user decision instead of silently rejecting the document.
-            state=MediaTransferState.Failed(null,"Document quality review recommends another capture",false)
-            onFailure("Document quality review recommends another capture")
+            val message=applicationContext.getString(R.string.ft_review_retake)
+            state=MediaTransferState.Failed(null,message,false)
+            onFailure(message)
             return
         }
         val kind=pickerMediaKind(applicationContext.contentResolver.getType(uri).orEmpty())
@@ -222,7 +226,7 @@ internal class MediaTransferController(
         extraRecipients: List<MediaUploadRecipient>,
     ) {
         if(ocrReview==OcrReview.RETAKE_RECOMMENDED) {
-            val message="Document quality review recommends another capture"
+            val message=applicationContext.getString(R.string.ft_review_retake)
             state = MediaTransferState.Failed(null, message, false)
             onFailure(message)
             return
@@ -312,7 +316,9 @@ internal class MediaTransferController(
                 sessionDecryptedCache.remove(document.id)
                 sessionOpenedCache.remove(document.id)
             }
-            val message=failure.localizedMessage ?: "Unable to download encrypted media"
+            val message=if(failure is MediaAccessException || failure is MediaDeviceVerificationException)
+                applicationContext.getString(mediaFailureResource(failure))
+            else applicationContext.failureText(R.string.docs_v4_download_failed,failure)
             state=MediaTransferState.Failed(null,message,true)
             throw failure
         }
@@ -571,8 +577,10 @@ internal class MediaTransferController(
                         WorkInfo.State.SUCCEEDED -> MediaTransferState.Completed(jobId,
                             info.outputData.getString(MediaUploadWorker.MEDIA_ID).orEmpty())
                         WorkInfo.State.FAILED -> MediaTransferState.Failed(jobId,
-                            info.outputData.getString(MediaUploadWorker.ERROR) ?: "Media upload failed",false)
-                        WorkInfo.State.CANCELLED -> MediaTransferState.Failed(jobId,"Media upload was cancelled",true)
+                            info.outputData.getString(MediaUploadWorker.ERROR)
+                                ?: applicationContext.getString(R.string.ft_upload_failed),false)
+                        WorkInfo.State.CANCELLED -> MediaTransferState.Failed(jobId,
+                            applicationContext.getString(R.string.documents_upload_cancelled),true)
                         else -> MediaTransferState.Queued(jobId)
                     }
                     observedOwnerUid?.let { refreshUploads(it) }

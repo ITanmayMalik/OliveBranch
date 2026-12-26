@@ -1,6 +1,7 @@
 // Safe Contact area: routing and the connection-focused home page.
 package com.olive.app.ui.users.safecontact
 
+import com.olive.app.ui.users.user.dashboard.SignOutConfirmDialog
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -66,6 +67,7 @@ import com.olive.app.ui.users.shared.messaging.MessagesScreen
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.safetyplan.SafeContactSafetyPlansScreen
 import com.olive.app.ui.users.shared.walkthrough.SafeWalkthroughScreen
+import com.olive.app.ui.users.staff.safetyErrorText
 import com.olive.app.ui.users.user.account.SettingsEditor
 import com.olive.app.ui.users.user.documents.SafetyDocumentsScreen
 import com.olive.app.ui.users.user.location.LocationMapScreen
@@ -138,6 +140,7 @@ internal fun SafeContactArea(session: SessionViewModel, exit: () -> Unit, guideT
                                     role = session.accountRole,
                                     onOpenPage = { name -> safeContactPage(name)?.let(session.navigation::openSafePage) },
                                     onBack = session.navigation::back,
+                                    address = profile.address,
                                 )
                             }
                             else -> SafeContactHome(session)
@@ -163,7 +166,8 @@ internal fun SafeContactArea(session: SessionViewModel, exit: () -> Unit, guideT
 internal fun safeContactPage(name: String): SafePage? = when (val page = SafePage.entries.firstOrNull { it.name == name }) {
     SafePage.Home, SafePage.Messages, SafePage.Notes, SafePage.Profile, SafePage.Settings, SafePage.Location,
     SafePage.SafetyPlan, SafePage.Documents, SafePage.Camera, SafePage.Walkthrough, SafePage.Helper -> page
-    SafePage.Safety, SafePage.Vault, SafePage.More, SafePage.Contacts, SafePage.Activity, SafePage.Hotlines, SafePage.StaffHelp, null -> null
+    SafePage.Safety, SafePage.Vault, SafePage.More, SafePage.Contacts, SafePage.Activity, SafePage.Hotlines, SafePage.StaffHelp,
+    SafePage.FakeCall, SafePage.CheckIn, null -> null
 }
 
 /**
@@ -331,8 +335,10 @@ private fun SafeContactHome(session: SessionViewModel) {
                     iconTint = OliveTileColor.Honey, divider = false)
             }
             Status(session)
+            var confirmSignOut by remember { mutableStateOf(false) }
+            if (confirmSignOut) SignOutConfirmDialog(session::signOut) { confirmSignOut = false }
             OutlinedButton(
-                onClick = session::signOut,
+                onClick = { confirmSignOut = true },
                 enabled = !session.busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sign_out"),
             ) { Text(stringResource(R.string.sign_out_on_this_device)) }
@@ -354,15 +360,22 @@ private const val HOME_CHATS_LIMIT = 4
  */
 @Composable
 private fun SafeContactSharedPlansBlock(session: SessionViewModel) {
-    val plans = session.safetyPlans.sharedPlans.sortedByDescending { it.updatedAt }.take(HOME_PLANS_LIMIT)
+    val controller = session.safetyPlans
+    val plans = controller.sharedPlans.sortedByDescending { it.updatedAt }.take(HOME_PLANS_LIMIT)
+    LaunchedEffect(session.coverAccountId) {
+        controller.observeAccess()
+        controller.refreshSharedPlans()
+    }
     OliveBlock(
         tint = OliveTint.Lilac,
         modifier = Modifier.testTag("safe_contact_shared_plans"),
         title = stringResource(R.string.contact_shared_plans_title),
         curve = OliveCurve.TopEnd,
     ) {
+        val failure = controller.error?.let { safetyErrorText(it, controller.errorReason) }
+        if (failure != null) HomeWhiteCard(failure)
         if (plans.isEmpty()) {
-            HomeWhiteCard(stringResource(R.string.contact_no_shared_plans))
+            if (failure == null) HomeWhiteCard(stringResource(R.string.contact_no_shared_plans))
         } else plans.forEach { plan ->
             HomeListCard(
                 name = plan.ownerName.ifBlank { stringResource(R.string.contact_name) },

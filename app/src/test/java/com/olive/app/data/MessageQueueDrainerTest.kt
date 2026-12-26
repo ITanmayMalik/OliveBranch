@@ -230,6 +230,39 @@ class MessageQueueDrainerTest {
         }
     }
 
+    @Test
+    fun `being stopped returns the message to the queue without using an attempt`() = runBlocking {
+        val store = storeWithMessages(1)
+        repeat(7) {
+            try {
+                drainer(store) { throw kotlinx.coroutines.CancellationException("stopped") }.drain(OWNER, CONVERSATION)
+                org.junit.Assert.fail("The stop must be passed on")
+            } catch (_: kotlinx.coroutines.CancellationException) {
+            }
+            assertEquals(MessageDeliveryStatus.QUEUED, store.head(OWNER, CONVERSATION)?.status)
+            assertEquals(0, store.head(OWNER, CONVERSATION)?.attemptCount)
+        }
+        assertEquals(MessageDrainOutcome.COMPLETE, drainer(store) { }.drain(OWNER, CONVERSATION))
+    }
+
+    @Test
+    fun `a message removed while it is sent does not stop the later ones`() = runBlocking {
+        listOf(false, true).forEach { fails ->
+            val store = storeWithMessages(2)
+            val delivered = mutableListOf<String>()
+            val outcome = drainer(store) { message ->
+                delivered += message.id
+                if (message.id == "message-0") {
+                    store.remove(OWNER, message.id)
+                    if (fails) throw TemporaryDeliveryFailure()
+                }
+            }.drain(OWNER, CONVERSATION)
+            assertEquals(MessageDrainOutcome.COMPLETE, outcome)
+            assertEquals(listOf("message-0", "message-1"), delivered)
+            assertEquals(listOf("message-1"), store.all(OWNER).map { it.id })
+        }
+    }
+
     private fun storeWithMessages(count: Int): MessageOutboxStore =
         MessageOutboxStore(DrainTestVault()).also { store ->
             repeat(count) { index -> store.write(message("message-$index")) }

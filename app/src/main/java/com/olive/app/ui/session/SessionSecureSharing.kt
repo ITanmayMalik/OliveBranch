@@ -1,6 +1,8 @@
 // Controls who can receive shared safety items.
 package com.olive.app.ui.session
 
+import com.olive.app.data.errors.errorWithReason
+import com.olive.app.data.errors.errorReasonRes
 import com.google.firebase.firestore.ListenerRegistration
 import com.olive.app.R
 import com.olive.app.data.account.AccountIdentity
@@ -33,6 +35,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
+
+private const val NO_RECIPIENT = "Recipient unavailable"
+private const val NO_PUBLIC_KEY = "Recipient has no public key"
 
 /** Coordinates encrypted conversations and private entry sharing without exposing keys to UI code. */
 internal class SessionSecureSharing(private val runtime: SessionRuntime) {
@@ -158,13 +163,13 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                             prepared.participantIds.filter { it != device.uid }.map { uid ->
                                 async {
                                     val name = prepared.participantUsernames[uid]
-                                        ?: error("Participant unavailable")
+                                        ?: error(NO_RECIPIENT)
                                     repository.searchUsers(name, device.uid).firstOrNull { it.uid == uid }
-                                        ?: error("Recipient unavailable")
+                                        ?: error(NO_RECIPIENT)
                                 }
                             }.awaitAll()
                         }
-                        require(peers.all { it.publicKey.isNotBlank() })
+                        check(peers.all { it.publicKey.isNotBlank() }) { NO_PUBLIC_KEY }
                         val recipients = withContext(Dispatchers.Default) {
                             buildMap {
                                 put(device.uid, KeyManager.getOrCreatePublicKey())
@@ -197,9 +202,8 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                             runtime.application.getString(R.string.private_entry_shared)
                     } catch (error: CancellationException) {
                         throw error
-                    } catch (_: Exception) { // Hide encryption details and report only that the private entry could not be shared.
-                        if (epoch == token) message =
-                            runtime.application.getString(R.string.unable_to_share_private_entry)
+                    } catch (error: Exception) { // Hide encryption details and say only why sharing stopped.
+                        if (epoch == token) message = entryShareFailure(error)
                     } finally {
                         if (epoch == token) messagingBusy = false
                     }
@@ -219,7 +223,9 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                 val conversation = activeConversation ?: return
                 val device = enrollment ?: return
                 safetyDocumentRepository ?: return
-                if (messagingBusy || !isDurableChatAttachment(document, device.uid)) return
+                // A chat that is still opening does not block a file the person has already chosen.
+                if ((messagingBusy && !conversationActions.isOpeningChat) ||
+                    !isDurableChatAttachment(document, device.uid)) return
                 val token = epoch
                 messagingBusy = true
                 message = null
@@ -235,11 +241,11 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                         MessageSendWorker.enqueue(application, queued)
                     } catch (error: CancellationException) {
                         throw error
-                    } catch (_: Exception) {
+                    } catch (error: Exception) {
                         if (epoch == token) message =
-                            runtime.application.getString(R.string.documents_share_failed)
+                            application.errorWithReason(R.string.fb_errchat_share_file, error)
                     } finally {
-                        if (epoch == token) messagingBusy = false
+                        if (epoch == token && !conversationActions.isOpeningChat) messagingBusy = false
                     }
                 }
             }
@@ -279,9 +285,9 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                     ))
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
+                } catch (error: Exception) {
                     if (epoch == token && activeConversation?.id == conversation.id) {
-                        message = application.getString(R.string.voice_send_failed)
+                        message = application.errorWithReason(R.string.fb_errchat_voice_send, error)
                     }
                 } finally {
                     file.delete()
@@ -318,8 +324,9 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                         if (epoch == token) message = runtime.application.getString(R.string.safety_plan_shared_in_chat)
                     } catch (error: CancellationException) {
                         throw error
-                    } catch (_: Exception) { // Leave the safety plan unchanged and show the shared sync error.
-                        if (epoch == token) message = runtime.application.getString(R.string.safety_sync_error)
+                    } catch (error: Exception) { // Leave the safety plan unchanged and say why it was not shared.
+                        if (epoch == token) message =
+                            application.errorWithReason(R.string.fb_errchat_safety_plan, error)
                     } finally {
                         if (epoch == token) messagingBusy = false
                     }
@@ -401,9 +408,11 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                         if (epoch == token && !removed) viewedSharedEntry = entry
                     } catch (error: CancellationException) {
                         throw error
-                    } catch (_: Exception) { // Keep the encrypted entry closed and display a safe opening error.
-                        if (epoch == token) message =
-                            runtime.application.getString(R.string.unable_to_open_shared_entry)
+                    } catch (failure: Exception) { // Keep the encrypted entry closed and say why it could not open.
+                        if (epoch == token) message = runtime.application.getString(
+                            R.string.err_open_shared_entry,
+                            runtime.application.getString(errorReasonRes(failure)),
+                        )
                     } finally {
                         if (epoch == token) busy = false
                     }
@@ -554,9 +563,9 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                         }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
-                    } catch (_: Exception) {
+                    } catch (error: Exception) {
                         if (epoch == token) {
-                            message = application.getString(R.string.unable_to_share_private_entry)
+                            message = entryShareFailure(error)
                         }
                     } finally {
                         if (epoch == token) busy = false
@@ -564,6 +573,13 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                 }
             }
         }
+    }
+
+    /** Names the known reasons a private entry cannot be shared. */
+    private fun entryShareFailure(error: Exception): String = when (error.message) {
+        NO_RECIPIENT -> runtime.application.getString(R.string.fb_errchat_share_no_user)
+        NO_PUBLIC_KEY -> runtime.application.getString(R.string.fb_errchat_share_no_keys)
+        else -> runtime.application.errorWithReason(R.string.fb_errchat_share_entry, error)
     }
 
     /**

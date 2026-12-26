@@ -213,7 +213,7 @@ internal fun AttachmentPicker(
                     com.olive.app.ui.shared.LoadingSkeleton(SkeletonLayout.Documents)
                 } else if (documentState.error != null) {
                     Text(
-                        stringResource(R.string.documents_load_failed),
+                        stringResource(R.string.fb_errchat_files_load),
                         Modifier.padding(16.dp),
                         color = MaterialTheme.colorScheme.error,
                     )

@@ -2,7 +2,7 @@
 <resources>
     <string name="load_more_hotline_locations">Load more hotline locations</string>
     <string name="loaded_hotline_locations">Loaded support locations (%1$d)</string>
-    <string name="account_history_load_failed">Could not load the saved data. Reopen this screen to try again.</string>
+    <string name="account_history_load_failed">The data saved on this phone could not be read. Close this page and open it again. If this keeps happening, restart your phone.</string>
     <string name="emergency_alerts_load_failed">Could not refresh emergency requests. Check your connection.</string>
     <string name="nearby_support_title">Nearby support services</string>
     <string name="nearby_support_location_required">Allow location access to find nearby support services.</string>

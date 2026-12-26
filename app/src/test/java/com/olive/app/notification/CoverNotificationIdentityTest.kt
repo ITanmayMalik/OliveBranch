@@ -20,17 +20,21 @@ class CoverNotificationIdentityTest {
             preferences.edit().clear().commit()
             assertTrue(CoverNotificationIdentity.isDisguised(context))
             CoverNotificationIdentity.save(context, CoverType.NEWS, AccountRole.USER)
+            assertEquals(R.drawable.ic_notification_cover_news, CoverNotificationIdentity.smallIcon(context))
             assertEquals(context.getString(R.string.ui_daily_digest), CoverNotificationIdentity.title(context))
             assertEquals(context.getString(R.string.location_notification_news_text), CoverNotificationIdentity.locationText(context))
             CoverNotificationIdentity.save(context, CoverType.FITNESS, AccountRole.USER)
+            assertEquals(R.drawable.ic_notification_cover_fitness, CoverNotificationIdentity.smallIcon(context))
             assertEquals("Olive Fitness", CoverNotificationIdentity.title(context))
             assertEquals(context.getString(R.string.location_notification_fitness_text), CoverNotificationIdentity.locationText(context))
             CoverNotificationIdentity.save(context, CoverType.ZEN, AccountRole.USER)
+            assertEquals(R.drawable.ic_notification_cover_zen, CoverNotificationIdentity.smallIcon(context))
             assertEquals("Zen", CoverNotificationIdentity.title(context))
             assertEquals(context.getString(R.string.zen_background_notification), CoverNotificationIdentity.locationText(context))
             for (role in listOf(AccountRole.SAFE_CONTACT, AccountRole.STAFF, AccountRole.ADMIN)) {
                 CoverNotificationIdentity.save(context, CoverType.NEWS, role)
                 assertFalse(CoverNotificationIdentity.isDisguised(context))
+                assertEquals(R.drawable.ic_notification_olive_branch, CoverNotificationIdentity.smallIcon(context))
                 assertEquals(
                     context.getString(R.string.location_notification_sharing_text),
                     CoverNotificationIdentity.locationText(context),

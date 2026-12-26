@@ -1,6 +1,8 @@
 // What a call is doing right now, in words, using only what the call state really knows.
 package com.olive.app.ui.users.shared.messaging
 
+import androidx.compose.ui.platform.LocalContext
+import com.olive.app.ui.users.shared.navigation.callFailureText
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -123,8 +125,9 @@ internal fun callDetail(state: VoipSessionState, phase: CallPhase, name: String?
         }
         CallPhase.Alone -> stringResource(R.string.calls2_alone_detail)
         CallPhase.Declined -> stringResource(R.string.calls2_declined_detail)
-        CallPhase.Failed -> (state as? VoipSessionState.Error)?.message.orEmpty()
-            .ifBlank { stringResource(R.string.voip_call_failed) }
+        CallPhase.Failed -> (state as? VoipSessionState.Error)?.cause
+            ?.let { LocalContext.current.callFailureText(it) }
+            ?: stringResource(R.string.fb_errchat_call_dropped)
         else -> null
     }
 }

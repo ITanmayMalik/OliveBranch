@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -54,26 +55,39 @@ import com.olive.app.ui.users.shared.navigation.*
 /** Length of every camera mode animation. */
 private const val CAMERA_ANIMATION_MS = 220
 
-/** Size of the round Close and flip buttons. */
+/** Size of the round Close, flip and Quick Exit buttons. */
 internal val CameraButtonSize = 56.dp
-
-/**
- * Space kept free above the safe bottom edge for the bottom-end Quick Exit: its 12 dp gap, its 56 dp height
- * and a margin. Camera controls and the review panel stop above this line, so nothing sits under Quick Exit.
- */
-internal val CameraQuickExitClearance = 88.dp
 
 /** Dark round backing that keeps a white camera icon readable over any scene. */
 @Composable
-internal fun CameraRoundButton(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun CameraRoundButton(
+    modifier: Modifier = Modifier,
+    color: Color = CameraControlScrim,
+    content: @Composable () -> Unit,
+) {
     Surface(
         modifier.size(CameraButtonSize),
-        color = CameraControlScrim,
+        color = color,
         contentColor = Color.White,
         shape = CircleShape,
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)),
         content = content,
     )
+}
+
+/** Quick Exit sits in a row with the other camera buttons, in its own red so it is found at once. */
+@Composable
+internal fun CameraQuickExit(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.a11y_quick_exit)
+    CameraRoundButton(modifier, QuickExitRed) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier.fillMaxSize().walkthroughTarget("quick_exit").testTag("quick_exit")
+                .semantics { contentDescription = label },
+        ) {
+            Icon(Icons.AutoMirrored.Outlined.ExitToApp, null, Modifier.size(28.dp), tint = Color.White)
+        }
+    }
 }
 
 /** Red dot and label shown while a video records. */
@@ -112,7 +126,7 @@ internal fun BoxScope.DocumentGuide(visible: Boolean) {
     AnimatedVisibility(
         visible,
         Modifier.matchParentSize().statusBarsPadding().navigationBarsPadding()
-            .padding(start = 40.dp, end = 72.dp, top = 80.dp, bottom = 232.dp),
+            .padding(start = 40.dp, end = 72.dp, top = 80.dp, bottom = 188.dp),
         enter = if (motion) fadeIn(tween(CAMERA_ANIMATION_MS)) else EnterTransition.None,
         exit = if (motion) fadeOut(tween(CAMERA_ANIMATION_MS)) else ExitTransition.None,
     ) {

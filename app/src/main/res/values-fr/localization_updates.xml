@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="account_history_load_failed">Impossible de charger les données enregistrées. Rouvrez cet écran pour réessayer.</string>
+    <string name="account_history_load_failed">Les données enregistrées sur ce téléphone n’ont pas pu être lues. Fermez cette page et rouvrez-la. Si cela continue, redémarrez le téléphone.</string>
     <string name="chat_attachment_sender">De %s</string>
     <string name="dob_spoken_range">Années de %1$s à %2$s</string>
     <string name="emergency_admin_notification">Alerte urgente. Ouvrez Intervention d’urgence pour consulter le rapport et la carte en direct.</string>

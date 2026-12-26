@@ -46,6 +46,43 @@ async function deletePrivateEntryReferences(uid) {
   ));
 }
 
+// Takes the deleted account out of chats that other people are still in. Their messages stay readable.
+// Only the account's own support tickets, and chats nobody else is in, are deleted.
+async function releaseConversations(uid) {
+  const chats = await db.collection("conversations").where("participantIds", "array-contains", uid).get();
+  await runInBatches(chats.docs, 10, async (chat) => {
+    const data = chat.data();
+    const others = data.participantIds.filter((id) => id !== uid);
+    if (!others.length || (data.type === "SUPPORT" && data.ownerUid === uid)) {
+      await db.recursiveDelete(chat.ref);
+      return;
+    }
+    const deviceKeys = await chat.ref.collection("deviceKeys").where("uid", "==", uid).get();
+    await Promise.all(deviceKeys.docs.map((key) => key.ref.delete()));
+    // A one to one chat is the other person's history too, and a finished ticket is a record: both stay as they are.
+    if ((data.type !== "GROUP" && data.type !== "SUPPORT") || data.closedAt) return;
+    const update = {participantIds: others, updatedAt: FieldValue.serverTimestamp()};
+    for (const field of ["participantUsernames", "roomKeys", "participantPublicKeys", "accountRoomKeys"]) {
+      if (Object.hasOwn(data[field] || {}, uid)) {
+        update[field] = {...data[field]};
+        delete update[field][uid];
+      }
+    }
+    if (data.type === "GROUP" && data.ownerUid === uid) update.ownerUid = others[0];
+    if (data.staffUid === uid) update.staffUid = "";
+    if (data.adminUid === uid) Object.assign(update, {adminUid: "", supportTag: data.supportOrigin || "SUPPORT"});
+    await chat.ref.update(update);
+  });
+}
+
+// Puts other people's open requests back in the queue when their staff member or admin is deleted.
+async function releaseSupportRequests(uid) {
+  for (const field of ["staffUid", "adminUid"]) {
+    const requests = await db.collection("supportRequests").where(field, "==", uid).get();
+    await runInBatches(requests.docs, 10, (request) => request.ref.update({[field]: ""}));
+  }
+}
+
 // Removes a deleted staff assignment without deleting the user's safety plan.
 async function clearStaffAssignments(uid) {
   const sharedPlans = await db.collection("safetyPlans").where("staffUid", "==", uid).get();
@@ -103,18 +140,21 @@ exports.adminDeleteAccount = onCall({secrets: [stripeKey], timeoutSeconds: 120},
     deleteQuery(db.collection("friendRequests").where("senderUid", "==", uid)),
     deleteQuery(db.collection("friendRequests").where("recipientUid", "==", uid)),
     deleteQuery(db.collection("friendships").where("participantIds", "array-contains", uid)),
-    deleteQuery(db.collection("conversations").where("participantIds", "array-contains", uid)),
+    releaseConversations(uid),
     deletePrivateEntryReferences(uid),
     deleteFriendListReferences(uid),
     db.recursiveDelete(db.collection("friendLists").doc(uid)).catch(() => {}),
     db.recursiveDelete(db.collection("notificationTokens").doc(uid)).catch(() => {}),
     db.recursiveDelete(db.collection("accountLoginDevices").doc(uid)).catch(() => {}),
+    // Not optional: a timer left behind would still alert people.
+    db.collection("checkIns").doc(uid).delete(),
     db.collection("liveLocationSessions").doc(uid).delete().catch(() => {}),
     db.collection("emailCooldowns").doc(`safety-plan--${uid}`).delete().catch(() => {}),
     deleteQuery(db.collection("emailNotificationLogs").where("uid", "==", uid)).catch(() => {}),
     db.collection("users").doc(uid).delete().catch(() => {}),
   ]);
   await Promise.all([
+    releaseSupportRequests(uid),
     clearStaffAssignments(uid),
     clearAdminAssignments(uid),
   ]);

@@ -144,10 +144,11 @@ class SessionSettingsPersistenceTest {
             assertTrue(start.emailNotificationsOn)
             val off = start.copy(emailNotificationsEnabled = false)
 
-            `when`(f.accounts.saveProfile(identity, off)).thenAnswer { error("Synthetic offline failure") }
+            `when`(f.accounts.saveProfile(identity, off)).thenAnswer { throw java.net.UnknownHostException("Synthetic offline failure") }
             f.runtime.settings.setEmailNotifications(false)
             f.await { !f.runtime.state.busy }
             assertTrue(f.runtime.settings.emailPreferenceFailed)
+            assertEquals(com.olive.app.R.string.error_reason_offline, f.runtime.settings.emailPreferenceFailure)
             assertFalse(f.runtime.settings.emailPreferenceSaving)
             assertEquals(start, f.runtime.state.profile)
             assertEquals(start, f.runtime.store.profile("owner"))

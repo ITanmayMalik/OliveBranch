@@ -1,4 +1,4 @@
-// Checks that note bodies stay hidden on every notes surface until the user asks to see them.
+// Checks that note bodies show on every notes surface, with no show or hide control.
 package com.olive.app.ui.users.user.notes
 
 import android.app.Application
@@ -42,18 +42,13 @@ class NotePrivacyUiTest {
         deletedAt = deletedAt,
     )
 
-    // Taps the toggle twice and checks that the body appears only between the two taps.
-    private fun assertRevealAndHide(body: String, toggleTag: String, settle: () -> Unit) {
-        compose.onNodeWithText(body).assertDoesNotExist()
-        compose.onNodeWithTag(toggleTag).performScrollTo().performClick()
-        settle()
+    // The body is there at once and no toggle exists to hide it.
+    private fun assertAlwaysShown(body: String, toggleTag: String) {
         compose.onNodeWithText(body).assertExists()
-        compose.onNodeWithTag(toggleTag).performScrollTo().performClick()
-        settle()
-        compose.onNodeWithText(body).assertDoesNotExist()
+        compose.onNodeWithTag(toggleTag).assertDoesNotExist()
     }
 
-    private fun assertBoardHidesBody(grid: Boolean) {
+    private fun assertBoardShowsBody(grid: Boolean) {
         createUiTestSession(role = AccountRole.USER, screen = SessionScreen.Safe, page = SafePage.Notes, localMode = true).use { handle ->
             handle.session.runtime.state.privateEntries = listOf(entry("own", "Own secret body"))
             compose.setContent {
@@ -64,7 +59,7 @@ class NotePrivacyUiTest {
                 compose.onNodeWithTag("private_view_toggle").performScrollTo().performClick()
                 compose.waitForIdle()
             }
-            assertRevealAndHide("Own secret body", "private_preview_toggle") { compose.waitForIdle() }
+            assertAlwaysShown("Own secret body", "private_preview_toggle")
         }
     }
 
@@ -88,13 +83,13 @@ class NotePrivacyUiTest {
     }
 
     @Test
-    fun listCardHidesTheBodyUntilTapped() = assertBoardHidesBody(grid = false)
+    fun listCardAlwaysShowsTheBody() = assertBoardShowsBody(grid = false)
 
     @Test
-    fun gridCardHidesTheBodyUntilTapped() = assertBoardHidesBody(grid = true)
+    fun gridCardAlwaysShowsTheBody() = assertBoardShowsBody(grid = true)
 
     @Test
-    fun sharedCardHidesTheBodyUntilTapped() {
+    fun sharedCardAlwaysShowsTheBody() {
         createUiTestSession(role = AccountRole.USER, screen = SessionScreen.Safe, page = SafePage.Notes, localMode = true).use { handle ->
             handle.session.runtime.state.sharedPrivateEntries = listOf(
                 SharedPrivateEntry(entry = entry("shared", "Shared secret body"), ownerUid = "friend-1"),
@@ -103,12 +98,12 @@ class NotePrivacyUiTest {
                 OliveUiTestHost { PrivateNotes(handle.session) }
             }
             compose.waitForIdle()
-            assertRevealAndHide("Shared secret body", "shared_private_preview_toggle") { compose.waitForIdle() }
+            assertAlwaysShown("Shared secret body", "shared_private_preview_toggle")
         }
     }
 
     @Test
-    fun trashRowHidesTheBodyUntilTapped() {
+    fun trashRowAlwaysShowsTheBody() {
         // Trash counts down on a repeating delay, so the clock is advanced by hand.
         compose.mainClock.autoAdvance = false
         val trashed = entry("trashed", "Trashed secret body", deletedAt = System.currentTimeMillis())
@@ -122,6 +117,6 @@ class NotePrivacyUiTest {
             }
         }
         settle()
-        assertRevealAndHide("Trashed secret body", "trash_preview_toggle", settle)
+        assertAlwaysShown("Trashed secret body", "trash_preview_toggle")
     }
 }

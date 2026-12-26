@@ -2,7 +2,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-class HttpsError extends Error { constructor(code, message) { super(message); this.code = code; } }
+class HttpsError extends Error { constructor(code, message, details) { super(message); this.code = code; if (details !== undefined) this.details = details; } }
 module.exports = function fixture(overrides = {}) {
   const records = new Map(), users = new Map(), profiles = new Map();
   let caller = {uid: "owner", role: "USER", name: "Owner"}, sequence = 0;
@@ -26,7 +26,7 @@ module.exports = function fixture(overrides = {}) {
       get: async function() {
         if (location.split("/").length % 2 === 0) return snapshot(this);
         const docs = [...records.keys()].filter(key => key.startsWith(`${location}/`) && key.split("/").length === location.split("/").length + 1)
-          .map(key => snapshot(reference(key))).filter(doc => filters.every(([key, op, value]) => op === "array-contains" ? doc.get(key)?.includes(value) : doc.get(key) === value)).slice(0, maximum);
+          .map(key => snapshot(reference(key))).filter(doc => filters.every(([key, op, value]) => op === "array-contains" ? doc.get(key)?.includes(value) : op === "<=" ? doc.get(key) <= value : doc.get(key) === value)).slice(0, maximum);
         return {docs, empty: !docs.length, size: docs.length};
       },
       create: async function(value) { if (records.has(this.path)) throw new Error("Already exists"); apply(this, value); },

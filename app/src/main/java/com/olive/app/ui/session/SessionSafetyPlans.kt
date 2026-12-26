@@ -1,6 +1,7 @@
 // Controls safety plan access, editing, sharing, and sync.
 package com.olive.app.ui.session
 
+import com.olive.app.data.errors.errorReasonRes
 import kotlin.time.Duration.Companion.milliseconds
 
 import com.olive.app.ui.users.shared.navigation.*
@@ -49,6 +50,7 @@ internal data class SafetyPlansUiState(
     val plan: SafetyPlan? = null,
     val error: Int? = null,
     val sharingError: String? = null,
+    val errorReason: Int? = null,
     val sharingSaved: Boolean = false,
     val saving: Int = 0,
     val syncing: Boolean = false,
@@ -106,7 +108,8 @@ internal class SessionSafetyPlans(
         private set(value) = updateUiState { it.copy(plan = value) }
     var error: Int?
         get() = uiStateSnapshot.error
-        private set(value) = updateUiState { it.copy(error = value) }
+        private set(value) = updateUiState { it.copy(error = value, errorReason = null) }
+    val errorReason: Int? get() = uiStateSnapshot.errorReason
     var saving: Int
         get() = uiStateSnapshot.saving
         private set(value) = updateUiState { it.copy(saving = value) }
@@ -173,7 +176,9 @@ internal class SessionSafetyPlans(
                 AccountRole.USER,
                 AccountRole.SAFE_CONTACT
             ) && runtime.state.screen == SessionScreen.Safe && (runtime.state.page in setOf(SafePage.SafetyPlan, SafePage.StaffHelp) ||
-                    (runtime.state.accountRole == AccountRole.USER && runtime.state.page == SafePage.Helper))) ||
+                    (runtime.state.accountRole == AccountRole.USER && runtime.state.page == SafePage.Helper) ||
+                    // A safe contact's Home lists the plans shared with them.
+                    (runtime.state.accountRole == AccountRole.SAFE_CONTACT && runtime.state.page == SafePage.Home))) ||
                     (runtime.state.accountRole in setOf(AccountRole.STAFF, AccountRole.ADMIN) &&
                             runtime.state.screen == SessionScreen.Portal))
 
@@ -309,8 +314,8 @@ internal class SessionSafetyPlans(
             refresh()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) { // Keep locally available plan data on screen and report that cloud storage could not be loaded.
-            if (current(actor, ownerUid, token)) error = R.string.safety_storage_error
+        } catch (failure: Exception) { // Keep locally available plan data on screen and report that cloud storage could not be loaded.
+            if (current(actor, ownerUid, token)) fail(R.string.safety_storage_error, failure)
         } finally {
             if (current(actor, ownerUid, token)) loadingPlan = false
         }
@@ -360,8 +365,8 @@ internal class SessionSafetyPlans(
                     if (current(actor, actor, token)) plan = updated
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
-                    if (current(actor, actor, token)) error = R.string.safety_sync_error
+                } catch (failure: Exception) {
+                    if (current(actor, actor, token)) fail(R.string.safety_sync_error, failure)
                 } finally {
                     if (current(actor, actor, token)) saving = (saving - 1).coerceAtLeast(0)
                 }
@@ -427,9 +432,9 @@ internal class SessionSafetyPlans(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) { // The edit is already local, so queue an encrypted retry instead of losing the user's change.
+            } catch (failure: Exception) { // The edit is already local, so queue an encrypted retry instead of losing the user's change.
                 SafetyPlanSyncWorker.enqueue(runtime.application, actor, actor)
-                if (current(actor, actor, token)) error = R.string.safety_sync_error
+                if (current(actor, actor, token)) fail(R.string.safety_sync_error, failure)
             } finally {
                 if (current(actor, actor, token)) saving = (saving - 1).coerceAtLeast(0)
             }
@@ -454,8 +459,8 @@ internal class SessionSafetyPlans(
                 runtime.conversationActions.openConversation(conversation)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                if (current(actor, actor, token)) error = R.string.safety_sync_error
+            } catch (failure: Exception) {
+                if (current(actor, actor, token)) fail(R.string.safety_sync_error, failure)
             }
         }
     }
@@ -516,8 +521,9 @@ internal class SessionSafetyPlans(
                 throw cancelled
             } catch (failure: Exception) { // Preserve the local conflict resolution and tell the user that cloud sync must be retried.
                 if (current(actor, actor, token)) {
-                    error = R.string.safety_sync_error
-                    updateUiState { it.copy(sharingError = failure.localizedMessage?.takeIf(String::isNotBlank), sharingSaved = false) }
+                    fail(R.string.safety_sync_error, failure)
+                    val hint = R.string.err_sync_plan_first.takeIf { failure.message.orEmpty().contains("Sync the plan") }
+                    updateUiState { it.copy(sharingError = hint?.let(runtime.application::getString), sharingSaved = false) }
                 }
             } finally {
                 if (current(actor, actor, token)) saving = (saving - 1).coerceAtLeast(0)
@@ -550,8 +556,8 @@ internal class SessionSafetyPlans(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) { // Contact sharing stays unchanged when the server rejects or cannot receive the update.
-                if (current(actor, actor, token)) error = R.string.safety_sync_error
+            } catch (failure: Exception) { // Contact sharing stays unchanged when the server rejects or cannot receive the update.
+                if (current(actor, actor, token)) fail(R.string.safety_sync_error, failure)
             } finally {
                 if (current(actor, actor, token)) saving = (saving - 1).coerceAtLeast(0)
             }
@@ -579,9 +585,8 @@ internal class SessionSafetyPlans(
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) { // Keep the current consultation state and show a storage error when the request fails.
-                    if (actor != null && runtime.coverAccountId == actor && authorized()) error =
-                        R.string.safety_sync_error
+                } catch (failure: Exception) { // Keep the current consultation state and show a storage error when the request fails.
+                    if (actor != null && runtime.coverAccountId == actor && authorized()) fail(R.string.safety_sync_error, failure)
                 } finally {
                     if (runtime.coverAccountId == actor && authorized()) loadingAccess = false
                 }
@@ -653,8 +658,8 @@ internal class SessionSafetyPlans(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) { // Keep the local draft and show a storage error when saving fails.
-                if (current(actor, owner, token)) error = R.string.safety_storage_error
+            } catch (failure: Exception) { // Keep the local draft and show a storage error when saving fails.
+                if (current(actor, owner, token)) fail(R.string.safety_storage_error, failure)
             } finally {
                 if (current(actor, owner, token)) saving = (saving - 1).coerceAtLeast(0)
             }
@@ -715,8 +720,8 @@ internal class SessionSafetyPlans(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                if (current(actor, owner, token)) error = R.string.safety_sync_error
+            } catch (failure: Exception) {
+                if (current(actor, owner, token)) fail(R.string.safety_sync_error, failure)
             } finally {
                 syncing = false
                 if (foregroundSync === currentCoroutineContext()[Job]) foregroundSync = null
@@ -846,12 +851,16 @@ internal class SessionSafetyPlans(
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) { // Retain the last plan snapshot and tell the signed in account that refresh failed.
-            if (authorized() && actor == runtime.coverAccountId && runtime.epoch == session.second && accessRevision == revision) error = R.string.safety_sync_error
+        } catch (failure: Exception) { // Retain the last plan snapshot and tell the signed in account that refresh failed.
+            if (authorized() && actor == runtime.coverAccountId && runtime.epoch == session.second && accessRevision == revision) fail(R.string.safety_sync_error, failure)
         } finally {
             if (authorized() && actor == runtime.coverAccountId && runtime.epoch == session.second && accessRevision == revision) loadingAccess = false
         }
     }
+
+    /** Records what failed together with why. */
+    private fun fail(what: Int, failure: Throwable) =
+        updateUiState { it.copy(error = what, errorReason = errorReasonRes(failure)) }
 
     /**
      * Updates whether this staff member can receive new consultation requests.
@@ -876,10 +885,10 @@ internal class SessionSafetyPlans(
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
+                } catch (failure: Exception) {
                     if (authorized() && operation == (runtime.coverAccountId to runtime.epoch)) {
                         available = previous
-                        error = R.string.safety_sync_error
+                        fail(R.string.safety_sync_error, failure)
                     }
                 } finally {
                     if (availabilityWrite == operation) availabilityWrite = null

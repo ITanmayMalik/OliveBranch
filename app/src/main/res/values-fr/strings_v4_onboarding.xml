@@ -4,7 +4,7 @@
     <string name="v4_pin_hint">4 à 6 chiffres. N\'utilisez pas le code de votre téléphone.</string>
     <string name="v4_org_sign_in">Utilisez l\'identifiant fourni par l\'administrateur.</string>
     <string name="v4_exit_tip">Sortie rapide verrouille et revient à votre couverture.</string>
-    <string name="v4_photo_private">Privée. Vous seul la voyez.</string>
+    <string name="v4_photo_private">Visible dans vos discussions. Pas par le personnel ni les administrateurs.</string>
     <string name="wt4_home_header_shortcuts">Votre photo ouvre Mon profil. L\'engrenage ouvre les Paramètres.</string>
     <string name="wt4_home_profile_activity">Activité, cette visite et déconnexion.</string>
     <string name="wt4_home_feature_grid">Plan de sécurité, messages, notes et documents.</string>

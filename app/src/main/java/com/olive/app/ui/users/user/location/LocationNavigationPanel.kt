@@ -61,6 +61,8 @@ internal fun GuidanceTurnCard(direction: RouteDirection?, distanceMeters: Double
         shape = RoundedCornerShape(32.dp),
         color = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
+        shadowElevation = MapShadow,
+        border = mapBorder(),
     ) {
         Row(
             Modifier.padding(OliveSpace.lg),
@@ -200,6 +202,8 @@ private fun MapBottomCard(
         shape = RoundedCornerShape(32.dp),
         color = RaisedPaper,
         contentColor = Ink,
+        shadowElevation = MapShadow,
+        border = mapBorder(),
     ) {
         Column(
             Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),

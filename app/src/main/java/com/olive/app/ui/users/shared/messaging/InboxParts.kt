@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -296,23 +295,7 @@ internal fun InboxReconnect(session: SessionViewModel, actionError: String?) {
 
 @Composable
 internal fun InboxSheet(title: String, onDismiss: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
-    val quickExit = LocalInboxQuickExit.current
-    OliveSheet(onDismiss = onDismiss) {
-        Text(title, Modifier.fillMaxWidth().semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-        // The body shrinks first, so tall content or the keyboard never pushes Quick Exit out of the sheet.
-        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg)) { body() }
-        // Quick Exit sits at the bottom end of every sheet, where it is always in reach under the content.
-        quickExit?.let { exit ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                OliveFilledTonalButton(
-                    onClick = { onDismiss(); exit() },
-                    modifier = Modifier.testTag("inbox_sheet_quick_exit"),
-                ) {
-                    Icon(Icons.AutoMirrored.Outlined.ExitToApp, null, Modifier.size(20.dp))
-                    Spacer(Modifier.width(OliveSpace.sm))
-                    Text(stringResource(R.string.quick_exit))
-                }
-            }
-        }
-    }
+    // The sheet covers the page's own Quick Exit, so it carries the red one under its content.
+    val quickExit = LocalInboxQuickExit.current?.let { exit -> { onDismiss(); exit() } }
+    OliveSheet(onDismiss = onDismiss, title = title, quickExit = quickExit, content = body)
 }

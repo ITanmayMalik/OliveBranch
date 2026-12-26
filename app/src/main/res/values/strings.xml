@@ -137,8 +137,8 @@
 <string name="unable_to_save_account_settings">Unable to save account settings.</string>
     <string name="account_settings_saved">Account settings saved.</string>
     <string name="quick_exit">Quick exit</string>
-    <string name="unable_to_open_local_storage">Unable to open local storage</string>
-    <string name="access_remains_locked_your_existing_data_has_not_been_replaced">Access remains locked. Your existing data has not been replaced.</string>
+    <string name="unable_to_open_local_storage">Saved data could not be read</string>
+    <string name="access_remains_locked_your_existing_data_has_not_been_replaced">Your data is still on this phone and stays locked. Tap Retry. If it happens again, restart your phone.</string>
     <string name="retry">Retry</string>
     <string name="local_test_mode_accounts_stay_on_this_installation_firebase_is_not_connected_use_fictional_information_while_testing">Local test mode: accounts stay on this installation. Firebase is not connected. Use fictional information while testing.</string>
     <string name="username">Username</string>
@@ -500,7 +500,7 @@
     <string name="password_recovery_use_fallback">Use recovery password</string>
     <string name="password_recovery_change">Change recovery password</string>
     <string name="password_recovery_changed">Recovery password updated.</string>
-    <string name="password_recovery_error_unsupported">Password recovery is not supported on this device or version. Please ensure your app is up to date. Code: OPK-01.</string>
+    <string name="password_recovery_error_unsupported">Password recovery does not work on this version of the app. Update the app, then try again. Code: OPK-01.</string>
     <string name="password_recovery_error_incorrect">Incorrect recovery password. Please check the password you use with Olive Branch.</string>
     <string name="password_recovery_error_connection">Connection interrupted. Check your network and try again. Code: OPK-03.</string>
     <string name="password_recovery_error_corrupted">Corrupted recovery package. Tell support: OPK-04.</string>
@@ -512,7 +512,7 @@
     <string name="password_recovery_error_device_lock_required">Turn on a device screen lock before enabling or restoring account recovery. Code: OPK-10.</string>
     <string name="password_recovery_error_runtime_unavailable">Could not initialize the secure cryptographic runtime on this device. Please restart the app and try again.</string>
     <string name="password_recovery_error_not_enrolled">Password recovery is not set up for this account, so encrypted access cannot be restored on this device.</string>
-    <string name="password_recovery_error_device_verification">App verification failed. On a debug build or emulator, register the Firebase App Check debug token from Logcat and try again. Code: OPK-11.</string>
+    <string name="password_recovery_error_device_verification">This copy of the app could not be verified. Update the app from its official source, then try again. Code: OPK-11.</string>
     <string name="password_recovery_unlock_title">Unlock encrypted access</string>
     <string name="password_recovery_unlock_prompt">Enter your Olive Branch recovery password to restore encrypted chats and files on this device.</string>
     <string name="password_recovery_unlock_confirm">Unlock</string>

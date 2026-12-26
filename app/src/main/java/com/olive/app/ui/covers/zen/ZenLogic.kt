@@ -1,4 +1,4 @@
-// Plain rules for the Zen cover: practices, daily reflections, search and streaks.
+// Plain rules for the Zen cover: practices, moods, daily words, search and streaks.
 package com.olive.app.ui.covers.zen
 
 import androidx.annotation.StringRes
@@ -11,8 +11,8 @@ import com.olive.app.R
 import com.olive.app.ui.shared.BreathPattern
 import com.olive.app.ui.shared.BreathingState
 import com.olive.app.ui.shared.CalmBreathPattern
-import java.time.LocalDate
 import kotlinx.coroutines.delay
+import java.time.LocalDate
 
 /** Practice needed before a day counts toward the streak. One short session is enough. */
 internal const val ZEN_DAY_SECONDS = 30
@@ -38,13 +38,118 @@ internal enum class ZenPattern(
 internal enum class ZenScene(@param:StringRes val title: Int) {
     RIPPLES(R.string.zen_scene_ripples),
     DUSK(R.string.zen_scene_dusk),
-    LEAVES(R.string.zen_scene_leaves);
+    LEAVES(R.string.zen_scene_leaves),
+    RAIN(R.string.zen_scene_rain);
 
     companion object {
         /** Reads a stored name and falls back to the first scene. */
         fun fromStored(value: String?) = entries.firstOrNull { it.name == value } ?: RIPPLES
     }
 }
+
+/** How the day feels, told as weather. Names are stored, so do not rename them. Order runs from low to high. */
+internal enum class ZenMood(@param:StringRes val title: Int) {
+    STORMY(R.string.zen_mood_stormy),
+    LOW(R.string.zen_mood_low),
+    OKAY(R.string.zen_mood_okay),
+    GOOD(R.string.zen_mood_good),
+    BRIGHT(R.string.zen_mood_bright);
+
+    /** A practice that suits the mood. */
+    val practice: ZenPractice
+        get() = when (this) {
+            STORMY -> ZenPractice.Breathe(ZenPattern.BOX)
+            LOW -> ZenPractice.Guide(ZenGuideKind.KINDNESS)
+            OKAY -> ZenPractice.Guide(ZenGuideKind.BODY)
+            GOOD -> ZenPractice.Guide(ZenGuideKind.STRETCH)
+            BRIGHT -> ZenPractice.Timer(5)
+        }
+
+    companion object {
+        /** Reads a stored name, or null when nothing usable was saved. */
+        fun fromStored(value: String?) = entries.firstOrNull { it.name == value }
+    }
+}
+
+/**
+ * Guided sessions written as short steps.
+ *
+ * @property stepSeconds Time before a step moves on by itself, or null when the person decides.
+ */
+internal enum class ZenGuideKind(
+    @param:StringRes val title: Int,
+    @param:StringRes val detail: Int,
+    val scene: ZenScene,
+    val stepSeconds: Int?,
+    val steps: List<Int>,
+) {
+    GROUNDING(
+        R.string.zen_grounding, R.string.zen_grounding_detail, ZenScene.LEAVES, null,
+        listOf(
+            R.string.home_ground_see, R.string.home_ground_touch, R.string.home_ground_hear,
+            R.string.home_ground_smell, R.string.home_ground_taste,
+        ),
+    ),
+    BODY(
+        R.string.zen_guide_body, R.string.zen_guide_body_detail, ZenScene.RIPPLES, 36,
+        listOf(
+            R.string.zen_guide_body_1, R.string.zen_guide_body_2, R.string.zen_guide_body_3,
+            R.string.zen_guide_body_4, R.string.zen_guide_body_5,
+        ),
+    ),
+    STRETCH(
+        R.string.zen_guide_stretch, R.string.zen_guide_stretch_detail, ZenScene.LEAVES, 24,
+        listOf(
+            R.string.zen_guide_stretch_1, R.string.zen_guide_stretch_2, R.string.zen_guide_stretch_3,
+            R.string.zen_guide_stretch_4, R.string.zen_guide_stretch_5,
+        ),
+    ),
+    KINDNESS(
+        R.string.zen_guide_kindness, R.string.zen_guide_kindness_detail, ZenScene.DUSK, 45,
+        listOf(
+            R.string.zen_guide_kindness_1, R.string.zen_guide_kindness_2,
+            R.string.zen_guide_kindness_3, R.string.zen_guide_kindness_4,
+        ),
+    ),
+    THOUGHTS(
+        R.string.zen_guide_thoughts, R.string.zen_guide_thoughts_detail, ZenScene.RAIN, 30,
+        listOf(
+            R.string.zen_guide_thoughts_1, R.string.zen_guide_thoughts_2,
+            R.string.zen_guide_thoughts_3, R.string.zen_guide_thoughts_4,
+        ),
+    ),
+    SLEEP(
+        R.string.zen_guide_sleep, R.string.zen_guide_sleep_detail, ZenScene.DUSK, 60,
+        listOf(
+            R.string.zen_guide_sleep_1, R.string.zen_guide_sleep_2, R.string.zen_guide_sleep_3,
+            R.string.zen_guide_sleep_4, R.string.zen_guide_sleep_5,
+        ),
+    );
+
+    /** Whole minutes the session takes, or null when it has no set length. */
+    val minutes: Int? get() = stepSeconds?.let { zenMinutes(it * steps.size) }
+}
+
+/** Sessions shown as posters on the home page. */
+internal val zenPosters =
+    listOf(ZenGuideKind.BODY, ZenGuideKind.STRETCH, ZenGuideKind.KINDNESS, ZenGuideKind.THOUGHTS)
+
+/** Small evening habits on the sleep page. */
+internal val zenEveningHabits = listOf(
+    R.string.zen_habit_lights, R.string.zen_habit_list, R.string.zen_habit_wash, R.string.zen_habit_phone,
+)
+
+/** Questions that open the journal, one for each day in turn. */
+internal val zenPrompts = listOf(
+    R.string.zen_prompt_1, R.string.zen_prompt_2, R.string.zen_prompt_3,
+    R.string.zen_prompt_4, R.string.zen_prompt_5, R.string.zen_prompt_6,
+)
+
+/** Longest journal note that can be saved. */
+internal const val ZEN_NOTE_LENGTH = 400
+
+/** One saved journal note. [id] is the time it was written, in milliseconds. */
+internal data class ZenNote(val id: Long, val text: String)
 
 internal val zenRoundChoices = listOf(4, 6, 8, 12)
 internal val zenMinuteChoices = listOf(1, 3, 5, 10, 15)
@@ -74,8 +179,17 @@ internal sealed interface ZenPractice {
         override val id = "timer_$minutes"
     }
 
+    data class Guide(val kind: ZenGuideKind) : ZenPractice {
+        override val id = "guide_${kind.name.lowercase()}"
+    }
+
     data object Grounding : ZenPractice {
         override val id = "grounding"
+    }
+
+    /** The evening page. */
+    data object WindDown : ZenPractice {
+        override val id = "wind_down"
     }
 }
 
@@ -83,6 +197,8 @@ internal sealed interface ZenPractice {
 internal val zenPractices: List<ZenPractice> = buildList {
     ZenPattern.entries.forEach { add(ZenPractice.Breathe(it)) }
     add(ZenPractice.Grounding)
+    ZenGuideKind.entries.filter { it != ZenGuideKind.GROUNDING }.forEach { add(ZenPractice.Guide(it)) }
+    add(ZenPractice.WindDown)
     zenMinuteChoices.forEach { add(ZenPractice.Timer(it)) }
 }
 
@@ -91,6 +207,10 @@ internal val zenSuggestedPractices: List<ZenPractice> = listOf(
     ZenPractice.Breathe(ZenPattern.UNWIND), ZenPractice.Grounding, ZenPractice.Timer(3),
     ZenPractice.Breathe(ZenPattern.EVEN),
 )
+
+/** Favourites first, in the order of the app, followed by the suggestions that are not among them. */
+internal fun zenForYou(favourites: Set<String>): List<ZenPractice> =
+    (zenPractices.filter { it.id in favourites } + zenSuggestedPractices).distinct()
 
 /**
  * Finds practices whose text contains the search words.
@@ -164,6 +284,58 @@ internal class ZenTimer(val totalSeconds: Int) {
             onSecond()
         }
         if (running) state = BreathingState.Complete
+    }
+}
+
+/** Walks through the steps of one guided session. It is running as soon as it is opened. */
+@Stable
+internal class ZenGuide(val kind: ZenGuideKind) {
+    var state by mutableStateOf(BreathingState.Running)
+        private set
+    var step by mutableIntStateOf(0)
+        private set
+    var elapsed by mutableIntStateOf(0)
+        private set
+    val running: Boolean get() = state == BreathingState.Running
+
+    /** Pauses, resumes or starts over, depending on where the session is. */
+    fun toggle() {
+        if (state == BreathingState.Complete) {
+            step = 0
+            elapsed = 0
+        }
+        state = if (running) BreathingState.Paused else BreathingState.Running
+    }
+
+    /** Pauses a running session and leaves every other state alone. */
+    fun pause() {
+        if (running) state = BreathingState.Paused
+    }
+
+    /** Opens the next step, or finishes after the last one. */
+    fun next() {
+        if (state == BreathingState.Complete) return
+        elapsed = 0
+        if (step < kind.steps.lastIndex) step++ else state = BreathingState.Complete
+    }
+
+    /** Returns to the step before. */
+    fun back() {
+        if (state == BreathingState.Complete || step == 0) return
+        elapsed = 0
+        step--
+    }
+
+    /** Counts practised seconds and moves timed steps on until the session is paused or done. */
+    suspend fun run(onSecond: () -> Unit) {
+        while (running) {
+            delay(1000)
+            // A pause can arrive while the app is stopping and no frame is drawn.
+            if (!running) return
+            elapsed++
+            onSecond()
+            if (kind.stepSeconds != null && elapsed >= kind.stepSeconds) next()
+        }
     }
 }
 

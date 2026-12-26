@@ -1,6 +1,7 @@
 // Opens and closes direct and support chats.
 package com.olive.app.ui.session
 
+import com.olive.app.data.errors.errorWithReason
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.R
 import android.util.Log
@@ -13,7 +14,6 @@ import kotlinx.coroutines.delay
 import com.olive.app.security.EncryptionUtils
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.functions.FirebaseFunctionsException
-import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.messaging.ChatCacheException
 import com.olive.app.data.messaging.ChatConversation
@@ -26,7 +26,6 @@ import com.olive.app.data.messaging.MessageSendWorker
 import com.olive.app.data.messaging.OutgoingMessage
 import com.olive.app.data.messaging.canDiscardFailedMessage
 import com.olive.app.data.messaging.canManuallyRetryMessage
-import com.olive.app.data.messaging.prepareOutgoingMessage
 import com.olive.app.security.KeyManager
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +53,10 @@ internal class SessionConversations(
     }
 
     private val pendingArchiveWrites = mutableMapOf<ArchivePreference, ArchiveWrites>()
+    private val held = SessionHeldSends(runtime, { openingChat }) { conversationId, key ->
+        val uid = runtime.enrollment?.uid
+        if (uid != null) publishMessages(conversationId, uid, runtime.activeRoomKey ?: key, null, runtime.epoch)
+    }
     private var keySubscription: ChatSubscription? = null
     private val observedKeys = mutableMapOf<String, String>()
     private var keyParticipants = emptyMap<String, String>()
@@ -109,12 +112,17 @@ internal class SessionConversations(
             if (secureChatRepository == null || (conversation.type == "SUPPORT" && conversation.participantIds.size < 2)) {
                 activeRoomKey = null
                 state.messagingBusy = false
+                held.show(conversation.id)
                 return
             }
             val token = epoch
             val initialKeyVersion = keyVersion
             state.messagingBusy = true
-            if (resetMessages) startConversationLoadingTimeout(conversation.id, token)
+            // A chat with nothing in it yet opens at once, with no loading placeholder.
+            if (resetMessages && conversation.lastMessageId.isNotBlank()) {
+                startConversationLoadingTimeout(conversation.id, token)
+            }
+            if (resetMessages) held.show(conversation.id)
             openingChat = scope.launch { loadConversation(conversation, uid, token, initialKeyVersion) }
         }
     }
@@ -188,7 +196,7 @@ internal class SessionConversations(
             if (isCurrentConversation(conversationId, token) && loadingConversation) {
                 loadingConversation = false
                 if (runtime.state.chatMessages.isEmpty()) {
-                    runtime.state.message = runtime.application.getString(R.string.unable_to_open_secure_conversation)
+                    runtime.state.message = runtime.application.getString(R.string.fb_errchat_open_chat_slow)
                 }
             }
         }
@@ -226,6 +234,7 @@ internal class SessionConversations(
                     activeRoomKey = key
                     startMessageObservation(conversation, uid, key, token)
                     publishMessages(conversation.id, uid, key, null, token)
+                    held.flush(conversation.id)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
@@ -235,8 +244,11 @@ internal class SessionConversations(
                         activeRoomKey = null
                         remoteChatMessages = emptyList()
                         chatMessages = emptyList()
+                        held.show(conversation.id)
                     }
-                    if (epoch == token) message = application.getString(R.string.unable_to_open_secure_conversation)
+                    if (epoch == token) message = if (failure.message.orEmpty().contains("room key unavailable", ignoreCase = true)) {
+                        application.getString(R.string.fb_errchat_no_key)
+                    } else application.errorWithReason(R.string.fb_errchat_open_chat, failure)
                 } finally {
                     if (isCurrentConversation(conversation.id, token) &&
                         kotlinx.coroutines.currentCoroutineContext()[Job]?.isCancelled != true
@@ -435,61 +447,19 @@ internal class SessionConversations(
     }
 
     /**
-     * Encrypts a message for the active chat and saves it to the device's outbox for delivery.
+     * Saves a message for the active chat and clears the composer at once. With the chat's key ready it is
+     * encrypted into the outbox straight away. Otherwise it waits, visibly queued, until the key arrives.
      *
      * @param text The message text from the composer.
-     * @param onSent Runs after the message enters the outbox if the same account and chat are still active.
+     * @param onSent Runs once the message is safely saved, if the same account and chat are still active.
      */
-    fun sendMessage(text: String, onSent: () -> Unit = {}) {
-        val state = runtime.state
-        runtime.secureChatRepository ?: return
-        val device = runtime.enrollment ?: return
-        val conversation = state.activeConversation ?: return
-        if (state.messagingBusy) return
+    fun sendMessage(text: String, onSent: () -> Unit = {}) = held.send(text, onSent)
 
-        val sessionVersion = runtime.epoch
-        state.messagingBusy = true
-        state.message = null
-        runtime.scope.launch {
-            // Turn an unexpected send message failure into a readable message.
-            try {
-                val roomKey = runtime.activeRoomKey ?: runtime.secureSharing.roomKey(conversation)
-                val outgoing = withContext(Dispatchers.Default) {
-                    prepareOutgoingMessage(
-                        conversation.id,
-                        AccountIdentity(device.uid, state.coverUsername),
-                        text,
-                        roomKey,
-                    )
-                }
-                val queued = withContext(Dispatchers.IO) { runtime.messageOutbox.write(outgoing) }
-                MessageSendWorker.enqueue(runtime.application, queued)
-                if (runtime.epoch == sessionVersion && state.activeConversation?.id == conversation.id) {
-                    onSent()
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                Log.e("OliveMessaging", "Encrypted message send failed", failure)
-                if (runtime.epoch == sessionVersion) {
-                    state.message = runtime.application.getString(sendFailureMessage(failure))
-                }
-            } finally {
-                if (runtime.epoch == sessionVersion) state.messagingBusy = false
-            }
-        }
-    }
+    /** Sends anything still waiting for a key in these chats. */
+    fun flushHeld(conversations: List<ChatConversation>) = held.flush(conversations)
 
-    /**
-     * Chooses the message to show when encryption or queueing fails.
-     *
-     * @param failure The exception raised while preparing the outgoing message.
-     * @return The string resource ID for an access denial or a general send failure.
-     */
-    private fun sendFailureMessage(failure: Exception): Int =
-        if (failure is FirebaseFirestoreException &&
-            failure.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
-        ) R.string.messaging_send_denied else R.string.ui_unable_to_send_the_message
+    /** True while a chat is still being opened. */
+    val isOpeningChat: Boolean get() = openingChat?.isActive == true
 
     /**
      * Retries a message if it is eligible for retry and is first in the signed in account's chat outbox.
@@ -500,6 +470,7 @@ internal class SessionConversations(
         if (!canManuallyRetryMessage(chat.deliveryStatus)) return
         val uid = runtime.enrollment?.uid ?: return
         runtime.scope.launch {
+            if (held.retry(chat.id)) return@launch
             val outgoing = withContext(Dispatchers.IO) {
                 runtime.messageOutbox.get(chat.id)?.takeIf { candidate ->
                     candidate.ownerUid == uid &&
@@ -527,6 +498,7 @@ internal class SessionConversations(
         if (!canDiscardFailedMessage(chat.deliveryStatus)) return
         val uid = runtime.enrollment?.uid ?: return
         runtime.scope.launch {
+            if (held.discard(chat.id)) return@launch
             val removed = withContext(Dispatchers.IO) {
                 runtime.messageOutbox.get(chat.id)?.takeIf { candidate ->
                     candidate.ownerUid == uid && canDiscardFailedMessage(candidate.status) &&
@@ -549,7 +521,7 @@ internal class SessionConversations(
             with(state) {
                 val conversation = activeConversation ?: return
                 if (chat.deliveryStatus != MessageDeliveryStatus.SENT) return
-                messaging.runMessagingAction(runtime.application.getString(R.string.message_unsend_failed)) { _, device, _ ->
+                messaging.runMessagingAction(runtime.application.getString(R.string.fb_errchat_unsend)) { _, device, _ ->
                     secureSharing.revokeIfShared(chat, conversation, device.uid)
                     checkNotNull(secureChatRepository) {
                         runtime.application.getString(R.string.secure_messaging_unavailable)
@@ -565,14 +537,14 @@ internal class SessionConversations(
      *
      * @param conversationId The chat whose timeline is being updated.
      * @param ownerUid The signed in account that owns the outbox.
-     * @param roomKey The encryption key used to read pending messages.
+     * @param roomKey The encryption key used to read pending messages, or null before the chat has one.
      * @param suppliedOutgoing The current outbox snapshot, or null to read it from storage.
      * @param token The session version used to ignore results from an earlier sign in.
      */
     private suspend fun publishMessages(
         conversationId: String,
         ownerUid: String,
-        roomKey: javax.crypto.SecretKey,
+        roomKey: javax.crypto.SecretKey?,
         suppliedOutgoing: List<OutgoingMessage>?,
         token: Long,
     ) {
@@ -586,8 +558,9 @@ internal class SessionConversations(
             outgoing.filter { it.status == MessageDeliveryStatus.SENT && it.id in remoteIds }
                 .forEach { runtime.messageOutbox.remove(ownerUid, it.id) }
         }
+        val waiting = held.messages(conversationId, ownerUid)
         val local = withContext(Dispatchers.Default) {
-            outgoing.asSequence().filter {
+            if (roomKey == null) emptyList() else outgoing.asSequence().filter {
                 it.conversationId == conversationId && it.id !in remoteIds
             }.mapNotNull { pending ->
                 runCatching {
@@ -604,10 +577,10 @@ internal class SessionConversations(
             }.toList()
         }
         if (runtime.epoch == token && runtime.state.activeConversation?.id == conversationId) {
-            runtime.state.chatMessages = (remote + local)
+            runtime.state.chatMessages = (remote + local + waiting)
                 .distinctBy(ChatMessage::id)
                 .sortedWith(compareBy(ChatMessage::sentAt, ChatMessage::id))
-            runtime.state.activeConversation?.takeIf { it.id == conversationId }?.let { active ->
+            runtime.state.activeConversation?.takeIf { it.id == conversationId && roomKey != null }?.let { active ->
                 runtime.secureSharing.syncSharedItemsForConversation(active, runtime.state.chatMessages)
             }
         }
@@ -650,12 +623,11 @@ internal class SessionConversations(
                         }
                     }
                 },
-                { error ->
+                { _ ->
                     if (epoch == token && state.activeConversation?.id == conversation.id) finishLoadingConversation()
                     if (epoch == token && remoteChatMessages.isEmpty()) {
-                        state.message = application.getString(
-                            R.string.ui_unable_to_load_this_conversation_value,
-                            error,
+                        state.message = application.errorWithReason(
+                            R.string.fb_errchat_load_chat, secure.lastListenerError,
                         )
                     }
                 },
@@ -778,7 +750,7 @@ internal class SessionConversations(
                             }
                             if (isCurrent(write)) {
                                 showArchived(durable)
-                                state.message = application.getString(R.string.unable_to_update_archived_chat)
+                                state.message = application.getString(R.string.fb_errchat_archive)
                             }
                         }
                     }
@@ -821,8 +793,8 @@ internal class SessionConversations(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    if (enrollment?.uid == uid && epoch == noteEpoch) state.message = error.localizedMessage
-                        ?: runtime.application.getString(R.string.unable_to_save_private_contact_note)
+                    if (enrollment?.uid == uid && epoch == noteEpoch) state.message =
+                        application.errorWithReason(R.string.fb_errchat_note, error)
                 } finally {
                     if (enrollment?.uid == uid && epoch == noteEpoch) state.messagingBusy = false
                 }

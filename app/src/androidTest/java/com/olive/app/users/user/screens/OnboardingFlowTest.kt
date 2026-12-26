@@ -107,6 +107,12 @@ class OnboardingFlowTest : OliveUiTestBase() {
         openOnboarding()
         click("new_user")
         fill("username", "unfinished_contact")
+        val exit = compose.onNodeWithTag("quick_exit").fetchSemanticsNode().boundsInRoot
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(
+            "Account setup keeps Quick Exit at the top end, away from Next: $exit",
+            exit.center.x > screen.center.x && exit.bottom < screen.center.y,
+        )
 
         click("quick_exit")
 
@@ -128,8 +134,10 @@ class OnboardingFlowTest : OliveUiTestBase() {
         fill("password", "short")
         fill("confirm_password", "different")
         click("credentials_submit")
-        compose.onNodeWithText("Invalid username").assertExists()
-        compose.onNodeWithText("Invalid password").assertExists()
+        compose.onNodeWithText(compose.activity.getString(R.string.err_username_new)).assertExists()
+        compose.onNodeWithText(
+            compose.activity.getString(R.string.ui_use_8_24_characters_with_a_letter_number_and_special_character)
+        ).assertExists()
         compose.onNodeWithText("Passwords differ").assertExists()
         compose.onNodeWithText("0 of 9 required", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("onboarding_progress").assertContentDescriptionEquals("Step 1 / 6")
@@ -319,9 +327,8 @@ class OnboardingFlowTest : OliveUiTestBase() {
         fill("private_notes_search", "Private incident")
         hideKeyboard()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("private_entry_row"))
-        compose.onNodeWithText("Details that must stay inside Olive Branch").assertDoesNotExist()
-        click("private_preview_toggle")
         compose.onNodeWithText("Details that must stay inside Olive Branch").assertExists()
+        compose.onNodeWithTag("private_preview_toggle").assertDoesNotExist()
         fill("private_notes_search", "")
         hideKeyboard()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("private_entry_row"))
@@ -383,17 +390,15 @@ class OnboardingFlowTest : OliveUiTestBase() {
         compose.waitUntil(30_000) {
             compose.onAllNodesWithTag("scratchpad_entry").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Updated private incident details").assertDoesNotExist()
-        click("trash_preview_toggle")
         compose.onNodeWithText("Updated private incident details").assertExists()
+        compose.onNodeWithTag("trash_preview_toggle").assertDoesNotExist()
         click("restore_private_entry")
         compose.waitUntil(30_000) {
             compose.onAllNodesWithText("Restored from Trash.").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("private_entry_row"))
-        compose.onNodeWithText("Updated private incident details").assertDoesNotExist()
-        click("private_preview_toggle")
         compose.onNodeWithText("Updated private incident details").assertExists()
+        compose.onNodeWithTag("private_preview_toggle").assertDoesNotExist()
         click("new_private_entry")
         compose.onNodeWithText("Restored from Trash.").assertDoesNotExist()
         click("private_notes_back")
@@ -451,7 +456,7 @@ class OnboardingFlowTest : OliveUiTestBase() {
         )
         click("credentials_submit")
         compose.waitUntil(30_000) {
-            compose.onAllNodesWithText("Incorrect password").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText(compose.activity.getString(R.string.err_login_mismatch)).fetchSemanticsNodes().isNotEmpty()
         }
         compose.waitUntil(30_000) { !androidx.lifecycle.ViewModelProvider(compose.activity)[com.olive.app.ui.users.shared.navigation.SessionViewModel::class.java].busy }
         val returningSession =

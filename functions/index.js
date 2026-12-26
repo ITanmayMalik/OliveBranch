@@ -8,6 +8,7 @@ Object.assign(exports, require("./src/messagingPeerAccess"));
 Object.assign(exports, require("./src/adminAccounts"));
 const publicAccounts = require("./src/publicAccounts");
 exports.createPublicAccount = publicAccounts.createPublicAccount;
+exports.syncAccountSummary = publicAccounts.syncAccountSummary;
 Object.assign(exports, require("./src/organizationAccounts"));
 Object.assign(exports, require("./src/accountDeletion"));
 Object.assign(exports, require("./src/opaqueRecovery"));
@@ -34,6 +35,7 @@ const emergencies = require("./src/emergencyReports");
 for (const [name, handler] of Object.entries(emergencies)) {
   if (name !== "canReadEmergencyMedia") exports[name] = handler;
 }
+Object.assign(exports, require("./src/checkIns"));
 Object.assign(exports, require("./src/nutritionFoods"));
 const fitnessAi = require("./src/fitnessAi");
 exports.fitnessAiBilling = fitnessAi.fitnessAiBilling;

@@ -150,6 +150,7 @@ class LocationWorkspaceUiTest {
         }
         val navigate = compose.onNodeWithTag("location_navigate")
         navigate.assertIsEnabled().performClick()
+        compose.onNodeWithTag("map_travel_walk").performClick()
         compose.waitUntil(10_000) { endpoints.isCompleted }
         compose.runOnIdle { assertTrue(controller.state.routeWorking) }
         route.complete(LocationRoute(

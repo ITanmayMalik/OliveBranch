@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_branch_creating">Création du compte…</string>
+    <string name="fb_branch_signing_in">Connexion…</string>
+</resources>

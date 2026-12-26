@@ -254,11 +254,13 @@ internal fun ChatInfoDialog(
                             Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            OliveAvatar(
-                                conversation.displayName(currentUid, session.accountRole),
-                                size = 80.dp,
-                                symbol = conversationSymbol(conversation),
-                            )
+                            ChatAvatar(conversation, pictureUid(conversation, currentUid), 80.dp) {
+                                OliveAvatar(
+                                    conversation.displayName(currentUid, session.accountRole),
+                                    size = 80.dp,
+                                    symbol = conversationSymbol(conversation),
+                                )
+                            }
                             Spacer(Modifier.height(12.dp))
                             Text(
                                 conversation.displayName(currentUid, session.accountRole),
@@ -305,7 +307,13 @@ internal fun ChatInfoDialog(
                                         modifier = Modifier.fillMaxWidth().testTag("chat_member_$uid"),
                                         content = { Text(name) },
                                         supportingContent = if (uid == currentUid) ({ Text(stringResource(R.string.you)) }) else null,
-                                        leadingContent = { OliveAvatar(name, size = 42.dp) },
+                                        leadingContent = {
+                                            // In a ticket only its owner is shown as the ticket itself.
+                                            ChatAvatar(
+                                                conversation.takeIf { conversation.type != "SUPPORT" || uid == it.ownerUid },
+                                                uid, 42.dp,
+                                            ) { OliveAvatar(name, size = 42.dp) }
+                                        },
                                         trailingContent = if (uid != currentUid && when {
                                             ownsOpenTicket -> uid in ticketFriends && uid != conversation.staffUid && uid != conversation.adminUid
                                             else -> conversation.type == "GROUP" && conversation.closedAt == 0L &&
@@ -489,7 +497,7 @@ private fun ChatInfoSheet(title: String, onClose: () -> Unit, quickExit: (() -> 
                 if (quickExit != null) Row(
                     Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.End,
-                ) { FloatingQuickExit(quickExit, compact = true) }
+                ) { FloatingQuickExit(quickExit) }
             }
         }
     }

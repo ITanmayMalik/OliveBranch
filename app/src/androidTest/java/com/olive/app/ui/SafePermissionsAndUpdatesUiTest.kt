@@ -98,7 +98,7 @@ class SafePermissionsAndUpdatesUiTest {
     }
 
     @Test
-    fun updateBadgeAppearsOnlyForARequiredReleaseAndSettingsOffersEveryRelease() {
+    fun updateIconAppearsForEveryReleaseAndBadgeOnlyForARequiredOne() {
         val release = AppReleaseManifest("com.olive.app", BuildConfig.VERSION_CODE.toLong() + 1, "Fixture release", 1,
             "https://yourolivebranch.ca/fixture.apk", "1".repeat(64), 20, "", false, emptyList())
         val prefs = context.getSharedPreferences("test_updates", Context.MODE_PRIVATE)
@@ -138,12 +138,14 @@ class SafePermissionsAndUpdatesUiTest {
         badge.assertDoesNotExist()
         settingsRow.assertDoesNotExist()
         compose.runOnIdle { store.publish(release) }
-        // An ordinary release only gets the quiet row in Settings, never a header badge.
+        // An ordinary release gets the header icon and the Settings row, but no badge.
         settingsRow.assertIsDisplayed().assertHasClickAction()
-        updateButton.assertDoesNotExist()
+        updateButton.assertIsDisplayed().assertHasClickAction()
+        updateButton.assertContentDescriptionEquals(text(R.string.fb_home3_update_available))
         badge.assertDoesNotExist()
         compose.runOnIdle { enabled.value = false }
         settingsRow.assertDoesNotExist()
+        updateButton.assertDoesNotExist()
         compose.runOnIdle { enabled.value = true }
         settingsRow.performClick()
         compose.runOnIdle {

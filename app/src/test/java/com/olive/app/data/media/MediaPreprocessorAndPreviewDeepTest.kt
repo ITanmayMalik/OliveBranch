@@ -121,7 +121,8 @@ class MediaPreprocessorAndPreviewDeepTest {
         assertEquals(R.string.documents_video_memory_failed, preparationFailureResource(OutOfMemoryError(), MediaKind.VIDEO))
         assertEquals(R.string.documents_media_memory_failed, preparationFailureResource(MediaPreparationMemoryException(), MediaKind.IMAGE))
         assertNull(preparationFailureResource(IllegalStateException("io"), MediaKind.DOCUMENT))
-        assertTrue(preparationFailureMessage(context, IllegalStateException("Disk full"), MediaKind.IMAGE).contains("Disk full"))
+        assertEquals(context.getString(com.olive.app.R.string.ft_upload_failed),
+            preparationFailureMessage(context, IllegalStateException("Disk full"), MediaKind.IMAGE))
 
         val emptyFile = File.createTempFile("empty", ".jpg")
         assertNull(renderBlurredDocumentPreview(emptyFile, "image/jpeg", "empty.jpg").bitmap)

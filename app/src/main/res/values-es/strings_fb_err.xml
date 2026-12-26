@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Why something failed. Shown on every screen, cover apps included, so none of these names the private app. -->
+    <string name="error_reason_offline">No tiene conexión. Conéctese a internet e inténtelo de nuevo.</string>
+    <string name="error_reason_timeout">Esto tardó demasiado. Revise su conexión a internet e inténtelo de nuevo.</string>
+    <string name="error_reason_unavailable">El servicio no responde. Revise su conexión a internet o inténtelo de nuevo en unos minutos.</string>
+    <string name="error_reason_denied">Esta cuenta no tiene permiso para hacer eso. Si cree que es un error, cierre sesión y vuelva a entrar.</string>
+    <string name="error_reason_phone_permission">Su teléfono lo bloqueó. Permítalo en los permisos de la aplicación en los Ajustes de Android e inténtelo de nuevo.</string>
+    <string name="error_reason_signed_out">Su sesión terminó. Vuelva a iniciar sesión e inténtelo otra vez.</string>
+    <string name="error_reason_not_found">Esto ya no está disponible. Actualice la página e inténtelo de nuevo.</string>
+    <string name="error_reason_exists">Eso ya está en uso. Elija otro.</string>
+    <string name="error_reason_too_large">Es demasiado grande. Elija algo más pequeño e inténtelo de nuevo.</string>
+    <string name="error_reason_storage_full">Su teléfono no tiene espacio. Libere espacio e inténtelo de nuevo.</string>
+    <string name="error_reason_too_many">Demasiados intentos. Espere unos minutos e inténtelo de nuevo.</string>
+    <string name="error_reason_credentials">Los datos de acceso no coinciden. Revíselos e inténtelo de nuevo.</string>
+    <string name="error_reason_weak_password">Esa contraseña es muy fácil de adivinar. Elija una más larga con letras, números y símbolos.</string>
+    <string name="error_reason_rejected">Algo de esta solicitud no se aceptó. Revise lo que escribió e inténtelo de nuevo.</string>
+    <string name="error_reason_changed">Esto cambió o aún no está listo. Actualice la página e inténtelo de nuevo.</string>
+    <string name="error_reason_unknown">La aplicación tuvo un problema inesperado. Ciérrela, ábrala e inténtelo de nuevo. Si sigue pasando, actualícela.</string>
+    <!-- Joins what failed with why. -->
+    <string name="error_with_reason">%1$s %2$s</string>
+    <!-- What failed. Each is followed by one of the reasons above. -->
+    <string name="err_sign_in">No se pudo iniciar sesión.</string>
+    <string name="err_create_account">La creación de la cuenta no terminó.</string>
+    <string name="err_profile_setup">Su cuenta está lista, pero su perfil no se guardó.</string>
+    <string name="err_pin_save">Su PIN no se guardó.</string>
+    <string name="err_trigger_save">Su palabra de activación no se guardó.</string>
+    <string name="err_account_settings">La configuración de su cuenta no se guardó.</string>
+    <string name="err_profile_save">Los cambios de su perfil no se guardaron.</string>
+    <string name="err_email_choice">No se pudo confirmar este cambio de correo.</string>
+    <string name="err_cover_change">Su aplicación de cobertura no cambió.</string>
+    <string name="err_sync">Guardado en este teléfono, pero todavía no en línea.</string>
+    <string name="err_refresh_account">Los últimos cambios de su cuenta no se cargaron.</string>
+    <string name="err_password_change">Su contraseña no cambió.</string>
+    <string name="err_entry_settings">Su forma de entrar no cambió.</string>
+    <string name="err_cover_send">No se envió.</string>
+    <string name="err_photo_save">Esa imagen no se guardó.</string>
+    <string name="err_update_download">La actualización no se descargó.</string>
+    <!-- Messages that already hold both the reason and the next step. -->
+    <string name="err_login_mismatch">El usuario y la contraseña no coinciden. Revise ambos e inténtelo de nuevo.</string>
+    <string name="err_account_type">Esta cuenta es de otro tipo. Vuelva atrás, elija su tipo de cuenta e inicie sesión.</string>
+    <string name="err_username_new">Use de 8 a 24 letras, números o guiones bajos, con al menos 1 letra.</string>
+    <string name="err_username_existing">Revise el usuario. Tiene de 4 a 24 letras, números o guiones bajos.</string>
+    <string name="err_email_login">Revise el correo. Tiene la forma nombre@example.com.</string>
+    <string name="err_password_missing">Escriba su contraseña.</string>
+    <string name="err_current_password">Su contraseña actual no es correcta. Revísela e inténtelo de nuevo.</string>
+    <string name="err_photo_unreadable">No se pudo leer esa imagen. Elija una imagen JPG o PNG.</string>
+    <string name="err_photo_picker">Su teléfono no abrió el selector de fotos. Tome una foto en su lugar.</string>
+    <string name="err_update_server">La actualización no está en el servidor ahora mismo. Inténtelo de nuevo en unos minutos.</string>
+    <string name="err_update_damaged">La actualización llegó dañada y no se usó. Descárguela de nuevo.</string>
+    <string name="err_update_settings">Su teléfono no abrió este ajuste. En los Ajustes de Android, permita que esta aplicación instale aplicaciones e inténtelo de nuevo.</string>
+    <string name="err_update_installer">Su teléfono no pudo abrir el instalador de aplicaciones. Reinícielo e inténtelo de nuevo.</string>
+    <string name="err_update_open">La página de actualización no se abrió. Cierre la aplicación, ábrala e inténtelo de nuevo.</string>
+</resources>

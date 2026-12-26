@@ -4,6 +4,8 @@ package com.olive.app.ui.users.user.documents
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -17,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -26,9 +29,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.olive.app.R
@@ -291,8 +297,9 @@ internal fun DocumentOverflowMenu(
     buttonTag: String = "document_menu_${file.id}",
     buttonColors: IconButtonColors = IconButtonDefaults.iconButtonColors(),
     modifier: Modifier = Modifier,
+    menuState: MutableState<Boolean> = remember(file.id) { mutableStateOf(false) },
 ) {
-    var expanded by remember(file.id) { mutableStateOf(false) }
+    var expanded by menuState
     val cached = offline in setOf(
         OfflineMediaAvailability.AVAILABLE,
         OfflineMediaAvailability.REVALIDATION_REQUIRED,
@@ -537,6 +544,9 @@ internal fun SafetyDocumentCard(
         OfflineMediaAvailability.REVALIDATION_REQUIRED,
     )
     var showDetails by remember(file.id) { mutableStateOf(false) }
+    // Shared with the three dots, so holding the file opens the very same menu.
+    val menuState = remember(file.id) { mutableStateOf(false) }
+    val moreLabel = stringResource(R.string.list_documents_more_options)
 
     DocumentSurface(Modifier.fillMaxWidth().testTag("document_${file.id}")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -549,10 +559,15 @@ internal fun SafetyDocumentCard(
                 opening = opening,
                 showEvidenceBadge = true,
                 modifier = Modifier.fillMaxWidth().aspectRatio(previewRatio).let { base ->
+                    // Audio has nothing to open here, so it only answers to a hold.
                     if (isAudio) base
-                    else base.testTag("document_open_${file.id}").clickable(
+                        .pointerInput(file.id) { detectTapGestures(onLongPress = { menuState.value = true }) }
+                        .semantics { onLongClick(moreLabel) { menuState.value = true; true } }
+                    else base.testTag("document_open_${file.id}").combinedClickable(
                         enabled = !opening,
                         onClickLabel = stringResource(R.string.open),
+                        onLongClickLabel = moreLabel,
+                        onLongClick = { menuState.value = true },
                         onClick = onOpen,
                     )
                 },
@@ -599,22 +614,29 @@ internal fun SafetyDocumentCard(
                                 role = Role.Checkbox,
                                 onValueChange = onEvidenceChange,
                             )
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            // The two-column grid is narrow, so it gives the word as much room as it can.
+                            .padding(horizontal = if (list) 8.dp else 4.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (list) 6.dp else 4.dp),
                     ) {
                         Checkbox(
                             checked = file.evidence,
                             onCheckedChange = null,
                             enabled = !evidenceUpdating,
-                            modifier = Modifier.size(28.dp),
+                            modifier = Modifier.size(if (list) 28.dp else 22.dp),
                         )
                         Text(
                             stringResource(R.string.evidence),
                             style = MaterialTheme.typography.labelLarge,
                             color = if (file.evidence) evidenceTint.solid else Ink,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            // One word, so it shrinks to fit instead of breaking between letters.
+                            maxLines = 1,
+                            softWrap = false,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = 9.sp,
+                                maxFontSize = MaterialTheme.typography.labelLarge.fontSize,
+                                stepSize = .5.sp,
+                            ),
                             modifier = Modifier.weight(1f),
                         )
                         if (evidenceUpdating) {
@@ -634,6 +656,7 @@ internal fun SafetyDocumentCard(
                     onMakeOffline = onMakeOffline,
                     onRemoveOffline = onRemoveOffline,
                     onDelete = onDelete,
+                    menuState = menuState,
                 )
             }
         }

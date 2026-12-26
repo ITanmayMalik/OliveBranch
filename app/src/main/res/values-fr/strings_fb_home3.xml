@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_home3_update_available">Mise à jour disponible</string>
+    <string name="fb_home3_update_downloading">Téléchargement de la mise à jour, %1$d%%</string>
+    <string name="fb_home3_add_pin">Ajouter un code PIN</string>
+    <string name="fb_home3_add_pin_info">Un autre accès, en plus du verrouillage de l’appareil</string>
+    <string name="fb_home3_sign_out_title">Se déconnecter ?</string>
+    <string name="fb_home3_sign_out_body">Les messages pas encore envoyés depuis ce téléphone seront supprimés.</string>
+</resources>

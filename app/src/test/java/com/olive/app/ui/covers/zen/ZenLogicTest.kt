@@ -4,8 +4,11 @@ import com.olive.app.ui.shared.BreathPattern
 import com.olive.app.ui.shared.BreathPhase
 import com.olive.app.ui.shared.BreathingPacer
 import com.olive.app.ui.shared.BreathingState
+import com.olive.app.ui.shared.oliveContrastRatio
+import androidx.compose.ui.graphics.Color
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -121,5 +124,73 @@ class ZenLogicTest {
         waiting.reset()
         assertEquals(BreathingState.Ready, waiting.state)
         assertTrue(BreathingPacer(ZenPattern.BOX.breath, 4, autoStart = true).running)
+    }
+
+    @Test
+    fun favouritesComeFirstAndNothingIsListedTwice() {
+        assertEquals(zenSuggestedPractices, zenForYou(emptySet()))
+        val list = zenForYou(setOf("guide_body", "grounding", "removed"))
+        assertEquals(listOf("grounding", "guide_body"), list.take(2).map { it.id })
+        assertEquals(list.size, list.toSet().size)
+        assertTrue(list.containsAll(zenSuggestedPractices))
+        assertEquals(zenPractices.size, zenPractices.map { it.id }.toSet().size)
+    }
+
+    @Test
+    fun guideMovesThroughItsStepsAndStopsAtTheEnd() {
+        val guide = ZenGuide(ZenGuideKind.KINDNESS)
+        assertTrue(guide.running)
+        guide.back()
+        assertEquals(0, guide.step)
+        guide.next()
+        guide.next()
+        guide.back()
+        assertEquals(1, guide.step)
+        guide.pause()
+        assertEquals(BreathingState.Paused, guide.state)
+        repeat(3) { guide.next() }
+        assertEquals(BreathingState.Complete, guide.state)
+        guide.next()
+        guide.pause()
+        assertEquals(BreathingState.Complete, guide.state)
+        guide.toggle()
+        assertEquals(0, guide.step)
+        assertTrue(guide.running)
+    }
+
+    @Test
+    fun timedGuideRunsToTheEndAndCreditsEverySecond() = runTest {
+        val guide = ZenGuide(ZenGuideKind.STRETCH)
+        var seconds = 0
+        guide.run { seconds++ }
+        assertEquals(BreathingState.Complete, guide.state)
+        assertEquals(24 * 5, seconds)
+        assertEquals(2, guide.kind.minutes)
+    }
+
+    @Test
+    fun groundingWaitsForThePersonAndHasNoSetLength() = runTest {
+        val guide = ZenGuide(ZenGuideKind.GROUNDING)
+        var seconds = 0
+        guide.run { if (++seconds == 600) guide.pause() }
+        assertEquals(0, guide.step)
+        assertEquals(null, guide.kind.minutes)
+    }
+
+    @Test
+    fun everyMoodSuggestsAPracticeOfTheApp() {
+        assertTrue(ZenMood.entries.all { it.practice in zenPractices })
+        assertEquals(null, ZenMood.fromStored("REMOVED"))
+        assertEquals(ZenMood.GOOD, ZenMood.fromStored("GOOD"))
+    }
+
+    @Test
+    fun everyAccentCarriesItsTextInLightAndDark() {
+        ZenHue.entries.forEach { hue ->
+            assertTrue("$hue light", oliveContrastRatio(Color.White, hue.light) >= 4.5f)
+            assertTrue("$hue light on its fill", oliveContrastRatio(hue.light, hue.lightSoft) >= 4.5f)
+            assertTrue("$hue dark", oliveContrastRatio(Color(0xFF24143F), hue.dark) >= 4.5f)
+            assertTrue("$hue dark on its fill", oliveContrastRatio(hue.dark, hue.darkSoft) >= 4.5f)
+        }
     }
 }

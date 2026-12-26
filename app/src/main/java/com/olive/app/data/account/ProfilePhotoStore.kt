@@ -18,7 +18,7 @@ private const val PHOTO_DECODE_LIMIT = 4096
 private const val PHOTO_QUALITY = 85
 
 /**
- * Saves one small photo per account in its own encrypted file. It is never uploaded.
+ * Saves one small photo per account in its own encrypted file. Chats get a small copy locked with their own key.
  *
  * @param vault Encrypted file that holds the photos.
  */

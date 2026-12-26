@@ -32,11 +32,9 @@
     <string name="zen_timer_detail">اجلس أمام مشهد هادئ.</string>
     <string name="zen_grounding">الحواس الخمس 5-4-3-2-1</string>
     <string name="zen_grounding_detail">لاحظ ما حولك، حاسّةً تلو الأخرى.</string>
-    <string name="zen_grounding_close">العودة إلى اليوم</string>
     <string name="zen_search">ابحث عن تمرين</string>
     <string name="zen_search_empty">لم يُعثر على تمارين.</string>
     <string name="zen_practices">التمارين</string>
-    <string name="zen_reflection_title">تأمّل اليوم</string>
     <string name="zen_week">آخر 7 أيام</string>
     <string name="zen_day_minutes">%1$s: %2$s</string>
     <string name="zen_progress_start">متى رغبت، حتى نفس واحد يُعدّ بداية.</string>

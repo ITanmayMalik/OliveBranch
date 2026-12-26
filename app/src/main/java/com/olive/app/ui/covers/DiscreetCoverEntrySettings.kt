@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.CoverType
 import com.olive.app.R
+import com.olive.app.data.errors.errorWithReason
 import com.olive.app.security.InputPolicy
 import com.olive.app.ui.shared.AddressFields
 import com.olive.app.ui.shared.Cream
@@ -174,12 +175,33 @@ internal fun CoverSettingsPage(session: SessionViewModel, onBack: () -> Unit) {
 }
 
 /**
- * Shows cover-account settings and the hidden olive used for private entry.
+ * Shows cover-account settings and the hidden olive used for private entry. Without a signed-in account,
+ * or after the cover's own sign out, it is a plain local login page, so nothing on it can fail.
  *
  * @param session Shared session view model owning application state and actions.
  */
 @Composable
 internal fun CoverAccountPanel(session: SessionViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        CoverGuestPanel(session.coverAccountId) { CoverProfileForm(session) }
+        HorizontalDivider(Modifier.padding(top = OliveSpace.sm), thickness = 0.5.dp, color = OliveHairline)
+        DiscreetCoverEntry(
+            enabled = !session.busy,
+            onOpen = session.account::beginDiscreetEntry,
+            onEmergency = if (session.coverAccountId != null && session.accountRole == AccountRole.USER)
+                session::sendCoverEmergency else null,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = OliveSpace.lg),
+        )
+    }
+}
+
+/**
+ * The signed-in person's cover details.
+ *
+ * @param session Shared session view model owning application state and actions.
+ */
+@Composable
+private fun ColumnScope.CoverProfileForm(session: SessionViewModel) {
     var fullName by remember(session.coverFullName) { mutableStateOf(session.coverFullName) }
     var birthday by rememberBirthdayInput(session.coverDob)
     var showCoverErrors by remember(session.coverAccountId, session.coverDob) { mutableStateOf(false) }
@@ -190,78 +212,68 @@ internal fun CoverAccountPanel(session: SessionViewModel) {
         if (nameMissing) stringResource(R.string.ui_name_required) else null,
         coverShake,
     )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Tall enough that the appearance cord ends beside this row and never over the name field.
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(end = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
-        ) {
-            OliveAvatar(session.coverFullName.ifBlank { session.coverUsername }, size = 48.dp)
-            Text("@${session.coverUsername}", style = MaterialTheme.typography.titleMedium)
-        }
-        OutlinedTextField(
-            fullName,
-            {
-                fullName = it.take(120)
-                showCoverErrors = false
-            },
-            label = { Text(stringResource(R.string.full_name)) },
-            singleLine = true,
-            enabled = !session.busy,
-            isError = nameMissing,
-            supportingText = if (nameMissing) ({ AccessibleMessage(stringResource(R.string.ui_name_required)) }) else null,
-            colors = oliveTextFieldColors(),
-            modifier = Modifier.fillMaxWidth().testTag("cover_full_name")
-                .oliveErrorShake(nameShake)
-                .onFocusChanged {
-                    if (it.isFocused) session.recordSettingsInteraction(
-                        session.coverType.title,
-                        "Focused full name"
-                    )
-                }.keepVisibleWhileTyping()
-        )
-        BirthdayPicker(birthday, "cover_dob", !session.busy, showCoverErrors, shakeTrigger = coverShake) {
-            birthday = it
-            showCoverErrors = false
-        }
-        Text(stringResource(R.string.location), style = MaterialTheme.typography.titleMedium)
-        AddressFields(
-            address,
-            cityOnlyRequired = true,
-            cityError = if (showCoverErrors && !address.locationValid) stringResource(R.string.ui_city_required) else null,
-            shakeTrigger = coverShake,
-        ) {
-            address = it
-            showCoverErrors = false
-        }
-        Button(
-            onClick = {
-                val invalidDob = !InputPolicy.validDob(birthday)
-                val invalid = fullName.isBlank() || invalidDob || !address.locationValid
-                showCoverErrors = invalid
-                if (invalid) {
-                    coverShake += 1
-                    if (!invalidDob) session.saveCoverSettings(fullName, birthday, address)
-                } else {
-                    session.saveCoverSettings(fullName, birthday, address)
-                }
-            },
-            enabled = !session.busy,
-            modifier = Modifier.fillMaxWidth().testTag("cover_save_settings")
-        ) {
-            Text(stringResource(R.string.save_account_settings))
-        }
-        session.message?.let { AccessibleMessage(it) }
-        HorizontalDivider(Modifier.padding(top = OliveSpace.sm), thickness = 0.5.dp, color = OliveHairline)
-        DiscreetCoverEntry(
-            enabled = !session.busy,
-            onOpen = session.account::beginDiscreetEntry,
-            onEmergency = if (session.coverAccountId != null && session.accountRole == AccountRole.USER)
-                session::sendCoverEmergency else null,
-            modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = OliveSpace.lg),
-        )
+    // Tall enough that the appearance cord ends beside this row and never over the name field.
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(end = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+    ) {
+        OliveAvatar(session.coverFullName.ifBlank { session.coverUsername }, size = 48.dp)
+        Text("@${session.coverUsername}", style = MaterialTheme.typography.titleMedium)
     }
+    OutlinedTextField(
+        fullName,
+        {
+            fullName = it.take(120)
+            showCoverErrors = false
+        },
+        label = { Text(stringResource(R.string.full_name)) },
+        singleLine = true,
+        enabled = !session.busy,
+        isError = nameMissing,
+        supportingText = if (nameMissing) ({ AccessibleMessage(stringResource(R.string.ui_name_required)) }) else null,
+        colors = oliveTextFieldColors(),
+        modifier = Modifier.fillMaxWidth().testTag("cover_full_name")
+            .oliveErrorShake(nameShake)
+            .onFocusChanged {
+                if (it.isFocused) session.recordSettingsInteraction(
+                    session.coverType.title,
+                    "Focused full name"
+                )
+            }.keepVisibleWhileTyping()
+    )
+    BirthdayPicker(birthday, "cover_dob", !session.busy, showCoverErrors, shakeTrigger = coverShake) {
+        birthday = it
+        showCoverErrors = false
+    }
+    Text(stringResource(R.string.location), style = MaterialTheme.typography.titleMedium)
+    AddressFields(
+        address,
+        cityOnlyRequired = true,
+        cityError = if (showCoverErrors && !address.locationValid) stringResource(R.string.ui_city_required) else null,
+        shakeTrigger = coverShake,
+    ) {
+        address = it
+        showCoverErrors = false
+    }
+    Button(
+        onClick = {
+            val invalidDob = !InputPolicy.validDob(birthday)
+            val invalid = fullName.isBlank() || invalidDob || !address.locationValid
+            showCoverErrors = invalid
+            if (invalid) {
+                coverShake += 1
+                if (!invalidDob) session.saveCoverSettings(fullName, birthday, address)
+            } else {
+                session.saveCoverSettings(fullName, birthday, address)
+            }
+        },
+        enabled = !session.busy,
+        modifier = Modifier.fillMaxWidth().testTag("cover_save_settings")
+    ) {
+        Text(stringResource(R.string.save_account_settings))
+    }
+    session.message?.let { AccessibleMessage(it) }
 }
 
 // Android reads launcher names/icons from aliases. Switch them here when the saved cover changes.
@@ -354,7 +366,9 @@ internal fun SessionViewModel.sendCoverEmergency() {
     fun finish(result: Result<Unit>) {
         coverEmergencyInFlight = false
         if (coverAccountId == uid && runtime.epoch == token && result.isFailure) {
-            Toast.makeText(runtime.application, R.string.emergency_report_failed, Toast.LENGTH_LONG).show()
+            // Shown over a cover app, so it must not say what was being sent.
+            val text = runtime.application.errorWithReason(R.string.err_cover_send, result.exceptionOrNull())
+            Toast.makeText(runtime.application, text, Toast.LENGTH_LONG).show()
         }
     }
     runtime.scope.launch {

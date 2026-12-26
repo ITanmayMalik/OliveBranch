@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Color as AndroidColor
-import android.graphics.LinearGradient as AndroidLinearGradient
 import android.graphics.Matrix as AndroidMatrix
 import android.graphics.Paint as AndroidPaint
 import android.graphics.Path as AndroidPath
@@ -22,16 +21,12 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /**
- * Shared botanical colours for the olive branch: green fading to brown along the branch,
- * brown shading to green on stems, light green leaves, and dark green olives.
+ * Shared botanical colours for the olive branch: brown branch and stems, light green leaves,
+ * and green olives.
  * Unreached parts reuse these real colours at [unreachedAlpha] instead of grey.
  */
 internal data class OliveBranchPalette(
-    val branchStart: Color,
-    val branchMid: Color,
-    val branchEnd: Color,
-    val stemStart: Color,
-    val stemEnd: Color,
+    val branch: Color,
     val leafBase: Color,
     val leafMid: Color,
     val leafTip: Color,
@@ -47,11 +42,7 @@ internal data class OliveBranchPalette(
  */
 internal fun oliveBranchPalette(dark: Boolean): OliveBranchPalette = if (dark) {
     OliveBranchPalette(
-        branchStart = Color(0xFF7DAE5E),
-        branchMid = Color(0xFF988D5E),
-        branchEnd = Color(0xFFA67F61),
-        stemStart = Color(0xFFA67F61),
-        stemEnd = Color(0xFF7DAE5E),
+        branch = Color(0xFFDCB88F),
         leafBase = Color(0xFF8EBE64),
         leafMid = Color(0xFFA4D17B),
         leafTip = Color(0xFFBCE395),
@@ -63,11 +54,7 @@ internal fun oliveBranchPalette(dark: Boolean): OliveBranchPalette = if (dark) {
     )
 } else {
     OliveBranchPalette(
-        branchStart = Color(0xFF4F7A38),
-        branchMid = Color(0xFF6B653A),
-        branchEnd = Color(0xFF6B4C35),
-        stemStart = Color(0xFF6B4C35),
-        stemEnd = Color(0xFF4F7A38),
+        branch = Color(0xFF7A5326),
         leafBase = Color(0xFF79A353),
         leafMid = Color(0xFF8FB867),
         leafTip = Color(0xFFA5CA7E),
@@ -113,14 +100,14 @@ internal class OliveAnimationView @JvmOverloads constructor(
         strokeWidth = 12f
         strokeCap = AndroidPaint.Cap.ROUND
         strokeJoin = AndroidPaint.Join.ROUND
-        color = initialPalette.branchStart.toArgb()
+        color = initialPalette.branch.toArgb()
     }
 
     private val stemPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
         style = AndroidPaint.Style.STROKE
         strokeWidth = 6f
         strokeCap = AndroidPaint.Cap.ROUND
-        color = initialPalette.stemStart.toArgb()
+        color = initialPalette.branch.toArgb()
     }
 
     private val leafPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
@@ -134,7 +121,7 @@ internal class OliveAnimationView @JvmOverloads constructor(
 
     private val highlightPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
         style = AndroidPaint.Style.FILL
-        color = AndroidColor.argb(140, 255, 255, 255)
+        color = AndroidColor.argb(72, 255, 255, 255)
     }
 
     private val ripplePaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
@@ -148,7 +135,7 @@ internal class OliveAnimationView @JvmOverloads constructor(
     private val pathMeasure = PathMeasure()
     private val pos = FloatArray(2)
     private val tan = FloatArray(2)
-    private val leafFractions = floatArrayOf(0.18f, 0.32f, 0.46f, 0.60f, 0.74f, 0.88f)
+    private val leafFractions = floatArrayOf(0.14f, 0.27f, 0.40f, 0.53f, 0.78f, 0.90f)
     private val leafPath = AndroidPath()
     private val oliveOval = RectF()
     private val highlightOval = RectF()
@@ -175,19 +162,6 @@ internal class OliveAnimationView @JvmOverloads constructor(
             w * 1.05f, h * 0.18f
         )
         pathMeasure.setPath(branchPath, false)
-        if (w > 0) {
-            val palette = currentPalette()
-            branchPaint.shader = AndroidLinearGradient(
-                0f, h * 0.12f, w.toFloat(), h * 0.18f,
-                intArrayOf(
-                    palette.branchStart.toArgb(),
-                    palette.branchMid.toArgb(),
-                    palette.branchEnd.toArgb(),
-                ),
-                null,
-                AndroidShader.TileMode.CLAMP,
-            )
-        }
     }
 
     /**
@@ -212,10 +186,12 @@ internal class OliveAnimationView @JvmOverloads constructor(
         val branchAlpha = if (progress < 0.50f) 1f else (1f - (progress - 0.50f) / 0.26f).coerceIn(0f, 1f)
         val oliveAlpha = if (progress < 0.58f) 1f else (1f - (progress - 0.58f) / 0.28f).coerceIn(0f, 1f)
 
+        branchPaint.color = palette.branch.toArgb()
+        stemPaint.color = palette.branch.toArgb()
         leafPaint.color = palette.leafMid.toArgb()
         ripplePaint.color = palette.oliveMid.toArgb()
         olivePaint.alpha = (oliveAlpha * 255).toInt()
-        highlightPaint.alpha = (oliveAlpha * 140).toInt()
+        highlightPaint.alpha = (oliveAlpha * 72).toInt()
 
         // 1. Draw Trimmed Branch Path (unreached portion in faded real green-to-brown, never grey)
         if (branchAlpha > 0.005f && branchGrowth > 0f) {
@@ -262,19 +238,14 @@ internal class OliveAnimationView @JvmOverloads constructor(
             // Keep the olive attached to its stem until the falling stage begins.
             if (oliveDrop == 0f) {
                 oliveX = anchorX + 4f
-                oliveY = anchorY + (40f * budScale)
+                oliveY = anchorY + (56f * budScale)
                 if (branchAlpha > 0.01f) {
-                    val stemEndY = oliveY - baseRadius * 0.6f * budScale
-                    stemPaint.shader = AndroidLinearGradient(
-                        anchorX, anchorY, oliveX, stemEndY,
-                        palette.stemStart.toArgb(), palette.stemEnd.toArgb(),
-                        AndroidShader.TileMode.CLAMP,
-                    )
+                    val stemEndY = oliveY - baseRadius * 0.9f * budScale
                     stemPaint.alpha = (branchAlpha * 255).toInt()
                     canvas.drawLine(anchorX, anchorY, oliveX, stemEndY, stemPaint)
                 }
             } else {
-                val dropStart = anchorY + 40f
+                val dropStart = anchorY + 56f
                 val floorY = h * 0.92f
                 oliveX = anchorX + (sin(oliveDrop * Math.PI.toFloat() * 1.5f) * 20f)
                 oliveY = dropStart + ((floorY - dropStart) * oliveDrop)

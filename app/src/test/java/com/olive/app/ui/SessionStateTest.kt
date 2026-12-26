@@ -109,7 +109,7 @@ class SessionStateTest {
 
         val repo = mock(AdminLocationRepository::class.java)
         var onUpdate: ((List<MapLocationPoint>) -> Unit)? = null
-        var onError: ((String) -> Unit)? = null
+        var onError: ((Throwable) -> Unit)? = null
         var closed = false
         doAnswer { invocation ->
             onUpdate = invocation.getArgument(0)
@@ -117,7 +117,7 @@ class SessionStateTest {
             ChatSubscription { closed = true }
         }.`when`(repo).observe(
             any<(List<MapLocationPoint>) -> Unit>() ?: {},
-            any<(String) -> Unit>() ?: {},
+            any<(Throwable) -> Unit>() ?: {},
         )
 
         val controller = AdminLocationMapController(repo)
@@ -131,7 +131,7 @@ class SessionStateTest {
         controller.open(AccountRole.STAFF)
         verify(repo, times(1)).observe(
             any<(List<MapLocationPoint>) -> Unit>() ?: {},
-            any<(String) -> Unit>() ?: {},
+            any<(Throwable) -> Unit>() ?: {},
         )
 
         val point = MapLocationPoint("u1", "Person", 53.5, -113.5, 100L, live = true)
@@ -139,8 +139,9 @@ class SessionStateTest {
         assertEquals(listOf(point), controller.state.points)
         assertFalse(controller.state.loading)
 
-        onError?.invoke("Synthetic error")
-        assertEquals("Synthetic error", controller.state.error)
+        val failure = IllegalStateException("Synthetic error")
+        onError?.invoke(failure)
+        assertSame(failure, controller.state.error)
 
         controller.close()
         assertTrue(closed)
@@ -411,7 +412,12 @@ class SessionStateTest {
                     vm.navigation.back()
                     vm.navigation.background()
                     vm.navigation.quickExit()
+                    // A page left open in Android must not keep the background lock off after Quick Exit.
+                    vm.beginExternalFilePicker()
+                    assertNotNull(vm.beginSafeSystemActivity())
                     vm.quickExit()
+                    assertFalse(vm.externalFilePickerOpen)
+                    assertFalse(vm.safeSystemActivityOpen)
                     vm.signOut()
                     shadowOf(Looper.getMainLooper()).idle()
                 } finally {

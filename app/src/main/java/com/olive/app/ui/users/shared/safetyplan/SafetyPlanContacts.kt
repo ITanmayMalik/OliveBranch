@@ -1,6 +1,7 @@
 // Trusted contact selection and explicit account linking controls for safety plans.
 package com.olive.app.ui.users.shared.safetyplan
 
+import com.olive.app.ui.users.user.dashboard.OliveHint
 import android.util.Patterns
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +19,6 @@ import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -51,7 +51,6 @@ import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveAvatar
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton as TextButton
@@ -124,11 +123,7 @@ internal fun SafetyPlanContactPicker(
     )
     // Only the plan owner can change linked trusted contacts.
     if (editable) {
-        if (contacts.isEmpty()) Text(
-            stringResource(R.string.no_contacts_yet_adding_one_is_optional),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Muted,
-        )
+        if (contacts.isEmpty()) OliveHint(stringResource(R.string.no_contacts_yet_adding_one_is_optional))
         contacts.forEach { contact ->
             key(contact.id) {
                 val selectionDescription =
@@ -141,10 +136,7 @@ internal fun SafetyPlanContactPicker(
                     border = if (contact.id in selectedIds) BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
                     else null,
                 ) {
-                    Column(
-                        Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm),
-                        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
-                    ) {
+                    Column(Modifier.padding(horizontal = OliveSpace.xs)) {
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -162,8 +154,7 @@ internal fun SafetyPlanContactPicker(
                                 modifier = Modifier.testTag("safety_contact_${contact.id}")
                                     .semantics { contentDescription = selectionDescription },
                             )
-                            OliveAvatar(contact.name, size = 42.dp)
-                            Spacer(Modifier.width(OliveSpace.xs))
+                            OliveAvatar(contact.name, size = 32.dp)
                             Column(Modifier.weight(1f)) {
                                 Text(contact.name, style = MaterialTheme.typography.titleSmall)
                                 val summary = safeContactSummary(contact.name, contact.relationship, contact.details)
@@ -174,14 +165,13 @@ internal fun SafetyPlanContactPicker(
                                 )
                             }
                         }
-                        HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
                         Row(
-                            Modifier.fillMaxWidth().padding(start = OliveSpace.sm),
+                            Modifier.fillMaxWidth().padding(start = 48.dp, end = OliveSpace.xs),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 stringResource(R.string.safe_to_stay),
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelMedium,
                                 modifier = Modifier.weight(1f),
                             )
                             Switch(
@@ -338,11 +328,7 @@ internal fun TrustedContactLinkPicker(
             style = MaterialTheme.typography.bodySmall,
             color = Muted,
         )
-        if (friends.isEmpty()) Text(
-            stringResource(R.string.trusted_link_no_friends),
-            style = MaterialTheme.typography.bodySmall,
-            color = Muted,
-        )
+        if (friends.isEmpty()) OliveHint(stringResource(R.string.trusted_link_no_friends))
         else Box(Modifier.fillMaxWidth()) {
             OutlinedButton(
                 onClick = { expanded = true },

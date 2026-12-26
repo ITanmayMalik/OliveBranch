@@ -84,6 +84,7 @@ class UserDashboardAndResourcesUiTest {
                 SafePage.Contacts,
                 SafePage.Activity,
                 SafePage.Hotlines,
+                SafePage.FakeCall,
                 SafePage.SafetyPlan,
                 SafePage.Documents,
                 SafePage.Walkthrough,

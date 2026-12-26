@@ -100,8 +100,8 @@ internal fun MessagingSidebar(
     val requestCount = session.messages.incomingFriendRequests.size
     val addSomeone = { overlay = InboxOverlay.Invite }
     val loading = messaging.conversations.isEmpty() && session.messages.loadingIndex
-    val archiveError = stringResource(R.string.unable_to_update_archived_chat)
-    val reconnectError = stringResource(R.string.ui_could_not_reconnect_check_your_password_and_try_again)
+    val archiveError = stringResource(R.string.fb_errchat_archive)
+    val reconnectPrompt = stringResource(R.string.ui_enter_your_account_password_to_reconnect_friends_and_messages)
     val unavailable = stringResource(R.string.messaging_needs_a_firebase_connected_build)
     val message = session.message
     val dismissMessage: () -> Unit = { session.runtime.state.message = null }
@@ -150,11 +150,11 @@ internal fun MessagingSidebar(
                 SupportInboxFilters(session, supportFilter, onSupportFilterChange)
             }
             if (messaging.messagingNeedsReconnect) item("reconnect") {
-                InboxReconnect(session, reconnectError.takeIf { message == it })
+                InboxReconnect(session, message?.takeIf { it != reconnectPrompt })
             }
             if (showingRequests) {
                 if (message != null && message != unavailable && !messaging.messagingNeedsReconnect) item("request_error") {
-                    InboxFailure(stringResource(R.string.handover_action_failed), onDismiss = dismissMessage)
+                    InboxFailure(message, onDismiss = dismissMessage)
                 }
                 friendRequestLists(session)
                 return@LazyColumn
@@ -187,7 +187,7 @@ internal fun MessagingSidebar(
             }
             if (messaging.conversationLoadFailed) item("chat_load_failure") {
                 InboxFailure(
-                    stringResource(R.string.inbox_load_failed),
+                    message ?: stringResource(R.string.inbox_load_failed),
                     onRetry = { session.runtime.messaging.startMessaging() },
                 )
             }
@@ -221,7 +221,7 @@ internal fun MessagingSidebar(
                     !messaging.conversationLoadFailed && !messaging.messagingNeedsReconnect &&
                     overlay !is InboxOverlay.Note
                 ) item("people_error") {
-                    InboxFailure(stringResource(R.string.handover_action_failed), onDismiss = dismissMessage)
+                    InboxFailure(message, onDismiss = dismissMessage)
                 }
                 friendLists(
                     session = session,

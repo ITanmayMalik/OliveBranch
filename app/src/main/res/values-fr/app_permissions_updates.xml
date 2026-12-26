@@ -44,7 +44,7 @@
     <string name="app_update_preparing">Préparation et vérification de la mise à jour…</string>
     <string name="app_update_permission">Autorisez Olive Branch à demander des installations, puis revenez à cet écran.</string>
     <string name="app_update_installing">Confirmez la mise à jour dans le programme d’installation Android.</string>
-    <string name="app_update_failed">Impossible de préparer la mise à jour. Réessayez.</string>
+    <string name="app_update_failed">La mise à jour n’est pas terminée. Vérifiez votre connexion Internet et l’espace libre, puis réessayez.</string>
     <string name="app_update_later_camera_hint">Vous pourrez lancer la mise à jour depuis l’icône à côté de l’appareil photo, en haut du tableau de bord.</string>
     <string name="app_permissions_request">Autoriser %1$s</string>
     <string name="app_permissions_manage">Gérer %1$s</string>

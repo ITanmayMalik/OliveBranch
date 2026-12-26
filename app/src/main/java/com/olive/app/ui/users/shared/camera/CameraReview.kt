@@ -3,6 +3,10 @@ package com.olive.app.ui.users.shared.camera
 
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.view.WindowManager
 import android.widget.VideoView
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -25,10 +29,22 @@ import com.olive.app.ui.shared.*
 import com.olive.app.ui.users.shared.navigation.*
 
 /**
+ * Gives a video's own surface the same capture protection as the app window. Call before it is attached.
+ *
+ * @param context Screen context whose activity window may block screenshots and recording.
+ */
+internal fun VideoView.followSecureWindow(context: Context) {
+    val flags = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+        .filterIsInstance<Activity>().firstOrNull()?.window?.attributes?.flags ?: 0
+    setSecure(flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+}
+
+/**
  * Previews the captured file before the user saves or retakes it.
  *
  * @param onRetake Called when retake is triggered.
  * @param onSave Called when changes are saved.
+ * @param onQuickExit Leaves the private area at once. Null for roles without Quick Exit.
  */
 @Composable
 internal fun CameraReview(
@@ -36,7 +52,8 @@ internal fun CameraReview(
     controllerLoading: Boolean,
     uploadError: String?,
     onRetake: () -> Unit,
-    onSave: (CapturedMedia) -> Unit
+    onQuickExit: (() -> Unit)? = null,
+    onSave: (CapturedMedia) -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         if (media.mimeType.startsWith("image/") || media.previewFile != null) AsyncImage(
@@ -46,6 +63,7 @@ internal fun CameraReview(
         )
         else AndroidView(factory = { context ->
             VideoView(context).apply {
+                followSecureWindow(context)
                 setVideoPath(media.file.absolutePath)
                 setOnPreparedListener { player ->
                     player.isLooping = true
@@ -61,7 +79,7 @@ internal fun CameraReview(
                     ),
                 )
                 .navigationBarsPadding()
-                .padding(start = OliveSpace.xl, end = OliveSpace.xl, top = OliveSpace.xxl, bottom = CameraQuickExitClearance),
+                .padding(start = OliveSpace.xl, end = OliveSpace.xl, top = OliveSpace.xxl, bottom = OliveSpace.lg),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             media.ocrResult?.let { result ->
@@ -88,7 +106,7 @@ internal fun CameraReview(
                                 modifier = Modifier.size(20.dp),
                             )
                             Text(
-                                stringResource(if (result.success) R.string.camera_ocr_complete else R.string.camera_ocr_failed),
+                                stringResource(if (result.success) R.string.camera_ocr_complete else R.string.fb_errchat_ocr),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = Color.White,
                                 modifier = Modifier.weight(1f),
@@ -157,7 +175,11 @@ internal fun CameraReview(
                         .testTag("camera_upload_error"),
                 )
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 OutlinedButton(
                     onClick = onRetake,
                     enabled = !controllerLoading,
@@ -185,6 +207,7 @@ internal fun CameraReview(
                         ),
                     )
                 }
+                if (onQuickExit != null) CameraQuickExit(onQuickExit)
             }
         }
     }

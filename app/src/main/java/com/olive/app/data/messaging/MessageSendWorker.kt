@@ -409,6 +409,8 @@ data class EncryptedChatMessage(
     val ciphertext: String,
     val sentAt: Long,
     val deleted: Boolean = false,
+    // Encrypted reaction by member uid.
+    val reactions: Map<String, String> = emptyMap(),
 )
 
 data class CachedChatAccess(
@@ -489,6 +491,7 @@ internal fun EncryptedChatMessage.toCacheJson() = JSONObject().apply {
     put("ciphertext", ciphertext)
     put("sentAt", sentAt)
     put("deleted", deleted)
+    if (reactions.isNotEmpty()) put("reactions", JSONObject(reactions))
 }
 
 /**
@@ -503,6 +506,9 @@ internal fun encryptedMessageFromCacheJson(value: JSONObject) = EncryptedChatMes
     ciphertext = value.optString("ciphertext"),
     sentAt = value.getLong("sentAt"),
     deleted = value.optBoolean("deleted"),
+    reactions = value.optJSONObject("reactions")?.let { saved ->
+        saved.keys().asSequence().associateWith(saved::getString)
+    }.orEmpty(),
 )
 
 // Drains one encrypted conversation queue without allowing overtaking.
@@ -548,7 +554,7 @@ internal class MessageQueueDrainer(
                 return MessageDrainOutcome.BLOCKED
             }
             if (activeOwnerUid() != ownerUid) {
-                store.update(head.id) {
+                store.updateIfPresent(head.id) {
                     it.copy(
                         status = MessageDeliveryStatus.FAILED_RETRYABLE,
                         failureCode = "ACCOUNT_UNAVAILABLE",
@@ -557,26 +563,32 @@ internal class MessageQueueDrainer(
                 return MessageDrainOutcome.RETRY
             }
 
-            val sending = store.update(head.id) {
+            // A message removed in the meantime is skipped.
+            val sending = store.updateIfPresent(head.id) {
                 it.copy(
                     status = MessageDeliveryStatus.SENDING,
                     attemptCount = it.attemptCount + 1,
                     failureCode = null,
                 )
-            }
+            } ?: continue
             try {
                 deliver(sending)
-                store.update(sending.id) {
+                store.updateIfPresent(sending.id) {
                     it.copy(status = MessageDeliveryStatus.SENT, failureCode = null)
                 }
             } catch (cancelled: CancellationException) {
+                // Being stopped is not a failed attempt. A newer drain that already took this message is left alone.
+                store.updateIfPresent(sending.id) {
+                    if (it.status != MessageDeliveryStatus.SENDING || it.attemptCount != sending.attemptCount) it
+                    else it.copy(status = MessageDeliveryStatus.QUEUED, attemptCount = it.attemptCount - 1)
+                }
                 throw cancelled
             } catch (failure: Exception) {
                 val deliveryFailure = classifyFailure(failure)
                 val permanent = deliveryFailure.permanent ||
                         sending.attemptCount >= maxAutomaticAttempts
                 reportFailure(sending, deliveryFailure, failure, permanent)
-                store.update(sending.id) {
+                store.updateIfPresent(sending.id) {
                     it.copy(
                         status = if (permanent) {
                             MessageDeliveryStatus.FAILED_PERMANENT
@@ -585,7 +597,7 @@ internal class MessageQueueDrainer(
                         },
                         failureCode = deliveryFailure.code,
                     )
-                }
+                } ?: continue
                 return if (permanent) MessageDrainOutcome.BLOCKED else MessageDrainOutcome.RETRY
             }
         }

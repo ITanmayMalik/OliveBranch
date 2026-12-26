@@ -14,6 +14,8 @@ internal data class HelperCommand(
     val text: Int? = null,
     val values: List<String> = emptyList(),
     val people: List<HelperPerson> = emptyList(),
+    /** Set when the sentence is a question whose answer is needed before anything can be offered. */
+    val asking: HelperAsking? = null,
 )
 
 /** Fixed rules only. The words a person typed are used exactly as typed and shown again before anything happens. */
@@ -249,11 +251,11 @@ internal object HelperCommands {
     private val addContactRules = rules(
         "^(?:add|save|create)(?: an?| my)?(?: new)?(?: safe| trusted| emergency)? contact(?: named| called)?[\\s:,]+(.+)$",
         "^(?:add|save) (.+?) (?:as|to) (?:an? |my )?(?:safe |trusted |emergency )?contacts?\\b(.*)$",
-        "^(?:ajoute|ajoutez|enregistre)(?: un| mon)?(?: nouveau)? contact(?: sûr| de confiance)?(?: nommé)?[\\s:,]+(.+)$",
+        "^(?:ajoute|ajoutez|enregistre)(?: un| mon)?(?: nouveau)? contact(?: sûr| de confiance| d(?:'|’)urgence)?(?: nommé)?[\\s:,]+(.+)$",
         "^(?:ajoute|ajoutez|enregistre) (.+?) (?:à|dans|comme) (?:mes |un )?contacts?\\b(.*)$",
-        "^(?:añade|anade|agrega|guarda)(?: un| mi)?(?: nuevo)? contacto(?: seguro| de confianza)?(?: llamado)?[\\s:,]+(.+)$",
+        "^(?:añade|anade|agrega|guarda)(?: un| mi)?(?: nuevo)? contacto(?: seguro| de confianza| de emergencia)?(?: llamado)?[\\s:,]+(.+)$",
         "^(?:añade|anade|agrega|guarda)(?: a)? (.+?) (?:a|como|en) (?:mis |un )?contactos?\\b(.*)$",
-        "^(?:أضف|اضف|أضيفي|احفظ) جهة اتصال(?: جديدة)?(?: آمنة)?(?: باسم)?[\\s:،]+(.+)$",
+        "^(?:أضف|اضف|أضيفي|احفظ) جهة اتصال(?: جديدة)?(?: آمنة| للطوارئ)?(?: باسم)?[\\s:،]+(.+)$",
         "^(?:أضف|اضف|أضيفي|احفظ) (.+?) (?:إلى|الى) جهات (?:الاتصال|اتصالي)(.*)$",
         "^(?:添加|新增|保存)(?:一个)?(?:安全|信任)?联系人[：:，,\\s]*(.+)$",
         "^把(.+?)(?:加到|添加到|加入|设为)(?:我的)?(?:安全)?联系人(.*)$",
@@ -274,7 +276,7 @@ internal object HelperCommands {
         "^(?:marque|marquer) .*(?:sûre? pour rester|rester chez)", "^(?:marca|marcar) .*(?:segur[oa] para quedar|quedarme con)",
         "^(?:حدد|حددي|ضع علامة).*(?:الإقامة عند|البقاء عند)", "^(?:把|标记).*借住",
     )
-    private val stayOff = rules("^(?:unmark|don(?:'|’)t)|\\bnot\\b|no longer|\\bpas\\b|\\bplus\\b|^marca .*\\bno\\b|ليست?|لم تعد|غير|不|取消")
+    private val stayOff = rules("^(?:unmark|don(?:'|’)t)|\\bnot\\b|no longer|\\bpas\\b|\\bplus\\b|^marcar? .*\\bno\\b|\\bno (?:es )?segur[oa]\\b|ليست?|لم تعد|غير|不|取消")
     private val numberRules = listOf(
         "^(?:change|update|set) %N(?:(?:'|’)s?)? (?:phone number|phone|number|cell|email|details) (?:to |: ?)(.+)$",
         "^(?:change|modifie|modifiez|mets à jour) (?:le |l(?:'|’))(?:numéro|téléphone|courriel|email|e-mail) (?:de |d(?:'|’))%N (?:à |en |pour |par |: ?)(.+)$",
@@ -323,15 +325,31 @@ internal object HelperCommands {
         if (removeContact.any { it.containsMatchIn(text) }) {
             return HelperCommand(listOf(HelperAction.OpenPage("Contacts")), R.string.assist2_contact_remove)
         }
+        if (HelperFlows.isBareContact(text)) return HelperFlows.contact(HelperAsking(HelperAskKind.CONTACT_NAME))
         val match = addContactRules.first(text) ?: return null
         val rest = match.groupValues.drop(1).joinToString(" ").trim()
-        val safe = stayWords.containsMatchIn(rest)
+        // "Not safe to stay with" also holds the words "safe to stay with".
+        val safe = stayWords.containsMatchIn(rest) && stayOff.none { it.containsMatchIn(rest) }
         val plain = rest.replace(stayWords, " ").trim()
-        val reach = reachable(plain) ?: return needs()
-        val name = clean(plain.substring(0, reach.range.first).replace(connectors, ""), HELPER_NOTE_TITLE_LIMIT)
-        return if (name.none(Char::isLetter)) needs()
-        else HelperCommand(listOf(HelperAction.AddContact(name, reach.value.trim(), safe)))
+        val reach = reachable(plain)
+        var name = clean((if (reach == null) plain else plain.substring(0, reach.range.first)).replace(connectors, ""), HELPER_NOTE_TITLE_LIMIT)
+        // "Add my sister" gives the relationship, not the name.
+        val relation = relative.find(name)?.groupValues?.get(1).orEmpty()
+        if (relation.isNotEmpty()) name = ""
+        val details = reach?.value?.trim().orEmpty()
+        return when {
+            name.none(Char::isLetter) -> HelperFlows.contact(
+                HelperAsking(HelperAskKind.CONTACT_NAME, relationship = relation, details = details, safeToStay = safe),
+            )
+            reach == null -> HelperFlows.contact(HelperAsking(HelperAskKind.CONTACT_RELATIONSHIP, name, safeToStay = safe))
+            else -> HelperCommand(listOf(HelperAction.AddContact(name, details, safe)))
+        }
     }
+
+    private val relative = Regex(
+        "^(?:my|ma|mon|mi) (mom|mum|mother|dad|father|sister|brother|friend|neighbou?r|aunt|uncle|cousin|grandma|grandpa|counsell?or|doctor|sœur|frère|mère|père|amie?|hermana|hermano|madre|padre|amig[oa])$",
+        RegexOption.IGNORE_CASE,
+    )
 
     private fun needs() = HelperCommand(listOf(HelperAction.OpenPage("Contacts")), R.string.assist2_contact_needs)
 
@@ -427,13 +445,18 @@ internal object HelperCommands {
     fun parse(question: String, folded: String, known: HelperContext): HelperCommand? {
         val people = known.contacts + known.friends
         send(question, people)?.let { return HelperCommand(listOf(it)) }
+        // Staff are only reached in writing or by voice message, so a request to call them says so.
+        val calling = HelperIntents.asksToCall(folded)
+        if (calling && HelperIntents.mentionsStaff(folded) && note(question) == null && HelperIntents.planItem(question) == null) {
+            return HelperCommand(listOf(HelperAction.RequestStaff), R.string.helper_fb_staff_no_call)
+        }
         if (HelperIntents.asksForStaff(folded)) return HelperCommand(listOf(HelperAction.RequestStaff))
         // Asking how something works gets the steps instead.
         if (HelperIntents.isHowTo(folded)) return null
         val text = plain(question)
         val request = HelperMatching.normalize(text)
         HelperIntents.planItem(question)?.let { item ->
-            return if (item.isBlank()) HelperCommand(text = R.string.assist_plan_what)
+            return if (item.isBlank()) HelperCommand(text = R.string.assist_plan_what, asking = HelperAsking(HelperAskKind.PLAN_STEP))
             else HelperCommand(listOf(HelperAction.AddPlanItem(HelperIntents.planSection(item), item)))
         }
         destinationRules.first(text)?.let { match ->
@@ -452,7 +475,6 @@ internal object HelperCommands {
         documents(request, known)?.let { return it }
         settings(request)?.let { return it }
         HelperIntents.newNote(folded)?.let { return HelperCommand(listOf(HelperAction.StartNote(it))) }
-        val calling = HelperIntents.asksToCall(folded)
         if (!calling && !HelperIntents.asksToMessage(folded)) return null
         val person = HelperIntents.namedPerson(question, folded, people) ?: return null
         val chat = helperChat(person)

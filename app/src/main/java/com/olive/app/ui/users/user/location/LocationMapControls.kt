@@ -7,6 +7,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +74,7 @@ import com.olive.app.ui.shared.walkthroughTarget
  * @param following Whether the camera follows the current position.
  * @param fullScreen Whether the map is in full screen.
  * @param onToggleFullScreen Enters or leaves full screen, or null to leave the button out.
- * @param compass Compass button, or null while north is up.
+ * @param compass Compass button that switches north up on and off.
  */
 @Composable
 internal fun LocationMapControls(
@@ -123,6 +124,8 @@ internal fun LocationMapControls(
                     shape = OlivePill,
                     color = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shadowElevation = MapShadow,
+                    border = mapBorder(),
                 ) {
                     Row(
                         Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
@@ -142,6 +145,42 @@ internal fun LocationMapControls(
     }
 }
 
+/**
+ * The compass button that is always on the main map. On keeps north up; off turns the map the way the user
+ * is heading, or along the route during guidance.
+ *
+ * @param northUp Whether north stays at the top.
+ * @param bearingDegrees Current map bearing for the needle.
+ * @param onClick Switches north up on or off.
+ */
+@Composable
+internal fun MapCompassToggle(northUp: Boolean, bearingDegrees: Float, onClick: () -> Unit) {
+    Surface(
+        checked = northUp,
+        onCheckedChange = { onClick() },
+        modifier = Modifier.size(48.dp).testTag("map_compass_mode"),
+        shape = OlivePill,
+        color = if (northUp) MaterialTheme.colorScheme.primary else RaisedPaper,
+        contentColor = if (northUp) MaterialTheme.colorScheme.onPrimary else Ink,
+        shadowElevation = MapShadow,
+        border = mapBorder(),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            // The needle sits on its own light disc, so it stays readable on the green button.
+            Surface(shape = OlivePill, color = RaisedPaper) {
+                CompassNeedleIcon(bearingDegrees, stringResource(R.string.location_compass_north_up))
+            }
+        }
+    }
+}
+
+/** Shadow that lifts cards and buttons off a white map. */
+internal val MapShadow = 6.dp
+
+/** Outline that keeps cards and buttons visible against a white map. */
+@Composable
+internal fun mapBorder() = BorderStroke(1.5.dp, OliveOutline)
+
 /** One 48dp round button: white, or solid green while switched on. */
 @Composable
 private fun MapControl(
@@ -157,6 +196,8 @@ private fun MapControl(
         shape = OlivePill,
         color = if (selected) MaterialTheme.colorScheme.primary else RaisedPaper,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else Ink,
+        shadowElevation = MapShadow,
+        border = mapBorder(),
     ) {
         Box(contentAlignment = Alignment.Center) { Icon(icon, description, Modifier.size(26.dp)) }
     }
@@ -248,6 +289,7 @@ internal fun DirectoryMapFilterRow(
                     borderColor = OliveOutline,
                     selectedBorderColor = MaterialTheme.colorScheme.primary,
                 ),
+                elevation = FilterChipDefaults.filterChipElevation(elevation = MapShadow),
                 modifier = Modifier.testTag("map_filter_saved_only"),
             )
             if (visibleCount > 0) {
@@ -280,6 +322,7 @@ internal fun DirectoryMapFilterRow(
                         enabled = true,
                         borderColor = OliveOutline,
                     ),
+                    elevation = AssistChipDefaults.assistChipElevation(elevation = MapShadow),
                     modifier = Modifier.testTag("nearby_support_list"),
                 )
             }

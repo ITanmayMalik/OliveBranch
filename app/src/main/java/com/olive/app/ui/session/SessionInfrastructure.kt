@@ -11,6 +11,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.olive.app.BuildConfig
 import com.olive.app.R
+import com.olive.app.data.errors.errorReasonRes
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.account.AccountKeysetRepository
 import com.olive.app.data.account.AccountRecoveryDeviceVerificationException
@@ -464,6 +465,7 @@ internal class SessionRuntime(
     val adminRepository get() = dataSources.admin
     val messagingRepository get() = dataSources.messaging
     val secureChatRepository get() = dataSources.secureChat
+    val chatAvatarRepository by lazy { if (secureChatRepository == null) null else com.olive.app.data.messaging.ChatAvatarRepository() }
     val secureDocumentRepository get() = dataSources.secureDocument
     val mediaRepository get() = dataSources.media
     val safetyDocumentRepository get() = dataSources.safetyDocuments
@@ -488,6 +490,8 @@ internal class SessionRuntime(
     var endUserCall: (() -> Unit)? = null
     /** Empties the open helper's messages, typed words and waiting actions. Set only while that page is open. */
     var clearHelper: (() -> Unit)? = null
+    /** Ends open settings and picker exemptions and drops waiting map places when the private area closes. */
+    var leavePrivateArea: (() -> Unit)? = null
     var socialSubscription: ChatSubscription? = null
     var accountSyncSubscription: ChatSubscription? = null
     var conversationSubscription: ChatSubscription? = null
@@ -827,7 +831,7 @@ internal class SessionPasswordRecovery(private val runtime: SessionRuntime) {
      * @param fallbackRes Default string resource ID when no specific error mapping matches.
      * @return Localized error string resource identifier.
      */
-    private fun passwordRecoveryFailureRes(failure: Throwable, fallbackRes: Int): Int {
+    internal fun passwordRecoveryFailureRes(failure: Throwable, fallbackRes: Int): Int {
         android.util.Log.w("SessionPasswordRecovery", "Password recovery failure: ${failure.javaClass.simpleName}: ${failure.message}", failure)
         val causes = generateSequence<Throwable>(failure) { it.cause }.take(8).toList()
         val functions = causes.filterIsInstance<FirebaseFunctionsException>().firstOrNull()
@@ -835,6 +839,7 @@ internal class SessionPasswordRecovery(private val runtime: SessionRuntime) {
         val badCredentials = causes.filterIsInstance<FirebaseAuthInvalidCredentialsException>().firstOrNull()
         val invalidUser = causes.filterIsInstance<FirebaseAuthInvalidUserException>().firstOrNull()
         val networkEx = causes.filterIsInstance<FirebaseNetworkException>().firstOrNull()
+        val known = errorReasonRes(failure).takeIf { it != R.string.error_reason_unknown }
 
         return when {
             badCredentials != null ->
@@ -889,7 +894,7 @@ internal class SessionPasswordRecovery(private val runtime: SessionRuntime) {
                 }
                 FirebaseFunctionsException.Code.UNAUTHENTICATED ->
                     R.string.password_recovery_error_session_expired
-                else -> fallbackRes
+                else -> known ?: fallbackRes
             }
             firestore != null -> when (firestore.code) {
                 FirebaseFirestoreException.Code.UNAVAILABLE,
@@ -897,9 +902,9 @@ internal class SessionPasswordRecovery(private val runtime: SessionRuntime) {
                     R.string.password_recovery_error_connection
                 FirebaseFirestoreException.Code.PERMISSION_DENIED ->
                     R.string.password_recovery_error_revoked
-                else -> fallbackRes
+                else -> known ?: fallbackRes
             }
-            else -> fallbackRes
+            else -> known ?: fallbackRes
         }
     }
 

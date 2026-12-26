@@ -75,6 +75,11 @@ internal class HelperFactReplies(
         else -> say(many, size.toString())
     }
 
+    /** A spaced number keeps its order inside Arabic, which is written from right to left. */
+    private fun readable(number: String): String = helperReadableNumber(number).let {
+        if (it.isBlank() || locale.language != "ar") it else "\u2066$it\u2069"
+    }
+
     private fun own(fact: HelperFact, folded: String, known: HelperContext): Fact? {
         val words = known.fullName.split(' ').filter(String::isNotBlank)
         return when (fact) {
@@ -85,7 +90,7 @@ internal class HelperFactReplies(
                 if (words.size == 2) say(R.string.brain_last_name, words.last()) else saved(known.fullName, folded, R.string.brain_name_1)
             HelperFact.USERNAME -> saved(known.username, folded, R.string.brain_username)
             HelperFact.EMAIL -> saved(known.email, folded, R.string.brain_email)
-            HelperFact.PHONE -> saved(helperReadableNumber(known.phone), folded, R.string.brain_phone_1, R.string.brain_phone_2)
+            HelperFact.PHONE -> saved(readable(known.phone), folded, R.string.brain_phone_1, R.string.brain_phone_2)
             HelperFact.BIRTHDAY -> saved(birthday(known), folded, R.string.brain_birthday_1, R.string.brain_birthday_2)
             HelperFact.AGE -> saved(age(known), folded, R.string.brain_age)
             HelperFact.ADDRESS -> saved(known.address, folded, R.string.assist_address)
@@ -144,7 +149,7 @@ internal class HelperFactReplies(
             line(R.string.assist_profile_name, known.fullName),
             line(R.string.assist_profile_username, known.username),
             line(R.string.brain_profile_birthday, birthday(known)),
-            line(R.string.brain_profile_phone, helperReadableNumber(known.phone)),
+            line(R.string.brain_profile_phone, readable(known.phone)),
             line(R.string.assist_profile_email, known.email),
             line(R.string.brain_profile_address, known.address),
             line(R.string.assist_profile_situation, known.situation),
@@ -190,7 +195,7 @@ internal class HelperFactReplies(
 
     private fun about(fact: HelperFact, person: HelperPerson): Fact? = when (fact) {
         HelperFact.PHONE -> {
-            val number = person.phone?.let(::helperReadableNumber)
+            val number = person.phone?.let(::readable)
             if (number != null) Fact(text.get(R.string.brain_person_phone, person.name, number), listOfNotNull(helperDial(person)))
             // Two numbers, or one that is not clear, are shown as saved instead of guessing.
             else details(person) { it.count(Char::isDigit) >= 7 }

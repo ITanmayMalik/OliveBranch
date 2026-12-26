@@ -24,6 +24,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import android.os.SystemClock
 import android.os.Build
 import android.view.accessibility.AccessibilityManager
+import com.olive.app.data.errors.errorWithReason
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.CoverType
@@ -58,6 +59,8 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
         accountSyncSubscription = null
         prioritySync.stop()
         LocalNotificationEventHandler.cancel(application)
+        com.olive.app.data.fakecall.FakeCallScheduler.cancel(application)
+        com.olive.app.data.checkin.CheckInReminders.forget(application)
         // A revoked account keeps no call, even one still running behind the cover.
         navigation.quickExit(endCall = true)
         enrollment = null
@@ -66,7 +69,6 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
         secureSharing.stopSharedEntriesObservation()
         state.privateEntries = emptyList()
         state.noteDraft = null
-        state.quickNoteDraft = null
         state.sharedPrivateEntries = emptyList()
         state.sharedEntryRecipients = emptyMap()
         state.viewedSharedEntry = null
@@ -220,7 +222,10 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                     email = normalizedEmail,
                     emailCommunicationConsent = normalizedEmail.isNotBlank() && value.emailCommunicationConsent,
                 )
-                operations.runOperation(runtime.application.getString(R.string.your_account_exists_but_the_profile_was_not_saved_retry_here_or_sign_in_again_to_finish_setup)) { token ->
+                operations.runOperation(
+                    runtime.application.getString(R.string.err_profile_setup),
+                    failureFor = { runtime.application.errorWithReason(R.string.err_profile_setup, it) },
+                ) { token ->
                     accounts.saveProfile(identity, cleanValue)
                     if (cleanValue.role == AccountRole.SAFE_CONTACT) {
                         val saved =
@@ -279,7 +284,10 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                 }
                 val identity = pendingIdentity ?: return
                 val value = pendingProfile ?: return
-                operations.runOperation(runtime.application.getString(R.string.unable_to_save_this_device_s_pin_please_retry)) { token ->
+                operations.runOperation(
+                    runtime.application.getString(R.string.err_pin_save),
+                    failureFor = { runtime.application.errorWithReason(R.string.err_pin_save, it) },
+                ) { token ->
                     val saved = withContext(Dispatchers.IO) { store.enroll(identity, value, pin) }
                     finishEnrollment(saved, value, token)
                 }
@@ -332,7 +340,10 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                         runtime.application.getString(R.string.choose_a_trigger_word_or_phrase_of_3_64_characters)
                     return
                 }
-                operations.runOperation(runtime.application.getString(R.string.ui_the_trigger_word_could_not_be_saved_retry_here)) { token ->
+                operations.runOperation(
+                    runtime.application.getString(R.string.err_trigger_save),
+                    failureFor = { runtime.application.errorWithReason(R.string.err_trigger_save, it) },
+                ) { token ->
                     val updated = existing.copy(triggerHash = withContext(Dispatchers.Default) { InputPolicy.triggerHash(trigger) })
                     accounts.saveProfile(identity, updated)
                     withContext(Dispatchers.IO) { store.cacheProfile(identity.uid, updated) }
@@ -358,6 +369,8 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                 prioritySync.stop()
                 PriorityReconciliationWorker.cancel(application, uid)
                 LocalNotificationEventHandler.cancel(application)
+                com.olive.app.data.fakecall.FakeCallScheduler.cancel(application)
+                com.olive.app.data.checkin.CheckInReminders.forget(application)
                 if (LiveLocationController.active(application)) LiveLocationController.stop(
                     application
                 )
@@ -546,11 +559,11 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                     } catch (failure: CancellationException) {
                         throw failure
                     } catch (failure: Exception) {
-                        state.message = failure.localizedMessage
+                        state.message = application.errorWithReason(R.string.err_refresh_account, failure)
                     }
                 }
             },
-            onError = { failure -> state.message = failure.localizedMessage },
+            onError = { failure -> state.message = application.errorWithReason(R.string.err_refresh_account, failure) },
         )
     }
 

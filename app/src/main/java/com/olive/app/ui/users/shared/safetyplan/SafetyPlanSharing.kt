@@ -1,6 +1,9 @@
 // Sharing, consultation and the safe contact list of shared safety plans.
 package com.olive.app.ui.users.shared.safetyplan
 
+import com.olive.app.ui.users.staff.safetyErrorText
+import androidx.compose.foundation.selection.toggleable
+import com.olive.app.ui.users.user.dashboard.OliveHint
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -33,7 +36,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -87,7 +89,8 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun SafeContactSafetyPlansScreen(session: SessionViewModel) {
     val controller = session.safetyPlans
-    var selected by rememberSaveable { mutableStateOf<SharedSafetyPlan?>(null) }
+    // Not saveable: the plan owner's name stays out of the saved state, and a recreated screen shows the list.
+    var selected by remember { mutableStateOf<SharedSafetyPlan?>(null) }
     LaunchedEffect(session.coverAccountId) {
         controller.observeAccess()
         controller.refreshSharedPlans()
@@ -99,11 +102,13 @@ internal fun SafeContactSafetyPlansScreen(session: SessionViewModel) {
         onBack = {
             controller.close()
             selected = null
+            // Closing also stopped the live list updates, so start them again.
+            controller.observeAccess()
             controller.refreshSharedPlans()
         },
     ) else SharedSafetyPlanList(
         controller.sharedPlans, controller.loadingAccess, session.localMode, controller.error,
-        onBack = session.navigation::back, onOpen = { selected = it },
+        onBack = session.navigation::back, errorReason = controller.errorReason, onOpen = { selected = it },
     )
 }
 
@@ -113,6 +118,7 @@ internal fun SafeContactSafetyPlansScreen(session: SessionViewModel) {
  * @param loading Whether an asynchronous operation is currently in progress.
  * @param error Throwable or error message describing a failure, or null when not provided.
  * @param onBack Callback invoked when the user navigates back.
+ * @param errorReason Cause of [error], when it is known.
  * @param onOpen Called when the user opens a shared safety plan.
  */
 @Composable
@@ -122,6 +128,7 @@ internal fun SharedSafetyPlanList(
     localMode: Boolean,
     error: Int?,
     onBack: () -> Unit,
+    errorReason: Int? = null,
     onOpen: (SharedSafetyPlan) -> Unit,
 ) {
     FormColumn {
@@ -132,7 +139,7 @@ internal fun SharedSafetyPlanList(
         )
         if (localMode) OliveNotice(stringResource(R.string.safety_account_required))
         if (loading && !localMode) LoadingSkeleton(SkeletonLayout.SharedPlans)
-        error?.let { AccessibleMessage(stringResource(it)) }
+        error?.let { AccessibleMessage(safetyErrorText(it, errorReason)) }
         val visiblePlans = if (loading) emptyList() else plans
         if (visiblePlans.isEmpty() && (!loading || localMode) && error == null) OliveEmptyState(
             icon = Icons.Outlined.HealthAndSafety,
@@ -153,7 +160,7 @@ internal fun SharedSafetyPlanList(
                 )
             }
         }
-        error?.let { AccessibleMessage(stringResource(it)) }
+        error?.let { AccessibleMessage(safetyErrorText(it, errorReason)) }
     }
 }
 
@@ -182,24 +189,26 @@ internal fun SafetyContactSharingControls(session: SessionViewModel, plan: Safet
             text = stringResource(R.string.plan4_share_hint),
             detail = stringResource(R.string.safety_share_safe_contacts_help),
         )
-        if (session.messages.friends.isEmpty()) Text(
-            stringResource(R.string.share_v4_needs_contact),
-            color = Muted,
-        )
+        if (session.messages.friends.isEmpty()) OliveHint(stringResource(R.string.share_v4_needs_contact))
         session.messages.friends.forEach { friend ->
             val trusted = session.profile?.contacts?.firstOrNull { it.linkedUid == friend.uid }
+            val canToggle = friend.uid in selected || selected.size < 10
+            // The whole row is one control so TalkBack reads the name with the checkbox.
             Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(
-                    friend.uid in selected,
-                    { checked ->
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .testTag("safety_share_contact_${friend.uid}")
+                    .toggleable(
+                        value = friend.uid in selected,
+                        enabled = canToggle,
+                        role = Role.Checkbox,
+                    ) { checked ->
                         selected = if (checked) selected + friend.uid else selected - friend.uid
                     },
-                    enabled = friend.uid in selected || selected.size < 10,
-                    modifier = Modifier.testTag("safety_share_contact_${friend.uid}"),
-                )
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Checkbox(friend.uid in selected, null, enabled = canToggle)
+                }
                 Column(Modifier.weight(1f)) {
                     Text(trusted?.name ?: friend.username)
                     if (trusted != null) Text(
@@ -212,7 +221,7 @@ internal fun SafetyContactSharingControls(session: SessionViewModel, plan: Safet
         }
         val controller = session.safetyPlans
         val uiState by controller.uiState.collectAsState()
-        val inlineError = uiState.sharingError ?: controller.error?.let { stringResource(it) }
+        val inlineError = uiState.sharingError ?: controller.error?.let { safetyErrorText(it, controller.errorReason) }
         if (inlineError != null) {
             AccessibleMessage(inlineError)
         } else if (uiState.sharingSaved && selected == plan.safeContactUids.toSet()) {

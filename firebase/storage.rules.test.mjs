@@ -264,3 +264,37 @@ test("profile writes cannot use metadata tricks or another account path", async 
   await assertFails(uploadString(ref(owner, "accounts/profile-owner/profile.JSON"), "{}", "raw", {contentType:"application/json"}));
   await assertFails(uploadString(ref(owner, path), "{}", "raw", {contentType:"application/json; charset=utf-8"}));
 });
+
+test("a sharing record opens only media in its own owner's folder", async () => {
+  const victimPath = "users/bound-victim/media/bound-media-1";
+  await env.withSecurityRulesDisabled(async (context) => {
+    await uploadString(ref(context.storage(), victimPath), "private media");
+  });
+  const attacker = env.authenticatedContext("bound-attacker");
+  const record = (owner, id, allowed) => ({
+    owner_id: owner,
+    storage_path: `users/${owner}/media/${id}`,
+    file_name: "File",
+    file_type: "image/jpeg",
+    allowed_users: allowed,
+    created_at: new Date(),
+  });
+  // The attacker may create a record for this ID under their own account.
+  await assertSucceeds(
+    setDoc(
+      doc(attacker.firestore(), "files/bound-media-1"),
+      record("bound-attacker", "bound-media-1", ["bound-attacker"]),
+    ),
+  );
+  await assertFails(getBytes(ref(attacker.storage(), victimPath)));
+  // The real owner's record still shares the file without any object metadata.
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(
+      doc(context.firestore(), "files/bound-media-1"),
+      record("bound-victim", "bound-media-1", ["bound-victim", "bound-friend"]),
+    );
+  });
+  const friend = env.authenticatedContext("bound-friend").storage();
+  await assertSucceeds(getBytes(ref(friend, victimPath)));
+  await assertFails(getBytes(ref(attacker.storage(), victimPath)));
+});

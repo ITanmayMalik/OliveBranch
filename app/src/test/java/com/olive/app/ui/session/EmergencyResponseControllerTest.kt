@@ -30,7 +30,7 @@ class EmergencyResponseControllerTest {
         mockStatic(FirebaseFirestore::class.java).use { sdk ->
             sdk.`when`<FirebaseFirestore> { FirebaseFirestore.getInstance() }.thenReturn(firestore.db)
             val updates = mutableListOf<List<EmergencyAlert>>()
-            val errors = mutableListOf<String?>()
+            val errors = mutableListOf<Throwable>()
             val subscription = controller.observeAlerts(updates::add, errors::add)
             try {
                 firestore.emit("emergencyReports", cached = true)
@@ -47,7 +47,11 @@ class EmergencyResponseControllerTest {
                 firestore.fail("emergencyReports", FirebaseFirestoreException(
                     "Synthetic permission failure", FirebaseFirestoreException.Code.PERMISSION_DENIED,
                 ))
-                assertEquals(listOf("Synthetic permission failure"), errors)
+                assertEquals(listOf("Synthetic permission failure"), errors.map { it.message })
+                assertEquals(
+                    FirebaseFirestoreException.Code.PERMISSION_DENIED,
+                    (errors.single() as FirebaseFirestoreException).code,
+                )
             } finally {
                 subscription.close()
             }

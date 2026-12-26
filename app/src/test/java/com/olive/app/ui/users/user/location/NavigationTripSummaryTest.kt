@@ -25,6 +25,15 @@ class NavigationTripSummaryTest {
     }
 
     @Test
+    fun routeDurationPartsSplitRoundedUpMinutesIntoHoursAndMinutes() {
+        assertEquals(0 to 1, routeDurationParts(0.0))
+        assertEquals(0 to 9, routeDurationParts(540.0))
+        assertEquals(0 to 59, routeDurationParts(3_540.0))
+        assertEquals(1 to 0, routeDurationParts(3_541.0))
+        assertEquals(1 to 42, routeDurationParts(102 * 60.0))
+    }
+
+    @Test
     fun upcomingRouteDirectionReturnsNextStepUntilFinalManeuver() {
         val first = RouteDirection("Turn right onto 109 Street NW", 0, 0)
         val second = RouteDirection("Turn left onto Jasper Ave", 1, 1)

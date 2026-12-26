@@ -141,7 +141,7 @@ internal fun StaffShiftCard(
         )
         state.error?.let {
             AccessibleMessage(
-                stringResource(it),
+                reasonedText(it, state.errorReason),
                 color = MaterialTheme.colorScheme.error,
             )
         }

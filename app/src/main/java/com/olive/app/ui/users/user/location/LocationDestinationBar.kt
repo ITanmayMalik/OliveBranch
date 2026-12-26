@@ -1,9 +1,6 @@
-// Provides the device heading, the support place list and the background location prompt for the map.
+// Provides the device heading and the background location prompt for the map.
 package com.olive.app.ui.users.user.location
 
-import com.olive.app.ui.shared.oliveFilterChipBorder
-import com.olive.app.ui.shared.oliveFilterChipColors
-import com.olive.app.ui.shared.OlivePill
 import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -14,25 +11,10 @@ import android.os.SystemClock
 import android.view.Surface as AndroidSurface
 import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,7 +28,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -54,7 +35,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -65,17 +45,10 @@ import com.olive.app.data.location.computeTiltInvariantAzimuthDegrees
 import com.olive.app.data.location.selectPreferredHeading
 import com.olive.app.data.location.shortestAngleDelta
 import com.olive.app.data.location.smoothHeading
-import com.olive.app.data.safety.HotlineResource
-import com.olive.app.data.safety.HotlineResourceKind
-import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveButton as Button
-import com.olive.app.ui.shared.OliveHairline
-import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
-import com.olive.app.ui.shared.WalkthroughInWindowDialog
 import com.olive.app.ui.shared.requestFocusSafely
-import com.olive.app.ui.users.user.dashboard.hotlineKindLabel
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -282,119 +255,6 @@ internal fun rememberDeviceHeadingState(
 
     return remember(enabled, headingState) {
         androidx.compose.runtime.derivedStateOf { if (enabled) headingState.value else null }
-    }
-}
-
-/**
- * Scrollable list of mapped hotline directory places with save toggles and quick inspection.
- *
- * @param places The directory places available to show or search.
- * @param savedIds The IDs of bookmarked directory resources.
- * @param onToggleSave Runs when the user changes whether the item is saved.
- * @param onSelect Runs when the user chooses a place from the list.
- * @param onDismiss Runs when the user dismisses the dialog.
- * @param inWindow Whether the dialog is hosted in the current window.
- */
-@Composable
-internal fun DirectoryPlacesListDialog(
-    places: List<HotlineResource>,
-    savedIds: Set<String>,
-    onToggleSave: (HotlineResource) -> Unit,
-    onSelect: (HotlineResource) -> Unit,
-    onDismiss: () -> Unit,
-    inWindow: Boolean = false,
-) {
-    var selectedKind by remember { mutableStateOf<HotlineResourceKind?>(null) }
-    val filteredPlaces = remember(places, selectedKind) {
-        places.filter { selectedKind == null || it.kind == selectedKind }
-    }
-    val bodyContent: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = selectedKind == null,
-                    onClick = { selectedKind = null },
-                    label = { Text(stringResource(R.string.support_tab_all)) },
-                    shape = OlivePill,
-                    colors = oliveFilterChipColors(),
-                    border = oliveFilterChipBorder(selectedKind == null),
-                    modifier = Modifier.testTag("map_directory_filter_all"),
-                )
-                HotlineResourceKind.entries.forEach { kind ->
-                    FilterChip(
-                        selected = selectedKind == kind,
-                        onClick = { selectedKind = kind },
-                        label = { Text(hotlineKindLabel(kind)) },
-                        shape = OlivePill,
-                        colors = oliveFilterChipColors(),
-                        border = oliveFilterChipBorder(selectedKind == kind),
-                        modifier = Modifier.testTag("map_directory_filter_${kind.name.lowercase()}"),
-                    )
-                }
-            }
-            Text(
-                stringResource(R.string.support_directory_map_locations, filteredPlaces.size),
-                style = MaterialTheme.typography.labelMedium,
-                color = Muted,
-            )
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = if (inWindow) 190.dp else 320.dp)) {
-                items(filteredPlaces, key = { it.id }) { place ->
-                    val saved = place.id in savedIds
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            TextButton(
-                                onClick = { onSelect(place) },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Column(Modifier.fillMaxWidth()) {
-                                    Text(place.name, fontWeight = FontWeight.Medium)
-                                    Text(
-                                        "${hotlineKindLabel(place.kind)} · ${place.city}, ${place.region}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Muted,
-                                    )
-                                }
-                            }
-                        }
-                        IconButton(onClick = { onToggleSave(place) }) {
-                            Icon(
-                                imageVector = if (saved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                                contentDescription = stringResource(
-                                    if (saved) R.string.support_unsave_resource else R.string.support_save_resource,
-                                    place.name,
-                                ),
-                                tint = if (saved) MaterialTheme.colorScheme.error else Muted,
-                            )
-                        }
-                    }
-                    HorizontalDivider(color = OliveHairline)
-                }
-            }
-        }
-    }
-    if (inWindow) {
-        WalkthroughInWindowDialog(
-            dialogTargetId = "location_directory_dialog",
-            title = { Text(stringResource(R.string.support_map_directory_title)) },
-            onDismiss = onDismiss,
-            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
-            text = bodyContent,
-        )
-    } else {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(stringResource(R.string.support_map_directory_title)) },
-            text = bodyContent,
-            confirmButton = {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
-            },
-        )
     }
 }
 

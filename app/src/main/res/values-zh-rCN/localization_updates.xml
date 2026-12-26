@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="account_history_load_failed">无法加载已保存的数据。请重新打开此页面重试。</string>
+    <string name="account_history_load_failed">无法读取保存在此手机上的数据。请关闭此页面后重新打开。如果问题仍然存在，请重启手机。</string>
     <string name="chat_attachment_sender">来自 %s</string>
     <string name="dob_spoken_range">%1$s 年至 %2$s 年</string>
     <string name="emergency_admin_notification">紧急警报。打开紧急响应以查看报告和实时地图。</string>

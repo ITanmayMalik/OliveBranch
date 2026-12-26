@@ -1,6 +1,7 @@
 // Shows staff who needs them now, their shift, and the tools they use during it.
 package com.olive.app.ui.users.staff
 
+import com.olive.app.ui.users.user.dashboard.SignOutConfirmDialog
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.LocalizedIcon as Icon
@@ -281,7 +282,9 @@ private fun StaffDashboard(
                 onChat = onChat,
                 onPlan = onPlan,
             )
-            plans.error?.let { AccessibleMessage(stringResource(it), color = MaterialTheme.colorScheme.error) }
+            plans.error?.let {
+                AccessibleMessage(safetyErrorText(it, plans.errorReason), color = MaterialTheme.colorScheme.error)
+            }
             OliveRoleTileGrid(
                 listOf(
                     RoleHubTile(
@@ -306,8 +309,10 @@ private fun StaffDashboard(
             )
             StaffAccountSection(session, onSettings, onHelper)
             Status(session)
+            var confirmSignOut by remember { mutableStateOf(false) }
+            if (confirmSignOut) SignOutConfirmDialog(session::signOut) { confirmSignOut = false }
             OutlinedButton(
-                onClick = session::signOut,
+                onClick = { confirmSignOut = true },
                 enabled = !session.busy,
                 modifier = Modifier.fillMaxWidth().testTag("sign_out"),
             ) { Text(stringResource(R.string.sign_out)) }

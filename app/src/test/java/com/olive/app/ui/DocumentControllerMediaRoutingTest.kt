@@ -271,7 +271,7 @@ class DocumentControllerMediaRoutingTest {
         response.completeExceptionally(IllegalStateException("Write denied"))
         assertFalse(controller.state.files.single().evidence)
         assertTrue(controller.state.evidenceUpdates.isEmpty())
-        assertEquals("Write denied", controller.state.error)
+        assertEquals(context.getString(com.olive.app.R.string.ft_doc_evidence_failed), controller.state.error)
     }
 
     @Test

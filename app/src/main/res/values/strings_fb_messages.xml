@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_reply">Reply</string>
+    <string name="chat_copy">Copy</string>
+    <string name="chat_react_like">Like</string>
+    <string name="chat_react_love">Love</string>
+    <string name="chat_react_happy">Happy</string>
+    <string name="chat_react_sad">Sad</string>
+    <string name="chat_replying_to">Replying to %1$s</string>
+    <string name="chat_you">You</string>
+    <string name="chat_read">Read</string>
+    <string name="chat_quote_voice">Voice message</string>
+    <string name="chat_quote_attachment">Attachment</string>
+    <string name="chat_quote_location">Location</string>
+    <string name="chat_quote_plan">Safety plan</string>
+    <string name="chat_quote_note">Note</string>
+    <string name="chat_reaction_failed">Could not add the reaction.</string>
+    <string name="chat_staff_assigned">A staff member was assigned.</string>
+    <string name="chat_open_ticket">Open ticket %1$s</string>
+</resources>

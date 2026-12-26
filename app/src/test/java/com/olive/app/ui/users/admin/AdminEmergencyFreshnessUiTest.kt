@@ -110,7 +110,10 @@ class AdminEmergencyFreshnessUiTest {
                         answer.setException(IllegalStateException("Synthetic failure"))
                         compose.waitForIdle()
                         compose.onNodeWithText("Fixture Person").assertExists()
-                        compose.onNodeWithText("Synthetic failure").assertExists()
+                        compose.onNodeWithText(
+                            "${text(R.string.err_alert_update)} ${text(R.string.error_reason_unknown)}",
+                        ).assertExists()
+                        compose.onNodeWithText("Synthetic failure").assertDoesNotExist()
 
                         answer = TaskCompletionSource()
                         compose.onNodeWithText(text(action)).assertIsEnabled().performClick()

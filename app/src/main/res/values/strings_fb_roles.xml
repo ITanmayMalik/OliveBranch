@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_roles_wt_plan_summary">Read plans shared with you.</string>
+    <string name="fb_roles_wt_plan_step_1">Open Safety plan to see who has shared one with you.</string>
+    <string name="fb_roles_wt_plan_step_2">You can read a shared plan, but not change it.</string>
+    <string name="fb_roles_wt_plan_step_3">The person who shared it can stop sharing at any time.</string>
+    <string name="fb_roles_wt_settings_summary">Your account and permissions.</string>
+    <string name="fb_roles_wt_settings_step_1">Change your details and address under Profile.</string>
+    <string name="fb_roles_wt_settings_step_2">Change your password under Password.</string>
+    <string name="fb_roles_wt_settings_step_3">Allow camera, microphone and location under Permissions.</string>
+    <string name="fb_roles_wt_shared_title">Shared safety plans</string>
+    <string name="fb_roles_wt_shared_body">Open a plan someone has shared with you. You can read it, not change it.</string>
+    <string name="fb_roles_srv_contact_only">Only an accepted contact can join.</string>
+    <string name="fb_roles_srv_cannot_add">This chat cannot take another person.</string>
+    <string name="fb_roles_srv_members_add">Only someone in this chat can add a person.</string>
+    <string name="fb_roles_srv_requester_adds">Only the person who asked for support can add a contact.</string>
+    <string name="fb_roles_srv_personal_only">Only a personal or safe contact account can be added.</string>
+    <string name="fb_roles_srv_org_members">Staff and admin accounts cannot change who is in a personal group.</string>
+    <string name="fb_roles_srv_open_group_remove">People can only be removed from an open group chat.</string>
+    <string name="fb_roles_srv_owner_removes">Only the group owner can remove someone.</string>
+    <string name="fb_roles_srv_not_in_group">This person is no longer in the group.</string>
+    <string name="fb_roles_srv_not_in_ticket">This person is no longer in this support chat.</string>
+    <string name="fb_roles_srv_two_people">A group needs at least two people.</string>
+    <string name="fb_roles_srv_ticket_closed">This support chat is closed.</string>
+    <string name="fb_roles_srv_ticket_owner">Only the person who opened this support chat can remove friends.</string>
+    <string name="fb_roles_srv_staff_stay">Staff and admins cannot be removed from a support chat.</string>
+    <string name="fb_roles_srv_own_friends">You can only remove friends you added.</string>
+    <string name="fb_roles_srv_cannot_leave">Only an open personal group can be left.</string>
+    <string name="fb_roles_srv_not_member">You are not in this group.</string>
+    <string name="fb_roles_srv_no_staff">No staff member is free right now. Try again later.</string>
+    <string name="fb_roles_srv_open_chat_only">Staff can only be requested from an open personal chat.</string>
+    <string name="fb_roles_srv_two_accounts">A staff chat needs at least two personal accounts.</string>
+    <string name="fb_roles_srv_has_staff">This chat already has a staff or admin account in it.</string>
+    <string name="fb_roles_srv_no_admin">No administrator is available right now.</string>
+    <string name="fb_roles_srv_assigned_only">Only the assigned staff member can do this.</string>
+    <string name="fb_roles_srv_cannot_close">Only the staff or admin in this chat can close it.</string>
+    <string name="fb_roles_srv_consult_closed">This consultation is already closed.</string>
+    <string name="fb_roles_list_not_refreshed">The list did not refresh. %1$s</string>
+</resources>

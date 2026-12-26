@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="err_org_profile_finish">Could not finish your profile.</string>
+    <string name="err_org_profile_save">Could not save your profile.</string>
+    <string name="err_account_create">Could not create the account.</string>
+    <string name="err_username_taken">That username is already in use. Choose another.</string>
+    <string name="err_account_delete">Could not delete the account.</string>
+    <string name="err_accounts_load">Could not load accounts.</string>
+    <string name="err_staff_load">Could not load staff.</string>
+    <string name="err_summary_load">Could not load dashboard totals.</string>
+    <string name="err_shift_load">Could not load your shift.</string>
+    <string name="err_shift_save">Could not update your shift.</string>
+    <string name="err_shift_extend_only">You can only extend a running shift. Pick a later end time.</string>
+    <string name="err_shift_start_first">Start a shift before you clock out.</string>
+    <string name="err_shift_chats">Some chats were not updated. Try again.</string>
+    <string name="err_ticket_closed">This ticket is closed.</string>
+    <string name="err_no_staff_to_wait">There is no staff member to wait for. Ask for a new one.</string>
+    <string name="err_alerts_refresh">Could not refresh emergency requests.</string>
+    <string name="err_alert_update">Could not update this emergency request.</string>
+    <string name="err_location_load">Could not load the location.</string>
+    <string name="err_map_load">Could not load live locations.</string>
+    <string name="err_safety_sync">Could not sync safety plan details.</string>
+    <string name="err_sync_plan_first">Sync the plan before sharing it.</string>
+    <string name="err_open_shared_entry">Could not open this shared entry. %1$s</string>
+</resources>

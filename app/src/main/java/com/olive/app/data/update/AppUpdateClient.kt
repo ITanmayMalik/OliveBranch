@@ -1,5 +1,7 @@
 package com.olive.app.data.update
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.compose.runtime.collectAsState
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -10,6 +12,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,6 +23,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.work.*
 import com.google.firebase.messaging.FirebaseMessaging
 import com.olive.app.BuildConfig
+import com.olive.app.R
+import com.olive.app.data.errors.errorWithReason
 import com.olive.app.data.network.oliveJson
 import com.olive.app.data.network.toHexString
 import com.olive.app.ui.shared.OliveTheme
@@ -37,6 +42,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import org.json.JSONObject
+
+/** How far the running APK download is, from 0 to 1, or null when nothing is downloading. */
+internal object AppUpdateProgress {
+    val fraction = MutableStateFlow<Float?>(null)
+}
 
 // Downloads and verifies signed release updates before Android can install them.
 internal class AppUpdateClient(
@@ -86,31 +96,43 @@ internal class AppUpdateClient(
         if (temp.exists()) temp.delete()
         val connection = openHttps(release.apkUrl)
         connection.connect()
-        check(connection.responseCode == HttpURLConnection.HTTP_OK) {
+        checkUpdate(connection.responseCode == HttpURLConnection.HTTP_OK, R.string.err_update_server) {
             "APK download returned ${connection.responseCode}"
         }
         val digest = MessageDigest.getInstance("SHA-256")
         var totalBytes = 0L
-        temp.outputStream().use { output ->
-            connection.inputStream.use { input ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read <= 0) break
-                    totalBytes += read
-                    check(totalBytes <= release.sizeBytes) { "APK download exceeded declared size" }
-                    digest.update(buffer, 0, read)
-                    output.write(buffer, 0, read)
+        var shownPercent = 0L
+        AppUpdateProgress.fraction.value = 0f
+        try {
+            temp.outputStream().use { output ->
+                connection.inputStream.use { input ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        totalBytes += read
+                        checkUpdate(totalBytes <= release.sizeBytes, R.string.err_update_damaged) { "APK download exceeded declared size" }
+                        digest.update(buffer, 0, read)
+                        output.write(buffer, 0, read)
+                        // Whole percents only, so the screen is not redrawn for every block.
+                        val percent = totalBytes * 100 / release.sizeBytes
+                        if (percent != shownPercent) {
+                            shownPercent = percent
+                            AppUpdateProgress.fraction.value = percent / 100f
+                        }
+                    }
                 }
             }
+        } finally {
+            AppUpdateProgress.fraction.value = null
         }
-        check(totalBytes == release.sizeBytes) { "APK download size did not match release manifest" }
-        check(digest.digest().toHexString().equals(release.sha256, ignoreCase = true)) {
+        checkUpdate(totalBytes == release.sizeBytes, R.string.err_update_damaged) { "APK download size did not match release manifest" }
+        checkUpdate(digest.digest().toHexString().equals(release.sha256, ignoreCase = true), R.string.err_update_damaged) {
             "APK checksum did not match release manifest"
         }
         if (destination.exists()) destination.delete()
         check(temp.renameTo(destination)) { "Could not move verified APK into place" }
-        check(verifyFile(destination, release)) { "Verified APK failed validation on disk" }
+        checkUpdate(verifyFile(destination, release), R.string.err_update_damaged) { "Verified APK failed validation on disk" }
         return destination
     }
 
@@ -175,6 +197,22 @@ internal class AppUpdateClient(
         fun fileName(versionCode: Long): String = "olive-$versionCode.apk"
     }
 }
+
+/** An update that stopped for a reason the person can act on. The message is for logs only. */
+internal class AppUpdateException(@param:StringRes val reason: Int, message: String) : IllegalStateException(message)
+
+private inline fun checkUpdate(passed: Boolean, @StringRes reason: Int, message: () -> String) {
+    if (!passed) throw AppUpdateException(reason, message())
+}
+
+/**
+ * Says why an update did not arrive and what to do.
+ *
+ * @param error Failure raised while the update was prepared.
+ */
+internal fun appUpdateFailure(context: Context, error: Throwable): String =
+    if (error is AppUpdateException) context.getString(error.reason)
+    else context.errorWithReason(R.string.err_update_download, error)
 
 /**
  * Reads n chars compat on java io reader.
@@ -438,6 +476,7 @@ internal enum class AppUpdateStage { Preparing, Permission, Installing, Failed }
 /** Prepares the signed APK off the UI thread, then hands it to Android for approval. */
 class AppUpdateInstallerActivity : ComponentActivity() {
     private var stage by mutableStateOf(AppUpdateStage.Preparing)
+    private var failure by mutableStateOf<String?>(null)
     private lateinit var release: AppReleaseManifest
     private var preparedFile: File? = null
     private val permission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -459,7 +498,8 @@ class AppUpdateInstallerActivity : ComponentActivity() {
         }?.takeIf { it.versionCode > BuildConfig.VERSION_CODE } ?: run { finish(); return }
         setContent {
             OliveTheme {
-                AppUpdateInstallerContent(release.versionName, stage, ::openPermission, ::prepare, ::finish)
+                val progress by AppUpdateProgress.fraction.collectAsState()
+                AppUpdateInstallerContent(release.versionName, stage, ::openPermission, ::prepare, ::finish, progress, failure)
             }
         }
         // Android reconnects any system activity result following a configuration change.
@@ -485,7 +525,8 @@ class AppUpdateInstallerActivity : ComponentActivity() {
                 continueInstall()
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                failure = appUpdateFailure(applicationContext, error)
                 stage = AppUpdateStage.Failed
             }
         }
@@ -498,6 +539,7 @@ class AppUpdateInstallerActivity : ComponentActivity() {
         try {
             permission.launch(installUpdatesPermissionIntent(this))
         } catch (_: android.content.ActivityNotFoundException) {
+            failure = getString(R.string.err_update_settings)
             stage = AppUpdateStage.Failed
         }
     }
@@ -519,6 +561,7 @@ class AppUpdateInstallerActivity : ComponentActivity() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             })
         } catch (_: android.content.ActivityNotFoundException) {
+            failure = getString(R.string.err_update_installer)
             stage = AppUpdateStage.Failed
         }
     }

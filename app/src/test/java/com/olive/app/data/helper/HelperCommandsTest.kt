@@ -110,7 +110,20 @@ class HelperCommandsTest {
         )
         assertOffer(HelperAction.EditContact("c2", "Sam", details = "Neighbour, 416 555 0123"), "change Sam's number to 416 555 0123")
         assertOffer(HelperAction.EditContact("c2", "Sam", safeToStay = true), "mark Sam as safe to stay with")
-        assertEquals(strings.get(R.string.assist2_contact_needs), ask("add Mia to my contacts").answer.text)
+        // Someone who is not safe to stay with is never offered as safe.
+        assertOffer(
+            HelperAction.EditContact("c1", "Ana Lopez", safeToStay = false),
+            "marca a Ana como no segura para quedarme", "Quiero marcar a Ana como no segura para quedarme",
+        )
+        assertOffer(HelperAction.EditContact("c1", "Ana Lopez", safeToStay = true), "Quiero marcar a Ana como segura para quedarme")
+        assertOffer(
+            HelperAction.AddContact("Mia", "416 555 0111", safeToStay = false),
+            "añade contacto Mia 416 555 0111, no segura para quedarme", "ajoute contact Mia 416 555 0111, pas sûre pour rester",
+        )
+        // Missing details are asked for, and nothing is offered until they are given.
+        val asked = ask("add Mia to my contacts")
+        assertEquals(strings.get(R.string.helper_fb_ask_relationship, "Mia"), asked.answer.text)
+        assertTrue(asked.actions.isEmpty())
         assertOffer(HelperAction.OpenPage("Contacts"), "remove Sam from my contacts")
     }
 

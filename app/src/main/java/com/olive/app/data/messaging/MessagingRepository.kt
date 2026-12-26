@@ -43,6 +43,10 @@ class MessagingRepository(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val authorizePeer: suspend (String) -> Unit = ::authorizeMessagingPeer,
 ) {
+    /** Why the newest live listener stopped, so the screen can say what is wrong. */
+    var lastListenerError: Throwable? = null
+        private set
+
     /**
      * Prepares support tickets.
      */
@@ -156,6 +160,7 @@ class MessagingRepository(
         listeners += firestore.collection("friendLists").document(uid).collection("friends")
             .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                 if (error != null) {
+                    lastListenerError = error
                     onError(
                         error.localizedMessage ?: "Unable to load friends."
                     )
@@ -168,6 +173,7 @@ class MessagingRepository(
         listeners += firestore.collection("friendRequests").whereEqualTo("recipientUid", uid)
             .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                 if (error != null) {
+                    lastListenerError = error
                     onError(
                         error.localizedMessage ?: "Unable to load incoming requests."
                     )
@@ -180,6 +186,7 @@ class MessagingRepository(
         listeners += firestore.collection("friendRequests").whereEqualTo("senderUid", uid)
             .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                 if (error != null) {
+                    lastListenerError = error
                     onError(
                         error.localizedMessage ?: "Unable to load sent requests."
                     )
@@ -318,6 +325,7 @@ class MessagingRepository(
             firestore.collection("conversations").whereArrayContains("participantIds", currentUid)
                 .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                     if (error != null) {
+                        lastListenerError = error
                         onError(
                             error.localizedMessage ?: "Unable to load conversations."
                         )
@@ -519,6 +527,9 @@ private class EncryptedMessageOutboxVault(context: Context) : MessageOutboxVault
 }
 
 /** Account isolated access to the Keystore encrypted outgoing-message vault. */
+/** A message waiting for its chat's key. Only ever stored inside the locked outbox vault. */
+internal data class HeldMessage(val id: String, val conversationId: String, val body: String, val createdAt: Long)
+
 class MessageOutboxStore internal constructor(private val vault: MessageOutboxVault) {
     constructor(context: Context) : this(EncryptedMessageOutboxVault(context.applicationContext))
 
@@ -600,13 +611,17 @@ class MessageOutboxStore internal constructor(private val vault: MessageOutboxVa
      *
      * @param change Transformation that produces the updated message.
      */
-    fun update(id: String, change: (OutgoingMessage) -> OutgoingMessage): OutgoingMessage {
+    fun update(id: String, change: (OutgoingMessage) -> OutgoingMessage): OutgoingMessage =
+        checkNotNull(updateIfPresent(id, change)) { "Outgoing message was not found" }
+
+    /** Same as [update], but returns null when the message was removed, for example by signing out while it was sent. */
+    fun updateIfPresent(id: String, change: (OutgoingMessage) -> OutgoingMessage): OutgoingMessage? {
         var result: OutgoingMessage? = null
         vault.update { root ->
-            val accounts = root.optJSONObject(ACCOUNTS) ?: error("Message outbox is empty")
+            val accounts = root.optJSONObject(ACCOUNTS) ?: return@update
             val owner = accounts.keys().asSequence().firstOrNull { uid ->
                 accounts.optJSONObject(uid)?.optJSONObject(MESSAGES)?.has(id) == true
-            } ?: error("Outgoing message was not found")
+            } ?: return@update
             val account = accounts.getJSONObject(owner)
             migrateAccount(account)
             val collection = account.getJSONObject(MESSAGES)
@@ -620,7 +635,7 @@ class MessageOutboxStore internal constructor(private val vault: MessageOutboxVa
             result = updated
             collection.put(id, updated.toJson())
         }
-        changes.tryEmit(checkNotNull(result).ownerUid)
+        result?.let { changes.tryEmit(it.ownerUid) }
         return result
     }
 
@@ -659,6 +674,40 @@ class MessageOutboxStore internal constructor(private val vault: MessageOutboxVa
         vault.update { root ->
             root.optJSONObject(ACCOUNTS)?.optJSONObject(ownerUid)
                 ?.optJSONObject(MESSAGES)?.remove(id)
+        }
+        changes.tryEmit(ownerUid)
+    }
+
+    /**
+     * Keeps a message typed before its chat had a key. It stays in this same locked vault, is never
+     * uploaded as typed, and is removed with the account's other queued messages.
+     */
+    internal fun hold(ownerUid: String, message: HeldMessage) {
+        vault.update { root ->
+            root.child(ACCOUNTS).child(ownerUid).child(HELD).put(
+                message.id,
+                JSONObject().put("conversationId", message.conversationId)
+                    .put("body", message.body).put("createdAt", message.createdAt),
+            )
+        }
+        changes.tryEmit(ownerUid)
+    }
+
+    /** Messages still waiting for a key, oldest first. */
+    internal fun held(ownerUid: String): List<HeldMessage> {
+        val rows = vault.read().optJSONObject(ACCOUNTS)?.optJSONObject(ownerUid)?.optJSONObject(HELD)
+            ?: return emptyList()
+        return rows.keys().asSequence().mapNotNull { id ->
+            rows.optJSONObject(id)?.let {
+                HeldMessage(id, it.optString("conversationId"), it.optString("body"), it.optLong("createdAt"))
+            }
+        }.sortedWith(compareBy(HeldMessage::createdAt, HeldMessage::id)).toList()
+    }
+
+    /** Forgets a held message once it is queued as ciphertext or discarded. */
+    internal fun release(ownerUid: String, id: String) {
+        vault.update { root ->
+            root.optJSONObject(ACCOUNTS)?.optJSONObject(ownerUid)?.optJSONObject(HELD)?.remove(id)
         }
         changes.tryEmit(ownerUid)
     }
@@ -746,6 +795,7 @@ class MessageOutboxStore internal constructor(private val vault: MessageOutboxVa
         const val ACCOUNTS = "accounts"
         const val MESSAGES = "messages"
         const val SEQUENCES = "lastClientSequences"
+        const val HELD = "held"
         val changes = MutableSharedFlow<String>(extraBufferCapacity = 32)
     }
 }
@@ -844,6 +894,10 @@ internal data class ChatAccessRecoveryResult(
 internal class ChatAccountAccessRecovery(
     private val firestore: FirebaseFirestore,
 ) {
+    /** Another member can write this device's envelope, so one that does not open counts as missing. */
+    private fun opens(wrappedKey: String?): Boolean =
+        !wrappedKey.isNullOrBlank() && runCatching { KeyManager.unwrapKey(wrappedKey) }.isSuccess
+
     /**
      * Finds conversations whose account wrapper can restore a missing current device room key.
      *
@@ -870,7 +924,7 @@ internal class ChatAccountAccessRecovery(
                         if (snapshot.accountRecoveryKeys()[currentUid] == null) return@runCatching null
                         val deviceKey = snapshot.reference.collection("deviceKeys")
                             .document(deviceKeyId).get(Source.SERVER).await()
-                        conversation.takeIf { deviceKey.getString("wrappedKey").isNullOrBlank() }
+                        conversation.takeIf { !opens(deviceKey.getString("wrappedKey")) }
                     }.getOrNull()
                 }
             }
@@ -908,7 +962,7 @@ internal class ChatAccountAccessRecovery(
                         val currentDevice = reference.collection("deviceKeys")
                             .document("$currentUid--$deviceId")
                         currentDevice.get(Source.SERVER).await().getString("wrappedKey")
-                            ?.takeIf(String::isNotBlank)?.let { existing ->
+                            ?.takeIf(::opens)?.let { existing ->
                                 return@runCatching RecoveredChatAccess(conversation, existing)
                             }
                         val roomKey = checkNotNull(snapshot.accountRecoveryKeys()[currentUid]).unwrap(keyset)

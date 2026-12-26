@@ -1,6 +1,8 @@
 // Loads and sends chat messages.
 package com.olive.app.ui.session
 
+import com.olive.app.data.errors.errorReasonRes
+import com.olive.app.data.errors.errorWithReason
 import kotlin.time.Duration.Companion.milliseconds
 
 import androidx.compose.runtime.getValue
@@ -12,7 +14,6 @@ import com.olive.app.R
 import androidx.core.content.edit
 import com.olive.app.security.*
 import com.olive.app.notification.LocalNotificationEventHandler
-import com.google.firebase.firestore.FirebaseFirestoreException
 import com.olive.app.data.messaging.ChatConversation
 import com.olive.app.data.network.hasValidatedInternetConnection
 import com.olive.app.data.network.persistentInstallationId
@@ -41,12 +42,15 @@ import com.olive.app.ui.users.shared.navigation.SessionScreen
 
 
 // Connects account messaging and manages live subscriptions.
+private const val OLDER_ACCOUNT = "older account"
+
 internal class SessionMessaging(private val runtime: SessionRuntime) {
     private var identityCheck: Job? = null
     private var listenerGeneration = 0L
     private var rowsOwner: String? = null
     private var preparedSupportUid: String? = null
-    private var serverConversationIndexLoaded = false
+    var serverConversationIndexLoaded by mutableStateOf(false)
+        private set
     var loadingIndex by mutableStateOf(false)
         private set
     private var waitingForSocial = false
@@ -181,7 +185,7 @@ internal class SessionMessaging(private val runtime: SessionRuntime) {
                             updateIndexLoading()
                         }
                         if (isCurrentListener() && messagingScreenActive() && (showFeedback || page == SafePage.Messages)) {
-                            message = application.getString(R.string.ui_unable_to_load_friend_information_value, error)
+                            message = application.errorWithReason(R.string.fb_errchat_load_friends, repository.lastListenerError)
                         }
                     }, {
                         if (isCurrentListener()) {
@@ -232,16 +236,21 @@ internal class SessionMessaging(private val runtime: SessionRuntime) {
                     // Turn an unexpected reconnect messaging failure into a readable message.
                     try {
                         val identity = accounts.authenticate(coverUsername, password, accountRole)
-                        check(identity.uid == device.uid) { "This device is linked to an older account. Sign out, then sign in again." }
+                        check(identity.uid == device.uid) { OLDER_ACCOUNT }
                         connected = true
                         messagingNeedsReconnect = false
                     } catch (error: CancellationException) {
                         throw error
-                    } catch (_: Exception) { // Keep the social screen open and offer account reconnection when messaging setup fails.
+                    } catch (error: Exception) { // Keep the social screen open and offer account reconnection when messaging setup fails.
                         if (epoch == token) {
                             messagingNeedsReconnect = true
-                            message =
-                                runtime.application.getString(R.string.ui_could_not_reconnect_check_your_password_and_try_again)
+                            message = when {
+                                error is FirebaseAuthInvalidCredentialsException ->
+                                    application.getString(R.string.fb_errchat_wrong_password)
+                                error.message == OLDER_ACCOUNT ->
+                                    application.getString(R.string.fb_errchat_older_account)
+                                else -> application.errorWithReason(R.string.fb_errchat_reconnect, error)
+                            }
                         }
                     } finally {
                         if (epoch == token) messagingBusy = false
@@ -272,6 +281,7 @@ internal class SessionMessaging(private val runtime: SessionRuntime) {
                             if (conversationLoadFailed) message = null
                             conversationLoadFailed = false
                             conversations = rows
+                            conversationActions.flushHeld(rows)
                             activeConversation?.let { active ->
                                 rows.firstOrNull { it.id == active.id }?.let { updated ->
                                     if (active.closedAt == 0L && updated.closedAt > 0L) {
@@ -297,9 +307,8 @@ internal class SessionMessaging(private val runtime: SessionRuntime) {
                             waitingForConversations = false
                             updateIndexLoading()
                             conversationLoadFailed = true
-                            message = runtime.application.getString(
-                                R.string.ui_unable_to_load_messages_value,
-                                error
+                            message = application.errorWithReason(
+                                R.string.fb_errchat_load_chats, messagingRepository?.lastListenerError,
                             )
                         }
                     }, { serverRows ->
@@ -364,10 +373,9 @@ internal class SessionMessaging(private val runtime: SessionRuntime) {
                     } catch (error: Exception) {
                         // Show the result only if the same account is still signed in.
                         if (epoch == token && enrollment?.uid == device.uid) {
-                            message =
-                                if (error is FirebaseFirestoreException && error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED)
-                                    "$failure Firebase denied this action. Refresh the page and try again."
-                                else error.localizedMessage ?: failure
+                            // Chinese sentences end with a wide full stop, so they need no space.
+                            message = failure + (if (failure.endsWith('\u3002')) "" else " ") +
+                                application.getString(errorReasonRes(error))
                         }
                     } finally {
                         if (epoch == token && enrollment?.uid == device.uid) messagingBusy = false
@@ -457,18 +465,16 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
         if (!canStart()) return
         if (!credentialsAreValid(username, password, create)) return
 
-        val failureMessage = runtime.application.getString(
-            R.string.unable_to_sign_in_check_your_credentials_and_connection_then_try_again
-        )
         val needsDeviceConfirmation = runtime.opaqueRecoveryRepository != null
         val timeoutMessage = runtime.application.getString(
             if (create) R.string.the_operation_timed_out_check_your_connection_and_retry_your_account_may_already_exist
             else R.string.the_operation_timed_out_check_your_connection_and_retry,
         )
         runtime.operations.runOperation(
-            failureMessage,
+            runtime.application.getString(if (create) R.string.err_create_account else R.string.err_sign_in),
             timeoutMillis = if (needsDeviceConfirmation) 120_000 else 25_000,
             timeoutMessage = timeoutMessage,
+            failureFor = { signInFailure(it, create) },
         ) { sessionVersion ->
             val creatingIdentity = create && runtime.pendingIdentity?.username != InputPolicy.username(username)
             val identity = try {
@@ -491,7 +497,8 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
                 }
             }
 
-            val profile = loadProfile(identity)
+            // A new account has no profile to download yet.
+            val profile = if (creatingIdentity) null else loadProfile(identity)
             if (runtime.epoch != sessionVersion) return@runOperation
             if (!validateAccountRole(profile, create)) return@runOperation
 
@@ -548,7 +555,9 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
         }
         if (!organizationEmail && !validUsername) {
             state.credentialFieldError = CredentialFieldError.InvalidUsername
-            state.failInput(runtime.application.getString(R.string.ui_invalid_username_10e538))
+            state.failInput(
+                runtime.application.getString(if (create) R.string.err_username_new else R.string.err_username_existing)
+            )
             return false
         }
         if (create && !InputPolicy.passwordExcludesUsername(password, username)) {
@@ -557,19 +566,37 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
         }
         if (create && !InputPolicy.validAccountPassword(password, username)) {
             state.credentialFieldError = CredentialFieldError.InvalidPassword
-            state.failInput(runtime.application.getString(R.string.ui_invalid_password_a2df22))
+            state.failInput(runtime.application.getString(R.string.ui_use_8_24_characters_with_a_letter_number_and_special_character))
             return false
         }
         if (password.isEmpty()) {
             state.credentialFieldError = CredentialFieldError.IncorrectPassword
-            state.failInput(runtime.application.getString(R.string.ui_password_required_ec4e2c))
+            state.failInput(runtime.application.getString(R.string.err_password_missing))
             return false
         }
         return true
     }
 
     /**
-     * Keep the old sign in error messages while letting unexpected failures reach the operation handler.
+     * Says why sign in or account setup stopped, for every failure that is not about the username or password.
+     *
+     * @param failure Exception from the sign in attempt.
+     */
+    private fun signInFailure(failure: Exception, create: Boolean): String =
+        if (failure.message?.contains("different account type") == true) {
+            // Reached only after the right password, so this reveals nothing to a stranger.
+            runtime.application.getString(R.string.err_account_type)
+        } else {
+            runtime.application.errorWithReason(
+                if (create) R.string.err_create_account else R.string.err_sign_in,
+                failure,
+            )
+        }
+
+    /**
+     * Shows a taken username or a wrong login on the form. Other failures go to [signInFailure].
+     *
+     * A wrong password, a missing account and a disabled account all read the same, so nobody can test for accounts.
      *
      * @param failure Exception from the sign in attempt.
      * @return True when the failure should be shown as a credential error.
@@ -580,16 +607,18 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
             failure is FirebaseAuthUserCollisionException ||
                 (failure is FirebaseFunctionsException &&
                     failure.code == FirebaseFunctionsException.Code.ALREADY_EXISTS) ||
-                details.contains("unavailable", ignoreCase = true)
+                (failure is IllegalStateException && details.contains("unavailable", ignoreCase = true))
             )
         val incorrectLogin = !create && (
             failure is FirebaseAuthInvalidCredentialsException ||
                 failure is FirebaseAuthInvalidUserException ||
+                (failure is FirebaseFunctionsException && failure.code in setOf(
+                    FirebaseFunctionsException.Code.NOT_FOUND,
+                    FirebaseFunctionsException.Code.PERMISSION_DENIED,
+                )) ||
                 details.contains("sign-in failed", ignoreCase = true)
             )
-        if (!usernameUnavailable && !incorrectLogin && !(create && failure is FirebaseFunctionsException)) {
-            return false
-        }
+        if (!usernameUnavailable && !incorrectLogin) return false
         // Ignore a sign in result after the session has been cancelled or replaced.
         if (runtime.epoch == sessionVersion) {
             runtime.state.credentialFieldError = if (usernameUnavailable) {
@@ -598,14 +627,9 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
                 CredentialFieldError.IncorrectPassword
             }
             runtime.state.failInput(
-                when {
-                    usernameUnavailable -> runtime.application.getString(R.string.ui_username_taken_c04650)
-                    incorrectLogin -> runtime.application.getString(R.string.ui_incorrect_password_b68db3)
-                    else -> failure.message?.takeIf { it.isNotBlank() }
-                        ?: runtime.application.getString(
-                            R.string.unable_to_sign_in_check_your_credentials_and_connection_then_try_again
-                        )
-                }
+                runtime.application.getString(
+                    if (usernameUnavailable) R.string.err_username_taken else R.string.err_login_mismatch
+                )
             )
         }
         return true

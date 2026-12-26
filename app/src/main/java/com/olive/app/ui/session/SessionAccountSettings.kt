@@ -1,6 +1,9 @@
 // Saves account settings and profile changes.
 package com.olive.app.ui.session
 
+import com.olive.app.data.errors.errorReasonRes
+import com.olive.app.data.errors.errorWithReason
+import com.olive.app.ui.shared.failureText
 import com.olive.app.ui.users.shared.navigation.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,10 +19,12 @@ import com.olive.app.data.account.SettingsEvent
 import com.olive.app.data.account.UserProfile
 import com.olive.app.data.account.profileChanges
 import com.olive.app.security.*
+import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -40,8 +45,10 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
         private set
     var emailPreferenceSaving by mutableStateOf(false)
         private set
-    var emailPreferenceFailed by mutableStateOf(false)
+    /** Reason the last email change failed, or null when it did not. */
+    var emailPreferenceFailure by mutableStateOf<Int?>(null)
         private set
+    val emailPreferenceFailed get() = emailPreferenceFailure != null
     /**
      * Saves the user's cover choice and other general account settings.
      *
@@ -88,7 +95,10 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
                     return
                 }
                 val device = enrollment ?: return
-                operations.runOperation(runtime.application.getString(R.string.unable_to_save_account_settings)) { token ->
+                operations.runOperation(
+                    runtime.application.getString(R.string.err_account_settings),
+                    failureFor = { runtime.application.errorWithReason(R.string.err_account_settings, it) },
+                ) { token ->
                     val updated = withContext(Dispatchers.IO) {
                         val before = store.profile(device.uid)
                         val after = before.copy(
@@ -133,7 +143,10 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
             with(state) {
                 val device = enrollment ?: return
                 val before = profile ?: return
-                operations.runOperation(runtime.application.getString(R.string.unable_to_save_profile_changes)) { token ->
+                operations.runOperation(
+                    runtime.application.getString(R.string.err_profile_save),
+                    failureFor = { runtime.application.errorWithReason(R.string.err_profile_save, it) },
+                ) { token ->
                     withContext(Dispatchers.IO) {
                         store.cacheProfile(
                             device.uid, updated, pending = !localMode,
@@ -166,7 +179,7 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
 
     /** Forgets an earlier failed email change once its page closes. */
     fun clearEmailPreferenceFailure() {
-        emailPreferenceFailed = false
+        emailPreferenceFailure = null
     }
 
     /**
@@ -185,9 +198,10 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
                     emailCommunicationConsent = enabled || before.emailCommunicationConsent,
                 )
                 val failure = runtime.application.getString(R.string.settings_email_failed)
-                emailPreferenceFailed = false
+                emailPreferenceFailure = null
                 operations.runOperation(failure, timeoutMessage = failure) { token ->
                     var saved = false
+                    var reason = R.string.error_reason_unknown
                     emailPreferenceSaving = true
                     try {
                         if (!localMode) withTimeout(15_000.milliseconds) {
@@ -208,15 +222,17 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
                             profile = updated
                             pendingSync = false
                         }
-                    } catch (_: TimeoutCancellationException) {
+                    } catch (timeout: TimeoutCancellationException) {
+                        reason = errorReasonRes(timeout)
                         // The switch explains the failure and keeps showing the saved value.
                     } catch (cancelled: CancellationException) {
                         throw cancelled
-                    } catch (_: Exception) {
+                    } catch (failed: Exception) {
+                        reason = errorReasonRes(failed)
                         // Same as a timeout: nothing changed on this phone.
                     } finally {
                         emailPreferenceSaving = false
-                        emailPreferenceFailed = !saved && epoch == token
+                        emailPreferenceFailure = reason.takeIf { !saved && epoch == token }
                     }
                     if (saved) history.queueHistorySync()
                 }
@@ -268,9 +284,9 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
                         if (!localMode && enrollment?.uid == device.uid) syncProfile(device.uid, updated, token)
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (_: Exception) {
+                    } catch (failure: Exception) {
                         if (epoch == token) message =
-                            runtime.application.getString(R.string.ui_unable_to_change_the_cover_app)
+                            runtime.application.errorWithReason(R.string.err_cover_change, failure)
                     } finally {
                         coverChangeInProgress = false
                         if (epoch == token) busy = false
@@ -295,7 +311,10 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
                     failInput(runtime.application.getString(R.string.enter_a_trigger_of_3_64_characters_and_your_4_6_digit_pin))
                     return
                 }
-                operations.runOperation(runtime.application.getString(R.string.unable_to_change_the_trigger_please_retry)) { token ->
+                operations.runOperation(
+                    runtime.application.getString(R.string.err_trigger_save),
+                    failureFor = { runtime.application.errorWithReason(R.string.err_trigger_save, it) },
+                ) { token ->
                     val result = withContext(Dispatchers.IO) { store.verify(device.uid, pin) }
                     if (epoch != token || screen != SessionScreen.Safe) return@runOperation
                     // Shows whether the hidden trigger was saved or rejected.
@@ -363,7 +382,7 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
                 val device = enrollment ?: return
                 val before = profile ?: return
                 val updated = before.copy(contacts = value)
-                operations.runOperation(runtime.application.getString(R.string.unable_to_save_contacts_on_this_device_please_retry)) { token ->
+                operations.runOperation(runtime.application.getString(R.string.unable_to_save_contacts_on_this_device_please_retry), failureFor = { runtime.application.failureText(R.string.unable_to_save_contacts_on_this_device_please_retry, it) }) { token ->
                     withContext(Dispatchers.IO) {
                         store.cacheProfile(
                             device.uid, updated, pending = !localMode,
@@ -414,7 +433,12 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
     suspend fun syncProfile(uid: String, value: UserProfile, token: Long) {
         with(runtime) {
             with(state) {
-                // Turn an unexpected sync profile failure into a readable message.
+                /** Keeps the edit on the phone, marks it for a later sync and says why it is waiting. */
+                fun keepForLater(failure: Exception) {
+                    if (epoch != token) return
+                    pendingSync = true
+                    message = runtime.application.errorWithReason(R.string.err_sync, failure)
+                }
                 try {
                     withTimeout(15_000.milliseconds) {
                         accounts.saveProfile(
@@ -430,14 +454,12 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
                         message =
                             runtime.application.getString(R.string.changes_synced)
                     }
+                } catch (timeout: TimeoutCancellationException) {
+                    keepForLater(timeout)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) { // Keep the profile edit locally and mark it for a later cloud sync.
-                    if (epoch == token) {
-                        pendingSync = true
-                        message =
-                            runtime.application.getString(R.string.saved_on_this_device_cloud_sync_failed_retry_when_connected)
-                    }
+                } catch (failure: Exception) {
+                    keepForLater(failure)
                 }
             }
         }
@@ -473,13 +495,14 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
                     failInput(runtime.application.getString(R.string.the_new_passwords_do_not_match))
                     return
                 }
-                val changeFailure = runtime.application.getString(R.string.unable_to_change_the_password_check_your_current_password_and_connection)
+                val changeFailure = runtime.application.getString(R.string.err_password_change)
                 var passwordUpdatedOrUncertain = false
                 operations.runOperation(
                     changeFailure,
                     timeoutMessage = runtime.application.getString(R.string.password_update_uncertain),
                     failureFor = {
-                        if (passwordUpdatedOrUncertain) runtime.application.getString(R.string.password_update_uncertain) else changeFailure
+                        if (passwordUpdatedOrUncertain) runtime.application.getString(R.string.password_update_uncertain)
+                        else runtime.passwordChangeFailure(it)
                     },
                 ) { token ->
                     // Read server enrollment instead of relying on an asynchronous UI status flag.
@@ -501,7 +524,8 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
                             failure is IllegalStateException ||
                             failure is FirebaseAuthInvalidCredentialsException ||
                             failure is FirebaseAuthInvalidUserException ||
-                            failure is com.google.firebase.auth.FirebaseAuthWeakPasswordException ||
+                            failure is FirebaseAuthWeakPasswordException ||
+                            failure is FirebaseTooManyRequestsException ||
                             failure is com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException) {
                             prepared?.let { runCatching { recovery.abortRotation(it.opaqueRecordId) } }
                         } else {

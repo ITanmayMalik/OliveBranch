@@ -335,7 +335,30 @@ internal val allWalkthroughTopics: List<WalkthroughTopic> = listOf(
  */
 internal fun walkthroughTopicsForRole(role: AccountRole): List<WalkthroughTopic> =
     if (role == AccountRole.SAFE_CONTACT) allWalkthroughTopics.filterNot(WalkthroughTopic::userOnly)
+        .map(WalkthroughTopic::forSafeContact)
     else allWalkthroughTopics
+
+/** Safe contacts have no cover and only read shared plans, so those two topics are worded for them. */
+private fun WalkthroughTopic.forSafeContact(): WalkthroughTopic = when (id) {
+    "safety_plan" -> copy(
+        summaryRes = R.string.fb_roles_wt_plan_summary,
+        stepResIds = listOf(
+            R.string.fb_roles_wt_plan_step_1,
+            R.string.fb_roles_wt_plan_step_2,
+            R.string.fb_roles_wt_plan_step_3,
+        ),
+    )
+    "cover_entry" -> copy(
+        titleRes = R.string.settings,
+        summaryRes = R.string.fb_roles_wt_settings_summary,
+        stepResIds = listOf(
+            R.string.fb_roles_wt_settings_step_1,
+            R.string.fb_roles_wt_settings_step_2,
+            R.string.fb_roles_wt_settings_step_3,
+        ),
+    )
+    else -> this
+}
 
 /**
  * Filters live coachmark tour steps to the features accessible by [role].
@@ -344,7 +367,10 @@ internal fun walkthroughTopicsForRole(role: AccountRole): List<WalkthroughTopic>
  * @return Ordered list of [WalkthroughTourStep] items for that role.
  */
 internal fun walkthroughTourStepsForRole(role: AccountRole): List<WalkthroughTourStep> =
-    if (role == AccountRole.SAFE_CONTACT) allWalkthroughTourSteps.filterNot(WalkthroughTourStep::userOnly)
+    if (role == AccountRole.SAFE_CONTACT) allWalkthroughTourSteps.filterNot(WalkthroughTourStep::userOnly).map {
+        if (it.id != "plan_primary_tab") it
+        else it.copy(titleRes = R.string.fb_roles_wt_shared_title, bodyRes = R.string.fb_roles_wt_shared_body)
+    }
     else allWalkthroughTourSteps
 
 /**
@@ -468,5 +494,6 @@ internal fun walkthroughCoachmarkColors(scheme: ColorScheme, dark: Boolean) = Wa
     outline = if (dark) scheme.outline else scheme.onPrimary,
     action = if (dark) scheme.primary else scheme.onPrimary,
     onAction = if (dark) scheme.onPrimary else scheme.primary,
-    highlight = scheme.primary,
+    // Always red, never the theme green, so the highlighted control stands out from the rest of the page.
+    highlight = if (dark) Color(0xFFFF5449) else Color(0xFFC62828),
 )

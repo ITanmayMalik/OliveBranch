@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="account_history_load_failed">تعذر تحميل البيانات المحفوظة. أعد فتح هذه الشاشة للمحاولة مجدداً.</string>
+    <string name="account_history_load_failed">تعذّرت قراءة البيانات المحفوظة على هذا الهاتف. أغلق هذه الصفحة وافتحها مجدداً. إذا تكرر ذلك، فأعد تشغيل الهاتف.</string>
     <string name="chat_attachment_sender">من %s</string>
     <string name="dob_spoken_range">السنوات من %1$s إلى %2$s</string>
     <string name="emergency_admin_notification">تنبيه طارئ. افتح الاستجابة للطوارئ لعرض التقرير والخريطة المباشرة.</string>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cover_acct_welcome_back">Bon retour</string>
+    <string name="cover_acct_new_account">Nouveau compte</string>
+    <string name="cover_acct_signed_out">Déconnecté</string>
+    <string name="cover_acct_show_password">Afficher le mot de passe</string>
+    <string name="cover_acct_hide_password">Masquer le mot de passe</string>
+    <string name="cover_acct_name_error">Saisissez votre nom</string>
+    <string name="cover_acct_email_error">Saisissez un e-mail valide</string>
+    <string name="cover_acct_password_short">Utilisez au moins 8 caractères</string>
+    <string name="cover_acct_password_missing">Saisissez votre mot de passe</string>
+    <string name="cover_acct_password_hint">8 caractères ou plus</string>
+    <string name="cover_acct_sign_out_question">Se déconnecter ?</string>
+    <string name="cover_acct_signed_in">Connecté</string>
+</resources>

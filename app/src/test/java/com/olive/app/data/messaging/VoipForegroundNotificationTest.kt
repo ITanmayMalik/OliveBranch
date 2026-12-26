@@ -65,6 +65,21 @@ class VoipForegroundNotificationTest {
     }
 
     @Test
+    fun aServiceThatAndroidRefusesToStartNeverStopsTheApp() {
+        listOf(IllegalStateException("Hidden app"), SecurityException("No microphone")).forEach { refusal ->
+            var asked = 0
+            val context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+                override fun startForegroundService(service: Intent): android.content.ComponentName? {
+                    asked++
+                    throw refusal
+                }
+            }
+            VoipCallForegroundService.start(context, "call-one", true)
+            assertEquals(1, asked)
+        }
+    }
+
+    @Test
     fun registerForTokenUpdatesSavesInstallationTokenRegardlessOfEnabledFlag() = runBlocking {
         val app = RuntimeEnvironment.getApplication()
         val auth = mock(FirebaseAuth::class.java)

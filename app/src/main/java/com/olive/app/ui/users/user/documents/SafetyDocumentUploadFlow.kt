@@ -230,7 +230,8 @@ internal fun rememberDocumentUploadSources(
     onCameraOpened: () -> Unit = {},
 ): DocumentUploadSources {
     val controller = session.documents
-    val unableUpload = stringResource(R.string.documents_upload_failed)
+    val unableUpload = stringResource(R.string.ft_upload_failed)
+    val noPicker = stringResource(R.string.ft_picker_failed)
 
     fun finishSelection(uri: android.net.Uri?) {
         session.endExternalFilePicker()
@@ -257,7 +258,7 @@ internal fun rememberDocumentUploadSources(
         session.beginExternalFilePicker()
         runCatching(action).onFailure {
             session.endExternalFilePicker()
-            controller.reportError(unableUpload)
+            controller.reportError(noPicker)
         }
     }
     return DocumentUploadSources(

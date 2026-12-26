@@ -1,6 +1,8 @@
 // All safe app roles, shows staff and admin account settings and the live organization map.
 package com.olive.app.ui.users.shared.organization
 
+import androidx.compose.ui.platform.LocalContext
+import com.olive.app.data.errors.errorWithReason
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import android.util.Patterns
@@ -67,13 +69,15 @@ internal fun OrganizationSettings(
     var passwordShake by remember { mutableIntStateOf(0) }
     var pendingPasswordCheck by remember { mutableStateOf(false) }
     var currentPasswordRejected by remember { mutableStateOf(false) }
+    val wrongPassword = stringResource(R.string.err_current_password)
     val sessionErrorVersion = session.inputErrorVersion
     var lastSeenErrorVersion by remember { mutableIntStateOf(sessionErrorVersion) }
     LaunchedEffect(sessionErrorVersion) {
         if (sessionErrorVersion > lastSeenErrorVersion) {
             lastSeenErrorVersion = sessionErrorVersion
             if (pendingPasswordCheck) {
-                currentPasswordRejected = true
+                // An offline phone or a full one must not read as a wrong password.
+                currentPasswordRejected = session.message == wrongPassword
                 pendingPasswordCheck = false
                 passwordErrors = true
             }
@@ -159,7 +163,7 @@ internal fun OrganizationSettings(
                         }
                     else -> SettingsSection(uiText(R.string.change_password)) {
                         val currentError = when {
-                            currentPasswordRejected -> uiText(R.string.ui_incorrect_password)
+                            currentPasswordRejected -> wrongPassword
                             passwordErrors && currentPassword.isEmpty() -> uiText(R.string.enter_your_current_password)
                             else -> null
                         }
@@ -389,7 +393,8 @@ internal fun OrganizationMap(session: SessionViewModel, onBack: () -> Unit, init
                 )
             }
         }
-        val status = state.error ?: if (!state.loading && state.points.isEmpty())
+        val context = LocalContext.current
+        val status = state.error?.let { context.errorWithReason(R.string.err_map_load, it) } ?: if (!state.loading && state.points.isEmpty())
             stringResource(R.string.organization_location_feed_empty) else null
         status?.let {
             Surface(

@@ -1,5 +1,9 @@
 package com.olive.app.ui.users.user.dashboard
 
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.performScrollTo
 import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
@@ -68,6 +72,10 @@ class UserSupportResourcesUiDeepTest {
             }
             compose.mainClock.advanceTimeBy(150)
 
+            // The location control is an icon button, so its name comes from the content description.
+            compose.onNodeWithTag("hotline_use_device_location")
+                .assertContentDescriptionEquals(context.getString(R.string.support_use_device_location))
+
             // Test denied location permission
             compose.onNodeWithTag("hotline_use_device_location").performClick()
             compose.mainClock.advanceTimeBy(150)
@@ -99,8 +107,16 @@ class UserSupportResourcesUiDeepTest {
             compose.mainClock.advanceTimeBy(100)
             compose.onNodeWithText(context.getString(R.string.support_tab_hotlines)).performClick()
             compose.mainClock.advanceTimeBy(120)
+            compose.onNodeWithTag("hotline_more_filters").assertDoesNotExist()
             compose.onNodeWithText(context.getString(R.string.support_tab_saved, 0)).performClick()
             compose.mainClock.advanceTimeBy(120)
+            // Saved and 24/7 are independent toggles that stay on together.
+            compose.onNodeWithTag("hotline_tab_saved").assertIsOn()
+            compose.onNodeWithTag("hotline_filter_247").assertIsOn()
+            compose.onNodeWithTag("hotline_saved_empty").assertExists()
+            compose.onNodeWithTag("hotline_saved_show_all").performScrollTo().performClick()
+            compose.mainClock.advanceTimeBy(120)
+            compose.onNodeWithTag("hotline_tab_saved").assertIsOff()
             compose.onNodeWithText(context.getString(R.string.support_tab_all)).performClick()
             compose.mainClock.advanceTimeBy(120)
         }

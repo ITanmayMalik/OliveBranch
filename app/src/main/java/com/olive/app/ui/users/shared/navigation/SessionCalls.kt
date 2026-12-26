@@ -10,7 +10,6 @@ import androidx.core.content.edit
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.messaging.ChatConversation
-import com.olive.app.data.messaging.VoipApiException
 import com.olive.app.data.messaging.VoipCall
 import com.olive.app.data.messaging.VoipCallForegroundService
 import com.olive.app.data.messaging.VoipCallStatus
@@ -236,7 +235,7 @@ internal class SessionCalls(
      */
     fun start(conversation: ChatConversation, callerUid: String, role: AccountRole, video: Boolean = false) {
         if (!available) {
-            message = application.getString(R.string.ui_calls_unavailable_right_now)
+            message = application.getString(R.string.fb_errchat_call_unavailable)
             return
         }
         if (!canCallFromConversation(role, conversation, callerUid, available)) {
@@ -567,6 +566,7 @@ internal class SessionCalls(
         invitationJob = null
         observedUid = null
         invitations = emptyList()
+        callHistory = emptyList()
         invitationFirstSeenAt.clear()
         updateUiState { it.copy(pollingError = null) }
     }
@@ -623,10 +623,7 @@ internal class SessionCalls(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            message = if (error is VoipApiException && error.statusCode == 401) {
-                application.getString(R.string.voip_sign_in_again)
-            } else if (error is java.net.SocketTimeoutException) application.getString(R.string.voip_timeout)
-            else error.message ?: application.getString(R.string.voip_call_failed)
+            message = application.callFailureText(error)
             // A failed API or room request returns to chat so its error cannot cover unrelated support screens.
             if (state.value is VoipSessionState.Error) controller.dismiss()
         }

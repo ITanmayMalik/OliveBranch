@@ -371,7 +371,10 @@ sealed interface VoipSessionState {
         val video: VoipVideoState = VoipVideoState(),
     ) : VoipSessionState
     data class Leaving(val call: VoipCall) : VoipSessionState
-    data class Error(val call: VoipCall?, val message: String) : VoipSessionState
+    data class Error(val call: VoipCall?, val message: String) : VoipSessionState {
+        /** The failure behind [message], for wording on screen. Not part of equality. */
+        var cause: Throwable? = null
+    }
 }
 
 /** Coordinates VoIP API calls and LiveKit audio sessions. */
@@ -500,39 +503,23 @@ class VoipSessionController(
     }
 
     /**
-     * Sets microphone muted.
+     * Mutes or unmutes the microphone. A problem is thrown but never ends the call.
      */
     suspend fun setMicrophoneMuted(muted: Boolean) = mutex.withLock {
-        val active = mutableState.value as? VoipSessionState.Active
-            ?: error("No active VoIP session")
-        try {
-            audioSession.setMicrophoneMuted(muted)
-            updateActive { it.copy(microphoneMuted = muted) }
-        } catch (error: Exception) {
-            updateActive {
-                VoipSessionState.Error(active.call, error.message ?: "Could not change microphone state")
-            }
-            throw error
-        }
+        check(mutableState.value is VoipSessionState.Active) { "No active VoIP session" }
+        audioSession.setMicrophoneMuted(muted)
+        updateActive { it.copy(microphoneMuted = muted) }
     }
 
     /**
-     * Sets speaker enabled.
+     * Changes where call audio plays. A problem is thrown but never ends the call.
      *
      * @param enabled True to route call audio through the loudspeaker.
      */
     suspend fun setSpeakerEnabled(enabled: Boolean) = mutex.withLock {
-        val active = mutableState.value as? VoipSessionState.Active
-            ?: error("No active VoIP session")
-        try {
-            audioSession.setSpeakerEnabled(enabled)
-            updateActive { it.copy(speakerEnabled = enabled) }
-        } catch (error: Exception) {
-            updateActive {
-                VoipSessionState.Error(active.call, error.message ?: "Could not change the call audio route")
-            }
-            throw error
-        }
+        check(mutableState.value is VoipSessionState.Active) { "No active VoIP session" }
+        audioSession.setSpeakerEnabled(enabled)
+        updateActive { it.copy(speakerEnabled = enabled) }
     }
 
     /**
@@ -573,7 +560,7 @@ class VoipSessionController(
             mutableState.value = VoipSessionState.Error(
                 call,
                 error.message ?: "Could not disconnect from LiveKit"
-            )
+            ).also { it.cause = error }
             throw error
         }
         // Tell the call service that this member left while keeping the group room open.
@@ -601,7 +588,7 @@ class VoipSessionController(
             mutableState.value = VoipSessionState.Error(
                 call,
                 error.message ?: "Could not disconnect from LiveKit"
-            )
+            ).also { it.cause = error }
             throw error
         }
         // Hangup is locally complete once audio is disconnected. A server cleanup failure can
@@ -654,7 +641,7 @@ class VoipSessionController(
             mutableState.value = VoipSessionState.Error(
                 call,
                 error.message ?: "Could not connect to the LiveKit voice room"
-            )
+            ).also { it.cause = error }
             throw error
         }
     }

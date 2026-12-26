@@ -127,10 +127,9 @@ internal fun PrivateContactNoteDialog(
                     enabled = body.trim() != existingBody && !session.messages.busy,
                     modifier = Modifier.testTag("save_private_contact_note"),
                 ) { Text(stringResource(R.string.save)) }
-                if (triedSave && session.message != null) InboxFailure(
-                    stringResource(R.string.unable_to_save_private_contact_note),
-                    onDismiss = { triedSave = false },
-                )
+                session.message?.takeIf { triedSave }?.let { message ->
+                    InboxFailure(message, onDismiss = { triedSave = false })
+                }
             }
             OliveTextButton(onClick = if (target != null && targets.size > 1) {
                 { selected = null }

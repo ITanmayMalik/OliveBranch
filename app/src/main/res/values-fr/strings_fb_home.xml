@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_home_hint">Astuce : %1$s</string>
+    <string name="fb_home_contacts_hint">Pensez à ajouter une personne proche, quelqu’un qui peut vous héberger, votre médecin ou votre intervenant.</string>
+    <string name="fb_home_saved_hint">Touchez le cœur d’une ressource pour l’enregistrer.</string>
+    <string name="fb_home_show_all">Afficher toutes les ressources</string>
+</resources>

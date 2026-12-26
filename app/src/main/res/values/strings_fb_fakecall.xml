@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_fakecall_account">Mobile</string>
+    <string name="fb_fakecall_title">Fake call</string>
+    <string name="fb_fakecall_subtitle">Your phone rings like a real call. No call is made.</string>
+    <string name="fb_fakecall_number">Phone number to show</string>
+    <string name="fb_fakecall_name">Caller name (optional)</string>
+    <string name="fb_fakecall_when">When</string>
+    <string name="fb_fakecall_now">Now</string>
+    <string name="fb_fakecall_seconds">In %1$d seconds</string>
+    <string name="fb_fakecall_minutes">In %1$d min</string>
+    <string name="fb_fakecall_pick_time">Pick a time</string>
+    <string name="fb_fakecall_at">At %1$s</string>
+    <string name="fb_fakecall_ring">Ring now</string>
+    <string name="fb_fakecall_set">Set the call</string>
+    <string name="fb_fakecall_pending_title">Call set</string>
+    <string name="fb_fakecall_pending_body">%1$s, %2$s</string>
+    <string name="fb_fakecall_pending_late">This call is late. Your phone is holding it back to save battery.</string>
+    <string name="fb_fakecall_cancel">Cancel this call</string>
+    <string name="fb_fakecall_setup_title">One-time setup</string>
+    <string name="fb_fakecall_setup_body">Open calling accounts and turn on \"%1$s\". If it is not listed there, open your Phone app, then Settings, then Calling accounts.</string>
+    <string name="fb_fakecall_setup_button">Open calling accounts</string>
+    <string name="fb_fakecall_exact_body">Android has not allowed exact alarms, so the call may ring several minutes late.</string>
+    <string name="fb_fakecall_exact_button">Allow exact time</string>
+    <string name="fb_fakecall_history_title">It shows in call history</string>
+    <string name="fb_fakecall_history_body">Delete it in your Phone app if you need to. Calling back or replying by text reaches the real number.</string>
+    <string name="fb_fakecall_silent">Silent mode and Do Not Disturb still apply.</string>
+    <string name="fb_fakecall_last_title">The last call did not ring</string>
+    <string name="fb_fakecall_error_empty">Enter a phone number.</string>
+    <string name="fb_fakecall_error_characters">Use only digits, spaces, brackets, dots, dashes and a + at the start.</string>
+    <string name="fb_fakecall_error_short">That number is too short. Enter at least 3 digits.</string>
+    <string name="fb_fakecall_error_long">That number is too long. Enter 15 digits or fewer.</string>
+    <string name="fb_fakecall_error_emergency">That is an emergency or crisis number. Choose another one.</string>
+    <string name="fb_fakecall_error_time">Pick the time the call should ring.</string>
+    <string name="fb_fakecall_error_save">The call was not set because your phone could not save it. Free up some storage, then try again.</string>
+    <string name="fb_fakecall_error_register">Android refused to add the calling account. Restart your phone, then try again.</string>
+    <string name="fb_fakecall_error_accounts_page">The calling accounts page did not open. Open your Phone app, then Settings, then Calling accounts.</string>
+    <string name="fb_fakecall_error_exact_page">The exact alarm page did not open. Look for \"Alarms and reminders\" in Android Settings, under Apps, Special access.</string>
+    <string name="fb_fakecall_error_no_telecom">This phone does not have Android\'s call system, so a fake call cannot ring here.</string>
+    <string name="fb_fakecall_error_no_phone_app">No default phone app is set. Choose one in Android Settings, under Apps, Default apps.</string>
+    <string name="fb_fakecall_error_not_enabled">\"%1$s\" is turned off in calling accounts. Turn it on first.</string>
+    <string name="fb_fakecall_error_on_call">You were already on a call or another call was ringing. Try again when it ends.</string>
+    <string name="fb_fakecall_error_refused">Android blocked the call before it rang. Try again in a minute.</string>
+    <string name="fb_fakecall_error_phone_off">The phone was off or the app was stopped at the set time.</string>
+</resources>

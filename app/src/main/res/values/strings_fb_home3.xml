@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_home3_update_available">Update available</string>
+    <string name="fb_home3_update_downloading">Downloading update, %1$d%%</string>
+    <string name="fb_home3_add_pin">Add an app PIN</string>
+    <string name="fb_home3_add_pin_info">A second way in, besides device lock</string>
+    <string name="fb_home3_sign_out_title">Sign out?</string>
+    <string name="fb_home3_sign_out_body">Messages not yet sent from this phone will be deleted.</string>
+</resources>

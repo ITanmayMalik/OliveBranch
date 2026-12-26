@@ -88,4 +88,47 @@ class ZenStoreTest {
         val files = java.io.File(context.applicationInfo.dataDir, "shared_prefs").list().orEmpty()
         assertFalse("The account ID must not appear in a file name", files.any { owner in it })
     }
+
+    @Test
+    fun moodKeepsTheLastChoiceOfADayAndOldOnesAreForgotten() {
+        val store = ZenStore(context, account())
+        store.setMood(ZenMood.STORMY, date)
+        store.setMood(ZenMood.GOOD, date)
+        assertEquals(ZenMood.GOOD, store.moodOn(date))
+        assertEquals(listOf(ZenMood.GOOD, null), store.moods(date.plusDays(1), 2))
+        store.setMood(ZenMood.LOW, date.plusDays(ZEN_KEEP_DAYS + 1L))
+        assertEquals(null, store.moodOn(date))
+    }
+
+    @Test
+    fun journalKeepsNotesNewestFirstAndDeletesForGood() {
+        val owner = account()
+        val store = ZenStore(context, owner)
+        store.addNote("   ", 5)
+        assertTrue(store.preferences.all.isEmpty())
+        store.addNote(" first ", 10)
+        store.addNote("second", 10)
+        store.addNote("x".repeat(ZEN_NOTE_LENGTH + 50), 20)
+        assertEquals(listOf(20L, 11L, 10L), store.notes().map { it.id })
+        assertEquals("first", store.notes().last().text)
+        assertEquals(ZEN_NOTE_LENGTH, store.notes().first().text.length)
+        assertTrue(ZenStore(context, account()).notes().isEmpty())
+        store.removeNote(10)
+        assertFalse(store.preferences.all.values.any { "first" in it.toString() })
+        assertEquals(2, ZenStore(context, owner).notes().size)
+    }
+
+    @Test
+    fun habitsBelongToOneEveningAndFavouritesStay() {
+        val store = ZenStore(context, account())
+        store.setHabits(setOf(0, 2), date)
+        assertEquals(setOf(0, 2), store.habitsOn(date))
+        assertTrue(store.habitsOn(date.plusDays(1)).isEmpty())
+        store.setHabits(setOf(1), date.plusDays(1))
+        assertTrue(store.habitsOn(date).isEmpty())
+        store.favourites = setOf("grounding")
+        assertEquals(setOf("grounding"), store.favourites)
+        store.favourites = emptySet()
+        assertFalse(store.preferences.contains("favourites"))
+    }
 }

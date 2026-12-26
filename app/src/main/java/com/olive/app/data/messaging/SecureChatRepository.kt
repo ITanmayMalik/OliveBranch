@@ -40,6 +40,10 @@ class SecureChatRepository(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val authorizePeer: suspend (String) -> Unit = ::authorizeMessagingPeer,
 ) {
+    /** Why the newest message listener stopped, so the screen can say what is wrong. */
+    var lastListenerError: Throwable? = null
+        private set
+
     internal val accountAccessRecovery = ChatAccountAccessRecovery(firestore)
 
     /**
@@ -473,6 +477,7 @@ class SecureChatRepository(
             .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                 delivery?.cancel()
                 if (error != null) {
+                    lastListenerError = error
                     onError(error.localizedMessage.orEmpty())
                     return@addSnapshotListener
                 }
@@ -486,6 +491,7 @@ class SecureChatRepository(
                         sentAt = row.getTimestamp("sentAt")?.toDate()?.time
                             ?: row.getLong("clientSentAt") ?: 0L,
                         deleted = row.getBoolean("deleted") ?: false,
+                        reactions = row.get("reactions").cloudStringMap().orEmpty(),
                     )
                 }
                 delivery = deliveryScope.launch {
@@ -510,20 +516,69 @@ class SecureChatRepository(
     }
 
     /**
-     * Authenticates ciphertext before any message is exposed to the UI.
+     * Authenticates ciphertext before any message is exposed to the UI. One damaged message is left blank, which the
+     * chat shows as unavailable, so it cannot hide the others.
+     *
+     * @throws Exception If there are messages to open and none of them opens, which means the key is wrong.
      */
-    fun decryptMessages(messages: List<EncryptedChatMessage>, roomKey: SecretKey): List<ChatMessage> =
-        messages.map { message ->
-            require(message.deleted || message.ciphertext.isNotBlank()) { "Missing encrypted message body" }
+    fun decryptMessages(messages: List<EncryptedChatMessage>, roomKey: SecretKey): List<ChatMessage> {
+        var opened = false
+        var failure: Throwable? = null
+        val result = messages.map { message ->
+            val body = if (message.deleted) "" else runCatching {
+                require(message.ciphertext.isNotBlank()) { "Missing encrypted message body" }
+                EncryptionUtils.decryptText(message.ciphertext, roomKey)
+            }.onSuccess { opened = true }.getOrElse {
+                failure = it
+                ""
+            }
             ChatMessage(
                 id = message.id,
                 senderUid = message.senderUid,
                 senderUsername = message.senderUsername,
-                body = if (message.deleted) "" else EncryptionUtils.decryptText(message.ciphertext, roomKey),
+                body = body,
                 sentAt = message.sentAt,
                 unsent = message.deleted,
+                // A reaction that cannot be opened is dropped rather than hiding the chat.
+                reactions = if (message.deleted) emptyMap() else message.reactions.mapNotNull { (uid, value) ->
+                    runCatching { uid to EncryptionUtils.decryptText(value, roomKey) }.getOrNull()
+                }.toMap(),
             )
         }
+        failure?.let { if (!opened) throw it }
+        return result
+    }
+
+    /**
+     * Sets or clears this account's reaction on one message. The reaction is stored encrypted.
+     *
+     * @param reaction Reaction code, or null to remove it.
+     */
+    suspend fun setReaction(
+        conversationId: String, messageId: String, currentUid: String, reaction: String?, roomKey: SecretKey,
+    ) {
+        firestore.collection("conversations").document(conversationId).collection("messages").document(messageId)
+            .update(
+                "reactions.$currentUid",
+                reaction?.let { EncryptionUtils.encryptText(it, roomKey) } ?: FieldValue.delete(),
+            ).await()
+    }
+
+    /** Records that this account has seen the chat up to the message sent at [upTo]. */
+    suspend fun markSeen(conversationId: String, currentUid: String, upTo: Long) {
+        firestore.collection("conversations").document(conversationId).collection("readState").document(currentUid)
+            .set(mapOf("upTo" to upTo, "updatedAt" to FieldValue.serverTimestamp())).await()
+    }
+
+    /** Streams how far each member has read. Errors are ignored, so older server rules only hide "Read". */
+    fun observeReadState(conversationId: String, onUpdate: (Map<String, Long>) -> Unit): ChatSubscription {
+        val listener = firestore.collection("conversations").document(conversationId).collection("readState")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                onUpdate(snapshot.documents.mapNotNull { row -> row.getLong("upTo")?.let { row.id to it } }.toMap())
+            }
+        return ChatSubscription { listener.remove() }
+    }
 
     /**
      * Removes from secure messaging.
@@ -836,173 +891,3 @@ class ChatCacheStore internal constructor(
 }
 
 // Defines friends, conversations, and message records.
-
-data class DirectoryUser(val uid: String, val username: String, val publicKey: String = "")
-
-data class FriendRequest(
-    val id: String,
-    val senderUid: String,
-    val senderUsername: String,
-    val recipientUid: String,
-    val recipientUsername: String,
-    val createdAt: Long,
-)
-
-data class Friend(val friendshipId: String, val uid: String, val username: String)
-
-// A private note belongs only to the signed in account on this device.
-data class PrivateContactNote(val uid: String, val username: String, val body: String)
-
-data class SocialSnapshot(
-    val friends: List<Friend> = emptyList(),
-    val incoming: List<FriendRequest> = emptyList(),
-    val outgoing: List<FriendRequest> = emptyList(),
-)
-
-enum class FriendRelationship { AddFriend, RequestSent, IncomingRequest, Friends }
-
-internal enum class ChatMembershipAction {
-    ADDED, REMOVED, ADMIN_HELP_REQUESTED, STAFF_CLOCKED_OUT, STAFF_RETURNED, STAFF_REPLACED,
-}
-
-internal data class ChatMembershipEvent(
-    val id: String,
-    val action: ChatMembershipAction,
-    val actorUid: String,
-    val actorName: String,
-    val participantUid: String,
-    val participantName: String,
-    val createdAt: Long,
-    // Set only when one staff member replaced another.
-    val previousUid: String = "",
-)
-
-data class ChatConversation(
-    val id: String,
-    val friendshipId: String,
-    val participantIds: List<String>,
-    val participantUsernames: Map<String, String>,
-    val lastMessage: String = "",
-    val updatedAt: Long = 0L,
-    val lastMessageId: String = "",
-    val lastSenderUid: String = "",
-    val type: String = "DIRECT",
-    val ownerUid: String = "",
-    val staffUid: String = "",
-    val adminUid: String = "",
-    val supportOrigin: String = "",
-    val supportTag: String = "",
-    val ticketSequence: Long = -1L,
-    val closedAt: Long = 0L,
-    // Written only by the server. Zero means the assigned staff member is on duty.
-    val staffClockedOutAt: Long = 0L,
-    val staffHandoverChoice: String = "",
-) {
-    /**
-     * Gives support staff an anonymous, stable label without exposing the user's account name.
-     */
-    fun ticketNumber(): String =
-        if (ticketSequence >= 0L) "#$ticketSequence" else supportTicketNumber(id)
-
-    /**
-     * Keeps the header neutral until Firestore returns the real ticket number.
-     */
-    fun ticketDisplayName(): String =
-        (when {
-            supportTag == SUPPORT_TAG_NEEDS_ADMIN -> "Admin Ticket"
-            supportOrigin == SUPPORT_TAG_PLAN_CONSULT || supportTag == SUPPORT_TAG_PLAN_CONSULT -> "Consult Ticket"
-            else -> "Support Ticket"
-        }) + if (ticketSequence >= 0L) " #$ticketSequence" else ""
-
-    /**
-     * Gives each personal participant a stable anonymous label inside organization support views. Chooses the private display name shown for this conversation.
-     */
-    fun displayName(
-        currentUid: String,
-        viewerRole: AccountRole,
-        anonymousStaffName: String = "Your Olive Branch",
-    ) = if (type == "SUPPORT") {
-        ticketDisplayName()
-    } else {
-        participantIds.mapNotNull { uid ->
-            participantUsernames[uid]?.takeIf { uid != currentUid }
-        }.joinToString(", ").ifBlank { "Conversation" }
-    }
-
-    /**
-     * Personal accounts see why the anonymous Olive Staff conversation was opened.
-     */
-    fun anonymousStaffDisplayName(
-        staffName: String,
-        consultationName: String,
-        supportName: String,
-        escalationName: String,
-    ): String {
-        return ticketDisplayName()
-    }
-
-    /**
-     * Personal accounts see a role label instead of an organization member's account name. suppressing unused since linter believes viewerRole is never used, It is.
-     *
-     * @param uid Account to compare with the support admin.
-     * @return True when is chat admin.
-     */
-    fun isChatAdmin(uid: String): Boolean = type == "SUPPORT" && adminUid.isNotBlank() && uid == adminUid
-
-    /**
-     * Computes sender display name.
-     *
-     * @param senderUid Account that sent the message.
-     */
-    fun senderDisplayName(
-        senderUid: String,
-        senderUsername: String,
-        viewerRole: AccountRole,
-        anonymousStaffName: String,
-        anonymousAdminName: String,
-    ) = when {
-        isChatAdmin(senderUid) -> anonymousAdminName
-        type == "SUPPORT" && viewerRole !in setOf(AccountRole.STAFF, AccountRole.ADMIN) &&
-                staffUid.isNotBlank() && senderUid == staffUid -> anonymousStaffName
-        type == "SUPPORT" && viewerRole in setOf(AccountRole.STAFF, AccountRole.ADMIN) &&
-                senderUid !in setOf(staffUid, adminUid).filter { it.isNotBlank() } ->
-            if (senderUid == ownerUid) "Ticket ${ticketNumber()}" else "Friend"
-        else -> senderUsername
-    }
-
-}
-
-/**
- * Builds the same short ticket label on every device from the unique support conversation ID.
- *
- * @param conversationId Support conversation used to derive the ticket number.
- */
-internal fun supportTicketNumber(conversationId: String): String {
-    val number = conversationId.hashCode().toUInt() % 1_000_000u
-    return "#${number.toString().padStart(6, '0')}"
-}
-
-internal const val STAFF_HANDOVER_WAIT = "WAIT"
-internal const val SUPPORT_TAG_PLAN_CONSULT = "PLAN_CONSULT"
-internal const val SUPPORT_TAG_SUPPORT = "SUPPORT"
-internal const val SUPPORT_TAG_NEEDS_ADMIN = "NEEDS_ADMIN"
-
-// Represents one message in an encrypted conversation.
-data class ChatMessage(
-    val id: String,
-    val senderUid: String,
-    val senderUsername: String,
-    val body: String,
-    val sentAt: Long,
-    val unsent: Boolean = false,
-    val deliveryStatus: MessageDeliveryStatus = MessageDeliveryStatus.SENT,
-    val deliveryFailureCode: String? = null,
-)
-
-// Gives each screen one handle for stopping a live chat listener safely.
-fun interface ChatSubscription {
-    /**
-     * Detaches the active chat snapshot listener and releases associated resources.
-     */
-    fun close()
-}

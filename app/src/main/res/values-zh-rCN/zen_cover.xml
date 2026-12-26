@@ -32,11 +32,9 @@
     <string name="zen_timer_detail">伴着宁静的画面坐一会儿。</string>
     <string name="zen_grounding">五感练习 5-4-3-2-1</string>
     <string name="zen_grounding_detail">一次用一种感官，留意周围的事物。</string>
-    <string name="zen_grounding_close">返回今天</string>
     <string name="zen_search">查找练习</string>
     <string name="zen_search_empty">未找到练习。</string>
     <string name="zen_practices">练习</string>
-    <string name="zen_reflection_title">今日静思</string>
     <string name="zen_week">最近 7 天</string>
     <string name="zen_day_minutes">%1$s：%2$s</string>
     <string name="zen_progress_start">想开始时再开始，哪怕只是一次呼吸。</string>

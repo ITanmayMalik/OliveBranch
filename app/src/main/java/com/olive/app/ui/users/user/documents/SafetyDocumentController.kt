@@ -1,6 +1,7 @@
 // Manages safety document actions.
 package com.olive.app.ui.users.user.documents
 
+import com.olive.app.ui.shared.failureText
 import kotlin.time.Duration.Companion.milliseconds
 import android.content.Context
 import android.net.Uri
@@ -69,7 +70,8 @@ internal class SafetyDocumentsController(
     private val repository: SafetyDocumentDataSource?,
     private val media: MediaTransferOperations?,
     private val failureMessageResolver: (Throwable) -> String = {
-        context.getString(mediaFailureResource(it))
+        if (it is MediaAccessException || it is MediaDeviceVerificationException) context.getString(mediaFailureResource(it))
+        else context.failureText(R.string.docs_v4_open_failed, it)
     },
     private val emergencyFunctions: () -> com.google.firebase.functions.FirebaseFunctions = {
         com.google.firebase.functions.FirebaseFunctions.getInstance("northamerica-northeast1")
@@ -214,7 +216,8 @@ internal class SafetyDocumentsController(
             delay(10_000.milliseconds)
             if (token == generation && awaitingServer) {
                 awaitingServer = false
-                state = state.copy(loading = false, error = applicationContext.getString(R.string.documents_load_failed))
+                state = state.copy(loading = false, error = applicationContext.failureText(
+                    R.string.documents_load_failed, java.util.concurrent.TimeoutException()))
             }
         }
         subscription = repository.observeFor(ownerUid, { snapshot ->
@@ -250,7 +253,7 @@ internal class SafetyDocumentsController(
                 subscription?.close()
                 subscription = null
                 state = state.copy(loading = false,
-                    error = error.ifBlank { applicationContext.getString(R.string.documents_load_failed) }
+                    error = loadFailure(error)
                         .takeIf { state.files.isEmpty() })
             }
         })
@@ -422,7 +425,9 @@ internal class SafetyDocumentsController(
             }.onFailure {
                 if (state.ownerUid == ownerUid) {
                     allSnapshotDocuments = previousAll
-                    state = state.copy(files = previous, error = localizedFailure(it))
+                    state = state.copy(files = previous, error = if (it is MediaAccessException ||
+                        it is MediaDeviceVerificationException) localizedFailure(it)
+                    else applicationContext.failureText(R.string.ft_doc_delete_failed, it))
                 }
             }
         }
@@ -485,7 +490,7 @@ internal class SafetyDocumentsController(
                         },
                         error = if (failure is MediaAccessException ||
                             failure is MediaDeviceVerificationException) localizedFailure(failure)
-                        else failure.localizedMessage,
+                        else applicationContext.failureText(R.string.ft_doc_evidence_failed, failure),
                         evidenceUpdates = state.evidenceUpdates - document.id,
                     )
                 }
@@ -564,7 +569,7 @@ internal class SafetyDocumentsController(
             }
             result.onFailure { error ->
                 if (token == generation) {
-                    state = state.copy(loading = false, error = error.localizedMessage)
+                    state = state.copy(loading = false, error = applicationContext.failureText(R.string.ft_emergency_failed, error))
                     onFinished(Result.failure(error))
                 }
             }.onSuccess { (report, adminRecipients) ->
@@ -627,7 +632,7 @@ internal class SafetyDocumentsController(
         ownerUid: String,
         recipients: Map<String, String>,
         onComplete: () -> Unit
-    ): Unit = run(refreshAfter = true, fallbackError = R.string.docs_v4_share_failed, onComplete = onComplete) {
+    ): Unit = run(refreshAfter = true, fallbackError = R.string.ft_doc_share_failed, onComplete = onComplete) {
         checkNotNull(repository).share(document, ownerUid, recipients)
     }
 
@@ -655,7 +660,11 @@ internal class SafetyDocumentsController(
             if (failure != null) withContext(NonCancellable + Dispatchers.IO) { copies.discardEmpty(destination) }
             if (failure is CancellationException) throw failure
             if (token == generation) onFinished(
-                failure == null, (failure as? MediaAccessException)?.let(::localizedFailure),
+                failure == null, when (failure) {
+                    null -> null
+                    is MediaAccessException -> localizedFailure(failure)
+                    else -> applicationContext.failureText(R.string.docs_v4_save_failed, failure)
+                },
             )
         }
     }
@@ -735,8 +744,7 @@ internal class SafetyDocumentsController(
                     if (token == generation) state =
                         state.copy(error = when {
                             it is MediaAccessException -> localizedFailure(it)
-                            fallbackError != null -> applicationContext.getString(fallbackError)
-                            else -> it.localizedMessage
+                            else -> applicationContext.failureText(fallbackError ?: R.string.ft_doc_action_failed, it)
                         })
                 }
             if (token == generation) state = state.copy(loading = false)
@@ -834,6 +842,19 @@ internal class SafetyDocumentsController(
             state = state.copy(files = state.files.map { if (it.id == document.id) document else it })
         }
         scope.launch(Dispatchers.IO) { repository?.rememberRecovered(ownerUid, document) }
+    }
+
+    /** Says why the file list did not load. The server's own text is only read for its code. */
+    private fun loadFailure(serverText: String): String {
+        val reason = when {
+            !hasValidatedInternetConnection(applicationContext) -> R.string.error_reason_offline
+            "PERMISSION_DENIED" in serverText -> R.string.error_reason_denied
+            "UNAUTHENTICATED" in serverText -> R.string.error_reason_signed_out
+            "UNAVAILABLE" in serverText -> R.string.error_reason_unavailable
+            else -> null
+        }
+        val what = applicationContext.getString(R.string.documents_load_failed)
+        return if (reason == null) what else "$what ${applicationContext.getString(reason)}"
     }
 
     /**

@@ -1,5 +1,7 @@
 package com.olive.app.data.media
 
+import com.olive.app.data.errors.errorWithReason
+
 import androidx.work.Data
 import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
@@ -71,7 +73,7 @@ class MediaUploadWorkerExecutionTest {
         withWorker(job(file), signedIn = "different-account") { worker, current, api, _ ->
             assertEquals(ListenableWorker.Result.retry(), runBlocking { worker.doWork() })
             assertEquals(MediaTransferStatus.QUEUED, current().status)
-            assertEquals("Waiting for the account that queued this upload", current().error)
+            assertEquals(context.getString(com.olive.app.R.string.fb_errchat_upload_account), current().error)
             assertTrue(mockingDetails(api).invocations.isEmpty())
         }
     }
@@ -84,7 +86,7 @@ class MediaUploadWorkerExecutionTest {
             val result = runBlocking { worker.doWork() }
             assertTrue(result is ListenableWorker.Result.Failure)
             assertEquals(MediaTransferStatus.FAILED, current().status)
-            assertEquals("Encrypted upload staging file is missing", current().error)
+            assertEquals(context.getString(com.olive.app.R.string.fb_errchat_upload_missing), current().error)
             assertTrue(mockingDetails(api).invocations.isEmpty())
         }
     }
@@ -105,7 +107,12 @@ class MediaUploadWorkerExecutionTest {
                 assertEquals(if (retryable) MediaTransferStatus.QUEUED else MediaTransferStatus.FAILED, current().status)
                 if (retryable) assertEquals(ListenableWorker.Result.retry(), result)
                 else assertTrue(result is ListenableWorker.Result.Failure)
-                assertEquals(failure.message, current().error)
+                val expected = when (index) {
+                    1 -> context.getString(com.olive.app.R.string.fb_errchat_upload_verify)
+                    3 -> context.errorWithReason(com.olive.app.R.string.fb_errchat_upload, failure)
+                    else -> context.errorWithReason(com.olive.app.R.string.fb_errchat_upload_retry, failure)
+                }
+                assertEquals(expected, current().error)
             }
         }
     }

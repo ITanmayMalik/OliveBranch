@@ -241,6 +241,10 @@ class CoversAndDashboardDeepUiTest {
             stage = 1
             compose.waitForIdle()
             compose.onNodeWithTag("quick_exit").assertExists()
+            // The secondary menu belongs to Home only.
+            compose.onNodeWithTag("support_menu_toggle").assertDoesNotExist()
+            compose.runOnIdle { handle.session.navigation.openSafePage(SafePage.Home) }
+            compose.waitForIdle()
             compose.onNodeWithTag("support_menu_toggle").assertExists()
         }
     }

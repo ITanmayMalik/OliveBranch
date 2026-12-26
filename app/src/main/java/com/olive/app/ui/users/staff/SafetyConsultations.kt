@@ -155,7 +155,7 @@ internal fun SafetyConsultations(
                 }
             }
             controller.error?.let {
-                AccessibleMessage(stringResource(it), color = MaterialTheme.colorScheme.error)
+                AccessibleMessage(safetyErrorText(it, controller.errorReason), color = MaterialTheme.colorScheme.error)
             }
             if (controller.consultations.isEmpty() && controller.error == null) OliveNotice(
                 text = stringResource(R.string.safety_inbox_empty),
@@ -173,7 +173,10 @@ internal fun SafetyConsultations(
                 expanded = assignedExpanded,
                 onExpandedChange = { assignedExpanded = it },
                 showStaffName = session.accountRole == AccountRole.ADMIN,
-                onSelected = { selected = it },
+                onSelected = {
+                    session.staffSupport.clearError()
+                    selected = it
+                },
             )
             if (session.accountRole == AccountRole.ADMIN) {
                 ConsultationGroup(
@@ -265,3 +268,28 @@ private fun ConsultationGroup(
         }
     }
 }
+
+/**
+ * Says what failed and, when the cause is known, why.
+ *
+ * @param what Sentence naming the failed action.
+ * @param reason Sentence for the cause, or null when none was recorded.
+ */
+@Composable
+internal fun reasonedText(what: Int, reason: Int?): String =
+    if (reason == null || reason == R.string.error_reason_unknown) stringResource(what)
+    else stringResource(R.string.error_with_reason, stringResource(what), stringResource(reason))
+
+/**
+ * Explains a safety plan or consultation error.
+ *
+ * @param error Error recorded by the safety plan controller.
+ * @param reason Cause of that error, or null when none was recorded.
+ */
+@Composable
+internal fun safetyErrorText(error: Int, reason: Int?): String = reasonedText(
+    if (error == R.string.safety_sync_error && reason != null && reason != R.string.error_reason_unknown) {
+        R.string.err_safety_sync
+    } else error,
+    reason,
+)

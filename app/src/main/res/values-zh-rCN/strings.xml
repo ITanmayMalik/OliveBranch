@@ -55,7 +55,7 @@
     <string name="close">关闭</string>
 <string name="city">城市</string>
 <string name="password">密码</string>
-<string name="safe_contacts">安全接触</string>
+<string name="safe_contacts">安全联系人</string>
 <string name="cover_app">封面应用</string>
 <string name="discover">发现</string>
     <string name="saved">已保存</string>
@@ -67,8 +67,8 @@
 <string name="unable_to_save_account_settings">无法保存帐户设置。</string>
     <string name="account_settings_saved">帐户设置已保存。</string>
     <string name="quick_exit">快速退出</string>
-    <string name="unable_to_open_local_storage">无法打开本地存储</string>
-    <string name="access_remains_locked_your_existing_data_has_not_been_replaced">访问保持锁定状态。您的现有数据尚未被替换。</string>
+    <string name="unable_to_open_local_storage">无法读取已保存的数据</string>
+    <string name="access_remains_locked_your_existing_data_has_not_been_replaced">您的数据仍在此手机上并保持锁定。请点按重试。如果再次出现，请重启手机。</string>
     <string name="retry">重试</string>
     <string name="local_test_mode_accounts_stay_on_this_installation_firebase_is_not_connected_use_fictional_information_while_testing">本地测试模式：帐户保留在此安装上。 Firebase 未连接。测试时使用虚构信息。</string>
     <string name="username">用户名</string>
@@ -494,7 +494,7 @@
     <string name="password_recovery_use_fallback">使用恢复密码</string>
     <string name="password_recovery_change">更改恢复密码</string>
     <string name="password_recovery_changed">恢复密码已更新。</string>
-    <string name="password_recovery_error_unsupported">不受支持的密码恢复设备或协议。代码：OPK-01。</string>
+    <string name="password_recovery_error_unsupported">此版本的应用无法使用密码恢复。请更新应用后重试。代码：OPK-01。</string>
     <string name="password_recovery_error_incorrect">恢复密码不正确。代码：OPK-02。</string>
     <string name="password_recovery_error_connection">连接中断。请检查网络后重试。代码：OPK-03。</string>
     <string name="password_recovery_error_corrupted">恢复包已损坏。请联系支持：OPK-04。</string>
@@ -506,7 +506,7 @@
     <string name="password_recovery_error_device_lock_required">请先开启设备屏幕锁定，然后再设置或恢复账户恢复。代码：OPK-10。</string>
     <string name="password_recovery_error_runtime_unavailable">无法在此设备上初始化安全加密运行环境。请重启应用并重试。</string>
     <string name="password_recovery_error_not_enrolled">此帐户未设置密码恢复，因此无法在此设备上恢复加密访问权限。</string>
-    <string name="password_recovery_error_device_verification">应用验证失败。在调试版本或模拟器上，请在 Firebase 控制台中注册 Logcat 中的 App Check 调试令牌后重试。代码：OPK-11。</string>
+    <string name="password_recovery_error_device_verification">无法验证此应用副本。请从官方来源更新应用后重试。代码：OPK-11。</string>
     <string name="password_recovery_unlock_title">解锁加密访问权限</string>
     <string name="password_recovery_unlock_prompt">输入您的 Olive Branch 恢复密码，以便在此设备上恢复加密聊天和文件。</string>
     <string name="password_recovery_unlock_confirm">解锁</string>

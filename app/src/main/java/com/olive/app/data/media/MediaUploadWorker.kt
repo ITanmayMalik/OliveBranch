@@ -1,5 +1,7 @@
 package com.olive.app.data.media
 
+import com.olive.app.R
+import com.olive.app.data.errors.errorWithReason
 import android.content.Context
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -95,11 +97,11 @@ class MediaUploadWorker(context:Context,parameters:WorkerParameters):CoroutineWo
         // Never continue another signed in user's queued transfer after an account switch.
         if(FirebaseAuth.getInstance().currentUser?.uid!=job.ownerUid) {
             store.write(job.copy(status=MediaTransferStatus.QUEUED,
-                error="Waiting for the account that queued this upload"))
+                error=applicationContext.getString(R.string.fb_errchat_upload_account)))
             return Result.retry()
         }
         val file=File(job.source.filePath)
-        if(!file.isFile || file.length()!=job.source.ciphertextSize) return permanent(job,"Encrypted upload staging file is missing")
+        if(!file.isFile || file.length()!=job.source.ciphertextSize) return permanent(job,applicationContext.getString(R.string.fb_errchat_upload_missing))
         return try {
             // Stop a damaged upload job that has no media ID.
             if(job.mediaId.isBlank()) {
@@ -152,14 +154,16 @@ class MediaUploadWorker(context:Context,parameters:WorkerParameters):CoroutineWo
         }
         catch(error:MediaDeviceVerificationException) {
             Log.e("OliveMediaUpload", "App Check rejected encrypted upload ${job.id}", error)
-            permanent(job,error.message ?: "This app installation is not authorized for encrypted uploads")
+            permanent(job,applicationContext.getString(R.string.fb_errchat_upload_verify))
         }
         catch(error:FirebaseFunctionsException) {
             Log.e("OliveMediaUpload", "Firebase rejected encrypted upload ${job.id}", error)
             if(error.code in setOf(FirebaseFunctionsException.Code.INVALID_ARGUMENT,FirebaseFunctionsException.Code.PERMISSION_DENIED,
                     FirebaseFunctionsException.Code.UNAUTHENTICATED,
                     FirebaseFunctionsException.Code.NOT_FOUND, FirebaseFunctionsException.Code.FAILED_PRECONDITION))
-                permanent(job,error.localizedMessage ?: "Media upload was rejected")
+                permanent(job,if (error.code == FirebaseFunctionsException.Code.INVALID_ARGUMENT)
+                    applicationContext.getString(R.string.fb_errchat_upload_rejected)
+                else applicationContext.errorWithReason(R.string.fb_errchat_upload, error))
             else retry(job,error)
         } catch(error:Exception) {
             Log.e("OliveMediaUpload", "Encrypted upload ${job.id} will retry", error)
@@ -230,10 +234,7 @@ class MediaUploadWorker(context:Context,parameters:WorkerParameters):CoroutineWo
      */
     private fun retry(job:MediaUploadJob,error:Exception):Result {
         // WorkManager keeps the same unique work chain and applies the configured exponential delay.
-        val message=when(error) {
-            is SocketTimeoutException -> "Encrypted upload timed out. Retrying automatically."
-            else -> error.localizedMessage?.take(240) ?: "Encrypted upload interrupted. Retrying automatically."
-        }
+        val message=applicationContext.errorWithReason(R.string.fb_errchat_upload_retry,error).take(240)
         store.update(job.id) { it.copy(status=MediaTransferStatus.QUEUED,error=message) }
         return Result.retry()
     }

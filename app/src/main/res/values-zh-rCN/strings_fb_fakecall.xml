@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_fakecall_account">手机</string>
+    <string name="fb_fakecall_title">模拟来电</string>
+    <string name="fb_fakecall_subtitle">手机会像接到真实来电一样响铃。不会拨打任何电话。</string>
+    <string name="fb_fakecall_number">要显示的号码</string>
+    <string name="fb_fakecall_name">来电人姓名（可选）</string>
+    <string name="fb_fakecall_when">时间</string>
+    <string name="fb_fakecall_now">现在</string>
+    <string name="fb_fakecall_seconds">%1$d 秒后</string>
+    <string name="fb_fakecall_minutes">%1$d 分钟后</string>
+    <string name="fb_fakecall_pick_time">选择时间</string>
+    <string name="fb_fakecall_at">%1$s</string>
+    <string name="fb_fakecall_ring">立即响铃</string>
+    <string name="fb_fakecall_set">设置来电</string>
+    <string name="fb_fakecall_pending_title">来电已设置</string>
+    <string name="fb_fakecall_pending_body">%1$s，%2$s</string>
+    <string name="fb_fakecall_pending_late">来电延迟了。手机为省电暂时推迟了它。</string>
+    <string name="fb_fakecall_cancel">取消此来电</string>
+    <string name="fb_fakecall_setup_title">一次性设置</string>
+    <string name="fb_fakecall_setup_body">打开通话账号并开启“%1$s”。如果列表中没有，请打开电话应用，依次进入设置、通话账号。</string>
+    <string name="fb_fakecall_setup_button">打开通话账号</string>
+    <string name="fb_fakecall_exact_body">Android 尚未允许精确闹钟，来电可能会晚几分钟响铃。</string>
+    <string name="fb_fakecall_exact_button">允许准时响铃</string>
+    <string name="fb_fakecall_history_title">会显示在通话记录中</string>
+    <string name="fb_fakecall_history_body">如有需要，请在电话应用中删除。回拨或用短信回复会联系到真实号码。</string>
+    <string name="fb_fakecall_silent">静音模式和勿扰模式仍然有效。</string>
+    <string name="fb_fakecall_last_title">上次来电没有响铃</string>
+    <string name="fb_fakecall_error_empty">请输入电话号码。</string>
+    <string name="fb_fakecall_error_characters">只能使用数字、空格、括号、点、短横线，以及开头的 +。</string>
+    <string name="fb_fakecall_error_short">号码太短。请至少输入 3 位数字。</string>
+    <string name="fb_fakecall_error_long">号码太长。请输入不超过 15 位数字。</string>
+    <string name="fb_fakecall_error_emergency">这是紧急或危机求助号码。请换一个号码。</string>
+    <string name="fb_fakecall_error_time">请选择响铃时间。</string>
+    <string name="fb_fakecall_error_save">手机无法保存，因此未设置来电。请释放一些存储空间后重试。</string>
+    <string name="fb_fakecall_error_register">Android 拒绝添加通话账号。请重启手机后重试。</string>
+    <string name="fb_fakecall_error_accounts_page">通话账号页面未能打开。请打开电话应用，依次进入设置、通话账号。</string>
+    <string name="fb_fakecall_error_exact_page">精确闹钟页面未能打开。请在 Android 设置的应用、特殊权限中查找“闹钟和提醒”。</string>
+    <string name="fb_fakecall_error_no_telecom">此手机没有 Android 通话系统，无法在这里响起模拟来电。</string>
+    <string name="fb_fakecall_error_no_phone_app">未设置默认电话应用。请在 Android 设置的应用、默认应用中选择一个。</string>
+    <string name="fb_fakecall_error_not_enabled">“%1$s”在通话账号中已关闭。请先开启。</string>
+    <string name="fb_fakecall_error_on_call">当时您正在通话或有其他来电响铃。请在通话结束后重试。</string>
+    <string name="fb_fakecall_error_refused">Android 在响铃前拦截了来电。请一分钟后重试。</string>
+    <string name="fb_fakecall_error_phone_off">到设定时间时手机已关机或应用已停止。</string>
+</resources>

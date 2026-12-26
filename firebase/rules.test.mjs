@@ -621,6 +621,11 @@ test('users and safe contacts get encrypted private DMs and only the sender can 
   // Server-seeded direct chats may carry an explicit type. They keep the same membership checks.
   await env.withSecurityRulesDisabled(async context =>
     updateDoc(doc(context.firestore(),'conversations/'+friendshipId),{type:'DIRECT'}));
+  // The server marks a finished plan consultation on the chat; later updates must still work.
+  await env.withSecurityRulesDisabled(context =>
+    updateDoc(doc(context.firestore(),'conversations/'+friendshipId),{plansCompleted:true}));
+  await assertSucceeds(updateDoc(doc(alice,'conversations/'+friendshipId),{updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(doc(alice,'conversations/'+friendshipId),{plansCompleted:false}));
   await assertFails(updateDoc(doc(charlie,'conversations/'+friendshipId),
     {roomKeys,participantPublicKeys,updatedAt:serverTimestamp()}));
   await assertSucceeds(updateDoc(doc(alice,'conversations/'+friendshipId),
@@ -697,6 +702,11 @@ test(`support conversations from ${requestSource} keep encrypted access when mor
     [guest,'support_guest','support-guest','guest-key'],
     [admin,'support_admin','support-admin','admin-key'],
   ];
+  // Organization sign-ins prove their username through the server-written account directory.
+  await env.withSecurityRulesDisabled(async context => {
+    for (const [uid,username,role] of [['support-staff','support_staff','STAFF'],['support-admin','support_admin','ADMIN']])
+      await setDoc(doc(context.firestore(),`accountDirectory/${username}`),{uid,username,role});
+  });
   for (const [client,username,uid,publicKey] of directory) {
     await assertSucceeds(setDoc(doc(client,`messageDirectory/${username}`),
       {uid,username,publicKey,updatedAt:serverTimestamp()}));
@@ -1042,4 +1052,155 @@ test('invite records are private and group key grants stop working when a member
   await assertSucceeds(getDoc(doc(owner,'messageDirectory/invite_peer')));
   await env.withSecurityRulesDisabled(context => updateDoc(doc(context.firestore(),'conversations/invite-group'), {participantIds:['invite-peer','third']}));
   await assertFails(getDoc(doc(owner,'messageDirectory/invite_peer')));
+});
+
+test('a person a note was shared with can add chat members but never touch existing access', async () => {
+  const id='shared-entry-tamper';
+  const staff=env.authenticatedContext('tamper-staff').firestore();
+  const owner=env.authenticatedContext('tamper-owner').firestore();
+  const wrapper=key=>({keyId:'k',epoch:1,algorithm:'RSA-OAEP-256',wrappedKey:key});
+  const entry={id,ownerUid:'tamper-owner',ciphertext:'encrypted',
+    wrappedKeys:{'tamper-owner':'owner-key','tamper-staff':'staff-key'},
+    deviceWrappedKeys:{'tamper-owner--phone':'owner-phone'},
+    accountWrappedKeys:{'tamper-owner':wrapper('owner-recovery')},
+    allowedUsers:['tamper-owner','tamper-staff'],createdAt:1,updatedAt:1};
+  await assertSucceeds(setDoc(doc(owner,`privateEntries/${id}`),entry));
+  const target=doc(staff,`privateEntries/${id}`);
+  await assertFails(updateDoc(target,{wrappedKeys:{...entry.wrappedKeys,'tamper-owner':'garbage'}}));
+  await assertFails(updateDoc(target,{accountWrappedKeys:{'tamper-owner':wrapper('garbage')}}));
+  await assertFails(updateDoc(target,{accountWrappedKeys:deleteField()}));
+  await assertFails(updateDoc(target,{deviceWrappedKeys:{'tamper-owner--phone':'garbage'}}));
+  await assertFails(updateDoc(target,{deviceWrappedKeys:{}}));
+  // SecureDocumentRepository.ensureRecipientsHaveAccess: staff bring an escalated admin in.
+  await assertSucceeds(updateDoc(target,{
+    wrappedKeys:{...entry.wrappedKeys,'tamper-admin':'admin-key'},
+    allowedUsers:['tamper-owner','tamper-staff','tamper-admin'],
+    accountWrappedKeys:{...entry.accountWrappedKeys,'tamper-staff':wrapper('staff-recovery'),'tamper-admin':wrapper('admin-recovery')},
+    updatedAt:serverTimestamp()}));
+  // SecureDocumentRepository.unwrapEntryKey: a recovered reader saves a copy for their new phone.
+  await assertSucceeds(updateDoc(target,{
+    deviceWrappedKeys:{...entry.deviceWrappedKeys,'tamper-staff--new-phone':'staff-phone'},updatedAt:serverTimestamp()}));
+  // The owner may still replace every key and remove people.
+  await assertSucceeds(setDoc(doc(owner,`privateEntries/${id}`),{...entry,ciphertext:'edited',
+    wrappedKeys:{'tamper-owner':'new-owner-key'},deviceWrappedKeys:{},accountWrappedKeys:{},allowedUsers:['tamper-owner']}));
+});
+
+test('group members cannot replace working chat keys or remove recovery copies of others', async () => {
+  const ids=Array.from({length:12},(_,index)=>`keyed-${index}`);
+  const usernames=Object.fromEntries(ids.map((uid,index)=>[uid,`keyed_person_${index}`]));
+  const publicKeys=Object.fromEntries(ids.map(uid=>[uid,`${uid}-key`]));
+  const wrapped=Object.fromEntries(ids.map(uid=>[uid,`${uid}-wrap`]));
+  const path='conversations/keyed-group';
+  const member=env.authenticatedContext(ids[1],{email:'keyed_person_1@users.olive.invalid'}).firestore();
+  const recovery=uid=>({keyId:'123e4567-e89b-42d3-a456-426614174000',epoch:1,algorithm:'RSA-OAEP-256',wrappedKey:`${uid}-recovery`});
+  const seed=run=>env.withSecurityRulesDisabled(context=>run(context.firestore()));
+  await seed(async db=>{
+    for (const uid of ids) await setDoc(doc(db,`messageDirectory/${usernames[uid]}`),{uid,username:usernames[uid],publicKey:publicKeys[uid]});
+    for (const uid of ids.slice(0,2)) await setDoc(doc(db,`accountKeyDirectories/${uid}`),{ownerUid:uid,keyId:recovery(uid).keyId,epoch:1});
+    await setDoc(doc(db,path),{type:'GROUP',ownerUid:ids[0],friendshipId:'keyed-group',participantIds:ids,participantUsernames:usernames,
+      createdAt:1,updatedAt:1,lastMessage:'',lastMessageId:'',lastSenderUid:''});
+  });
+  const write=value=>updateDoc(doc(member,path),{...value,updatedAt:serverTimestamp()});
+  // First setup of a large group stays possible, but only with the key each person published.
+  await assertFails(write({roomKeys:wrapped,participantPublicKeys:{...publicKeys,[ids[2]]:'forged'}}));
+  await assertFails(write({roomKeys:wrapped,participantPublicKeys:{...publicKeys,[ids[5]]:'forged'}}));
+  await assertSucceeds(write({roomKeys:wrapped,participantPublicKeys:publicKeys}));
+  await assertSucceeds(write({lastMessage:'Secure message',lastMessageId:'m1',lastSenderUid:ids[1]}));
+
+  await assertFails(write({roomKeys:{...wrapped,[ids[0]]:'garbage'},participantPublicKeys:{...publicKeys,[ids[2]]:'forged'}}));
+  // Forging a later member's published key still cannot move anybody else's copy.
+  await assertFails(write({roomKeys:{...wrapped,[ids[0]]:'garbage'},participantPublicKeys:{...publicKeys,[ids[11]]:'forged'}}));
+  // Clearing the last message id would make the chat look empty and reopen the key reset path.
+  await assertFails(write({lastMessageId:''}));
+
+  // A member whose published key really changed is given a new copy; nobody else's copy moves.
+  await seed(db=>updateDoc(doc(db,`messageDirectory/${usernames[ids[2]]}`),{publicKey:'rotated'}));
+  const rotated={...publicKeys,[ids[2]]:'rotated'};
+  await assertFails(write({roomKeys:{...wrapped,[ids[2]]:'new-wrap',[ids[0]]:'garbage'},participantPublicKeys:rotated}));
+  await assertSucceeds(write({roomKeys:{...wrapped,[ids[2]]:'new-wrap'},participantPublicKeys:rotated}));
+
+  // Someone added later receives a copy through the same write.
+  await seed(async db=>{
+    await setDoc(doc(db,'messageDirectory/keyed_late'),{uid:'keyed-late',username:'keyed_late',publicKey:'late-key'});
+    await updateDoc(doc(db,path),{participantIds:[...ids,'keyed-late'],participantUsernames:{...usernames,'keyed-late':'keyed_late'}});
+  });
+  await assertSucceeds(write({roomKeys:{...wrapped,[ids[2]]:'new-wrap','keyed-late':'late-wrap'},
+    participantPublicKeys:{...rotated,'keyed-late':'late-key'}}));
+
+  const copies=Object.fromEntries(ids.slice(0,3).map(uid=>[uid,recovery(uid)]));
+  await assertSucceeds(write({accountRoomKeys:copies}));
+  await assertFails(write({accountRoomKeys:{}}));
+  await assertFails(write({accountRoomKeys:{[ids[1]]:recovery(ids[1])}}));
+  // Current apps re-wrap every copy whenever they open a chat, so a refresh must keep working.
+  await assertSucceeds(write({accountRoomKeys:{...copies,[ids[0]]:{...recovery(ids[0]),wrappedKey:'fresh'}}}));
+  // A leftover copy for somebody who is no longer in the chat may still be dropped.
+  await seed(db=>updateDoc(doc(db,path),{'accountRoomKeys.gone':recovery('gone')}));
+  await assertSucceeds(write({accountRoomKeys:copies}));
+});
+
+test('a profile cannot claim an organization role its sign-in does not have', async () => {
+  const user=env.authenticatedContext('role-user',{email:'alice_user@users.olive.invalid',role:'USER'}).firestore();
+  const target=doc(user,'users/role-user');
+  await assertSucceeds(setDoc(target,{...profile,role:'USER'}));
+  for (const role of ['STAFF','ADMIN']) {
+    await assertFails(setDoc(target,{...profile,role}));
+    await assertFails(setDoc(target,{...profile,role,triggerHash:''}));
+  }
+  const noClaim=env.authenticatedContext('role-none',{email:'alice_user@users.olive.invalid'}).firestore();
+  await assertFails(setDoc(doc(noClaim,'users/role-none'),{...profile,role:'ADMIN'}));
+  const staff=env.authenticatedContext('role-staff',{email:'staff@example.ca',role:'STAFF'}).firestore();
+  await assertSucceeds(setDoc(doc(staff,'users/role-staff'),{...profile,role:'STAFF',triggerHash:''}));
+  await assertFails(setDoc(doc(staff,'users/role-staff'),{...profile,role:'ADMIN',triggerHash:''}));
+  await assertSucceeds(setDoc(target,{...profile,abuserName:'Name',coverType:'notes',cover_app:'NOTES',phone:'555-0100'}));
+  for (const field of ['abuserName','coverType','cover_app','phone']) {
+    await assertFails(setDoc(target,{...profile,[field]:'x'.repeat(501)}));
+    await assertFails(setDoc(target,{...profile,[field]:5}));
+  }
+});
+
+test('staff and admins publish a messaging key only under their own username', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(),'accountDirectory/real_staff'),{uid:'real-staff',username:'real_staff',role:'STAFF'});
+    await setDoc(doc(context.firestore(),'accountDirectory/new_victim'),{uid:'new-victim',username:'new_victim',role:'USER'});
+  });
+  const row=(uid,username)=>({uid,username,publicKey:'key',updatedAt:serverTimestamp()});
+  const staff=env.authenticatedContext('real-staff',{email:'staff@example.ca',role:'STAFF'}).firestore();
+  for (const role of ['STAFF','ADMIN']) {
+    const other=env.authenticatedContext('other-org',{email:'other@example.ca',role}).firestore();
+    for (const name of ['real_staff','new_victim','unclaimed_name'])
+      await assertFails(setDoc(doc(other,`messageDirectory/${name}`),row('other-org',name)));
+  }
+  await assertFails(setDoc(doc(staff,'messageDirectory/new_victim'),row('real-staff','new_victim')));
+  await assertSucceeds(getDoc(doc(staff,'messageDirectory/real_staff')));
+  await assertSucceeds(setDoc(doc(staff,'messageDirectory/real_staff'),row('real-staff','real_staff'),{merge:true}));
+  await assertSucceeds(setDoc(doc(staff,'messageDirectory/real_staff'),{...row('real-staff','real_staff'),publicKey:'next'},{merge:true}));
+  // Accounts signed in with the older internal address do not need a directory entry.
+  const legacy=env.authenticatedContext('legacy-staff',{email:'legacy_staff@staff.olive.invalid',role:'STAFF'}).firestore();
+  await assertSucceeds(setDoc(doc(legacy,'messageDirectory/legacy_staff'),row('legacy-staff','legacy_staff')));
+});
+
+test('a large ticket with every optional field can still refresh its keys', async () => {
+  const ids=Array.from({length:14},(_,index)=>`large-${index}`);
+  const usernames=Object.fromEntries(ids.map((uid,index)=>[uid,`large_person_${index}`]));
+  const keys=suffix=>Object.fromEntries(ids.map(uid=>[uid,`${uid}-${suffix}`]));
+  const id='support-large-0-ticket';
+  const recovery=suffix=>Object.fromEntries(ids.map(uid=>[uid,
+    {keyId:'123e4567-e89b-42d3-a456-426614174000',epoch:1,algorithm:'RSA-OAEP-256',wrappedKey:`${uid}-${suffix}`}]));
+  await env.withSecurityRulesDisabled(async context => {
+    const db=context.firestore();
+    for (const uid of ids) {
+      await setDoc(doc(db,`messageDirectory/${usernames[uid]}`),{uid,username:usernames[uid],publicKey:`${uid}-new`});
+      await setDoc(doc(db,`accountKeyDirectories/${uid}`),{ownerUid:uid,keyId:'123e4567-e89b-42d3-a456-426614174000',epoch:1});
+    }
+    await setDoc(doc(db,`conversations/${id}`),{type:'SUPPORT',ownerUid:ids[0],staffUid:ids[1],adminUid:ids[2],
+      supportOrigin:'SUPPORT',supportTag:'NEEDS_ADMIN',ticketNumber:4,requestSource:'GROUP_CHAT',sourceConversationId:'source',
+      supportConversationId:'other',staffClockedOutAt:5,staffHandoverChoice:'WAIT',friendshipId:id,participantIds:ids,
+      participantUsernames:usernames,createdAt:1,updatedAt:1,lastMessage:'Secure message',lastMessageId:'m1',lastSenderUid:ids[0],
+      roomKeys:keys('old-wrap'),participantPublicKeys:keys('old'),accountRoomKeys:recovery('old')});
+  });
+  const member=env.authenticatedContext(ids[13],{email:'large_person_13@users.olive.invalid'}).firestore();
+  const write=value=>updateDoc(doc(member,`conversations/${id}`),{...value,updatedAt:serverTimestamp()});
+  await assertSucceeds(write({roomKeys:keys('new-wrap'),participantPublicKeys:keys('new')}));
+  await assertSucceeds(write({accountRoomKeys:recovery('fresh')}));
+  await assertSucceeds(write({lastMessage:'Secure message',lastMessageId:'m2',lastSenderUid:ids[13]}));
 });

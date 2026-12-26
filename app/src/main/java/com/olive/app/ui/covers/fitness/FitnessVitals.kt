@@ -22,6 +22,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.TrendingDown
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Watch
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,6 +63,7 @@ import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.LightSage
 import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.Muted
+import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.oliveReadableTint
 import com.olive.app.ui.shared.oliveScrollbar
@@ -155,6 +162,7 @@ internal fun FitnessVitalsPage(
                     }
                 )
             }
+            item { VitalsGrid(null) }
         }
     }
 }
@@ -487,22 +495,24 @@ private fun WatchStatusCard(vitals: HeartRateVitals, watchConnected: Boolean) {
  * Shows peak, lowest, resting, and average heart rate for the selected day.
  */
 @Composable
-private fun VitalsGrid(vitals: HeartRateVitals) {
+private fun VitalsGrid(vitals: HeartRateVitals?) {
     val bpm = stringResource(R.string.fitness_bpm)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             VitalsMetricCard(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.fitness_peak_heart_rate),
+                icon = Icons.AutoMirrored.Outlined.TrendingUp,
                 tint = OliveTileColor.Rose,
-                value = vitals.peakBpm.toString(),
+                value = vitals?.peakBpm?.toString() ?: "—",
                 unit = bpm,
             )
             VitalsMetricCard(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.fitness_lowest_heart_rate),
+                icon = Icons.AutoMirrored.Outlined.TrendingDown,
                 tint = OliveTileColor.Sky,
-                value = vitals.lowestBpm.toString(),
+                value = vitals?.lowestBpm?.toString() ?: "—",
                 unit = bpm,
             )
         }
@@ -510,15 +520,17 @@ private fun VitalsGrid(vitals: HeartRateVitals) {
             VitalsMetricCard(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.fitness_resting_heart_rate),
+                icon = Icons.Outlined.Bedtime,
                 tint = OliveTileColor.Teal,
-                value = vitals.restingBpm?.toString() ?: "—",
+                value = vitals?.restingBpm?.toString() ?: "—",
                 unit = bpm,
             )
             VitalsMetricCard(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.fitness_average_heart_rate),
+                icon = Icons.Outlined.FavoriteBorder,
                 tint = OliveTileColor.Plum,
-                value = vitals.averageBpm.toString(),
+                value = vitals?.averageBpm?.toString() ?: "—",
                 unit = bpm,
             )
         }
@@ -536,6 +548,7 @@ private fun VitalsGrid(vitals: HeartRateVitals) {
 private fun VitalsMetricCard(
     modifier: Modifier,
     label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     tint: Color,
     value: String,
     unit: String,
@@ -555,7 +568,7 @@ private fun VitalsMetricCard(
         ) {
             val accent = oliveReadableTint(tint, FitnessSurface)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(12.dp).background(accent, CircleShape))
+                OliveIconBadge(icon, tint, 32.dp)
                 Text(label, color = Muted, style = MaterialTheme.typography.labelLarge)
             }
             Text(
@@ -583,11 +596,14 @@ private fun WatchMessageCard(message: String) {
         border = FitnessCardBorder,
         elevation = FitnessCardElevation,
     ) {
-        Text(
-            text = message,
-            modifier = Modifier.padding(16.dp),
-            color = Ink,
-        )
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OliveIconBadge(Icons.Outlined.Watch, OliveTileColor.Rose, 56.dp)
+            Text(text = message, color = Ink, textAlign = TextAlign.Center)
+        }
     }
 }
 

@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
@@ -667,7 +668,18 @@ private fun FoodLibraryRow(food: NutritionFood, enabled: Boolean, onOpen: () -> 
                     .filter(String::isNotBlank).joinToString(" · "))
             },
             modifier = Modifier.clickable(enabled = enabled, onClickLabel = stringResource(R.string.add_to_diary), onClick = onOpen),
-            trailingContent = onRemove?.let { remove -> { FoodBookmark(true, enabled, remove) } },
+            trailingContent = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.clearAndSetSemantics { }) { FitnessAddMark() }
+                    if (onRemove != null) FitnessOverflowMenu(enabled) { close ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.nutrition_unsave_food)) },
+                            leadingIcon = { com.olive.app.ui.shared.LocalizedIcon(Icons.Outlined.Bookmark, null) },
+                            onClick = { close(); onRemove() },
+                        )
+                    }
+                }
+            },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
     }

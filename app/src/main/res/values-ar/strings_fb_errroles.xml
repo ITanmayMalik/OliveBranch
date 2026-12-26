@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="err_org_profile_finish">تعذر إكمال ملفك الشخصي.</string>
+    <string name="err_org_profile_save">تعذر حفظ ملفك الشخصي.</string>
+    <string name="err_account_create">تعذر إنشاء الحساب.</string>
+    <string name="err_username_taken">اسم المستخدم هذا مستخدم بالفعل. اختر اسمًا آخر.</string>
+    <string name="err_account_delete">تعذر حذف الحساب.</string>
+    <string name="err_accounts_load">تعذر تحميل الحسابات.</string>
+    <string name="err_staff_load">تعذر تحميل الموظفين.</string>
+    <string name="err_summary_load">تعذر تحميل إجماليات لوحة التحكم.</string>
+    <string name="err_shift_load">تعذر تحميل ورديتك.</string>
+    <string name="err_shift_save">تعذر تحديث ورديتك.</string>
+    <string name="err_shift_extend_only">يمكنك فقط تمديد وردية جارية. اختر وقت انتهاء لاحقًا.</string>
+    <string name="err_shift_start_first">ابدأ وردية قبل تسجيل الانصراف.</string>
+    <string name="err_shift_chats">لم يتم تحديث بعض المحادثات. حاول مرة أخرى.</string>
+    <string name="err_ticket_closed">هذه التذكرة مغلقة.</string>
+    <string name="err_no_staff_to_wait">لا يوجد موظف لانتظاره. اطلب موظفًا آخر.</string>
+    <string name="err_alerts_refresh">تعذر تحديث طلبات الطوارئ.</string>
+    <string name="err_alert_update">تعذر تحديث طلب الطوارئ هذا.</string>
+    <string name="err_location_load">تعذر تحميل الموقع.</string>
+    <string name="err_map_load">تعذر تحميل المواقع المباشرة.</string>
+    <string name="err_safety_sync">تعذرت مزامنة تفاصيل خطة السلامة.</string>
+    <string name="err_sync_plan_first">زامن الخطة قبل مشاركتها.</string>
+    <string name="err_open_shared_entry">تعذر فتح هذا الإدخال المشترك. %1$s</string>
+</resources>

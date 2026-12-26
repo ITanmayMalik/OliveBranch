@@ -80,6 +80,48 @@ class SessionConversationDeliveryTest {
     }
 
     @Test
+    fun aMessageTypedBeforeTheChatHasAKeyWaitsLockedAndIsSentOnceTheKeyArrives() = runBlocking<Unit> {
+        Fixture().use { t ->
+            val waiting = ChatConversation(
+                "support-1", "support-1", listOf("owner"), mapOf("owner" to "fixture_owner"),
+                type = "SUPPORT", ownerUid = "owner",
+            )
+            t.r.state.conversations = listOf(waiting)
+            t.r.conversationActions.openConversation(waiting)
+            val accepted = CompletableDeferred<Unit>()
+            t.r.conversationActions.sendMessage("Typed before staff joined") { accepted.complete(Unit) }
+            t.f.await { accepted.isCompleted && t.r.state.chatMessages.size == 1 }
+            assertEquals(MessageDeliveryStatus.QUEUED, t.r.state.chatMessages.single().deliveryStatus)
+            assertEquals("Typed before staff joined", t.r.messageOutbox.held("owner").single().body)
+            assertTrue(t.r.messageOutbox.all("owner").isEmpty())
+
+            val joined = waiting.copy(
+                participantIds = listOf("owner", "friend"),
+                participantUsernames = mapOf("owner" to "fixture_owner", "friend" to "friend_fixture"),
+            )
+            `when`(t.f.messaging.prepareTicketParticipantNames(joined.id)).thenReturn(joined.participantUsernames)
+            `when`(t.f.messaging.searchUsers("friend_fixture", "owner")).thenReturn(emptyList())
+            `when`(t.f.secureChat.existingRoomKey(joined.id, "owner")).thenReturn(t.key)
+            t.r.state.conversations = listOf(joined)
+            t.r.state.activeConversation = joined
+            t.r.conversationActions.flushHeld(listOf(joined))
+            t.f.await { t.r.messageOutbox.all("owner").size == 1 && t.r.messageOutbox.held("owner").isEmpty() }
+            val queued = t.r.messageOutbox.all("owner").single()
+            assertEquals("Typed before staff joined", EncryptionUtils.decryptText(queued.ciphertext, t.key))
+        }
+    }
+
+    @Test
+    fun heldMessagesBelongToOneAccountAndArePurgedWithIt() = runBlocking<Unit> {
+        Fixture().use { t ->
+            t.r.messageOutbox.hold("owner", HeldMessage("one", "chat", "Synthetic", 1))
+            assertTrue(t.r.messageOutbox.held("other").isEmpty())
+            t.r.messageOutbox.purge("owner")
+            assertTrue(t.r.messageOutbox.held("owner").isEmpty())
+        }
+    }
+
+    @Test
     fun retryAndDiscardOperateOnlyOnTheOwnersFailedQueueHead() = runBlocking<Unit> {
         Fixture().use { t ->
             t.open()
@@ -104,7 +146,7 @@ class SessionConversationDeliveryTest {
             t.open()
             t.failure("Access denied")
             assertFalse(t.r.conversationActions.loadingConversation)
-            assertTrue(t.r.state.message.orEmpty().contains("unable_to_load_this_conversation"))
+            assertTrue(t.r.state.message.orEmpty().contains("fb_errchat_load_chat error_reason_unknown"))
         }
     }
 
@@ -131,7 +173,7 @@ class SessionConversationDeliveryTest {
             t.f.await { !t.r.state.messagingBusy }
             assertNull(t.r.activeRoomKey)
             assertTrue(t.r.state.chatMessages.isEmpty())
-            assertEquals("unable_to_open_secure_conversation", t.r.state.message)
+            assertEquals("fb_errchat_open_chat error_reason_denied", t.r.state.message)
         }
     }
 
@@ -245,7 +287,7 @@ class SessionConversationDeliveryTest {
 
             assertNull(t.r.activeRoomKey)
             assertNull(t.r.state.deviceLockRequest)
-            assertEquals("unable_to_open_secure_conversation", t.r.state.message)
+            assertEquals("fb_errchat_no_key", t.r.state.message)
             verify(t.f.secureChat, times(1)).hasAccountRoomKey(t.chat.id, "owner")
         }
     }

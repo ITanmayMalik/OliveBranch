@@ -25,6 +25,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import com.google.firebase.FirebaseTooManyRequestsException
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.ArgumentMatchers.eq
@@ -151,7 +153,7 @@ class AccountSessionAndSettingsDeepTest {
             settings.saveSettings("Alex Updated", "None", "", "1995-05-05", "Note", validAddress, email = "alex@example.com", emailCommunicationConsent = true)
             f.await { !f.runtime.state.busy }
             assertTrue(f.runtime.state.pendingSync)
-            assertEquals("saved_on_this_device_cloud_sync_failed_retry_when_connected", f.runtime.state.message)
+            assertEquals("err_sync error_reason_unknown", f.runtime.state.message)
 
             // Sync retry succeeds
             Mockito.doAnswer { }.`when`(f.accounts)
@@ -199,6 +201,23 @@ class AccountSessionAndSettingsDeepTest {
             assertEquals("ui_use_8_24_characters_with_a_letter_number_and_special_character", f.runtime.state.message)
             settings.changePassword("oldPass!", "Strong!1234", "Mismatch!1234")
             assertEquals("the_new_passwords_do_not_match", f.runtime.state.message)
+
+            // Each failure names its own cause, and only a wrong password reads as a wrong password.
+            for ((failure, expected) in listOf(
+                FirebaseAuthInvalidCredentialsException("ERROR_WRONG_PASSWORD", "Synthetic detail") to "err_current_password",
+                IllegalStateException("Current password is incorrect") to "err_current_password",
+                FirebaseTooManyRequestsException("Synthetic detail") to "err_password_change error_reason_too_many",
+                IllegalStateException("Sign in again before changing your password") to
+                    "err_password_change error_reason_signed_out",
+            )) {
+                Mockito.doAnswer { throw failure }.`when`(f.accounts)
+                    .changePassword(any<AccountIdentity>() ?: dummyId, anyString() ?: "", anyString() ?: "")
+                settings.changePassword("oldPass!", "Strong!1234", "Strong!1234")
+                f.await { !f.runtime.state.busy }
+                assertEquals(expected, f.runtime.state.message)
+            }
+            Mockito.doAnswer { }.`when`(f.accounts)
+                .changePassword(any<AccountIdentity>() ?: dummyId, anyString() ?: "", anyString() ?: "")
 
             settings.changePassword("oldPass!", "Strong!1234", "Strong!1234")
             f.await { !f.runtime.state.busy }

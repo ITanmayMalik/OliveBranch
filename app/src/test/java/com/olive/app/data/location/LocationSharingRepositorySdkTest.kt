@@ -59,7 +59,7 @@ class LocationSharingRepositorySdkTest {
         )
         `when`(snapshot.children).thenReturn(rows)
         val updates = mutableListOf<List<MapLocationPoint>>()
-        val errors = mutableListOf<String>()
+        val errors = mutableListOf<Throwable>()
         val subscription = AdminLocationRepository { database }.observe({ updates += it }, { errors += it })
         val ignored = mock(ValueEventListener::class.java)
         verify(feed).addValueEventListener(listener.capture() ?: ignored)
@@ -71,7 +71,11 @@ class LocationSharingRepositorySdkTest {
         assertEquals(4.5f, updates.single().first().accuracy)
         val cancelled = DatabaseError.fromCode(DatabaseError.PERMISSION_DENIED)
         listener.value.onCancelled(cancelled)
-        assertEquals(listOf(cancelled.message), errors)
+        assertEquals(listOf(cancelled.message), errors.map { it.message })
+        assertEquals(
+            com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED,
+            (errors.single() as com.google.firebase.firestore.FirebaseFirestoreException).code,
+        )
         subscription.close()
         verify(feed).removeEventListener(listener.value)
     }

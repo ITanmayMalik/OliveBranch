@@ -1,7 +1,7 @@
 // Admins: lets admins list and manage organization accounts.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {auth, db, bucket, FieldValue} = require("./firebaseAdminClient");
-const {text, normalizedUsername, normalizedRole, validEmail, validPassword, signInEmail, isTemporaryEmail, profileComplete, defaultProfile, roleFromUser} = require("./accountPolicy");
+const {text, normalizedUsername, normalizedRole, validEmail, validPassword, signInEmail, isTemporaryEmail, profileComplete, defaultProfile, roleFromUser, protectedAccount} = require("./accountPolicy");
 const {writeProfile, saveOrganizationLogin, requireAdmin, usernameExistsGlobally, listEveryUser} = require("./accountStorage");
 
 // Reads a Firestore aggregate so dashboard totals never download the matching documents.
@@ -66,6 +66,8 @@ exports.adminListAccounts = onCall(async (request) => {
   const settings = view === "STAFF" && staffUids.length ?
     await db.getAll(...staffUids.map(uid => db.collection("safetyStaff").doc(uid))) : [];
   const settingsByUid = new Map(settings.map(document => [document.id, document.data()]));
+  // Delete is refused for reserved usernames and owner or protected claims, so those are marked here too.
+  const usersByUid = new Map((await listEveryUser()).map(user => [user.uid, user]));
   const accounts = rows.map(value => {
     const role = value.role;
     const workload = workloads.get(value.uid) || {};
@@ -78,7 +80,8 @@ exports.adminListAccounts = onCall(async (request) => {
       email: text(value.contactEmail || (isTemporaryEmail(value.loginAlias) ? "" : value.loginAlias), 254),
       phone: text(value.phone, 40),
       profileComplete: value.profileComplete === true,
-      protected: value.uid === request.auth.uid || value.protected === true,
+      protected: value.uid === request.auth.uid || value.protected === true ||
+        protectedAccount(usersByUid.get(value.uid), value.username),
       assignedUsers: role === "STAFF" ? (settingsByUid.get(value.uid)?.activeCount || 0) : 0,
       safetyPlans: role === "STAFF" ? (workload.safetyPlans || 0) : 0,
       completedSafetyPlans: role === "STAFF" ? (workload.completedSafetyPlans || 0) : 0,

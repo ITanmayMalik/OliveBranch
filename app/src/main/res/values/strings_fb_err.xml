@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Why something failed. Shown on every screen, cover apps included, so none of these names the private app. -->
+    <string name="error_reason_offline">You are offline. Connect to the internet, then try again.</string>
+    <string name="error_reason_timeout">This took too long. Check your internet connection, then try again.</string>
+    <string name="error_reason_unavailable">The service is not answering. Check your internet connection, or try again in a few minutes.</string>
+    <string name="error_reason_denied">This account is not allowed to do that. If that seems wrong, sign out and sign in again.</string>
+    <string name="error_reason_phone_permission">Your phone blocked this. Allow it under app permissions in Android Settings, then try again.</string>
+    <string name="error_reason_signed_out">Your sign-in has ended. Sign in again, then try once more.</string>
+    <string name="error_reason_not_found">This is no longer there. Refresh the page, then try again.</string>
+    <string name="error_reason_exists">That is already in use. Choose a different one.</string>
+    <string name="error_reason_too_large">This is too large. Choose something smaller, then try again.</string>
+    <string name="error_reason_storage_full">Your phone is out of space. Free some space, then try again.</string>
+    <string name="error_reason_too_many">Too many tries. Wait a few minutes, then try again.</string>
+    <string name="error_reason_credentials">The sign-in details do not match. Check them, then try again.</string>
+    <string name="error_reason_weak_password">That password is too easy to guess. Choose a longer one with letters, numbers and symbols.</string>
+    <string name="error_reason_rejected">Something in this request was not accepted. Check what you entered, then try again.</string>
+    <string name="error_reason_changed">This changed or is not ready yet. Refresh the page, then try again.</string>
+    <string name="error_reason_unknown">The app ran into a problem it did not expect. Close the app, open it and try again. If it keeps happening, update the app.</string>
+    <!-- Joins what failed with why. -->
+    <string name="error_with_reason">%1$s %2$s</string>
+    <!-- What failed. Each is followed by one of the reasons above. -->
+    <string name="err_sign_in">You could not be signed in.</string>
+    <string name="err_create_account">Account setup did not finish.</string>
+    <string name="err_profile_setup">Your account is ready, but your profile was not saved.</string>
+    <string name="err_pin_save">Your PIN was not saved.</string>
+    <string name="err_trigger_save">Your trigger word was not saved.</string>
+    <string name="err_account_settings">Your account settings were not saved.</string>
+    <string name="err_profile_save">Your profile changes were not saved.</string>
+    <string name="err_email_choice">This email change could not be confirmed.</string>
+    <string name="err_cover_change">Your cover app was not changed.</string>
+    <string name="err_sync">Saved on this phone, but not online yet.</string>
+    <string name="err_refresh_account">Your latest account changes did not load.</string>
+    <string name="err_password_change">Your password was not changed.</string>
+    <string name="err_entry_settings">Your entry settings were not changed.</string>
+    <string name="err_cover_send">That was not sent.</string>
+    <string name="err_photo_save">That picture was not saved.</string>
+    <string name="err_update_download">The update did not download.</string>
+    <!-- Messages that already hold both the reason and the next step. -->
+    <string name="err_login_mismatch">That username and password do not match. Check both, then try again.</string>
+    <string name="err_account_type">This account is a different type. Go back and choose its account type, then sign in.</string>
+    <string name="err_username_new">Use 8–24 letters, numbers or underscores, with at least 1 letter.</string>
+    <string name="err_username_existing">Check the username. It has 4–24 letters, numbers or underscores.</string>
+    <string name="err_email_login">Check the email address. It looks like name@example.com.</string>
+    <string name="err_password_missing">Enter your password.</string>
+    <string name="err_current_password">Your current password is not right. Check it, then try again.</string>
+    <string name="err_photo_unreadable">That picture could not be read. Choose a JPG or PNG picture.</string>
+    <string name="err_photo_picker">Your phone did not open its photo picker. Take a photo instead.</string>
+    <string name="err_update_server">The update is not on the server right now. Try again in a few minutes.</string>
+    <string name="err_update_damaged">The update arrived damaged and was not used. Download it again.</string>
+    <string name="err_update_settings">Your phone did not open this setting. In Android Settings, allow this app to install apps, then try again.</string>
+    <string name="err_update_installer">Your phone has no app installer it can open. Restart the phone, then try again.</string>
+    <string name="err_update_open">The update page did not open. Close the app, open it, then try again.</string>
+</resources>

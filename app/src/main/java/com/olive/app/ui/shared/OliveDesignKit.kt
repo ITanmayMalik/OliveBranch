@@ -1,9 +1,6 @@
 // Shared page building blocks: titles, grouped sections, rows, tiles, and feature cards.
 package com.olive.app.ui.shared
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,7 +40,6 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -128,10 +124,13 @@ internal fun oliveFreshTint(tint: Color, saturation: Float = .58f, value: Float 
  */
 internal val LocalPrivateBarFooter = compositionLocalOf<(@Composable () -> Unit)?> { null }
 
+/** Height of every page header. It holds the 56dp Quick Exit with 4dp above and below. */
+internal val OliveHeaderHeight = 64.dp
+
 /**
- * Compact 56dp top bar shared across private pages. Transitions smoothly to a lifted surface with a
- * bottom hairline once scrolled, honoring the system reduced-motion setting. Inside the private frame
- * the bar also shows the frame's footer under its title, so the title stays the first line.
+ * Top bar shared across private pages. It keeps the page background while content scrolls under it, so
+ * [scrolled] changes nothing. Inside the private frame it also shows the frame's footer under its title,
+ * so the title stays the first line.
  */
 @Composable
 internal fun OliveTopBar(
@@ -141,17 +140,10 @@ internal fun OliveTopBar(
     leading: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    val context = LocalContext.current
-    val motion = remember(context) { isMotionEnabled(context) }
-    val barColor by animateColorAsState(
-        targetValue = if (scrolled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.background,
-        animationSpec = if (motion) tween(180) else snap(),
-        label = "Olive top bar color",
-    )
-    Surface(color = barColor, modifier = modifier.fillMaxWidth(), shadowElevation = if (scrolled) 3.dp else 0.dp) {
+    Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxWidth()) {
         Column {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = OliveSpace.lg)
+                Modifier.fillMaxWidth().heightIn(min = OliveHeaderHeight).padding(horizontal = OliveSpace.lg)
                     .padding(end = LocalTopEndReserve.current),
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,

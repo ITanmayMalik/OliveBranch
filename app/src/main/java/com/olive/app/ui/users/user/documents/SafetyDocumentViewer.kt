@@ -71,6 +71,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
+import com.olive.app.ui.users.shared.camera.followSecureWindow
 import java.io.File
 import java.util.zip.ZipFile
 import kotlin.math.abs
@@ -416,6 +417,7 @@ private fun VideoViewer(file: File) {
     Box(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.Center) {
         AndroidView(factory = {
             VideoView(context).apply {
+                followSecureWindow(context)
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT

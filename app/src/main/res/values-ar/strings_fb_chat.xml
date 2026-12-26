@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_call">اتصال</string>
+    <string name="chat_call_voice">صوت</string>
+    <string name="chat_call_video">فيديو</string>
+</resources>

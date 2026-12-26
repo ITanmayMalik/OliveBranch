@@ -251,8 +251,7 @@ class PrivacySecurityFlowTest : OliveUiTestBase() {
         click("change_password")
         compose.waitUntil(30_000) {
             compose.onAllNodesWithText(
-                "Unable to change the password.",
-                substring = true
+                "Your current password is not right. Check it, then try again."
             ).fetchSemanticsNodes().isNotEmpty()
         }
         fill("current_password", "test-password-123")

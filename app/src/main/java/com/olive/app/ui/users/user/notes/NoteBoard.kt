@@ -1,4 +1,4 @@
-// The staggered notes board: search, filters, pinned and other cards, and the quick note bar.
+// The staggered notes board: search, filters, pinned and other cards.
 package com.olive.app.ui.users.user.notes
 
 import androidx.compose.foundation.layout.Arrangement
@@ -80,8 +80,6 @@ internal class NoteBoardActions(
     val onShare: (PrivateEntry) -> Unit,
     val onNewNote: () -> Unit,
     val onNewIncident: () -> Unit,
-    val onQuickNote: (String) -> Unit,
-    val onSaveQuickNote: () -> Unit,
 )
 
 /** One card per row once text is large, so titles are not squeezed. Wide screens get extra columns. */
@@ -100,8 +98,6 @@ private fun boardColumns(gridView: Boolean): Int {
  * Keep-style board of the user's own entries and those shared with them.
  *
  * @param trashedCount Entries waiting in the trash, shown on its button.
- * @param quickNote Unsaved text in the quick note bar.
- * @param quickNoteLifted Whether an Undo message is on screen, so the quick note bar moves above it.
  */
 @Composable
 internal fun NoteBoard(
@@ -111,8 +107,6 @@ internal fun NoteBoard(
     filter: NoteBoardFilter,
     selectedIds: Set<String>,
     trashedCount: Int,
-    quickNote: String,
-    quickNoteLifted: Boolean,
     actions: NoteBoardActions,
 ) {
     val ready = !session.loadingHistory && !session.historyLoadFailed
@@ -180,7 +174,7 @@ internal fun NoteBoard(
             }
             if (session.historyLoadFailed) {
                 item(key = "failed", span = wide) {
-                    AccessibleMessage(stringResource(R.string.account_history_load_failed))
+                    AccessibleMessage(stringResource(R.string.ft_notes_load_failed))
                 }
                 return@LazyVerticalStaggeredGrid
             }
@@ -227,15 +221,10 @@ internal fun NoteBoard(
             items(shared, key = { "shared_${it.entry.id}" }) { item ->
                 SharedCard(session, item, formatter, if (motion) Modifier.animateItem() else Modifier)
             }
-            if (!filter.active) item(key = "ideas", span = wide) { WorthWritingDown() }
+            // A hint for a blank board only, so it goes once any note exists.
+            val blank = session.privateEntries.none { it.deletedAt == null } && session.sharedPrivateEntries.isEmpty()
+            if (blank && !filter.active) item(key = "ideas", span = wide) { WorthWritingDown() }
         }
-        if (!selecting) QuickNoteBar(
-            text = quickNote,
-            enabled = !session.busy,
-            lifted = quickNoteLifted,
-            onTextChange = actions.onQuickNote,
-            onSave = actions.onSaveQuickNote,
-        )
     }
 }
 

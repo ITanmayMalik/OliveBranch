@@ -64,7 +64,7 @@ class SessionSecureSharingTest {
             `when`(f.messaging.searchUsers("friend_fixture", "owner")).thenReturn(emptyList())
             f.runtime.secureSharing.share(entry.copy(kind = PrivateEntryKind.Note))
             f.await { !f.runtime.state.messagingBusy }
-            assertEquals("unable_to_share_private_entry", f.runtime.state.message)
+            assertEquals("fb_errchat_share_no_user", f.runtime.state.message)
             assertEquals("Synthetic incident", entry.body)
         }
     }
@@ -83,7 +83,7 @@ class SessionSecureSharingTest {
             f.runtime.secureSharing.open("entry")
             f.await { !f.runtime.state.busy }
             assertNull(f.runtime.state.viewedSharedEntry)
-            assertEquals("unable_to_open_shared_entry", f.runtime.state.message)
+            assertEquals("err_open_shared_entry", f.runtime.state.message)
         }
     }
 
@@ -266,7 +266,8 @@ class SessionSecureSharingTest {
                 @Suppress("UNCHECKED_CAST")
                 val started = arguments[7] as (Long) -> Unit
                 started(1_800_000_000_000)
-                fixture.await { !runtime.state.messagingBusy }
+                // Sending saves the message on its own, so wait for it rather than for a busy flag.
+                fixture.await { runtime.messageOutbox.all("owner").isNotEmpty() }
                 val queued = runtime.messageOutbox.all("owner").single()
                 assertEquals(chat.id, queued.conversationId)
                 assertEquals("SHARED_LOCATION:1800000000000", EncryptionUtils.decryptText(queued.ciphertext, key))

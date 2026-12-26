@@ -4,7 +4,7 @@
     <string name="v4_pin_hint">4-6 位数字。请勿使用手机的 PIN。</string>
     <string name="v4_org_sign_in">请使用管理员提供的登录信息。</string>
     <string name="v4_exit_tip">快速退出会锁定并返回伪装应用。</string>
-    <string name="v4_photo_private">私密照片，仅您可见。</string>
+    <string name="v4_photo_private">您的聊天成员可见，工作人员和管理员不可见。</string>
     <string name="wt4_home_header_shortcuts">点头像打开我的个人资料，点齿轮打开设置。</string>
     <string name="wt4_home_profile_activity">账户活动、本导览和退出登录。</string>
     <string name="wt4_home_feature_grid">安全计划、消息、笔记和文件。</string>

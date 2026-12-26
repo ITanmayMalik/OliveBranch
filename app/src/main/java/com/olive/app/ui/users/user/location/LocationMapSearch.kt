@@ -1,7 +1,10 @@
 // Search for the map: the floating field, results that update while typing, and the chosen place.
 package com.olive.app.ui.users.user.location
 
-import androidx.compose.foundation.BorderStroke
+import com.olive.app.ui.users.shared.navigation.LocalQuickExit
+import com.olive.app.ui.shared.OliveSheet
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -80,7 +83,6 @@ import com.olive.app.ui.shared.OliveIconButton
 import com.olive.app.ui.shared.OliveLevel
 import com.olive.app.ui.shared.OliveOutlinedButton
 import com.olive.app.ui.shared.OlivePill
-import com.olive.app.ui.shared.OliveSegmented
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.OliveTint
@@ -264,7 +266,8 @@ internal fun MapSearchBar(
         shape = shape,
         color = RaisedPaper,
         contentColor = Ink,
-        border = if (open) BorderStroke(1.dp, OliveHairline) else null,
+        shadowElevation = if (open) 0.dp else MapShadow,
+        border = mapBorder(),
     ) {
         Column(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(start = OliveSpace.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -446,15 +449,33 @@ internal fun MapPlaceCard(
     }
 }
 
-/** Walking-only route mode control retained for existing callers; driving mode is no longer offered. */
+/**
+ * Asks how the user will travel before directions start.
+ *
+ * @param onPick Receives the chosen travel mode.
+ * @param onDismiss Closes the question without starting anything.
+ */
 @Composable
-internal fun MapRouteProfileSwitch(selected: RouteProfile, onSelect: (RouteProfile) -> Unit) {
-    OliveSegmented(
-        options = listOf(stringResource(R.string.location_route_walking)),
-        selectedIndex = 0,
-        onSelect = { onSelect(RouteProfile.WALKING) },
-        modifier = Modifier.testTag("map_route_profile"),
-    )
+internal fun TravelModeSheet(onPick: (RouteProfile) -> Unit, onDismiss: () -> Unit) {
+    OliveSheet(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.map_fb_travel_title),
+        quickExit = LocalQuickExit.current,
+    ) {
+        OliveButton(
+            onClick = { onPick(RouteProfile.WALKING) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("map_travel_walk"),
+        ) { MapButtonLabel(Icons.AutoMirrored.Outlined.DirectionsWalk, stringResource(R.string.location_route_walking)) }
+        OliveButton(
+            onClick = { onPick(RouteProfile.DRIVING) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("map_travel_drive"),
+        ) { MapButtonLabel(Icons.Outlined.DirectionsCar, stringResource(R.string.location_route_driving)) }
+    }
+}
+
+/** Whether the map's destination field is being typed in. Quick Exit stays out of the way meanwhile. */
+internal object MapSearchTyping {
+    var active by mutableStateOf(false)
 }
 
 /** Icon and label used inside the map's buttons. */

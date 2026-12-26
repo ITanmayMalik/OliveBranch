@@ -33,11 +33,9 @@
     <string name="zen_timer_detail">Sit with a calm scene.</string>
     <string name="zen_grounding">Five senses 5-4-3-2-1</string>
     <string name="zen_grounding_detail">Notice what is around you, one sense at a time.</string>
-    <string name="zen_grounding_close">Back to Today</string>
     <string name="zen_search">Find a practice</string>
     <string name="zen_search_empty">No practices found.</string>
     <string name="zen_practices">Practices</string>
-    <string name="zen_reflection_title">Today’s reflection</string>
     <string name="zen_week">Last 7 days</string>
     <string name="zen_day_minutes">%1$s: %2$s</string>
     <string name="zen_progress_start">Whenever you feel like it, even one breath is a start.</string>

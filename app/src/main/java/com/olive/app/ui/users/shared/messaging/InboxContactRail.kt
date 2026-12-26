@@ -119,12 +119,14 @@ internal fun InboxContactRail(
                 enabled = enabled,
                 onClick = { onOpen(entry) },
             ) {
-                InboxShapeAvatar(
-                    entry.name,
-                    size = RailAvatarSize,
-                    solid = entry.unread,
-                    symbol = entry.conversation?.let(::conversationSymbol),
-                )
+                ChatAvatar(entry.conversation, entry.friend?.uid ?: entry.conversation?.let(::directPeer), RailAvatarSize) {
+                    InboxShapeAvatar(
+                        entry.name,
+                        size = RailAvatarSize,
+                        solid = entry.unread,
+                        symbol = entry.conversation?.let(::conversationSymbol),
+                    )
+                }
             }
         }
     }

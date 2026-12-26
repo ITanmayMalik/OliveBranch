@@ -1,5 +1,8 @@
 package com.olive.app.ui.covers
 
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onNodeWithText
+import com.olive.app.R
 import android.app.Application
 import android.content.ComponentName
 import android.content.pm.PackageManager
@@ -91,5 +94,80 @@ class DiscreetCoverEntrySettingsDeepUiTest {
 
             assertEquals(1, emergency)
         }
+    }
+
+    @Test
+    fun signedOutCoverShowsALocalOnlyLoginThatNeverStoresThePassword() {
+        context.getSharedPreferences("cover_guest", 0).edit().clear().commit()
+        compose.setContent { OliveUiTestHost(privateDesign = false) { CoverGuestPanel() } }
+
+        compose.onNodeWithTag("cover_guest_submit").performClick()
+        compose.onNodeWithTag("cover_guest_profile").assertDoesNotExist()
+        compose.onNodeWithTag("cover_guest_mode_create", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText(context.getString(R.string.create_account)).performClick()
+        compose.onNodeWithTag("cover_guest_name").performTextInput("Jordan Lee")
+        compose.onNodeWithTag("cover_guest_email").performTextInput("jordan@example.com")
+        compose.onNodeWithTag("cover_guest_password").performTextInput("not-kept-123")
+        compose.onNodeWithTag("cover_guest_submit").performClick()
+
+        compose.onNodeWithTag("cover_guest_profile").assertExists()
+        val saved = context.getSharedPreferences("cover_guest", 0).all.values
+        assertEquals(setOf("Jordan Lee", "jordan@example.com"), saved.toSet())
+        compose.onNodeWithTag("cover_guest_sign_out").performClick()
+        compose.onNodeWithTag("cover_guest_sign_out_cancel").performClick()
+        compose.onNodeWithTag("cover_guest_profile").assertExists()
+        compose.onNodeWithTag("cover_guest_sign_out").performClick()
+        compose.onNodeWithTag("cover_guest_sign_out_confirm").performClick()
+        compose.onNodeWithTag("cover_guest_profile").assertDoesNotExist()
+        compose.onNodeWithTag("cover_guest_submit").assertExists()
+
+        // Signing back in with the same email brings the name back and still keeps no password.
+        compose.onNodeWithTag("cover_guest_email").performTextReplacement("jordan@example.com")
+        compose.onNodeWithTag("cover_guest_password").performTextInput("anything")
+        compose.onNodeWithTag("cover_guest_submit").performClick()
+        compose.onNodeWithText("Jordan Lee").assertExists()
+        assertEquals(
+            setOf("Jordan Lee", "jordan@example.com"),
+            context.getSharedPreferences("cover_guest", 0).all.values.toSet(),
+        )
+    }
+
+    @Test
+    fun newCoverAccountNeedsAValidEmailAndALongEnoughPassword() {
+        context.getSharedPreferences("cover_guest", 0).edit().clear().commit()
+        compose.setContent { OliveUiTestHost(privateDesign = false) { CoverGuestPanel() } }
+
+        compose.onNodeWithText(context.getString(R.string.create_account)).performClick()
+        compose.onNodeWithTag("cover_guest_name").performTextInput("Jordan Lee")
+        compose.onNodeWithTag("cover_guest_email").performTextInput("jordan")
+        compose.onNodeWithTag("cover_guest_password").performTextInput("short")
+        compose.onNodeWithTag("cover_guest_submit").performClick()
+
+        compose.onNodeWithTag("cover_guest_profile").assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.cover_acct_email_error)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.cover_acct_password_short)).assertExists()
+        assertEquals(emptyMap<String, Any>(), context.getSharedPreferences("cover_guest", 0).all)
+    }
+
+    @Test
+    fun signingOutOfACoverAccountOnlyHidesItUntilSignedInAgain() {
+        context.getSharedPreferences("cover_guest", 0).edit().clear().commit()
+        compose.setContent {
+            OliveUiTestHost(privateDesign = false) {
+                CoverGuestPanel("uid-1") { androidx.compose.material3.Text("Account details") }
+            }
+        }
+
+        compose.onNodeWithText("Account details").assertExists()
+        compose.onNodeWithTag("cover_guest_sign_out").performClick()
+        compose.onNodeWithTag("cover_guest_sign_out_confirm").performClick()
+        compose.onNodeWithText("Account details").assertDoesNotExist()
+
+        compose.onNodeWithTag("cover_guest_email").performTextInput("jordan@example.com")
+        compose.onNodeWithTag("cover_guest_password").performTextInput("anything")
+        compose.onNodeWithTag("cover_guest_submit").performClick()
+        compose.onNodeWithText("Account details").assertExists()
+        assertEquals(emptyMap<String, Any>(), context.getSharedPreferences("cover_guest", 0).all
+            .filterKeys { it != "signed_out" })
     }
 }

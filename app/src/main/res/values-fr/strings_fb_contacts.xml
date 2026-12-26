@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contacts_fb_address">Adresse (facultatif)</string>
+    <string name="contacts_fb_map">Carte</string>
+    <string name="contacts_fb_not_shared">Position non partagée</string>
+    <string name="contacts_fb_stay_marker">%1$s · Hébergement sûr</string>
+</resources>

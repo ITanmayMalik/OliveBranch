@@ -1,6 +1,8 @@
 // Shows the urgent emergency alert popup and its live location preview.
 package com.olive.app.ui.users.admin
 
+import androidx.compose.ui.platform.LocalContext
+import com.olive.app.data.errors.errorWithReason
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -165,6 +167,7 @@ internal fun EmergencyAlertDialog(
 internal fun EmergencyLocationPreview(session: SessionViewModel, ownerUid: String) {
     var points by remember(session.coverAccountId, ownerUid) { mutableStateOf(emptyList<MapLocationPoint>()) }
     var error by remember(session.coverAccountId, ownerUid) { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     var loading by remember(session.coverAccountId, ownerUid) { mutableStateOf(!session.localMode) }
     DisposableEffect(session.coverAccountId, ownerUid) {
         val subscription = if (session.localMode) null else session.emergencyResponses.observeLocations(
@@ -173,7 +176,7 @@ internal fun EmergencyLocationPreview(session: SessionViewModel, ownerUid: Strin
                 error = null
                 loading = false
             },
-            onError = { error = it; loading = false },
+            onError = { error = context.errorWithReason(R.string.err_location_load, it); loading = false },
         )
         onDispose { subscription?.close() }
     }

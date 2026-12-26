@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_roles_wt_plan_summary">اقرأ الخطط المشاركة معك.</string>
+    <string name="fb_roles_wt_plan_step_1">افتح خطة الأمان لمعرفة من شارك خطته معك.</string>
+    <string name="fb_roles_wt_plan_step_2">يمكنك قراءة الخطة المشاركة دون تغييرها.</string>
+    <string name="fb_roles_wt_plan_step_3">يمكن لمن شارك الخطة إيقاف المشاركة في أي وقت.</string>
+    <string name="fb_roles_wt_settings_summary">حسابك والأذونات.</string>
+    <string name="fb_roles_wt_settings_step_1">غيّر بياناتك وعنوانك من الملف الشخصي.</string>
+    <string name="fb_roles_wt_settings_step_2">غيّر كلمة المرور من قسم كلمة المرور.</string>
+    <string name="fb_roles_wt_settings_step_3">اسمح بالكاميرا والميكروفون والموقع من الأذونات.</string>
+    <string name="fb_roles_wt_shared_title">خطط الأمان المشاركة</string>
+    <string name="fb_roles_wt_shared_body">افتح خطة شاركها شخص معك. يمكنك قراءتها دون تغييرها.</string>
+    <string name="fb_roles_srv_contact_only">يمكن لجهة اتصال مقبولة فقط الانضمام.</string>
+    <string name="fb_roles_srv_cannot_add">لا يمكن إضافة شخص آخر إلى هذه المحادثة.</string>
+    <string name="fb_roles_srv_members_add">يمكن لأعضاء هذه المحادثة فقط إضافة شخص.</string>
+    <string name="fb_roles_srv_requester_adds">يمكن لمن طلب الدعم فقط إضافة جهة اتصال.</string>
+    <string name="fb_roles_srv_personal_only">يمكن إضافة حساب شخصي أو حساب جهة اتصال آمنة فقط.</string>
+    <string name="fb_roles_srv_org_members">لا يمكن لحسابات الموظفين والمسؤولين تغيير أعضاء مجموعة شخصية.</string>
+    <string name="fb_roles_srv_open_group_remove">لا يمكن إزالة الأشخاص إلا من محادثة جماعية مفتوحة.</string>
+    <string name="fb_roles_srv_owner_removes">يمكن لمالك المجموعة فقط إزالة شخص.</string>
+    <string name="fb_roles_srv_not_in_group">لم يعد هذا الشخص في المجموعة.</string>
+    <string name="fb_roles_srv_not_in_ticket">لم يعد هذا الشخص في محادثة الدعم هذه.</string>
+    <string name="fb_roles_srv_two_people">تحتاج المجموعة إلى شخصين على الأقل.</string>
+    <string name="fb_roles_srv_ticket_closed">محادثة الدعم هذه مغلقة.</string>
+    <string name="fb_roles_srv_ticket_owner">يمكن لمن فتح محادثة الدعم فقط إزالة الأصدقاء.</string>
+    <string name="fb_roles_srv_staff_stay">لا يمكن إزالة الموظفين والمسؤولين من محادثة الدعم.</string>
+    <string name="fb_roles_srv_own_friends">يمكنك إزالة الأصدقاء الذين أضفتهم فقط.</string>
+    <string name="fb_roles_srv_cannot_leave">لا يمكن مغادرة إلا مجموعة شخصية مفتوحة.</string>
+    <string name="fb_roles_srv_not_member">لست عضوًا في هذه المجموعة.</string>
+    <string name="fb_roles_srv_no_staff">لا يوجد موظف متاح الآن. حاول لاحقًا.</string>
+    <string name="fb_roles_srv_open_chat_only">لا يمكن طلب موظف إلا من محادثة شخصية مفتوحة.</string>
+    <string name="fb_roles_srv_two_accounts">تحتاج محادثة الموظفين إلى حسابين شخصيين على الأقل.</string>
+    <string name="fb_roles_srv_has_staff">في هذه المحادثة حساب موظف أو مسؤول بالفعل.</string>
+    <string name="fb_roles_srv_no_admin">لا يوجد مسؤول متاح الآن.</string>
+    <string name="fb_roles_srv_assigned_only">يمكن للموظف المكلَّف فقط القيام بذلك.</string>
+    <string name="fb_roles_srv_cannot_close">يمكن للموظف أو المسؤول في هذه المحادثة فقط إغلاقها.</string>
+    <string name="fb_roles_srv_consult_closed">هذه الاستشارة مغلقة بالفعل.</string>
+    <string name="fb_roles_list_not_refreshed">لم يتم تحديث القائمة. %1$s</string>
+</resources>

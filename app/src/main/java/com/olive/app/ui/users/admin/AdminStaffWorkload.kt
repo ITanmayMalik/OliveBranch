@@ -1,6 +1,7 @@
 // Shows the staff workload list in the administrator workspace.
 package com.olive.app.ui.users.admin
 
+import com.olive.app.ui.users.staff.reasonedText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -71,7 +72,10 @@ internal fun StaffManagement(session: SessionViewModel, onBack: () -> Unit) {
             }
             else staff.forEach { account -> OliveSection { StaffWorkloadRow(account) } }
             session.adminStaffError?.let {
-                AccessibleMessage(stringResource(it), color = MaterialTheme.colorScheme.error)
+                AccessibleMessage(
+                    reasonedText(it, session.runtime.adminPreloader.staffErrorReason),
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
             Status(session)
         }

@@ -248,6 +248,53 @@ class SecureChatRepositorySdkTest {
     }
 
     @Test
+    fun oneDamagedMessageIsLeftBlankAndAWrongKeyIsStillRefused() {
+        val key = EncryptionUtils.generateSymmetricKey()
+        fun row(id: String, ciphertext: String) = EncryptedChatMessage(id, "friend", "friend_fixture", ciphertext, 1L)
+        val good = row("good", EncryptionUtils.encryptText("Synthetic private text", key))
+        val opened = repository.decryptMessages(listOf(row("damaged", "x"), good, row("empty", "")), key)
+        assertEquals(listOf("", "Synthetic private text", ""), opened.map { it.body })
+        assertTrue(opened.none { it.unsent })
+        assertTrue(repository.decryptMessages(emptyList(), key).isEmpty())
+        assertThrows(Exception::class.java) {
+            repository.decryptMessages(listOf(good), EncryptionUtils.generateSymmetricKey())
+        }
+    }
+
+    @Test
+    fun anEnvelopeThatDoesNotOpenIsRestoredFromTheAccount() = runBlocking<Unit> {
+        TestAndroidKeyStore.install().use {
+            val recoveryKey = AccountRecoveryKey.generate()
+            val envelope = AccountKeysetEnvelope.create("owner", recoveryKey)
+            val keyset = envelope.unlock("owner", recoveryKey)
+            val publicKey = KeyManager.getOrCreatePublicKey()
+            val deviceId = KeyManager.deviceId(publicKey)
+            val roomKey = EncryptionUtils.generateSymmetricKey()
+            transport.records["messageDirectory/owner_fixture/devices/$deviceId"] = mapOf(
+                "uid" to "owner", "deviceId" to deviceId,
+                "publicKey" to Base64.getEncoder().encodeToString(publicKey.encoded), "mgf1Digest" to "SHA-1",
+            )
+            transport.records["conversations/chat"] = mapOf(
+                "participantIds" to conversation.participantIds,
+                "accountRoomKeys" to mapOf(
+                    "owner" to AccountKeysetWrappedKey(
+                        envelope.keyId, envelope.epoch, "RSA-OAEP-256", KeyManager.wrapForAccountKeyset(roomKey, keyset.publicKey),
+                    ).toMap(),
+                ),
+            )
+            val device = "conversations/chat/deviceKeys/owner--$deviceId"
+            transport.records[device] = mapOf("wrappedKey" to "x")
+            val recovery = repository.accountAccessRecovery
+
+            assertEquals(listOf("chat"), recovery.candidates(listOf(conversation), "owner").map { it.id })
+            assertTrue(recovery.restore(listOf(conversation), "owner", keyset).failedIds.isEmpty())
+            val saved = transport.records.getValue(device)["wrappedKey"] as String
+            assertArrayEquals(roomKey.encoded, KeyManager.unwrapKey(saved).encoded)
+            assertTrue(recovery.candidates(listOf(conversation), "owner").isEmpty())
+        }
+    }
+
+    @Test
     fun deviceFallbackEnvelopeWrappingAndSupportDisplayNamesWorkCleanly() = runBlocking<Unit> {
         TestAndroidKeyStore.install().use {
             val own = KeyManager.getOrCreatePublicKey()

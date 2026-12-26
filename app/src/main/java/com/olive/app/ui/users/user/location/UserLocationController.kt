@@ -2,6 +2,7 @@
 package com.olive.app.ui.users.user.location
 
 
+import com.olive.app.ui.shared.failureText
 import android.content.Context
 import android.location.Location
 import android.net.Uri
@@ -110,6 +111,7 @@ internal class LocationMapController(
     private val stabilityFilter = LocationStabilityFilter()
     private var pendingDestination: MapLocationPoint? = null
     private var pendingAutoStart = false
+    private var contactPlace: ContactPlaceRequest? = null
     private val stateMutableFlow = MutableStateFlow(LocationMapState())
     val stateFlow: StateFlow<LocationMapState> = stateMutableFlow.asStateFlow()
     private var stateSnapshot by mutableStateOf(stateMutableFlow.value)
@@ -336,6 +338,7 @@ internal class LocationMapController(
     fun clear() {
         cancelPendingStart()
         closeMap()
+        contactPlace = null
         state = LocationMapState()
     }
 
@@ -374,6 +377,20 @@ internal class LocationMapController(
         )
         pendingAutoStart = autoStart
     }
+
+    /** Remembers which saved contact the map should open with. */
+    fun requestContactPlace(request: ContactPlaceRequest) {
+        contactPlace = request
+    }
+
+    /** Drops places waiting for the map when the private area closes. A share that is starting is kept. */
+    fun forgetWaitingPlaces() {
+        cancelQueuedDestination()
+        contactPlace = null
+    }
+
+    /** Returns the waiting contact request once. */
+    fun takeContactPlace(): ContactPlaceRequest? = contactPlace.also { contactPlace = null }
 
     /**
      * Returns true once if a queued destination is ready for automatic route guidance.
@@ -452,7 +469,7 @@ internal class LocationMapController(
                         origin.longitude,
                         target.latitude,
                         target.longitude,
-                        RouteProfile.WALKING,
+                        state.routeProfile,
                     )
                 }
             } else null
@@ -504,7 +521,7 @@ internal class LocationMapController(
                         }
                     }.onFailure {
                         if (it is CancellationException) throw it
-                        state = state.copy(routeWorking = false, routeError = failedMessage)
+                        state = state.copy(routeWorking = false, routeError = applicationContext.failureText(failedMessage, it))
                     }
                 } else {
                     state = state.copy(routeWorking = false)
@@ -672,8 +689,13 @@ internal class LocationMapController(
                 state = state.copy(liveActive = false, expiresAt = 0L)
                 runCatching { repository?.setLiveRecipients(uid, emptyList()) }
                 ensureActive()
-                val text = if (failure is TimeoutCancellationException) startError
-                else failure.localizedMessage ?: startError
+                val text = when {
+                    failure is TimeoutCancellationException -> applicationContext.getString(com.olive.app.R.string.ft_location_no_fix)
+                    failure is SecurityException -> applicationContext.getString(com.olive.app.R.string.ft_location_permission_off)
+                    "Contact encryption" in failure.message.orEmpty() ->
+                        applicationContext.getString(com.olive.app.R.string.ft_contact_not_ready)
+                    else -> applicationContext.failureText(startError, failure)
+                }
                 state = state.copy(working = false, error = text)
                 onError(text)
             }
@@ -732,7 +754,8 @@ internal class LocationMapController(
                 .onFailure { failure ->
                     state = state.copy(
                         error = if (failure is SavedLocationUnavailableException)
-                            applicationContext.getString(com.olive.app.R.string.location_saved_address_unavailable) else failure.localizedMessage
+                            applicationContext.getString(com.olive.app.R.string.location_saved_address_unavailable)
+                        else applicationContext.failureText(com.olive.app.R.string.ft_address_share_failed, failure)
                     )
                 }
             state = state.copy(working = false)

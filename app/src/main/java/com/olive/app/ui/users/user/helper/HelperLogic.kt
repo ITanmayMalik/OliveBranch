@@ -4,6 +4,9 @@ package com.olive.app.ui.users.user.helper
 import androidx.annotation.StringRes
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
+import com.olive.app.data.helper.HelperAction
+import com.olive.app.data.helper.HELPER_CONTACTS_TOPIC
+import com.olive.app.data.helper.HELPER_HOTLINES_TOPIC
 import com.olive.app.data.helper.HELPER_RETIRED_PAGES
 import com.olive.app.data.helper.HelperAnswer
 import com.olive.app.data.helper.HelperReply
@@ -28,6 +31,8 @@ internal data class HelperMessage(
     val ownerUid: String? = null,
     /** Honest answer to go back to when the model wrote nothing that can be shown. */
     val fallback: String? = null,
+    /** Buttons that belong to [fallback]. They carry its words, so they stay away from different words by the model. */
+    val fallbackActions: List<HelperAction> = emptyList(),
 )
 
 /** Survivor-only features are never suggested to anyone else. */
@@ -36,13 +41,25 @@ internal fun helperWalkthroughTopics(role: AccountRole): List<WalkthroughTopic> 
 
 /** Maps the walkthrough catalogue into searchable helper topics for [role]. */
 internal fun helperNavigationTopics(role: AccountRole, text: (Int) -> String): List<HelperTopic> =
-    helperWalkthroughTopics(role).map { topic ->
-        HelperTopic(
+    helperWalkthroughTopics(role).flatMap { topic ->
+        val plain = HelperTopic(
             id = topic.id,
             title = text(topic.titleRes),
             summary = text(topic.summaryRes),
             steps = topic.stepResIds.map(text),
             page = helperOpenablePage(role, topic.targetPage.name),
+        )
+        // The tour covers hotlines and safe contacts together, but they are two pages.
+        if (topic.id != HELPER_HOTLINES_TOPIC) listOf(plain)
+        else listOf(
+            plain.copy(
+                title = text(R.string.helper_fb_hotlines_title), summary = text(R.string.helper_fb_hotlines_summary),
+                steps = plain.steps.dropLast(1),
+            ),
+            HelperTopic(
+                HELPER_CONTACTS_TOPIC, text(R.string.helper_fb_contacts_title), text(R.string.helper_fb_contacts_summary),
+                plain.steps.takeLast(1), helperOpenablePage(role, SafePage.Contacts.name),
+            ),
         )
     }
 

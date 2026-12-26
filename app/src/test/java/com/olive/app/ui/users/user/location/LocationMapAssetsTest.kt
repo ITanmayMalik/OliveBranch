@@ -78,7 +78,31 @@ class LocationMapAssetsTest {
         val js = readMapAsset("map.js")
         listOf(
             "oliveSetFollow", "oliveRecenter", "oliveSetHeading", "oliveZoomIn", "oliveZoomOut",
-            "oliveResizeTo", "oliveSetTheme", "oliveSetChrome", "oliveShowPlace",
+            "oliveResizeTo", "oliveSetTheme", "oliveSetChrome", "oliveShowPlace", "oliveSetNorthUp",
         ).forEach { assertTrue(it, js.contains("window.$it = function")) }
+    }
+
+    @Test
+    fun guidanceTurnsWithTheRouteAndLocksHandGestures() {
+        val js = readMapAsset("map.js")
+        assertTrue(js.contains("setRouteLock(headingUp && navigatingActive)"))
+        val lock = js.substringAfter("function setRouteLock(locked)").substringBefore("function reportError")
+        listOf("dragPan", "dragRotate", "touchPitch", "disableRotation()").forEach { assertTrue(it, lock.contains(it)) }
+        val bearing = js.substringAfter("function cameraBearing(fallback)").substringBefore("function ownPosition")
+        assertTrue(bearing.contains("if (navigatingActive)") && bearing.contains("routeAheadBearing("))
+        assertTrue(js.substringAfter("window.oliveResetNorth = function").substringBefore("window.oliveZoomIn").contains("setRouteLock(false)"))
+    }
+
+    @Test
+    fun northUpCompassHoldsDuringGuidanceAndCreditsStayBottomLeft() {
+        val js = readMapAsset("map.js")
+        val northUp = js.substringAfter("window.oliveSetNorthUp = function").substringBefore("window.oliveResetNorth = function")
+        assertTrue(northUp.contains("window.oliveResetNorth()") && northUp.contains("applyNorthLock()"))
+        val recenter = js.substringAfter("window.oliveRecenter = function").substringBefore("function startMap")
+        assertTrue(recenter.contains("headingUp = !northUp;") && recenter.contains("northUp ? 0 : cameraBearing("))
+        assertTrue(js.contains("attributionControl: false"))
+        assertTrue(js.contains("mbMap.addControl(new mapboxgl.AttributionControl(), 'bottom-left')"))
+        assertFalse(js.contains("logoPosition"))
+        assertFalse(readMapAsset("map.html").contains(".mapboxgl-ctrl-logo{display:none"))
     }
 }

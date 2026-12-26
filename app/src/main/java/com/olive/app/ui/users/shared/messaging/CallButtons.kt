@@ -1,4 +1,4 @@
-// Call start buttons and the one permission flow every voice and video call goes through.
+// The call start button and the one permission flow every voice and video call goes through.
 package com.olive.app.ui.users.shared.messaging
 
 import android.Manifest
@@ -8,7 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -17,6 +17,8 @@ import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,14 +32,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.content.ContextCompat
 import com.olive.app.R
 import com.olive.app.data.messaging.ChatConversation
@@ -179,13 +181,13 @@ internal fun rememberCallPermissions(
 }
 
 /**
- * Shows the voice and video call buttons for a chat that is allowed to call.
+ * Shows one call button for a chat that is allowed to call. Tapping it asks voice or video.
  *
  * @param session Active session that owns the call controls.
  * @param conversation Chat whose other members are called.
  * @param currentUid Signed in person starting the call.
- * @param enabled Whether the buttons respond. They also wait while another call is open.
- * @param modifier Modifier applied to the button row.
+ * @param enabled Whether the button responds. It also waits while another call is open.
+ * @param modifier Modifier applied to the button and its menu.
  */
 @Composable
 internal fun ConversationCallButtons(
@@ -195,12 +197,12 @@ internal fun ConversationCallButtons(
     enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    // Availability is checked on tap, so the buttons stay visible and explain why a call cannot start.
+    // Availability is checked on choice, so the button stays visible and explains why a call cannot start.
     if (!canCallFromConversation(session.accountRole, conversation, currentUid, featureAvailable = true)) return
     val callState by session.calls.state.collectAsState()
     val permissions = rememberCallPermissions(session)
     val ready = enabled && callState == VoipSessionState.Idle
-    val unavailableMessage = stringResource(R.string.ui_calls_unavailable_right_now)
+    val unavailableMessage = stringResource(R.string.fb_errchat_call_unavailable)
     val start: (Boolean) -> Unit = { video ->
         if (!session.calls.available) {
             // Nothing is started and no permission is asked when calling is unavailable.
@@ -210,51 +212,37 @@ internal fun ConversationCallButtons(
             if (video && !cameraAllowed) session.calls.reportCameraDenied()
         }
     }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        CallActionButton(
-            onClick = { start(false) },
+    var choosing by remember(conversation.id) { mutableStateOf(false) }
+    val tint = if (ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+    // One call button. The person picks voice or video before anything starts.
+    Box(modifier) {
+        OliveIconButton(
+            onClick = { choosing = true },
             enabled = ready,
-            tag = "start_voice_call",
-            icon = Icons.Outlined.Call,
-            label = stringResource(R.string.ui_start_voice_call),
-        )
-        CallActionButton(
-            onClick = { start(true) },
-            enabled = ready,
-            tag = "start_video_call",
-            icon = Icons.Outlined.Videocam,
-            label = stringResource(R.string.call_start_video),
-        )
-    }
-}
-
-/**
- * A white call button with a green outline that matches the other chat actions.
- *
- * @param onClick Runs when the person taps the button.
- * @param enabled Whether the button responds to taps.
- * @param tag Test tag for the button.
- * @param icon Icon drawn inside the button.
- * @param label Accessibility label for the icon.
- */
-@Composable
-private fun CallActionButton(
-    onClick: () -> Unit,
-    enabled: Boolean,
-    tag: String,
-    icon: ImageVector,
-    label: String,
-) {
-    val tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-    OliveIconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.padding(end = 4.dp)
-            .clip(CircleShape)
-            .background(ElevatedPaper)
-            .border(1.5.dp, tint, CircleShape)
-            .testTag(tag),
-    ) {
-        Icon(icon, label, Modifier.size(26.dp), tint = tint)
+            modifier = Modifier.padding(end = 4.dp)
+                .clip(CircleShape)
+                .background(ElevatedPaper)
+                .border(1.5.dp, tint, CircleShape)
+                .testTag("start_call"),
+        ) {
+            Icon(Icons.Outlined.Call, stringResource(R.string.chat_call), Modifier.size(26.dp), tint = tint)
+        }
+        DropdownMenu(
+            expanded = choosing && ready,
+            onDismissRequest = { choosing = false },
+            properties = PopupProperties(focusable = true, securePolicy = SecureFlagPolicy.SecureOn),
+        ) {
+            listOf(false, true).forEach { video ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (video) R.string.chat_call_video else R.string.chat_call_voice)) },
+                    leadingIcon = { Icon(if (video) Icons.Outlined.Videocam else Icons.Outlined.Call, null) },
+                    onClick = {
+                        choosing = false
+                        start(video)
+                    },
+                    modifier = Modifier.testTag(if (video) "start_video_call" else "start_voice_call"),
+                )
+            }
+        }
     }
 }

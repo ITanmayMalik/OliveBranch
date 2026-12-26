@@ -636,7 +636,7 @@ class VoipCallForegroundService : Service() {
         // A disguised notification uses neutral text and does not name Quick exit. Ending the call stays possible.
         val disguised = com.olive.app.notification.CoverNotificationIdentity.isDisguised(this)
         val notification = NotificationCompat.Builder(this, OliveNotificationManager.CHANNEL_ACTIVE_CALLS)
-            .setSmallIcon(R.drawable.ic_notification_olive_branch)
+            .setSmallIcon(com.olive.app.notification.CoverNotificationIdentity.smallIcon(this))
             .setContentTitle(if (disguised) com.olive.app.notification.CoverNotificationIdentity.title(this) else getString(R.string.ui_voice_call))
             .setContentText(getString(if (disguised) R.string.notification_neutral_update else R.string.ui_call_running_in_background))
             .setContentIntent(pendingIntent)
@@ -656,8 +656,20 @@ class VoipCallForegroundService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()
-        startForeground(NOTIFICATION_ID, notification)
+        try {
+            startForeground(NOTIFICATION_ID, notification)
+        } catch (failure: IllegalStateException) {
+            stopAfter(failure, startId)
+        } catch (failure: SecurityException) {
+            stopAfter(failure, startId)
+        }
         return START_NOT_STICKY
+    }
+
+    /** Android can refuse a microphone service once the app is hidden. The call goes on without it. */
+    private fun stopAfter(failure: Exception, startId: Int) {
+        Log.w(SERVICE_LOG_TAG, "The call notification could not be shown", failure)
+        stopSelf(startId)
     }
 
     /**
@@ -687,19 +699,25 @@ class VoipCallForegroundService : Service() {
         private const val EXTRA_CALL_ID = "call_id"
         private const val EXTRA_QUICK_EXIT = "quick_exit"
         private const val NOTIFICATION_ID = 8_107
+        private const val SERVICE_LOG_TAG = "OliveCallService"
 
         /**
-         * Starts the notification while the call room is connecting or connected.
+         * Starts the notification while the call room is connecting or connected. Android refuses this when the app
+         * was hidden before the call connected, and that must not close the app.
          *
          * @param context Context used to start the foreground call service.
          * @param callId Call shown in the call notification.
          */
         fun start(context: Context, callId: String, quickExit: Boolean) {
-            ContextCompat.startForegroundService(
-                context,
-                Intent(context, VoipCallForegroundService::class.java)
-                    .putExtra(EXTRA_CALL_ID, callId).putExtra(EXTRA_QUICK_EXIT, quickExit),
-            )
+            val command = Intent(context, VoipCallForegroundService::class.java)
+                .putExtra(EXTRA_CALL_ID, callId).putExtra(EXTRA_QUICK_EXIT, quickExit)
+            try {
+                ContextCompat.startForegroundService(context, command)
+            } catch (failure: IllegalStateException) {
+                Log.w(SERVICE_LOG_TAG, "The call service could not start", failure)
+            } catch (failure: SecurityException) {
+                Log.w(SERVICE_LOG_TAG, "The call service could not start", failure)
+            }
         }
 
         /**

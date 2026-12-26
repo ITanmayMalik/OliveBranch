@@ -44,7 +44,7 @@
     <string name="app_update_preparing">جارٍ تجهيز التحديث والتحقق منه…</string>
     <string name="app_update_permission">اسمح لتطبيق Olive Branch بطلب التثبيت ثم ارجع إلى هذه الشاشة.</string>
     <string name="app_update_installing">أكّد التحديث في مثبّت Android.</string>
-    <string name="app_update_failed">تعذّر تجهيز التحديث. حاول مجددًا.</string>
+    <string name="app_update_failed">لم يكتمل التحديث. تحقق من اتصالك بالإنترنت ومن المساحة المتوفرة ثم حاول مرة أخرى.</string>
     <string name="app_update_later_camera_hint">يمكنك التحديث لاحقًا باستخدام رمز التحديث بجوار الكاميرا في أعلى لوحة التحكم.</string>
     <string name="app_permissions_request">السماح بإذن %1$s</string>
     <string name="app_permissions_manage">إدارة إذن %1$s</string>

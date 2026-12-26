@@ -66,7 +66,14 @@ internal sealed interface HelperAction {
         override val needsConfirmation get() = true
     }
 
-    data class AddContact(val name: String, val details: String, val safeToStay: Boolean) : HelperAction {
+    data class AddContact(
+        val name: String, val details: String, val safeToStay: Boolean, val relationship: String = "",
+    ) : HelperAction {
+        override val needsConfirmation get() = true
+    }
+
+    /** Saves one private detail. [previous] is what was there when it was offered, so a later edit is never lost. */
+    data class EditProfile(val field: HelperProfileField, val value: String, val previous: String) : HelperAction {
         override val needsConfirmation get() = true
     }
 
@@ -134,7 +141,7 @@ internal data class HelperPendingAction(val action: HelperAction, val ownerUid: 
 /** Why nothing was done. */
 internal enum class HelperActionProblem {
     CHANGED, PLAN_NOT_LOADED, PLAN_FULL, PLAN_CONFLICT, PLAN_DUPLICATE, NOT_SAVED, NO_DIALER,
-    BUSY, NOTE_FULL, CONTACTS_FULL, ALREADY_SHARING, SHARE_FAILED,
+    BUSY, NOTE_FULL, CONTACTS_FULL, ALREADY_SHARING, SHARE_FAILED, PROFILE_INCOMPLETE,
 }
 
 /**
@@ -160,6 +167,12 @@ internal fun helperActionProblem(pending: HelperPendingAction, current: HelperCo
         is HelperAction.AddContact ->
             if (current.profile?.contacts.orEmpty().size >= HELPER_CONTACT_LIMIT) return HelperActionProblem.CONTACTS_FULL
             else true
+        is HelperAction.EditProfile -> {
+            val profile = current.profile ?: return HelperActionProblem.CHANGED
+            if (action.field.read(profile) != action.previous) return HelperActionProblem.CHANGED
+            if (!helperProfileSavable(profile, action.field, action.value)) return HelperActionProblem.PROFILE_INCOMPLETE
+            true
+        }
         is HelperAction.TickPlanItem -> return (helperPlanTick(current.plan, current.signedInUid, action) as? HelperPlanEdit.Refused)?.problem
         is HelperAction.Dial -> current.profile?.contacts.orEmpty()
             .any { it.id == action.contactId && helperPhone(it.details) == action.number }

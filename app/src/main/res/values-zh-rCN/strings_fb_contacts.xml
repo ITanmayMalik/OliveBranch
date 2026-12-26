@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contacts_fb_address">地址（选填）</string>
+    <string name="contacts_fb_map">地图</string>
+    <string name="contacts_fb_not_shared">未共享位置</string>
+    <string name="contacts_fb_stay_marker">%1$s · 可安全留宿</string>
+</resources>

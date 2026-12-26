@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_fitness_heart_rate">Pulso</string>
+    <string name="fb_fitness_week">Esta semana</string>
+    <string name="fb_fitness_week_average">Promedio diario %1$s</string>
+    <string name="fb_fitness_goal_days">Días cumplidos: %1$d de %2$d</string>
+    <string name="fb_fitness_start_workout">Empezar a entrenar</string>
+    <string name="fb_fitness_kcal_left">Quedan %1$d kcal</string>
+    <string name="fb_fitness_kcal_over">%1$d kcal de más</string>
+    <string name="fb_fitness_of">%1$s de %2$s</string>
+</resources>

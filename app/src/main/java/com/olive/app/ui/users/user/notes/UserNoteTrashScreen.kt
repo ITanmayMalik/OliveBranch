@@ -1,6 +1,7 @@
 // Shows deleted notes that a user can restore.
 package com.olive.app.ui.users.user.notes
 
+import androidx.compose.foundation.selection.toggleable
 import com.olive.app.ui.shared.OliveCard as Card
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
@@ -124,7 +125,6 @@ internal fun Trash(
                 )
             }
             items(entries, key = { it.id }) { entry ->
-                var bodyRevealed by remember(entry.id) { mutableStateOf(false) }
                 Card(
                     Modifier.animateItem().fillMaxWidth().testTag("scratchpad_entry"),
                     colors = CardDefaults.cardColors(containerColor = noteShade(entry.kind), contentColor = Ink),
@@ -140,15 +140,8 @@ internal fun Trash(
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(end = OliveSpace.md),
                         )
-                        ConcealedNotePreviewRow(
-                            body = entry.body,
-                            revealed = bodyRevealed,
-                            toggleTag = "trash_preview_toggle",
-                            onToggle = { bodyRevealed = !bodyRevealed },
-                            maxLines = 3,
-                            accent = noteAccent(entry.kind),
-                        )
-                        if (bodyRevealed && entry.attachmentIds.isNotEmpty() && documentsController != null) {
+                        NoteBodyPreview(entry.body, 3)
+                        if (entry.attachmentIds.isNotEmpty() && documentsController != null) {
                             NoteAttachmentPreviewStrip(
                                 attachmentIds = entry.attachmentIds,
                                 viewerUid = viewerUid,
@@ -543,16 +536,24 @@ internal fun NoteSharingDialog(
                     Text(stringResource(R.string.share_v4_needs_contact), color = Muted)
                 }
                 friends.forEach { friend ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        val trusted = contacts.firstOrNull { it.linkedUid == friend.uid }
-                        Checkbox(
-                            checked = friend.uid in selected,
-                            onCheckedChange = { checked ->
+                    val canToggle = friend.uid in selected || selected.size < 10
+                    // The whole row is one control so TalkBack reads the name with the checkbox.
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .testTag("note_share_friend_${friend.uid}")
+                            .toggleable(
+                                value = friend.uid in selected,
+                                enabled = canToggle,
+                                role = Role.Checkbox,
+                            ) { checked ->
                                 selected = if (checked) selected + friend.uid else selected - friend.uid
                             },
-                            enabled = friend.uid in selected || selected.size < 10,
-                            modifier = Modifier.testTag("note_share_friend_${friend.uid}"),
-                        )
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val trusted = contacts.firstOrNull { it.linkedUid == friend.uid }
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            Checkbox(friend.uid in selected, null, enabled = canToggle)
+                        }
                         Column {
                             Text(trusted?.name ?: friend.username)
                             if (trusted != null) {

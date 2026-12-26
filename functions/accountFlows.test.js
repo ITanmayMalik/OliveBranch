@@ -107,15 +107,51 @@ test("deleting an ordinary account cleans nested records and incoming references
     ["safetyPlans/target", {ownerUid: "target"}], ["users/target", {}],
     ["friendLists/other/friends/friendship", {friendUid: "target"}],
     ["friendRequests/request", {senderUid: "target", recipientUid: "other"}],
-    ["conversations/personal", {participantIds: ["target", "other"]}],
+    ["conversations/personal", {participantIds: ["target", "other"]}], ["checkIns/target", {state: "ACTIVE"}],
     ["privateEntries/owned", {ownerUid: "target", allowedUsers: ["target"]}],
     ["accountDirectory/fixture_user", {uid: "target"}],
     ["safetyPlans/unrelated", {ownerUid: "unrelated"}],
   ]) f.records.set(key, value);
   await api.adminDeleteAccount({auth: {uid: "admin"}, data: {uid: "target"}});
   assert.equal(f.users.has("target"), false);
-  for (const key of ["safetyPlans/target", "friendLists/other/friends/friendship", "friendRequests/request", "conversations/personal", "privateEntries/owned", "accountDirectory/fixture_user"]) assert.equal(f.records.has(key), false, key);
+  for (const key of ["safetyPlans/target", "checkIns/target", "friendLists/other/friends/friendship", "friendRequests/request", "privateEntries/owned", "accountDirectory/fixture_user"]) assert.equal(f.records.has(key), false, key);
   assert.equal(f.records.has("safetyPlans/unrelated"), true);
+  // The other person keeps the chat they had with the deleted account.
+  assert.deepEqual(f.records.get("conversations/personal").participantIds, ["target", "other"]);
+});
+test("deleting an account keeps other people's groups and tickets", async () => {
+  const f = fixture(), api = f.load("accountDeletion");
+  f.setCaller({uid: "admin", role: "ADMIN"});
+  f.users.set("target", {uid: "target", displayName: "fixture_user", customClaims: {role: "STAFF"}});
+  const keys = {target: "a", owner: "b"};
+  for (const [key, value] of [
+    ["conversations/group", {type: "GROUP", ownerUid: "target", participantIds: ["target", "owner", "friend"],
+      participantUsernames: {target: "t", owner: "o", friend: "f"}, roomKeys: keys}],
+    ["conversations/group/deviceKeys/target-phone", {uid: "target"}],
+    ["conversations/group/deviceKeys/owner-phone", {uid: "owner"}],
+    ["conversations/open", {type: "SUPPORT", ownerUid: "owner", staffUid: "target", adminUid: "",
+      participantIds: ["owner", "target"], roomKeys: keys, accountRoomKeys: keys}],
+    ["conversations/closed", {type: "SUPPORT", ownerUid: "owner", staffUid: "target", closedAt: 1,
+      participantIds: ["owner", "target"]}],
+    ["conversations/own", {type: "SUPPORT", ownerUid: "target", participantIds: ["target", "owner"]}],
+    ["conversations/alone", {type: "GROUP", ownerUid: "target", participantIds: ["target"]}],
+    ["supportRequests/owner", {ownerUid: "owner", staffUid: "target"}],
+  ]) f.records.set(key, value);
+  await api.adminDeleteAccount({auth: {uid: "admin"}, data: {uid: "target"}});
+  const group = f.records.get("conversations/group");
+  assert.deepEqual(group.participantIds, ["owner", "friend"]);
+  assert.equal(group.ownerUid, "owner");
+  assert.deepEqual(group.roomKeys, {owner: "b"});
+  assert.equal(f.records.has("conversations/group/deviceKeys/target-phone"), false);
+  assert.equal(f.records.has("conversations/group/deviceKeys/owner-phone"), true);
+  const open = f.records.get("conversations/open");
+  assert.deepEqual(open.participantIds, ["owner"]);
+  assert.equal(open.staffUid, "");
+  assert.deepEqual(open.accountRoomKeys, {owner: "b"});
+  assert.deepEqual(f.records.get("conversations/closed").participantIds, ["owner", "target"]);
+  assert.equal(f.records.has("conversations/own"), false);
+  assert.equal(f.records.has("conversations/alone"), false);
+  assert.equal(f.records.get("supportRequests/owner").staffUid, "");
 });
 test("admins cannot delete their own or protected accounts", async () => {
   const f = fixture(), api = f.load("accountDeletion"); f.setCaller({uid: "admin", role: "ADMIN"});

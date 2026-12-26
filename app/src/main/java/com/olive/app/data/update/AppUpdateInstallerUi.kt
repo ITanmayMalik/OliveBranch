@@ -25,6 +25,7 @@ import com.olive.app.R
  * @param onPermission Called when the user taps the button to grant the install permission.
  * @param onRetry Called when the user taps retry after the install fails.
  * @param onCancel Called when the user cancels the action.
+ * @param failure Text that says why the update stopped, or null for the general one.
  */
 @Composable
 internal fun AppUpdateInstallerContent(
@@ -33,6 +34,8 @@ internal fun AppUpdateInstallerContent(
     onPermission: () -> Unit,
     onRetry: () -> Unit,
     onCancel: () -> Unit,
+    progress: Float? = null,
+    failure: String? = null,
 ) {
     Surface(Modifier.fillMaxSize()) {
         Column(
@@ -41,7 +44,7 @@ internal fun AppUpdateInstallerContent(
         ) {
             Text(stringResource(R.string.app_update_version, version), style = MaterialTheme.typography.headlineSmall)
             Text(
-                stringResource(
+                failure.takeIf { stage == AppUpdateStage.Failed } ?: stringResource(
                     when (stage) {
                         AppUpdateStage.Preparing -> R.string.app_update_preparing
                         AppUpdateStage.Permission -> R.string.app_update_permission
@@ -51,7 +54,10 @@ internal fun AppUpdateInstallerContent(
                 ),
             )
             when (stage) {
-                AppUpdateStage.Preparing -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                // Determinate while bytes arrive; checking the file has no measurable length.
+                AppUpdateStage.Preparing ->
+                    if (progress == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                 AppUpdateStage.Permission -> Button(onClick = onPermission) {
                     Text(stringResource(R.string.app_permissions_install))
                 }
