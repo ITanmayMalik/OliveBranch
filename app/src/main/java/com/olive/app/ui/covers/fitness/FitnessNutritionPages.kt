@@ -139,7 +139,7 @@ internal fun TodayPage(
                         horizontalArrangement = Arrangement.spacedBy(FitSpace.md),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        FitIconBadge(icon, if (section == FoodLibrarySection.Recent) FitTone.Sky else FitTone.Slate, size = 40.dp)
+                        FitIconBadge(icon, if (section == FoodLibrarySection.Recent) FitTone.Leaf else FitTone.Slate, size = 40.dp)
                         Text(stringResource(section.label), Modifier.weight(1f), color = FitColors.ink, style = MaterialTheme.typography.titleMedium)
                         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = FitColors.subtle)
                     }
@@ -167,9 +167,9 @@ internal fun TodayPage(
 internal val MealType.tone: FitTone
     get() = when (this) {
         MealType.BREAKFAST -> FitTone.Ember
-        MealType.LUNCH -> FitTone.Sky
+        MealType.LUNCH -> FitTone.Leaf
         MealType.DINNER -> FitTone.Slate
-        MealType.SNACK -> FitTone.Teal
+        MealType.SNACK -> FitTone.Water
     }
 
 /**
@@ -224,8 +224,8 @@ private fun MealBlock(
                 onClick = onLog,
                 enabled = enabled,
                 shape = CircleShape,
-                color = FitTone.Sky.fill,
-                contentColor = FitTone.Sky.onFill,
+                color = FitTone.Leaf.fill,
+                contentColor = FitTone.Leaf.onFill,
                 modifier = Modifier.size(48.dp).testTag("fitness_log_${meal.name}").semantics { contentDescription = action },
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

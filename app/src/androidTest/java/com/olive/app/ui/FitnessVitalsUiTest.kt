@@ -46,9 +46,13 @@ class FitnessVitalsUiTest {
         compose.setContent { OliveTheme { FitnessVitalsPage(snapshot) } }
         val graph = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions) and
             hasContentDescription(text(R.string.fitness_vitals_range, 67, 108), substring = true))
+        // The chart is the last card on the page.
+        val chart = SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)
+        compose.onNodeWithTag("fitness_vitals").performScrollToNode(chart)
         graph.assertIsDisplayed()
         fun selectDay(label: Int) {
-            val target = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
+            // Changing the day must not move the chart off the screen.
+            val target = compose.onNode(chart).assertIsDisplayed()
             val action = target.fetchSemanticsNode().config[SemanticsActions.CustomActions]
                 .single { it.label == text(label) }
             compose.runOnIdle { assertTrue(action.action()) }

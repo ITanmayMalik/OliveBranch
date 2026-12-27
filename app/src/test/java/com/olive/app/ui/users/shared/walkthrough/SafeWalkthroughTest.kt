@@ -15,7 +15,7 @@ class SafeWalkthroughTest {
         val userTopics = walkthroughTopicsForRole(AccountRole.USER)
         val contactTopics = walkthroughTopicsForRole(AccountRole.SAFE_CONTACT)
 
-        assertEquals(15, userTopics.size)
+        assertEquals(14, userTopics.size)
         assertTrue(userTopics.all { it.stepResIds.size == 3 })
         assertEquals(
             setOf(
@@ -66,7 +66,7 @@ class SafeWalkthroughTest {
         val userSteps = walkthroughTourStepsForRole(AccountRole.USER)
         val contactSteps = walkthroughTourStepsForRole(AccountRole.SAFE_CONTACT)
 
-        assertEquals(50, userSteps.size)
+        assertEquals(49, userSteps.size)
         assertEquals(21, contactSteps.size)
 
         val supportMenuSteps = userSteps.filter { it.id.startsWith("support_menu_") }

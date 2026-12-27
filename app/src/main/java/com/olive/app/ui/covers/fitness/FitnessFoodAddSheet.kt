@@ -235,8 +235,8 @@ private fun ServingStep(icon: ImageVector, label: String, onStep: () -> Unit) {
     Surface(
         onClick = onStep,
         shape = CircleShape,
-        color = FitTone.Sky.soft,
-        contentColor = FitTone.Sky.solid,
+        color = FitTone.Leaf.soft,
+        contentColor = FitTone.Leaf.solid,
         modifier = Modifier.size(48.dp).semantics { contentDescription = label },
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

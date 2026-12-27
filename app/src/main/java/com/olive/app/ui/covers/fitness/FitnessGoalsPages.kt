@@ -128,7 +128,7 @@ internal fun FitnessGoalsPage(
     val nutritionGoals = listOf(
         GoalSpec(
             stringResource(R.string.calorie_goal), calories, { calories = it },
-            Icons.Outlined.LocalFireDepartment, FitTone.Sky, 50, 500..10_000,
+            Icons.Outlined.LocalFireDepartment, FitTone.Leaf, 50, 500..10_000,
         ),
         GoalSpec(
             stringResource(R.string.protein_goal), protein, { protein = it },
@@ -144,7 +144,7 @@ internal fun FitnessGoalsPage(
         ),
         GoalSpec(
             stringResource(R.string.daily_water_goal_ml), waterGoal, { waterGoal = it },
-            Icons.Outlined.LocalDrink, FitTone.Teal, 250, 250..10_000,
+            Icons.Outlined.LocalDrink, FitTone.Water, 250, 250..10_000,
         ),
     )
     Column(Modifier.fillMaxSize().padding(padding)) {
@@ -183,7 +183,7 @@ internal fun FitnessGoalsPage(
                     )
                 },
                 enabled = enabled,
-                tone = FitTone.Sky,
+                tone = FitTone.Leaf,
                 modifier = Modifier.fillMaxWidth().testTag("save_fitness_goals"),
             ) { Text(stringResource(R.string.save)) }
         }
@@ -207,7 +207,7 @@ private fun QuestionnaireEntryCard(enabled: Boolean, onOpen: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            FitIconBadge(Icons.Outlined.Flag, FitTone.Sky, size = 44.dp)
+            FitIconBadge(Icons.Outlined.Flag, FitTone.Leaf, size = 44.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     stringResource(R.string.fitness_questionnaire_recalculate_title),

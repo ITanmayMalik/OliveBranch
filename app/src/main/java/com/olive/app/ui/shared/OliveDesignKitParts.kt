@@ -252,11 +252,13 @@ internal fun OliveSegmented(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    track: Color? = null,
 ) {
     if (options.isEmpty()) return
     val dark = LocalOliveDark.current
     val cover = LocalOliveCover.current
     val trackColor = when {
+        track != null -> track
         cover -> OliveTrack
         dark -> OliveDepth.segmentTrackDark
         else -> OliveDepth.segmentTrackLight

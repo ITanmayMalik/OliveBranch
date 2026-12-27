@@ -16,9 +16,9 @@ import java.util.Locale
 
 /** Solid accent for each workout type, shared by its start tile and its row icon. */
 internal fun fitnessWorkoutTone(type: OutdoorWorkoutType): FitTone = when (type) {
-    OutdoorWorkoutType.WALK -> FitTone.Teal
+    OutdoorWorkoutType.WALK -> FitTone.Water
     OutdoorWorkoutType.RUN -> FitTone.Ember
-    OutdoorWorkoutType.CYCLE -> FitTone.Sky
+    OutdoorWorkoutType.CYCLE -> FitTone.Leaf
     OutdoorWorkoutType.HIKE -> FitTone.Slate
 }
 

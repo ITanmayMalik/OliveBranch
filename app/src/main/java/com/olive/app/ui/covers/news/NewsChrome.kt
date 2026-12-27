@@ -397,6 +397,7 @@ internal fun NewsDateHeader(
 internal fun NewsScopeToggle(scope: NewsScope, onSelect: (NewsScope) -> Unit, modifier: Modifier = Modifier) {
     val uiText = rememberResourceText()
     CoverSegmented(
+        track = NewsStyle.colors.quiet,
         options = listOf(uiText(R.string.local), uiText(R.string.global)),
         tags = listOf("news_scope_local", "news_scope_global"),
         selectedIndex = if (scope == NewsScope.LOCAL) 0 else 1,

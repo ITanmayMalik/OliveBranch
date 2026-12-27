@@ -368,7 +368,7 @@ private fun FitTileRow(barcodeMode: Boolean, enabled: Boolean, onScan: () -> Uni
     }
     val addOwn: @Composable (Modifier) -> Unit = { modifier ->
         FitCard(modifier, onClick = onAddYourself, enabled = enabled, padding = FitSpace.lg) {
-            FitIconBadge(Icons.Outlined.Add, FitTone.Sky, size = 44.dp)
+            FitIconBadge(Icons.Outlined.Add, FitTone.Leaf, size = 44.dp)
             Text(stringResource(R.string.fitness_v4_add_yourself), style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold, color = FitColors.ink)
         }
@@ -428,7 +428,7 @@ private fun FoodSearchResultCard(
                     val meta = listOf(food.brand, food.servingDescription).filter(String::isNotBlank).joinToString(" · ")
                     if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = FitColors.subtle)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(FitSpace.xs), verticalArrangement = Arrangement.spacedBy(FitSpace.xs)) {
-                        FitChip("${stringResource(R.string.protein)} ${food.proteinGrams.displayAmount()} g", FitTone.Sky)
+                        FitChip("${stringResource(R.string.protein)} ${food.proteinGrams.displayAmount()} g", FitTone.Leaf)
                         FitChip("${stringResource(R.string.fitness_carbs)} ${food.carbohydrateGrams.displayAmount()} g", FitTone.Ember)
                         FitChip("${stringResource(R.string.fat)} ${food.fatGrams.displayAmount()} g", FitTone.Slate)
                     }
@@ -452,8 +452,8 @@ private fun FoodSearchResultCard(
 /** The round add mark on a result or library card. Decorative: the whole card is the button. */
 @Composable
 internal fun FitnessAddMark() {
-    Box(Modifier.size(40.dp).background(FitTone.Sky.fill, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(Icons.Outlined.Add, null, Modifier.size(22.dp), tint = FitTone.Sky.onFill)
+    Box(Modifier.size(40.dp).background(FitTone.Leaf.fill, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(Icons.Outlined.Add, null, Modifier.size(22.dp), tint = FitTone.Leaf.onFill)
     }
 }
 
@@ -483,7 +483,7 @@ private fun FitnessFoodNotice(message: Int, problem: Boolean = false) {
     OliveNotice(
         stringResource(message),
         icon = if (problem) Icons.Outlined.ErrorOutline else Icons.Outlined.Info,
-        tint = if (problem) MaterialTheme.colorScheme.error else FitTone.Teal.solid,
+        tint = if (problem) MaterialTheme.colorScheme.error else FitTone.Leaf.solid,
     )
 }
 
@@ -500,7 +500,7 @@ private fun NoFoodFound(message: Int, enabled: Boolean, onAddManually: () -> Uni
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(FitSpace.md),
         ) {
-            FitIconBadge(Icons.Outlined.SearchOff, FitTone.Sky, size = 56.dp)
+            FitIconBadge(Icons.Outlined.SearchOff, FitTone.Leaf, size = 56.dp)
             Text(
                 stringResource(message),
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite },

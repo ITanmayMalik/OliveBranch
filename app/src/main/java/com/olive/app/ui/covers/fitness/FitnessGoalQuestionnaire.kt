@@ -348,7 +348,7 @@ internal fun FitnessGoalQuestionnairePage(
  */
 @Composable
 private fun QuestionnaireSegments(step: Int) {
-    val filled = FitTone.Sky.vivid
+    val filled = FitTone.Leaf.vivid
     val empty = FitColors.track
     Row(
         Modifier.fillMaxWidth().clearAndSetSemantics { },
@@ -481,8 +481,8 @@ private fun RecommendationReviewStep(recommendation: FitnessGoalRecommendation) 
     val shares = if (totalKcal > 0f) {
         listOf(proteinKcal / totalKcal, carbKcal / totalKcal, fatKcal / totalKcal)
     } else listOf(0f, 0f, 0f)
-    val ringColors = listOf(FitTone.Ember.vivid, FitTone.Sky.vivid, FitTone.Teal.vivid)
-    val ringTracks = listOf(FitTone.Ember.ringTrack, FitTone.Sky.ringTrack, FitTone.Teal.ringTrack)
+    val ringColors = listOf(FitTone.Ember.vivid, FitTone.Leaf.vivid, FitTone.Water.vivid)
+    val ringTracks = listOf(FitTone.Ember.ringTrack, FitTone.Leaf.ringTrack, FitTone.Water.ringTrack)
     val macroLabels = listOf(R.string.protein, R.string.carbohydrates, R.string.fat)
     val macroGrams = listOf(profile.proteinGoal, profile.carbohydrateGoal, profile.fatGoal)
     val gramUnit = stringResource(R.string.fitness_grams_unit)
@@ -620,11 +620,11 @@ private fun ReviewMetricRow(label: String, value: String) {
 }
 
 /**
- * A big white answer card. The selected card gets a 2dp blue edge, and a solid blue check.
+ * A big white answer card. The selected card gets a 2dp green edge, and a solid green check.
  *
  * @param title Heading text of the option card.
  * @param description Supporting text displayed with the option.
- * @param icon Icon shown in the pale blue square.
+ * @param icon Icon shown in the pale green square.
  * @param selected Whether this option is the current choice.
  * @param enabled Whether the option can be selected.
  * @param tag Test tag applied to the option card.
@@ -647,20 +647,20 @@ private fun QuestionnaireOptionCard(
         shape = FitShape.card,
         color = FitColors.card,
         contentColor = FitColors.ink,
-        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) FitTone.Sky.fill else FitColors.hairline),
+        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) FitTone.Leaf.fill else FitColors.hairline),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(FitSpace.lg),
             horizontalArrangement = Arrangement.spacedBy(FitSpace.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FitIconBadge(icon, FitTone.Sky, size = 52.dp)
+            FitIconBadge(icon, FitTone.Leaf, size = 52.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = FitColors.ink)
                 Text(description, style = MaterialTheme.typography.bodyMedium, color = FitColors.subtle)
             }
             if (selected) {
-                Icon(Icons.Filled.CheckCircle, null, Modifier.size(28.dp), tint = FitTone.Sky.fill)
+                Icon(Icons.Filled.CheckCircle, null, Modifier.size(28.dp), tint = FitTone.Leaf.fill)
             } else {
                 Icon(Icons.Outlined.RadioButtonUnchecked, null, Modifier.size(28.dp), tint = FitColors.subtle)
             }

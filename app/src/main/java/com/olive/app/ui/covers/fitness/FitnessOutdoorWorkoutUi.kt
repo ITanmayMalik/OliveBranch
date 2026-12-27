@@ -175,7 +175,7 @@ internal fun FitnessOutdoorWorkoutCard(
                 onClick = { startWorkout(selectedType) },
                 enabled = enabled,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
-                tone = FitTone.Sky,
+                tone = FitTone.Leaf,
             ) {
                 Icon(Icons.Outlined.PlayArrow, null, Modifier.size(28.dp))
                 Spacer(Modifier.size(FitSpace.sm))

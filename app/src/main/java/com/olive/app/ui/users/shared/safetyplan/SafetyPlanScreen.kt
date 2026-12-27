@@ -435,7 +435,7 @@ internal fun SafetyPlanScreen(
                                     modifier = Modifier
                                         .oliveEaseIn()
                                         .testTag("safety_error")
-                                        .semantics { liveRegion = LiveRegionMode.Polite },
+                                        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                                     actions = if (error == R.string.safety_storage_error) {
                                         {
                                             Button(onClick = controller::retrySave) {

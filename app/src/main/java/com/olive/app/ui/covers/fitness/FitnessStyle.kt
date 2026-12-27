@@ -110,25 +110,25 @@ internal object FitShape {
 
 /** Neutral colours and the tab colour. Every pair used for text keeps at least 4.5:1. */
 internal object FitColors {
-    val page: Color @Composable get() = if (LocalOliveDark.current) Color(0xFF101A36) else Color(0xFFF1F4F8)
-    val card: Color @Composable get() = if (LocalOliveDark.current) Color(0xFF1B2A4E) else Color(0xFFFFFFFF)
-    val cardAlt: Color @Composable get() = if (LocalOliveDark.current) Color(0xFF22345F) else Color(0xFFE3E8EF)
-    val ink: Color @Composable get() = if (LocalOliveDark.current) Color(0xFFF3F6FF) else Color(0xFF131A2A)
-    val subtle: Color @Composable get() = if (LocalOliveDark.current) Color(0xFFB4C2E3) else Color(0xFF566074)
-    val hairline: Color @Composable get() = if (LocalOliveDark.current) Color(0xFF2A3B63) else Color(0xFFE2E7EF)
-    val track: Color @Composable get() = if (LocalOliveDark.current) Color(0xFF2A3B63) else Color(0xFFE2E7EF)
-    val primary: Color @Composable get() = FitTone.Sky.solid
-    val onPrimary: Color @Composable get() = if (LocalOliveDark.current) Color(0xFF0E1836) else Color.White
+    val page: Color @Composable get() = if (LocalOliveDark.current) Color(0xFF0D1B13) else Color(0xFFF2F6F1)
+    val card: Color @Composable get() = if (LocalOliveDark.current) Color(0xFF17291E) else Color(0xFFFFFFFF)
+    val cardAlt: Color @Composable get() = if (LocalOliveDark.current) Color(0xFF203728) else Color(0xFFE3EBE1)
+    val ink: Color @Composable get() = if (LocalOliveDark.current) Color(0xFFF1F8F2) else Color(0xFF131C16)
+    val subtle: Color @Composable get() = if (LocalOliveDark.current) Color(0xFFB2C9B9) else Color(0xFF526057)
+    val hairline: Color @Composable get() = if (LocalOliveDark.current) Color(0xFF294534) else Color(0xFFDFE8DE)
+    val track: Color @Composable get() = if (LocalOliveDark.current) Color(0xFF294534) else Color(0xFFDFE8DE)
+    val primary: Color @Composable get() = FitTone.Leaf.solid
+    val onPrimary: Color @Composable get() = if (LocalOliveDark.current) Color(0xFF0A1F10) else Color.White
 
     /** The pill behind the selected tab, with white text in both themes. */
-    val pill: Color @Composable get() = if (LocalOliveDark.current) Color(0xFF3F66E6) else Color(0xFF2452DB)
+    val pill: Color @Composable get() = if (LocalOliveDark.current) Color(0xFF2A7F43) else Color(0xFF23773B)
     val onPill = Color.White
 }
 
 /**
  * Three ring colours and one quiet slate, so a colour always means the same thing.
  *
- * Ember: steps, movement and heart. Sky: food, resting heart and main actions. Teal: water and walking. Slate: everything else.
+ * Leaf: the app's green, for main actions, food and resting heart. Ember: steps, movement and heart. Water: water and walking. Slate: everything else.
  *
  * @param light Text and icons on a light card, and the solid fill of buttons and tiles.
  * @param fillDark Solid fill of buttons and tiles in the dark theme, always with white on it.
@@ -147,20 +147,20 @@ internal enum class FitTone(
     private val trackDark: Color,
 ) {
     Ember(
-        Color(0xFFB73622), Color(0xFFFF8F76), Color(0xFFD2402C), Color(0xFFD24430), Color(0xFFFCE6E0), Color(0xFF3A2740),
-        Color(0xFFF0623F), Color(0xFFFF7A60), Color(0xFFFBE2DB), Color(0xFF44283F),
+        Color(0xFFB73622), Color(0xFFFF9A80), Color(0xFFD2402C), Color(0xFFD24430), Color(0xFFFCE6E0), Color(0xFF452A20),
+        Color(0xFFF0623F), Color(0xFFFF7A60), Color(0xFFFBE2DB), Color(0xFF4A2E24),
     ),
-    Sky(
-        Color(0xFF2452DB), Color(0xFF9DB6FF), Color(0xFF2452DB), Color(0xFF3F66E6), Color(0xFFE3EAFC), Color(0xFF23345E),
-        Color(0xFF2452DB), Color(0xFF7C9CFF), Color(0xFFDAE4FB), Color(0xFF2A3F72),
+    Leaf(
+        Color(0xFF1F6B34), Color(0xFF8FDB9B), Color(0xFF23773B), Color(0xFF2A7F43), Color(0xFFE0F1E2), Color(0xFF21452D),
+        Color(0xFF2F9A4C), Color(0xFF5FCB78), Color(0xFFD5EBD8), Color(0xFF264D33),
     ),
-    Teal(
-        Color(0xFF0A7267), Color(0xFF5BE6D0), Color(0xFF0B7A6E), Color(0xFF0B7F70), Color(0xFFDCF1EC), Color(0xFF18463F),
-        Color(0xFF0FA394), Color(0xFF3EDBC3), Color(0xFFD3EEE8), Color(0xFF1F4F48),
+    Water(
+        Color(0xFF0B6580), Color(0xFF7FD6EE), Color(0xFF0E6F8C), Color(0xFF14748F), Color(0xFFDDEFF4), Color(0xFF1A4250),
+        Color(0xFF1C9CC0), Color(0xFF55C6E6), Color(0xFFD3EAF1), Color(0xFF204A58),
     ),
     Slate(
-        Color(0xFF3A4560), Color(0xFFC3D0F2), Color(0xFF3A4560), Color(0xFF4D6096), Color(0xFFE6EAF2), Color(0xFF2B3D6B),
-        Color(0xFF3A4560), Color(0xFF8FA3D6), Color(0xFFDCE3F0), Color(0xFF2E4274),
+        Color(0xFF3C4A41), Color(0xFFC6D8CB), Color(0xFF3F4F45), Color(0xFF4F6A59), Color(0xFFE6ECE6), Color(0xFF2B4435),
+        Color(0xFF44564B), Color(0xFF94B3A0), Color(0xFFDCE5DD), Color(0xFF2F4A3A),
     ),
     ;
 
@@ -189,7 +189,7 @@ internal fun FitnessTheme(content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme.copy(
         primary = FitColors.primary, onPrimary = FitColors.onPrimary,
         primaryContainer = FitTone.Ember.soft, onPrimaryContainer = FitColors.ink,
-        secondary = FitTone.Sky.solid, onSecondary = FitTone.Sky.onFill,
+        secondary = FitTone.Leaf.solid, onSecondary = FitTone.Leaf.onFill,
         secondaryContainer = FitTone.Ember.soft, onSecondaryContainer = FitColors.ink,
         tertiary = FitTone.Slate.solid, onTertiary = FitTone.Slate.onFill,
         tertiaryContainer = FitTone.Slate.soft, onTertiaryContainer = FitColors.ink,
@@ -265,7 +265,7 @@ internal fun FitButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    tone: FitTone = FitTone.Sky,
+    tone: FitTone = FitTone.Leaf,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
 ) = FitSolidButton(onClick, modifier.heightIn(min = 52.dp), enabled, tone.fill, tone.onFill, 0.dp, contentPadding, content)
@@ -276,7 +276,7 @@ internal fun FitTonalButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    tone: FitTone = FitTone.Sky,
+    tone: FitTone = FitTone.Leaf,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
 ) = FitSolidButton(onClick, modifier.heightIn(min = 48.dp), enabled, tone.soft, tone.solid, 0.dp, contentPadding, content)
@@ -315,7 +315,7 @@ internal fun Modifier.fitShadow(shape: Shape, elevation: Dp = 6.dp): Modifier =
     if (LocalOliveDark.current || elevation == 0.dp) this
     else shadow(
         elevation, shape, clip = false,
-        ambientColor = Color(0xFF161B2B).copy(alpha = .20f), spotColor = Color(0xFF161B2B).copy(alpha = .28f),
+        ambientColor = Color(0xFF14201A).copy(alpha = .20f), spotColor = Color(0xFF14201A).copy(alpha = .28f),
     )
 
 /**

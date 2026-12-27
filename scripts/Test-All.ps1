@@ -412,10 +412,16 @@ if ($WithDeviceTests) {
         ForEach-Object {
             $source = Get-Content -LiteralPath $_.FullName -Raw
             $packageMatch = [regex]::Match($source, '(?m)^package\s+([\w.]+)')
-            $classMatch = [regex]::Match($source, '(?m)^class\s+(\w+Test)\b')
-            if ($packageMatch.Success -and $classMatch.Success) {
-                [regex]::Matches($source, '@Test\s+fun\s+(\w+)\s*\(') | ForEach-Object {
-                    "$($packageMatch.Groups[1].Value).$($classMatch.Groups[1].Value)#$($_.Groups[1].Value)"
+            # A file may hold more than one test class, so each method belongs to the class above it.
+            $classMatches = @([regex]::Matches($source, '(?m)^class\s+(\w+Test)\b'))
+            if ($packageMatch.Success) {
+                for ($index = 0; $index -lt $classMatches.Count; $index++) {
+                    $start = $classMatches[$index].Index
+                    $end = if ($index + 1 -lt $classMatches.Count) { $classMatches[$index + 1].Index } else { $source.Length }
+                    $className = $classMatches[$index].Groups[1].Value
+                    [regex]::Matches($source.Substring($start, $end - $start), '@Test\s+fun\s+(\w+)\s*\(') | ForEach-Object {
+                        "$($packageMatch.Groups[1].Value).$className#$($_.Groups[1].Value)"
+                    }
                 }
             }
         } | Sort-Object @{ Expression = { if ($_ -like '*FirstRunLocationPermissionUiTest*') { 0 } else { 1 } } }, @{ Expression = { $_ } }

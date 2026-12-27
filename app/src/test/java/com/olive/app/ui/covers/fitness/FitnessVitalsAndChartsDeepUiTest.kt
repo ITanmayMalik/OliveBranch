@@ -19,6 +19,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import com.olive.app.R
 import com.olive.app.ui.shared.OliveTheme
@@ -82,6 +84,8 @@ class FitnessVitalsAndChartsDeepUiTest {
             SemanticsActions.CustomActions in node.config &&
                 node.config[SemanticsActions.CustomActions].any { it.label == prevLabel }
         }
+        // The chart is the last card on the page.
+        compose.onNodeWithTag("fitness_vitals").performScrollToNode(graphMatcher)
         compose.onNode(graphMatcher).performTouchInput { click(Offset(centerX * 0.5f, centerY)) }
         compose.waitForIdle()
         val customActions = compose.onNode(graphMatcher).fetchSemanticsNode().config[SemanticsActions.CustomActions]

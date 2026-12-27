@@ -17,7 +17,8 @@ class CrossLogicTest {
         assertNotNull(puzzle)
         val across = puzzle!!.inOrder.filter { it.across }
         assertEquals(listOf("ABC", "DEF", "GHI"), across.map { it.answer })
-        assertEquals(listOf(1, 4, 7), across.map { it.number })
+        // Squares 1 to 3 start the top row and the down words, so the next rows are 4 and 5.
+        assertEquals(listOf(1, 4, 5), across.map { it.number })
         assertEquals("a1", across[0].clue)
     }
 

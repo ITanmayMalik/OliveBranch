@@ -137,7 +137,7 @@ internal fun FitnessHistoryPage(
     }
     val tone = when (measure) {
         MEASURE_STEPS -> FitTone.Ember
-        MEASURE_FOOD -> FitTone.Sky
+        MEASURE_FOOD -> FitTone.Leaf
         else -> FitTone.Slate
     }
 
@@ -233,8 +233,8 @@ private fun FitHistoryRingsCard(figures: List<HistoryFigures>, profile: FitnessP
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FitSpace.lg), verticalAlignment = Alignment.CenterVertically) {
             LegendDot(FitTone.Ember, stringResource(R.string.fitness_steps))
-            LegendDot(FitTone.Sky, stringResource(R.string.fitday_tab_food))
-            LegendDot(FitTone.Teal, stringResource(R.string.nutrition_water))
+            LegendDot(FitTone.Leaf, stringResource(R.string.fitday_tab_food))
+            LegendDot(FitTone.Water, stringResource(R.string.nutrition_water))
         }
     }
 }
@@ -263,19 +263,19 @@ private fun RowScope.DayRingCell(
         Text(weekday, style = MaterialTheme.typography.labelSmall, color = FitColors.subtle, maxLines = 1)
         FitRings(
             progress,
-            listOf(FitTone.Ember.vivid, FitTone.Sky.vivid, FitTone.Teal.vivid),
+            listOf(FitTone.Ember.vivid, FitTone.Leaf.vivid, FitTone.Water.vivid),
             Modifier.size(40.dp),
             stroke = 4.dp,
             gap = 1.dp,
-            tracks = listOf(FitTone.Ember.ringTrack, FitTone.Sky.ringTrack, FitTone.Teal.ringTrack),
+            tracks = listOf(FitTone.Ember.ringTrack, FitTone.Leaf.ringTrack, FitTone.Water.ringTrack),
         )
         Box(
-            Modifier.clip(CircleShape).background(if (isSelected) FitTone.Sky.soft else Color.Transparent)
+            Modifier.clip(CircleShape).background(if (isSelected) FitTone.Leaf.soft else Color.Transparent)
                 .padding(horizontal = 5.dp, vertical = 1.dp),
         ) {
             Text(
                 number, style = MaterialTheme.typography.labelLarge.tabularDigits, fontWeight = FontWeight.ExtraBold,
-                color = if (isSelected) FitTone.Sky.solid else FitColors.ink, maxLines = 1,
+                color = if (isSelected) FitTone.Leaf.solid else FitColors.ink, maxLines = 1,
             )
         }
     }
@@ -384,7 +384,7 @@ private fun FitHistoryDaysCard(
                 Spacer(Modifier.width(FitSpace.md))
                 Text(
                     format(figure.calories.roundToInt()), style = MaterialTheme.typography.titleSmall.tabularDigits,
-                    fontWeight = FontWeight.ExtraBold, color = FitTone.Sky.solid,
+                    fontWeight = FontWeight.ExtraBold, color = FitTone.Leaf.solid,
                 )
             }
             if (isSelected) FitHistoryDayDetails(date = first, loaded = loaded, workouts = workouts)

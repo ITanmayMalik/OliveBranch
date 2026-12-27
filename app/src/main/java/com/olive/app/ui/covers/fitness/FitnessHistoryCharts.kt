@@ -144,12 +144,12 @@ private fun FitnessDistanceHistoryCard(days: List<FitnessHistoryDay>) {
     HistoryLineChartCard(
         title = stringResource(R.string.distance),
         unit = kilometresUnit,
-        tone = FitTone.Sky,
+        tone = FitTone.Leaf,
         days = days,
         series = listOf(
             HistorySeries(
                 stringResource(R.string.distance),
-                FitTone.Sky.vivid,
+                FitTone.Leaf.vivid,
                 days.map(FitnessHistoryDay::distanceKm),
             )
         ),
@@ -179,7 +179,7 @@ private fun FitnessCaloriesHistoryCard(days: List<FitnessHistoryDay>) {
             ),
             HistorySeries(
                 stringResource(R.string.fitness_calories_eaten),
-                FitTone.Sky.vivid,
+                FitTone.Leaf.vivid,
                 days.map(FitnessHistoryDay::caloriesEaten),
             ),
         ),
@@ -204,7 +204,7 @@ private fun FitnessMacrosHistoryCard(days: List<FitnessHistoryDay>) {
         series = listOf(
             HistorySeries(
                 stringResource(R.string.protein),
-                FitTone.Teal.vivid,
+                FitTone.Water.vivid,
                 days.map(FitnessHistoryDay::proteinGrams),
             ),
             HistorySeries(
@@ -570,7 +570,7 @@ internal fun FitnessActivityDashboard(snapshot: FitnessSnapshot) {
     val metrics: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier, verticalArrangement = Arrangement.spacedBy(FitSpace.md)) {
             DashboardMetric(
-                Icons.Outlined.Route, FitTone.Sky,
+                Icons.Outlined.Route, FitTone.Leaf,
                 String.format(Locale.ROOT, "%.2f", distance),
                 stringResource(R.string.fitness_kilometres_unit),
             )

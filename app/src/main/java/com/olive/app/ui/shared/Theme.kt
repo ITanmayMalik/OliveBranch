@@ -372,7 +372,7 @@ internal val WarmWhite: Color
 internal val LightSage: Color
     @Composable get() = tone(Color(0xFFECEFE9), Color(0xFF223A2A), coverLight = Color(0xFFEEF0F2), coverDark = Color(0xFF23282B))
 internal val SageGreen: Color
-    @Composable get() = tone(Color(0xFFE0EBD6), Color(0xFF3F5C22), coverLight = Color(0xFFDCE8E1), coverDark = Color(0xFF25302A))
+    @Composable get() = tone(Color(0xFFE0EBD6), Color(0xFF364F1D), coverLight = Color(0xFFDCE8E1), coverDark = Color(0xFF25302A))
 internal val SoftGray: Color
     @Composable get() = tone(Color(0xFFD5DAD0), Color(0xFF3C5646), coverLight = Color(0xFFD0D5DA), coverDark = Color(0xFF3D4246))
 internal val OliveOutline: Color
@@ -389,7 +389,7 @@ internal val OliveTrack: Color
 internal val OliveProgressTrack: Color
     @Composable get() = tone(Color(0xFFDBE0D6), Color(0xFF3C5646), coverLight = Color(0xFFDFE4E8), coverDark = Color(0xFF383F44))
 internal val OliveSegmentThumb: Color
-    @Composable get() = tone(Color(0xFFFFFFFF), Color(0xFF3F5C22), coverLight = OliveLight.Paper, coverDark = Color(0xFF26332C))
+    @Composable get() = tone(Color(0xFFFFFFFF), Color(0xFF364F1D), coverLight = OliveLight.Paper, coverDark = Color(0xFF26332C))
 internal val OliveHeroStart: Color
     @Composable get() = tone(Color(0xFFFFFFFF), Color(0xFF1A2C20), coverLight = Color(0xFFEFF2F4), coverDark = Color(0xFF1E2427))
 internal val OliveHeroEnd: Color
@@ -467,7 +467,7 @@ internal val CardTintEnabled: Color
 internal val CardSoftMint: Color
     @Composable get() = tone(Color(0xFFFFFFFF), Color(0xFF223A2A), coverLight = OliveLight.CardSoftMint, coverDark = Color(0xFF1C211C))
 internal val IconBadgeEnabled: Color
-    @Composable get() = tone(Color(0xFFE0EBD6), Color(0xFF3F5C22), coverLight = OliveLight.IconBadgeEnabled, coverDark = Color(0xFF2F3A2E))
+    @Composable get() = tone(Color(0xFFE0EBD6), Color(0xFF364F1D), coverLight = OliveLight.IconBadgeEnabled, coverDark = Color(0xFF2F3A2E))
 internal val NotePaperCream: Color
     @Composable get() = tone(Color(0xFFFFFFFF), Color(0xFF1A2C20), coverLight = OliveLight.NotePaperCream, coverDark = Color(0xFF1A2520))
 internal val IncidentPaper: Color

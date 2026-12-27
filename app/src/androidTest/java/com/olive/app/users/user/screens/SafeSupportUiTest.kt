@@ -508,7 +508,8 @@ class SafeSupportUiTest : OliveUiTestBase() {
         settingsSteps.forEachIndexed { index, step ->
             if (index > 0) clickAccessibleAction("walkthrough_tour_next")
             compose.waitUntil(10_000) { session.runtime.state.walkthroughTourStepId == step.id }
-            waitFor("walkthrough_target_highlight")
+            runCatching { waitFor("walkthrough_target_highlight") }
+                .onFailure { throw AssertionError("Nothing is highlighted for ${step.id}", it) }
             compose.onNodeWithTag("walkthrough_target_highlight").assertExists()
             compose.onNodeWithTag(requireNotNull(step.settingsTabTag)).assertIsDisplayed()
         }

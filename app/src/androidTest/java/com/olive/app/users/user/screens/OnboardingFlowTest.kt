@@ -409,7 +409,8 @@ class OnboardingFlowTest : OliveUiTestBase() {
         assertFalse(privateBytes.contains("Details that must stay inside Olive Branch"))
         assertFalse(privateBytes.contains("Updated private incident details"))
         click("safe_home")
-        compose.runOnIdle { assertFalse(compose.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) }
+        // Private screens block screenshots by default.
+        compose.runOnIdle { assertTrue(compose.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) }
         openUserHome()
         click("support_contacts")
         fill("contact_name", "Trusted Friend")

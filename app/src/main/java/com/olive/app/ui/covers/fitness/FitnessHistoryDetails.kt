@@ -67,10 +67,10 @@ internal fun FitHistoryDayDetails(date: LocalDate, loaded: Pair<LocalDate, Fitne
         if (nothing) Text(stringResource(R.string.fitday_day_empty), style = MaterialTheme.typography.bodyMedium, color = FitColors.subtle)
 
         DayRow(Icons.AutoMirrored.Outlined.DirectionsWalk, FitTone.Ember, stringResource(R.string.fitness_steps), "${format(steps)} $stepsUnit")
-        DayRow(Icons.Outlined.Route, FitTone.Sky, stringResource(R.string.distance), "${kilometresText(kilometres)} $kmUnit")
+        DayRow(Icons.Outlined.Route, FitTone.Leaf, stringResource(R.string.distance), "${kilometresText(kilometres)} $kmUnit")
         DayRow(Icons.Outlined.LocalFireDepartment, FitTone.Ember, stringResource(R.string.active_calories), "${burned.roundToInt()} $kcalUnit")
-        DayRow(Icons.Outlined.LocalDrink, FitTone.Teal, stringResource(R.string.nutrition_water), stringResource(R.string.fitness_diary_volume, details.waterTodayMl))
-        DayRow(Icons.Outlined.Restaurant, FitTone.Sky, stringResource(R.string.calories), "${totals.calories.roundToInt()} $kcalUnit")
+        DayRow(Icons.Outlined.LocalDrink, FitTone.Water, stringResource(R.string.nutrition_water), stringResource(R.string.fitness_diary_volume, details.waterTodayMl))
+        DayRow(Icons.Outlined.Restaurant, FitTone.Leaf, stringResource(R.string.calories), "${totals.calories.roundToInt()} $kcalUnit")
         val protein = stringResource(R.string.protein)
         val carbs = stringResource(R.string.fitness_carbs)
         val fat = stringResource(R.string.fat)
@@ -84,7 +84,7 @@ internal fun FitHistoryDayDetails(date: LocalDate, loaded: Pair<LocalDate, Fitne
             Text(stringResource(R.string.meals), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
             meals.forEach { (meal, items) ->
                 val kcal = items.sumOf { (it.food.calories * it.servings).toDouble() }.toFloat().roundToInt()
-                DayRow(Icons.Outlined.Restaurant, FitTone.Sky, mealLabel(meal), stringResource(R.string.fitness_diary_energy, kcal.toString()))
+                DayRow(Icons.Outlined.Restaurant, FitTone.Leaf, mealLabel(meal), stringResource(R.string.fitness_diary_energy, kcal.toString()))
             }
         }
         DayRow(
