@@ -386,6 +386,7 @@ private fun NewsSavedToggle(
         verticalAlignment = Alignment.CenterVertically
     ) {
         CoverSegmented(
+            track = NewsStyle.colors.quiet,
             options = listOf(uiText(R.string.news_bookmarks), uiText(R.string.news_history)),
             tags = listOf("news_saved_bookmarks", "news_saved_history"),
             selectedIndex = if (showHistory) 1 else 0,

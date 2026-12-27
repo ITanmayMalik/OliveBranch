@@ -328,7 +328,7 @@ private fun RecenterButton(visible: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** One 48dp map control: a card-coloured button with a soft shadow, or solid Sky while switched on. */
+/** One 48dp map control: a card-coloured button with a soft shadow, or solid Leaf while switched on. */
 @Composable
 private fun MapButton(
     icon: ImageVector,

@@ -100,8 +100,8 @@ internal fun FitnessRingsHero(snapshot: FitnessSnapshot) {
         fraction(calories, profile.calorieGoal),
         fraction(snapshot.waterTodayMl.toFloat(), profile.waterGoalMl),
     )
-    val colours = listOf(FitTone.Ember.vivid, FitTone.Sky.vivid, FitTone.Teal.vivid)
-    val tracks = listOf(FitTone.Ember.ringTrack, FitTone.Sky.ringTrack, FitTone.Teal.ringTrack)
+    val colours = listOf(FitTone.Ember.vivid, FitTone.Leaf.vivid, FitTone.Water.vivid)
+    val tracks = listOf(FitTone.Ember.ringTrack, FitTone.Leaf.ringTrack, FitTone.Water.ringTrack)
 
     val rings: @Composable (Modifier) -> Unit = { modifier ->
         FitRings(progress, colours, modifier.size(176.dp), stroke = 13.dp, gap = 4.dp, tracks = tracks) {
@@ -182,10 +182,10 @@ internal fun FitnessStatTiles(snapshot: FitnessSnapshot, onActivity: () -> Unit,
         { m -> StatTile(m, Icons.Outlined.LocalFireDepartment, FitTone.Ember,
             "${burned.roundToInt()} $kcalUnit",
             stringResource(R.string.active_calories), stepShare, onActivity) },
-        { m -> StatTile(m, Icons.Outlined.Restaurant, FitTone.Sky,
+        { m -> StatTile(m, Icons.Outlined.Restaurant, FitTone.Leaf,
             "${format(foodLeft)} $kcalUnit",
             stringResource(R.string.fitday_food_left), fraction(foodLeft.toFloat(), profile.calorieGoal), onNutrition) },
-        { m -> StatTile(m, Icons.Outlined.LocalDrink, FitTone.Teal,
+        { m -> StatTile(m, Icons.Outlined.LocalDrink, FitTone.Water,
             stringResource(R.string.fitness_diary_volume, waterLeft),
             stringResource(R.string.fitday_water_left), fraction(waterLeft.toFloat(), profile.waterGoalMl), onNutrition) },
     )

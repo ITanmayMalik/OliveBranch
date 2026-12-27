@@ -49,10 +49,10 @@ internal enum class OliveTint(
     private val lightFill: Color,
     private val darkFill: Color,
 ) {
-    Olive(Color(0xFFE0EBD6), Color(0xFF4C6330), Color(0xFF3F5C22), Color(0xFFC4DE88), Color(0xFF5B7F35), Color(0xFF9CCB55)),
+    Olive(Color(0xFFE0EBD6), Color(0xFF4C6330), Color(0xFF364F1D), Color(0xFFC4DE88), Color(0xFF5B7F35), Color(0xFF9CCB55)),
     Gold(Color(0xFFF6E8C4), Color(0xFF755010), Color(0xFF6B4A0C), Color(0xFFFFD57A), Color(0xFFB67E17), Color(0xFFF2B544)),
     Clay(Color(0xFFF3DFD3), Color(0xFF8D4526), Color(0xFF7A3A20), Color(0xFFFFC2A3), Color(0xFFC5613D), Color(0xFFF28C63)),
-    Sky(Color(0xFFDBE7EA), Color(0xFF30606F), Color(0xFF15546B), Color(0xFFAEE3F5), Color(0xFF2F7F99), Color(0xFF62BFE0)),
+    Sky(Color(0xFFDBE7EA), Color(0xFF30606F), Color(0xFF124A5E), Color(0xFFAEE3F5), Color(0xFF2F7F99), Color(0xFF62BFE0)),
     Plum(Color(0xFFE8DEE8), Color(0xFF66446A), Color(0xFF5C3569), Color(0xFFEFC4F7), Color(0xFF8B5A96), Color(0xFFCE93E0)),
     Teal(Color(0xFFD5E8E1), Color(0xFF22655A), Color(0xFF10594B), Color(0xFF9CE8D4), Color(0xFF27857A), Color(0xFF50CBB2));
 

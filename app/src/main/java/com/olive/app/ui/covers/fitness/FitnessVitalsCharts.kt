@@ -125,7 +125,7 @@ internal fun VitalsHero(vitals: HeartRateVitals?) {
 private fun VitalsGauge(bpm: Int?, unit: String, modifier: Modifier) {
     val fraction = bpm?.let { ((it - GAUGE_MIN_BPM) / (GAUGE_MAX_BPM - GAUGE_MIN_BPM)).coerceIn(0f, 1f) } ?: 0f
     val shown = rememberFitProgress(fraction)
-    val track = FitTone.Sky.ringTrack
+    val track = FitTone.Leaf.ringTrack
     val fill = FitTone.Ember.vivid
     val knob = FitColors.card
     Box(modifier, contentAlignment = Alignment.Center) {
@@ -219,7 +219,7 @@ internal fun HeartRateDayCard(vitals: HeartRateVitals) {
 }
 
 /**
- * Resting heart rate for each of the last 14 days, as a blue line. Days without a resting reading are left as gaps.
+ * Resting heart rate for each of the last 14 days, as a green line. Days without a resting reading are left as gaps.
  *
  * @param history Heart rate history from the snapshot. Days without readings are missing from it.
  * @param selectedDate Day marked on the line and shown at the top.
@@ -251,7 +251,7 @@ internal fun RestingTrendCard(history: List<HeartRateVitals>, selectedDate: Loca
                     Text(dayWord, color = FitColors.subtle, style = MaterialTheme.typography.labelLarge)
                     Text(
                         "$selectedValue",
-                        color = FitTone.Sky.solid, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
+                        color = FitTone.Leaf.solid, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
                     )
                 }
             }
@@ -266,7 +266,7 @@ internal fun RestingTrendCard(history: List<HeartRateVitals>, selectedDate: Loca
             VitalsLineChart(
                 values = values,
                 description = "$title. ${known.size}. $gaps",
-                tone = FitTone.Sky,
+                tone = FitTone.Leaf,
                 area = false,
                 highlight = highlight,
                 chartHeight = 130.dp,

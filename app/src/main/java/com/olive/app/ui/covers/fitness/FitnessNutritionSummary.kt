@@ -93,7 +93,7 @@ internal fun CaloriesHero(snapshot: FitnessSnapshot) {
                     remainingText,
                     style = MaterialTheme.typography.displaySmall.tabularDigits,
                     fontWeight = FontWeight.ExtraBold,
-                    color = FitTone.Sky.solid,
+                    color = FitTone.Leaf.solid,
                     maxLines = 1,
                 )
                 Text(
@@ -169,8 +169,8 @@ private fun MacroBars(snapshot: FitnessSnapshot) {
     val totals = snapshot.nutrition
     val profile = snapshot.profile
     Column(verticalArrangement = Arrangement.spacedBy(FitSpace.md)) {
-        NutritionProgress(stringResource(R.string.protein), totals.proteinGrams, profile.proteinGoal, FitTone.Sky)
-        NutritionProgress(stringResource(R.string.carbohydrates), totals.carbohydrateGrams, profile.carbohydrateGoal, FitTone.Teal)
+        NutritionProgress(stringResource(R.string.protein), totals.proteinGrams, profile.proteinGoal, FitTone.Leaf)
+        NutritionProgress(stringResource(R.string.carbohydrates), totals.carbohydrateGrams, profile.carbohydrateGoal, FitTone.Water)
         NutritionProgress(stringResource(R.string.fat), totals.fatGrams, profile.fatGoal, FitTone.Ember)
     }
 }
@@ -187,7 +187,7 @@ internal fun WaterCard(snapshot: FitnessSnapshot, enabled: Boolean, onAddWater: 
     val quick: @Composable (Modifier) -> Unit = { modifier ->
         listOf(250, 500).forEach { amount ->
             FitButton(
-                onClick = { onAddWater(amount, goal) }, enabled = enabled, tone = FitTone.Teal, modifier = modifier,
+                onClick = { onAddWater(amount, goal) }, enabled = enabled, tone = FitTone.Water, modifier = modifier,
                 contentPadding = PaddingValues(horizontal = 14.dp),
             ) { Text("+$amount", fontWeight = FontWeight.Bold) }
         }

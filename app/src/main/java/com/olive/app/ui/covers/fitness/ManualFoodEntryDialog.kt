@@ -84,10 +84,10 @@ import kotlinx.coroutines.CancellationException
 private const val MANUAL_SERVING_KEY = "serving"
 
 /** The dark camera panel of the label reader. It stays dark in both themes, like a camera view. */
-private val LabelCameraFill = Color(0xFF1A2130)
+private val LabelCameraFill = Color(0xFF17241C)
 
 /** Text on the dark camera panel. */
-private val LabelCameraInk = Color(0xFFE8EEFB)
+private val LabelCameraInk = Color(0xFFEAF4EC)
 
 /**
  * A full-height page for entering a food by hand. The top is the label reader: a camera panel that fills the
@@ -238,7 +238,7 @@ internal fun ManualFoodEntryDialog(onDismiss: () -> Unit, onContinue: (Nutrition
 }
 
 /**
- * The label reader's camera panel: a dark rounded panel with teal corner marks. Tapping it opens the camera.
+ * The label reader's camera panel: a dark rounded panel with green corner marks. Tapping it opens the camera.
  * Once values are filled in, it says how many and shows a check.
  *
  * @param scanning Whether a photo is being read; the panel is off meanwhile.
@@ -249,7 +249,7 @@ internal fun ManualFoodEntryDialog(onDismiss: () -> Unit, onContinue: (Nutrition
 private fun LabelTile(scanning: Boolean, filled: Int, onClick: () -> Unit) {
     val label = stringResource(R.string.nutrition_scan_label)
     val hint = if (filled > 0) stringResource(R.string.fitfood_label_filled, filled) else stringResource(R.string.fitfood_label_tile)
-    val mark = FitTone.Teal.vivid
+    val mark = FitTone.Leaf.vivid
     Box(
         Modifier.fillMaxWidth().height(200.dp).background(LabelCameraFill, RoundedCornerShape(24.dp))
             .clickable(enabled = !scanning, role = Role.Button, onClick = onClick)
@@ -272,8 +272,8 @@ private fun LabelTile(scanning: Boolean, filled: Int, onClick: () -> Unit) {
             bracket(right, bottom, -1f, -1f)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(FitSpace.sm)) {
-            Box(Modifier.size(56.dp).background(FitTone.Teal.fill, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(if (filled > 0) Icons.Outlined.Check else Icons.Outlined.PhotoCamera, null, Modifier.size(28.dp), tint = FitTone.Teal.onFill)
+            Box(Modifier.size(56.dp).background(FitTone.Leaf.fill, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(if (filled > 0) Icons.Outlined.Check else Icons.Outlined.PhotoCamera, null, Modifier.size(28.dp), tint = FitTone.Leaf.onFill)
             }
             Text(hint, Modifier.padding(horizontal = 56.dp), style = MaterialTheme.typography.bodyMedium, color = LabelCameraInk, textAlign = TextAlign.Center)
         }
@@ -289,7 +289,7 @@ private fun LabelTile(scanning: Boolean, filled: Int, onClick: () -> Unit) {
 private fun fromLabelMarker(shown: Boolean): (@Composable () -> Unit)? {
     if (!shown) return null
     val note = stringResource(R.string.fitfood_from_label)
-    return { Text(note, color = FitTone.Teal.solid) }
+    return { Text(note, color = FitTone.Leaf.solid) }
 }
 
 

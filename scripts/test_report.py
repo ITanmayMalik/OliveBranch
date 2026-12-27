@@ -12,9 +12,11 @@ def discover(root):
     for path in (root / "app/src/androidTest/java").rglob("*Test.kt"):
         source = path.read_text(encoding="utf-8-sig")
         package = re.search(r"^package\s+([\w.]+)", source, re.M)
-        test_class = re.search(r"^class\s+(\w+Test)\b", source, re.M)
-        if package and test_class:
-            for method in re.findall(r"@Test\s+fun\s+(\w+)\s*\(", source):
+        # A file may hold more than one test class, so each method belongs to the class above it.
+        classes = list(re.finditer(r"^class\s+(\w+Test)\b", source, re.M))
+        for index, test_class in enumerate(classes if package else []):
+            end = classes[index + 1].start() if index + 1 < len(classes) else len(source)
+            for method in re.findall(r"@Test\s+fun\s+(\w+)\s*\(", source[test_class.start():end]):
                 cases.append(f"{package[1]}.{test_class[1]}#{method}")
     print("\n".join(sorted(cases)), end="\n" if cases else "")
 

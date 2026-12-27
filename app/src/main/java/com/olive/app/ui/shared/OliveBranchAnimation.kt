@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
@@ -560,11 +561,14 @@ internal fun Modifier.walkthroughTarget(id: String): Modifier = composed {
     val registry = LocalWalkthroughTargets.current
     val directive = LocalWalkthroughDirective.current
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    // Room under the target, so a short one never stops at the bottom edge behind the controls.
+    val below = with(androidx.compose.ui.platform.LocalDensity.current) { 200.dp.toPx() }
     LaunchedEffect(directive?.stepId, directive?.targetId) {
         if (directive?.targetId == id) {
             withFrameNanos { }
             try {
-                bringIntoViewRequester.bringIntoView()
+                bringIntoViewRequester.bringIntoView(Rect(0f, 0f, size.width.toFloat(), size.height + below))
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Throwable) {
@@ -586,7 +590,7 @@ internal fun Modifier.walkthroughTarget(id: String): Modifier = composed {
             }
         }
     }
-    this.bringIntoViewRequester(bringIntoViewRequester).then(trackingModifier)
+    this.bringIntoViewRequester(bringIntoViewRequester).onSizeChanged { size = it }.then(trackingModifier)
 }
 
 /**

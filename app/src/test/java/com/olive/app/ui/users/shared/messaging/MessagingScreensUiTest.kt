@@ -208,6 +208,8 @@ class MessagingScreensUiTest {
             stage = 1
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("chat_info_back").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("chat_info_back").performClick()
+            // The sheet slides away before it reports that it closed.
+            compose.waitForIdle()
             assertEquals(1, closed)
         }
     }

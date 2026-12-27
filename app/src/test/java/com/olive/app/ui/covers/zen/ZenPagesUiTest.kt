@@ -65,6 +65,8 @@ class ZenPagesUiTest {
 
     @Test
     fun guidedSessionFillsTheScreenPausesWhenHiddenAndCloses() = show {
+        // The shelf sits further down the page, and scrolling to a card only moves the shelf sideways.
+        compose.onNodeWithTag("zen_posters").performScrollTo()
         tap("zen_poster_body")
         compose.onNodeWithTag("zen_navigation").assertDoesNotExist()
         compose.onNodeWithTag("zen_guide_step").assertTextEquals(text(R.string.zen_guide_body_1))

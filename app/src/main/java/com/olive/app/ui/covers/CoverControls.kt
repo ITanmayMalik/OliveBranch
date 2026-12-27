@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -79,6 +80,7 @@ internal fun rememberCoverSearchSubmit(
  * Sliding switch whose options keep their own test tags.
  *
  * @param tags One test tag for each option, in the same order.
+ * @param track Strip behind the options, or null for the colour every cover shares.
  */
 @Composable
 internal fun CoverSegmented(
@@ -87,6 +89,7 @@ internal fun CoverSegmented(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    track: Color? = null,
 ) {
     // The shared switch stacks its options in the same case.
     val stacked = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE && options.size > 2
@@ -97,6 +100,6 @@ internal fun CoverSegmented(
         } else Row(Modifier.matchParentSize().padding(4.dp)) {
             tags.forEach { Spacer(Modifier.weight(1f).fillMaxHeight().testTag(it)) }
         }
-        OliveSegmented(options, selectedIndex, onSelect)
+        OliveSegmented(options, selectedIndex, onSelect, track = track)
     }
 }

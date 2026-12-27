@@ -45,10 +45,12 @@ class OliveContrastTest {
     }
 
     @Test
-    fun darkBackgroundAndSurfacesAreNeutralCharcoalWithGreenAccents() {
+    fun darkBackgroundAndSurfacesAreDeepGreenNotGrey() {
         for (color in listOf(oliveDarkColors.background, oliveDarkColors.surface, oliveDarkColors.surfaceContainer)) {
             val channels = listOf(color.red, color.green, color.blue)
-            assertTrue("Dark surfaces must be neutral", channels.max() - channels.min() < .04f)
+            // Dark mode is a deep olive green: never dull grey, and never bright enough to look neon.
+            assertTrue("Dark surfaces must lean green", color.green == channels.max() && channels.max() - channels.min() > .03f)
+            assertTrue("Dark surfaces must stay calm", channels.max() - channels.min() < .08f)
             assertTrue("Dark surfaces must stay dark", channels.max() < .2f)
         }
         assertTrue(oliveDarkColors.primary.green > oliveDarkColors.primary.red)

@@ -103,18 +103,18 @@ internal data class NewsPalette(
 )
 
 private val newsLight = NewsPalette(
-    page = Color(0xFFFFFFFF), raised = Color(0xFFFFFFFF), quiet = Color(0xFFF1F3F8),
-    ink = Color(0xFF10151F), muted = Color(0xFF4C5566),
-    hairline = Color(0xFFDDE1E9), outline = Color(0xFF727C8E),
-    accent = Color(0xFF1F4FD1), onAccent = Color.White, accentSoft = Color(0xFFDFE7FD),
+    page = Color(0xFFFFFFFF), raised = Color(0xFFFFFFFF), quiet = Color(0xFFF0F4EF),
+    ink = Color(0xFF111813), muted = Color(0xFF4B584F),
+    hairline = Color(0xFFDCE4DB), outline = Color(0xFF6D7C72),
+    accent = Color(0xFF1F6B34), onAccent = Color.White, accentSoft = Color(0xFFDDEFDF),
     alert = Color(0xFF8A4B00),
 )
 
 private val newsDark = NewsPalette(
-    page = Color(0xFF0C1326), raised = Color(0xFF16203A), quiet = Color(0xFF1C2947),
-    ink = Color(0xFFEEF1F6), muted = Color(0xFFB6C2DA),
-    hairline = Color(0xFF2A3A5E), outline = Color(0xFF8D9BB8),
-    accent = Color(0xFFABC2FF), onAccent = Color(0xFF0C1B45), accentSoft = Color(0xFF23408A),
+    page = Color(0xFF0B1710), raised = Color(0xFF15261B), quiet = Color(0xFF1D3325),
+    ink = Color(0xFFEEF5EF), muted = Color(0xFFB4C8BA),
+    hairline = Color(0xFF294233), outline = Color(0xFF8AA393),
+    accent = Color(0xFF8FDB9B), onAccent = Color(0xFF0A1F10), accentSoft = Color(0xFF24502F),
     alert = Color(0xFFF5C279),
 )
 

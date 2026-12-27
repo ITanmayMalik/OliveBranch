@@ -95,10 +95,11 @@ internal fun FitnessVitalsPage(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { VitalsHero(selectedVitals) }
-        item { VitalsTiles(selectedVitals) }
+        // Keys keep the page still when another day adds or removes a card.
+        item(key = "hero") { VitalsHero(selectedVitals) }
+        item(key = "tiles") { VitalsTiles(selectedVitals) }
         if (selectedVitals != null) {
-            if (selectedVitals.samples.isNotEmpty()) item { HeartRateDayCard(selectedVitals) }
+            if (selectedVitals.samples.isNotEmpty()) item(key = "day") { HeartRateDayCard(selectedVitals) }
         } else {
             item {
                 WatchMessageCard(
@@ -117,8 +118,8 @@ internal fun FitnessVitalsPage(
             }
         }
         if (history.isNotEmpty()) {
-            item { RestingTrendCard(history = history, selectedDate = selectedDate) }
-            item {
+            item(key = "trend") { RestingTrendCard(history = history, selectedDate = selectedDate) }
+            item(key = "graph") {
                 HeartRateGraphCard(
                     history = history,
                     selectedDate = selectedDate,
@@ -130,7 +131,7 @@ internal fun FitnessVitalsPage(
             }
         }
         if (selectedVitals != null) {
-            item { WatchStatusCard(selectedVitals, snapshot.watchConnected) }
+            item(key = "watch") { WatchStatusCard(selectedVitals, snapshot.watchConnected) }
             item {
                 Text(
                     text = stringResource(R.string.fitness_vitals_resting_explanation),
@@ -158,7 +159,7 @@ private fun VitalsTiles(vitals: HeartRateVitals?) {
             VitalsTile(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.fitness_resting_heart_rate),
-                tone = FitTone.Sky,
+                tone = FitTone.Leaf,
                 value = vitals?.restingBpm?.toString() ?: "—",
                 unit = bpm,
                 time = null,
@@ -184,7 +185,7 @@ private fun VitalsTiles(vitals: HeartRateVitals?) {
             VitalsTile(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.fitness_lowest_heart_rate),
-                tone = FitTone.Teal,
+                tone = FitTone.Water,
                 value = vitals?.lowestBpm?.toString() ?: "—",
                 unit = bpm,
                 time = lowestTime,
@@ -449,7 +450,7 @@ private fun WatchStatusCard(vitals: HeartRateVitals, watchConnected: Boolean) {
             horizontalArrangement = Arrangement.spacedBy(FitSpace.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FitIconBadge(Icons.Outlined.Watch, if (watchConnected) FitTone.Teal else FitTone.Ember)
+            FitIconBadge(Icons.Outlined.Watch, if (watchConnected) FitTone.Leaf else FitTone.Ember)
             Column(Modifier.weight(1f)) {
                 Text(connectionText, fontWeight = FontWeight.SemiBold, color = FitColors.ink)
                 Text(

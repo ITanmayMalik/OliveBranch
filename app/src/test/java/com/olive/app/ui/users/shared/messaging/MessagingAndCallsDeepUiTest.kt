@@ -96,6 +96,8 @@ class MessagingAndCallsDeepUiTest {
             compose.onNodeWithTag("chat_request_staff").performScrollTo().performClick()
             compose.waitForIdle()
             compose.onNodeWithTag("chat_info_back").performClick()
+            // The sheet slides away before it reports that it closed.
+            compose.waitForIdle()
             assertTrue(closed >= 1)
         }
     }

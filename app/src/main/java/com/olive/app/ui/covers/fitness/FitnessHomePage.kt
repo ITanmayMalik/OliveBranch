@@ -107,14 +107,14 @@ internal fun FitnessHomePage(
         item { FitnessWorkoutsCard(activeWorkout, workouts.firstOrNull(), onStartWorkout, onOpenActivity) }
         item {
             FitLinkCard(
-                Icons.Outlined.History, FitTone.Sky,
+                Icons.Outlined.History, FitTone.Leaf,
                 stringResource(R.string.fitday_history_row_title), stringResource(R.string.fitday_history_row_detail),
                 onClick = { onOpenDay(0) },
             )
         }
         if (!showGoalQuestionnairePrompt) item {
             FitLinkCard(
-                Icons.Outlined.Flag, FitTone.Teal,
+                Icons.Outlined.Flag, FitTone.Leaf,
                 stringResource(R.string.goals), stringResource(R.string.edit_fitness_goals), onGoals,
             )
         }
@@ -140,7 +140,7 @@ private fun FitnessGoalSetupCard(
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FitIconBadge(Icons.Outlined.Flag, FitTone.Teal)
+            FitIconBadge(Icons.Outlined.Flag, FitTone.Leaf)
             Text(
                 stringResource(R.string.fitness_questionnaire_card_title),
                 style = MaterialTheme.typography.titleMedium,
@@ -212,13 +212,13 @@ internal fun WaterTracker(totalMl: Int, goalMl: Int, enabled: Boolean, onAdd: (I
         },
     ) {
         Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FitSpace.sm)) {
-            FitIconBadge(Icons.Outlined.LocalDrink, FitTone.Teal)
+            FitIconBadge(Icons.Outlined.LocalDrink, FitTone.Water)
             Column(Modifier.widthIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     stringResource(R.string.fitness_diary_volume, totalMl), color = FitColors.ink,
                     style = MaterialTheme.typography.titleMedium.tabularDigits, fontWeight = FontWeight.ExtraBold,
                 )
-                FitProgressBar(fraction, tone = FitTone.Teal, thickness = 8.dp)
+                FitProgressBar(fraction, tone = FitTone.Water, thickness = 8.dp)
                 Text(
                     stringResource(R.string.fitday_of, stringResource(R.string.fitness_diary_volume, goalMl)), color = FitColors.subtle,
                     style = MaterialTheme.typography.labelMedium.tabularDigits,
@@ -301,7 +301,7 @@ private fun WaterLogDialog(
                     listOf(250, 500, 1000).forEach { amount ->
                         val actionLabel = stringResource(R.string.fitness_diary_add_volume, amount)
                         FitTonalButton(
-                            tone = FitTone.Teal,
+                            tone = FitTone.Water,
                             modifier = Modifier.weight(1f).semantics {
                                 contentDescription = actionLabel
                             },
@@ -313,7 +313,7 @@ private fun WaterLogDialog(
                         }
                     }
                 }
-                FitTonalButton(onClick = { customVisible = !customVisible }, modifier = Modifier.fillMaxWidth(), tone = FitTone.Teal) {
+                FitTonalButton(onClick = { customVisible = !customVisible }, modifier = Modifier.fillMaxWidth(), tone = FitTone.Water) {
                     Text(stringResource(R.string.fitness_diary_custom_water))
                 }
                 if (customVisible) {
@@ -346,7 +346,7 @@ private fun WaterLogDialog(
             FitButton(
                 onClick = { updatedGoal?.let { onSave(adjustment, it) } },
                 enabled = enabled && adjustment != 0 && updatedGoal != null && updatedGoal in 250..10_000,
-                tone = FitTone.Teal,
+                tone = FitTone.Water,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
             ) { Text(stringResource(R.string.save)) }
         }
@@ -362,7 +362,7 @@ private fun WaterLogDialog(
 private fun WaterGlass(fraction: Float, modifier: Modifier) {
     val target = (fraction).coerceIn(0f, 1f)
     val fill by animateFloatAsState(target, animationSpec = tween(1000), label = "water_fill")
-    val water = FitTone.Teal.solid
+    val water = FitTone.Water.solid
     val glassFill = FitColors.track
     val ripples = rememberInfiniteTransition(label = "water_ripples")
     val phase by ripples.animateFloat(0f, (2 * PI).toFloat(),

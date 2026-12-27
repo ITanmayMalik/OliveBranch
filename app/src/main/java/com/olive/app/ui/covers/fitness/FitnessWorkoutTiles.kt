@@ -134,7 +134,7 @@ internal fun WorkoutPillButton(
 }
 
 /**
- * Pause or resume in Sky, and finish in Ember, as two big pills. Pause swaps to Resume when paused.
+ * Pause or resume in Leaf, and finish in Ember, as two big pills. Pause swaps to Resume when paused.
  *
  * @param stacked Stacks the two pills, for large text.
  */
@@ -152,7 +152,7 @@ internal fun WorkoutPills(
         WorkoutPillButton(
             icon = if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
             label = stringResource(if (paused) R.string.fitness_resume else R.string.fitness_pause),
-            tone = FitTone.Sky,
+            tone = FitTone.Leaf,
             enabled = enabled,
             onClick = if (paused) onResume else onPause,
             modifier = size,

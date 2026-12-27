@@ -48,7 +48,7 @@ internal object OliveDepth {
     val mulberry = Color(0xFF30606F)
     val segmentTrackLight = Color(0xFFE4E8E0)
     val segmentTrackDark = Color(0xFF142319)
-    val segmentActiveDark = Color(0xFF3F5C22)
+    val segmentActiveDark = Color(0xFF364F1D)
     val chatSentDark = Color(0xFF4E7026)
     val emergencyStart = Color(0xFF9E1F28)
     val emergencyEnd = Color(0xFF6B111A)
