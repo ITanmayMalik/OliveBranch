@@ -11,7 +11,6 @@ import {
   FileLock2,
   HeartHandshake,
   House,
-  Leaf,
   LogOut,
   MessageCircle,
   MapPinned,
@@ -26,7 +25,7 @@ import { useSession } from "../../../session/SessionProvider";
 import { extendIdleTimeoutOptions } from "../../../session/useSessionSecurity";
 import { Button, Modal } from "../../../components/SharedComponents";
 import { ThemePullChain } from "../../../components/AppearanceSettings";
-import { newEvent, type Page } from "../../../domain/DomainModels";
+import { friendlyError, newEvent, type Page } from "../../../domain/DomainModels";
 import { accounts } from "../../../services/AccountService";
 import { ProfileAvatar } from "../auth/ProfilePhoto";
 import { observePlan } from "../../../services/SafetyPlanService";
@@ -35,6 +34,9 @@ import { submitEmergencyAlert } from "../../../services/EmergencyResponseService
 import Activity from "./ActivityHistoryPage";
 import Home from "./SafeAppDashboard";
 import { PageGuide } from "./PageGuide";
+import { topicTint } from "./QuickMenu";
+import "./safe-feedback.css";
+import { BrandMark, MenuAccount, MenuGlide, MenuTip, MenuToggle, TopicMark, useMenuFold } from "../WorkspaceMenu";
 import Profile from "./AccountProfilePage";
 import SettingsPage from "./AccountSettingsPage";
 import Contacts from "../../user/contacts_and_notes/UserContactsPage";
@@ -110,8 +112,21 @@ export default function SafeApp() {
   const [dismissedAt, setDismissedAt] = useState(0);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [emergencyBusy, setEmergencyBusy] = useState(false);
-  const [emergencyNotice, setEmergencyNotice] = useState("");
-  const [emergencyError, setEmergencyError] = useState("");
+  const [result, setResult] = useState<{ status: "saved" | "unsaved" | "failed" | "preview"; message: string } | null>(null);
+  const currentAccount = useRef(uid || p.username);
+  const openDocuments = useRef(false);
+  const resultPanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    currentAccount.current = uid || p.username;
+    return () => { currentAccount.current = ""; };
+  }, [uid, p.username]);
+  useEffect(() => {
+    if (result) resultPanel.current?.querySelector("button")?.focus();
+    else if (openDocuments.current) {
+      openDocuments.current = false;
+      heading.current?.focus();
+    }
+  }, [result]);
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
     if (previousPage.current !== s.page) heading.current?.focus({ preventScroll: true });
@@ -173,41 +188,50 @@ export default function SafeApp() {
   const activeTourStep = activeTourStepId
     ? walkthroughTourStepsForRole(p.role).find((step) => step.id === activeTourStepId)
     : undefined;
+  // The step that points at the menu needs its names.
+  const fold = useMenuFold(activeTourStep?.id === "home_sidebar_nav");
   const triggerQuickExit = () => {
     setActiveTourStepId(null);
+    currentAccount.current = "";
     s.quickExit();
+  };
+
+  const showEmergency = () => {
+    if (emergencyBusy) return;
+    setActiveTourStepId(null);
+    setEmergencyOpen(true);
   };
 
   const handleConfirmEmergency = async () => {
     if (emergencyBusy) return;
+    setResult(null);
     setEmergencyBusy(true);
-    setEmergencyError("");
+    setEmergencyOpen(false);
+    const stillOpen = () => currentAccount.current === (uid || p.username);
     try {
       const activeIdentity = identity ?? {
         uid: p.username,
         username: p.username,
         role: p.role,
       };
-      const result = await submitEmergencyAlert({
+      const { pdfAttached } = await submitEmergencyAlert({
         identity: activeIdentity,
         profile: p,
         entries: s.history.private_entries,
         cloudMode: s.cloudMode,
+        stillOpen,
       });
-      await s.record("triggers", newEvent("Sent emergency alert")).catch(() => undefined);
-      setEmergencyOpen(false);
+      if (!stillOpen()) return;
       if (!s.cloudMode) {
-        setEmergencyNotice("Local preview: emergency trigger recorded. In cloud mode, this notifies administrators.");
-      } else {
-        const parts = ["Administrators notified"];
-        if (result.locationShared) parts.push("current location shared");
-        if (result.pdfAttached) parts.push("encrypted emergency report PDF saved");
-        setEmergencyNotice(`${parts.join(" · ")}.`);
+        setResult({ status: "preview", message: "Local preview. No alert was sent." });
+        return;
       }
-    } catch (failure) {
-      setEmergencyError(
-        failure instanceof Error ? failure.message : "Unable to send emergency alert right now.",
-      );
+      setResult(pdfAttached
+        ? { status: "saved", message: "Administrators were alerted. The PDF is in Documents." }
+        : { status: "unsaved", message: "Administrators were alerted, but the PDF was not saved." });
+      void Promise.resolve().then(() => s.record("triggers", newEvent("Sent emergency alert"))).catch(() => undefined);
+    } catch (error) {
+      if (stillOpen()) setResult({ status: "failed", message: friendlyError(error) });
     } finally {
       setEmergencyBusy(false);
     }
@@ -220,34 +244,44 @@ export default function SafeApp() {
         action: activeTourStep?.action ?? null,
       }}
     >
-    <div className="safe-shell private-shell user-shell">
-      <aside className="safe-sidebar" data-menu-open={menuOpen}>
+    <div className="safe-shell private-shell user-shell" data-menu={fold.folded ? "slim" : undefined}>
+      <aside className="safe-sidebar" data-menu-open={menuOpen}
+        onBlur={(event) => {
+          // Moving on to the page puts the phone's menu sheet away.
+          if (menuOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
+        }}>
         <button className="safe-brand" type="button" onClick={() => navigate("Home")}>
-          <span className="safe-brand-mark"><Leaf size={21} aria-hidden="true" /></span>
+          <BrandMark />
           <span>Olive Branch <small>Safe Space</small></span>
         </button>
         <button className="safe-menu-toggle" type="button" aria-label="Navigation"
           aria-expanded={menuOpen} aria-controls="safe-navigation" onClick={() => setMenuOpen((open) => !open)}>
           {menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
         </button>
-        <nav id="safe-navigation" aria-label="Safe Space navigation">
-          {groups.map(({ label, items }) => (
-            <div className="safe-nav-group" key={label}>
-              <p>{label}</p>
-              {items.filter(({ userOnly }) => !userOnly || p.role === "USER").map(({ page, label: itemLabel, icon: Icon }) => (
-                <button key={page} type="button" aria-current={s.page === page ? "page" : undefined}
-                  onClick={() => navigate(page)}>
-                  <Icon size={20} aria-hidden="true" />
-                  <span>{itemLabel}</span>
-                </button>
-              ))}
-            </div>
-          ))}
-        </nav>
-        <div className="safe-sidebar-bottom">
-          <ProfileAvatar uid={uid} name={p.fullName || p.username} />
-          <div><strong>@{p.username}</strong><small>Signed in</small></div>
+        <MenuToggle fold={fold} controls="safe-navigation" />
+        <div className="workspace-scrim" aria-hidden="true" onClick={() => setMenuOpen(false)} />
+        <div className="workspace-menu">
+          <nav id="safe-navigation" aria-label="Safe Space navigation">
+            <MenuGlide active={s.page} />
+            {groups.map(({ label, items }) => (
+              <div className="safe-nav-group" key={label}>
+                <p>{label}</p>
+                {items.filter(({ userOnly }) => !userOnly || p.role === "USER").map(({ page, label: itemLabel, icon }) => (
+                  <button key={page} type="button" data-tip={itemLabel} aria-current={s.page === page ? "page" : undefined}
+                    onClick={() => navigate(page)}>
+                    <TopicMark tint={topicTint[page]} icon={icon} />
+                    <span>{itemLabel}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          </nav>
+          <MenuAccount className="safe-sidebar-bottom" folded={fold.folded}
+            avatar={<ProfileAvatar uid={uid} name={p.fullName || p.username} />}
+            name={p.fullName || `@${p.username}`} detail={p.fullName ? `@${p.username}` : "Signed in"}
+            onSignOut={() => { currentAccount.current = ""; setActiveTourStepId(null); void s.perform(s.signOut); }} />
         </div>
+        <MenuTip folded={fold.folded} />
       </aside>
       <div className="safe-main" data-page={s.page}>
         <header className="safe-header" data-settings-header="true">
@@ -268,12 +302,10 @@ export default function SafeApp() {
             <div className="safe-header-actions safe-exit-actions">
               <Button
                 variant="emergency"
-                onClick={() => {
-                  setEmergencyError("");
-                  setEmergencyOpen(true);
-                }}
+                aria-disabled={emergencyBusy}
+                onClick={showEmergency}
               >
-                <AlertTriangle size={18} aria-hidden="true" /> Emergency
+                <AlertTriangle size={18} aria-hidden="true" /> {emergencyBusy ? "Sending..." : "Emergency"}
               </Button>
               <Button variant="exit floating-quick-exit" onClick={triggerQuickExit}>
                 <LogOut size={18} aria-hidden="true" /> Quick Exit
@@ -283,17 +315,12 @@ export default function SafeApp() {
         </header>
         {/* Outside the sticky header, so the chain scrolls away instead of covering the page. */}
         <div className="safe-theme-chain"><ThemePullChain /></div>
-        <main id="main" tabIndex={-1}>
+        {/* A new key per page lets the content arrive again. */}
+        <main id="main" key={s.page} tabIndex={-1}>
           {s.page !== "SafetyPlan" && completedAt > dismissedAt && (
             <div className="status-banner" role="status">
               Your safety plan and backup plan are complete.
               <button className="text-link" onClick={() => setDismissedAt(completedAt)}>Dismiss</button>
-            </div>
-          )}
-          {emergencyNotice && (
-            <div className="status-banner status-success" role="status">
-              <span>{emergencyNotice}</span>
-              <button className="text-link" onClick={() => setEmergencyNotice("")}>Dismiss</button>
             </div>
           )}
           {s.message && (
@@ -303,15 +330,12 @@ export default function SafeApp() {
             </div>
           )}
           <Suspense fallback={<p role="status">Opening {title?.toLowerCase()}…</p>}>
-            {s.page === "Walkthrough" ? <WalkthroughPage onStartTour={startTour} /> : <EmergencyActionContext.Provider value={p.role === "USER" ? () => { setEmergencyError(""); setEmergencyOpen(true); } : null}>
+            {s.page === "Walkthrough" ? <WalkthroughPage onStartTour={startTour} /> : <EmergencyActionContext.Provider value={p.role === "USER" && !emergencyBusy ? showEmergency : null}>
             <CurrentPage />
             <PageGuide page={s.page} />
           </EmergencyActionContext.Provider>}
           </Suspense>
         </main>
-        <footer className="safe-footer">
-          <button className="text-link" onClick={() => { setActiveTourStepId(null); void s.perform(s.signOut); }}>Sign out</button>
-        </footer>
       </div>
       {/* A step belongs to one page, so opening another page puts its card away. */}
       {s.idleSeconds === null && activeTourStep?.tourPage === s.page && (
@@ -331,12 +355,12 @@ export default function SafeApp() {
       )}
       {s.idleSeconds !== null && (
         <Modal title="Your Safe Space is about to lock" onClose={s.noteInteraction}>
-          <div data-idle-modal="true" style={{ display: "grid", gap: "0.75rem" }}>
-            <p style={{ margin: 0 }}>Little Grove will reopen in {s.idleSeconds} seconds.</p>
+          <div className="idle-lock" data-idle-modal="true">
+            <p>Little Grove will reopen in {s.idleSeconds} seconds.</p>
             {p.role === "USER" && extendIdleTimeoutOptions(s.idleTimeoutSeconds).length > 0 && (
-              <div style={{ display: "grid", gap: "0.4rem" }}>
-                <span style={{ fontSize: "0.9rem", fontWeight: 600 }}>Extend idle timeout</span>
-                <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+              <div className="idle-lock-extend">
+                <span>Extend idle timeout</span>
+                <div className="idle-lock-actions">
                   {extendIdleTimeoutOptions(s.idleTimeoutSeconds).map((seconds) => (
                     <Button
                       key={seconds}
@@ -350,49 +374,44 @@ export default function SafeApp() {
                 </div>
               </div>
             )}
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <div className="idle-lock-actions">
               <Button onClick={s.noteInteraction}>Stay here</Button>
             </div>
           </div>
         </Modal>
       )}
+      {result && (
+        <Modal title={result.status === "saved" ? "Emergency PDF saved"
+          : result.status === "unsaved" ? "Emergency PDF not saved" : "Emergency alert not sent"} onClose={() => setResult(null)}>
+          <div className="emergency-result" ref={resultPanel}>
+            <p>{result.message}</p>
+            {result.status === "saved" && (
+              <Button onClick={() => {
+                openDocuments.current = true;
+                setResult(null);
+                navigate("Documents");
+              }}>Open Documents</Button>
+            )}
+            {result.status === "failed" && <Button onClick={handleConfirmEmergency}>Try again</Button>}
+            <Button variant="quiet" onClick={() => setResult(null)}>OK</Button>
+          </div>
+        </Modal>
+      )}
       {emergencyOpen && (
-        <Modal
-          title="Send emergency alert?"
-          onClose={() => {
-            if (!emergencyBusy) setEmergencyOpen(false);
-          }}
-        >
+        <Modal title="Send emergency alert?" onClose={() => setEmergencyOpen(false)}>
           <div className="emergency-confirm-modal" data-testid="user-emergency-confirm-modal">
             <p>
-              This immediately alerts Olive Branch administrators, shares your current browser
-              location if permitted, and saves an encrypted emergency report PDF to your Documents.
-              Olive Branch does not dispatch 911 or emergency services.
+              Alert Olive Branch administrators and save a private PDF in Documents.
+              Your location is shared if you allow it. This does not call 911.
             </p>
-            {emergencyError && (
-              <p role="alert" className="form-error">
-                {emergencyError}
-              </p>
-            )}
             <div className="emergency-confirm-actions">
-              <Button
-                variant="emergency"
-                disabled={emergencyBusy}
-                onClick={() => void handleConfirmEmergency()}
-              >
-                <AlertTriangle size={16} aria-hidden="true" />{" "}
-                {emergencyBusy ? "Sending emergency alert…" : "Send emergency alert"}
+              <Button variant="emergency" onClick={() => void handleConfirmEmergency()}>
+                <AlertTriangle size={16} aria-hidden="true" /> Send emergency alert
               </Button>
               <a className="button outline" href="tel:911">
                 <PhoneCall size={16} aria-hidden="true" /> Call 911
               </a>
-              <Button
-                variant="quiet"
-                disabled={emergencyBusy}
-                onClick={() => setEmergencyOpen(false)}
-              >
-                Cancel
-              </Button>
+              <Button variant="quiet" onClick={() => setEmergencyOpen(false)}>Cancel</Button>
             </div>
           </div>
         </Modal>

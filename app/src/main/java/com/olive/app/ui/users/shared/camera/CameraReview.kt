@@ -122,7 +122,7 @@ internal fun CameraReview(
                                     ),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = Color.White,
-                                    modifier = Modifier.padding(horizontal = OliveSpace.sm, vertical = 2.dp),
+                                    modifier = Modifier.padding(horizontal = OliveSpace.sm, vertical = OliveSpace.xs),
                                 )
                             }
                         }
@@ -144,7 +144,7 @@ internal fun CameraReview(
                         }
                         Text(
                             result.extractedText,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             color = Color.White,
                             modifier = Modifier.testTag("camera_ocr_text"),
                         )
@@ -183,7 +183,7 @@ internal fun CameraReview(
                 OutlinedButton(
                     onClick = onRetake,
                     enabled = !controllerLoading,
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("camera_retake"),
+                    modifier = Modifier.weight(1f).heightIn(min = OliveSpace.chapter + OliveSpace.sm).testTag("camera_retake"),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = CallControlBackground.copy(alpha = 0.72f),
                         contentColor = Paper,
@@ -193,7 +193,7 @@ internal fun CameraReview(
                 Button(
                     onClick = { onSave(media) },
                     enabled = !controllerLoading,
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("camera_save"),
+                    modifier = Modifier.weight(1f).heightIn(min = OliveSpace.chapter + OliveSpace.sm).testTag("camera_save"),
                 ) {
                     if (controllerLoading) CircularProgressIndicator(
                         Modifier.size(18.dp),

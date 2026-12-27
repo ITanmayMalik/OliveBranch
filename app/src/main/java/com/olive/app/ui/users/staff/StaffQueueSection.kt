@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.messaging.ChatConversation
@@ -72,13 +71,12 @@ internal fun StaffQueueSection(
     val waiting = items.count { it.reason == StaffQueueReason.WaitingForReply }
     Column(
         modifier.testTag("staff_queue").staffSmoothSize().padding(horizontal = 2.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
             Text(
                 stringResource(R.string.staff_queue_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Black,
+                style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.semantics { heading() },
             )
             if (waiting > 0) Text(
@@ -148,7 +146,6 @@ private fun StaffQueueGroup(
             stringResource(R.string.staff_queue_group_count, stringResource(reason.title()), items.size),
             Modifier.padding(horizontal = OliveSpace.xs).oliveFreshen(items.size).semantics { heading() },
             style = if (urgent) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
             color = reason.tint(0L).solid,
         )
         shown.forEach { item ->
@@ -185,7 +182,7 @@ private fun StaffQueueRow(item: StaffQueueItem, now: Long, onClick: () -> Unit) 
             .testTag("staff_queue_${item.key}").semantics { role = Role.Button },
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = OliveSpace.md, vertical = OliveSpace.md),
+            Modifier.fillMaxWidth().padding(OliveSpace.lg),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
@@ -193,7 +190,7 @@ private fun StaffQueueRow(item: StaffQueueItem, now: Long, onClick: () -> Unit) 
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                 Text(
                     item.conversation?.ticketDisplayName() ?: consultTicketLabel(item.consultation),
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
                 )
                 Text(item.detail(), style = MaterialTheme.typography.bodySmall, color = Muted)
                 if (timed || markUnread) FlowRow(
@@ -220,15 +217,15 @@ private fun StaffWaitPill(millis: Long, tint: OliveTint) {
     val passed = staffDurationText(timePassed(millis))
     val spoken = stringResource(R.string.staff_queue_last_activity, passed)
     Row(
-        Modifier.background(tint.soft, OlivePill).padding(horizontal = 10.dp, vertical = OliveSpace.xs)
+        Modifier.background(tint.soft, OlivePill).padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs)
             .clearAndSetSemantics { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
     ) {
         Icon(Icons.Outlined.Schedule, null, Modifier.size(16.dp), tint = tint.solid)
         StaffNumber(
             passed,
-            MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
+            MaterialTheme.typography.titleSmall,
             color = tint.solid,
         )
     }

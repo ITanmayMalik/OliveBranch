@@ -158,8 +158,8 @@ internal fun CoverSettingsPage(session: SessionViewModel, onBack: () -> Unit) {
         ) { padding ->
             Column(
                 Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).oliveScrollbar(scrollState)
-                    .verticalScroll(scrollState).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .verticalScroll(scrollState).padding(OliveSpace.lg),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.xl),
             ) {
                 CoverAccountPanel(session)
                 AppVersionFooter()
@@ -168,7 +168,7 @@ internal fun CoverSettingsPage(session: SessionViewModel, onBack: () -> Unit) {
         com.olive.app.ui.shared.AppearancePullChain(
             modifier = Modifier.align(Alignment.TopEnd)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(end = 8.dp),
+                .padding(end = OliveSpace.sm),
         )
     }
 }
@@ -181,7 +181,7 @@ internal fun CoverSettingsPage(session: SessionViewModel, onBack: () -> Unit) {
  */
 @Composable
 internal fun CoverAccountPanel(session: SessionViewModel) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
         CoverGuestPanel(session.coverAccountId) { CoverProfileForm(session) }
         HorizontalDivider(Modifier.padding(top = OliveSpace.sm), thickness = 0.5.dp, color = OliveHairline)
         DiscreetCoverEntry(

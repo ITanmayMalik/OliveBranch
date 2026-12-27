@@ -1,4 +1,5 @@
 // Safe-app users: provides staff requests, support directories, and browser location.
+import { useWalkthroughAction } from "./WalkthroughCoachmark";
 import { useEffect, useRef, useState } from "react";
 import { FadedMap, type MapHandle } from "../FadedMap";
 import { MapFrame, MapSearchField, MapSheet, MapZoomButtons, type SheetSnap } from "../MapFrame";
@@ -15,6 +16,7 @@ import {
   firebase,
 } from "../../../services/AccountService";
 import { useSession } from "../../../session/SessionProvider";
+import { ShapeMark } from "./ShapeMark";
 import {
   prepareSupportTickets,
   subscribeConversations,
@@ -83,28 +85,26 @@ export function StaffHelpPage() {
   }, []);
 
   return (
-    <section className="panel safe-feature-page feature-banner staff-help-banner">
-      <div className="feature-banner-copy">
-        <span className="feature-icon-badge" aria-hidden="true">
-          <HeartHandshake size={20} />
-        </span>
-        <div>
-          <h2>{ticket?.requested && ticket.ticketNumber !== undefined
-            ? `Support Ticket #${ticket.ticketNumber}` : "Request help from staff"}</h2>
-          <p>
-            Opens a private chat. Your safety plan is not shared.
-          </p>
-        </div>
+    <section className="panel safe-feature-page staff-help-card">
+      <ShapeMark shape="flower" tint="sky" solid>
+        <HeartHandshake size={28} />
+      </ShapeMark>
+      <div className="staff-help-copy">
+        <h2>{ticket?.requested && ticket.ticketNumber !== undefined
+          ? `Support Ticket #${ticket.ticketNumber}` : "Request help from staff"}</h2>
+        <p>Opens a private chat. Your safety plan is not shared.</p>
       </div>
       {ticket?.requested ? (
-        <div className="status-banner">
-          <strong>
-            {ticket.staffName
-              ? "Olive Staff is assigned."
-              : "Looking for an available staff member…"}
-          </strong>
-          <div className="toolbar-actions">
-            <Button variant="outline" onClick={() => {
+        <>
+          <p className="staff-help-state">
+            <strong>
+              {ticket.staffName
+                ? "Olive Staff is assigned."
+                : "Looking for an available staff member…"}
+            </strong>
+          </p>
+          <div className="staff-help-actions">
+            <Button onClick={() => {
               if (ticket.conversationId && accounts.identity) {
                 session.setRequestedConversation({ id: ticket.conversationId, uid: accounts.identity.uid });
               }
@@ -127,22 +127,24 @@ export function StaffHelpPage() {
               Cancel request
             </Button>
           </div>
-        </div>
+        </>
       ) : (
-        <Button
-          disabled={session.busy}
-          onClick={() =>
-            void session.perform(async () => {
-              const result = await callable<{ ticket: typeof ticket }>(
-                "staffSupportRequest",
-                { action: "request" },
-              );
-              setTicket(result.ticket);
-            })
-          }
-        >
-          Request help from staff
-        </Button>
+        <div className="staff-help-actions">
+          <Button
+            disabled={session.busy}
+            onClick={() =>
+              void session.perform(async () => {
+                const result = await callable<{ ticket: typeof ticket }>(
+                  "staffSupportRequest",
+                  { action: "request" },
+                );
+                setTicket(result.ticket);
+              })
+            }
+          >
+            Request help from staff
+          </Button>
+        </div>
       )}
     </section>
   );
@@ -151,6 +153,7 @@ export function StaffHelpPage() {
 type Position = { latitude: number; longitude: number; accuracy: number };
 // Shows the browser's current location and finds places. Nothing here starts live sharing.
 export function LocationPage() {
+  const touring = Boolean(useWalkthroughAction().stepId);
   const session = useSession();
   const map = useRef<MapHandle | null>(null);
   const [position, setPosition] = useState<Position | null>(null);
@@ -163,6 +166,7 @@ export function LocationPage() {
   const search = usePlaceSearch(searching ? query : "");
   // Asks the browser for a fresh GPS reading and displays its accuracy.
   const locate = () => {
+    if (touring) return;
     const fail = (message: string) => {
       setLocating(false);
       setError(message);
@@ -189,7 +193,7 @@ export function LocationPage() {
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 },
     );
   };
-  useEffect(locate, []);
+  useEffect(locate, [touring]);
 
   const type = (value: string) => {
     setPlace(null);
@@ -245,7 +249,7 @@ export function LocationPage() {
               aria-label="Update location"
               title="Update location"
               aria-busy={locating}
-              disabled={locating}
+              disabled={touring || locating}
               onClick={locate}
             >
               <LocateFixed size={20} aria-hidden="true" />

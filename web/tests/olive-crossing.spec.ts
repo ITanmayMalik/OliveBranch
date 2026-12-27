@@ -126,8 +126,22 @@ test("Olive Crossing has touch controls and fits a phone", async ({
   await page.goto("/game");
   await page.getByRole("button", { name: "Olive Crossing", exact: true }).tap();
   await page.getByRole("button", { name: "Start Olive Crossing" }).tap();
-  await page.getByRole("button", { name: "Move up" }).tap();
+  // The arrow buttons are only for keyboards and screen readers, so a finger swipes on the board.
+  const box = (await page.locator(".crossing-stage").boundingBox())!;
+  const touch = await context.newCDPSession(page);
+  const swipe = async (dx: number, dy: number) => {
+    const at = (part: number) => [{ x: box.x + box.width / 2 + dx * part, y: box.y + box.height / 2 + dy * part }];
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+    for (const part of [0.5, 1]) await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(part) });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  await swipe(0, -70);
   await expect(page.getByRole("status")).toContainText("1 lanes cleared");
+  await expect(page.locator(".crossing-player")).toHaveAttribute("data-facing", "up");
+  await swipe(-70, 0);
+  await expect(page.locator(".crossing-player")).toHaveAttribute("data-facing", "left");
+  await expect(page.getByRole("status")).toContainText("1 lanes cleared");
+  expect(await page.evaluate(() => scrollY)).toBe(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

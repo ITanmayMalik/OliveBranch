@@ -132,7 +132,7 @@ internal fun NewsMasthead(
         Layout(
             content = {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = NewsSpace.page, end = NewsSpace.sm),
+                    Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = NewsSpace.page, end = NewsSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
@@ -145,7 +145,7 @@ internal fun NewsMasthead(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(NewsSpace.md),
                     ) {
-                        Box(Modifier.size(36.dp).background(news.accent, NewsShape.picture), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(40.dp).background(news.accent, NewsShape.picture), contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Outlined.Newspaper, null,
                                 Modifier.size(24.dp).testTag("cover_brand_news"),
@@ -249,7 +249,7 @@ internal fun NewsLocationDialog(
                         color = NewsStyle.colors.accentSoft,
                         contentColor = NewsStyle.colors.accent,
                     ) {
-                        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                             Icon(Icons.Outlined.LocationOn, null)
                         }
                     }
@@ -352,7 +352,7 @@ internal fun NewsDateHeader(
     val dateText = LocalDate.now().format(dateFormat)
     val news = NewsStyle.colors
     Row(
-        modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("news_date_header"),
+        modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("news_date_header"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(NewsSpace.sm),
     ) {

@@ -137,17 +137,17 @@ internal fun NewsFeed(
                 LazyColumn(
                     Modifier.fillMaxSize().oliveScrollbar(listState).testTag("news_cover"),
                     state = listState,
-                    contentPadding = PaddingValues(top = 4.dp, bottom = NewsSpace.section),
+                    contentPadding = PaddingValues(top = NewsSpace.sm, bottom = NewsSpace.section),
                 ) {
                 // Shows loading, articles, or an error for the current news request.
                 when (tab) {
                     "Account" -> {
                         item {
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(start = NewsSpace.page, end = 60.dp, top = 4.dp)
+                                modifier = Modifier.fillMaxWidth().padding(start = NewsSpace.page, end = 64.dp, top = NewsSpace.sm)
                                     // The lamp cord ends above the card below.
                                     .heightIn(min = PULL_CHAIN_LENGTH_DP - 20.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalArrangement = Arrangement.spacedBy(NewsSpace.sm),
                             ) {
                                 Text(
                                     stringResource(R.string.account),
@@ -193,7 +193,7 @@ internal fun NewsFeed(
                         } else item(key = "news_saved_title") {
                             NewsSectionLabel(
                                 uiText(if (showHistory) R.string.news_recently_read else R.string.saved_stories),
-                                margin.padding(top = NewsSpace.md),
+                                margin.padding(top = NewsSpace.xl),
                             ) {
                                 if (visibleArticles.isNotEmpty()) Text(
                                     visibleArticles.size.toString(),
@@ -333,7 +333,7 @@ private fun NewsSearchField(query: String, inSaved: Boolean, actions: NewsFeedAc
         trailingIcon = if (query.isNotBlank()) {
             {
                 IconButton(onClick = { actions.search("") }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Outlined.Close, uiText(R.string.clear_search), Modifier.size(22.dp))
+                    Icon(Icons.Outlined.Close, uiText(R.string.clear_search), Modifier.size(24.dp))
                 }
             }
         } else null,
@@ -583,13 +583,13 @@ internal fun SwipeableNewsArticleCard(
                 when (direction) {
                     SwipeToDismissBoxValue.StartToEnd -> Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(NewsSpace.xs)
                     ) {
                         Icon(
                             if (saved) Icons.Outlined.BookmarkBorder else Icons.Outlined.Bookmark,
                             null,
                             tint = NewsStyle.colors.accent,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                         Text(
                             uiText(R.string.news_swipe_bookmark),
@@ -599,7 +599,7 @@ internal fun SwipeableNewsArticleCard(
                     }
                     SwipeToDismissBoxValue.EndToStart -> Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(NewsSpace.xs)
                     ) {
                         Text(
                             uiText(R.string.news_swipe_share),

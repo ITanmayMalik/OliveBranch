@@ -25,6 +25,19 @@
 @import "./styles/v4/expressive.css";
 @import "./styles/v4/home.css";
 @import "./styles/v4/workspace-color.css";
+@import "./styles/v4/gold.css";
+@import "./styles/v4/documents.css";
+@import "./styles/v4/support.css";
+@import "./styles/v4/admin.css";
+@import "./styles/v4/birthday.css";
+@import "./styles/v4/pin.css";
+@import "./styles/v4/get.css";
+@import "./styles/v4/date.css";
+@import "./styles/v4/menu.css";
+@import "./styles/v4/grove.css";
+@import "./styles/v4/streak.css";
+@import "./styles/v4/puzzles.css";
+@import "./styles/v4/mines.css";
 .page-width {
   width: var(--fluid-page-width);
   margin-inline: auto;
@@ -264,15 +277,6 @@
 .birthday-field > .button {
   margin-inline-end: 0.5rem;
   margin-bottom: 0.35rem;
-  min-height: 3rem;
-}
-.birthday-options {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
-  gap: 0.5rem;
-  margin-block: 1rem;
-}
-.birthday-options .button {
   min-height: 3rem;
 }
 .input-wrap {

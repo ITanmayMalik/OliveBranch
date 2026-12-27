@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -59,7 +60,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -70,6 +70,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -127,7 +128,7 @@ internal fun oliveAvatarIndex(name: String): Int =
 internal fun OliveAvatar(
     name: String,
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
+    size: Dp = OliveSpace.control,
     paletteIndex: Int? = null,
     symbol: ImageVector? = null,
 ) {
@@ -142,13 +143,19 @@ internal fun OliveAvatar(
         if (symbol != null || initials.isEmpty()) {
             Icon(symbol ?: Icons.Outlined.Person, null, Modifier.size(size * .54f), tint = Color.White)
         } else {
-            // Sized from the circle so enlarged system text cannot spill out of it.
-            val fontSize = with(LocalDensity.current) { (size * .38f).toSp() }
+            // Fit the complete initials as one decorative mark, including wide glyphs.
+            val diameter = size
             Text(
                 initials,
+                modifier = Modifier.wrapContentSize(unbounded = true).graphicsLayer {
+                    val fit = diameter.toPx() * .84f / maxOf(this.size.width, this.size.height, 1f)
+                    scaleX = minOf(1f, fit)
+                    scaleY = scaleX
+                },
                 color = Color.White,
                 maxLines = 1,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = fontSize, lineHeight = fontSize),
+                style = if (size < OliveSpace.control) MaterialTheme.typography.labelMedium
+                    else MaterialTheme.typography.titleMedium,
             )
         }
     }
@@ -199,11 +206,11 @@ internal fun OliveChip(
     Row(
         modifier.clip(OlivePill).background(wash)
             .then(if (family != null) Modifier.border(1.dp, family.solid.copy(alpha = .20f), OlivePill) else Modifier)
-            .padding(horizontal = 10.dp, vertical = OliveSpace.xs),
+            .padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
     ) {
-        if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = content)
+        if (icon != null) Icon(icon, null, Modifier.size(OliveSpace.lg), tint = content)
         Text(text, style = MaterialTheme.typography.labelMedium, color = content)
     }
 }
@@ -228,13 +235,13 @@ internal fun OliveNotice(
             .padding(OliveSpace.lg),
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
-        if (icon != null && family != null) OliveShapeIcon(icon, family, size = 36.dp, solid = true)
-        else if (icon != null) Icon(icon, null, Modifier.size(22.dp), tint = accent)
+        if (icon != null && family != null) OliveShapeIcon(icon, family, size = OliveSpace.chapter, solid = true)
+        else if (icon != null) Icon(icon, null, Modifier.size(OliveSpace.xl), tint = accent)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
             if (!title.isNullOrBlank()) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = Ink)
+                Text(title, style = MaterialTheme.typography.titleMedium, color = Ink)
             }
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = Ink)
+            Text(text, style = MaterialTheme.typography.bodyLarge, color = Ink)
             if (actions != null) {
                 FlowRow(
                     Modifier.fillMaxWidth().padding(top = OliveSpace.xs),
@@ -267,7 +274,7 @@ internal fun OliveSegmented(
     val thumbShape = OlivePill
     val trackBorder = if (!cover && dark) Modifier.border(1.dp, OliveHairline, OlivePill) else Modifier
     val group = modifier.fillMaxWidth().clip(OlivePill).then(trackBorder).background(trackColor)
-        .padding(4.dp).selectableGroup()
+        .padding(OliveSpace.xs).selectableGroup()
     val motion = rememberOliveMotion()
     val position by animateFloatAsState(
         selectedIndex.coerceIn(options.indices).toFloat(),
@@ -282,7 +289,7 @@ internal fun OliveSegmented(
             drawOutline(outline, thumbColor)
         }
     }
-    if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE && options.size > 2) {
+    if (options.size > 2 && (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE || LocalConfiguration.current.screenWidthDp < 360)) {
         // Wrapped labels make some options taller, so the pill glides between their measured places.
         val places = remember(options.size) { mutableStateMapOf<Int, Pair<Float, Float>>() }
         Column(
@@ -293,7 +300,7 @@ internal fun OliveSegmented(
                 val to = places[low + 1] ?: from
                 drawThumb(0f, from.first + (to.first - from.first) * share, size.width, from.second + (to.second - from.second) * share)
             },
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
             options.forEachIndexed { index, option ->
                 Segment(
@@ -330,7 +337,7 @@ private fun Segment(text: String, selected: Boolean, onClick: () -> Unit, modifi
     Box(
         modifier.clip(OlivePill)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .heightIn(min = 48.dp).padding(horizontal = OliveSpace.sm, vertical = OliveSpace.xs),
+            .heightIn(min = OliveSpace.control).padding(horizontal = OliveSpace.sm, vertical = OliveSpace.xs),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -355,13 +362,13 @@ internal fun OliveEmptyState(
     val tint = MaterialTheme.colorScheme.primary
     val wash = oliveTintWash(tint, ElevatedPaper)
     Column(
-        modifier.fillMaxWidth().padding(horizontal = OliveSpace.xl, vertical = OliveSpace.xxl),
+        modifier.fillMaxWidth().padding(OliveSpace.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
-        if (!LocalOliveCover.current) OliveShapeIcon(icon, OliveTint.Olive, modifier = Modifier.olivePopIn(), size = 88.dp)
-        else Box(Modifier.size(80.dp).oliveLayer(OliveLevel.Card, CircleShape).clip(CircleShape).background(wash), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(32.dp), tint = oliveReadableTint(tint, wash))
+        if (!LocalOliveCover.current) OliveShapeIcon(icon, OliveTint.Olive, modifier = Modifier.olivePopIn(), size = 64.dp)
+        else Box(Modifier.size(64.dp).oliveLayer(OliveLevel.Card, CircleShape).clip(CircleShape).background(wash), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(OliveSpace.section), tint = oliveReadableTint(tint, wash))
         }
         Text(
             title,
@@ -372,7 +379,7 @@ internal fun OliveEmptyState(
         )
         Text(
             message,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
@@ -422,7 +429,7 @@ internal fun OliveSheet(
             if (!title.isNullOrBlank()) {
                 Text(
                     title, (if (quickExit == null) Modifier else settle).semantics { heading() },
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineMedium,
                 )
             }
             if (quickExit == null) content() else {
@@ -460,7 +467,7 @@ internal fun OliveSheetQuickExit(onClick: () -> Unit, modifier: Modifier = Modif
             modifier = Modifier.heightIn(min = 56.dp).testTag("sheet_quick_exit"),
             colors = ButtonDefaults.buttonColors(containerColor = QuickExitRed, contentColor = Color.White),
         ) {
-            Icon(Icons.AutoMirrored.Outlined.ExitToApp, null, Modifier.size(20.dp))
+            Icon(Icons.AutoMirrored.Outlined.ExitToApp, null, Modifier.size(OliveSpace.xl))
             Spacer(Modifier.width(OliveSpace.sm))
             Text(stringResource(R.string.quick_exit))
         }

@@ -28,8 +28,8 @@ export function NoteCard({
   return (
     <article className={`note-card panel ${incident ? "is-incident" : "is-note"}`}>
       <div className="note-meta">
-        <span className="tag">
-          {incident ? <ShieldAlert size={14} aria-hidden="true" /> : <NotebookPen size={14} aria-hidden="true" />}
+        <span className="note-kind">
+          {incident ? <ShieldAlert size={18} aria-hidden="true" /> : <NotebookPen size={18} aria-hidden="true" />}
           {incident ? "Incident" : "Note"}
         </span>
         {files > 0 && (

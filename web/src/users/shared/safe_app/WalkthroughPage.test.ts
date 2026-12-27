@@ -95,9 +95,42 @@ describe("WalkthroughCatalog table of contents, highlight targeting, and placeme
     expect(nextWalkthroughTourStepId(userSteps, "settings_account_sync", 1)).toBeNull();
   });
 
+  it.each([
+    [1280, 720, 190, 165, 900, 390, 90, 489, 240],
+    [390, 800, 0, 400, 390, 400, 90, 728, 218],
+    [320, 640, 0, 244, 320, 396, 90, 568, 218],
+  ])("shows the whole card without covering the heading or exit at %i x %i",
+    (viewportWidth, viewportHeight, left, top, width, height, safeTop, safeBottom, cardHeight) => {
+      const headerBottom = top + 72;
+      const cardWidth = Math.min(368, viewportWidth - 32);
+      const pos = computeWebCoachmarkPlacement({
+        targetRect: { left, top, width, height, right: left + width, bottom: top + height },
+        viewportWidth, viewportHeight, cardWidth, cardHeight, safeTop, safeBottom, headerBottom,
+      });
+      expect(pos.maxHeight).toBe(cardHeight);
+      expect(pos.left).toBeGreaterThanOrEqual(16);
+      expect(pos.left + cardWidth).toBeLessThanOrEqual(viewportWidth - 16);
+      expect(pos.top).toBeGreaterThanOrEqual(safeTop);
+      expect(pos.top + cardHeight).toBeLessThanOrEqual(safeBottom);
+      expect(pos.highlight.top).toBe(top);
+      expect(pos.highlight.bottom).toBeGreaterThanOrEqual(headerBottom);
+      if (viewportWidth === 390) expect(pos.top + cardHeight).toBeLessThanOrEqual(top - 12);
+      else expect(pos.top).toBeGreaterThanOrEqual(headerBottom + 12);
+    },
+  );
+
+  it("prefers a free side even when the card fits below", () => {
+    const pos = computeWebCoachmarkPlacement({
+      targetRect: { left: 280, top: 80, right: 620, bottom: 140, width: 340, height: 60 },
+      viewportWidth: 1280, viewportHeight: 800, cardWidth: 368, cardHeight: 200,
+    });
+    expect(pos.left).toBe(632);
+    expect(pos.top).toBe(80);
+  });
+
   it("positions popup strictly below upper targets and strictly above lower targets without overlap", () => {
     const belowUpper = computeWebCoachmarkPlacement({
-      targetRect: { left: 280, top: 80, right: 620, bottom: 140, width: 340, height: 60 },
+      targetRect: { left: 280, top: 80, right: 1000, bottom: 140, width: 720, height: 60 },
       viewportWidth: 1280,
       viewportHeight: 800,
       cardWidth: 368,
@@ -106,7 +139,7 @@ describe("WalkthroughCatalog table of contents, highlight targeting, and placeme
     expect(belowUpper.top).toBeGreaterThanOrEqual(140);
 
     const aboveQuickExit = computeWebCoachmarkPlacement({
-      targetRect: { left: 1080, top: 720, right: 1250, bottom: 770, width: 170, height: 50 },
+      targetRect: { left: 280, top: 720, right: 1250, bottom: 770, width: 970, height: 50 },
       viewportWidth: 1280,
       viewportHeight: 800,
       cardWidth: 368,
@@ -115,6 +148,34 @@ describe("WalkthroughCatalog table of contents, highlight targeting, and placeme
     });
     expect(aboveQuickExit.top + 200).toBeLessThanOrEqual(720);
   });
+
+  it.each([[320, 480], [375, 667], [768, 1024], [1366, 768], [1920, 1080]])(
+    "keeps the card clear of highlights and both exit positions at %i x %i", (width, height) => {
+      const cardWidth = Math.min(width - 32, 368);
+      for (const [top, bottom, right] of [[0, height, width], [0, height, 250], [85, 141, width],
+        [height - 160, height - 90, width], [height * 0.35, height * 0.65, width]]) {
+        const pos = computeWebCoachmarkPlacement({
+          targetRect: { top, bottom, left: 0, right, width: right, height: bottom - top },
+          viewportWidth: width, viewportHeight: height, cardWidth, cardHeight: 240,
+          safeTop: 72, safeBottom: height - 80,
+        });
+        expect(pos.top).toBeGreaterThanOrEqual(72);
+        expect(pos.top + pos.maxHeight).toBeLessThanOrEqual(height - 80);
+        expect(pos.left + cardWidth).toBeLessThanOrEqual(width - 16);
+        expect(pos.maxHeight).toBe(240);
+        // Neither edge can expose any part of this target at full card height.
+        if (top >= height - 80 - 240 && bottom <= 72 + 240 && right + 12 + cardWidth > width - 16) {
+          expect(pos.highlight).toEqual({ top, bottom, left: 0, right, width: right, height: bottom - top });
+          expect(pos.top).toBeLessThanOrEqual(top);
+          expect(pos.top + pos.maxHeight).toBeGreaterThanOrEqual(bottom);
+          continue;
+        }
+        expect(pos.highlight.height).toBeGreaterThan(0);
+        expect(pos.left >= right + 12 || pos.top >= pos.highlight.bottom + 12 ||
+          pos.top + pos.maxHeight <= pos.highlight.top - 12).toBe(true);
+      }
+    },
+  );
 
   it("groups topics by category in display order and omits empty categories", () => {
     const userGroups = walkthroughTopicGroups(walkthroughTopicsForRole("USER"));

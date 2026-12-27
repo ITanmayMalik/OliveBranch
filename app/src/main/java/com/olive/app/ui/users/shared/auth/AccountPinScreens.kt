@@ -302,7 +302,7 @@ internal fun SystemPinPrompt(session: SessionViewModel, challenge: Int) {
             Text(
                 stringResource(R.string.enter_pin),
                 style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().semantics { heading() },
@@ -350,8 +350,8 @@ internal fun SystemPinPrompt(session: SessionViewModel, challenge: Int) {
             }
             Status(session)
             Button(onClick = ::submit, enabled = !session.account.busy,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).testTag("unlock_submit")) {
-                Text(stringResource(R.string.a11y_unlock), style = MaterialTheme.typography.titleMedium)
+                modifier = Modifier.fillMaxWidth().heightIn(min = OliveSpace.section + OliveSpace.section).testTag("unlock_submit")) {
+                Text(stringResource(R.string.a11y_unlock), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -378,7 +378,7 @@ private fun PinDots(expectedLength: Int?, enteredLength: Int, isError: Boolean) 
     val outline = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
     val fill = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val motion = rememberOliveMotion()
-    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
         repeat(expectedLength ?: enteredLength) { index ->
             val entered = index < enteredLength
             val dotSize by animateFloatAsState(

@@ -1,33 +1,59 @@
 // All safe-app roles: handles web account sign-in and registration.
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ThemePullChain } from "../../../components/AppearanceSettings";
-import { BirthdayField } from "../../../components/BirthdayField";
-import { siteHref } from "../../../sites/SiteRouting";
-import { ArrowLeft, ArrowRight, Leaf, LogOut } from "lucide-react";
-import { CityField } from "./CityField";
-import { ProfilePhotoPicker } from "./ProfilePhoto";
+import welcomeLogo from "../../../assets/welcome_olive_logo.png";
+import { ArrowLeft, ArrowRight, BriefcaseBusiness, ShieldCheck, Leaf, Lock, LogIn, User, UserPlus, Users } from "lucide-react";
+import { BranchProgress } from "./BranchProgress";
+import { Requirements } from "./Requirement";
 import {
   Button,
   Field,
   Form,
   Logo,
   Forward,
-  OliveProgress,
-  StepProgress,
   shakeNamedFields,
 } from "../../../components/SharedComponents";
 import {
-  emptyProfile,
-  validEmail,
+  normalizeUsername,
+  passwordExcludesUsername,
   validUsername,
   validPassword,
-  validPin,
-  type Profile,
   type Role,
 } from "../../../domain/DomainModels";
 import { useSession } from "../../../session/SessionProvider";
-import { accounts, triggerHash } from "../../../services/AccountService";
-import { InviteCodeEntry } from "../safe_app/FriendInviteControls";
+export { Setup } from "./AccountSetup";
+const publicRoles = [
+  { id: "USER", name: "User", Icon: User, description: "The person using the private cover and safe app" },
+  { id: "SAFE_CONTACT", name: "Safe Contact", Icon: Users, description: "A trusted person helping someone" },
+] as const;
+const organizationRoles = [
+  { id: "STAFF", name: "Staff", Icon: BriefcaseBusiness, description: "Organization staff" },
+  { id: "ADMIN", name: "Admin", Icon: ShieldCheck, description: "Organization administrator" },
+] as const;
+
+function AccountType({ role, onChange }: { role: Role; onChange: (role: Role) => void }) {
+  const roles = role === "STAFF" || role === "ADMIN" ? organizationRoles : publicRoles;
+  return (
+    <fieldset className="account-type" data-role={role} aria-describedby="role-description">
+      <legend>Account type</legend>
+      <div className="role-tabs">
+        {roles.map(({ id, name, Icon }) => (
+          <label key={id}>
+            <input type="radio" name="accountType" value={id} checked={role === id} onChange={() => onChange(id)} />
+            <Icon size={20} aria-hidden="true" />
+            <span data-name={name}>{name}</span>
+          </label>
+        ))}
+      </div>
+      <div id="role-description" aria-live="polite">
+        {roles.map(({ id, description }) => (
+          <span key={id} aria-hidden={role !== id}>{description}</span>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 // Shows the sign-in or registration form for the selected account role.
 export function AuthPage({
   organizationOnly = false,
@@ -37,126 +63,158 @@ export function AuthPage({
   const session = useSession();
   const create = !organizationOnly && session.path === "/account/create";
   const [role, setRole] = useState<Role>(organizationOnly ? "STAFF" : "USER");
-  const form = (
+  const [signingIn, setSigningIn] = useState(false);
+  const welcome = !organizationOnly && session.path === "/account/sign-in" && !signingIn;
+  const title = useRef<HTMLHeadingElement>(null);
+  const RoleIcon = [...publicRoles, ...organizationRoles].find(({ id }) => id === role)!.Icon;
+  const roleName = role === "USER" ? "User" : "Safe Contact";
+  useLayoutEffect(() => {
+    title.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [welcome, session.path]);
+  const [typed, setTyped] = useState({ username: "", password: "", confirmation: "" });
+  const type = (key: keyof typeof typed) => (event: { target: { value: string } }) =>
+    setTyped((now) => ({ ...now, [key]: event.target.value }));
+  const name = normalizeUsername(typed.username);
+  const matching = typed.confirmation !== "" && typed.confirmation === typed.password;
+  const filled = create
+    ? [validUsername(typed.username), validPassword(typed.password) && passwordExcludesUsername(typed.password, typed.username), matching]
+    : [name.length >= 4, typed.password !== ""];
+  const renewingPin = session.path === "/account/link";
+  // The same number of steps as the setup pages that follow.
+  const steps = organizationOnly ? 2 : role === "USER" ? (create ? 7 : 2) : create ? 4 : 1;
+  const needed = organizationOnly ? 5 : role === "USER" ? (create ? 9 : 4) : 6;
+  function switchTo(path: string) {
+    setTyped({ username: "", password: "", confirmation: "" });
+    session.clearMessage();
+    setSigningIn(false);
+    if (path !== session.path) session.go(path);
+  }
+  const usernameField = (
     <>
-      <Form
-        key={create ? "create-account" : "sign-in"}
-        onSubmit={async (data, form) => {
-          const username = String(data.get("username"));
-          const password = String(data.get("password"));
-          await session.perform(async () => {
-            if (create && !validUsername(username)) {
+      <Field
+        label={
+          role === "STAFF" || role === "ADMIN"
+            ? "Username or email"
+            : "Username"
+        }
+        name="username"
+        autoComplete="username"
+        onChange={type("username")}
+        required
+        minLength={create ? 8 : 4}
+        maxLength={create ? 24 : 254}
+      />
+      {create && <Requirements typed={typed.username !== ""} rules={[
+        ["8–24 characters", name.length >= 8 && name.length <= 24],
+        ["Letters, numbers or _", /^[a-z0-9_]+$/.test(name)],
+        ["At least 1 letter", /[a-z]/.test(name)],
+      ]} />}
+    </>
+  );
+  const form = (
+    <Form
+      key={create ? "create-account" : "sign-in"}
+      onSubmit={async (data, form) => {
+        const username = String(data.get("username"));
+        const password = String(data.get("password"));
+        await session.perform(async () => {
+          if (create && !validUsername(username)) {
+            shakeNamedFields(form, ["username"]);
+            throw new Error(
+              "Use 8–24 lowercase letters, numbers, or underscores.",
+            );
+          }
+          if (create && !passwordExcludesUsername(password, username)) {
+            shakeNamedFields(form, ["password"]);
+            throw new Error("Password must not contain your username.");
+          }
+          if (create && !validPassword(password)) {
+            shakeNamedFields(form, ["password"]);
+            throw new Error(
+              "Use 8–24 characters with a letter, number, and symbol.",
+            );
+          }
+          if (create && password !== data.get("confirmation")) {
+            shakeNamedFields(form, ["password", "confirmation"]);
+            throw new Error("Passwords do not match.");
+          }
+          try {
+            await session.authenticate(username, password, role, create);
+          } catch (failure) {
+            const details = failure instanceof Error ? failure.message.toLowerCase() : "";
+            if (create && details.includes("username")) {
               shakeNamedFields(form, ["username"]);
-              throw new Error(
-                "Use 8–24 lowercase letters, numbers, or underscores.",
-              );
-            }
-            if (create && !validPassword(password)) {
+            } else if (details.includes("password")) {
               shakeNamedFields(form, ["password"]);
-              throw new Error(
-                "Use 8–24 characters with a letter, number, and symbol.",
-              );
+            } else {
+              shakeNamedFields(form, ["username", "password"]);
             }
-            if (create && password !== data.get("confirmation")) {
-              shakeNamedFields(form, ["password", "confirmation"]);
-              throw new Error("Passwords do not match.");
-            }
-            try {
-              await session.authenticate(username, password, role, create);
-            } catch (failure) {
-              const details = failure instanceof Error ? failure.message.toLowerCase() : "";
-              if (create && details.includes("username")) {
-                shakeNamedFields(form, ["username"]);
-              } else if (details.includes("password")) {
-                shakeNamedFields(form, ["password"]);
-              } else {
-                shakeNamedFields(form, ["username", "password"]);
-              }
-              throw failure;
-            }
-          });
-        }}
-      >
-        {create ? (
-          <fieldset className="signup-account-types">
-            <legend>Account type</legend>
-            <div className="signup-role-options">
-              <label className="signup-role">
-                <input type="radio" name="signup-role" checked={role === "USER"}
-                  onChange={() => setRole("USER")} />
-                <span><strong>Personal account</strong><small>For your own Safe Space.</small></span>
-              </label>
-              <label className="signup-role">
-                <input type="radio" name="signup-role" checked={role === "SAFE_CONTACT"}
-                  onChange={() => setRole("SAFE_CONTACT")} />
-                <span><strong>Safe contact</strong><small>To support someone.</small></span>
-              </label>
-            </div>
-          </fieldset>
-        ) : (
-          <label className="field">
-            <span>Account type</span>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as Role)}
-            >
-              {organizationOnly ? (
-                <>
-                  <option value="STAFF">Organization staff</option>
-                  <option value="ADMIN">Organization administrator</option>
-                </>
-              ) : (
-                <>
-                  <option value="USER">Personal account</option>
-                  <option value="SAFE_CONTACT">Safe contact</option>
-                </>
-              )}
-            </select>
-          </label>
-        )}
-        <Field
-          label={
-            role === "STAFF" || role === "ADMIN"
-              ? "Username or email"
-              : "Username"
+            throw failure;
           }
-          name="username"
-          autoComplete="username"
-          required
-          minLength={create ? 8 : 4}
-          maxLength={create ? 24 : 254}
-          hint={
-            create ? "8–24 letters, numbers, or underscores." : undefined
-          }
-        />
-        <Field
-          label="Password"
-          name="password"
-          type="password"
-          autoComplete={create ? "new-password" : "current-password"}
-          required
-          minLength={create ? 8 : 1}
-          maxLength={create ? 24 : 128}
-          hint={
-            create
-              ? "8–24 characters with a letter, number and symbol."
-              : undefined
-          }
-        />
-        {create && (
+        });
+      }}
+    >
+      <div className="entry-fields" data-page={create ? "create" : "login"}>
+        {create && <div className="setup-group">{usernameField}</div>}
+        <div className="setup-group credential-pair">
+          {organizationOnly && <AccountType role={role} onChange={setRole} />}
+          {!create && <>{usernameField}<hr /></>}
           <Field
-            label="Confirm password"
-            name="confirmation"
+            label="Password"
+            name="password"
             type="password"
-            autoComplete="new-password"
+            autoComplete={create ? "new-password" : "current-password"}
+            onChange={type("password")}
             required
-            maxLength={24}
+            minLength={create ? 8 : 1}
+            maxLength={create ? 24 : 128}
           />
-        )}
+          {create && <Requirements typed={typed.password !== ""} rules={[
+            ["8–24 characters", typed.password.length >= 8 && typed.password.length <= 24],
+            ["At least 1 letter", /\p{L}/u.test(typed.password)],
+            ["At least 1 number", /\d/.test(typed.password)],
+            ["At least 1 special character", /[^\p{L}\p{N}\s]/u.test(typed.password)],
+            ["Password must not contain your username.", passwordExcludesUsername(typed.password, typed.username)],
+          ]} />}
+          {create && <hr />}
+          {create && (
+            <Field
+              label="Confirm password"
+              name="confirmation"
+              type="password"
+              autoComplete="new-password"
+              onChange={type("confirmation")}
+              required
+              maxLength={24}
+            />
+          )}
+          {create && <Requirements typed={typed.password !== "" || typed.confirmation !== ""} rules={[["Passwords match", matching]]} />}
+        </div>
         {session.message && (
           <p className="form-error" role="alert">
             {session.message}
           </p>
+        )}
+      </div>
+      {!organizationOnly && !create && !renewingPin && (
+        <div className="account-utility-links">
+          <button className="text-link" type="button" onClick={() => switchTo("/account/link")}>
+            Forgot your PIN? <ArrowRight size={15} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {!session.cloudMode && (
+        <div className="storage-note">
+          <Leaf size={18} aria-hidden="true" />
+          <span>Local preview. Accounts stay in this browser.</span>
+        </div>
+      )}
+      <div className="setup-controls">
+        {!organizationOnly && (
+          <Button variant="outline" disabled={session.busy} onClick={() => switchTo("/account/sign-in")}>
+            <ArrowLeft size={17} aria-hidden="true" /> Back
+          </Button>
         )}
         <Button type="submit" disabled={session.busy}>
           <Forward>
@@ -167,381 +225,60 @@ export function AuthPage({
                 : "Sign in"}
           </Forward>
         </Button>
-      </Form>
-      {!organizationOnly && (
-        <p className="auth-switch">
-          {create ? "Already have an account?" : "Need an account?"}{" "}
-          <button
-            className="text-link"
-            onClick={() => {
-              session.clearMessage();
-              session.go(create ? "/account/sign-in" : "/account/create");
-            }}
-          >
-            {create ? "Sign in" : "Create an account"}{" "}
-            <ArrowRight size={15} />
-          </button>
-        </p>
-      )}
-      {!organizationOnly && !create && (
-        <div className="account-utility-links">
-          <button className="text-link" type="button" onClick={() => {
-            session.clearMessage();
-            session.go("/account/link");
-          }}>
-            Replace a lost personal link <ArrowRight size={15} aria-hidden="true" />
-          </button>
-        </div>
-      )}
-      {!session.cloudMode && (
-        <div className="storage-note">
-          <Leaf size={18} aria-hidden="true" />
-          <span>Local preview. Accounts stay in this browser.</span>
-        </div>
-      )}
-    </>
+      </div>
+    </Form>
   );
 
-  const heading = create
-    ? "Create your account"
-    : organizationOnly ? "Organization sign-in" : "Sign in to Olive Branch";
+  const heading = organizationOnly ? "Organization sign-in" : create
+    ? `Create your ${roleName} account` : `${roleName} sign in`;
 
   return (
-    <div className="access-page">
+    <div className="access-page account-entry">
       <header className="access-header" data-settings-header="true">
-        <Logo small />
-        {!organizationOnly && (
-          <div className="access-header-actions">
-            <a className="text-link" href={siteHref("/get")}>
-              Get the app <ArrowRight size={16} aria-hidden="true" />
-            </a>
-          </div>
-        )}
-        <ThemePullChain />
-      </header>
-      <main className="access-sign-in" id="main">
-        {!organizationOnly && (
+        {!welcome && <Logo small />}
+        {welcome && (
           <button className="text-link access-back" type="button" onClick={() => session.go("/")}>
             <ArrowLeft size={16} aria-hidden="true" /> Back to Little Grove
           </button>
         )}
-        <section className="access-card" aria-labelledby="account-heading">
-          {!organizationOnly && <OliveProgress reached={create ? 1 : 3} />}
-          <h1 id="account-heading">{heading}</h1>
-          {create && (
-            <p className="access-next">
-              {role === "USER" ? "Next: your profile and a PIN." : "Next: your profile."}
-            </p>
-          )}
-          {form}
-        </section>
-      </main>
-    </div>
-  );
-}
-// Collects the profile details required after a new account signs in.
-function AffectedPeopleFields({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const [people, setPeople] = useState(() => value.split("\n").filter(Boolean).map((line) => {
-    const match = /^(.*) \(([0-9]{1,3})\)$/.exec(line);
-    return match ? { name: match[1], age: match[2] } : { name: line, age: "" };
-  }));
-  const rows = people.length ? people : [{ name: "", age: "" }];
-  function update(next: typeof rows) {
-    const saved = next.filter(({ name }) => name.trim()).map(({ name, age }) =>
-      name.trim() + (age ? ` (${age})` : ""),
-    ).join("\n");
-    if (saved.length <= 500) {
-      setPeople(next);
-      onChange(saved);
-    }
-  }
-  return <fieldset className="field full">
-    <legend>People affected (optional)</legend>
-    {rows.map((person, index) => (
-      <div className="field" key={index}>
-        <Field label={`Person ${index + 1} name`} value={person.name}
-          onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
-            update(rows.map((row, i) => i === index ? { ...row, name: event.target.value } : row))}
-        />
-        <Field label={`Person ${index + 1} age (optional)`} type="number" min={0} max={130}
-          value={person.age} onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-            const age = event.target.value;
-            if (!age || (/^[0-9]{1,3}$/.test(age) && Number(age) <= 130)) {
-              update(rows.map((row, i) => i === index ? { ...row, age } : row));
-            }
-          }}
-        />
-        {rows.length > 1 && <button type="button" className="button outline"
-          onClick={() => update(rows.filter((_, i) => i !== index))}
-        >Remove person {index + 1}</button>}
-      </div>
-    ))}
-    <button type="button" className="button outline" disabled={!rows.at(-1)?.name.trim() || value.length >= 500}
-      onClick={() => update([...rows, { name: "", age: "" }])}
-    >Add another person</button>
-  </fieldset>;
-}
-
-export function Setup() {
-  const session = useSession();
-  const identity = accounts.identity!;
-  const existing = session.onboardingProfile;
-  const personal = identity.role === "USER";
-  const [step, setStep] = useState(
-    personal && existing?.fullName && existing.dob && existing.address.city ? 2 : 1,
-  );
-  const [profile, setProfile] = useState<Profile>(
-    existing ?? emptyProfile(identity.username, identity.role),
-  );
-  const [trigger, setTrigger] = useState("");
-  const steps = personal
-    ? ["About you", "Private entry"]
-    : ["Your profile", "Ready"];
-  // Moves the setup form to the selected step and places focus on its heading.
-  function update(key: keyof Profile, value: string) {
-    setProfile((p) => ({ ...p, [key]: value }));
-  }
-  return (
-    <div className={step === 2 ? "setup-page page-width setup-step-pin" : "setup-page page-width"}>
-      <header className="site-header" data-settings-header="true">
-        <Logo />
-        <div className="access-header-actions">
-          {personal && (
-            <Button variant="exit floating-quick-exit" onClick={session.quickExit}>
-              <LogOut size={17} aria-hidden="true" /> Quick Exit
-            </Button>
-          )}
-          <button
-            className="text-link"
-            onClick={() => void session.perform(session.signOut)}
-          >
-            Sign out
-          </button>
-        </div>
         <ThemePullChain />
       </header>
-      <main id="main">
-        <StepProgress step={step - 1} steps={steps} />
-        <div className="setup-heading">
-          <h1>
-            {step === 1 ? "Set up your profile" : "Set up private entry"}
-          </h1>
-          <p>
-            {step === 1
-              ? "You can change these later."
-              : "Open it with your personal link or the olive in Little Grove’s Account tab."}
-          </p>
-        </div>
-        {step === 1 && ["USER", "SAFE_CONTACT"].includes(identity.role) && <InviteCodeEntry />}
-        {step === 1 ? (
-          <Form
-            className="setup-form"
-            onSubmit={async (data, form) => {
-              await session.perform(async () => {
-                const email = profile.email.trim().toLowerCase();
-                if (email && !validEmail(email)) {
-                  shakeNamedFields(form, ["email"]);
-                  throw new Error("Enter a valid email address.");
-                }
-                if (email && !profile.emailCommunicationConsent) {
-                  shakeNamedFields(form, ["emailCommunicationConsent"]);
-                  throw new Error("Tick the email box, or clear the email field.");
-                }
-                const next = {
-                  ...profile,
-                  dob: String(data.get("dob") ?? ""),
-                  email,
-                  emailCommunicationConsent: Boolean(email && profile.emailCommunicationConsent),
-                };
-                if (!next.fullName.trim() || !next.dob || !next.address.city.trim()) {
-                  const missing = [
-                    !next.fullName.trim() ? "fullName" : "",
-                    !next.dob ? "dob" : "",
-                    !next.address.city.trim() ? "city" : "",
-                  ].filter(Boolean);
-                  shakeNamedFields(form, missing);
-                  throw new Error("Add your name, a valid birth date, and city.");
-                }
-                if (personal) {
-                  setProfile(next);
-                  setStep(2);
-                } else await session.completeSetup(next, "");
-              });
-            }}
-          >
-            <ProfilePhotoPicker uid={identity.uid} name={profile.fullName || identity.username} />
-            <div className="form-grid">
-              <Field
-                label="Full name"
-                name="fullName"
-                value={profile.fullName}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  update("fullName", e.target.value)
-                }
-                autoComplete="name"
-                required
-                maxLength={120}
-              />
-              <BirthdayField defaultValue={profile.dob} required />
-              <CityField
-                value={profile.address.city}
-                onChange={(city) =>
-                  setProfile((p) => ({
-                    ...p,
-                    region: city,
-                    address: { ...p.address, city },
-                  }))
-                }
-              />
-              <Field
-                label="Email (optional)"
-                name="email"
-                type="email"
-                autoComplete="email"
-                value={profile.email}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  const nextEmail = e.target.value;
-                  setProfile((p) => ({
-                    ...p,
-                    email: nextEmail,
-                    emailCommunicationConsent: nextEmail.trim() ? Boolean(p.emailCommunicationConsent) : false,
-                  }));
-                }}
-                maxLength={254}
-              />
-              {profile.email.trim().length > 0 && (
-                <label className="checkbox-field full">
-                  <input
-                    type="checkbox"
-                    name="emailCommunicationConsent"
-                    checked={Boolean(profile.emailCommunicationConsent)}
-                    onChange={(e) =>
-                      setProfile((p) => ({ ...p, emailCommunicationConsent: e.target.checked }))
-                    }
-                  />
-                  <span>I agree to get emails and notifications from Olive Branch.</span>
-                </label>
-              )}
-              {personal && (
-                <>
-                  <AffectedPeopleFields value={profile.affectedNames} onChange={(value) => update("affectedNames", value)} />
-                  <Field
-                    label="Person causing harm (optional)"
-                    value={profile.abuserName}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      update("abuserName", e.target.value)
-                    }
-                    maxLength={120}
-                  />
-                  <label className="field full">
-                    <span>Anything you’d like to note (optional)</span>
-                    <textarea
-                      value={profile.situation}
-                      onChange={(e) => update("situation", e.target.value)}
-                      maxLength={2000}
-                    />
-                  </label>
-                </>
-              )}
+      {welcome ? (
+        <main id="main" className="entry-welcome setup-step" data-back="true" key="welcome">
+          <div className="welcome-title">
+            <span className="entry-cookie"><img src={welcomeLogo} alt="" width={74} height={74} /></span>
+            <span>Olive Branch</span>
+            <h1 ref={title} tabIndex={-1}>Welcome</h1>
+            <p>First, choose what kind of account you use.</p>
+          </div>
+          <div className="setup-group">
+            <AccountType role={role} onChange={setRole} />
+            <Button disabled={session.busy} onClick={() => switchTo("/account/create")}>
+              <UserPlus size={22} aria-hidden="true" /> Create a new account
+            </Button>
+            <Button variant="outline" disabled={session.busy} onClick={() => { session.clearMessage(); setSigningIn(true); }}>
+              <LogIn size={22} aria-hidden="true" /> Sign in to an existing account
+            </Button>
+            {session.message && <p className="form-error" role="alert">{session.message}</p>}
+          </div>
+          <p className="exit-tip" aria-hidden={role !== "USER"}><Lock size={16} aria-hidden="true" /> Quick exit locks and returns to your cover.</p>
+        </main>
+      ) : (
+        <main className="setup-main" id="main">
+          {steps > 1 && <BranchProgress step={0} steps={steps} ready={filled.every(Boolean)} filled={filled.filter(Boolean).length} needed={needed} />}
+          <div className="step-card">
+            <div className="setup-step" key={session.path}>
+              <div className="setup-title">
+                <span className="entry-cookie"><RoleIcon size={26} aria-hidden="true" /></span>
+                <p>{organizationOnly ? "Olive Tree" : "Olive Branch"}</p>
+                <h1 ref={title} tabIndex={-1}>{heading}</h1>
+                {renewingPin && <p>Then choose a new PIN.</p>}
+              </div>
+              {form}
             </div>
-            {session.message && (
-              <p role="alert" className="form-error">
-                {session.message}
-              </p>
-            )}
-            <div className="setup-controls">
-              <span />
-              <Button type="submit" disabled={session.busy}>
-                <Forward>{personal ? "Continue" : "Finish setup"}</Forward>
-              </Button>
-            </div>
-          </Form>
-        ) : (
-          <Form
-            className="setup-form narrow"
-            onSubmit={async (data, form) => {
-              await session.perform(async () => {
-                const pin = String(data.get("pin"));
-                if (!validPin(pin) || pin !== data.get("confirmation")) {
-                  shakeNamedFields(form, ["pin", "confirmation"]);
-                  throw new Error("Enter matching PINs with 4–6 digits.");
-                }
-                if (!profile.triggerHash && trigger.trim().length < 3) {
-                  shakeNamedFields(form, ["trigger"]);
-                  throw new Error("Choose a trigger with 3–64 characters.");
-                }
-                const p = {
-                  ...profile,
-                  triggerHash: trigger
-                    ? await triggerHash(trigger)
-                    : profile.triggerHash,
-                };
-                try {
-                  await session.completeSetup(p, pin);
-                } catch (failure) {
-                  shakeNamedFields(form, ["pin", "confirmation"]);
-                  throw failure;
-                }
-              });
-            }}
-          >
-            {!profile.triggerHash && (
-              <Field
-                label="Trigger word or phrase"
-                name="trigger"
-                value={trigger}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setTrigger(e.target.value)
-                }
-                maxLength={64}
-                minLength={3}
-                required
-                autoComplete="off"
-              />
-            )}
-            <Field
-              label="Browser PIN"
-              name="pin"
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]{4,6}"
-              minLength={4}
-              maxLength={6}
-              required
-              autoComplete="new-password"
-            />
-            <Field
-              label="Confirm PIN"
-              name="confirmation"
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]{4,6}"
-              minLength={4}
-              maxLength={6}
-              required
-              autoComplete="new-password"
-            />
-            <p className="help-note">
-              This PIN works in this browser only. Keep your password too.
-            </p>
-            {session.message && (
-              <p role="alert" className="form-error">
-                {session.message}
-              </p>
-            )}
-            <div className="setup-controls">
-              <Button variant="quiet" onClick={() => setStep(1)}>
-                <ArrowLeft size={17} /> Back
-              </Button>
-              <Button type="submit" disabled={session.busy}>
-                <Forward>
-                  {session.busy ? "Saving…" : "Open my everyday app"}
-                </Forward>
-              </Button>
-            </div>
-          </Form>
-        )}
-      </main>
+          </div>
+        </main>
+      )}
     </div>
   );
 }

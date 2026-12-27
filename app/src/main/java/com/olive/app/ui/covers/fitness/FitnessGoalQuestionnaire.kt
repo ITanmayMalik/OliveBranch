@@ -143,7 +143,7 @@ internal fun FitnessGoalQuestionnairePage(
 
     Column(
         Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(FitSpace.lg),
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -202,7 +202,7 @@ internal fun FitnessGoalQuestionnairePage(
                 Text(stepSubtitle, style = MaterialTheme.typography.bodyMedium, color = FitColors.subtle)
 
                 when (step) {
-                    0 -> Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    0 -> Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(FitSpace.lg)) {
                         FitnessPrimaryGoal.entries.forEach { goal ->
                             val (titleRes, descRes) = primaryGoalStrings(goal)
                             val icon = primaryGoalIcon(goal)
@@ -225,7 +225,7 @@ internal fun FitnessGoalQuestionnairePage(
                             fontWeight = FontWeight.SemiBold,
                             color = FitColors.ink,
                         )
-                        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(FitSpace.lg)) {
                             FitnessActivityLevel.entries.forEach { level ->
                                 val (titleRes, descRes) = activityLevelStrings(level)
                                 val icon = activityLevelIcon(level)
@@ -247,7 +247,7 @@ internal fun FitnessGoalQuestionnairePage(
                             fontWeight = FontWeight.SemiBold,
                             color = FitColors.ink,
                         )
-                        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(FitSpace.lg)) {
                             FitnessNutritionStyle.entries.forEach { style ->
                                 val (titleRes, descRes) = nutritionStyleStrings(style)
                                 val icon = nutritionStyleIcon(style)
@@ -291,7 +291,7 @@ internal fun FitnessGoalQuestionnairePage(
 
         key(step) {
             if (step < 3) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FitSpace.sm)) {
                     FitTonalButton(
                         onClick = { if (step == 0) onCancel() else step-- },
                         enabled = enabled,
@@ -352,7 +352,7 @@ private fun QuestionnaireSegments(step: Int) {
     val empty = FitColors.track
     Row(
         Modifier.fillMaxWidth().clearAndSetSemantics { },
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(FitSpace.sm),
     ) {
         repeat(4) { index ->
             Box(
@@ -655,7 +655,7 @@ private fun QuestionnaireOptionCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FitIconBadge(icon, FitTone.Leaf, size = 52.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FitSpace.xs)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = FitColors.ink)
                 Text(description, style = MaterialTheme.typography.bodyMedium, color = FitColors.subtle)
             }

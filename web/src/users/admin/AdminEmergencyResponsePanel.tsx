@@ -105,14 +105,14 @@ export function AdminEmergencyResponsePanel({
 
   return (
     <>
-      <div className="panel organization-toolbar">
+      <div className="organization-toolbar admin-heading-row">
         <div>
           <h2>Emergency alerts</h2>
           <p>
             This workspace does not dispatch emergency services.
           </p>
         </div>
-        <div className="organization-segments" role="tablist" aria-label="Emergency status filter">
+        <div className="segmented admin-tabs" role="tablist" aria-label="Emergency status filter">
           <button
             type="button"
             role="tab"
@@ -144,6 +144,7 @@ export function AdminEmergencyResponsePanel({
         </div>
       ) : visible.length === 0 ? (
         <Empty
+          icon={CheckCircle2}
           title={
             tab === "active"
               ? "No active emergency alerts"
@@ -155,7 +156,7 @@ export function AdminEmergencyResponsePanel({
             : "Resolved alerts stay here and can be reopened."}
         </Empty>
       ) : (
-        <div className="emergency-grid">
+        <div className="admin-grid">
           {visible.map((alert) => {
             const isResolved = alert.resolvedAt > 0;
             const livePoint = locations[alert.ownerUid];
@@ -166,9 +167,10 @@ export function AdminEmergencyResponsePanel({
             return (
               <article
                 key={alert.id}
-                className={isResolved ? "panel emergency-card" : "panel emergency-card emergency-card-urgent"}
+                className="panel admin-alert"
+                data-urgent={!isResolved}
               >
-                <div className="emergency-card-header">
+                <div className="admin-alert-head">
                   <div>
                     <h3>{alert.ownerName}</h3>
                     {alert.createdAt > 0 && (
@@ -178,7 +180,7 @@ export function AdminEmergencyResponsePanel({
                       </small>
                     )}
                   </div>
-                  <span className={isResolved ? "tag emergency-badge-resolved" : "tag emergency-badge"}>
+                  <span className="admin-chip" data-tint={isResolved ? "mint" : "rose"}>
                     {isResolved ? (
                       <>
                         <CheckCircle2 size={13} aria-hidden="true" /> Resolved
@@ -191,7 +193,7 @@ export function AdminEmergencyResponsePanel({
                   </span>
                 </div>
 
-                <div className="emergency-actions">
+                <div className="admin-alert-actions">
                   <Button
                     variant={isResolved ? "outline" : ""}
                     aria-expanded={onTrackOnMap ? undefined : trackingOpen}
@@ -214,7 +216,7 @@ export function AdminEmergencyResponsePanel({
                       {openingId === alert.id ? "Opening PDF…" : "Open report PDF"}
                     </Button>
                   ) : (
-                    <p className="emergency-waiting">Waiting for report PDF upload…</p>
+                    <p className="admin-waiting">Waiting for report PDF upload…</p>
                   )}
 
                   <Button
@@ -239,7 +241,7 @@ export function AdminEmergencyResponsePanel({
                 )}
 
                 {trackingOpen && (
-                  <div className="emergency-location-box">
+                  <div className="admin-location">
                     {livePoint ? (
                       <>
                         <p>
@@ -274,9 +276,9 @@ export function AdminEmergencyResponsePanel({
       {activeLiveLocations.length > 0 && (
         <section className="panel">
           <h2>Active emergency live locations ({activeLiveLocations.length})</h2>
-          <div className="emergency-grid">
+          <div className="admin-grid">
             {activeLiveLocations.map((point) => (
-              <div key={point.uid} className="emergency-location-box">
+              <div key={point.uid} className="admin-location">
                 <p>
                   <strong>{point.name}</strong> · Updated {new Date(point.updatedAt).toLocaleTimeString()}
                 </p>

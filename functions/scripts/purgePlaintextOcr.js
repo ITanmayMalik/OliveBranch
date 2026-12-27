@@ -40,12 +40,15 @@ async function purge({projectId, apply}) {
     }
 
     const writer = firestore.bulkWriter();
-    for (const document of affected) {
-      writer.update(document.ref, Object.fromEntries(
-        OCR_FIELDS.map((field) => [field, FieldValue.delete()]),
-      ));
-    }
+    // close() also resolves when a write failed, so every write is checked on its own.
+    const writes = Promise.allSettled(affected.map((document) => writer.update(document.ref,
+      Object.fromEntries(OCR_FIELDS.map((field) => [field, FieldValue.delete()])),
+    )));
     await writer.close();
+    const failed = (await writes).filter(({status}) => status === "rejected").length;
+    if (failed) {
+      throw new Error(`${failed} of ${affected.length} file record(s) still contain plaintext OCR fields. Run it again.`);
+    }
     console.log(`Removed plaintext OCR fields from ${affected.length} file record(s).`);
     return affected.length;
   } finally {

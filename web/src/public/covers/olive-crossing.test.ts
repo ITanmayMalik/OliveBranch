@@ -2,13 +2,18 @@
 import { describe, expect, it } from "vitest";
 import {
   CROSSING,
+  SHAPE,
   advanceCrossing,
   crossingCollision,
   createCrossingLane,
   moveCrossing,
   newCrossing,
+  olivePlace,
   railSignal,
+  vehicleSpan,
   type CrossingDirection,
+  type CrossingLane,
+  type CrossingVehicleKind,
   type CrossingWorld,
 } from "./olive-crossing";
 import { computePlayerPose } from "./OliveCrossingBoard";
@@ -17,8 +22,8 @@ describe("Olive Crossing", () => {
   // Inputs: the values in this case. Expected: starts the olive on a safe lane.
   it("starts the olive on a safe lane", () => {
     const world = newCrossing(() => 0);
-    expect(world.lanes).toHaveLength(13);
-    expect(world.lanes.length - world.playerRow).toBe(4);
+    expect(world.lanes).toHaveLength(CROSSING.rows);
+    expect(world.lanes.length - world.playerRow).toBe(CROSSING.rearRows);
     expect(world.lanes[world.playerRow].type).toBe("grass");
     expect(world.score).toBe(0);
   });
@@ -68,9 +73,9 @@ describe("Olive Crossing", () => {
       world = moveCrossing(world, "up", () => 0);
     expect(world.nextLaneId).toBeGreaterThan(CROSSING.rows);
     expect(world.lanes).toHaveLength(CROSSING.rows);
-    expect(world.lanes.length - world.playerRow).toBe(5);
+    expect(world.lanes.length - world.playerRow).toBe(CROSSING.rearRows + 1);
     const back = moveCrossing(world, "down", () => 0);
-    expect(back.lanes.length - back.playerRow).toBe(4);
+    expect(back.lanes.length - back.playerRow).toBe(CROSSING.rearRows);
     expect(moveCrossing(back, "down", () => 0)).toBe(back);
   });
 
@@ -104,30 +109,111 @@ describe("Olive Crossing", () => {
     expect(next.over).toBe(true);
   });
 
-  // Inputs: the values in this case. Expected: uses the visible edges of the olive and cart as hitboxes.
-  it("uses the visible edges of the olive and cart as hitboxes", () => {
+  // The olive stands still in the lane of one vehicle.
+  const facing = (vehicle: { x: number; width: number; speed?: number }, kind: CrossingVehicleKind, type: "road" | "rail" = "road"): CrossingWorld => {
     const base = newCrossing(() => 0);
-    const playerLeft = base.playerColumn + 0.5 - CROSSING.playerHalfWidth;
-    const withVehicleAt = (x: number): CrossingWorld => ({
+    return {
       ...base,
-      lanes: base.lanes.map((lane, row) =>
-        row === base.playerRow
-          ? {
-              ...lane,
-              type: "road",
-              vehicles: [{ id: 1, x, width: 1, kind: "tractor", speed: 1 }],
-            }
-          : lane,
-      ),
+      lanes: base.lanes.map((lane, row) => row !== base.playerRow ? lane : {
+        ...lane, type, direction: 1 as const, spawnIn: 99, vehicles: [{ id: 1, kind, speed: 1, ...vehicle }],
+      }),
+    };
+  };
+  const hitHalf = SHAPE.olive.hit / 2;
+
+  // Inputs: vehicles a hundredth of a cell from the olive, on both sides. Expected: only a real overlap with the drawn bodywork counts.
+  it.each([
+    ["car", 0.95, "road"], ["truck", 1.25, "road"], ["semi", 1.85, "road"], ["train", 4.2, "rail"],
+  ] as const)("tells just touching from just missing for a %s", (kind, width, type) => {
+    const middle = newCrossing(() => 0).playerColumn + 0.5;
+    const touching = middle - hitHalf - width + SHAPE.vehicle.inset;
+    expect(crossingCollision(facing({ x: touching - 0.01, width }, kind, type))).toBe(false);
+    expect(crossingCollision(facing({ x: touching + 0.01, width }, kind, type))).toBe(true);
+    const behind = middle + hitHalf - SHAPE.vehicle.inset;
+    expect(crossingCollision(facing({ x: behind + 0.01, width }, kind, type))).toBe(false);
+    expect(crossingCollision(facing({ x: behind - 0.01, width }, kind, type))).toBe(true);
+  });
+
+  it("never uses a hitbox larger than the drawn olive", () => {
+    // Turned to the side, the olive swaps its width and depth, so the hitbox must fit both.
+    const smallest = Math.min(SHAPE.olive.width, SHAPE.olive.depth);
+    expect(SHAPE.olive.hit).toBeLessThanOrEqual(smallest);
+    expect(SHAPE.olive.hit).toBeGreaterThan(smallest * 0.85);
+  });
+
+  it("stops a fast train exactly at its nose, also in a slow frame", () => {
+    const world = facing({ x: 0, width: 4, speed: 60 }, "train", "rail");
+    const nose = world.playerColumn + 0.5 - hitHalf;
+    world.lanes[world.playerRow].vehicles[0].x = nose - 4 - 0.4;
+    const next = advanceCrossing(world, 0.05);
+    expect(next).toMatchObject({ over: true, deathReason: "train", hitRow: world.playerRow });
+    const train = next.lanes[next.playerRow].vehicles[0];
+    expect(vehicleSpan(train)[1]).toBeCloseTo(nose, 1);
+    expect(vehicleSpan(train)[1]).toBeGreaterThan(nose);
+  });
+
+  // A hop of 0.14 s from the lane of a vehicle, or into it.
+  const frames = (world: CrossingWorld, count: number) => {
+    let now = world;
+    for (let index = 0; index < count && !now.over; index++) now = advanceCrossing(now, 1 / 60);
+    return now;
+  };
+  it("lets a hop leave the lane just in time, and catches a late one", () => {
+    const start = facing({ x: 0, width: 1.25, speed: 2 }, "truck");
+    const place = (gap: number) => {
+      const world = facing({ x: start.playerColumn + 0.5 - hitHalf - 1.25 + SHAPE.vehicle.inset - gap, width: 1.25, speed: 2 }, "truck");
+      return frames(moveCrossing(world, "up", () => 0, 0.14), 20);
+    };
+    expect(place(0.15).over).toBe(false);
+    expect(place(0.02)).toMatchObject({ over: true, deathReason: "traffic" });
+  });
+
+  it("counts a hop into the side of a car before the olive has landed", () => {
+    const base = newCrossing(() => 0);
+    const world: CrossingWorld = {
+      ...base,
+      lanes: base.lanes.map((lane, row) => row !== base.playerRow - 1 ? lane : {
+        ...lane, type: "road" as const, spawnIn: 99,
+        vehicles: [{ id: 1, x: base.playerColumn, width: 0.95, kind: "car" as const, speed: 0.01 }],
+      }),
+    };
+    const hopping = moveCrossing(world, "up", () => 0, 0.14);
+    expect(hopping.over).toBe(false);
+    const hit = frames(hopping, 20);
+    expect(hit).toMatchObject({ over: true, deathReason: "traffic", hitRow: hopping.playerRow });
+    expect(hit.hop!.progress).toBeLessThan(1);
+    // Its front has just reached the side of the car.
+    expect(olivePlace(hit).y - hitHalf).toBeCloseTo(hit.hitRow! + SHAPE.vehicle.to, 1);
+  });
+
+  it("asks for a log or a lily pad under the middle of the olive", () => {
+    const base = newCrossing(() => 0);
+    const middle = base.playerColumn + 0.5;
+    const on = (lane: Partial<CrossingLane>, playerColumn = base.playerColumn): CrossingWorld => ({
+      ...base, playerColumn,
+      lanes: base.lanes.map((old, row) => row === base.playerRow ? { ...old, type: "water" as const, ...lane } : old),
     });
-    expect(
-      crossingCollision(withVehicleAt(playerLeft - 1 + CROSSING.vehicleInset)),
-    ).toBe(false);
-    expect(
-      crossingCollision(
-        withVehicleAt(playerLeft - 1 + CROSSING.vehicleInset + 0.02),
-      ),
-    ).toBe(true);
+    const log = (x: number) => on({ waterStyle: "logs", logs: [{ id: 1, x, width: 2 }] });
+    expect(crossingCollision(log(middle - 0.01))).toBe(false);
+    expect(crossingCollision(log(middle + 0.01))).toBe(true);
+    expect(crossingCollision(log(middle - 1.99))).toBe(false);
+    expect(crossingCollision(log(middle - 2.01))).toBe(true);
+    const half = 0.5 - SHAPE.pad.inset;
+    for (const side of [-1, 1]) {
+      expect(crossingCollision(on({ pads: [5] }, 5 + side * (half - 0.01)))).toBe(false);
+      expect(crossingCollision(on({ pads: [5] }, 5 + side * (half + 0.01)))).toBe(true);
+    }
+  });
+
+  it("falls into the water only when it lands, not in the air", () => {
+    const base = newCrossing(() => 0);
+    const world: CrossingWorld = {
+      ...base,
+      lanes: base.lanes.map((lane, row) => row === base.playerRow - 1 ? { ...lane, type: "water" as const, pads: [] } : lane),
+    };
+    const hopping = moveCrossing(world, "up", () => 0, 0.14);
+    expect(frames(hopping, 7).over).toBe(false);
+    expect(frames(hopping, 12)).toMatchObject({ over: true, deathReason: "water" });
   });
 
   // Inputs: the values in this case. Expected: gives traffic varied gaps, speeds and arrival times.
@@ -222,8 +308,28 @@ describe("Olive Crossing", () => {
     const next = advanceCrossing(world, 0.01, () => 0.5);
     expect(next.lanes[0].vehicles).toHaveLength(1);
     expect(next.lanes[0].vehicles[0].kind).toBe("train");
-    expect(next.lanes[0].vehicles[0].speed).toBeGreaterThan(11);
+    expect(next.lanes[0].vehicles[0].speed).toBeGreaterThan(35);
     expect(next.lanes[0].spawnIn).toBeGreaterThan(2);
+  });
+
+  // Inputs: two minutes of play with ordinary random numbers. Expected: trains start 3 to 5 seconds apart, never two at once, at changing times.
+  it("starts trains three to five seconds apart, one at a time", () => {
+    const base = newCrossing(() => 0);
+    const rail = createCrossingLane(70, Math.random, false, "rail");
+    let world: CrossingWorld = { ...base, lanes: base.lanes.map((lane, row) => (row === 9 ? rail : { ...lane, type: "grass" as const, vehicles: [] })) };
+    const starts: number[] = [];
+    for (let frame = 0; frame < 120 * 60; frame += 1) {
+      const before = world.lanes[9].spawnCount;
+      world = advanceCrossing(world, 1 / 60);
+      expect(world.over).toBe(false);
+      expect(world.lanes[9].vehicles.length).toBeLessThanOrEqual(1);
+      if (world.lanes[9].spawnCount > before) starts.push(frame / 60);
+    }
+    const gaps = starts.slice(1).map((time, index) => time - starts[index]);
+    expect(gaps.length).toBeGreaterThan(20);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(2.95);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(5.05);
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeGreaterThan(0.8);
   });
 
   // Inputs: the values in this case. Expected: changes rail signals from green to yellow to red before a train.
@@ -487,5 +593,17 @@ describe("Olive Crossing", () => {
       expect(landed.dy).toBe(0);
       expect(landed.jumpZ).toBeCloseTo(0, 5);
     }
+  });
+
+  it("ends the run when a hop onto open water is cut short by the next move", () => {
+    const world = newCrossing(() => 0.5);
+    const lanes = world.lanes.map((lane, row) => row === world.playerRow - 1
+      ? { ...lane, type: "water" as const, waterStyle: "lilypads" as const, pads: [], logs: [], vehicles: [], obstacles: [], coins: [] }
+      : lane);
+    const inTheAir = moveCrossing({ ...world, lanes }, "up", () => 0.5, 0.14);
+    expect(inTheAir.over).toBe(false);
+    const next = moveCrossing(inTheAir, "up", () => 0.5, 0.14);
+    expect(next.over).toBe(true);
+    expect(next.deathReason).toBe("water");
   });
 });

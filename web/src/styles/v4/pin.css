@@ -1,0 +1,288 @@
+/* Creating a PIN, and the same places and number pad when the PIN is entered. */
+
+.pin-places { display: flex; justify-content: center; gap: var(--place-gap); }
+.pin-dots { --place: 48px; --place-gap: 10px; }
+.pin-dots .pin-dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--place);
+  height: var(--place);
+  border: 1.5px solid var(--control-outline);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transform: none;
+  transition: background-color 220ms, border-color 220ms, color 220ms;
+}
+/* The digit is a disc that pops in. A shown digit takes its place. */
+.pin-dots .pin-dot::after {
+  content: "";
+  position: absolute;
+  inset: 32%;
+  border-radius: 50%;
+  background: var(--olive);
+  scale: 0;
+  transition: scale 120ms, background-color 220ms;
+}
+.pin-dots .pin-dot.filled { border-color: var(--olive); background: var(--olive-soft); }
+.pin-dots .pin-dot.filled:empty::after { scale: 1; transition: scale 260ms cubic-bezier(0.3, 1.9, 0.5, 1), background-color 220ms; }
+.pin-dots .pin-dot:nth-child(n + 5) { animation: pin-place-in 260ms ease-out; }
+.pin-row:focus-within .pin-dot[data-next="true"] { border-color: var(--olive); box-shadow: 0 0 0 2px var(--olive); }
+/* A full row has no next place, so its last one carries the focus ring. */
+.pin-row:focus-within .pin-places[data-active="true"] .pin-dot.filled:last-child { box-shadow: 0 0 0 2px var(--white), 0 0 0 4px var(--olive); }
+.pin-dots.field-invalid .pin-dot { border-color: var(--danger); }
+.pin-row.field-invalid:focus-within .pin-places[data-active="true"] .pin-dot.filled:last-child { box-shadow: none; }
+.pin-dots.field-invalid .pin-dot.filled { background: var(--white); color: var(--danger); }
+.pin-dots.field-invalid .pin-dot.filled::after { background: var(--danger); }
+
+.pin-pad {
+  --key: 56px;
+  display: grid;
+  grid-template-columns: repeat(3, var(--key));
+  justify-content: center;
+  gap: 10px 22px;
+  user-select: none;
+  touch-action: manipulation;
+}
+.pin-pad > button {
+  display: grid;
+  place-items: center;
+  width: var(--key);
+  height: var(--key);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 1.35rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 140ms, scale 140ms, opacity 180ms;
+}
+.pin-pad > .pin-pad-quiet { border-color: transparent; background: none; color: var(--olive); }
+.pin-pad > button:active:not(:disabled) { background: var(--olive-soft); scale: 0.94; }
+.pin-pad > button:focus-visible { outline: 3px solid var(--olive); outline-offset: 2px; }
+.pin-pad > button:disabled { opacity: 0.45; cursor: default; }
+.pin-pad > .pin-pad-quiet:disabled { border-color: transparent; background: none; }
+@media (hover: hover) {
+  .pin-pad > button:hover:not(:disabled) { background: var(--olive-soft); }
+}
+
+/* Creating a PIN: the places on one side, the pad on the other. On a phone, one above the other. */
+.pin-setup { display: grid; gap: 14px; padding: 14px 16px 16px; border-radius: 26px; background: var(--white); box-shadow: var(--shadow-sm); }
+.pin-moment { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 10px; }
+:root .pin-moment h2 { margin: 0; font-size: 1.25rem; line-height: 1.2; animation: pin-arrive 320ms ease-out; }
+.pin-lock { width: 36px; height: 36px; padding: 8px; border-radius: 50%; background: var(--olive-soft); color: var(--olive); transition: background-color 260ms, color 260ms; }
+.pin-lock path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; transform: rotate(32deg); transform-origin: 16px 11px; transition: transform 300ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+.pin-lock rect { fill: currentColor; }
+.pin-setup[data-matched="true"] .pin-lock { background: var(--olive); color: var(--on-olive); }
+.pin-setup[data-matched="true"] .pin-lock path { transform: none; }
+
+.pin-row { position: relative; display: grid; grid-column: 1 / -1; min-height: 0; margin-top: 8px; padding-block: 6px; overflow: clip; overflow-clip-margin: 6px; pointer-events: auto; }
+.pin-row .pin-places { grid-area: 1 / 1; transition: translate 380ms cubic-bezier(0.05, 0.7, 0.1, 1), opacity 260ms; }
+.pin-row .pin-places[data-active="false"] { opacity: 0; translate: 60% 0; }
+.pin-setup[data-repeating="true"] .pin-places[data-active="false"] { translate: -60% 0; }
+.pin-setup[data-matched="true"] .pin-dot.filled { background: var(--olive); color: var(--on-olive); }
+.pin-setup[data-matched="true"] .pin-dot.filled::after { background: var(--on-olive); }
+/* The field itself is unseen: it lies over the places so a click there also types. */
+:is(.setup-page, .pin-page) .pin-row input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: transparent;
+  box-shadow: none;
+  outline: none;
+  opacity: 0;
+  font-size: 1rem;
+  pointer-events: none;
+}
+.pin-page .pin-row input, .pin-setup[data-repeating="false"] input[name="pin"], .pin-setup[data-repeating="true"] input[name="confirmation"] { pointer-events: auto; cursor: text; }
+
+.pin-line { grid-column: 1 / -1; display: grid; place-items: center; min-height: 28px; color: var(--muted); font-size: 0.9375rem; }
+.pin-moment .pin-line p { color: inherit; display: flex; align-items: center; gap: 6px; margin: 0; }
+.pin-line svg { flex: none; }
+.pin-moment .pin-line[data-tone="easy"] p { color: var(--solid-sun); font-weight: 600; }
+.pin-moment .pin-line[data-tone="match"] p { color: var(--olive); font-weight: 600; }
+.pin-moment .pin-line[data-tone="wrong"] p { color: var(--danger); font-weight: 600; }
+.setup-page .pin-again { grid-area: 1 / 3; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-block: -4px; padding: 0 4px; white-space: nowrap; }
+
+@media (min-width: 48rem) {
+  .step-card .entry-fields:has(> .pin-setup) { padding-block: 22px 18px; }
+  .pin-setup { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 var(--pad); padding: 0 clamp(0px, 4vw, 48px) 0 0; border-radius: 0; background: none; box-shadow: none; }
+  .pin-moment { grid-template-columns: minmax(0, 1fr); grid-template-rows: 60px auto auto auto 44px; justify-items: center; }
+  .pin-lock { width: 52px; height: 52px; padding: 13px; margin-bottom: 8px; }
+  :root .pin-moment h2 { font-size: 1.375rem; }
+  .pin-dots { --place: 54px; --place-gap: 12px; }
+  .pin-row { justify-self: stretch; margin-top: 10px; }
+  .setup-page .pin-again { grid-area: auto; margin: 0; }
+}
+@media (min-width: 48rem) and (max-height: 42rem) {
+  .step-card .entry-fields:has(> .pin-setup) { padding-block: 12px 10px; }
+  .pin-pad { --key: 48px; gap: 6px 24px; }
+  .pin-moment { grid-template-rows: 48px auto auto auto 44px; }
+  .pin-lock { width: 44px; height: 44px; padding: 11px; margin-bottom: 4px; }
+  .pin-row { margin-top: 2px; }
+}
+@media (max-width: 47.999rem) {
+  .setup-page:has(.pin-setup) .setup-main { padding-block: 4px; }
+  .setup-page:has(.pin-setup) .setup-title { margin-bottom: 8px; padding-block: 12px; }
+  :root .setup-page:has(.pin-setup) .setup-title h1 { margin: 2px 0; font-size: 1.35rem; }
+  .setup-page:has(.pin-setup) .setup-title p { font-size: 0.875rem; line-height: 1.4; }
+}
+/* The branch gives its place to the pad, so everything stays in sight. The step count remains. */
+@media (max-width: 47.999rem) and (max-height: 56rem) {
+  .setup-page:has(.pin-setup) .branch-drawing { display: none; }
+  .setup-page:has(.pin-setup) .branch-progress { margin-bottom: 8px; }
+  .pin-setup { gap: 8px; padding-block: 10px 12px; }
+}
+@media (max-width: 47.999rem) and (max-height: 50rem) {
+  .pin-pad { --key: 48px; gap: 6px 26px; }
+}
+@media (max-width: 47.999rem) and (max-height: 47rem) {
+  .setup-page:has(.pin-setup) .setup-title p:first-of-type { display: none; }
+  .setup-page:has(.pin-setup) .setup-title { padding-block: 10px; }
+  .pin-pad { --key: 44px; gap: 4px 30px; }
+  .pin-row { margin-top: 0; padding-block: 4px; }
+}
+
+/* Entering the PIN: lock, title and places first, then the pad, Unlock and the quiet link. */
+.access-page.pin-page { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.pin-gate { place-self: center; width: min(100%, 22rem); }
+.gate-form, .gate-side, .gate-keys { display: grid; justify-items: center; }
+.gate-form { gap: var(--space-16); }
+:root .pin-gate h1 { margin: var(--space-16) 0 var(--space-8); font-size: var(--text-28); font-weight: 800; line-height: var(--line-28); text-align: center; }
+.gate-mark { --mark: 96px; position: relative; display: grid; place-items: center; width: var(--mark); height: var(--mark); }
+.gate-mark > svg:first-child { position: absolute; inset: 0; overflow: visible; }
+.gate-mark circle { fill: none; stroke: var(--fill-mint); stroke-width: 1.5; opacity: 0.5; }
+.gate-mark g path { fill: var(--fill-mint); transform-origin: 60px 12px; transition: opacity 500ms, transform 700ms var(--ease-arrive); }
+.gate-mark [data-grown="false"] { opacity: 0.25; transform: scale(0.45); }
+.gate-mark .pin-lock { width: 52%; height: 52%; margin: 0; padding: 11%; background: var(--olive); color: var(--on-olive); }
+.gate-mark .pin-lock path { transform: none; }
+.gate-mark[data-waiting="true"] .pin-lock { background: var(--danger-soft); color: var(--danger); }
+.pin-gate[data-open="true"] .pin-lock path { transform: rotate(32deg); transition-duration: 140ms; }
+
+.pin-page .pin-row { justify-self: stretch; margin: 0; min-height: 0; }
+.pin-page .pin-row[data-disabled="true"] { opacity: 0.5; }
+.pin-page .pin-dots { --place: 40px; --place-gap: 8px; }
+.gate-line { display: grid; place-items: center; min-height: var(--space-24); color: var(--muted); font-size: var(--text-14); line-height: var(--line-14); text-align: center; }
+.gate-line p { display: flex; align-items: center; gap: var(--space-8); margin: 0; font-variant-numeric: tabular-nums; }
+.gate-line :is(.gate-wrong, .gate-wait) { color: var(--danger); font-weight: 600; }
+.gate-wrong { animation: pin-arrive 240ms ease-out; }
+.gate-line svg { flex: none; }
+
+.pin-page .pin-pad { --key: 64px; gap: var(--space-8) var(--space-24); }
+.pin-page .pin-pad > button:not(.pin-pad-quiet) { background-color: var(--key-fill, var(--white)); }
+.pin-page .pin-pad > button:active:not(:disabled) { background-color: var(--olive-soft); }
+@media (hover: hover) {
+  .pin-page .pin-pad > button:hover:not(:disabled) { background-color: var(--olive-soft); }
+}
+.pin-page .pin-pad > .pin-pad-quiet:disabled { border-color: transparent !important; background: none !important; }
+.pin-page .gate-keys > .button:disabled { border-color: transparent !important; }
+.gate-keys { gap: var(--space-8); }
+.pin-page .gate-keys > .button { width: 100%; max-width: 20rem; min-height: 48px; margin-top: var(--space-8); justify-content: center; font-size: var(--text-16); font-weight: 600; }
+.gate-keys > .text-link { min-height: 48px; padding-inline: var(--space-16); }
+
+@media (max-width: 47.999rem) and (max-height: 50rem) {
+  .gate-mark { --mark: 72px; }
+  .gate-form { gap: var(--space-8); }
+  :root .pin-gate h1 { margin-block: var(--space-8) var(--space-4); }
+  .pin-page .pin-pad { --key: 56px; }
+}
+@media (max-width: 47.999rem) and (max-height: 42rem) {
+  .access-page.pin-page > header { min-height: 48px; padding-block: 0; }
+  .access-page.pin-page { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .gate-side { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: var(--space-12); }
+  .gate-mark { --mark: 40px; }
+  :root .pin-gate h1 { margin: 0; font-size: var(--text-24); line-height: var(--line-24); }
+  .pin-page .pin-row, .gate-line { flex: 0 0 100%; }
+  .pin-page .pin-pad { --key: 48px; gap: var(--space-4) var(--space-32); }
+  .gate-keys { gap: 0; }
+}
+/* Side by side: the lock and the places on green, the pad on white. */
+@media (min-width: 48rem) {
+  .access-page.pin-page { padding-bottom: var(--space-80); }
+  .pin-gate { width: min(100%, 52rem); border: 1px solid var(--card-line); border-radius: var(--radius-card); background: var(--white); box-shadow: var(--shadow-sm); overflow: clip; }
+  .gate-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+  .gate-side { align-self: stretch; justify-self: stretch; align-content: center; padding: var(--space-24); background: var(--olive-soft); }
+  .gate-keys { --key-fill: var(--paper); }
+  .gate-mark { --mark: 128px; }
+  :root .pin-gate h1 { margin: var(--space-16) 0; font-size: var(--text-32); line-height: var(--line-32); }
+  .pin-page .pin-dots .pin-dot.filled { background: var(--white); }
+  .gate-keys { padding: var(--space-32) var(--space-32) var(--space-16); }
+}
+@media (min-width: 64rem) {
+  .pin-page .pin-dots { --place: 48px; }
+}
+@media (min-width: 79rem) {
+  .access-page.pin-page { padding-bottom: 56px; }
+}
+@media (min-width: 48rem) and (max-height: 42rem) {
+  .access-page.pin-page { padding-bottom: 44px; }
+  .gate-keys { padding-block: var(--space-24) var(--space-8); }
+  .pin-page .pin-pad { --key: 56px; }
+}
+/* A phone on its side: the same two halves without the card, clear of Quick Exit. */
+@media (min-width: 35rem) and (max-height: 30rem) {
+  .access-page.pin-page { padding-bottom: var(--space-8); }
+  .access-page.pin-page > header { min-height: 40px; padding-block: 0; }
+  .pin-gate { width: min(100%, 44rem); padding-inline-end: 136px; border: 0; background: none; box-shadow: none; }
+  .gate-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; align-items: center; }
+  .gate-side { display: grid; padding: 0; background: none; }
+  .gate-mark { --mark: 72px; }
+  :root .pin-gate h1 { margin: var(--space-8) 0; }
+  .pin-page .pin-dots { --place: 32px; }
+  .gate-keys { --key-fill: var(--white); gap: 0; padding: 0; }
+  .pin-page .pin-pad { --key: 44px; gap: var(--space-4) var(--space-24); }
+}
+/* The page has its own number pad, so no touch keyboard opens and Quick Exit keeps its corner. */
+@media (max-width: 48rem) and (pointer: coarse) {
+  :root:has(.pin-gate input:focus) .pin-page .button.floating-quick-exit.floating-quick-exit { top: auto; bottom: max(16px, env(safe-area-inset-bottom)); inset-inline-end: 16px; }
+}
+/* The picture of the page that lifts away when the PIN is right. */
+.access-page.pin-page.pin-leaving { position: fixed; inset: 0; z-index: 90; min-height: 0; pointer-events: none; }
+.pin-leaving .setup-step, .pin-leaving .setup-step * { animation: none !important; }
+
+@media (max-width: 23.5rem) {
+  :root .pin-moment h2 { font-size: 1.125rem; }
+}
+@media (max-width: 22rem) {
+  .pin-dots { --place: min(40px, 12vw); --place-gap: min(6px, 1.5vw); }
+  :root .setup-page:has(.pin-setup) .setup-title h1 { font-size: 1.15rem; }
+  :root .pin-moment h2 { font-size: 1.05rem; }
+  .pin-moment { column-gap: 8px; }
+  .pin-again svg { display: none; }
+}
+@media (max-width: 47.999rem) and (max-height: 38rem) {
+  .access-page.setup-page:has(.pin-setup) > header { min-height: 56px; padding-block: 0; }
+  .setup-page .pin-setup { gap: 5px; padding-block: 8px; }
+  .access-page:has(.pin-setup) .setup-controls { margin-bottom: 8px; }
+  .access-page:has(.pin-setup) .setup-controls .button { min-height: 48px; }
+}
+/* The page has its own number pad, so no touch keyboard opens and Quick Exit keeps its corner. */
+@media (max-width: 47.999rem) and (min-height: 43.75rem) and (pointer: coarse) {
+  :root:has(.pin-setup input:focus) .setup-page .button.floating-quick-exit.floating-quick-exit { top: auto; bottom: max(16px, env(safe-area-inset-bottom)); inset-inline-end: 16px; }
+  :root:has(.pin-setup input:focus) .setup-page.access-page .access-header-actions > .text-link { visibility: visible; }
+}
+
+@keyframes pin-place-in { from { opacity: 0; scale: 0.4; margin-inline-start: calc(-1 * (var(--place) + var(--place-gap))); } }
+@keyframes pin-arrive { from { opacity: 0; translate: 0 6px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pin-setup *, .pin-setup *::after, .pin-gate, .pin-gate *, .pin-gate *::after { animation: none !important; transition: none !important; }
+}
+@media (forced-colors: active) {
+  .pin-dots .pin-dot.filled::after { forced-color-adjust: none; background: CanvasText; }
+  :is(.setup-page, .pin-page) .pin-row input { forced-color-adjust: none; }
+}

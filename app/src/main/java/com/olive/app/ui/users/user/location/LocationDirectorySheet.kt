@@ -62,7 +62,7 @@ import com.olive.app.ui.shared.OliveSheet
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton
 import com.olive.app.ui.shared.OliveTileColor
-import com.olive.app.ui.shared.WalkthroughInWindowDialog
+import com.olive.app.ui.shared.WalkthroughInWindowBottomSheet
 import com.olive.app.ui.shared.oliveBlockShape
 import com.olive.app.ui.shared.oliveFilterChipBorder
 import com.olive.app.ui.shared.oliveFilterChipColors
@@ -130,7 +130,7 @@ internal fun DirectoryPlacesListDialog(
                 val motion = rememberOliveMotion()
                 val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
                 LazyColumn(
-                    Modifier.fillMaxWidth().heightIn(max = if (inWindow) 190.dp else 420.dp),
+                    Modifier.fillMaxWidth().heightIn(max = 420.dp),
                     verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 ) {
                     items(filteredPlaces, key = { it.id }) { place ->
@@ -150,7 +150,7 @@ internal fun DirectoryPlacesListDialog(
                                 if (!largeText) {
                                     OliveIconBadge(Icons.Outlined.LocationOn, OliveTileColor.Teal, 40.dp)
                                 }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(place.name, style = MaterialTheme.typography.titleMedium)
                                     Text(
                                         "${hotlineKindLabel(place.kind)} · ${place.city}, ${place.region}",
@@ -179,13 +179,12 @@ internal fun DirectoryPlacesListDialog(
         }
     }
     if (inWindow) {
-        WalkthroughInWindowDialog(
-            dialogTargetId = "location_directory_dialog",
-            title = { Text(stringResource(R.string.support_map_directory_title)) },
+        WalkthroughInWindowBottomSheet(
+            sheetTargetId = "location_directory_dialog",
             onDismiss = onDismiss,
-            confirmButton = { OliveTextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
-            text = bodyContent,
-        )
+            title = stringResource(R.string.support_map_directory_title),
+            quickExit = LocalQuickExit.current,
+        ) { bodyContent() }
     } else {
         OliveSheet(
             onDismiss = onDismiss,
@@ -289,12 +288,12 @@ internal fun DirectoryPlaceDetailDialog(
         Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
             OliveButton(
                 onClick = onStartNavigation,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("map_detail_navigate"),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("map_detail_navigate"),
             ) { MapButtonLabel(Icons.Outlined.Navigation, stringResource(R.string.location_start_navigation)) }
             OliveFilledTonalButton(
                 onClick = onDial,
                 border = null,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("map_detail_dial"),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("map_detail_dial"),
             ) { MapButtonLabel(Icons.Outlined.Phone, stringResource(R.string.support_open_dialer)) }
             OliveTextButton(
                 onClick = onDismiss,

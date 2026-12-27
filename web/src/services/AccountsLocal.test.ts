@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Accounts } from "./AccountService";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as encryption from "./EncryptionService";
+import { Accounts, pinLockRemainingMs } from "./AccountService";
 import { emptyProfile, type Entry } from "../domain/DomainModels";
 import { database, readLocal } from "./LocalDataStore";
 
@@ -7,7 +8,27 @@ const memory = vi.hoisted(() => {
   vi.stubEnv("VITE_FIREBASE_API_KEY", "");
   return new Map<string, unknown>();
 });
+let pending = Promise.resolve();
 vi.mock("idb", () => ({ openDB: async () => ({
+  transaction: (store: string, mode: string) => {
+    expect(mode).toBe("readwrite");
+    const ready = pending;
+    let release!: () => void;
+    pending = new Promise<void>((resolve) => { release = resolve; });
+    return {
+      store: {
+        get: async (key: string) => {
+          await ready;
+          return structuredClone(memory.get(`${store}:${key}`));
+        },
+        put: async (value: unknown, key: string) => memory.set(`${store}:${key}`, structuredClone(value)),
+      },
+      get done() {
+        release();
+        return Promise.resolve();
+      },
+    };
+  },
   get: async (store: string, key: string) => structuredClone(memory.get(`${store}:${key}`)),
   put: async (store: string, value: {id?: string}, key?: string) => memory.set(`${store}:${key ?? value.id}`, structuredClone(value)),
   add: async (store: string, value: {id: string}) => {
@@ -24,6 +45,10 @@ const entry = (id: string, body = "Private test note"): Entry => ({
   id, body, title: "", kind: "Note", timestamp: Date.now(), updatedAt: Date.now(), pinned: false, edits: [],
 });
 beforeEach(() => memory.clear());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 async function enrolled() {
   const account = new Accounts();
   await account.authenticate("Tester", password, "USER", true);
@@ -68,13 +93,82 @@ describe("local account lifecycle with real encryption", () => {
   it("counts failed PINs, resets after five attempts, and clears failures on success", async () => {
     const a = await enrolled();
     a.lock();
+    vi.useFakeTimers({ toFake: ["Date"] });
     for (let attempt = 1; attempt <= 5; attempt++) {
-      await expect(a.unlock("000000")).rejects.toThrow(attempt === 5 ? "Return to your cover" : `${5 - attempt} attempts remaining`);
+      await expect(a.unlock("000000")).rejects.toThrow(attempt === 5 ? "Too many tries. Try again in 30 seconds." : `${5 - attempt} attempts remaining`);
       expect(a.identity).toBeNull();
     }
     expect((await (await database).get("device", "current")).failures).toBe(0);
+    const uid = (await (await database).get("device", "current")).uid;
+    expect(await pinLockRemainingMs(uid)).toBe(30_000);
+    expect(await pinLockRemainingMs("another")).toBe(0);
+    const check = vi.spyOn(encryption, "unwrapKey");
+    vi.advanceTimersByTime(29_999);
+    await expect(new Accounts().unlock("246810")).rejects.toThrow("Try again in 1 second.");
+    expect(check).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
     await a.unlock("246810");
+    expect(await (await database).get("device", "current")).toMatchObject({
+      failures: 0, lockedUntil: 0, pinLockouts: 0,
+    });
     expect(a.identity?.username).toBe("tester");
+  }, 20_000);
+  it("accepts legacy records and clears a partial failure count on success", async () => {
+    const a = await enrolled();
+    const db = await database;
+    const saved = await db.get("device", "current");
+    delete saved.lockedUntil;
+    delete saved.pinLockouts;
+    await db.put("device", saved, "current");
+    await expect(a.changePin("000000", "135790", profile())).rejects.toThrow("Current PIN");
+    expect((await db.get("device", "current")).failures).toBe(1);
+    await a.unlock("246810");
+    expect(await db.get("device", "current")).toMatchObject({
+      failures: 0, lockedUntil: 0, pinLockouts: 0,
+    });
+  });
+  it("doubles repeated locks up to 15 minutes and caps a clock rollback", async () => {
+    const a = await enrolled();
+    const uid = a.identity!.uid;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const check = vi.spyOn(encryption, "unwrapKey").mockRejectedValue(new Error());
+    for (const seconds of [30, 60, 120, 240, 480, 900, 900]) {
+      for (let i = 4; i > 0; i--)
+        await expect(a.unlock("000000")).rejects.toThrow(`Incorrect PIN. ${i} attempts remaining.`);
+      await expect(a.unlock("000000")).rejects.toThrow("Too many tries.");
+      expect(await pinLockRemainingMs(uid)).toBe(seconds * 1000);
+      if (seconds === 120) {
+        vi.advanceTimersByTime(59_999);
+        await expect(a.unlock("000000")).rejects.toThrow("Try again in 2 minutes.");
+        vi.advanceTimersByTime(60_001);
+      } else if (seconds === 30) {
+        vi.setSystemTime(Date.now() - 86_400_000);
+        expect(await pinLockRemainingMs(uid)).toBe(900_000);
+        vi.advanceTimersByTime(899_999);
+        expect(await pinLockRemainingMs(uid)).toBe(1);
+        vi.advanceTimersByTime(1);
+      } else vi.advanceTimersByTime(seconds * 1000);
+      expect(await pinLockRemainingMs(uid)).toBe(0);
+    }
+    expect(check).toHaveBeenCalledTimes(35);
+    expect((await (await database).get("device", "current")).pinLockouts).toBe(5);
+  });
+  it("reserves only five parallel guesses across accounts and shares the lock with PIN changes", async () => {
+    const a = await enrolled();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const check = vi.spyOn(encryption, "unwrapKey");
+    const results = await Promise.allSettled([
+      ...Array.from({ length: 5 }, () => new Accounts().unlock("000000")),
+      new Accounts().unlock("246810"),
+    ]);
+    expect(results.every((result) => result.status === "rejected")).toBe(true);
+    expect(check).toHaveBeenCalledTimes(5);
+    await expect(a.changePin("246810", "135790", profile())).rejects.toThrow("Try again in 30 seconds.");
+    expect(check).toHaveBeenCalledTimes(5);
+    await a.authenticate("tester", password, "USER");
+    await a.enroll(profile(), "135790");
+    expect(await pinLockRemainingMs(a.identity!.uid)).toBe(0);
+    await a.unlock("135790");
   }, 20_000);
   it("rotates PIN and password without losing records or accepting old credentials", async () => {
     const a = await enrolled();

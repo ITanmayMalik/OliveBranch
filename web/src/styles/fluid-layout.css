@@ -16,7 +16,6 @@ html { font-size: 100%; }
 }
 
 .landing-hero,
-.grove-main,
 .messages-layout {
   column-gap: var(--fluid-section-gap);
 }
@@ -31,7 +30,6 @@ html { font-size: 100%; }
 .crossing-arena,
 .memory-arena,
 .canvas-arena,
-.merge-arena,
 .flight-stage,
 .crossing-stage {
   inline-size: 100%;
@@ -40,7 +38,6 @@ html { font-size: 100%; }
   overflow-x: clip;
 }
 .canvas-stage,
-.merge-board-wrap,
 .memory-grid {
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -48,21 +45,6 @@ html { font-size: 100%; }
 }
 
 @media (min-width: 48.01rem) {
-  .grove-main {
-    width: 100%;
-    max-width: 96rem;
-    grid-template-columns: clamp(14.5rem, 20vw, 17rem) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    align-items: stretch;
-  }
-
-  .grove-intro {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: stretch;
-    min-width: 0;
-  }
 
   .grove-game {
     width: 100%;
@@ -120,7 +102,6 @@ html { font-size: 100%; }
 
 @media (max-width: 48rem) {
   .landing-hero,
-  .grove-main,
   .messages-layout {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -23,10 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.olive.app.R
@@ -146,14 +144,14 @@ internal fun SharedEntryViewer(session: SessionViewModel) {
                                 // Large, airy text so a shared note is easy to read in one pass.
                                 if (entry.title.isNotBlank()) Text(
                                     text = entry.title,
-                                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                                    style = MaterialTheme.typography.headlineLarge,
                                     color = MaterialTheme.colorScheme.onBackground,
                                     modifier = Modifier.semantics { heading() },
                                 )
                                 OliveSection {
                                     Text(
                                         text = entry.body.ifBlank { stringResource(R.string.not_provided) },
-                                        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 28.sp),
+                                        style = MaterialTheme.typography.bodyLarge,
                                         color = if (entry.body.isBlank()) Muted else MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.fillMaxWidth().padding(OliveSpace.lg),
                                     )
@@ -193,7 +191,7 @@ private fun SharedIncidentField(label: String, value: String, divider: Boolean =
         Text(label, style = MaterialTheme.typography.labelLarge, color = Muted)
         Text(
             value.ifBlank { stringResource(R.string.not_provided) },
-            style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 28.sp),
+            style = MaterialTheme.typography.bodyLarge,
             color = if (value.isBlank()) Muted else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(end = OliveSpace.lg, top = OliveSpace.xs, bottom = OliveSpace.md),
         )

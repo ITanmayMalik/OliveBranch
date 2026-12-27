@@ -379,7 +379,7 @@ internal fun CheckInRunning(
         Icons.Outlined.CloudOff, OliveTileColor.Honey,
     )
     Button(onOk, Modifier.fillMaxWidth().heightIn(min = 68.dp).oliveAppear(2).testTag("check_in_ok"), enabled = !busy) {
-        Icon(Icons.Outlined.CheckCircle, null, Modifier.size(26.dp))
+        Icon(Icons.Outlined.CheckCircle, null, Modifier.size(24.dp))
         Spacer(Modifier.width(OliveSpace.sm))
         Text(stringResource(R.string.fb_checkin_ok), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     }
@@ -470,7 +470,7 @@ internal fun CheckInSent(sentTo: String, missed: String, busy: Boolean, onTellOk
         Icons.Outlined.Info, OliveTileColor.Honey,
     )
     if (sentTo.isNotBlank()) Button(
-        onTellOk, Modifier.fillMaxWidth().heightIn(min = 52.dp).oliveAppear(2).testTag("check_in_tell_ok"), enabled = !busy,
+        onTellOk, Modifier.fillMaxWidth().heightIn(min = 56.dp).oliveAppear(2).testTag("check_in_tell_ok"), enabled = !busy,
     ) { Text(stringResource(R.string.fb_checkin_tell_ok), fontWeight = FontWeight.SemiBold) }
     OutlinedButton(onClose, Modifier.fillMaxWidth().heightIn(min = 48.dp).oliveAppear(2).testTag("check_in_close"), enabled = !busy) {
         Text(stringResource(R.string.close))

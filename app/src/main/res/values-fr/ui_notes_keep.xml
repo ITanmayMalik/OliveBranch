@@ -16,7 +16,7 @@
     <string name="notes_keep_checked">Fait</string>
     <string name="notes_keep_unchecked">À faire</string>
     <string name="notes_keep_more">Plus d\'options</string>
-    <string name="notes_keep_empty_help">Utilisez la barre du bas pour écrire la première.</string>
+    <string name="notes_keep_empty_help">Utilisez les boutons du haut pour écrire la première.</string>
     <string name="notes_keep_files">Photos et fichiers</string>
     <plurals name="notes_keep_selected">
         <item quantity="one">%d sélectionnée</item>

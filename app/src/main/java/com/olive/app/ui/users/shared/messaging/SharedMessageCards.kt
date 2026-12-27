@@ -83,23 +83,22 @@ internal fun ChatMessageBody(
             shape = SharedCardShape,
             color = sharedCardFill(mine, OliveTint.Sky),
             contentColor = Ink,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            modifier = Modifier.fillMaxWidth().padding(vertical = OliveSpace.xs)
                 .testTag("shared_live_location")
                 .semantics { stateDescription = senderDescription },
         ) {
-            Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+            Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 ) {
-                    OliveShapeIcon(Icons.Outlined.LocationOn, OliveTint.Sky, size = 34.dp, solid = !mine)
+                    OliveShapeIcon(Icons.Outlined.LocationOn, OliveTint.Sky, size = OliveSpace.section, solid = !mine)
                     Text(
                         stringResource(R.string.shared_live_location),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleLarge,
                     )
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                     Text(status, style = MaterialTheme.typography.bodySmall)
                     Text(
                         stringResource(R.string.open_location_map),
@@ -117,15 +116,15 @@ internal fun ChatMessageBody(
             shape = SharedCardShape,
             color = sharedCardFill(mine, OliveTint.Olive),
             contentColor = Ink,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = OliveSpace.xs),
         ) {
             Row(
-                Modifier.padding(OliveSpace.md),
+                Modifier.padding(OliveSpace.lg),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
-                OliveShapeIcon(Icons.Outlined.HealthAndSafety, OliveTint.Olive, size = 34.dp, solid = !mine)
-                Text(stringResource(R.string.shared_safety_plan), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                OliveShapeIcon(Icons.Outlined.HealthAndSafety, OliveTint.Olive, size = OliveSpace.section, solid = !mine)
+                Text(stringResource(R.string.shared_safety_plan), style = MaterialTheme.typography.titleLarge)
             }
         }
         return
@@ -153,10 +152,10 @@ internal fun ChatMessageBody(
         shape = SharedCardShape,
         color = sharedCardFill(mine, noteTint),
         contentColor = Ink,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+        modifier = Modifier.fillMaxWidth().padding(vertical = OliveSpace.xs)
             .semantics { stateDescription = senderDescription },
     ) {
-        Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+        Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
@@ -164,7 +163,7 @@ internal fun ChatMessageBody(
                 OliveShapeIcon(
                     icon = if (incident) Icons.Outlined.Warning else Icons.Outlined.Lock,
                     tint = noteTint,
-                    size = 34.dp,
+                    size = OliveSpace.section,
                     solid = !mine,
                 )
                 Column(Modifier.weight(1f)) {
@@ -174,8 +173,7 @@ internal fun ChatMessageBody(
                     )
                     Text(
                         title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleLarge,
                     )
                 }
             }
@@ -231,7 +229,7 @@ internal fun SharedMediaMessage(
             session.documents.openShared(uid, id) { doc, local -> onOpen(doc, local) }
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
         val mediaContent: @Composable () -> Unit = {
             if (!isAudio) {
                 BlurredDocumentPreviewSurface(
@@ -242,18 +240,17 @@ internal fun SharedMediaMessage(
                     fallbackName = displayName,
                     offlineCached = offlineCached,
                     opening = opening,
-                    modifier = Modifier.fillMaxWidth().height(148.dp),
+                    modifier = Modifier.fillMaxWidth().height(144.dp),
                 )
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
                 if (opening && isAudio) SecureFileOpeningIndicator()
                 Text(
                     text = displayName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.titleLarge,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -266,11 +263,11 @@ internal fun SharedMediaMessage(
             color = sharedCardFill(mine, OliveTint.Sky),
             contentColor = Ink,
             modifier = Modifier.fillMaxWidth()
-                .padding(top = if (onLightSurface) 4.dp else 6.dp, bottom = if (onLightSurface) 4.dp else 2.dp)
+                .padding(vertical = OliveSpace.xs)
                 .testTag("shared_media_$id")
                 .semantics { if (senderDescription != null) stateDescription = senderDescription },
         ) {
-            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(OliveSpace.sm), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                 mediaContent()
             }
         }
@@ -287,12 +284,12 @@ internal fun SharedMediaMessage(
                     else session.documents.makeAvailableOffline(document)
                 },
                 enabled = offline != OfflineMediaAvailability.SAVING,
-                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp),
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = OliveSpace.xs),
                 colors = if (mine && !onLightSurface) ButtonDefaults.textButtonColors(
                     contentColor = Paper,
                     disabledContentColor = OliveLight.PaleOlive,
                 ) else ButtonDefaults.textButtonColors(),
-                modifier = Modifier.defaultMinSize(minHeight = 32.dp).testTag("shared_media_offline_$id"),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("shared_media_offline_$id"),
             ) {
                 Text(stringResource(when {
                     offline == OfflineMediaAvailability.SAVING -> R.string.documents_saving_offline

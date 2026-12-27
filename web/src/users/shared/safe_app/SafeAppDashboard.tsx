@@ -1,49 +1,52 @@
-// Safe-app users: Home, with the plan's progress, people to call, chats, a quick note and every tool.
-import { useEffect, useState, type ReactNode } from "react";
+// Safe-app users: Home, with the gold plan card, support, shortcuts, a quick note, chats and phone lines.
+import { useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import {
-  ArrowRight, BookOpen, Check, ChevronRight, Ear, FileLock2, HeartHandshake, History, MapPinned, MessageCircle,
-  MonitorSmartphone, NotebookPen, Phone, PhoneCall, ShieldCheck, Siren, UserCheck, UserRound, Users, type LucideIcon,
+  AlertTriangle, Check, ChevronRight, Ear, HeartHandshake, History, LifeBuoy,
+  MonitorSmartphone, Phone, PhoneCall, Siren, UserCheck, UserRound, type LucideIcon,
 } from "lucide-react";
 import type { Page } from "../../../domain/DomainModels";
 import { useSession } from "../../../session/SessionProvider";
-import { accounts } from "../../../services/AccountService";
+import { accounts, cloudMode } from "../../../services/AccountService";
 import * as messaging from "../../../services/MessagingService";
 import { Button } from "../../../components/SharedComponents";
 import { NoteQuickAdd } from "../../user/contacts_and_notes/NoteQuickAdd";
+import { GoldCard } from "./GoldCard";
 import { ChatAvatar, inboxTime } from "./InboxParts";
 import { nearbyLines, type HelpLine } from "./hotlineRegions";
 import { ShapeMark, type Shape, type Tint } from "./ShapeMark";
 import { useHomeSummary, type PlanSection } from "./useHomeSummary";
+import { EmergencyActionContext } from "../MapFrame";
+import { choices, topicTint, useQuickMenu } from "./QuickMenu";
 
-type Tool = { page: Page; label: string; icon: LucideIcon; shape: Shape; tint: Tint };
-const tool: Record<"notes" | "documents" | "messages" | "location" | "walkthrough" | "contacts" | "staff" | "hotlines", Tool> = {
-  notes: { page: "Notes", label: "Notes & incidents", icon: NotebookPen, shape: "flower", tint: "sun" },
-  documents: { page: "Documents", label: "Documents", icon: FileLock2, shape: "square", tint: "rose" },
-  messages: { page: "Messages", label: "Friends & messages", icon: MessageCircle, shape: "burst", tint: "sky" },
-  location: { page: "Location", label: "Location", icon: MapPinned, shape: "circle", tint: "mint" },
-  walkthrough: { page: "Walkthrough", label: "Walkthrough", icon: BookOpen, shape: "circle", tint: "sun" },
-  contacts: { page: "Contacts", label: "Trusted contacts", icon: Users, shape: "square", tint: "rose" },
-  staff: { page: "StaffHelp", label: "Staff help", icon: HeartHandshake, shape: "clover", tint: "sky" },
-  hotlines: { page: "Hotlines", label: "Hotlines", icon: PhoneCall, shape: "cookie", tint: "mint" },
-};
+const contactTiles = [choices[0], choices[5], choices[6], choices[1], choices[4]];
+/** Plans with more steps than this show one bar, because single segments would be too thin to count. */
+const maxSegments = 12;
 const count = (value: number, one: string, many = `${one}s`) => `${value} ${value === 1 ? one : many}`;
+/** The place of a card in the short arrival, one after another. */
+const order = (step: number) => ({ "--order": step }) as CSSProperties;
 
-function Tools({ title, items, details }: { title: string; items: Tool[]; details: Partial<Record<Page, string>> }) {
+function Tiles({ details }: { details: Partial<Record<Page, string>> }) {
   const session = useSession();
+  const user = session.profile?.role === "USER";
+  const emergency = useContext(EmergencyActionContext);
+  const { mask } = useQuickMenu(user ? accounts.identity?.uid || session.profile!.username : "");
+  const items = user ? choices.filter((_, index) => mask & (1 << index)) : contactTiles;
   return (
-    <section className="safe-dashboard-section">
-      <h2>{title}</h2>
-      <div className="safe-shortcuts">
-        {items.map(({ page, label, icon: Icon, shape, tint }) => (
-          <button className="safe-task" key={page} type="button" aria-label={label}
-            aria-describedby={details[page] ? `home-${page}` : undefined} onClick={() => session.setPage(page)}>
-            <ShapeMark shape={shape} tint={tint}><Icon size={28} /></ShapeMark>
-            <strong>{label}</strong>
-            {details[page] && <small id={`home-${page}`}>{details[page]}</small>}
-            <ChevronRight className="safe-task-arrow" size={20} aria-hidden="true" />
-          </button>
-        ))}
-      </div>
+    <section className="home-tiles" data-quick-menu={user || undefined} data-count={items.length + Number(user)} aria-label={user ? "Quick menu" : "Your tools"}>
+      {user && (
+        <button className="home-tile" type="button" aria-disabled={!emergency} onClick={() => emergency?.()} style={order(2)}>
+          <span className="quick-danger"><AlertTriangle size={24} aria-hidden="true" /></span>
+          <strong>Emergency</strong>
+        </button>
+      )}
+      {items.map(({ page, label, icon: Icon }, index) => (
+        <button className="home-tile" key={page} type="button" aria-label={label} style={order(3 + index)}
+          aria-describedby={details[page] ? `home-${page}` : undefined} onClick={() => session.setPage(page)}>
+          <ShapeMark tint={topicTint[page]} solid><Icon size={24} /></ShapeMark>
+          <strong>{label}</strong>
+          {details[page] && <small id={`home-${page}`} data-tint={topicTint[page]}>{details[page]}</small>}
+        </button>
+      ))}
     </section>
   );
 }
@@ -52,18 +55,34 @@ function PlanCard({ sections }: { sections: PlanSection[] | null }) {
   const session = useSession();
   const ready = sections?.reduce((sum, section) => sum + section.ready, 0) ?? 0;
   const total = sections?.reduce((sum, section) => sum + section.total, 0) ?? 0;
+  // Nothing is claimed about the plan until it has loaded. Without the cloud there is no plan to wait for.
+  const known = sections !== null || !cloudMode;
+  const segments = total > maxSegments ? 1 : Math.max(total, 1);
   return (
-    <section className="safe-plan-feature" aria-labelledby="home-plan-heading">
-      <div className="safe-plan-feature-copy">
-        <h2 id="home-plan-heading">Your safety plan</h2>
-        <p>{total ? `${ready} of ${total} steps ready` : "Your next steps and backup plan."}</p>
-        {total > 0 && <progress max={total} value={ready} aria-label="Plan progress" />}
-        <Button onClick={() => session.setPage("SafetyPlan")}>
-          Open safety plan <ArrowRight size={17} aria-hidden="true" />
-        </Button>
-      </div>
-      <div className="safe-plan-feature-mark">
-        <ShapeMark shape="cookie" tint="mint" solid><ShieldCheck strokeWidth={1.6} /></ShapeMark>
+    <GoldCard as="section" className="home-plan" aria-labelledby="home-plan-heading" style={order(0)}>
+      <h2 id="home-plan-heading">Your safety plan</h2>
+      <div className="home-plan-main">
+        {total > 0 ? (
+          <>
+            <span className="home-plan-spoken">{`${ready} of ${total} steps ready`}</span>
+            <strong className="home-plan-count" aria-hidden="true">{ready} of {total}</strong>
+            <span aria-hidden="true">steps ready</span>
+          </>
+        ) : (
+          <>
+            {known && <strong className="home-plan-count is-words">Start your plan</strong>}
+            <span>Your next steps and backup plan.</span>
+          </>
+        )}
+        <div className="home-plan-progress">
+          <span className="home-plan-bar" role="progressbar" aria-label="Plan progress"
+            aria-valuemin={0} aria-valuemax={total || 1} aria-valuenow={ready}>
+            {Array.from({ length: segments }, (_, step) => (
+              <i key={step} style={{ "--part": segments === 1 ? ready / (total || 1) : Number(step < ready) } as CSSProperties} />
+            ))}
+          </span>
+          {known && <b>{Math.round((ready / (total || 1)) * 100)}%</b>}
+        </div>
       </div>
       {total > 0 && (
         <ul className="home-plan-sections" aria-label="Checklists">
@@ -75,23 +94,21 @@ function PlanCard({ sections }: { sections: PlanSection[] | null }) {
           ))}
         </ul>
       )}
-    </section>
+      <Button onClick={() => session.setPage("SafetyPlan")}>
+        Open safety plan <ChevronRight size={18} aria-hidden="true" />
+      </Button>
+    </GoldCard>
   );
 }
 
 function SharedPlansCard({ owners }: { owners: { ownerUid: string; ownerName: string }[] | null }) {
   const session = useSession();
   return (
-    <section className="safe-plan-feature" aria-labelledby="home-plan-heading">
-      <div className="safe-plan-feature-copy">
-        <h2 id="home-plan-heading">Shared safety plans</h2>
+    <GoldCard as="section" className="home-plan" aria-labelledby="home-plan-heading" style={order(0)}>
+      <h2 id="home-plan-heading">Shared safety plans</h2>
+      <div className="home-plan-main">
+        {Boolean(owners?.length) && <strong className="home-plan-count">{owners!.length}</strong>}
         <p>{owners && !owners.length ? "No plans shared yet." : "Plans people have shared with you."}</p>
-        <Button onClick={() => session.setPage("SafetyPlan")}>
-          View shared plans <ArrowRight size={17} aria-hidden="true" />
-        </Button>
-      </div>
-      <div className="safe-plan-feature-mark">
-        <ShapeMark shape="cookie" tint="mint" solid><ShieldCheck strokeWidth={1.6} /></ShapeMark>
       </div>
       {Boolean(owners?.length) && (
         <ul className="home-plan-sections" aria-label="People sharing a plan">
@@ -100,11 +117,38 @@ function SharedPlansCard({ owners }: { owners: { ownerUid: string; ownerName: st
           ))}
         </ul>
       )}
+      <Button onClick={() => session.setPage("SafetyPlan")}>
+        View shared plans <ChevronRight size={18} aria-hidden="true" />
+      </Button>
+    </GoldCard>
+  );
+}
+
+/** Staff, 911 and hotlines, always in the first view. */
+function SupportCard({ isUser }: { isUser: boolean }) {
+  const session = useSession();
+  return (
+    <section className="home-card home-support" aria-labelledby="home-support-heading" style={order(1)}>
+      <h2 id="home-support-heading">{isUser ? "Talk to someone" : "If they are in danger"}</h2>
+      {isUser && (
+        <Button variant="home-staff" onClick={() => session.setPage("StaffHelp")}>
+          <HeartHandshake size={20} aria-hidden="true" /> Staff help
+        </Button>
+      )}
+      <a className="button home-topic" data-topic="danger" href="tel:911"><Phone size={20} aria-hidden="true" /> Call 911</a>
+      {isUser ? (
+        <Button variant="home-topic" onClick={() => session.setPage("Hotlines")}>
+          <LifeBuoy size={20} aria-hidden="true" /> Hotlines
+        </Button>
+      ) : (
+        <a className="button home-topic" href="tel:211"><LifeBuoy size={20} aria-hidden="true" /> 211 Canada</a>
+      )}
     </section>
   );
 }
 
-function CallCard() {
+/** Up to three lines from the person's own province, or 211 when none are known. */
+function LinesCard() {
   const session = useSession();
   const [lines, setLines] = useState<HelpLine[]>([]);
   useEffect(() => {
@@ -114,22 +158,19 @@ function CallCard() {
     }).catch(() => undefined);
     return () => { active = false; };
   }, [session.profile]);
+  const shown = lines.length ? lines : [{ name: "211 Canada", phone: "211", hours: "Local help and shelters" }];
   return (
-    <section className="home-card home-call" aria-labelledby="home-call-heading">
-      <h2 id="home-call-heading">Talk to someone</h2>
-      <a className="home-call-urgent" href="tel:911"><Phone size={20} aria-hidden="true" /> In danger? Call 911</a>
-      <ul>
-        {lines.map((line) => (
+    <section className="home-card home-lines" aria-labelledby="home-lines-heading" style={order(5)}>
+      <h2 id="home-lines-heading">Phone lines</h2>
+      <ul className="home-rows">
+        {shown.map((line) => (
           <li key={line.name + line.phone}>
             <a href={`tel:${line.phone.replace(/[^\d+]/g, "")}`}>
-              <span><strong>{line.name}</strong><small>{line.hours}</small></span>
-              <b>{line.phone}</b>
+              <ShapeMark shape="flower" tint="sky" solid><Phone size={20} /></ShapeMark>
+              <span><strong>{line.name}</strong><small>{line.phone} · {line.hours}</small></span>
             </a>
           </li>
         ))}
-        {!lines.length && <li><a href="tel:211">
-          <span><strong>211 Canada</strong><small>Local help and shelters</small></span><b>211</b>
-        </a></li>}
       </ul>
       <button type="button" className="text-link" onClick={() => session.setPage("Hotlines")}>More numbers and shelters</button>
     </section>
@@ -141,10 +182,10 @@ function ChatsCard({ chats }: { chats: messaging.Conversation[] | null }) {
   const identity = accounts.identity;
   const recent = chats?.slice(0, 4) ?? [];
   return (
-    <section className="home-card home-chats" aria-labelledby="home-chats-heading">
+    <section className="home-card home-chats" aria-labelledby="home-chats-heading" style={order(4)}>
       <h2 id="home-chats-heading">Recent chats</h2>
       {identity && recent.length > 0 ? (
-        <ul>
+        <ul className="home-rows">
           {recent.map((chat) => {
             const name = messaging.conversationName(chat, identity);
             return (
@@ -173,7 +214,7 @@ function ChatsCard({ chats }: { chats: messaging.Conversation[] | null }) {
 
 function Tips({ title, items }: { title: string; items: [ReactNode, LucideIcon][] }) {
   const looks: { shape: Shape; tint: Tint }[] = [
-    { shape: "burst", tint: "lilac" }, { shape: "square", tint: "sun" }, { shape: "clover", tint: "rose" },
+    { shape: "square", tint: "lilac" }, { shape: "cookie", tint: "sun" }, { shape: "clover", tint: "rose" },
   ];
   return (
     <section className="page-guide" aria-labelledby="home-tips-heading">
@@ -197,70 +238,48 @@ export default function Home() {
   const entries = (session.history?.private_entries ?? []).filter((entry) => !entry.deletedAt);
   const incidents = entries.filter((entry) => entry.kind === "Incident").length;
   const people = session.profile?.contacts?.length ?? 0;
+  // A tile shows a line only when there is something to count.
   const details: Partial<Record<Page, string>> = {
-    Notes: entries.length ? [
+    Notes: [
       entries.length > incidents && count(entries.length - incidents, "note"),
       incidents > 0 && count(incidents, "incident"),
-    ].filter(Boolean).join(", ") : "Write or record something",
-    Documents: files ? count(files, "file") : "Keep papers and photos safe",
-    Messages: chats?.length ? count(chats.length, "chat") : "Chat with people you trust",
-    Location: "See where you are",
-    Walkthrough: "Learn your way around",
-    Contacts: people ? count(people, "person", "people") : "Add people you trust",
-    StaffHelp: "Chat with Olive staff",
-    Hotlines: "Find help near you",
+    ].filter(Boolean).join(", "),
+    Documents: files ? count(files, "file") : "",
+    Messages: chats?.length ? count(chats.length, "chat") : "",
+    Contacts: people ? count(people, "person", "people") : "",
   };
   const hour = new Date().getHours();
   const greeting = hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 17 ? "Good afternoon" : "Good evening";
-  // The person's own name only. The username is never used to greet them.
-  const name = session.profile?.fullName.trim();
+  // The person's own first name only. The username is never used to greet them.
+  const name = session.profile?.fullName.trim().split(/\s+/)[0];
   return (
     <div className="safe-dashboard home-page">
       <p className="home-greeting">{name ? `${greeting}, ${name}` : greeting}</p>
-      <div className="home-grid">
-        <section className="home-card home-documents" aria-labelledby="home-documents-heading">
-          <h2 id="home-documents-heading">Documents</h2>
-          <p>{details.Documents}</p>
-          <Button variant="outline" onClick={() => session.setPage("Documents")}>
-            <FileLock2 size={17} aria-hidden="true" /> Open files
-          </Button>
-        </section>
+      <div className="home-top">
         {isUser ? <PlanCard sections={sections} /> : <SharedPlansCard owners={owners} />}
-        <ChatsCard chats={chats} />
-        <section className="home-card home-note" aria-labelledby="home-note-heading">
+        <SupportCard isUser={isUser} />
+      </div>
+      <Tiles details={details} />
+      <div className="home-bottom">
+        <section className="home-card home-note" aria-labelledby="home-note-heading" style={order(3)}>
           <h2 id="home-note-heading">Quick note</h2>
           <NoteQuickAdd />
         </section>
+        <ChatsCard chats={chats} />
+        {isUser && <LinesCard />}
       </div>
-      {isUser ? <CallCard /> : (
-          <section className="home-card home-call" aria-labelledby="home-help-heading">
-            <h2 id="home-help-heading">If they are in danger</h2>
-            <a className="home-call-urgent" href="tel:911"><Phone size={20} aria-hidden="true" /> Call 911</a>
-            <ul><li><a href="tel:211">
-              <span><strong>211 Canada</strong><small>Local help and shelters</small></span><b>211</b>
-            </a></li></ul>
-          </section>
-        )}
       {isUser ? (
-        <>
-          <Tools title="Your tools" items={[tool.notes, tool.messages, tool.location, tool.contacts]} details={details} />
-          <Tools title="Find support" items={[tool.staff, tool.hotlines, tool.walkthrough]} details={details} />
-          <Tips title="Good to know" items={[
-            ["Quick Exit does not clear your browser history.", History],
-            ["Use a device only you can check.", MonitorSmartphone],
-            ["Emergency alerts Olive Branch. It does not call 911.", Siren],
-          ]} />
-        </>
+        <Tips title="Good to know" items={[
+          ["Quick Exit does not clear your browser history.", History],
+          ["Use a device only you can check.", MonitorSmartphone],
+          ["Emergency alerts Olive Branch. It does not call 911.", Siren],
+        ]} />
       ) : (
-        <>
-          <Tools title="Stay connected" items={[tool.messages]} details={details} />
-          <Tools title="Personal tools" items={[tool.notes, tool.location, tool.walkthrough]} details={details} />
-          <Tips title="How to help" items={[
-            ["Listen, and believe them.", Ear],
-            ["Let them choose what happens next.", UserCheck],
-            ["Ask before you call or visit.", PhoneCall],
-          ]} />
-        </>
+        <Tips title="How to help" items={[
+          ["Listen, and believe them.", Ear],
+          ["Let them choose what happens next.", UserCheck],
+          ["Ask before you call or visit.", PhoneCall],
+        ]} />
       )}
     </div>
   );

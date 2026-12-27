@@ -22,9 +22,9 @@ export function AdminEmergencyAlertModal({
   return (
     <Modal title="Emergency response alert" onClose={onDismiss}>
       <div className="emergency-alert-modal" data-testid="admin-emergency-alert-modal">
-        <div className="emergency-alert-modal-banner">
-          <div className="emergency-alert-modal-meta">
-            <span className="tag emergency-alert-modal-badge">
+        <div className="admin-alert-banner">
+          <div className="admin-alert-meta">
+            <span className="admin-alert-pill">
               <AlertTriangle size={14} aria-hidden="true" /> Emergency
             </span>
             {activeCount > 1 && <span>1 of {activeCount} active</span>}
@@ -37,10 +37,10 @@ export function AdminEmergencyAlertModal({
           )}
         </div>
 
-        <div className="emergency-location-box">
+        <div className="admin-location">
           {livePoint ? (
             <>
-              <p className="emergency-alert-modal-meta">
+              <p className="admin-alert-meta">
                 <span
                   className={`org-map-dot ${livePoint.active ? "live" : "last-known"}`}
                   aria-hidden="true"
@@ -68,7 +68,7 @@ export function AdminEmergencyAlertModal({
 
         <p className="help-note">This workspace does not dispatch emergency services.</p>
 
-        <div className="emergency-alert-modal-actions">
+        <div className="admin-alert-buttons">
           <Button onClick={onTrack}>
             <MapPin size={16} aria-hidden="true" /> Track live location
           </Button>

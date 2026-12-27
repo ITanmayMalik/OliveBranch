@@ -141,8 +141,8 @@ internal fun ConversationTimeline(
         LazyColumn(
             Modifier.fillMaxSize(),
             state = listState,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            contentPadding = PaddingValues(OliveSpace.lg),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
             // Anything already typed shows at once instead of waiting behind the placeholder.
             if (session.messages.loadingConversation && session.messages.chatMessages.isEmpty()) {
@@ -170,25 +170,8 @@ internal fun ConversationTimeline(
                 val newDay = entry.timestamp > 0 &&
                     (previous == null || !isSameChatDay(previous.timestamp, entry.timestamp))
                 val fresh = remember(entry.key) { arrivals.claim(entry.key) }
-                Column(Modifier.animateItem().fillMaxWidth().padding(top = if (startsGroup) 8.dp else 0.dp)) {
-                    if (newDay) Box(
-                        Modifier.fillMaxWidth().padding(top = OliveSpace.xs, bottom = OliveSpace.md),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Surface(
-                            modifier = Modifier.oliveAppear(0),
-                            shape = OlivePill,
-                            color = OliveTrack,
-                        ) {
-                            Text(
-                                chatDayLabel(entry.timestamp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Muted,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = OliveSpace.md, vertical = 4.dp),
-                            )
-                        }
-                    }
+                Column(Modifier.animateItem().fillMaxWidth().padding(top = if (startsGroup) OliveSpace.sm else 0.dp)) {
+                    if (newDay) ChatDayMarker(entry.timestamp)
                     when (entry) {
                         is ConversationTimelineItem.Membership ->
                             MembershipLine(session, active, formerStaff, entry.value)
@@ -371,90 +354,49 @@ private fun MessageBubbleRow(
     val firstReactions = remember(chat.id) { chat.reactions.values.toSet() }
     val wasPending = remember(chat.id) { chat.deliveryStatus != MessageDeliveryStatus.SENT }
     val senderDescription = stringResource(R.string.chat_attachment_sender, sender)
-    // Very round bubbles with one tighter corner on the end of each group, like the website.
-    val shape = RoundedCornerShape(
-        topStart = 28.dp,
-        topEnd = 28.dp,
-        bottomStart = if (!mine && endsGroup) 8.dp else 28.dp,
-        bottomEnd = if (mine && endsGroup) 8.dp else 28.dp,
-    )
-    Column(
-        Modifier.fillMaxWidth().semantics {
+    ChatBubble(
+        mine, sender, startsGroup, endsGroup,
+        modifier = Modifier.semantics {
             if (onReply != null) customActions = listOf(CustomAccessibilityAction(replyLabel) { onReply(); true })
         },
-        horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
-    ) {
-        if (!mine && startsGroup) Row(
-            Modifier.padding(start = 14.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+        lift = lift, menuOpen = menuOpen,
+        interaction = { shape ->
+            if (actionable) Modifier.heightIn(min = 48.dp).clip(shape)
+                .oliveHold(uiText(R.string.a11y_message_actions)) { menuOpen = true }
+                .semantics(mergeDescendants = !chat.body.startsWith("SHARED_")) { stateDescription = senderDescription } else Modifier
+        },
+        picture = {
             // Pictures that have loaded show beside the name. Staff and admins never load any.
-            if (chat.senderUid in ChatPictures.byUid) ChatAvatar(null, chat.senderUid, 22.dp) {}
-            Text(sender, style = MaterialTheme.typography.labelMedium, color = Muted)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f, fill = false)) {
-                val dark = LocalOliveDark.current
-                val bubbleColor = when {
-                    mine && dark -> OliveDepth.chatSentDark
-                    mine -> OliveDepth.petrol
-                    dark -> OliveDepth.slate
-                    else -> ChatIncomingBubble
-                }
-                Surface(
-                    color = bubbleColor,
-                    contentColor = if (mine) Paper else Ink,
-                    shape = shape,
-                    // Grey already stands out on the light page. The dark page needs a thin edge.
-                    border = if (dark && !mine) BorderStroke(1.dp, OliveHairline) else null,
-                    shadowElevation = if (menuOpen) 8.dp else 0.dp,
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = lift
-                        scaleY = lift
-                    }.widthIn(max = 320.dp).then(
-                        if (actionable) Modifier.heightIn(min = 48.dp).clip(shape)
-                            .oliveHold(uiText(R.string.a11y_message_actions)) { menuOpen = true }
-                            .semantics(mergeDescendants = !chat.body.startsWith("SHARED_")) { stateDescription = senderDescription } else Modifier
-                    ),
-                ) {
-                    Column(
-                        Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        quote?.invoke()
-                        ChatMessageBody(
-                            if (chat.unsent) chat else chat.copy(body = shownBody),
-                            session, mine, sender, onOpenMedia,
-                        )
-                    }
-                }
-                if (actionable) MessageActionsMenu(
-                    menuOpen, chat, chat.reactions[currentUid], onDismiss = { menuOpen = false },
-                    onReply = onReply,
-                    onReact = if (canReact) { { session.messages.react(chat.id, it) } } else null,
-                    onUnsend = if (mine) { { session.messages.unsendMessage(chat) } } else null,
-                )
+            if (chat.senderUid in ChatPictures.byUid) ChatAvatar(null, chat.senderUid, OliveSpace.xl) {}
+        },
+        menu = {
+            if (actionable) MessageActionsMenu(
+                menuOpen, chat, chat.reactions[currentUid], onDismiss = { menuOpen = false },
+                onReply = onReply,
+                onReact = if (canReact) { { session.messages.react(chat.id, it) } } else null,
+                onUnsend = if (mine) { { session.messages.unsendMessage(chat) } } else null,
+            )
+        },
+        footer = {
+            if (!chat.unsent && chat.reactions.isNotEmpty()) ReactionChips(
+                chat.reactions, currentUid,
+                onRemove = if (canReact) { { session.messages.react(chat.id, null) } } else null,
+                initial = firstReactions,
+            )
+            if (mine && chat.deliveryStatus != MessageDeliveryStatus.SENT) Box(Modifier.oliveSwap(chat.deliveryStatus)) {
+                DeliveryState(session, chat)
             }
-        }
-        if (!chat.unsent && chat.reactions.isNotEmpty()) ReactionChips(
-            chat.reactions, currentUid,
-            onRemove = if (canReact) { { session.messages.react(chat.id, null) } } else null,
-            initial = firstReactions,
-        )
-        if (mine && chat.deliveryStatus != MessageDeliveryStatus.SENT) Box(Modifier.oliveSwap(chat.deliveryStatus)) {
-            DeliveryState(session, chat)
-        }
-        val time = if (endsGroup && chat.sentAt > 0) chatClockTime(chat.sentAt) else null
-        val sent = if (mine && latestOwn && !chat.unsent && chat.deliveryStatus == MessageDeliveryStatus.SENT) {
-            stringResource(if (read) R.string.chat_read else R.string.message_delivery_sent)
-        } else null
-        val footer = listOfNotNull(time, sent).joinToString(" · ")
-        if (footer.isNotEmpty()) Text(
-            footer,
-            style = MaterialTheme.typography.labelSmall,
-            color = Muted,
-            modifier = Modifier.oliveSwap(footer, onEntry = wasPending).padding(horizontal = 6.dp, vertical = 2.dp),
+            ChatBubbleFooter(
+                chat.sentAt, endsGroup,
+                mine && latestOwn && !chat.unsent && chat.deliveryStatus == MessageDeliveryStatus.SENT,
+                read, wasPending,
+            )
+        },
+    ) {
+        quote?.invoke()
+        ChatMessageBody(
+            if (chat.unsent) chat else chat.copy(body = shownBody),
+            session, mine, sender, onOpenMedia,
         )
     }
 }
@@ -501,16 +443,119 @@ private fun DeliveryState(session: SessionViewModel, chat: ChatMessage) {
             },
             border = BorderStroke(1.dp, tint),
             colors = ButtonDefaults.outlinedButtonColors(containerColor = ElevatedPaper, contentColor = tint),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = OliveSpace.md, vertical = OliveSpace.sm),
             modifier = statusModifier.padding(top = 4.dp).widthIn(max = 320.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
         ) { Text(label, style = MaterialTheme.typography.labelMedium) }
     } else {
         AccessibleMessage(
             label,
-            modifier = statusModifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            modifier = statusModifier.padding(horizontal = OliveSpace.sm, vertical = OliveSpace.xs),
             color = Muted,
             style = MaterialTheme.typography.labelSmall,
         )
     }
+}
+
+@Composable
+internal fun ChatDayMarker(timestamp: Long) {
+    Box(
+        Modifier.fillMaxWidth().padding(top = OliveSpace.xs, bottom = OliveSpace.md),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier.oliveAppear(0),
+            shape = OlivePill,
+            color = OliveTrack,
+        ) {
+            Text(
+                chatDayLabel(timestamp),
+                style = MaterialTheme.typography.labelSmall,
+                color = Muted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = OliveSpace.md, vertical = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun ChatBubble(
+    mine: Boolean, sender: String, startsGroup: Boolean, endsGroup: Boolean,
+    modifier: Modifier = Modifier, lift: Float = 1f, menuOpen: Boolean = false,
+    interaction: @Composable (RoundedCornerShape) -> Modifier = { Modifier.heightIn(min = 48.dp) },
+    picture: @Composable () -> Unit = {}, menu: @Composable () -> Unit = {},
+    footer: @Composable () -> Unit = {}, body: @Composable () -> Unit,
+) {
+    // Very round bubbles with one tighter corner on the end of each group, like the website.
+    val shape = RoundedCornerShape(
+        topStart = 28.dp,
+        topEnd = 28.dp,
+        bottomStart = if (!mine && endsGroup) 8.dp else 28.dp,
+        bottomEnd = if (mine && endsGroup) 8.dp else 28.dp,
+    )
+    Column(
+        modifier.fillMaxWidth(),
+        horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
+    ) {
+        if (!mine && startsGroup) Row(
+            Modifier.padding(start = OliveSpace.lg, bottom = OliveSpace.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+        ) {
+            picture()
+            Text(sender, style = MaterialTheme.typography.labelMedium, color = Muted)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f, fill = false)) {
+                val dark = LocalOliveDark.current
+                val bubbleColor = when {
+                    mine && dark -> OliveDepth.chatSentDark
+                    mine -> OliveDepth.petrol
+                    dark -> OliveDepth.slate
+                    else -> ChatIncomingBubble
+                }
+                Surface(
+                    color = bubbleColor,
+                    contentColor = if (mine) Paper else Ink,
+                    shape = shape,
+                    // Grey already stands out on the light page. The dark page needs a thin edge.
+                    border = if (dark && !mine) BorderStroke(1.dp, OliveHairline) else null,
+                    shadowElevation = if (menuOpen) 8.dp else 0.dp,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = lift
+                        scaleY = lift
+                    }.widthIn(max = 320.dp).then(
+                        interaction(shape),
+                    ),
+                ) {
+                    Column(
+                        Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        body()
+                    }
+                }
+                menu()
+            }
+        }
+        footer()
+    }
+}
+
+@Composable
+internal fun ChatBubbleFooter(
+    sentAt: Long, endsGroup: Boolean, latestSent: Boolean, read: Boolean, wasPending: Boolean = false,
+) {
+    val time = if (endsGroup && sentAt > 0) chatClockTime(sentAt) else null
+    val sent = if (latestSent) {
+        stringResource(if (read) R.string.chat_read else R.string.message_delivery_sent)
+    } else null
+    val footer = listOfNotNull(time, sent).joinToString(" · ")
+    if (footer.isNotEmpty()) Text(
+        footer,
+        style = MaterialTheme.typography.labelSmall,
+        color = Muted,
+        modifier = Modifier.oliveSwap(footer, onEntry = wasPending).padding(horizontal = OliveSpace.sm, vertical = OliveSpace.xs),
+    )
 }

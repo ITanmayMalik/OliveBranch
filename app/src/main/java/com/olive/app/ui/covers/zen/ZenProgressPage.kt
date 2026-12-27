@@ -156,7 +156,7 @@ private fun ZenEmptyWeek() {
 @Composable
 private fun ZenWeekTotals(days: List<ZenDay>, label: Int) {
     val total = zenMinutes(days.sumOf { it.seconds })
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
         ZenStat(pluralStringResource(R.plurals.zen_minutes, total, total), label, Modifier.weight(1f))
         ZenStat(
             stringResource(R.string.zen_days_of_week, days.count { it.practised }, days.size),
@@ -338,7 +338,7 @@ private fun ZenMoodHistory(moods: List<ZenMood?>, modifier: Modifier) {
                 val count = moods.count { it == mood }
                 if (count > 0) Row(
                     Modifier.semantics(mergeDescendants = true) {},
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(mood.icon, null, Modifier.size(22.dp), tint = mood.hue.accent(dark))

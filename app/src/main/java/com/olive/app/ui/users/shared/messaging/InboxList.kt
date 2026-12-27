@@ -164,6 +164,7 @@ internal fun MessagingSidebar(
             }
             item("inbox_tools") {
                 InboxListTools(
+                    modifier = Modifier.padding(top = OliveSpace.lg),
                     showingArchived = showingArchived,
                     onCloseArchive = { onShowingArchivedChange(false) },
                     unreadOnly = unreadOnly,
@@ -307,7 +308,7 @@ private fun InboxStandaloneHeader(session: SessionViewModel, organization: Boole
             Text(
                 stringResource(if (organization) R.string.support_conversations else R.string.friends_messages),
                 Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineLarge,
             )
         },
         leading = {

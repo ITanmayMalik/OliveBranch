@@ -12,6 +12,8 @@
     <string name="park_medium">中等</string>
     <string name="park_hard">困难</string>
     <string name="park_expert">专家</string>
+    <string name="park_endless">无限</string>
+    <string name="park_endless_level">无限 %1$d</string>
     <string name="park_progress">%1$d / %2$d</string>
     <string name="park_find">查找关卡</string>
     <string name="park_find_empty">未找到关卡。</string>

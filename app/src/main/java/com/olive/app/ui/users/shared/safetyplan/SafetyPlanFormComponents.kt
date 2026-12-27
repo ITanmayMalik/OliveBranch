@@ -173,7 +173,7 @@ internal fun SafetyChecklistProgress(prepared: Int, total: Int, summary: Boolean
                 stateDescription = "${(fraction * 100).toInt()}%"
                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
             },
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (summary) {
             FlowRow(
@@ -195,7 +195,7 @@ internal fun SafetyChecklistProgress(prepared: Int, total: Int, summary: Boolean
         } else {
             Text(count, style = MaterialTheme.typography.labelMedium, color = Ink)
         }
-        if (summary || total > 0) SafetyProgressBar(fraction, if (summary) 10.dp else 6.dp)
+        if (summary || total > 0) SafetyProgressBar(fraction, if (summary) 12.dp else 8.dp)
     }
 }
 
@@ -258,7 +258,7 @@ internal fun SafetyChecklistSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 60.dp)
+                .heightIn(min = 64.dp)
                 .testTag("safety_heading_$fieldKey")
                 .clickable(role = Role.Button) { expanded = !expanded }
                 .padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs)
@@ -388,7 +388,7 @@ internal fun SafetyChecklistSection(
                             .testTag("safety_add_$fieldKey")
                             .semantics { contentDescription = addDescription },
                     ) {
-                        Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Add, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(OliveSpace.xs))
                         Text(
                             stringResource(R.string.safety_add_item),
@@ -466,7 +466,7 @@ private fun ReminderCheck(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)
         Icon(
             if (checked) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
             contentDescription = null,
-            modifier = Modifier.size(30.dp).graphicsLayer {
+            modifier = Modifier.size(32.dp).graphicsLayer {
                 scaleX = pop.value
                 scaleY = pop.value
             },
@@ -541,7 +541,7 @@ private fun ChecklistRow(
                 if (editable && !canUpload) Icon(
                     Icons.Outlined.Edit,
                     null,
-                    Modifier.size(18.dp),
+                    Modifier.size(16.dp),
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -562,7 +562,7 @@ private fun ChecklistRow(
                     onClick = onRemove,
                     modifier = Modifier.testTag("safety_remove_${sectionKey}_$index"),
                 ) {
-                    Icon(Icons.Outlined.DeleteOutline, removeLabel, Modifier.size(22.dp), tint = Muted)
+                    Icon(Icons.Outlined.DeleteOutline, removeLabel, Modifier.size(24.dp), tint = Muted)
                 }
             }
         }
@@ -595,7 +595,7 @@ private fun ChecklistRow(
                     Icon(
                         Icons.Outlined.Close,
                         stringResource(R.string.safety_remove_attachment, document.name),
-                        Modifier.size(20.dp),
+                        Modifier.size(24.dp),
                         tint = Muted,
                     )
                 }

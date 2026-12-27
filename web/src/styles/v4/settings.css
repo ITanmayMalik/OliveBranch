@@ -1,108 +1,215 @@
-/* Styles the settings, profile and activity. */
-.safe-shell.user-shell :is(.settings-screen, .profile-form) { max-width: 46rem; margin-inline: auto; }
-.safe-shell.user-shell .settings-screen { gap: 1.5rem; align-items: stretch; }
-.user-shell .settings-group { display: grid; gap: 0.6rem; min-width: 0; }
-.safe-shell.user-shell .settings-group > h2 {
-  margin: 0;
-  padding-inline: 0.35rem;
-  color: var(--muted);
-  font-size: 0.95rem;
+/* Styles the settings, profile and activity, in the phone's style. */
+.safe-shell.user-shell :is(.settings-screen, .profile-form, .activity-toolbar, .activity-list) { width: 100%; max-width: none; margin-inline: 0; }
+.safe-shell.user-shell :is(.settings-screen, .profile-form) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-24); align-items: start; }
+.user-shell .settings-column { display: grid; gap: var(--space-24); min-width: 0; }
+@media (min-width: 70rem) {
+  .safe-shell.user-shell .settings-screen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .user-shell .settings-screen > :is(.status-banner, .settings-profile-card) { grid-column: 1 / -1; }
 }
-.user-shell :is(.settings-card, .settings-profile-card) {
+.user-shell .settings-group { display: grid; gap: var(--space-8); min-width: 0; }
+.safe-shell.user-shell .settings-group > :is(h2, h3) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  font-size: var(--text-24);
+  font-weight: 700;
+  line-height: var(--line-24);
+  letter-spacing: -0.015em;
+}
+.user-shell :is(.settings-card, .settings-profile-card),
+.safe-shell.user-shell .profile-form > .profile-photo {
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--white);
   box-shadow: var(--shadow-sm);
 }
-.user-shell .settings-card > * + * { border-top: 1px solid var(--line); }
-.user-shell .settings-profile-card {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1rem;
-  color: var(--ink);
-  text-align: left;
-  transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
-}
-.user-shell .settings-profile-card:hover { border-color: var(--control-outline); box-shadow: var(--shadow-md); }
-.user-shell .settings-profile-card .avatar { width: 3.75rem; height: 3.75rem; font-size: 1.35rem; }
 
-/* One row: icon, words, then a control. */
+/* Rows are divided by a fine line that starts after the icon. */
+.user-shell .settings-card > * { position: relative; }
+.user-shell .settings-card > * + *::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 4.5rem 0;
+  height: 1px;
+  background: var(--line);
+}
+
+/* One row: badge, words, then a control. */
 .user-shell .settings-item {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem 0.9rem;
-  min-height: 4.25rem;
-  padding: 0.75rem 1rem;
+  gap: var(--space-8) var(--space-16);
+  min-height: var(--space-64);
+  padding: var(--space-16);
 }
-.user-shell .settings-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: var(--radius-control);
-}
-.user-shell .settings-copy { display: grid; flex: 1 1 9rem; gap: 0.15rem; min-width: 0; overflow-wrap: anywhere; }
-.user-shell .settings-copy > strong { font-size: 1rem; font-weight: 600; line-height: 1.35; }
-.user-shell .settings-copy > small { color: var(--muted); font-size: 0.88rem; line-height: 1.4; }
-.user-shell .settings-item > select { flex: 0 1 13rem; width: auto; min-width: 0; min-height: 2.75rem; }
+.user-shell :is(.settings-screen, .profile-form, .activity-list) .shape-mark { width: var(--space-40); }
+.user-shell :is(.settings-screen, .profile-form, .activity-list) .shape-mark[data-solid] { --shape-on: var(--white); }
+.user-shell .settings-copy { display: grid; flex: 1 1 9rem; gap: var(--space-4); min-width: 0; overflow-wrap: anywhere; }
+.user-shell .settings-copy > strong { font-size: var(--text-16); font-weight: 600; line-height: var(--line-16); }
+.user-shell .settings-copy > small { color: var(--muted); font-size: var(--text-14); line-height: var(--line-14); }
 .user-shell .settings-chevron {
   flex: none;
-  color: var(--muted);
-  transition: transform var(--motion-fast) var(--ease-out);
+  color: var(--control-outline);
+  transition: transform var(--motion-medium) var(--ease-arrive);
 }
-.user-shell .settings-note { margin: 0; padding-inline: 0.35rem; color: var(--muted); font-size: 0.88rem; }
+.user-shell .settings-note { margin: 0; padding-inline: 0; color: var(--muted); font-size: var(--text-14); line-height: var(--line-14); }
 
-/* Rows that open to a form. */
-.user-shell .settings-fold > summary {
-  flex-wrap: nowrap;
-  border-radius: var(--radius-card);
+/* Profile picture row at the top of Settings. */
+.user-shell .settings-profile-card { display: flex; align-items: center; gap: var(--space-16); padding: var(--space-16); color: var(--ink); }
+.user-shell .settings-profile-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-12);
+  min-width: 0;
+  min-height: var(--space-64);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: start;
   cursor: pointer;
-  list-style: none;
 }
+.user-shell .settings-profile-open strong { font-size: var(--text-20); font-weight: 700; line-height: var(--line-20); }
+.safe-shell.user-shell .settings-profile-card .profile-photo { flex: none; margin: 0; padding: 0 var(--space-12) var(--space-4) 0; }
+.safe-shell.user-shell .settings-profile-card .profile-photo-preview {
+  width: var(--space-80);
+  height: var(--space-80);
+  margin: 0;
+  box-shadow: 0 0 0 3px var(--white), 0 0 0 5px var(--solid-mint);
+}
+.safe-shell.user-shell .settings-profile-card .profile-photo-edit { inset-block-end: -0.9rem; inset-inline-end: -1.25rem; }
+
+/* Light or dark: the shared segmented track, full width. */
+.safe-shell.user-shell .settings-themes { width: 100%; }
+.safe-shell.user-shell .settings-themes > button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8); min-width: 0; padding-inline: var(--space-8); }
+
+/* Idle lock slider. */
+.settings-slider { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-12); }
+.user-shell .settings-slider input {
+  flex: 1 1 10rem;
+  min-width: 0;
+  min-height: var(--space-48);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  accent-color: var(--olive);
+}
+.settings-slider output { font-size: var(--text-14); font-weight: 600; line-height: var(--line-14); font-variant-numeric: tabular-nums; }
+
+/* Rows that lead somewhere, and rows that open to a form. */
+.user-shell .settings-link { width: 100%; border: 0; background: none; color: var(--ink); text-align: start; text-decoration: none; cursor: pointer; }
+.user-shell .settings-link:hover, .user-shell .settings-fold > summary:hover { background: var(--soft); }
+.user-shell .settings-card > :first-child:is(.settings-link), .user-shell .settings-card > :first-child > summary { border-start-start-radius: calc(var(--radius-card) - 1px); border-start-end-radius: calc(var(--radius-card) - 1px); }
+.user-shell .settings-card > :last-child:is(.settings-link), .user-shell .settings-card > :last-child:not([open]) > summary { border-end-start-radius: calc(var(--radius-card) - 1px); border-end-end-radius: calc(var(--radius-card) - 1px); }
+.user-shell .settings-fold > summary { flex-wrap: nowrap; cursor: pointer; list-style: none; }
 .user-shell .settings-fold > summary::-webkit-details-marker { display: none; }
-.user-shell .settings-fold > summary:hover { background: var(--soft); }
-.user-shell .settings-fold > summary:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
+.user-shell :is(.settings-fold > summary, .settings-link):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
 .user-shell .settings-fold[open] > summary .settings-chevron { transform: rotate(180deg); }
-.user-shell .settings-fold-body { padding: 0.25rem 1rem 1.1rem; }
+.user-shell .settings-fold-body { padding: var(--space-8) var(--space-16) var(--space-16); }
+.user-shell .settings-fold-body .toolbar-actions { flex-wrap: wrap; gap: var(--space-8); }
 /* The recovery card is shared with staff pages; here the row already gives its frame and title. */
 .safe-shell.user-shell .settings-fold-body > .panel { padding: 0; border: 0; box-shadow: none; }
 .user-shell .settings-fold-body > .panel > h2 { display: none; }
 
-/* Profile */
-.user-shell .profile-email-switch {
-  margin-block: 0.25rem 1.1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  cursor: pointer;
+/* Profile: a picture row, two cards of fields, then Save. */
+.safe-shell.user-shell .profile-form { padding: 0; }
+.safe-shell.user-shell .profile-form > .profile-photo {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-16) var(--space-24);
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: var(--space-16);
 }
+.safe-shell.user-shell .profile-form > .profile-photo .profile-photo-preview { width: var(--space-80); height: var(--space-80); }
+.safe-shell.user-shell .profile-form > .profile-photo .profile-photo-edit { inset-block-end: -0.7rem; inset-inline-end: -1.1rem; }
+.safe-shell.user-shell .profile-form > .profile-photo .photo-caption { display: grid; flex: 1 1 9rem; min-width: 0; }
+.safe-shell.user-shell .profile-form > .profile-photo .form-error { flex: 1 1 100%; margin: 0; }
+.safe-shell.user-shell .profile-form .settings-card > .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-16);
+  padding: var(--space-16);
+}
+.safe-shell.user-shell .profile-form .settings-card > .form-grid.profile-address { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.safe-shell.user-shell .profile-form .settings-card :is(.field, .birthday-field) { min-width: 0; margin: 0; }
+.safe-shell.user-shell .profile-form .settings-card > .field { padding: var(--space-16); }
+.safe-shell.user-shell .profile-form .settings-card input:not([type="checkbox"], [type="hidden"]) { min-height: var(--space-48); }
+.user-shell .profile-email-switch { cursor: pointer; }
+.user-shell .settings-card > .profile-email-switch::before,
+.user-shell .settings-card > .profile-email-switch + .field::before { inset-inline-start: 0; }
 .user-shell .profile-email-switch:has(input:disabled) { cursor: default; }
 .user-shell .profile-email-switch > input:disabled { cursor: default; opacity: 0.55; }
-
-/* Activity */
-.user-shell .activity-list > article { align-items: center; }
-.user-shell .activity-list p { font-size: 0.88rem; }
-.user-shell .activity-list time { font-size: 0.82rem; }
-@media (max-width: 30rem) {
-  .user-shell .activity-list > article { flex-wrap: wrap; }
-  .user-shell .activity-list > article > div { flex: 1 1 10rem; min-width: 0; }
-  .user-shell .activity-list time { max-width: none; margin-left: 3.5rem; text-align: left; }
+.safe-shell.user-shell .profile-form > .button { justify-self: end; min-width: 12rem; }
+@media (max-width: 48rem) {
+  .safe-shell.user-shell .profile-form .settings-card > .form-grid.profile-address { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 34rem) {
+  .safe-shell.user-shell .profile-form .settings-card > .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .safe-shell.user-shell .profile-form > .button { justify-self: stretch; }
 }
 
-.user-shell .settings-profile-card { cursor: default; }
-.user-shell .settings-profile-card .profile-photo-preview { width: 4.5rem; height: 4.5rem; margin: 0; }
-.user-shell .settings-profile-open { display: flex; flex: 1; align-items: center; gap: 0.75rem; min-width: 0; min-height: 3.5rem; padding: 0 0 0 0.25rem; border: 0; background: none; color: var(--ink); text-align: start; }
-.settings-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
-.settings-themes button { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 3rem; border: 0; border-radius: var(--radius-pill); background: var(--white); color: var(--ink); font-weight: 700; }
-.settings-themes button[aria-pressed="true"] { background: var(--olive); color: var(--on-olive); }
-.settings-slider { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
-.settings-slider input { flex: 1 1 12rem; min-width: 0; min-height: 2.75rem; accent-color: var(--olive); }
-.settings-slider output { font-weight: 650; font-size: 0.95rem; }
-.user-shell .settings-link { width: 100%; border: 0; background: none; color: var(--ink); text-align: start; text-decoration: none; cursor: pointer; }
-.user-shell .settings-link:hover { background: var(--soft); }
-.safe-shell .settings-profile-card .profile-photo-preview { width: 5rem; height: 5rem; }
-.safe-shell .settings-profile-card .profile-photo-edit { inset-block-end: -0.7rem; inset-inline-end: -1.2rem; }
-.safe-shell .settings-profile-card .profile-photo.bare { padding: 0 1rem 0.5rem 0; }
+/* Activity: tabs and dates on one line, then rows in one card. */
+.safe-shell.user-shell .activity-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-16); margin-block: 0 var(--space-24); }
+.safe-shell.user-shell .activity-toolbar > .filter-row { flex: 0 1 16rem; width: auto; margin: 0; }
+.safe-shell.user-shell .activity-toolbar > .form-grid { display: grid; flex: 0 1 24rem; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-16); min-width: 0; margin: 0; }
+.safe-shell.user-shell .activity-toolbar .field { min-width: 0; margin: 0; }
+.safe-shell.user-shell .activity-toolbar input { width: 100%; min-width: 0; min-height: var(--space-48); height: auto; }
+.safe-shell.user-shell .activity-toolbar > .filter-row { min-height: var(--space-48); }
+@media (max-width: 48rem) {
+  .safe-shell.user-shell .activity-toolbar > :is(.filter-row, .form-grid) { flex: 1 1 100%; }
+}
+.safe-shell.user-shell .activity-list { padding: 0; overflow: hidden; }
+.safe-shell.user-shell .activity-list > article {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+  min-height: var(--space-64);
+  padding: var(--space-16);
+  border: 0;
+}
+.user-shell .activity-list > article + article::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 4.5rem 0;
+  height: 1px;
+  background: var(--line);
+}
+.safe-shell.user-shell .activity-list > article > div { display: grid; flex: 1 1 12rem; gap: var(--space-4); min-width: 0; overflow-wrap: anywhere; }
+.safe-shell.user-shell .activity-list h3 { margin: 0; font-size: var(--text-18); font-weight: 700; line-height: var(--line-18); }
+.safe-shell.user-shell .activity-list p { margin: 0; color: var(--muted); font-size: var(--text-14); line-height: var(--line-14); }
+.safe-shell.user-shell .activity-list time { max-width: none; margin-inline-start: auto; color: var(--muted); font-size: var(--text-14); line-height: var(--line-14); font-variant-numeric: tabular-nums; }
+@media (max-width: 34rem) {
+  .safe-shell.user-shell .activity-list time { flex: 1 1 100%; padding-inline-start: calc(var(--space-40) + var(--space-16)); text-align: start; }
+}
+
+/* The narrowest phones: whole dates, and room for the name beside the chain. */
+@media (max-width: 24rem) {
+  .safe-shell.user-shell .activity-toolbar > .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .safe-shell.user-shell .settings-profile-card { gap: var(--space-12); padding: var(--space-16); }
+  .safe-shell.user-shell .settings-profile-card .profile-photo-preview { width: var(--space-64); height: var(--space-64); }
+}
+
+/* The empty message sits plainly on the card. */
+.safe-shell.user-shell .activity-list > .empty { border: 0; background: none; box-shadow: none; }
+
+/* Calm arrival and a small sink when pressed. */
+@media (prefers-reduced-motion: no-preference) {
+  .user-shell :is(.settings-profile-card, .settings-group, .profile-form > .profile-photo, .activity-list) { animation: settings-arrive 420ms var(--ease-arrive) backwards; }
+  .user-shell .settings-column:nth-of-type(n) > .settings-group:nth-child(2), .user-shell .profile-form > .settings-group:nth-of-type(1) { animation-delay: 45ms; }
+  .user-shell .settings-column > .settings-group:nth-child(3), .user-shell .profile-form > .settings-group:nth-of-type(2) { animation-delay: 90ms; }
+  .user-shell :is(.settings-link, .settings-profile-open):active { transform: scale(0.986); }
+}
+@keyframes settings-arrive {
+  from { opacity: 0; transform: translateY(1.25rem); }
+}

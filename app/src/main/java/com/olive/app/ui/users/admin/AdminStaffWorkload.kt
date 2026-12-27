@@ -3,7 +3,6 @@ package com.olive.app.ui.users.admin
 
 import com.olive.app.ui.users.staff.reasonedText
 import androidx.compose.foundation.layout.*
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -62,7 +61,7 @@ internal fun StaffManagement(session: SessionViewModel, onBack: () -> Unit) {
         Column(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll)
                 .padding(horizontal = OliveSpace.lg).padding(bottom = OlivePrivateLayout.FloatingActionClearance),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         ) {
             OliveLargeTitle(title = stringResource(R.string.admin_staff_management))
             if (session.showAdminStaffSkeleton) LoadingSkeleton(SkeletonLayout.StaffWorkload)
@@ -129,7 +128,7 @@ private fun StaffWorkloadRow(account: AdminAccountSummary, busiest: Int) {
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             OliveAvatar(account.username)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                 Text(account.username, style = MaterialTheme.typography.titleMedium)
                 if (account.fullName.isNotBlank()) Text(account.fullName, style = MaterialTheme.typography.bodyMedium, color = Muted)
             }
@@ -196,7 +195,7 @@ private fun WorkloadTotal(label: String, total: Int, finished: Int, finishedLabe
         modifier.clip(oliveBlockShape()).oliveWash(tint).padding(OliveSpace.lg),
         verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
     ) {
-        Text("${adminCount(total)}", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = tint.solid)
+        Text("${adminCount(total)}", style = MaterialTheme.typography.displaySmall, color = tint.solid)
         Text(label, style = MaterialTheme.typography.bodyMedium)
         AdminBar(if (total > 0) finished.toFloat() / total else 0f, tint.solid)
         Text("$finished $finishedLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)

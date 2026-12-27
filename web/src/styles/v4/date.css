@@ -1,0 +1,267 @@
+/* Picking a day, a range of days or a time. The panel's frame, its sheet on phones and the band
+   of the wheels come from birthday.css. */
+
+/* Field */
+:root .date-field > .date-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  margin: 0;
+  padding: 0 var(--space-16);
+  border: 1px solid var(--control-outline);
+  border-radius: var(--radius-control);
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-16);
+  font-weight: 400;
+  line-height: var(--line-16);
+  text-align: start;
+  cursor: pointer;
+}
+:root .date-field > .date-trigger:hover { background: color-mix(in srgb, var(--olive) 7%, var(--white)); }
+:root .date-field > .date-trigger:focus-visible { border-color: var(--olive); outline: 2px solid var(--olive); outline-offset: -1px; }
+.date-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.date-trigger > svg { flex: none; color: var(--olive); }
+.date-trigger[data-empty="true"] > span { color: var(--muted); }
+.safe-shell .activity-toolbar .date-trigger { padding-inline: var(--space-12); }
+.organization-workspace .staff-shift-custom .date-field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-8);
+  margin: 0;
+}
+.date-field > label { white-space: nowrap; }
+:root .staff-shift-custom .date-field > .date-trigger { width: 10rem; }
+
+/* Panel */
+.date-picker { --day: 2.75rem; }
+.date-picker > * { grid-column: 1 / -1; min-width: 0; }
+@media (min-width: 48rem) {
+  :root dialog.modal.modal.modal[open]:has(> .date-picker[data-kind="range"]) { width: min(100% - 1rem, 43.25rem); }
+}
+:root dialog.modal.modal.modal[open]:has(> .date-picker) { overflow: hidden auto; overscroll-behavior: contain; }
+.date-actions { display: flex; gap: var(--space-8); }
+:root .date-actions > .button.button {
+  flex: 1 1 auto;
+  min-height: 3rem;
+  margin: 0;
+  padding-inline: var(--space-16);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-16);
+  font-weight: 700;
+}
+:root .date-actions > .button.button:last-child { flex-grow: 3; border-color: var(--olive); background: var(--olive); color: var(--on-olive); }
+:root .date-actions > .button.button:last-child:hover { border-color: var(--olive-hover); background: var(--olive-hover); }
+:root .date-actions > .button.button:not(:last-child) { border-color: var(--control-outline); background: var(--white); color: var(--ink); }
+:root .date-actions > .button.button:not(:last-child):hover { background: var(--olive-soft); }
+:root dialog.modal:has(> .modal-exit-bar) > .date-picker > .date-actions { grid-column: 1; }
+:root dialog.modal:has(> .date-picker) > .modal-exit-bar > .modal-exit.button { margin: 0; }
+
+[dir="rtl"] dialog.modal.modal.modal:has(> .date-picker) > .modal-top { inset: var(--space-16) auto auto var(--space-16); }
+
+/* Start and end; the end being chosen is underlined. */
+.date-ends { display: flex; gap: var(--space-8); margin-inline-end: var(--space-48); }
+.date-ends > button {
+  position: relative;
+  display: grid;
+  flex: 0 1 10rem;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0 var(--space-4) var(--space-4);
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.date-ends small { color: var(--muted); font-size: var(--text-14); line-height: var(--line-14); }
+.date-ends span { overflow: hidden; font-size: var(--text-18); font-weight: 800; line-height: var(--line-18); text-overflow: ellipsis; white-space: nowrap; }
+.date-ends > button::after {
+  content: "";
+  position: absolute;
+  inset: auto var(--space-4) 0;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--olive);
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition: opacity 200ms, transform 260ms var(--ease-arrive);
+}
+.date-ends > [aria-pressed="true"]::after { opacity: 1; transform: none; }
+
+/* Quick choices */
+.date-chips { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+:root .date-chips > .chip { min-height: 2.75rem; padding: 0 var(--space-16); font-size: var(--text-14); white-space: nowrap; }
+
+/* Month title and arrows */
+.date-calendar { display: grid; gap: var(--space-4); }
+.date-nav { display: grid; grid-template-columns: var(--day) minmax(0, 1fr) var(--day); align-items: center; }
+.date-calendar[data-panes="2"] > .date-nav { grid-template-columns: var(--day) minmax(0, 1fr) minmax(0, 1fr) var(--day); }
+.date-arrow, .date-title, .date-pick > button {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: var(--day);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 140ms;
+}
+.date-arrow > svg { color: var(--olive); }
+[dir="rtl"] .date-arrow > svg { transform: scaleX(-1); }
+.date-arrow[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+.date-title { justify-self: center; padding-inline: var(--space-16); font-size: var(--text-16); font-weight: 700; }
+:root .modal p.date-title { margin: 0; color: var(--ink); cursor: default; }
+:is(button.date-title, .date-arrow:not([aria-disabled="true"]), .date-pick > button:not(:disabled)):hover { background: var(--olive-soft); }
+
+/* Days */
+.date-swipe { overflow: clip; touch-action: pan-y; }
+.date-months { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--space-24); min-height: calc(var(--day) * 6 + var(--space-24)); align-items: start; }
+.date-months[data-direction] { animation: date-slide 260ms var(--ease-arrive); }
+.date-months[data-direction="back"] { --slide: -2rem; }
+[dir="rtl"] .date-months { --slide: -2rem; }
+[dir="rtl"] .date-months[data-direction="back"] { --slide: 2rem; }
+@keyframes date-slide { from { opacity: 0; transform: translateX(var(--slide, 2rem)); } }
+.date-months table { width: 100%; border: 0; border-spacing: 0; border-collapse: separate; table-layout: fixed; }
+.date-months :is(th, td) { padding: 0; border: 0; background: none; text-align: center; }
+.date-months th { height: var(--space-24); overflow: hidden; color: var(--muted); font-size: var(--text-14); font-weight: 500; text-transform: none; letter-spacing: 0; }
+.date-months td {
+  position: relative;
+  isolation: isolate;
+  height: var(--day);
+  color: var(--ink);
+  font-size: var(--text-16);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+:root .date-months tr:hover { background: none; }
+.date-months td:not([data-day]) { cursor: default; }
+.date-months td > span {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: auto;
+  border-radius: 50%;
+  transition: background-color 140ms, transform 140ms;
+}
+.date-months td:hover > span { background: var(--olive-soft); }
+.date-months td:active > span { transform: scale(0.92); }
+.date-months td:focus-visible > span { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.date-months td[aria-current="date"] { color: var(--olive); font-weight: 800; }
+.date-months td[aria-current="date"] > span { box-shadow: inset 0 0 0 1.5px var(--olive); }
+.date-months td[data-chosen] { color: var(--on-olive); font-weight: 700; }
+.date-months td[data-chosen] > span { background: var(--olive); }
+.date-months td[aria-disabled="true"] { color: var(--muted); opacity: 0.45; cursor: default; }
+.date-months td[aria-disabled="true"] > span { background: none; transform: none; }
+/* The band joins the days and is round where a week ends. */
+.date-months td[data-band]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 2px 0;
+  background: var(--olive-soft);
+}
+.date-months td[data-band="start"]::before { inset-inline-start: calc(50% - 1.25rem); border-start-start-radius: 99px; border-end-start-radius: 99px; }
+.date-months td[data-band="end"]::before { inset-inline-end: calc(50% - 1.25rem); border-start-end-radius: 99px; border-end-end-radius: 99px; }
+.date-months td[data-band]:first-child::before { border-start-start-radius: 99px; border-end-start-radius: 99px; }
+.date-months td[data-band]:last-child::before { border-start-end-radius: 99px; border-end-end-radius: 99px; }
+.date-months[data-preview] td[data-band]::before { background: color-mix(in srgb, var(--olive-soft) 65%, var(--white)); }
+.date-months[data-preview] td[data-band="end"]:not([data-chosen]) > span { box-shadow: inset 0 0 0 2px var(--olive); }
+
+/* Months or years */
+.date-pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-8);
+  min-height: calc(var(--day) * 6 + var(--space-24));
+  align-content: center;
+  animation: date-rise 200ms var(--ease-arrive);
+}
+@keyframes date-rise { from { opacity: 0; transform: scale(0.97); } }
+.date-pick > button { min-height: 3rem; font-size: var(--text-16); font-weight: 500; }
+:root .date-pick > button:disabled { background: none !important; color: var(--muted); opacity: 0.45; cursor: default; }
+:root .date-pick > button[aria-pressed="true"] { background: var(--olive); color: var(--on-olive); font-weight: 700; }
+:is(.date-arrow, .date-title, .date-pick > button, .date-ends > button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+/* Time wheels */
+/* The hour comes first in every language. */
+.time-wheels { direction: ltr; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.time-wheels[data-columns="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.time-wheel {
+  min-width: 0;
+  height: 100%;
+  padding-block: calc(var(--row) * 2);
+  border-radius: 14px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 34%, #000 66%, transparent);
+  mask-image: linear-gradient(transparent, #000 34%, #000 66%, transparent);
+}
+.time-wheel::-webkit-scrollbar { display: none; }
+.time-wheel:active { cursor: grabbing; }
+/* The ring sits in the middle, where the rows do not fade. */
+.time-wheel:focus-visible { outline: none; }
+.time-wheel:focus-visible > [aria-selected="true"] { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: 14px; }
+.time-wheel > [role="option"] {
+  display: grid;
+  place-items: center;
+  height: var(--row);
+  scroll-snap-align: center;
+  color: var(--ink);
+  font-size: var(--text-18);
+  font-variant-numeric: tabular-nums;
+}
+.time-wheel > [aria-selected="true"] { font-size: var(--text-20); font-weight: 700; }
+
+@media (max-height: 27rem) {
+  .time-wheel { padding-block: var(--row); }
+  :root dialog.modal.modal.modal[open]:has(> .date-picker) { padding-bottom: 0; scroll-padding-block: var(--space-8) var(--space-80); }
+  :root dialog.modal:has(> .modal-exit-bar) > .date-picker > .date-actions, .date-actions,
+  :root dialog.modal.modal:has(> .date-picker) > .modal-exit-bar { position: sticky; bottom: 0; z-index: 3; padding-block: var(--space-8); background: var(--white); box-shadow: 0 0 0 var(--space-8) var(--white); }
+}
+@media (max-width: 40rem) {
+  /* Seven days of 44px on the narrowest phone. */
+  .date-swipe { margin-inline: -0.625rem; }
+  .date-ends > button { flex: 1 1 0; }
+  /* One line of choices that scrolls to the edges of the sheet. */
+  .date-chips { flex-wrap: nowrap; margin-inline: calc(-1 * var(--space-16)); padding: 2px var(--space-16); overflow-x: auto; scrollbar-width: none; }
+  .date-chips > .chip { flex: none; }
+}
+@media (max-width: 23rem) {
+  :root dialog.modal.modal.modal[open]:has(> .date-picker) { gap: var(--space-8); }
+  .date-ends span { font-size: var(--text-14); }
+  /* No room for three buttons in a row. */
+  :root dialog.modal:has(> .modal-exit-bar) > .date-picker > .date-actions:has(> :nth-child(2)) { grid-column: 1 / -1; }
+  :root dialog.modal:has(> .date-picker > .date-actions > :nth-child(2)) > .modal-exit-bar { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.date-months, .date-pick) { animation: none !important; }
+  :is(.date-ends > button::after, .date-months td > span, .date-arrow, .date-title, .date-pick > button) { transition: none; }
+}
+@media (forced-colors: active) {
+  .date-months td[data-chosen] > span, .date-pick > button[aria-pressed="true"] { outline: 2px solid Highlight; }
+  .date-months td[data-band]::before { border-block: 2px solid Highlight; }
+}

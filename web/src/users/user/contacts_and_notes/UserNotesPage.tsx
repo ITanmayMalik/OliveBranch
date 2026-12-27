@@ -110,49 +110,51 @@ export default function Notes() {
   return (
     <div className="notes-page">
       <div className="page-toolbar">
-        {!trash && (
-          <div className="note-new-actions">
-            <Button onClick={() => setEditing(blankEntry("Note"))}>
-              <NotebookPen size={18} aria-hidden="true" /> New note
-            </Button>
-            <Button variant="outline incident-button" onClick={() => setEditing(blankEntry("Incident"))}>
-              <ShieldAlert size={18} aria-hidden="true" /> New incident
-            </Button>
-          </div>
-        )}
-        <label className="search-field">
-          <Search size={17} aria-hidden="true" />
-          <span className="sr-only">Search notes</span>
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Find a thought…"
-          />
-        </label>
-        <div className="toolbar-actions">
+        <div className="notes-bar">
           {!trash && (
-            <div className="entry-type-tabs" role="group" aria-label="Filter entries">
-              {(["all", "Note", "Incident"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  aria-pressed={kindFilter === tab}
-                  className={kindFilter === tab ? "active" : ""}
-                  onClick={() => setKindFilter(tab)}
-                >
-                  {tab === "all" ? "All" : `${tab}s`}
-                </button>
-              ))}
+            <div className="note-new-actions">
+              <Button onClick={() => setEditing(blankEntry("Note"))}>
+                <NotebookPen size={18} aria-hidden="true" /> New note
+              </Button>
+              <Button variant="outline incident-button" onClick={() => setEditing(blankEntry("Incident"))}>
+                <ShieldAlert size={18} aria-hidden="true" /> New incident
+              </Button>
             </div>
           )}
-          <Button
-            variant="outline"
-            data-walkthrough-id="notes-trash-toggle"
-            onClick={() => setTrash(!trash)}
-          >
-            <Trash2 size={17} aria-hidden="true" />
-            {trash ? "Back to notes" : "Trash"}
-          </Button>
+          <label className="search-field">
+            <Search size={17} aria-hidden="true" />
+            <span className="sr-only">Search notes</span>
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Find a thought…"
+            />
+          </label>
+          <div className="toolbar-actions">
+            {!trash && (
+              <div className="entry-type-tabs" role="group" aria-label="Filter entries">
+                {(["all", "Note", "Incident"] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    aria-pressed={kindFilter === tab}
+                    className={kindFilter === tab ? "active" : ""}
+                    onClick={() => setKindFilter(tab)}
+                  >
+                    {tab === "all" ? "All" : `${tab}s`}
+                  </button>
+                ))}
+              </div>
+            )}
+            <Button
+              variant="outline"
+              data-walkthrough-id="notes-trash-toggle"
+              onClick={() => setTrash(!trash)}
+            >
+              <Trash2 size={17} aria-hidden="true" />
+              {trash ? "Back to notes" : "Trash"}
+            </Button>
+          </div>
         </div>
       </div>
       {trash ? (

@@ -102,7 +102,7 @@ private fun FitnessRecentWorkoutRow(workout: OutdoorWorkoutSnapshot) {
         horizontalArrangement = Arrangement.spacedBy(FitSpace.md),
     ) {
         FitIconBadge(fitnessWorkoutIcon(workout.type), tone, size = 40.dp, filled = true)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FitSpace.xs)) {
             Text(type, color = FitColors.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
             Text("$date \u00B7 $distance", color = FitColors.subtle, style = MaterialTheme.typography.bodySmall, maxLines = 2)
         }

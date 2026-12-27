@@ -7,12 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Contacts
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -45,7 +38,6 @@ import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveBlock
 import com.olive.app.ui.shared.OliveTint
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import com.olive.app.ui.shared.OliveRow
 import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.users.shared.onboarding.EditableProfilePhoto
@@ -63,7 +55,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The account page: picture and name, how complete it is, a security check-up, shortcuts, then saved details.
+ * The account page: picture and name, how complete it is, a security check-up, then saved details.
  *
  * @param session Shared session view model owning application state and actions.
  * @param profile Profile whose private details are shown.
@@ -86,8 +78,9 @@ internal fun SafeProfileScreen(
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
             ProfileHero(session, session.coverAccountId, profile) { openSettings(SettingsCategory.Profile) }
-            ProfileSecurityCheckup(session, profile, ::openSettings)
-            ProfileLinks(profile.role, onOpenPage)
+            Column(Modifier.fillMaxWidth().walkthroughTarget("profile_security_checkup")) {
+                ProfileSecurityCheckup(session, profile, ::openSettings)
+            }
             ProfileDetails(session, profile)
             if (profile.role == AccountRole.USER) PrivateDetails(profile)
         }
@@ -137,6 +130,7 @@ private fun ProfileHero(session: SessionViewModel, uid: String?, profile: UserPr
                 stringResource(R.string.profile_username_at, profile.username),
                 // Keeps the at sign in front of the name in right-to-left languages.
                 style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
+                color = Muted,
             )
             OliveChip(
                 profile.role.localizedTitle(uiText),
@@ -146,43 +140,6 @@ private fun ProfileHero(session: SessionViewModel, uid: String?, profile: UserPr
             com.olive.app.ui.shared.OliveButton(onClick = onEdit, modifier = Modifier.testTag("profile_edit")) {
                 Text(stringResource(R.string.profile_edit_details))
             }
-        }
-    }
-}
-
-private data class ProfileLink(
-    val page: SafePage,
-    val label: Int,
-    val icon: ImageVector,
-    val tint: androidx.compose.ui.graphics.Color,
-)
-
-/**
- * Lists shortcuts to the pages people open most from their account.
- *
- * @param role Account role. Contacts and account activity only exist for users.
- * @param onOpenPage Opens the chosen page.
- */
-@Composable
-private fun ProfileLinks(role: AccountRole, onOpenPage: (SafePage) -> Unit) {
-    val links = buildList {
-        if (role == AccountRole.USER) add(ProfileLink(SafePage.Contacts, R.string.safe_contacts, Icons.Outlined.Contacts, OliveTileColor.Teal))
-        add(ProfileLink(SafePage.SafetyPlan, R.string.support_safety_plan, Icons.Outlined.Checklist, OliveTileColor.Leaf))
-        add(ProfileLink(SafePage.Documents, R.string.support_documents, Icons.Outlined.Folder, OliveTileColor.Sky))
-        if (role == AccountRole.USER) add(ProfileLink(SafePage.Activity, R.string.account_activity, Icons.Outlined.History, OliveTileColor.Honey))
-        add(ProfileLink(SafePage.Walkthrough, R.string.support_walkthrough, Icons.AutoMirrored.Outlined.MenuBook, OliveTileColor.Plum))
-        add(ProfileLink(SafePage.Settings, R.string.settings, Icons.Outlined.Settings, OliveTileColor.Rose))
-    }
-    OliveSection(title = stringResource(R.string.profile_links_title)) {
-        links.forEachIndexed { index, link ->
-            OliveRow(
-                title = stringResource(link.label),
-                modifier = Modifier.testTag("profile_link_${link.page.name.lowercase()}"),
-                icon = link.icon,
-                iconTint = link.tint,
-                divider = index < links.lastIndex,
-                onClick = { onOpenPage(link.page) },
-            )
         }
     }
 }
@@ -266,7 +223,7 @@ private fun DetailRow(label: String, value: String, divider: Boolean = true) {
     Column(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
             .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = Muted)
         Text(value.ifBlank { stringResource(R.string.not_provided) }, style = MaterialTheme.typography.bodyLarge)

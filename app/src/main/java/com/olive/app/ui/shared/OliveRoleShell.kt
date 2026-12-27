@@ -30,12 +30,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.shared.LocalizedIcon as Icon
@@ -65,16 +65,16 @@ internal class RoleHubTile(
 @Composable
 internal fun OliveRoleTileGrid(tiles: List<RoleHubTile>, modifier: Modifier = Modifier, title: String? = null) {
     val columns = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) 1 else 2
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         if (title != null) Text(
             title,
             Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.headlineMedium,
         )
         tiles.chunked(columns).forEach { row ->
             Row(
                 Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
                 row.forEach { tile ->
                     OliveTile(
@@ -118,7 +118,8 @@ internal fun OliveRoleTopBar(
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
-    val titleBelow = largeText && (showBack || actions != null)
+    val titleBelow = (largeText || LocalConfiguration.current.screenWidthDp < 360) &&
+        ((showBack && onBack != null) || actions != null)
     Surface(
         color = MaterialTheme.colorScheme.background,
         modifier = modifier.fillMaxWidth(),
@@ -128,7 +129,7 @@ internal fun OliveRoleTopBar(
                 .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)))
                 .padding(horizontal = OliveSpace.lg)
                 .padding(end = LocalTopEndReserve.current),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = OliveHeaderHeight),
@@ -146,13 +147,11 @@ internal fun OliveRoleTopBar(
                     Column(Modifier.weight(1f)) {
                         Text(
                             title,
-                            style = MaterialTheme.typography.titleLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.headlineLarge,
                             modifier = Modifier.semantics { heading() },
                         )
                         if (!subtitle.isNullOrBlank()) {
-                            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Muted)
                         }
                     }
                 }
@@ -166,9 +165,7 @@ internal fun OliveRoleTopBar(
                 Column(Modifier.fillMaxWidth()) {
                     Text(
                         title,
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.headlineLarge,
                         modifier = Modifier.semantics { heading() },
                     )
                     if (!subtitle.isNullOrBlank()) {

@@ -99,12 +99,12 @@ internal fun OrganizationSettings(
                     accountSettingsTabs,
                     selectedTab,
                     // The appearance cord hangs over the end of this row, so no tab may sit under it.
-                    Modifier.padding(start = 12.dp, end = 62.dp, bottom = OliveSpace.sm),
+                    Modifier.padding(start = OliveSpace.lg, end = 64.dp, bottom = OliveSpace.sm),
                 ) { selectedTab = it }
                 FormColumn(scrollResetKey = selectedTab) {
                     // Each tab rises into place when chosen.
                     key(selectedTab) {
-                    Column(Modifier.fillMaxWidth().oliveAppear(0), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
+                    Column(Modifier.fillMaxWidth().oliveAppear(0), verticalArrangement = Arrangement.spacedBy(OliveSpace.xl)) {
                     when (selectedTab) {
                         SettingsCategory.Permissions -> SafePermissionsSettings()
                         SettingsCategory.Profile -> {
@@ -249,7 +249,7 @@ internal fun OrganizationSettings(
 @Composable
 private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     OliveSection(title = title) {
-        Column(Modifier.fillMaxWidth().padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.md), content = content)
+        Column(Modifier.fillMaxWidth().padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg), content = content)
     }
 }
 
@@ -382,7 +382,7 @@ internal fun OrganizationMap(session: SessionViewModel, onBack: () -> Unit, init
         Surface(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(OliveSpace.md)
+                .padding(OliveSpace.lg)
                 .widthIn(max = 280.dp)
                 .oliveLayer(OliveLevel.Floating, topBarShape),
             shape = topBarShape,
@@ -390,7 +390,7 @@ internal fun OrganizationMap(session: SessionViewModel, onBack: () -> Unit, init
             contentColor = Ink,
         ) {
             Row(
-                Modifier.padding(end = OliveSpace.md).heightIn(min = 48.dp),
+                Modifier.padding(end = OliveSpace.lg).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.testTag("organization_map_back")) {
@@ -411,7 +411,7 @@ internal fun OrganizationMap(session: SessionViewModel, onBack: () -> Unit, init
             Surface(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(OliveSpace.md)
+                    .padding(OliveSpace.lg)
                     .fillMaxWidth()
                     .oliveEaseIn()
                     .oliveLayer(OliveLevel.Floating, statusShape),

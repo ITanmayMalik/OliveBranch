@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -153,7 +155,7 @@ internal fun FitnessHistoryPage(
         Modifier.fillMaxSize().oliveScrollbar(list).testTag("fitness_history"),
         state = list,
         contentPadding = PaddingValues(FitSpace.lg),
-        verticalArrangement = Arrangement.spacedBy(FitSpace.md),
+        verticalArrangement = Arrangement.spacedBy(FitSpace.xl),
     ) {
         item {
             FitSlidingTabs(tabs = tabs, selected = measure, enabled = true, onSelect = { measure = it })
@@ -198,14 +200,14 @@ private fun FitHistoryRingsCard(figures: List<HistoryFigures>, profile: FitnessP
     val selectedText = stringResource(R.string.fitday_selected)
     val range = stringResource(R.string.fitday_date_range, monthDay(figures.first().date), monthDay(figures.last().date))
     FitCard(Modifier.fillMaxWidth(), padding = FitSpace.lg, spacing = FitSpace.md) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FitSpace.sm), verticalArrangement = Arrangement.spacedBy(FitSpace.sm)) {
             CardTitle(stringResource(R.string.fitday_last_days))
             Text(range, style = MaterialTheme.typography.labelMedium.tabularDigits, color = FitColors.subtle)
         }
-        for (row in 0..1) {
+        val columns = if (LocalConfiguration.current.screenWidthDp < 420) 4 else 7
+        figures.indices.toList().chunked(columns).forEach { dates ->
             Row(Modifier.fillMaxWidth()) {
-                for (column in 0..6) {
-                    val index = row * 7 + column
+                for (index in dates) {
                     val figure = figures[index]
                     val ago = 13 - index
                     val isSelected = ago == selected
@@ -229,9 +231,10 @@ private fun FitHistoryRingsCard(figures: List<HistoryFigures>, profile: FitnessP
                         onClick = { onDay(ago) },
                     )
                 }
+                repeat(columns - dates.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FitSpace.lg), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FitSpace.lg), verticalArrangement = Arrangement.spacedBy(FitSpace.sm)) {
             LegendDot(FitTone.Ember, stringResource(R.string.fitness_steps))
             LegendDot(FitTone.Leaf, stringResource(R.string.fitday_tab_food))
             LegendDot(FitTone.Water, stringResource(R.string.nutrition_water))
@@ -256,9 +259,9 @@ private fun RowScope.DayRingCell(
                 contentDescription = spoken
                 selected = isSelected
             }
-            .padding(vertical = 2.dp),
+            .padding(vertical = FitSpace.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(FitSpace.xs),
     ) {
         Text(weekday, style = MaterialTheme.typography.labelSmall, color = FitColors.subtle, maxLines = 1)
         FitRings(
@@ -271,7 +274,7 @@ private fun RowScope.DayRingCell(
         )
         Box(
             Modifier.clip(CircleShape).background(if (isSelected) FitTone.Leaf.soft else Color.Transparent)
-                .padding(horizontal = 5.dp, vertical = 1.dp),
+                .padding(horizontal = FitSpace.xs, vertical = FitSpace.xs),
         ) {
             Text(
                 number, style = MaterialTheme.typography.labelLarge.tabularDigits, fontWeight = FontWeight.ExtraBold,
@@ -308,7 +311,7 @@ private fun FitHistoryBarsCard(
     val description = listOfNotNull(title, averageText, goalText).joinToString(". ")
     FitCard(Modifier.fillMaxWidth(), padding = FitSpace.lg, spacing = FitSpace.md) {
         CardTitle(title)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FitSpace.sm), verticalArrangement = Arrangement.spacedBy(FitSpace.sm)) {
             Text(averageText, style = MaterialTheme.typography.bodyMedium.tabularDigits, color = FitColors.subtle)
             if (goalText != null) Text(goalText, style = MaterialTheme.typography.bodyMedium.tabularDigits, color = FitColors.subtle)
         }

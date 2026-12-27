@@ -1,8 +1,11 @@
 // Staff and admins: draws the shared navigation, page header, and shortcut cards.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Leaf, LogOut, Menu, X, type LucideIcon } from "lucide-react";
+import { ChevronRight, Menu, X, type LucideIcon } from "lucide-react";
 import { ThemePullChain } from "../../components/AppearanceSettings";
 import { useSession } from "../../session/SessionProvider";
+import { ProfileAvatar } from "./auth/ProfilePhoto";
+import type { Tint } from "./safe_app/ShapeMark";
+import { BrandMark, MenuAccount, MenuGlide, MenuTip, MenuToggle, TopicMark, useMenuFold } from "./WorkspaceMenu";
 
 export type WorkspaceTone = "olive" | "info" | "plum" | "gold" | "danger";
 
@@ -13,6 +16,16 @@ export interface WorkspacePage<View extends string> {
   description: string;
   icon: LucideIcon;
   tone?: WorkspaceTone;
+}
+
+// One colour per topic, the same as in the Safe Space.
+const topicTint: Record<string, Tint> = {
+  home: "mint", plans: "mint", messages: "sky", map: "teal", settings: "mint", accounts: "lilac", staff: "sky",
+};
+const toneTint: Record<WorkspaceTone, Tint> = { olive: "mint", info: "sky", plum: "lilac", gold: "sun", danger: "rose" };
+
+function PageMark<View extends string>({ page: { id, tone = "olive", icon } }: { page: WorkspacePage<View> }) {
+  return <TopicMark tint={topicTint[id] ?? toneTint[tone]} danger={tone === "danger"} icon={icon} />;
 }
 
 export function OrganizationWorkspace<View extends string>({ role, pages, view, onNavigate, alerts, children }: {
@@ -29,6 +42,8 @@ export function OrganizationWorkspace<View extends string>({ role, pages, view, 
   const menuToggle = useRef<HTMLButtonElement>(null);
   const previousView = useRef(view);
   const [menuOpen, setMenuOpen] = useState(false);
+  const fold = useMenuFold();
+  const username = session.profile?.username ? `@${session.profile.username}` : "";
   const page = pages.find(({ id }) => id === view);
 
   useEffect(() => {
@@ -48,15 +63,19 @@ export function OrganizationWorkspace<View extends string>({ role, pages, view, 
   };
 
   return (
-    <div className="safe-shell private-shell organization-workspace">
+    <div className="safe-shell private-shell organization-workspace" data-menu={fold.folded ? "slim" : undefined}>
       <aside className="organization-rail" data-menu-open={menuOpen}
+        onBlur={(event) => {
+          // Moving on to the page puts the phone's menu sheet away.
+          if (menuOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
+        }}
         onKeyDown={(event) => {
           if (event.key !== "Escape" || !menuOpen) return;
           setMenuOpen(false);
           menuToggle.current?.focus();
         }}>
         <div className="organization-brand">
-          <span className="safe-brand-mark"><Leaf size={21} aria-hidden="true" /></span>
+          <BrandMark />
           <div><strong>Olive Branch</strong><small>{role} workspace</small></div>
         </div>
         <button ref={menuToggle} type="button" className="organization-menu-toggle"
@@ -64,25 +83,31 @@ export function OrganizationWorkspace<View extends string>({ role, pages, view, 
           onClick={() => setMenuOpen((open) => !open)}>
           {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />} Menu
         </button>
-        <nav id="organization-pages" className="safe-nav-group" aria-label={role + " workspace"}>
-          {pages.map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" aria-current={view === id ? "page" : undefined}
-              onClick={() => openPage(id)}>
-              <Icon size={18} aria-hidden="true" /> {label}
-              {alerts?.view === id && alerts.count > 0 && (
-                <span className="organization-nav-alert">
-                  {alerts.count}<span className="sr-only"> active</span>
-                </span>
-              )}
-            </button>
-          ))}
-        </nav>
-        <div className="organization-session">
-          <span>@{session.profile?.username}</span>
-          <button type="button" onClick={() => void session.perform(session.signOut)}>
-            <LogOut size={17} aria-hidden="true" /> Sign out
-          </button>
+        <MenuToggle fold={fold} controls="organization-pages" />
+        <div className="workspace-scrim" aria-hidden="true" onClick={() => setMenuOpen(false)} />
+        <div className="workspace-menu">
+          <nav id="organization-pages" className="safe-nav-group" aria-label={role + " workspace"}>
+            <MenuGlide active={view} />
+            {pages.map((item) => (
+              <button key={item.id} type="button" data-tip={item.label} aria-current={view === item.id ? "page" : undefined}
+                onClick={() => openPage(item.id)}>
+                <PageMark page={item} />
+                <span>{item.label}</span>
+                {alerts?.view === item.id && alerts.count > 0 && (
+                  <span className="organization-nav-alert">
+                    {alerts.count}<span className="sr-only"> active</span>
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+          <MenuAccount className="organization-session" folded={fold.folded}
+            avatar={<ProfileAvatar name={session.profile?.fullName || session.profile?.username || role} />}
+            name={session.profile?.fullName || username || role}
+            detail={session.profile?.fullName ? username : undefined}
+            onSignOut={() => void session.perform(session.signOut)} />
         </div>
+        <MenuTip folded={fold.folded} />
       </aside>
       <div className="safe-main organization-main">
         <header className="organization-header" data-settings-header="true">
@@ -92,7 +117,7 @@ export function OrganizationWorkspace<View extends string>({ role, pages, view, 
           </div>
           <ThemePullChain />
         </header>
-        <main id="main" tabIndex={-1}>
+        <main id="main" key={view} tabIndex={-1}>
           {session.message && <p role="alert" className="form-error">{session.message}</p>}
           {children}
         </main>
@@ -107,10 +132,10 @@ export function WorkspaceShortcuts<View extends string>({ pages, onNavigate }: {
 }) {
   return (
     <div className="safe-shortcuts">
-      {pages.map(({ id, label, description, icon: Icon, tone }) => (
-        <button className="safe-task" type="button" key={id} onClick={() => onNavigate(id)}>
-          <span className="safe-task-icon" data-tone={tone}><Icon size={22} aria-hidden="true" /></span>
-          <span className="safe-task-copy"><strong>{label}</strong><span>{description}</span></span>
+      {pages.map((page) => (
+        <button className="safe-task" type="button" key={page.id} onClick={() => onNavigate(page.id)}>
+          <PageMark page={page} />
+          <span className="safe-task-copy"><strong>{page.label}</strong><span>{page.description}</span></span>
           <ChevronRight className="safe-task-arrow" size={18} aria-hidden="true" />
         </button>
       ))}

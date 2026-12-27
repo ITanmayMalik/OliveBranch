@@ -75,18 +75,18 @@ internal fun OnboardingTitle(
             Modifier.fillMaxWidth().oliveWash(OliveTint.Olive).padding(OliveSpace.lg),
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
-                Text(eyebrow, style = MaterialTheme.typography.titleSmall, color = OliveTint.Olive.solid)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                Text(eyebrow, style = MaterialTheme.typography.labelMedium, color = OliveTint.Olive.solid)
                 Text(
                     title,
                     modifier = Modifier.focusRequester(focusRequester).focusable().semantics { heading() }
                         .oliveFreshen(focusKey),
                     style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                 )
                 if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = Muted)
             }
-            if (shownIcon != null) OliveShapeIcon(shownIcon, OliveTint.Olive, size = 52.dp, solid = true)
+            if (shownIcon != null) OliveShapeIcon(shownIcon, OliveTint.Olive, size = OliveSpace.chapter + OliveSpace.sm, solid = true)
         }
     }
 }
@@ -107,7 +107,7 @@ internal fun OnboardingGroup(
     OliveSection(title = title, footer = footer) {
         Column(
             Modifier.fillMaxWidth().padding(OliveSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
             content = content,
         )
     }

@@ -361,7 +361,7 @@ private fun LoggedFoodRow(entry: FoodLogEntry, enabled: Boolean, onEdit: () -> U
 /** Shows where the nutrition numbers come from. Required credits for the food providers. */
 @Composable
 internal fun ProviderAttribution() {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(FitSpace.xs)) {
         Text(stringResource(R.string.fatsecret_attribution), style = MaterialTheme.typography.labelSmall, color = FitColors.subtle)
         Text(stringResource(R.string.open_food_facts_attribution), style = MaterialTheme.typography.labelSmall, color = FitColors.subtle)
     }

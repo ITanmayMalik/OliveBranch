@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Archive,
   ArrowLeft,
+  ChevronRight,
   FileLock2,
   FileText,
   MapPin,
@@ -29,6 +30,7 @@ import { useSession } from "../../session/SessionProvider";
 import { useChatDeviceKey, useChatTimeline } from "./useChatTimeline";
 import { useDecryptedFile } from "./useDecryptedFile";
 
+import { ShapeMark } from "./safe_app/ShapeMark";
 import { sharedMessage } from "./safe_app/SharedMessageContent";
 import { SafeMediaViewer } from "./safe_app/SafeMediaViewer";
 import { VoiceMessageBubble, VoiceMessageComposer } from "./safe_app/VoiceMessages";
@@ -46,6 +48,12 @@ import {
 } from "./OrganizationSupportModel";
 
 const noMessages: Message[] = [];
+// Each kind of ticket keeps one badge shape and chip colour.
+const categoryLooks = {
+  PLAN_CONSULT: { shape: "cookie", tint: "mint", tone: "olive" },
+  SUPPORT: { shape: "flower", tint: "sky", tone: "info" },
+  NEEDS_ADMIN: { shape: "square", tint: "lilac", tone: "plum" },
+} as const;
 
 export default function OrganizationSupportInbox() {
   const session = useSession();
@@ -190,7 +198,7 @@ export default function OrganizationSupportInbox() {
   if (!cloudMode)
     return (
       <section className="panel compact-empty-card">
-        <Empty title="Support inbox needs a shared account.">
+        <Empty icon={MessageCircle} tint="sky" title="Support inbox needs a shared account.">
           Sign in to load your tickets.
         </Empty>
       </section>
@@ -247,6 +255,8 @@ export default function OrganizationSupportInbox() {
         )}
         {visible.length === 0 ? (
           <Empty
+            icon={MessageCircle}
+            tint="sky"
             title={
               showArchived
                 ? isAdmin
@@ -262,30 +272,33 @@ export default function OrganizationSupportInbox() {
               : "New chats appear here when they are assigned to you."}
           </Empty>
         ) : (
-          visible.map((item) => (
-            <button
-              key={item.id}
-              className={`organization-ticket ${selected?.id === item.id ? "selected" : ""}`}
-              type="button"
-              aria-pressed={selected?.id === item.id}
-              onClick={() => openTicket(item)}
-            >
-              <span className="organization-ticket-icon">
-                <MessageCircle size={18} aria-hidden="true" />
-              </span>
-              <span>
-                <small>
-                  {
-                    categories.find((entry) => entry.id === categoryOf(item))
-                      ?.label
-                  }
-                  {item.updatedAt > 0 && ` · ${new Date(item.updatedAt).toLocaleDateString([], { month: "short", day: "numeric" })}`}
-                </small>
-                <strong>{messaging.conversationName(item, identity)}</strong>
-                <span>{item.lastMessage || "New conversation"}</span>
-              </span>
-            </button>
-          ))
+          visible.map((item) => {
+            const look = categoryLooks[categoryOf(item)];
+            return (
+              <button
+                key={item.id}
+                className={`organization-ticket ${selected?.id === item.id ? "selected" : ""}`}
+                type="button"
+                aria-pressed={selected?.id === item.id}
+                onClick={() => openTicket(item)}
+              >
+                <ShapeMark shape={look.shape} tint={look.tint} solid>
+                  <MessageCircle size={20} />
+                </ShapeMark>
+                <span>
+                  <small>
+                    <span className="organization-pill" data-tone={look.tone}>
+                      {categories.find((entry) => entry.id === categoryOf(item))?.label}
+                    </span>
+                    {item.updatedAt > 0 && new Date(item.updatedAt).toLocaleDateString([], { month: "short", day: "numeric" })}
+                  </small>
+                  <strong>{messaging.conversationName(item, identity)}</strong>
+                  <span>{item.lastMessage || "New conversation"}</span>
+                </span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+            );
+          })
         )}
       </aside>
 
@@ -299,7 +312,7 @@ export default function OrganizationSupportInbox() {
           </p>
         )}
         {!selected ? (
-          <Empty title="Choose a support ticket.">
+          <Empty icon={MessageCircle} tint="sky" title="Choose a support ticket.">
             The chat opens here.
           </Empty>
         ) : (

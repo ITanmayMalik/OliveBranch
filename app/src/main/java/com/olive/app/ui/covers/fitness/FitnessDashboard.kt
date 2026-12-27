@@ -291,7 +291,7 @@ private fun CaptionText(text: String) {
 private fun WorkoutLine(type: OutdoorWorkoutType, detail: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FitSpace.md), verticalAlignment = Alignment.CenterVertically) {
         FitIconBadge(fitnessWorkoutIcon(type), fitnessWorkoutTone(type), size = 48.dp, filled = true)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FitSpace.xs)) {
             Text(workoutTypeLabel(type), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = FitColors.ink)
             Text(detail, style = MaterialTheme.typography.bodyMedium.tabularDigits, color = FitColors.subtle)
         }
@@ -309,7 +309,7 @@ internal fun FitLinkCard(icon: ImageVector, tone: FitTone, title: String, detail
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FitIconBadge(icon, tone, size = 48.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FitSpace.xs)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = FitColors.subtle)
             }

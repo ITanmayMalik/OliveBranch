@@ -306,7 +306,7 @@ private fun StaffDashboard(
             OutlinedButton(
                 onClick = { confirmSignOut = true },
                 enabled = !session.busy,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("sign_out"),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sign_out"),
             ) { Text(stringResource(R.string.sign_out)) }
         }
     }

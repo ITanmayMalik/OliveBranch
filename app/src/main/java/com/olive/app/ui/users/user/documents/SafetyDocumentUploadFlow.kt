@@ -16,9 +16,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import com.olive.app.R
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.safety.SafetyDocument
@@ -66,24 +63,14 @@ internal fun SafetyDocumentUploadFlow(
     if (visible) {
         val scroll = rememberScrollState()
         val sheetTitle = stringResource(if (showOliveStorage) R.string.olive_storage else R.string.docs_v4_add_file)
-        val inset = if (inWindowSheet) Modifier.fillMaxWidth().padding(horizontal = OliveSpace.xl) else Modifier.fillMaxWidth()
+        val inset = Modifier.fillMaxWidth()
+        val touring = LocalWalkthroughDirective.current != null
         val sheetContent: @Composable ColumnScope.() -> Unit = {
             Column(
-                // The guided tour's sheet already scrolls, and nesting a second scroll area crashes.
-                Modifier.fillMaxWidth()
-                    .then(if (inWindowSheet) Modifier else Modifier.oliveScrollbar(scroll).verticalScroll(scroll))
-                    .then(if (inWindowSheet) Modifier.padding(bottom = OliveSpace.xl) else Modifier),
+                inset.oliveScrollbar(scroll).verticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(OliveSpace.md)
             ) {
-                if (inWindowSheet) {
-                    Text(
-                        sheetTitle,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = inset.semantics { heading() },
-                    )
-                }
-                if (showOliveStorage) {
+                if (showOliveStorage && !touring) {
                     val ownerUid = session.coverAccountId
                     LaunchedEffect(showOliveStorage, ownerUid) {
                         if (ownerUid != null && !session.localMode && controller.state.files.isEmpty()) {
@@ -101,7 +88,7 @@ internal fun SafetyDocumentUploadFlow(
                         OliveStoragePreviewGrid(
                             documents = available,
                             controller = controller,
-                            contentPadding = if (inWindowSheet) PaddingValues(horizontal = OliveSpace.xl) else PaddingValues(),
+                            contentPadding = PaddingValues(),
                             onSelect = { document ->
                                 onSelectExisting?.invoke(document)
                                 onDismiss()
@@ -118,7 +105,7 @@ internal fun SafetyDocumentUploadFlow(
                     icon = Icons.Outlined.PhotoCamera,
                     tint = OliveTint.Olive,
                     shape = OliveIconShape,
-                    onClick = sources.camera,
+                    onClick = { if (!touring) sources.camera() },
                     modifier = inset.walkthroughTarget("documents_choose_camera").testTag("documents_choose_camera"),
                 )
                 DocumentSourceTile(
@@ -126,7 +113,7 @@ internal fun SafetyDocumentUploadFlow(
                     icon = Icons.Outlined.PermMedia,
                     tint = OliveTint.Sky,
                     shape = OliveIconShape,
-                    onClick = sources.media,
+                    onClick = { if (!touring) sources.media() },
                     modifier = inset.walkthroughTarget("documents_choose_media").testTag("documents_choose_media"),
                 )
                 DocumentSourceTile(
@@ -134,7 +121,7 @@ internal fun SafetyDocumentUploadFlow(
                     icon = Icons.Outlined.Description,
                     tint = OliveTint.Gold,
                     shape = OliveIconShape,
-                    onClick = sources.document,
+                    onClick = { if (!touring) sources.document() },
                     modifier = inset.walkthroughTarget("documents_choose_document").testTag("documents_choose_document"),
                 )
                 if (onSelectExisting != null) DocumentSourceTile(
@@ -142,7 +129,7 @@ internal fun SafetyDocumentUploadFlow(
                     icon = Icons.Outlined.FolderSpecial,
                     tint = OliveTint.Plum,
                     shape = OliveIconShape,
-                    onClick = { showOliveStorage = true },
+                    onClick = { if (!touring) showOliveStorage = true },
                     modifier = inset.testTag("documents_choose_olive_storage"),
                 )
                 OliveOutlinedButton(onClick = onDismiss, modifier = inset) { Text(stringResource(R.string.cancel)) }
@@ -151,6 +138,8 @@ internal fun SafetyDocumentUploadFlow(
         if (inWindowSheet) {
             WalkthroughInWindowBottomSheet(
                 sheetTargetId = "documents_upload_sheet",
+                title = sheetTitle,
+                quickExit = quickExit,
                 onDismiss = onDismiss,
                 content = sheetContent,
             )

@@ -5,6 +5,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +25,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -35,6 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
+import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import java.text.DateFormat
 import java.time.Instant
 import java.time.LocalDate
@@ -84,23 +88,24 @@ internal fun VitalsHero(vitals: HeartRateVitals?) {
     val spoken = listOfNotNull(label, gauge, updated ?: if (vitals == null) noData else null).joinToString(". ")
     val unit = stringResource(R.string.fitness_bpm)
 
+    val summaryWidth = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) 200.dp else 160.dp
     FitHero(Modifier.clearAndSetSemantics { contentDescription = spoken }) {
-        Row(
+        FlowRow(
             Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FitSpace.md),
+            horizontalArrangement = Arrangement.spacedBy(FitSpace.lg, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(FitSpace.lg),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FitSpace.xs)) {
+            Column(Modifier.weight(1f).widthIn(min = summaryWidth), verticalArrangement = Arrangement.spacedBy(FitSpace.xs)) {
                 Text(label, color = FitColors.subtle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(FitSpace.sm)) {
                     if (bpm != null) {
                         FitNumber(
                             bpm,
-                            style = MaterialTheme.typography.displayLarge,
+                            style = MaterialTheme.typography.displayMedium,
                             color = FitColors.ink,
                         )
                     } else {
-                        Text("—", color = FitColors.subtle, style = MaterialTheme.typography.displayLarge)
+                        Text("—", color = FitColors.subtle, style = MaterialTheme.typography.displayMedium)
                     }
                     Text(unit, color = FitColors.subtle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }

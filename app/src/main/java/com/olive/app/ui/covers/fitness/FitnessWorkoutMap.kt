@@ -212,7 +212,7 @@ internal fun FitnessWorkoutMapSurface(
         }
 
         // The bottom gap keeps the map attribution readable.
-        val placement = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 28.dp)
+        val placement = Modifier.align(Alignment.BottomEnd).padding(end = FitSpace.sm, bottom = FitSpace.section)
         val buttons: @Composable () -> Unit = {
             if (hasFix) {
                 RecenterButton(visible = !state.following) { state.following = true }

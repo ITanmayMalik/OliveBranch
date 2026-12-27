@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Words in the shared date picker. -->
+<resources>
+    <string name="datepicker_range_title">اختيار التواريخ</string>
+    <string name="datepicker_incident_title">متى حدث ذلك؟</string>
+    <string name="datepicker_dates">التواريخ</string>
+    <string name="datepicker_today">اليوم</string>
+    <string name="datepicker_yesterday">أمس</string>
+    <string name="datepicker_last_7">آخر 7 أيام</string>
+    <string name="datepicker_last_30">آخر 30 يومًا</string>
+    <string name="datepicker_this_month">هذا الشهر</string>
+    <string name="datepicker_all_time">كل الأوقات</string>
+    <string name="datepicker_clear">مسح</string>
+    <string name="datepicker_clear_dates">مسح التواريخ</string>
+    <string name="datepicker_done">تم</string>
+    <string name="datepicker_back">رجوع</string>
+    <string name="datepicker_previous_month">الشهر السابق</string>
+    <string name="datepicker_next_month">الشهر التالي</string>
+    <string name="datepicker_previous_years">سنوات أقدم</string>
+    <string name="datepicker_next_years">سنوات أحدث</string>
+    <string name="datepicker_choose_month">اختيار شهر</string>
+    <string name="datepicker_choose_year">اختيار سنة</string>
+    <string name="datepicker_show_days">عرض الأيام</string>
+    <string name="datepicker_start_time">وقت البداية</string>
+    <string name="datepicker_end_time">وقت النهاية</string>
+    <string name="datepicker_set_time">تعيين الوقت</string>
+    <string name="datepicker_start_day">اليوم الأول</string>
+    <string name="datepicker_end_day">اليوم الأخير</string>
+    <string name="datepicker_in_range">ضمن التواريخ المختارة</string>
+    <string name="datepicker_range">من %1$s إلى %2$s</string>
+</resources>

@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.olive.app.ui.shared.*
@@ -68,7 +67,7 @@ internal fun AdminBar(share: Float, color: Color, modifier: Modifier = Modifier)
     LaunchedEffect(target) {
         if (motion) grown.animateTo(target, tween(450, easing = OliveArrive)) else grown.snapTo(target)
     }
-    Canvas(modifier.fillMaxWidth().height(10.dp)) {
+    Canvas(modifier.fillMaxWidth().height(8.dp)) {
         val round = CornerRadius(size.height / 2)
         drawRoundRect(color.copy(alpha = .22f), cornerRadius = round)
         val width = size.width * grown.value
@@ -85,11 +84,11 @@ internal fun AdminBar(share: Float, color: Color, modifier: Modifier = Modifier)
 @Composable
 internal fun AdminAlertPill(text: String, icon: ImageVector) {
     Row(
-        Modifier.background(Color.White, OlivePill).padding(horizontal = 10.dp, vertical = OliveSpace.xs),
+        Modifier.background(Color.White, OlivePill).padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
     ) {
         Icon(icon, null, Modifier.size(16.dp), tint = OliveDepth.emergencyStart)
-        Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = OliveDepth.emergencyStart)
+        Text(text, style = MaterialTheme.typography.labelMedium, color = OliveDepth.emergencyStart)
     }
 }

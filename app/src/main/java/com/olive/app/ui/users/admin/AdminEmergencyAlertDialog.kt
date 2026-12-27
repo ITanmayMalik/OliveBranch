@@ -87,7 +87,6 @@ internal fun EmergencyAlertDialog(
                         Text(
                             stringResource(R.string.emergency_response_alert),
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
                             color = Color.White,
                             modifier = Modifier.semantics { heading() },
                         )
@@ -105,7 +104,7 @@ internal fun EmergencyAlertDialog(
                 }
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(OliveSpace.xl),
-                    verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -134,7 +133,7 @@ internal fun EmergencyAlertDialog(
                             onClick = onTrack,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
-                            Icon(Icons.Outlined.MyLocation, null, Modifier.size(20.dp))
+                            Icon(Icons.Outlined.MyLocation, null, Modifier.size(24.dp))
                             Spacer(Modifier.width(OliveSpace.sm))
                             Text(stringResource(R.string.emergency_response_track))
                         }
@@ -142,7 +141,7 @@ internal fun EmergencyAlertDialog(
                             onClick = onOpenResponse,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
-                            Icon(Icons.Outlined.Description, null, Modifier.size(20.dp))
+                            Icon(Icons.Outlined.Description, null, Modifier.size(24.dp))
                             Spacer(Modifier.width(OliveSpace.sm))
                             Text(stringResource(R.string.emergency_response_title))
                         }
@@ -187,7 +186,7 @@ internal fun EmergencyLocationPreview(session: SessionViewModel, ownerUid: Strin
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(210.dp)
+                .height(208.dp)
                 .oliveLayer(OliveLevel.Group, shape),
         ) {
             InteractiveLocationMap(

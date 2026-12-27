@@ -13,6 +13,8 @@
     <string name="park_medium">Medium</string>
     <string name="park_hard">Hard</string>
     <string name="park_expert">Expert</string>
+    <string name="park_endless">Unlimited</string>
+    <string name="park_endless_level">Unlimited %1$d</string>
     <string name="park_progress">%1$d of %2$d</string>
     <string name="park_find">Find a level</string>
     <string name="park_find_empty">No levels found.</string>

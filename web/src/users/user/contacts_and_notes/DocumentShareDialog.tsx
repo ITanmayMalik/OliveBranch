@@ -80,8 +80,8 @@ export function DocumentShareDialog({
   });
   return (
     <Modal title="Share this file" onClose={onClose}>
-      <div className="document-share">
-        <strong className="document-share-name">{document.name}</strong>
+      <div className="file-share">
+        <strong className="file-share-name">{document.name}</strong>
         {error && <p className="form-error" role="alert">{error}</p>}
         {friends === null ? !error && <p role="status">Loading your friends…</p> : friends.length === 0 ? (
           <>
@@ -97,7 +97,7 @@ export function DocumentShareDialog({
                 ? `Choose which friends can open it. ${others} other ${others === 1 ? "person" : "people"} can open it too.`
                 : "Only the people you choose can open it."}
             </p>
-            <div className="document-share-list">
+            <div className="file-share-list">
               {friends.map(({ friendUid, friendUsername }) => {
                 const checked = selected.has(friendUid);
                 return (

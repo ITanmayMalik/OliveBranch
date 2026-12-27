@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_pdf_saved">紧急报告 PDF 已保存</string>
+    <string name="fb_pdf_failed">紧急报告 PDF 未保存</string>
+    <string name="fb_open_documents">打开文档</string>
+    <string name="fb_quick_menu">快捷菜单</string>
+    <string name="fb_choose_shortcuts">选择快捷方式</string>
+    <string name="fb_emergency_first">“紧急情况”始终排在首位。</string>
+    <string name="fb_install_name">在 Android 列表中，此应用的名称是“%1$s”。</string>
+</resources>

@@ -248,7 +248,7 @@ private fun ZenMoodCheckIn(mood: ZenMood?, active: Boolean, onMood: (ZenMood) ->
                         .selectable(chosen, source, LocalIndication.current, active, Role.RadioButton) { onMood(option) }
                         .testTag("zen_mood_${option.name.lowercase()}").padding(vertical = OliveSpace.xs),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 ) {
                     val fill by animateColorAsState(if (chosen) hue.accent(dark) else hue.soft(dark), tween(220), label = "Zen mood")
                     Box(Modifier.size(54.dp).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
@@ -301,7 +301,7 @@ private fun ZenDayPlan(today: LocalDate, done: Set<String>, active: Boolean, onO
                     Row(
                         Modifier.fillMaxWidth().zenTap(active, ZenPetalSmall) { onOpen(practice) }
                             .background(if (part == now && !finished) colors.primaryContainer else Color.Transparent)
-                            .testTag("zen_plan_${part.name.lowercase()}").heightIn(min = 76.dp).padding(OliveSpace.sm),
+                            .testTag("zen_plan_${part.name.lowercase()}").heightIn(min = 80.dp).padding(OliveSpace.sm),
                         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -388,7 +388,7 @@ private fun ZenLibraryCard(practice: ZenPractice, done: Boolean, active: Boolean
         Box {
             ZenPracticeArt(practice, Modifier.fillMaxWidth().height(156.dp).clip(ZenPetalSmall))
             if (done) Box(
-                Modifier.align(Alignment.TopEnd).padding(OliveSpace.sm).size(28.dp).clip(CircleShape).background(Color.White),
+                Modifier.align(Alignment.TopEnd).padding(OliveSpace.sm).size(32.dp).clip(CircleShape).background(Color.White),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Outlined.Check, stringResource(R.string.zen_done), Modifier.size(18.dp), tint = ZenColor.violet) }
         }

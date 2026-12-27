@@ -252,7 +252,7 @@ internal fun ChatPane(
                 Text(
                     stringResource(message),
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs),
                 )
             }
             Column(Modifier.weight(1f).fillMaxWidth().imePadding()) {
@@ -377,6 +377,55 @@ private fun ConversationHeader(
 ) {
     val uiText = rememberResourceText()
     val title = conversationTitle(active, currentUid, session.accountRole, uiText)
+    ConversationHeaderContent(
+        title = title,
+        subtitle = if (active.type == "SUPPORT") {
+            stringResource(R.string.support_conversation)
+        } else {
+            pluralStringResource(R.plurals.chat_header_member_count, active.participantIds.size, active.participantIds.size)
+        },
+        focus = focus, showBack = showBack, exit = exit,
+        onBack = session.messages::closeConversation, onOpenInfo = onOpenInfo, onSearch = onSearch,
+        avatar = {
+            ChatAvatar(active, pictureUid(active, currentUid), OliveSpace.chapter) {
+                OliveAvatar(title, size = OliveSpace.chapter, symbol = conversationSymbol(active))
+            }
+        },
+        calls = {
+            if (showCall) ConversationCallButtons(session, active, currentUid, enabled = callState == VoipSessionState.Idle)
+        },
+        badge = {
+            if (active.type == "SUPPORT" && session.accountRole in setOf(
+                    AccountRole.STAFF,
+                    AccountRole.ADMIN,
+                )
+            ) OliveChip(
+                text = stringResource(
+                    when (active.supportTag) {
+                        SUPPORT_TAG_PLAN_CONSULT -> R.string.support_filter_plan_consults
+                        SUPPORT_TAG_NEEDS_ADMIN -> R.string.support_filter_needs_admin
+                        else -> R.string.support_filter_support
+                    },
+                ),
+                tint = when (active.supportTag) {
+                    SUPPORT_TAG_NEEDS_ADMIN -> OliveTileColor.Rose
+                    SUPPORT_TAG_PLAN_CONSULT -> OliveTileColor.Teal
+                    else -> OliveTileColor.Sky
+                },
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        },
+    )
+}
+
+@Composable
+internal fun ConversationHeaderContent(
+    title: String, subtitle: String, focus: FocusRequester, showBack: Boolean, exit: (() -> Unit)?,
+    onBack: () -> Unit, onOpenInfo: () -> Unit, onSearch: () -> Unit,
+    avatar: @Composable () -> Unit, calls: @Composable () -> Unit, badge: @Composable () -> Unit = {},
+    example: Boolean = false,
+) {
+    val uiText = rememberResourceText()
     val titleTaps = remember { MutableInteractionSource() }
     // Opening a chat focuses its title for screen readers. Only keyboard users need to see that focus.
     val titleIndication = LocalIndication.current
@@ -393,82 +442,63 @@ private fun ConversationHeader(
             ),
     ) {
         // Only the title and chat actions may wrap, so Quick Exit always stays in the top corner.
-        FlowRow(
-            Modifier.weight(1f).heightIn(min = 56.dp),
-            horizontalArrangement = Arrangement.End,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Row(
-                Modifier.weight(1f).widthIn(min = 160.dp).align(Alignment.CenterVertically),
-                verticalAlignment = Alignment.CenterVertically,
+        val actions: @Composable (Modifier) -> Unit = { modifier ->
+            FlowRow(
+                modifier.heightIn(min = 56.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalArrangement = Arrangement.Center,
             ) {
-                if (showBack) IconButton(
-                    onClick = session.messages::closeConversation,
-                    modifier = Modifier.testTag("messages_conversation_back")
+                Row(
+                    Modifier.weight(1f).widthIn(min = 160.dp).align(Alignment.CenterVertically),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, uiText(R.string.all_conversations))
-                } else Spacer(Modifier.width(12.dp))
-                ChatAvatar(active, pictureUid(active, currentUid), 40.dp) {
-                    OliveAvatar(title, size = 40.dp, symbol = conversationSymbol(active))
-                }
-                Column(
-                    Modifier.weight(1f).padding(start = 10.dp).heightIn(min = 48.dp)
-                        .focusProperties { canFocus = true }.focusRequester(focus)
-                        .clip(MaterialTheme.shapes.small)
-                        .clickable(
-                            interactionSource = titleTaps,
-                            indication = titleIndication,
-                            onClickLabel = uiText(R.string.chat_open_info),
-                            role = Role.Button,
-                            onClick = onOpenInfo,
+                    if (showBack) IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.testTag("messages_conversation_back")
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, uiText(R.string.all_conversations))
+                    } else Spacer(Modifier.width(OliveSpace.md))
+                    avatar()
+                    Column(
+                        Modifier.weight(1f).padding(start = OliveSpace.sm).heightIn(min = 48.dp)
+                            .focusProperties { canFocus = !example }.focusRequester(focus)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(
+                                interactionSource = titleTaps,
+                                indication = titleIndication,
+                                onClickLabel = uiText(R.string.chat_open_info),
+                                role = Role.Button,
+                                onClick = onOpenInfo,
+                            )
+                            .testTag("open_chat_info"),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.semantics { heading() })
+                        Text(
+                            subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Muted,
                         )
-                        .testTag("open_chat_info"),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.semantics { heading() })
-                    Text(
-                        if (active.type == "SUPPORT") {
-                            stringResource(R.string.support_conversation)
-                        } else {
-                            pluralStringResource(R.plurals.chat_header_member_count, active.participantIds.size, active.participantIds.size)
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Muted,
-                    )
-                    if (active.type == "SUPPORT" && session.accountRole in setOf(
-                            AccountRole.STAFF,
-                            AccountRole.ADMIN,
-                        )
-                    ) OliveChip(
-                        text = stringResource(
-                            when (active.supportTag) {
-                                SUPPORT_TAG_PLAN_CONSULT -> R.string.support_filter_plan_consults
-                                SUPPORT_TAG_NEEDS_ADMIN -> R.string.support_filter_needs_admin
-                                else -> R.string.support_filter_support
-                            },
-                        ),
-                        tint = when (active.supportTag) {
-                            SUPPORT_TAG_NEEDS_ADMIN -> OliveTileColor.Rose
-                            SUPPORT_TAG_PLAN_CONSULT -> OliveTileColor.Teal
-                            else -> OliveTileColor.Sky
-                        },
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
+                        badge()
+                    }
                 }
-            }
-            Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
-                if (showCall) ConversationCallButtons(session, active, currentUid, enabled = callState == VoipSessionState.Idle)
-                IconButton(
-                    onClick = onSearch,
-                    modifier = Modifier.testTag("chat_search_toggle"),
-                ) {
-                    Icon(Icons.Outlined.Search, uiText(R.string.chat_search_messages), Modifier.size(26.dp))
+                Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+                    calls()
+                    IconButton(
+                        onClick = onSearch,
+                        modifier = Modifier.testTag("chat_search_toggle"),
+                    ) {
+                        Icon(Icons.Outlined.Search, uiText(R.string.chat_search_messages), Modifier.size(OliveSpace.xl))
+                    }
                 }
             }
         }
+        if (example) DemoLayer(Modifier.weight(1f).walkthroughTarget("demo_chat_header"), subtitle) {
+            actions(Modifier.fillMaxWidth())
+        } else actions(Modifier.weight(1f))
         if (exit != null) ChatQuickExitButton(exit)
     }
 }
@@ -504,101 +534,19 @@ private fun ConversationComposer(
 ) {
     // A clean row on the page: one pill field and a round send button, no glass or shadow.
     Box(Modifier.fillMaxWidth().background(ChatPageBackground)) {
-        val navPad = if (LocalPrivateFrame.current) Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) else Modifier
         val composer: @Composable (Boolean, (@Composable () -> Unit)?) -> Unit = { voiceOpen, mic ->
-            Row(
-                Modifier.fillMaxWidth().then(navPad).padding(horizontal = OliveSpace.sm, vertical = OliveSpace.sm),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
-            ) {
-                // Plain buttons while off, so a loading chat never shows stacked grey circles.
-                if (canAttachMedia) {
-                    IconButton(
-                        onClick = onAttach,
-                        enabled = !voiceOpen,
-                        modifier = Modifier.size(48.dp).then(
-                            if (voiceOpen) Modifier else Modifier.oliveLayer(OliveLevel.Group, CircleShape)
-                                .background(ElevatedPaper, CircleShape),
-                        ).testTag("attach_private_entry"),
-                    ) {
-                        Icon(
-                            Icons.Outlined.AttachFile,
-                            stringResource(R.string.attach_secure_entry),
-                            Modifier.size(28.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
+            ConversationComposerContent(
+                draft, replyHeader, canAttachMedia, voiceOpen, mic, session.messages.loadingConversation,
+                onDraftChange, onAttach,
+                onSend = {
+                    val body = if (replyHeader.isEmpty()) draft else
+                        replyHeader + draft.trim().take(MAX_MESSAGE_LENGTH - replyHeader.length)
+                    session.messages.sendMessage(body) {
+                        onDraftChange("")
+                        onReplySent()
                     }
-                }
-                Box(Modifier.weight(1f)) {
-                    OutlinedTextField(
-                        draft,
-                        { if (it.length <= MAX_MESSAGE_LENGTH - replyHeader.length) onDraftChange(it) },
-                        placeholder = { Text(stringResource(R.string.message), color = Muted) },
-                        modifier = Modifier.fillMaxWidth().testTag("message_body")
-                            .keepVisibleWhileTyping(),
-                        readOnly = voiceOpen,
-                        maxLines = 4,
-                        shape = OlivePill,
-                        colors = oliveTextFieldColors(),
-                        trailingIcon = if (mic != null) { { Spacer(Modifier.size(48.dp)) } } else null,
-                    )
-                    if (mic != null) Box(
-                        Modifier.matchParentSize(),
-                        contentAlignment = Alignment.CenterEnd,
-                    ) { mic() }
-                }
-                // Ready as soon as there is text. A chat without its key yet keeps the message queued.
-                val ready = !voiceOpen && draft.isNotBlank()
-                val sendSource = rememberOliveInteraction()
-                val motion = rememberMessagingMotion()
-                val morph by animateFloatAsState(
-                    if (ready) 1f else 0f,
-                    if (motion) spring(dampingRatio = .55f, stiffness = 500f) else snap(),
-                    label = "Send button",
-                )
-                val fill by animateColorAsState(
-                    when {
-                        ready -> MaterialTheme.colorScheme.primary
-                        session.messages.loadingConversation -> Color.Transparent
-                        else -> MaterialTheme.colorScheme.surfaceVariant
-                    },
-                    if (motion) tween(200) else snap(),
-                    label = "Send colour",
-                )
-                val ink = if (ready) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                FilledIconButton(
-                    onClick = {
-                        val body = if (replyHeader.isEmpty()) draft else
-                            replyHeader + draft.trim().take(MAX_MESSAGE_LENGTH - replyHeader.length)
-                        session.messages.sendMessage(body) {
-                            onDraftChange("")
-                            onReplySent()
-                        }
-                    },
-                    enabled = ready,
-                    interactionSource = sendSource,
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = fill,
-                        contentColor = ink,
-                        disabledContainerColor = fill,
-                        disabledContentColor = ink,
-                    ),
-                    modifier = Modifier.size(48.dp)
-                        .olivePress(sendSource, ready, depth = .08f)
-                        .then(if (ready) Modifier.oliveLayer(OliveLevel.Group, CircleShape) else Modifier)
-                        .testTag("send_message"),
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.Send, stringResource(R.string.send),
-                        Modifier.size(26.dp).graphicsLayer {
-                            scaleX = .8f + .2f * morph
-                            scaleY = scaleX
-                            rotationZ = -35f * (1f - morph)
-                        },
-                        tint = LocalContentColor.current,
-                    )
-                }
-            }
+                },
+            )
         }
         if (!session.localMode && !session.privacyBlackout && callState == VoipSessionState.Idle) {
             key(currentUid, active.id) {
@@ -611,5 +559,100 @@ private fun ConversationComposer(
             }
         // Offline or during a call nothing can be recorded, but the mic stays in its place, switched off.
         } else composer(false) { VoiceMessageButtonUnavailable() }
+    }
+}
+
+@Composable
+internal fun ConversationComposerContent(
+    draft: String, replyHeader: String, canAttachMedia: Boolean, voiceOpen: Boolean,
+    mic: (@Composable () -> Unit)?, loading: Boolean, onDraftChange: (String) -> Unit,
+    onAttach: () -> Unit, onSend: () -> Unit, example: Boolean = false,
+) {
+    val navPad = if (LocalPrivateFrame.current) Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) else Modifier
+    Row(
+        Modifier.fillMaxWidth().then(navPad).padding(horizontal = OliveSpace.sm, vertical = OliveSpace.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+    ) {
+        // Plain buttons while off, so a loading chat never shows stacked grey circles.
+        if (canAttachMedia) {
+            IconButton(
+                onClick = onAttach,
+                enabled = !voiceOpen,
+                modifier = Modifier.size(48.dp).then(
+                    if (voiceOpen) Modifier else Modifier.oliveLayer(OliveLevel.Group, CircleShape)
+                        .background(ElevatedPaper, CircleShape),
+                ).testTag("attach_private_entry"),
+            ) {
+                Icon(
+                    Icons.Outlined.AttachFile,
+                    stringResource(R.string.attach_secure_entry),
+                    Modifier.size(OliveSpace.xl),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            OutlinedTextField(
+                draft,
+                { if (it.length <= MAX_MESSAGE_LENGTH - replyHeader.length) onDraftChange(it) },
+                placeholder = { Text(stringResource(R.string.message), color = Muted) },
+                modifier = Modifier.fillMaxWidth().testTag("message_body")
+                    .then(if (example) Modifier else Modifier.keepVisibleWhileTyping()),
+                readOnly = voiceOpen || example,
+                maxLines = 4,
+                shape = OlivePill,
+                colors = oliveTextFieldColors(),
+                trailingIcon = if (mic != null) { { Spacer(Modifier.size(48.dp)) } } else null,
+            )
+            if (mic != null) Box(
+                Modifier.matchParentSize(),
+                contentAlignment = Alignment.CenterEnd,
+            ) { mic() }
+        }
+        // Ready as soon as there is text. A chat without its key yet keeps the message queued.
+        val ready = !voiceOpen && draft.isNotBlank()
+        val sendSource = rememberOliveInteraction()
+        val motion = rememberMessagingMotion()
+        val morph by animateFloatAsState(
+            if (ready) 1f else 0f,
+            if (motion) spring(dampingRatio = .55f, stiffness = 500f) else snap(),
+            label = "Send button",
+        )
+        val fill by animateColorAsState(
+            when {
+                ready -> MaterialTheme.colorScheme.primary
+                loading -> Color.Transparent
+                else -> MaterialTheme.colorScheme.surfaceVariant
+            },
+            if (motion) tween(200) else snap(),
+            label = "Send colour",
+        )
+        val ink = if (ready) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+        FilledIconButton(
+            onClick = onSend,
+            enabled = ready,
+            interactionSource = sendSource,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = fill,
+                contentColor = ink,
+                disabledContainerColor = fill,
+                disabledContentColor = ink,
+            ),
+            modifier = Modifier.size(48.dp)
+                .olivePress(sendSource, ready, depth = .08f)
+                .then(if (ready) Modifier.oliveLayer(OliveLevel.Group, CircleShape) else Modifier)
+                .testTag("send_message"),
+        ) {
+            Icon(
+                Icons.AutoMirrored.Outlined.Send, stringResource(R.string.send),
+                Modifier.size(OliveSpace.xl).graphicsLayer {
+                    scaleX = .8f + .2f * morph
+                    scaleY = scaleX
+                    rotationZ = -35f * (1f - morph)
+                },
+                tint = LocalContentColor.current,
+            )
+        }
     }
 }

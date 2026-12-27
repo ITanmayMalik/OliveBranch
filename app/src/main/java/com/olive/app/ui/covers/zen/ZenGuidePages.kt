@@ -138,7 +138,7 @@ private fun ZenSteps(guide: ZenGuide) {
     val label = stringResource(R.string.home_ground_progress, guide.step + 1, total)
     Row(
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = label },
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
         repeat(total) { index ->
             val filled = when {
@@ -229,7 +229,7 @@ internal fun ZenSleepPage(
                 Row(
                     Modifier.fillMaxWidth().clip(ZenPetalSmall)
                         .clickable(enabled = active, role = Role.Button) { onOpen(practice) }
-                        .testTag("zen_evening_${practice.id}").heightIn(min = 60.dp).padding(horizontal = OliveSpace.lg),
+                        .testTag("zen_evening_${practice.id}").heightIn(min = 64.dp).padding(horizontal = OliveSpace.lg),
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

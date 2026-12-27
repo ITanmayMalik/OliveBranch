@@ -159,44 +159,31 @@ export async function openEmergencyReportPdf(
   return { document, url };
 }
 
-function captureCurrentLocation(): Promise<EmergencyLocationSnapshot | null> {
-  if (typeof navigator === "undefined" || !navigator.geolocation?.getCurrentPosition) {
-    return Promise.resolve(null);
+async function captureCurrentLocation(stillOpen: () => boolean): Promise<EmergencyLocationSnapshot | null> {
+  if (typeof navigator === "undefined" || !navigator.geolocation?.getCurrentPosition) return null;
+  if (!stillOpen()) {
+    const permission = await navigator.permissions?.query({ name: "geolocation" });
+    if (permission?.state !== "granted") return null;
   }
+
   return new Promise((resolve) => {
-    let settled = false;
-    const done = (value: EmergencyLocationSnapshot | null) => {
-      if (settled) return;
-      settled = true;
-      resolve(value);
-    };
-    const timer = globalThis.setTimeout(() => done(null), 6000);
-    try {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          globalThis.clearTimeout(timer);
-          const { latitude, longitude, accuracy } = pos.coords;
-          if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-            done(null);
-            return;
-          }
-          done({
-            latitude,
-            longitude,
-            accuracy: typeof accuracy === "number" && Number.isFinite(accuracy) ? accuracy : null,
-            timestamp: typeof pos.timestamp === "number" && Number.isFinite(pos.timestamp) ? pos.timestamp : Date.now(),
-          });
-        },
-        () => {
-          globalThis.clearTimeout(timer);
-          done(null);
-        },
-        { enableHighAccuracy: true, timeout: 5500, maximumAge: 15000 },
-      );
-    } catch {
-      globalThis.clearTimeout(timer);
-      done(null);
-    }
+    navigator.geolocation.getCurrentPosition(
+      ({ coords, timestamp }) => {
+        const { latitude, longitude, accuracy } = coords;
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+          resolve(null);
+          return;
+        }
+        resolve({
+          latitude,
+          longitude,
+          accuracy: Number.isFinite(accuracy) ? accuracy : null,
+          timestamp: Number.isFinite(timestamp) ? timestamp : Date.now(),
+        });
+      },
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 5500, maximumAge: 15000 },
+    );
   });
 }
 
@@ -211,44 +198,46 @@ export async function submitEmergencyAlert({
   profile,
   entries,
   cloudMode,
+  stillOpen = () => true,
 }: {
   identity: Identity;
   profile: Profile;
   entries: Entry[];
   cloudMode: boolean;
+  stillOpen?: () => boolean;
 }): Promise<SubmitEmergencyResult> {
+  if (!cloudMode) return { emergencyId: "", locationShared: false, pdfAttached: false };
+
   const emergencyId = crypto.randomUUID();
-  const coords = await captureCurrentLocation();
+  const [{ functions, rtdb }, { httpsCallable }] = await Promise.all([firebase(), import("firebase/functions")]);
+  const start = httpsCallable<{ id: string }, { recipients?: EmergencyAdminRecipient[] }>(functions, "emergencyStart");
+  const { data } = await start({ id: emergencyId });
+
+  // Only the PDF has a deadline. A late fix still goes to administrators.
+  const location = new Promise<EmergencyLocationSnapshot | null>((resolve) => {
+    const timer = setTimeout(() => resolve(null), 8000);
+    captureCurrentLocation(stillOpen).catch(() => null).then((coords) => {
+      clearTimeout(timer);
+      resolve(coords);
+      if (coords) void shareLocation(coords).catch(() => undefined);
+    });
+  });
+  async function shareLocation(coords: EmergencyLocationSnapshot) {
+    await set(ref(rtdb, "adminLiveLocations/" + identity.uid), {
+      name: profile.fullName.trim() || profile.username || identity.uid,
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+      accuracy: coords.accuracy,
+      updatedAt: Date.now(),
+      active: true,
+    });
+  }
+  const coords = await location;
   const locationShared = Boolean(coords);
-
-  if (!cloudMode) {
-    return { emergencyId, locationShared, pdfAttached: false };
-  }
-
-  const { functions, rtdb } = await firebase();
-  const { httpsCallable } = await import("firebase/functions");
-  const startResult = (await httpsCallable(functions, "emergencyStart")({ id: emergencyId })) as {
-    data?: { id?: string; recipients?: EmergencyAdminRecipient[] };
-  };
-  const recipients = Array.isArray(startResult?.data?.recipients) ? startResult.data.recipients : [];
-
-  if (coords) {
-    try {
-      await set(ref(rtdb, `adminLiveLocations/${identity.uid}`), {
-        name: profile.fullName.trim() || profile.username || identity.uid,
-        latitude: coords.latitude,
-        longitude: coords.longitude,
-        accuracy: coords.accuracy,
-        updatedAt: Date.now(),
-        active: true,
-      });
-    } catch {
-      // Do not block emergency alert if RTDB location write is rejected.
-    }
-  }
 
   let pdfAttached = false;
   try {
+    const recipients = Array.isArray(data?.recipients) ? data.recipients : [];
     const pdfBytes = buildEmergencyReportPdf(profile, entries, coords);
     const pdfBuffer = pdfBytes.buffer.slice(
       pdfBytes.byteOffset,

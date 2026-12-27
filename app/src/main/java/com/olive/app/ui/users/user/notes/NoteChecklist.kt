@@ -137,7 +137,7 @@ internal fun NoteBodyPreview(body: String, maxLines: Int, modifier: Modifier = M
         )
         return
     }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         blocks.take(maxLines).forEach { block ->
             when (block) {
                 is NoteBlock.Words -> if (block.text.isNotBlank()) Text(
@@ -148,7 +148,7 @@ internal fun NoteBodyPreview(body: String, maxLines: Int, modifier: Modifier = M
                     overflow = TextOverflow.Ellipsis,
                 )
                 is NoteBlock.Check -> Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
                     // Spoken as text so the card's words are still read.
@@ -159,7 +159,7 @@ internal fun NoteBodyPreview(body: String, maxLines: Int, modifier: Modifier = M
                         if (block.done) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
                         null,
                         tint = if (block.done) MaterialTheme.colorScheme.primary else Muted,
-                        modifier = Modifier.size(20.dp).semantics { text = AnnotatedString(state) },
+                        modifier = Modifier.size(24.dp).semantics { text = AnnotatedString(state) },
                     )
                     Text(
                         block.text,

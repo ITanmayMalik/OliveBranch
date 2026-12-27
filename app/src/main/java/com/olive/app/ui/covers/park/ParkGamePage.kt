@@ -99,8 +99,8 @@ internal fun ParkPackPage(pack: ParkPack, results: Map<String, ParkResult>, enab
         Modifier.fillMaxSize().oliveScrollbar(state).navigationBarsPadding().testTag("park_levels"),
         state = state,
         contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(pack.levels, key = { it.id }) { level ->
             val stars = results[level.id]?.stars ?: 0
@@ -166,7 +166,7 @@ internal fun ParkGamePage(
     var before by rememberSaveable(level.id) { mutableIntStateOf(0) }
     val arriving = remember(level.id) { play.moves == 0 }
     LaunchedEffect(out) {
-        if (out && fresh && motion) delay(PARK_DRIVE_MILLIS - 60L)
+        if (out && fresh && motion) delay(PARK_WAIT_MILLIS + PARK_DRIVE_MILLIS - 60L)
         if (out && fresh) panel = true
         if (!out) panel = false
     }
@@ -196,7 +196,7 @@ internal fun ParkGamePage(
                 }
             }
             ParkBoardView(board, play.positions, enabled, hint, out, Modifier.widthIn(max = 520.dp).fillMaxWidth(), arriving) {
-                val next = play.slide(it)
+                val next = board.driveOut(play.slide(it))
                 val won = next.positions[0] == PARK_EXIT
                 haptic.performHapticFeedback(if (won) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
                 if (won) {
@@ -222,7 +222,7 @@ internal fun ParkGamePage(
             ) { solved ->
                 if (solved) WinButtons(enabled && !panel, restart, onNext, Modifier.testTag("park_solved_row"))
                 else Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Control(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.park_undo), "park_undo", enabled && !out && play.moves > 0) { change(play.undo()) }
                         Control(Icons.Outlined.RestartAlt, stringResource(R.string.park_restart), "park_restart", enabled && !out && play.moves > 0, restart)
                         Control(Icons.Outlined.Lightbulb, stringResource(R.string.park_hint), "park_hint", enabled && !out) {
@@ -235,7 +235,7 @@ internal fun ParkGamePage(
                             }
                         }
                     }
-                    if (level.number == 1 && play.moves == 0) Text(
+                    if (level.id == parkLevels.first().id && play.moves == 0) Text(
                         stringResource(R.string.park_how), Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
                     )
@@ -321,7 +321,7 @@ private fun RowScope.Control(icon: ImageVector, label: String, tag: String, enab
 @Composable
 private fun WinButtons(enabled: Boolean, onAgain: () -> Unit, onNext: (() -> Unit)?, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OliveButton(
             onAgain, Modifier.weight(1f).testTag("park_again"), enabled,
             colors = ButtonDefaults.buttonColors(colors.primaryContainer, colors.onPrimaryContainer),

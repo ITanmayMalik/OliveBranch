@@ -53,6 +53,30 @@ export function resolvePullChainVector(
   };
 }
 
+/**
+ * Decides when a held chain clicks. The first pull has to pass the threshold. After that, moving back up a little
+ * readies it, and the next pull down clicks again, so a held chain works like a real light.
+ */
+export function createPullChainLatch(thresholdPx = PULL_CHAIN_THRESHOLD_PX) {
+  let first = true, ready = true, low = 0, high = 0;
+  return (stretchPx: number): boolean => {
+    if (ready) {
+      low = Math.min(low, stretchPx);
+      if (first ? stretchPx < thresholdPx : stretchPx - low < thresholdPx * 0.55) return false;
+      first = false;
+      ready = false;
+      high = stretchPx;
+      return true;
+    }
+    high = Math.max(high, stretchPx);
+    if (high - stretchPx >= thresholdPx * 0.4) {
+      ready = true;
+      low = stretchPx;
+    }
+    return false;
+  };
+}
+
 export function readAppearance(): AppearanceMode {
   if (temporaryPreference) return temporaryPreference;
   try {
@@ -79,8 +103,30 @@ export function applyAppearance() {
 export function setAppearance(value: AppearanceMode) {
   temporaryPreference = value;
   try { localStorage.setItem(storageKey, value); temporaryPreference = null; } catch { /* Keep the preference for this tab. */ }
-  applyAppearance();
+  fadeToAppearance();
   window.dispatchEvent(new Event(eventName));
+}
+
+let fade: ViewTransition | null = null;
+
+/**
+ * Changes all colours in one step and fades the finished page in as a single layer, which stays smooth on slow
+ * devices. A new pull during a fade ends it and starts the next one straight away.
+ */
+function fadeToAppearance() {
+  const root = document.documentElement;
+  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (still || document.hidden || typeof document.startViewTransition !== "function") return applyAppearance();
+  fade?.skipTransition();
+  root.dataset.fading = "true";
+  const current = document.startViewTransition(applyAppearance);
+  fade = current;
+  current.ready.catch(() => { /* A newer pull replaced this fade. The colours are still applied. */ });
+  void current.finished.catch(() => {}).then(() => {
+    if (fade !== current) return;
+    fade = null;
+    delete root.dataset.fading;
+  });
 }
 
 export function toggleAppearance() {
@@ -129,6 +175,7 @@ export function ThemePullChain() {
   const dragStartRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const draggedRef = useRef(false);
   const toggledInDragRef = useRef(false);
+  const latchRef = useRef(createPullChainLatch());
   const suppressClickRef = useRef(false);
   const timerRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -239,6 +286,7 @@ export function ThemePullChain() {
     dragStartRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
     draggedRef.current = false;
     toggledInDragRef.current = false;
+    latchRef.current = createPullChainLatch();
     suppressClickRef.current = false;
     angVelRef.current = 0;
     prevTimeRef.current = event.timeStamp || performance.now();
@@ -259,6 +307,11 @@ export function ThemePullChain() {
       setIsDragging(true);
     }
     if (draggedRef.current) {
+      // A hand far below the chain takes the grip along, so the chain answers at once when the hand turns back.
+      const length = Math.hypot(dx, REST_LENGTH_PX + dy) || 1;
+      const extra = Math.max(0, length - REST_LENGTH_PX - PULL_CHAIN_THRESHOLD_PX * 2.5);
+      start.x += (dx / length) * extra;
+      start.y += ((REST_LENGTH_PX + dy) / length) * extra;
       const vec = resolvePullChainVector(dx, dy, REST_LENGTH_PX);
       const now = event.timeStamp || performance.now();
       const dtSec = Math.max(0.001, (now - prevTimeRef.current) / 1000);
@@ -272,7 +325,7 @@ export function ThemePullChain() {
       setPullPx(vec.stretchPx);
       setSlackPx(vec.slackCompressionPx);
       setSwayDeg(vec.angleDeg);
-      if (!toggledInDragRef.current && vec.triggered) {
+      if (latchRef.current(length - extra - REST_LENGTH_PX)) {
         toggledInDragRef.current = true;
         setIsArmed(true);
         toggleAppearance();

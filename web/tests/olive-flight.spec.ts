@@ -20,13 +20,13 @@ test("all games stay within the page width and keep controls reachable", async (
       await page.getByRole("button", { name, exact: true }).click();
       const layout = await page.evaluate(() => {
         const game = document
-          .querySelector(".grove-game")!
+          .querySelector(".grove-play")!
           .getBoundingClientRect();
         const main = document
-          .querySelector(".grove-main")!
+          .querySelector(".grove-site-body")!
           .getBoundingClientRect();
         const intro = document
-          .querySelector(".grove-intro")!
+          .querySelector(".grove-home")!
           .getBoundingClientRect();
         const play = document
           .querySelector(".flight-stage, .memory-grid, .crossing-stage")!
@@ -58,7 +58,8 @@ test("all games stay within the page width and keep controls reachable", async (
           mainWidth: main.width,
           gameLeft: game.left,
           gameRight: game.right,
-          mainRight: main.right,
+          // The page keeps a margin around the game panel.
+          mainRight: main.right - parseFloat(getComputedStyle(document.querySelector(".grove-site-body")!).paddingRight),
           introRight: intro.right,
           top: game.top,
           bottom: game.bottom,
@@ -68,8 +69,8 @@ test("all games stay within the page width and keep controls reachable", async (
           playBottom: play.bottom,
           controlsTop: controls.top,
           panelScrolls:
-            document.querySelector<HTMLElement>(".grove-game")!.scrollWidth >
-            document.querySelector<HTMLElement>(".grove-game")!.clientWidth + 1,
+            document.querySelector<HTMLElement>(".grove-play")!.scrollWidth >
+            document.querySelector<HTMLElement>(".grove-play")!.clientWidth + 1,
         };
       });
       expect(layout.scrollWidth).toBeLessThanOrEqual(width);

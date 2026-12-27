@@ -1,0 +1,76 @@
+/* The gold line card: deep olive with a fine gold edge and a gold branch that draws itself once. Dark in both themes. */
+.gold-card {
+  --gold-line: #e6c477;
+  --gold-text: #f3dda1;
+  --gold-done: #e2bd68;
+  --gold-todo: rgba(255, 255, 255, 0.24);
+  /* Everything inside uses light text with gold as the accent. */
+  --ink: #fffdf3;
+  --muted: #dfe5cf;
+  --white: #34421f;
+  --paper: #28331b;
+  --soft: #3f4e2a;
+  --line: rgba(255, 253, 243, 0.2);
+  --control-outline: #c9a65a;
+  --olive: #e2bd68;
+  --olive-hover: #f3dda1;
+  --olive-soft: #4b5c33;
+  --on-olive: #28331b;
+  --focus-ring: #f3dda1;
+  --danger: #ffb4ab;
+  --danger-soft: #5a2620;
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--space-24);
+  border: 1px solid #c9a65a;
+  border-radius: 26px;
+  background: #303d20 linear-gradient(135deg, #4b5c33, #303d20 60%, #28331b);
+  color: var(--ink);
+  text-align: start;
+  box-shadow: 0 10px 24px -8px rgba(40, 51, 27, 0.55);
+}
+:root[data-theme="dark"] .gold-card { box-shadow: none; }
+.gold-card :is(h1, h2, h3) { color: var(--gold-text); }
+.gold-card .button { box-shadow: none; }
+button.gold-card { cursor: pointer; transition: transform 160ms var(--ease-out); }
+button.gold-card:active { transform: scale(0.982); }
+
+.gold-card-branch {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: inline-size;
+}
+/* As tall as the card, up to 1.15 times the size it was drawn at. */
+.gold-card-branch > svg {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  width: auto;
+  height: min(100%, 15.4rem);
+  aspect-ratio: 200 / 214;
+  overflow: visible;
+  fill: var(--gold-line);
+  stroke: none;
+}
+[dir="rtl"] .gold-card-branch > svg { transform: scaleX(-1); }
+.gold-card-leaf { fill: none; stroke: var(--gold-line); stroke-width: 1.7; stroke-linejoin: round; }
+.gold-card-leaf > path { stroke-dasharray: 1 1; animation: gold-branch-draw 1.8s cubic-bezier(0.4, 0, 0.2, 1) backwards; }
+.gold-card-leaf > path + path { stroke-width: 1.1; }
+.gold-card-stalk { fill: none; stroke: var(--gold-line); stroke-width: 1.8; stroke-linecap: round; }
+.gold-card-wood { animation: gold-branch-fill 0.65s ease-in backwards; }
+/* On a narrow card the text needs the whole width, so the branch fades back behind it. */
+@container (max-width: 26rem) {
+  .gold-card-branch > svg { opacity: 0.28; }
+}
+@keyframes gold-branch-draw { from { stroke-dashoffset: 1; } }
+@keyframes gold-branch-fill { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .gold-card-branch *, button.gold-card { animation: none; transition: none; }
+}

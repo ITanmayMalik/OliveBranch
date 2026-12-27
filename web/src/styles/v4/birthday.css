@@ -1,0 +1,250 @@
+/* The date of birth field and its three wheels. */
+
+/* Field: a floated legend is a normal grid item, so it sits where the other labels do. */
+:root .birthday-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+:root .birthday-field > legend {
+  float: left;
+  margin: 0 0 var(--space-8);
+  padding: 0;
+  font-size: var(--text-14);
+  line-height: var(--line-14);
+  font-weight: 600;
+}
+.birthday-field > .error { margin-top: var(--space-8); }
+:root .safe-shell .birthday-field > legend { font-size: var(--text-14); font-weight: 600; line-height: var(--line-14); }
+/* On the sign-up card the label sits on the outline and the field is taller. */
+.setup-group .birthday-field > .birthday-trigger { --field: var(--space-48); --field-corner: 14px; }
+:root .birthday-field > .birthday-trigger.button {
+  justify-content: space-between;
+  gap: var(--space-12);
+  width: 100%;
+  min-height: var(--field, 3rem);
+  margin: 0;
+  padding: 0 var(--space-16) 0 var(--space-16);
+  border: 1px solid var(--control-outline);
+  border-radius: var(--field-corner, var(--radius-control));
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  transform: none;
+}
+:root .birthday-field:not(.field-invalid) > .birthday-trigger.button { box-shadow: none; }
+:root .birthday-field > .birthday-trigger.button:hover { background: color-mix(in srgb, var(--olive) 7%, var(--white)); }
+.birthday-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.birthday-trigger > svg { flex: none; color: var(--olive); }
+.birthday-trigger[data-empty="true"] > span { color: var(--muted); }
+.birthday-field:has(> .birthday-clear) > .birthday-trigger > svg { visibility: hidden; }
+.birthday-field > :is(.birthday-trigger, .birthday-clear) { grid-row: 2; grid-column: 1; }
+.birthday-clear {
+  place-self: center end;
+  display: grid;
+  place-items: center;
+  width: var(--space-48);
+  height: var(--space-48);
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.birthday-clear:hover { color: var(--ink); }
+
+/* Beside its neighbours, not on a row of its own. */
+.safe-shell .form-grid > .birthday-field { grid-column: auto; }
+@media (min-width: 40rem) {
+  :root .organization-settings .birthday-field { grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr); column-gap: var(--space-16); }
+  :root .organization-settings .birthday-field > legend { margin: 0; }
+  .organization-settings .birthday-field > :is(.birthday-trigger, .birthday-clear) { grid-area: 1 / 2; }
+  .organization-settings .birthday-field > .error { grid-column: 2; }
+}
+
+/* Panel. The sign-up page is outside the safe app, so the panel brings the same colours along. */
+:root dialog.modal:has(> .birthday-picker) {
+  --white: #ffffff; --soft: #ecefe9; --line: #dde3d9; --control-outline: #6c7466;
+  --ink: #1f241c; --muted: #51584b; --olive: #435629; --olive-hover: #303d20;
+  --olive-soft: #e0ebd6; --on-olive: #ffffff; --focus-ring: #435629;
+}
+:root[data-theme="dark"] dialog.modal:has(> .birthday-picker) {
+  --white: #1a2c20; --soft: #223a2a; --line: #2f4637; --control-outline: #9db3a2;
+  --ink: #f1f4ee; --muted: #c2d2c5; --olive: #c4de88; --olive-hover: #d5eaa3;
+  --olive-soft: #364f1d; --on-olive: #232d13; --focus-ring: #c4de88;
+}
+:root dialog.modal.modal.modal[open]:has(> .birthday-picker) {
+  --row: var(--space-48);
+  position: fixed;
+  inset: var(--picker-y, 0) auto auto var(--picker-x, 0);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-16);
+  width: min(100% - 1rem, 22rem);
+  max-height: calc(100dvh - 1rem);
+  margin: 0;
+  padding: var(--space-16);
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: 0 18px 44px rgba(18, 30, 14, 0.2), 0 3px 10px rgba(18, 30, 14, 0.1);
+  animation: birthday-in 240ms cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+:root dialog.modal.modal.modal[data-side="top"]:has(> .birthday-picker) { --from: 0.6rem; }
+:root[data-theme="dark"] dialog.modal.modal.modal[open]:has(> .birthday-picker) {
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+}
+:root dialog.modal.modal.modal[open]:has(> .birthday-picker)::backdrop { background: transparent; }
+@keyframes birthday-in { from { opacity: 0; transform: translateY(var(--from, -0.6rem)); } }
+
+/* The date is the visible title; the dialog's own title stays for screen readers. */
+:root dialog.modal.modal:has(> .birthday-picker) > .modal-top {
+  position: absolute;
+  inset: var(--space-16) var(--space-16) auto auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+:root dialog.modal:has(> .birthday-picker) > .modal-top::before { content: none; }
+:root dialog.modal.modal:has(> .birthday-picker) > .modal-top h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:root dialog.modal:has(> .birthday-picker) > .modal-top > .icon-button {
+  width: var(--space-48);
+  height: var(--space-48);
+  border-color: transparent;
+  background: var(--soft);
+  color: var(--ink);
+  box-shadow: none;
+}
+.birthday-picker { display: contents; }
+.birthday-picker > :is(.birthday-date, .birthday-wheels) { grid-column: 1 / -1; }
+.modal .birthday-date {
+  display: flex;
+  align-items: center;
+  min-height: var(--space-48);
+  margin: 0;
+  padding-inline: 0 var(--space-64);
+  color: var(--ink);
+  font-size: var(--text-20);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: var(--line-20);
+}
+:root .birthday-picker > .button.button {
+  grid-column: 1 / -1;
+  min-height: 3rem;
+  margin: 0;
+  border-color: var(--olive);
+  border-radius: 999px;
+  background: var(--olive);
+  color: var(--on-olive);
+  font-size: var(--text-16);
+  line-height: var(--line-16);
+  font-weight: 600;
+}
+:root .birthday-picker > .button.button:hover { border-color: var(--olive-hover); background: var(--olive-hover); }
+/* Private dialogs carry Quick Exit, which shares the row with Done. */
+:root dialog.modal:has(> .modal-exit-bar) > .birthday-picker > .button.button { grid-column: 1; }
+:root dialog.modal:has(> .birthday-picker) > .modal-exit-bar { position: static; grid-column: 2; padding: 0; background: none; }
+:root dialog.modal:has(> .birthday-picker) > .modal-exit-bar > .button { min-height: 3rem; }
+
+/* Wheels */
+.birthday-wheels {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1.6fr 0.8fr 1.1fr;
+  height: calc(var(--row) * 5);
+}
+.birthday-wheels::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(50% - var(--row) / 2) 0 auto;
+  height: var(--row);
+  border-radius: 14px;
+  background: var(--olive-soft);
+}
+.birthday-wheel {
+  position: relative;
+  min-width: 0;
+  overflow: clip;
+  border-radius: 14px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.birthday-wheel:active { cursor: grabbing; }
+.birthday-wheel:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+/* Shows which wheel the number keys turn. */
+.birthday-wheel::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% + var(--row) / 2 - 5px) 30% auto;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--olive);
+  opacity: 0;
+  transition: opacity 160ms;
+}
+.birthday-wheel:focus:not(:focus-visible)::after { opacity: 1; }
+.birthday-wheel > [role="option"] {
+  position: absolute;
+  inset: calc(50% - var(--row) / 2) 0 auto;
+  display: grid;
+  place-items: center;
+  height: var(--row);
+  color: var(--ink);
+  font-size: var(--text-18);
+  line-height: var(--line-18);
+  font-variant-numeric: tabular-nums;
+}
+.birthday-wheel > [aria-selected="true"] { font-weight: 700; }
+.birthday-wheel span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Short windows, or a page zoomed to 200%, show three rows. */
+@media (max-height: 27rem) {
+  .birthday-wheels { height: calc(var(--row) * 3); }
+  :root dialog.modal.modal.modal[open]:has(> .birthday-picker) { gap: var(--space-8); padding-block: var(--space-8); }
+}
+@media (max-width: 40rem) {
+  :root dialog.modal.modal.modal[open]:has(> .birthday-picker) {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    gap: var(--space-16);
+    padding: var(--space-16) var(--space-16) calc(var(--space-16) + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 30px 30px 0 0;
+    animation: sheet-in 380ms cubic-bezier(0.05, 0.7, 0.1, 1);
+  }
+  :root dialog.modal.modal.modal[open]:has(> .birthday-picker)::backdrop { background: rgba(10, 18, 12, 0.42); }
+}
+@media (max-width: 40rem) and (max-height: 27rem) {
+  :root dialog.modal.modal.modal[open]:has(> .birthday-picker) { gap: var(--space-8); padding-block: var(--space-8); }
+}
+/* A zoomed phone: Quick Exit goes under Done. */
+@media (max-width: 21rem) {
+  .birthday-wheel > [role="option"] { font-size: var(--text-16); }
+  .modal .birthday-date { font-size: var(--text-18); line-height: var(--line-18); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root dialog.modal.modal.modal[open]:has(> .birthday-picker) { animation: none; }
+  .birthday-wheel::after { transition: none; }
+}
+@media (forced-colors: active) {
+  .birthday-wheels::before { border: 2px solid Highlight; }
+}

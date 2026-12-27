@@ -1,0 +1,185 @@
+/* Calmer, more serious geometry and restrained colour hierarchy scoped to HotlinesPage only. */
+
+:root .safe-shell .hotlines-page .panel,
+:root .safe-shell .hotlines-page .empty {
+  border-radius: 14px;
+}
+
+/* Header and card kind icons sit in a softly tinted 10px-corner square instead of a scalloped flower. */
+.hotlines-page .hotline-kind-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 10px;
+  border: 1px solid #d2dcd5;
+  background: #e9efe9;
+  color: #2f4335;
+}
+
+.hotlines-page .hotline-title-icon {
+  width: var(--space-48);
+  height: var(--space-48);
+}
+
+:root[data-theme="dark"] .hotlines-page .hotline-kind-icon {
+  border-color: #365041;
+  background: #21362a;
+  color: #cce2cf;
+}
+
+/* Filters, search field, selects, and segmented controls use 10 to 12px corners. */
+:root .safe-shell .hotlines-page .hotline-fields :is(input, select) {
+  border-radius: 10px;
+}
+
+:root:root .safe-shell .hotlines-page .segmented {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #e8ede9;
+}
+
+:root:root[data-theme="dark"] .safe-shell .hotlines-page .segmented {
+  border-color: #334a3c;
+  background: #132219;
+}
+
+:root:root .safe-shell .hotlines-page .segmented::before {
+  border-radius: 10px;
+  background: var(--white);
+  box-shadow: var(--shadow-xs);
+}
+
+:root:root[data-theme="dark"] .safe-shell .hotlines-page .segmented::before {
+  background: #294132;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+:root:root .safe-shell .hotlines-page .segmented > button {
+  border-radius: 10px;
+  color: #3f4b42;
+}
+
+:root:root[data-theme="dark"] .safe-shell .hotlines-page .segmented > button {
+  color: #bdd0c2;
+}
+
+:root:root .safe-shell .hotlines-page .segmented > button:is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"]),
+:root:root[data-theme="dark"] .safe-shell .hotlines-page .segmented > button:is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"]) {
+  color: var(--ink);
+}
+
+/* Buttons get 10 to 12px corners; Call is the one strong green button. */
+:root .safe-shell .hotlines-page .button.button {
+  border-radius: 10px;
+}
+
+:root .safe-shell .hotlines-page .hotline-quick .button.hotline-emergency {
+  border-radius: 12px;
+}
+
+:root .safe-shell .hotlines-page .button.quiet {
+  --btn-bg: #eef2ee;
+  --btn-fg: #26352b;
+  --btn-line: #cfd8d1;
+  --btn-hover: #e2e8e3;
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .safe-shell .hotlines-page .button.quiet {
+  --btn-bg: #203328;
+  --btn-fg: #e2ede5;
+  --btn-line: #364e40;
+  --btn-hover: #294133;
+}
+
+:root .safe-shell .hotlines-page .button.hotline-call {
+  --btn-bg: var(--olive);
+  --btn-fg: var(--on-olive);
+  --btn-line: var(--olive);
+  --btn-hover: var(--olive-hover);
+}
+
+/* Card header: icon stays paired with title; kind chip wraps cleanly on narrow screens. */
+.hotlines-page .hotline-tile-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-12);
+}
+
+.hotlines-page .hotline-tile-title {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-12);
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+
+.safe-shell .hotlines-page .hotline-tile .hotline-name {
+  display: block;
+  text-decoration: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hotlines-page .hotline-place svg {
+  color: var(--muted);
+}
+
+/* Kind and non-24/7 hours are neutral grey-green chips with 10px corners. */
+.safe-shell .hotlines-page .hotline-tile .tag,
+.safe-shell .hotlines-page .hotline-tile .hotline-time {
+  border-radius: 10px;
+  border: 1px solid #d0d9d2;
+  background: #e8ede9;
+  color: #2e3d33;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.safe-shell .hotlines-page .hotline-tile .hotline-time {
+  align-items: flex-start;
+}
+
+.hotlines-page .hotline-tile .hotline-time svg {
+  margin-top: 0.15em;
+}
+
+:root[data-theme="dark"] .safe-shell .hotlines-page .hotline-tile .tag,
+:root[data-theme="dark"] .safe-shell .hotlines-page .hotline-tile .hotline-time {
+  border-color: #354c3e;
+  background: #22352a;
+  color: #d6e4da;
+}
+
+/* Only 24/7 hours stay green. */
+.safe-shell .hotlines-page .hotline-tile .hotline-time.is-24-7 {
+  border-color: #b7cda8;
+  background: var(--tint-mint, #e0ebd6);
+  color: #2c4a21;
+  font-weight: 600;
+}
+
+:root[data-theme="dark"] .safe-shell .hotlines-page .hotline-tile .hotline-time.is-24-7 {
+  border-color: #557835;
+  background: var(--tint-mint, #364f1d);
+  color: var(--solid-mint, #c4de88);
+}
+
+@container (max-width: 22rem) {
+  .hotlines-page .hotline-ways .button {
+    width: 100%;
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:root .safe-shell .hotlines-page .segmented::before,
+  :root:root .safe-shell .hotlines-page .segmented > button,
+  :root .safe-shell .hotlines-page .button {
+    transition: none;
+  }
+}

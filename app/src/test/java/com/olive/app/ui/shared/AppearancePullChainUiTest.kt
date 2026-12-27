@@ -130,6 +130,43 @@ class AppearancePullChainUiTest {
     }
 
     @Test
+    fun heldChainTogglesAgainOnEveryPull() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val preferences = context.getSharedPreferences("olive_appearance", Context.MODE_PRIVATE)
+        val previous = preferences.getString("appearance", null)
+        preferences.edit().putString("appearance", "LIGHT").commit()
+        try {
+            compose.setContent { OliveTheme { AppearancePullChain() } }
+            val chain = compose.onNodeWithTag("appearance_pull_chain")
+            val far = with(compose.density) { 60.dp.toPx() }
+            val expected = listOf("DARK", "LIGHT", "DARK", "LIGHT")
+            chain.performTouchInput { down(center) }
+            expected.forEach { mode ->
+                chain.performTouchInput { moveBy(Offset(0f, far), delayMillis = 40L) }
+                compose.waitForIdle()
+                assertEquals(mode, preferences.getString("appearance", null))
+                // Going back up changes nothing.
+                chain.performTouchInput { moveBy(Offset(0f, -far), delayMillis = 40L) }
+                compose.waitForIdle()
+                assertEquals(mode, preferences.getString("appearance", null))
+            }
+            // Two pulls with no redraw in between still count as two.
+            chain.performTouchInput {
+                moveBy(Offset(0f, far), delayMillis = 16L)
+                moveBy(Offset(0f, -far), delayMillis = 16L)
+                moveBy(Offset(0f, far), delayMillis = 16L)
+                up()
+            }
+            compose.waitForIdle()
+            assertEquals("LIGHT", preferences.getString("appearance", null))
+        } finally {
+            preferences.edit().apply {
+                if (previous == null) remove("appearance") else putString("appearance", previous)
+            }.commit()
+        }
+    }
+
+    @Test
     fun settingsScreensRenderPullChainInsteadOfRadioButtons() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val preferences = context.getSharedPreferences("olive_appearance", Context.MODE_PRIVATE)

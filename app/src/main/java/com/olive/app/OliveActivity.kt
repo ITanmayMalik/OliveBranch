@@ -43,6 +43,7 @@ import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.navigation.SessionScreen
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.user.dashboard.LocalBackgroundLocationPermissionRequest
+import com.olive.app.ui.users.user.dashboard.LocalEmergencyLocationPermissionRequest
 import com.olive.app.ui.users.user.dashboard.LocalLocationPermissionRequest
 import java.util.function.Consumer
 import android.app.Application
@@ -255,7 +256,8 @@ class OliveActivity : FragmentActivity() {
                     if (permissions.hasBackgroundLocation()) null else permissions::requestBackgroundLocation
                 }
             CompositionLocalProvider(
-                LocalLocationPermissionRequest provides permissions::requestLocation,
+                LocalLocationPermissionRequest provides { permissions.requestLocation() },
+                LocalEmergencyLocationPermissionRequest provides { permissions.requestLocation(openSettings = false) },
                 LocalBackgroundLocationPermissionRequest provides backgroundLocationRequest,
             ) {
                 OliveTheme {
@@ -796,14 +798,16 @@ internal class AppPermissions(
      *
      * @return True when request location.
      */
-    suspend fun requestLocation(): Boolean = locationRequests.withLock {
+    suspend fun requestLocation(openSettings: Boolean = true): Boolean = locationRequests.withLock {
         locationResult?.await()
-        hasLocation() || launchLocationRequest {
-            val deniedPermanently = shouldOpenLocationSettings(
-                preferences.getBoolean("location_asked", false),
-                ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.ACCESS_FINE_LOCATION),
-                ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.ACCESS_COARSE_LOCATION),
-            )
+        if (hasLocation()) return@withLock true
+        val deniedPermanently = shouldOpenLocationSettings(
+            preferences.getBoolean("location_asked", false),
+            ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.ACCESS_FINE_LOCATION),
+            ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.ACCESS_COARSE_LOCATION),
+        )
+        if (deniedPermanently && !openSettings) return@withLock false
+        launchLocationRequest {
             if (deniedPermanently) locationSettings.launch(appLocationSettings())
             else {
                 preferences.edit { putBoolean("location_asked", true) }

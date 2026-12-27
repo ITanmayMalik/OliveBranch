@@ -1,0 +1,62 @@
+/* Emergency report PDF styling on document cards and blurred previews. */
+
+.blurred-preview-badge.is-emergency {
+  max-width: calc(100% - var(--space-16));
+  background: #9f1f1f;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+:root[data-theme="dark"] .blurred-preview-badge.is-emergency {
+  background: #a62a26;
+  color: #ffffff;
+}
+
+.documents-page .file-card.is-emergency-pdf {
+  border-color: color-mix(in srgb, var(--danger, #8a1c1c) 32%, var(--card-line, var(--line)));
+}
+
+.documents-page .file-card.is-emergency-pdf .file-foot {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.documents-page .file-emergency-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--space-48);
+  max-width: 100%;
+  min-width: 0;
+  padding: var(--space-8) var(--space-16);
+  border: 1px solid color-mix(in srgb, var(--on-danger-fill, #8a1c1c) 34%, transparent);
+  border-radius: 1.5rem;
+  background: var(--danger-fill, #ffe8e5);
+  color: var(--on-danger-fill, #8a1c1c);
+  font-size: var(--text-14);
+  line-height: var(--line-14);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.documents-page .file-emergency-label svg {
+  flex: none;
+}
+
+:root[data-theme="dark"] .documents-page .file-emergency-label {
+  border-color: #c45b52;
+  background: #5c201c;
+  color: #ffdad5;
+}
+
+@media (max-width: 24rem) {
+  .documents-page .file-emergency-label {
+    padding-inline: var(--space-12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .documents-page .file-card.is-emergency-pdf {
+    animation: none;
+  }
+}

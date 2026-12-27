@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyHistory, emptyProfile, type Event, type Page } from "../../../domain/DomainModels";
 import type { BrowserDocument } from "../../../services/MediaService";
+import { SessionContext } from "../../../session/SessionContext";
 import { installDomMocks, renderWithSession } from "../../../test-utils/domTestHarness";
 
 const mocks = vi.hoisted(() => ({
@@ -17,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   triggerHash: vi.fn(async (phrase: string) => `hash:${phrase}`),
   observePlan: vi.fn(async (..._args: unknown[]) => () => {}),
   register: vi.fn(async (..._args: unknown[]) => {}),
-  savedEntryLink: vi.fn(async (..._args: unknown[]) => "https://yourolivebranch.ca/#savedtoken12345"),
+  sharedEntryLink: vi.fn(async (..._args: unknown[]): Promise<string | null> => "https://yourolivebranch.ca/#savedtoken12345"),
   issueEntryLink: vi.fn(async (..._args: unknown[]) => "https://yourolivebranch.ca/#rotatedtoken12345"),
   getRecoveryStatus: vi.fn(async () => ({ hasKeyset: true, enrolled: false })),
   photo: null as string | null,
@@ -63,7 +64,7 @@ vi.mock("../../../services/MessagingService", () => ({
 }));
 
 vi.mock("../../../services/PrivateEntryLinks", () => ({
-  savedEntryLink: (...args: unknown[]) => mocks.savedEntryLink(...args),
+  sharedEntryLink: (...args: unknown[]) => mocks.sharedEntryLink(...args),
   issueEntryLink: (...args: unknown[]) => mocks.issueEntryLink(...args),
 }));
 
@@ -94,7 +95,7 @@ import SafeApp from "./SafeAppLayout";
 import Home from "./SafeAppDashboard";
 import Profile from "./AccountProfilePage";
 import Settings from "./AccountSettingsPage";
-import Activity, { formatDateTime } from "./ActivityHistoryPage";
+import Activity, { formatDateTime, inDays } from "./ActivityHistoryPage";
 import HotlinesPage from "./HotlinesPage";
 import { SafeMediaViewer } from "./SafeMediaViewer";
 import WalkthroughPage from "./WalkthroughPage";
@@ -125,6 +126,17 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     vi.restoreAllMocks();
   });
 
+  it("hides the link and copy action when this browser only has its own token", async () => {
+    mocks.sharedEntryLink.mockResolvedValueOnce(null);
+    await act(async () => {
+      renderWithSession(<Settings />);
+    });
+    expect(mocks.sharedEntryLink).toHaveBeenCalledWith("uid-1");
+    expect(screen.queryByLabelText("Personal entry link")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Create a replacement link" })).toBeTruthy();
+  });
+
   it("renders SafeAppLayout, auto-launches walkthrough, navigates pages, and handles idle warning", async () => {
     const setPage = vi.fn();
     const quickExit = vi.fn();
@@ -148,15 +160,17 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
 
     await waitFor(() => expect(screen.getByTestId("walkthrough-active-feature")).toBeTruthy());
     expect(screen.getByText(/Your safety plan and backup plan are complete/i)).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("button", { name: "Dismiss" })[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(clearMessage).toHaveBeenCalled();
-
     // Advance, go back, open contents, and start tour from WalkthroughPage.
     fireEvent.click(screen.getByTestId("walkthrough-tour-next"));
     fireEvent.click(screen.getByTestId("walkthrough-tour-prev"));
     fireEvent.click(screen.getByTestId("walkthrough-tour-toc"));
     expect(setPage).toHaveBeenCalledWith("Walkthrough");
+
+    // Page controls are inert until the tour closes.
+    clearMessage.mockClear();
+    fireEvent.click(screen.getAllByRole("button", { name: "Dismiss" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(clearMessage).toHaveBeenCalled();
 
     // Toggle menu, open Settings icon, sign out, and Quick Exit.
     fireEvent.click(screen.getByRole("button", { name: "Navigation" }));
@@ -199,7 +213,7 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     const setPage = vi.fn();
     renderWithSession(<Home />, { profile: emptyProfile("u1", "USER"), setPage });
     fireEvent.click(screen.getByRole("button", { name: /Open safety plan/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Hotlines/i }));
+    fireEvent.click(within(screen.getByRole("region", { name: "Talk to someone" })).getByRole("button", { name: /Hotlines/i }));
     expect(setPage).toHaveBeenCalledWith("SafetyPlan");
     expect(setPage).toHaveBeenCalledWith("Hotlines");
 
@@ -270,6 +284,7 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     );
 
     await waitFor(() => expect(screen.getByText(/Replace your personal link\?/i)).toBeTruthy());
+    expect(await screen.findByDisplayValue("https://yourolivebranch.ca/#savedtoken12345")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Create replacement" }));
     await waitFor(() => expect(mocks.issueEntryLink).toHaveBeenCalledWith("uid-1"));
     expect(screen.getByText("Replacement personal link created.")).toBeTruthy();
@@ -326,9 +341,25 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
       history: { ...emptyHistory(), settings: events, triggers: events },
     });
     fireEvent.click(screen.getByRole("button", { name: "Triggers" }));
-    fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2099-01-01" } });
-    fireEvent.change(screen.getByLabelText("To date"), { target: { value: "2099-01-02" } });
+    expect(screen.queryByText(/A little quiet here/i)).toBeNull();
+    // The first two days of an earlier month, before any of the events.
+    fireEvent.click(screen.getByLabelText("From date"));
+    fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
+    for (const day of ["1", "2"]) fireEvent.click(screen.getAllByText(day, { selector: "td > span" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.getByText(/A little quiet here/i)).toBeTruthy();
+  });
+
+  it("counts activity days in local time, from the first second to the last", () => {
+    const at = (...parts: [number, number, number, number?, number?, number?]) => new Date(...parts).getTime();
+    const day = "2026-12-26";
+    expect(inDays(at(2026, 11, 26, 23, 59, 59), day, day)).toBe(true);
+    expect(inDays(at(2026, 11, 26), day, day)).toBe(true);
+    expect(inDays(at(2026, 11, 25, 23, 59, 59), day, day)).toBe(false);
+    expect(inDays(at(2026, 11, 27), day, day)).toBe(false);
+    // Clocks go back on this day in most of Canada, so it has 25 hours there.
+    expect(inDays(at(2026, 10, 1, 23, 30), "2026-11-01", "2026-11-01")).toBe(true);
+    expect(inDays(at(2020, 0, 1), "", "")).toBe(true);
   });
 
   it("gives every private page one working Quick Exit", () => {
@@ -488,19 +519,117 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     targetEl.remove();
   });
 
+  it("keeps Emergency first and stores Home shortcuts separately for each account", async () => {
+    const profile = emptyProfile("user_one", "USER");
+    renderWithSession(<Settings />, { profile });
+    const group = within(screen.getByRole("region", { name: "Quick menu" }));
+    const switches = group.getAllByRole("switch") as HTMLInputElement[];
+    await waitFor(() => expect(switches[0].disabled).toBe(false));
+    expect(switches.map((input) => input.checked)).toEqual([true, true, true, true, true, false, false, false]);
+    switches.slice(0, 5).forEach((input) => fireEvent.click(input));
+    fireEvent.click(group.getByRole("switch", { name: "Notes & incidents" }));
+    expect(Object.keys(localStorage).some((key) => /^[a-f0-9]{64}$/.test(key) && localStorage.getItem(key) === "64")).toBe(true);
+    cleanup();
+    const labels = () => within(screen.getByRole("region", { name: "Quick menu" })).getAllByRole("button")
+      .map((button) => button.querySelector("strong")?.textContent);
+    renderWithSession(<Home />, { profile });
+    await waitFor(() => expect(labels()).toEqual(["Emergency", "Notes & incidents"]));
+    cleanup();
+    mocks.identity.uid = "uid-2";
+    renderWithSession(<Settings />, { profile: emptyProfile("second", "USER") });
+    const other = within(screen.getByRole("region", { name: "Quick menu" })).getAllByRole("switch") as HTMLInputElement[];
+    await waitFor(() => expect(other[0].disabled).toBe(false));
+    expect(other.map((input) => input.checked)).toEqual([true, true, true, true, true, false, false, false]);
+  });
+
+  function sendEmergency(cloudMode = true) {
+    localStorage.setItem("olive-walkthrough-seen:uid-1", "1");
+    const { session } = renderWithSession(<SafeApp />, {
+      profile: emptyProfile("user_one", "USER"), page: "Activity", cloudMode,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Emergency" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send emergency alert" }));
+    return session;
+  }
+
+  it("explains a failed start and retries only on request", async () => {
+    mocks.submitEmergencyAlert.mockRejectedValueOnce({ code: "auth/network-request-failed" });
+    const session = sendEmergency();
+    const result = within(await screen.findByRole("dialog", { name: "Emergency alert not sent" }));
+    expect(result.getByText("Unable to connect. Check your connection.")).toBeTruthy();
+    expect(result.getByRole("button", { name: "OK" })).toBeTruthy();
+    expect(result.queryByRole("button", { name: "Open Documents" })).toBeNull();
+    expect(session.record).not.toHaveBeenCalled();
+    expect(mocks.submitEmergencyAlert).toHaveBeenCalledOnce();
+    fireEvent.click(result.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("dialog", { name: "Emergency PDF saved" })).toBeTruthy();
+    expect(mocks.submitEmergencyAlert).toHaveBeenCalledTimes(2);
+    expect(session.record).toHaveBeenCalledOnce();
+  });
+
+  it("offers only OK in the local preview result", async () => {
+    const session = sendEmergency(false);
+    const result = within(await screen.findByRole("dialog", { name: "Emergency alert not sent" }));
+    expect(result.getByText("Local preview. No alert was sent.")).toBeTruthy();
+    expect(result.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(result.queryByRole("button", { name: "Open Documents" })).toBeNull();
+    expect(session.record).not.toHaveBeenCalled();
+    fireEvent.click(result.getByRole("button", { name: "OK" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it.each(["Quick Exit", "Sign out"])("closes the permission gate immediately on %s and suppresses the result", async (action) => {
+    let finish!: (value: Awaited<ReturnType<typeof mocks.submitEmergencyAlert>>) => void;
+    mocks.submitEmergencyAlert.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const session = sendEmergency();
+    const { stillOpen } = mocks.submitEmergencyAlert.mock.calls[0][0] as { stillOpen: () => boolean };
+    expect(stillOpen()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: action }));
+    expect(action === "Quick Exit" ? session.quickExit : session.signOut).toHaveBeenCalledOnce();
+    expect(stillOpen()).toBe(false);
+    await act(async () => finish({ emergencyId: "em-2", locationShared: true, pdfAttached: true }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(session.record).not.toHaveBeenCalled();
+  });
+
+  it("shows an unsaved PDF on another page and restores focus on dismissal", async () => {
+    localStorage.setItem("olive-walkthrough-seen:uid-1", "1");
+    let finish!: (value: Awaited<ReturnType<typeof mocks.submitEmergencyAlert>>) => void;
+    mocks.submitEmergencyAlert.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const { session, rerender } = renderWithSession(<SafeApp />, { profile: emptyProfile("user_one", "USER"), page: "Activity" });
+    const trigger = screen.getByRole("button", { name: "Emergency" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: "Send emergency alert" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    rerender(<SessionContext.Provider value={{ ...session, page: "Notes" }}><SafeApp /></SessionContext.Provider>);
+    const heading = screen.getByRole("heading", { name: "Notes & incidents" });
+    expect(document.activeElement).toBe(heading);
+    finish({ emergencyId: "em-2", locationShared: false, pdfAttached: false });
+    const dialog = await screen.findByRole("dialog", { name: "Emergency PDF not saved" });
+    expect(within(dialog).getByText("Administrators were alerted, but the PDF was not saved.")).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Open Documents" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Try again" })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "OK" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(heading);
+  });
+
   it("shows the user emergency button with confirmation flow and hides it for safe contacts", async () => {
     window.localStorage.setItem("olive-walkthrough-seen:uid-1", "1");
     const record = vi.fn(async () => {});
+    const setPage = vi.fn();
     const profile = { ...emptyProfile("user_one", "USER"), fullName: "Alex Rivera" };
 
     renderWithSession(<SafeApp />, {
       profile,
       page: "Home",
       cloudMode: true,
+      setPage,
       record,
     });
 
-    const emergencyButton = screen.getByRole("button", { name: "Emergency" });
+    const emergencyButton = within(screen.getByRole("banner")).getByRole("button", { name: "Emergency" });
     fireEvent.click(emergencyButton);
 
     await waitFor(() => expect(screen.getByTestId("user-emergency-confirm-modal")).toBeTruthy());
@@ -512,9 +641,15 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
 
     await waitFor(() => expect(mocks.submitEmergencyAlert).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(record).toHaveBeenCalledWith("triggers", expect.objectContaining({ action: "Sent emergency alert" })));
-    await waitFor(() =>
-      expect(screen.getByText(/Administrators notified · current location shared · encrypted emergency report PDF saved\./i)).toBeTruthy(),
-    );
+    const result = within(await screen.findByRole("dialog", { name: "Emergency PDF saved" }));
+    expect(result.getByText("Administrators were alerted. The PDF is in Documents.")).toBeTruthy();
+    expect(result.getByRole("button", { name: "Quick Exit" })).toBeTruthy();
+    expect(result.getByRole("button", { name: "OK" })).toBeTruthy();
+    const open = result.getByRole("button", { name: "Open Documents" });
+    expect(document.activeElement).toBe(open);
+    fireEvent.click(open);
+    expect(setPage).toHaveBeenCalledWith("Documents");
+    expect(screen.queryByRole("dialog")).toBeNull();
 
     cleanup();
     mocks.identity = { uid: "uid-2", username: "contact_one", role: "SAFE_CONTACT" };

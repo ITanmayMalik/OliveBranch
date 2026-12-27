@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ListChecks, NotebookPen, Paperclip, ShieldAlert, Upload } from "lucide-react";
 import { useSession } from "../../../session/SessionProvider";
 import { Button, Field, Form, Modal, shakeNamedFields } from "../../../components/SharedComponents";
+import { DateField, TimeField } from "../../../components/DateField";
 import type { Entry } from "../../../domain/DomainModels";
 import { accounts } from "../../../services/AccountService";
 import {
@@ -181,10 +182,10 @@ export function NoteEditor({
           </div>
           {incident && (
             <div className="note-incident-details">
-              <Field label="Date of incident" type="date" value={draft.incidentDate ?? ""}
-                onChange={(event: React.ChangeEvent<HTMLInputElement>) => change({ incidentDate: event.target.value })} />
-              <Field label="Approx. time of incident" type="time" value={draft.incidentTime ?? ""}
-                onChange={(event: React.ChangeEvent<HTMLInputElement>) => change({ incidentTime: event.target.value })} />
+              <DateField label="Date of incident" value={draft.incidentDate ?? ""}
+                onChange={(incidentDate) => change({ incidentDate })} />
+              <TimeField label="Approx. time of incident" value={draft.incidentTime ?? ""}
+                onChange={(incidentTime) => change({ incidentTime })} />
               <IncidentLocationPicker
                 label={draft.incidentLocation ?? ""}
                 latitude={draft.incidentLatitude}

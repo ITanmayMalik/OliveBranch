@@ -110,7 +110,7 @@ internal fun OliveWatchFitnessApp(state: WatchFitnessState) {
                     text = "Olive Fitness",
                     color = WatchAccentLight,
                     fontSize = 14.sp,
-                    lineHeight = 17.sp,
+                    lineHeight = 16.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     modifier = Modifier.semantics { heading() },
@@ -230,13 +230,13 @@ private fun WorkoutButton(running: Boolean, onClick: () -> Unit) {
     ) {
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                if (running) WatchIcons.Finish else WatchIcons.Start, null, Modifier.size(22.dp), tint = content,
+                if (running) WatchIcons.Finish else WatchIcons.Start, null, Modifier.size(24.dp), tint = content,
             )
-            Text(if (running) "Finish" else "Start", fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(if (running) "Finish" else "Start", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }

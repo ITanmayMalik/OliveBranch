@@ -1,19 +1,23 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installDomMocks } from "../test-utils/domTestHarness";
 import { emptyHistory, emptyProfile, type Enrollment, type Profile } from "../domain/DomainModels";
+import Settings from "../users/shared/safe_app/AccountSettingsPage";
+import { Setup } from "../users/shared/auth/AccountSetup";
 import { useSession } from "./SessionContext";
 import { extendIdleTimeoutOptions } from "./useSessionSecurity";
 
 const mocks = vi.hoisted(() => ({
   mockDeviceStore: new Map<string, unknown>(),
+  readDevice: vi.fn(),
   mockAccounts: {
     identity: { uid: "uid-1", username: "user_one", role: "USER" as const } as {
       uid: string;
       username: string;
       role: "USER" | "SAFE_CONTACT" | "STAFF" | "ADMIN";
     } | null,
+    changePin: vi.fn(),
     authenticate: vi.fn(),
     load: vi.fn(),
     unlock: vi.fn(),
@@ -27,7 +31,7 @@ const mocks = vi.hoisted(() => ({
   authCurrentUid: "uid-1" as string | null,
   mockObserveAccountChanges: vi.fn(),
   mockSavedEntryLink: vi.fn(),
-  mockIssueEntryLink: vi.fn(),
+  mockEnsureBrowserEntry: vi.fn(),
   mockVerifyEntryLink: vi.fn(),
   mockClearPreviewCache: vi.fn(),
   mockGetRecoveryStatus: vi.fn(),
@@ -38,7 +42,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../services/LocalDataStore", () => ({
   database: Promise.resolve({
-    get: vi.fn(async (_store: string, key: string) => mocks.mockDeviceStore.get(key)),
+    get: mocks.readDevice,
     put: vi.fn(async (_store: string, value: unknown, key: string) => {
       mocks.mockDeviceStore.set(key, value);
     }),
@@ -66,7 +70,8 @@ vi.mock("../services/AccountService", () => ({
 }));
 
 vi.mock("../services/PrivateEntryLinks", () => ({
-  issueEntryLink: (...args: unknown[]) => mocks.mockIssueEntryLink(...args),
+  sharedEntryLink: async () => null,
+  ensureBrowserEntry: (...args: unknown[]) => mocks.mockEnsureBrowserEntry(...args),
   savedEntryLink: (...args: unknown[]) => mocks.mockSavedEntryLink(...args),
   verifyEntryLink: (...args: unknown[]) => mocks.mockVerifyEntryLink(...args),
   validEntryToken: (token: string) => /^[A-Za-z0-9_-]{8,128}$/.test(token),
@@ -89,7 +94,7 @@ const {
   mockAccounts,
   mockObserveAccountChanges,
   mockSavedEntryLink,
-  mockIssueEntryLink,
+  mockEnsureBrowserEntry,
   mockVerifyEntryLink,
   mockClearPreviewCache,
   mockGetRecoveryStatus,
@@ -111,6 +116,7 @@ const enrollmentFixture: Enrollment = {
 const completeUserProfile: Profile = {
   ...emptyProfile("user_one", "USER"),
   fullName: "Alex Example",
+  address: { ...emptyProfile("user_one", "USER").address, city: "Calgary" },
   dob: "2000-01-01",
   triggerHash: "pin-hash",
 };
@@ -119,13 +125,14 @@ describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
   beforeEach(() => {
     installDomMocks();
     mockDeviceStore.clear();
+    mocks.readDevice.mockImplementation(async (_store: string, key: string) => mockDeviceStore.get(key));
     mocks.authCurrentUid = "uid-1";
     mockAccounts.identity = { uid: "uid-1", username: "user_one", role: "USER" };
     mocks.keysetCurrent = null;
     vi.clearAllMocks();
     mockObserveAccountChanges.mockResolvedValue(() => {});
     mockSavedEntryLink.mockResolvedValue("https://yourolivebranch.ca/#validtoken12345");
-    mockIssueEntryLink.mockResolvedValue("https://yourolivebranch.ca/#newtoken12345");
+    mockEnsureBrowserEntry.mockResolvedValue("https://yourolivebranch.ca/#newtoken12345");
     mockVerifyEntryLink.mockResolvedValue(true);
     mockGetRecoveryStatus.mockResolvedValue({ hasKeyset: true, enrolled: false });
     mockEnrollRecovery.mockResolvedValue(undefined);
@@ -144,12 +151,140 @@ describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
     vi.useRealTimers();
   });
 
+  function session() {
+    mockAccounts.authenticate.mockResolvedValue({ profile: completeUserProfile, history: emptyHistory() });
+    return renderHook(() => useSession(), { wrapper: SessionProvider }).result;
+  }
+
+  function openLink() {
+    window.history.replaceState({}, "", "/#validhash12345");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  }
+
+  it("removes local enrollment before remote sign-out fails and reports the failure", async () => {
+    mockDeviceStore.set("current", enrollmentFixture);
+    const s = session();
+    await waitFor(() => expect(s.current.enrollment).toBeTruthy());
+    act(openLink);
+    expect(s.current.phase).toBe("pin");
+    let enrolledAtSignOut = true;
+    mockAccounts.signOut.mockImplementationOnce(async () => {
+      enrolledAtSignOut = mockDeviceStore.has("current");
+      throw new Error("Sign out failed offline");
+    });
+    await act(async () => s.current.perform(s.current.signOut));
+    expect(enrolledAtSignOut).toBe(false);
+    expect(s.current.enrollment).toBeNull();
+    expect(s.current.hasEntryToken).toBe(false);
+    expect(s.current.phase).toBe("public");
+    expect(s.current.path).toBe("/");
+    expect(s.current.busy).toBe(false);
+    expect(s.current.message).toContain("Sign out failed offline");
+  });
+
+  it.each(["link", "device"])("stays public after Quick Exit during %s verification", async (step) => {
+    mockDeviceStore.set("current", enrollmentFixture);
+    const s = session();
+    await waitFor(() => expect(s.current.enrollment).toBeTruthy());
+    if (step === "link") {
+      act(openLink);
+      mockAccounts.authenticate.mockResolvedValueOnce({ profile: null, history: emptyHistory() });
+      mockVerifyEntryLink.mockImplementationOnce(async () => {
+        s.current.quickExit();
+        return true;
+      });
+    } else {
+      mocks.readDevice.mockImplementationOnce(async () => {
+        s.current.quickExit();
+        return enrollmentFixture;
+      });
+    }
+    await act(async () => s.current.authenticate("user_one", "test", "USER", false));
+    expect(s.current.phase).toBe("public");
+    expect(s.current.hasEntryToken).toBe(false);
+    expect(mockEnsureBrowserEntry).not.toHaveBeenCalled();
+  });
+
+  it("signs out the wrong account and allows a retry without the rejected link", async () => {
+    const s = session();
+    await act(async () => openLink());
+    mockVerifyEntryLink.mockResolvedValueOnce(false);
+    const login = () => s.current.authenticate("user_one", "test", "USER", false);
+    await act(async () => s.current.perform(login));
+    expect(mockAccounts.signOut).toHaveBeenCalledOnce();
+    expect(s.current.hasEntryToken).toBe(false);
+    expect(s.current.message).toContain("another account");
+    await act(async () => s.current.perform(login));
+    expect(mockVerifyEntryLink).toHaveBeenCalledOnce();
+    expect(s.current.phase).toBe("setup");
+  });
+
+  it("uses the new PIN length on the next hash entry without a reload", async () => {
+    mockDeviceStore.set("current", enrollmentFixture);
+    mockAccounts.changePin.mockImplementationOnce(async () => {
+      mockDeviceStore.set("current", { ...enrollmentFixture, pinLength: 4 });
+    });
+    let s!: ReturnType<typeof useSession>;
+    function Probe() {
+      s = useSession();
+      return s.phase === "safe" ? <Settings /> : null;
+    }
+    render(<SessionProvider><Probe /></SessionProvider>);
+    await waitFor(() => expect(s.enrollment?.pinLength).toBe(6));
+    act(openLink);
+    await act(async () => s.unlock("123456"));
+    fireEvent.click(screen.getByText("Browser PIN"));
+    for (const [label, value] of [["Current PIN", "123456"], ["New PIN", "4321"], ["Confirm new PIN", "4321"]])
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Change PIN" })); });
+    expect(mockAccounts.changePin).toHaveBeenCalledOnce();
+    act(() => s.quickExit());
+    act(openLink);
+    expect(s.phase).toBe("pin");
+    expect(s.enrollment?.pinLength).toBe(4);
+  });
+
+  it("ignores a saved link that finishes loading after navigation", async () => {
+    vi.resetModules();
+    window.history.replaceState({}, "", "/entry#open");
+    const provider = await import("./SessionProvider");
+    mockDeviceStore.set("current", enrollmentFixture);
+    let finish!: (link: string) => void;
+    mockSavedEntryLink.mockReturnValueOnce(new Promise<string>((resolve) => { finish = resolve; }));
+    const { result } = renderHook(() => provider.useSession(), { wrapper: provider.SessionProvider });
+    await waitFor(() => expect(mockSavedEntryLink).toHaveBeenCalledWith("uid-1"));
+    act(() => result.current.go("/"));
+    await act(async () => finish("https://example.invalid/#validhash12345"));
+    expect(result.current.phase).toBe("public");
+    expect(result.current.hasEntryToken).toBe(false);
+    expect(mocks.mockAuthStateReady).not.toHaveBeenCalled();
+  });
+
   it("throws when useSession is called outside SessionProvider and extends idle timeout options", () => {
     expect(() => renderHook(() => useSession())).toThrow("Missing session");
     expect(extendIdleTimeoutOptions(60)).toEqual([120, 300, 450]);
     expect(extendIdleTimeoutOptions(300)).toEqual([360, 450]);
     expect(extendIdleTimeoutOptions(450)).toEqual([]);
     expect(extendIdleTimeoutOptions(999)).toEqual([]);
+  });
+
+  it("does not open private pages when the PIN check ends behind another tab", async () => {
+    mockDeviceStore.set("current", enrollmentFixture);
+    let latest!: ReturnType<typeof useSession>;
+    function Probe() { latest = useSession(); return null; }
+    render(<SessionProvider mode="user"><Probe /></SessionProvider>);
+    await waitFor(() => expect(latest.enrollment?.uid).toBe("uid-1"));
+    await act(async () => { await latest.perform(() => latest.beginEntry()); });
+    expect(latest.phase).toBe("pin");
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    try {
+      await act(async () => { await latest.perform(() => latest.unlock("123456")); });
+    } finally {
+      hidden.mockRestore();
+    }
+    expect(latest.phase).toBe("public");
+    expect(latest.profile).toBeNull();
+    expect(mockAccounts.lock).toHaveBeenCalled();
   });
 
   it("handles full user sign-in, entry link, PIN unlock, password recovery, settings, notes, idle lock, and sign-out", async () => {
@@ -159,7 +294,7 @@ describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
     let latest!: ReturnType<typeof useSession>;
     function Probe() {
       latest = useSession();
-      return <div data-testid="phase">{latest.phase}</div>;
+      return latest.phase === "setup" && latest.onboardingProfile?.fullName ? <Setup /> : null;
     }
 
     render(
@@ -218,7 +353,7 @@ describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
     });
     expect(latest.phase).toBe("public");
 
-    // Authenticate into setup when profile is incomplete, then completeSetup -> PIN.
+    // Authenticate into setup when profile is incomplete, then open Home directly.
     mockAccounts.authenticate.mockResolvedValueOnce({
       profile: emptyProfile("user_one", "USER"),
       history: emptyHistory(),
@@ -231,7 +366,10 @@ describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
     await act(async () => {
       await latest.perform(() => latest.completeSetup(completeUserProfile, "123456"));
     });
-    expect(["link", "pin"]).toContain(latest.phase);
+    expect(mockEnsureBrowserEntry).toHaveBeenCalledWith("uid-1");
+    expect(latest.phase).toBe("safe");
+    expect(latest.page).toBe("Home");
+    expect(latest.onboardingProfile).toBeNull();
 
     // Sign out clears enrollment and returns to public phase.
     await act(async () => {
@@ -239,6 +377,21 @@ describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
     });
     expect(latest.phase).toBe("public");
     expect(mockAccounts.signOut).toHaveBeenCalled();
+    expect(mockDeviceStore.has("current")).toBe(false);
+    expect(latest.enrollment).toBeNull();
+
+    const secondProfile = { ...completeUserProfile, username: "user_two" };
+    mocks.authCurrentUid = "uid-2";
+    mockAccounts.identity = { uid: "uid-2", username: "user_two", role: "USER" };
+    mockAccounts.authenticate.mockResolvedValueOnce({ profile: secondProfile, history: emptyHistory() });
+    await act(async () => {
+      await latest.perform(() => latest.authenticate("user_two", "Pass123!", "USER", false));
+    });
+    expect(latest.phase).toBe("setup");
+    expect(latest.onboardingProfile).toEqual(secondProfile);
+    expect(screen.getByLabelText("Browser PIN")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
+    expect(latest.enrollment).toBeNull();
   });
 
   it("handles navigation, hashchange, popstate, visibilitychange, idle timeout, and organization portal mode", async () => {
@@ -249,7 +402,7 @@ describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
     let latest!: ReturnType<typeof useSession>;
     function Probe() {
       latest = useSession();
-      return null;
+      return latest.phase === "setup" ? <Setup /> : null;
     }
 
     const { rerender } = render(
@@ -303,7 +456,16 @@ describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
     await act(async () => {
       await latest.perform(() => latest.authenticate("user_one", "Pass123!", "USER", false));
     });
-    expect(latest.phase).toBe("link");
+    expect(latest.phase).toBe("setup");
+    expect(latest.onboardingProfile).toEqual(completeUserProfile);
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Browser PIN"), { target: { value: "654321" } });
+      fireEvent.change(screen.getByLabelText("Confirm PIN"), { target: { value: "654321" } });
+      fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    });
+    expect(mockAccounts.enroll).toHaveBeenCalledWith(completeUserProfile, "654321");
+    expect(latest.phase).toBe("safe");
+    expect(latest.page).toBe("Home");
 
     await act(async () => {
       window.history.replaceState({}, "", "/#validhash12345");

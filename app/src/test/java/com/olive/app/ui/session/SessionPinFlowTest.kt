@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import java.security.Security
 import java.util.concurrent.Executors
 import org.junit.Assert.*
 import org.junit.Test
@@ -72,6 +73,27 @@ class SessionPinFlowTest {
             assertEquals(SessionScreen.Pin, runtime.state.screen)
             fixture.await { runtime.store.triggerHistory("owner").isNotEmpty() }
             assertEquals(source, runtime.store.triggerHistory("owner").single().source)
+        }
+    }
+
+    @Test
+    fun theSafeAreaStillOpensWhenThePhoneCannotSaveTheEntryHistory() = runBlocking<Unit> {
+        fixture().use { fixture ->
+            val runtime = fixture.runtime
+            val keys = checkNotNull(Security.getProvider("AndroidKeyStore"))
+            Security.removeProvider(keys.name)
+            try {
+                runtime.access.beginDiscreetEntry()
+                val job = checkNotNull(runtime.triggerJob)
+                job.join()
+                assertFalse("A failed save must not end the job with an error", job.isCancelled)
+            } finally {
+                Security.addProvider(keys)
+            }
+            assertEquals(SessionScreen.Pin, runtime.state.screen)
+            assertTrue(runtime.store.triggerHistory("owner").isEmpty())
+            runtime.access.submitPin("123456", runtime.state.pinChallengeVersion)
+            fixture.await { runtime.state.screen == SessionScreen.Safe && !runtime.state.busy }
         }
     }
 

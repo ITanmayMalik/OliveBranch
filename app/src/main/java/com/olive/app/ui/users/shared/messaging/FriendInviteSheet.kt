@@ -120,21 +120,26 @@ internal fun FriendInviteDialog(
     val inviteLabel = stringResource(R.string.friend_invite)
     // Read here because the sheet opens its own window with a separate clipboard owner.
     val clipboard = LocalClipboard.current
-    if (inWindow) {
-        WalkthroughInWindowDialog(
-            dialogTargetId = "friend_invite_dialog",
-            title = { Text(inviteLabel) },
-            onDismiss = onDismiss,
-            confirmButton = { OliveTextButton(onClick = onDismiss) { Text(stringResource(R.string.friend_invite_done)) } },
-            text = {
-                FriendInviteContent(uid, createInvite, observeUnavailable, clipboard = clipboard, cachedInvite = cachedInvite)
-            },
-        )
-    } else InboxSheet(inviteLabel, onDismiss) {
+    InviteSheet(inviteLabel, onDismiss, if (inWindow) "friend_invite_dialog" else null) {
         FriendInviteContent(
             uid, createInvite, observeUnavailable, Modifier.weight(1f, fill = false), clipboard, cachedInvite,
+            sample = inWindow,
         )
         OliveTextButton(onClick = onDismiss) { Text(stringResource(R.string.friend_invite_done)) }
+    }
+}
+
+@Composable
+internal fun InviteSheet(
+    title: String,
+    onDismiss: () -> Unit,
+    target: String?,
+    body: @Composable ColumnScope.() -> Unit,
+) {
+    if (target == null) InboxSheet(title, onDismiss, body)
+    else {
+        val quickExit = LocalInboxQuickExit.current?.let { exit -> { onDismiss(); exit() } }
+        WalkthroughInWindowBottomSheet(target, onDismiss, title, quickExit, body)
     }
 }
 
@@ -142,6 +147,7 @@ internal fun FriendInviteDialog(
  * Invite code and sharing for the sheet and the guided walkthrough. The page is complete from the first
  * frame, and only the code itself waits for the server.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FriendInviteContent(
     uid: String,
@@ -150,19 +156,23 @@ internal fun FriendInviteContent(
     modifier: Modifier = Modifier,
     clipboard: Clipboard = LocalClipboard.current,
     cachedInvite: FriendInvite? = null,
+    sample: Boolean = false,
 ) {
     val context = LocalContext.current
     val openSystem = LocalSafeSystemLauncher.current
     val inviteLabel = stringResource(R.string.friend_invite)
     val scope = rememberCoroutineScope()
-    var invite by remember(uid) { mutableStateOf(cachedInvite) }
-    var busy by remember(uid) { mutableStateOf(cachedInvite == null) }
-    var unavailable by remember(uid) { mutableStateOf(false) }
-    var failure by remember(uid) { mutableStateOf<Exception?>(null) }
-    var refreshing by remember(uid) { mutableStateOf(false) }
+    var invite by remember(uid, sample) {
+        mutableStateOf(if (sample) FriendInvite("SAMPLE22", "", System.currentTimeMillis() + 600_000) else cachedInvite)
+    }
+    var busy by remember(uid, sample) { mutableStateOf(!sample && cachedInvite == null) }
+    var unavailable by remember(uid, sample) { mutableStateOf(false) }
+    var failure by remember(uid, sample) { mutableStateOf<Exception?>(null) }
+    var refreshing by remember(uid, sample) { mutableStateOf(false) }
 
     /** Loads an invite, or replaces it. No code stays visible while this runs or after it fails. */
     suspend fun generate(refresh: Boolean) {
+        if (sample) return
         busy = true
         refreshing = refresh
         failure = null
@@ -178,15 +188,16 @@ internal fun FriendInviteContent(
             busy = false
         }
     }
-    LaunchedEffect(uid) { if (invite == null) generate(false) }
-    LaunchedEffect(invite) {
+    LaunchedEffect(uid, sample) { if (!sample && invite == null) generate(false) }
+    LaunchedEffect(invite, sample) {
+        if (sample) return@LaunchedEffect
         invite?.let {
             delay((it.expiresAt - System.currentTimeMillis()).coerceAtLeast(0))
             unavailable = true
         }
     }
-    DisposableEffect(uid, invite?.code) {
-        val subscription = invite?.let { current ->
+    DisposableEffect(uid, invite?.code, sample) {
+        val subscription = invite?.takeUnless { sample }?.let { current ->
             observeUnavailable(current.code) {
                 if (invite?.code == current.code) unavailable = true
             }
@@ -194,12 +205,13 @@ internal fun FriendInviteContent(
         onDispose { subscription?.close() }
     }
     fun copy(value: String) {
+        if (sample) return
         scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(inviteLabel, value))) }
     }
     val shown = invite?.takeUnless { unavailable }
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
         failure?.let { error -> InboxFailure(
             context.errorWithReason(R.string.fb_errchat_invite_create, error),
@@ -214,7 +226,7 @@ internal fun FriendInviteContent(
             InviteCodeCard(shown)
             OliveButton(
                 onClick = {
-                    shown?.let { value ->
+                    shown?.takeUnless { sample }?.let { value ->
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, value.link)
@@ -223,23 +235,24 @@ internal fun FriendInviteContent(
                     }
                 },
                 enabled = shown != null,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(top = OliveSpace.lg),
             ) {
-                Icon(Icons.Outlined.Share, null, Modifier.size(20.dp))
+                Icon(Icons.Outlined.Share, null, Modifier.size(OliveSpace.xl))
                 Spacer(Modifier.width(OliveSpace.sm))
                 Text(stringResource(R.string.friend_invite_share))
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 OliveOutlinedButton(onClick = { shown?.let { copy(it.code) } }, enabled = shown != null) {
-                    Icon(Icons.Outlined.ContentCopy, null, Modifier.size(20.dp))
+                    Icon(Icons.Outlined.ContentCopy, null, Modifier.size(OliveSpace.xl))
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(stringResource(R.string.friend_invite_copy_code))
                 }
                 OliveOutlinedButton(onClick = { shown?.let { copy(it.link) } }, enabled = shown != null) {
-                    Icon(Icons.Outlined.Link, null, Modifier.size(20.dp))
+                    Icon(Icons.Outlined.Link, null, Modifier.size(OliveSpace.xl))
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(stringResource(R.string.friend_invite_copy_link))
                 }
@@ -250,7 +263,7 @@ internal fun FriendInviteContent(
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Icon(Icons.Outlined.Refresh, null, Modifier.size(20.dp))
+            Icon(Icons.Outlined.Refresh, null, Modifier.size(OliveSpace.xl))
             Spacer(Modifier.width(OliveSpace.sm))
             Text(stringResource(R.string.friend_invite_refresh))
         }
@@ -285,11 +298,11 @@ private fun InviteCodeCard(invite: FriendInvite?) {
             )
             Box(
                 Modifier.fillMaxWidth().background(OliveTint.Gold.soft, MaterialTheme.shapes.large)
-                    .heightIn(min = 72.dp).padding(horizontal = OliveSpace.md, vertical = OliveSpace.md),
+                    .heightIn(min = 64.dp).padding(horizontal = OliveSpace.sm, vertical = OliveSpace.lg),
                 contentAlignment = Alignment.Center,
             ) {
                 if (invite == null) CircularProgressIndicator(
-                    Modifier.size(28.dp).testTag("friend_invite_loading").semantics { contentDescription = loading },
+                    Modifier.size(OliveSpace.section).testTag("friend_invite_loading").semantics { contentDescription = loading },
                     strokeWidth = 3.dp,
                 ) else SelectionContainer {
                     // TalkBack reads single characters instead of a word or a large number.

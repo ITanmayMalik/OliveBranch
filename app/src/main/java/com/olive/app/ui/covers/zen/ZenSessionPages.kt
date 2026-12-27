@@ -169,7 +169,7 @@ private fun ZenBreathRing(pacer: BreathingPacer, motion: Boolean, running: Boole
     ) {
         Box(Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
             ZenTimeRing(left.toFloat() / total, motion && running, Modifier.matchParentSize())
-            Box(Modifier.padding(14.dp)) { content() }
+            Box(Modifier.padding(OliveSpace.lg)) { content() }
         }
         Text(
             DateUtils.formatElapsedTime(left.toLong()),
@@ -379,7 +379,7 @@ private fun ZenScenePicker(selected: ZenScene, enabled: Boolean, onSelect: (ZenS
                         .selectable(chosen, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(scene) })
                         .testTag("zen_scene_${scene.name.lowercase()}").padding(vertical = OliveSpace.xs),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 ) {
                     Box(
                         Modifier.size(72.dp).border(3.dp, if (chosen) colors.primary else Color.Transparent, CircleShape)

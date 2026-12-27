@@ -34,21 +34,21 @@ import com.olive.app.ui.shared.OliveTint
 @Composable
 internal fun OliveHint(text: String, modifier: Modifier = Modifier, tint: OliveTint = OliveTint.Gold) {
     Surface(
-        modifier.fillMaxWidth().padding(vertical = OliveSpace.xs).semantics(mergeDescendants = true) {},
+        modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         shape = RoundedCornerShape(20.dp),
         color = ElevatedPaper,
         contentColor = Ink,
     ) {
         Row(
-            Modifier.padding(horizontal = OliveSpace.md, vertical = 10.dp),
+            Modifier.padding(OliveSpace.lg),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            OliveShapeIcon(Icons.Outlined.Lightbulb, tint, size = 36.dp)
+            OliveShapeIcon(Icons.Outlined.Lightbulb, tint, size = OliveSpace.chapter)
             Text(
                 stringResource(R.string.fb_home_hint, text),
                 Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
             )
         }

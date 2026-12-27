@@ -1,5 +1,13 @@
 /* The one place that decides colours, corners, shadows and motion. */
 :root {
+  /* Space: an 8-point grid. 4 and 12 are half steps, only for the inside of small parts. */
+  --space-4: 0.25rem; --space-8: 0.5rem; --space-12: 0.75rem; --space-16: 1rem; --space-24: 1.5rem;
+  --space-32: 2rem; --space-40: 2.5rem; --space-48: 3rem; --space-64: 4rem; --space-80: 5rem;
+  /* Type: size, then its line height. 14 notes, 16 text, 18 row titles, 20 card titles, 24 sections, 28 to 48 pages. */
+  --text-14: 0.875rem; --text-16: 1rem; --text-18: 1.125rem; --text-20: 1.25rem; --text-24: 1.5rem;
+  --text-28: 1.75rem; --text-32: 2rem; --text-40: 2.5rem; --text-48: 3rem;
+  --line-14: 1.25rem; --line-16: 1.5rem; --line-18: 1.5rem; --line-20: 1.75rem; --line-24: 2rem;
+  --line-28: 2.25rem; --line-32: 2.5rem; --line-40: 3rem; --line-48: 3.5rem;
   --paper: #f8f9fa;
   --white: #ffffff;
   --soft: #f3f4f6;
@@ -65,8 +73,9 @@
 /*
  * Older style sheets name a colour by its old hex value. In the light theme each old green or
  * cream tint now points at a neutral or at the one green. The dark theme sets its own values
- * for the same names in appearance.css.
+ * for the same names in appearance.css, except inside the safe app, which uses its own colours.
  */
+:root[data-theme="dark"]:has(.safe-shell),
 :root:not([data-theme="dark"]) {
   /* Dark green text becomes ink. */
   --tone-14261c: var(--ink);
@@ -237,4 +246,29 @@
   --tone-fbfaf0: #fbfaf0;
   --tone-e9efe6: #e9efe6;
   --tone-dceacb: #dceacb;
+}
+
+/* The safe app has no blue greys: the few tints above that are not variables follow its green. */
+:root:not([data-theme="dark"]):has(.safe-shell) {
+  --tone-283d22: var(--workspace-rail);
+  --tone-2b4c3d: #3d4b2b; --tone-335647: #3d4b2b; --tone-345848: #3d4b2b;
+  --tone-cde0cb: #d3dacb;
+  --tone-dce5ce: var(--track); --tone-dce7d8: var(--track); --tone-dce8d9: var(--track); --tone-dfe8dc: var(--track);
+  --tone-e3e9d7: var(--track); --tone-e4e8d7: var(--track); --tone-dfe7dd: var(--track);
+}
+:root[data-theme="dark"]:has(.safe-shell) {
+  --tone-ffffff: var(--white); --tone-000000: var(--ink); --tone-fdfdf8: var(--white);
+  --tone-283d22: var(--workspace-rail);
+  --tone-2b4c3d: var(--soft); --tone-335647: var(--soft); --tone-345848: var(--soft);
+  --tone-486858: #6f8f78; --tone-587165: var(--line); --tone-739480: #6f8f78;
+  --tone-7f9160: #8aa893; --tone-81936a: #8aa893; --tone-849963: #8aa893; --tone-899970: #8aa893; --tone-8a9a72: #8aa893;
+  --tone-96a87d: #8aa893; --tone-9aa77d: #8aa893; --tone-9cac7e: #8aa893; --tone-a1af84: #8aa893;
+  --tone-bfcec3: var(--muted); --tone-c1ceaf: var(--muted); --tone-c8d9ce: var(--muted); --tone-cbd5cb: var(--muted);
+  --tone-d6e4da: var(--muted); --tone-e1ebd4: var(--muted); --tone-e1ebe0: var(--muted);
+  --tone-f2f6ee: var(--ink); --tone-f6faf3: var(--ink);
+  --tone-cde0cb: #365341;
+  --tone-dce5ce: #2a4433; --tone-dce7d8: #2a4433; --tone-dce8d9: #2a4433; --tone-dfe8dc: #2a4433;
+  --tone-e3e9d7: #2a4433; --tone-e4e8d7: #2a4433; --tone-dfe7dd: #2a4433;
+  --tone-b7cfb0: #5f8f6c;
+  --tone-e3b9ad: #8f4a43;
 }

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_example_chat">Example chat</string>
+    <string name="guide_example_call">Example call</string>
+    <string name="guide_chat_hello">Hi Maya!</string>
+    <string name="guide_chat_free">Free this afternoon?</string>
+    <string name="guide_chat_yes">Yes!</string>
+    <string name="guide_chat_park">By the park?</string>
+    <string name="guide_chat_terrace">Yes, on the terrace.</string>
+    <string name="guide_chat_name">Maya</string>
+    <string name="guide_chat_question">Coffee at three?</string>
+    <string name="guide_chat_reply">Sounds good!</string>
+    <string name="guide_chat_goodbye">See you there!</string>
+    <string name="guide_voice_time">0:06</string>
+    <string name="guide_call_time">01:24</string>
+    <string name="guide_call_title">During a call</string>
+    <string name="guide_call_body">Mute, switch video on or off, or end the call.</string>
+    <string name="guide_tools_title">Chat tools</string>
+    <string name="guide_tools_body">Attach a file, record a voice note or send a message.</string>
+    <string name="guide_buttons_title">Calls</string>
+    <string name="guide_buttons_body">Choose a voice or video call in a chat.</string>
+    <string name="guide_home_feature_grid">Chats, notes, documents, map, check-in timer and fake call.</string>
+    <string name="guide_home_profile_activity">Contacts, account activity, this tour and sign out.</string>
+</resources>

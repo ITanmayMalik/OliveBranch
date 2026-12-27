@@ -105,7 +105,7 @@ internal fun RecordingBadge() {
         border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.2f)),
     ) {
         Row(
-            Modifier.padding(horizontal = OliveSpace.md, vertical = 6.dp),
+            Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
@@ -275,12 +275,12 @@ private fun RowScope.CameraModeButton(
             .clip(OlivePill)
             .selectable(selected = selected, enabled = enabled, role = Role.Tab, onClick = onClick)
             .testTag("camera_mode_${mode.name.lowercase(java.util.Locale.ROOT)}")
-            .padding(horizontal = if (largeText) 4.dp else OliveSpace.sm, vertical = 6.dp),
+            .padding(horizontal = if (largeText) 4.dp else OliveSpace.sm, vertical = OliveSpace.sm),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.CenterHorizontally),
         ) {
             if (!largeText) Icon(
                 when (mode) {

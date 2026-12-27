@@ -1,9 +1,11 @@
 // Ticket owners: choose to wait or get someone new when their staff member has clocked out.
 import { useState } from "react";
+import { Headset } from "lucide-react";
 import { Button, Modal } from "../../../components/SharedComponents";
 import type { Identity } from "../../../domain/DomainModels";
 import { conversationName, type Conversation } from "../../../services/MessagingService";
 import { chooseTicketStaff } from "../../../services/StaffShiftService";
+import { ShapeMark } from "./ShapeMark";
 
 // Remembers which clock outs were already announced, so the popup appears only once each.
 const announced = new Set<string>();
@@ -47,6 +49,7 @@ export function StaffHandoverBar({ conversation, identity }: { conversation: Con
   const waiting = conversation.staffHandoverChoice === "WAIT";
   return (
     <div className="staff-handover">
+      <ShapeMark shape="flower" tint="sky" solid><Headset size={20} /></ShapeMark>
       <p role="status">
         {!clockedOut ? "No staff member is on this ticket right now."
           : !owner ? "The staff member for this chat has clocked out."

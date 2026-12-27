@@ -113,7 +113,7 @@ internal fun IncidentTimeCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
-                OliveIconBadge(Icons.Outlined.CalendarMonth, OliveTileColor.Honey, 42.dp)
+                OliveIconBadge(Icons.Outlined.CalendarMonth, OliveTileColor.Honey, 40.dp)
                 Text(
                     stringResource(R.string.notes_v4_when),
                     style = MaterialTheme.typography.titleMedium,
@@ -161,7 +161,7 @@ internal fun IncidentPlaceCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
-                OliveIconBadge(Icons.Outlined.LocationOn, OliveTileColor.Sky, 42.dp)
+                OliveIconBadge(Icons.Outlined.LocationOn, OliveTileColor.Sky, 40.dp)
                 Text(
                     stringResource(R.string.incident_location),
                     style = MaterialTheme.typography.titleMedium,

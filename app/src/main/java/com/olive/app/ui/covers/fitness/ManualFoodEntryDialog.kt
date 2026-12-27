@@ -196,7 +196,7 @@ internal fun ManualFoodEntryDialog(onDismiss: () -> Unit, onContinue: (Nutrition
                         val columns = if (large) 1 else 2
                         val fields = LabelNutrient.entries.filter { it.required || extras }
                         fields.chunked(columns).forEach { pair ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(FitSpace.sm)) {
                                 pair.forEach { field ->
                                     val value = draft.nutrients[field].orEmpty()
                                     val fieldInvalid = draft.amount(field) == null

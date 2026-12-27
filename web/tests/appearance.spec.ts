@@ -48,6 +48,30 @@ for (const mode of ["LIGHT", "DARK"] as const) {
   });
 }
 
+test("account pages keep the cover pull chain in both themes", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const paint = async (path: string, theme: string) => {
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(page.getByTestId("appearance-pull-chain")).toBeVisible();
+    return page.locator(".pull-chain-svg :is(stop, circle, rect, path)").evaluateAll(nodes =>
+      nodes.map(node => {
+        const { display, fill, stroke, stopColor } = getComputedStyle(node);
+        return [display, fill.replace(/url\(.*?\)/g, "gradient"), stroke, stopColor];
+      }),
+    );
+  };
+  await page.goto("/");
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(mode => localStorage.setItem("olive-appearance", mode), theme.toUpperCase());
+    const cover = await paint("/", theme);
+    expect(cover.length).toBeGreaterThan(0);
+    for (const path of ["/account/sign-in", "/account/create", "/account"]) {
+      expect(await paint(path, theme)).toEqual(cover);
+    }
+  }
+});
+
 test("appearance pull chain works on public cover and download pages too", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
@@ -111,4 +135,24 @@ test("input and outline-button boundaries remain visible in both themes", async 
     });
     expect(failures).toEqual([]);
   }
+});
+
+// Inputs: one held pull that goes down and up again several times. Expected: every pull down switches the light, and going up never does.
+test("a held pull chain switches the light on every pull", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-theme", "light");
+  const box = (await page.locator("button.theme-pull-chain").boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height - 14;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (const theme of ["dark", "light", "dark", "light", "dark"]) {
+    await page.mouse.move(x, y + 55, { steps: 4 });
+    await expect(root).toHaveAttribute("data-theme", theme);
+    await page.mouse.move(x, y, { steps: 4 });
+    await expect(root).toHaveAttribute("data-theme", theme);
+  }
+  await page.mouse.up();
+  await expect(root).toHaveAttribute("data-theme", "dark");
 });

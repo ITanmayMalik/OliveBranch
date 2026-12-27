@@ -10,7 +10,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -133,7 +132,7 @@ internal fun OliveShapeIcon(
     tint: OliveTint,
     shape: Shape = tint.shape,
     modifier: Modifier = Modifier,
-    size: Dp = 56.dp,
+    size: Dp = OliveSpace.control,
     solid: Boolean = false,
 ) {
     Box(modifier.size(size).background(if (solid) tint.fill else tint.soft, shape), contentAlignment = Alignment.Center) {
@@ -169,7 +168,7 @@ internal fun OliveBlock(
         modifier.fillMaxWidth().oliveLayer(OliveLevel.Card, oliveBlockShape()),
         shape = oliveBlockShape(), color = ElevatedPaper, contentColor = Ink,
     ) {
-        Column(Modifier.fillMaxWidth().padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+        Column(Modifier.fillMaxWidth().padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
             if (!title.isNullOrBlank()) {
                 Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = tint.solid)
             }
@@ -188,7 +187,7 @@ internal fun OliveBlock(
 ) {
     OliveActionSurface(onClick = onClick, modifier = modifier, enabled = enabled, shape = oliveBlockShape(), contentColor = Ink) {
         CompositionLocalProvider(LocalOliveInset provides true) {
-            Column(Modifier.fillMaxWidth().padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.md), content = content)
+            Column(Modifier.fillMaxWidth().padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm), content = content)
         }
     }
 }
@@ -201,7 +200,7 @@ internal data class OliveIdea(val text: String, val icon: ImageVector, val tint:
 internal fun OliveIdeas(ideas: List<OliveIdea>, modifier: Modifier = Modifier, title: String? = null) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         if (!title.isNullOrBlank()) {
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
         }
         ideas.forEach { idea ->
             Surface(
@@ -209,11 +208,11 @@ internal fun OliveIdeas(ideas: List<OliveIdea>, modifier: Modifier = Modifier, t
                 shape = oliveBlockShape(), color = idea.tint.soft, contentColor = Ink,
             ) {
                 Row(
-                    Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+                    Modifier.padding(OliveSpace.lg),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
                 ) {
-                    OliveShapeIcon(idea.icon, idea.tint, idea.shape, size = 52.dp, solid = true)
+                    OliveShapeIcon(idea.icon, idea.tint, idea.shape, size = OliveSpace.control, solid = true)
                     Text(idea.text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 }
             }

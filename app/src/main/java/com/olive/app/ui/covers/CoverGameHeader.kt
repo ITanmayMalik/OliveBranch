@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
+import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 
@@ -64,12 +65,12 @@ internal fun CoverGameHeader(
     val slow = remember(normal) { object : ViewConfiguration by normal { override val longPressTimeoutMillis = HOLD_MILLIS } }
     val hold by rememberUpdatedState(onHold)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = OliveSpace.sm),
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) IconButton(onBack, Modifier.size(48.dp).testTag("${tag}_back"), enabled) {
             Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
-        } else Spacer(Modifier.width(4.dp))
+        } else Spacer(Modifier.width(OliveSpace.xs))
         CompositionLocalProvider(LocalViewConfiguration provides slow) {
             Box(
                 Modifier.weight(1f).heightIn(min = 48.dp).pointerInput(enabled) {
@@ -83,13 +84,13 @@ internal fun CoverGameHeader(
                         heading()
                         paneTitle = title
                     },
-                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold,
                 )
             }
         }
         extra()
         IconButton(onSettings, Modifier.size(48.dp).testTag("${tag}_account_settings"), enabled) {
-            Icon(Icons.Outlined.Settings, stringResource(R.string.settings), Modifier.size(26.dp))
+            Icon(Icons.Outlined.Settings, stringResource(R.string.settings), Modifier.size(24.dp))
         }
     }
 }

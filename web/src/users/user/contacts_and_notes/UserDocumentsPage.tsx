@@ -1,10 +1,11 @@
 // Safe-app users: adds, opens, shares and saves private files.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Download, Eye, FileText, FileVideo2, Image, LayoutGrid, MoreVertical, Plus, RefreshCw, Share2 } from "lucide-react";
+import { AlertTriangle, Download, Eye, FileText, FileVideo2, Image, MoreVertical, Music, Plus, RefreshCw, Share2 } from "lucide-react";
 import { useSession } from "../../../session/SessionProvider";
 import { Button, Empty, Modal } from "../../../components/SharedComponents";
 import { BlurredDocumentPreview } from "../../../components/BlurredDocumentPreview";
-import { accounts } from "../../../services/AccountService";
+import { EMERGENCY_PDF_LABEL, formatEmergencyDateTime, isEmergencyReport } from "../../../components/emergencyReport";
+import { accounts, cloudMode } from "../../../services/AccountService";
 import {
   listBrowserDocuments,
   observeBrowserDocuments,
@@ -13,14 +14,18 @@ import {
   uploadBrowserDocument,
   type BrowserDocument,
 } from "../../../services/MediaService";
+import { ShapeMark, type Shape, type Tint } from "../../shared/safe_app/ShapeMark";
 import { SafeMediaViewer } from "../../shared/safe_app/SafeMediaViewer";
 import { DocumentShareDialog } from "./DocumentShareDialog";
+import "./documents-emergency.css";
+
+export { isEmergencyReport };
 
 const FILTERS = [
-  { id: "all", label: "All", icon: LayoutGrid },
-  { id: "photos", label: "Photos", icon: Image },
-  { id: "videos", label: "Videos", icon: FileVideo2 },
-  { id: "files", label: "Files", icon: FileText },
+  { id: "all", label: "All" },
+  { id: "photos", label: "Photos" },
+  { id: "videos", label: "Videos" },
+  { id: "files", label: "Files" },
 ] as const;
 type Filter = (typeof FILTERS)[number]["id"];
 
@@ -30,19 +35,29 @@ function filterOf(document: BrowserDocument): Filter {
   return type.startsWith("video/") ? "videos" : "files";
 }
 
+// The phone's badge for each kind of file.
+function badgeOf({ mimeType, name }: BrowserDocument): { shape: Shape; tint: Tint | "teal"; Icon: typeof FileText } {
+  const type = mimeType.toLowerCase();
+  if (type.startsWith("image/")) return { shape: "flower", tint: "sky", Icon: Image };
+  if (type.startsWith("video/")) return { shape: "square", tint: "lilac", Icon: FileVideo2 };
+  if (type.startsWith("audio/")) return { shape: "circle", tint: "teal", Icon: Music };
+  if (type === "application/pdf" || isEmergencyReport(name, mimeType)) return { shape: "clover", tint: "rose", Icon: FileText };
+  return { shape: "cookie", tint: "sun", Icon: FileText };
+}
+
 const messageOf = (failure: unknown, fallback: string) => (failure instanceof Error ? failure.message : fallback);
 
 // The less used actions for one file, behind three dots.
 function DocumentMenu({ name, disabled, children }: { name: string; disabled: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="document-menu"
+    <div className="file-menu"
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false); }}>
-      <button type="button" className="icon-button document-menu-toggle" aria-label={`More options for ${name}`}
+      <button type="button" className="icon-button file-menu-toggle" aria-label={`More options for ${name}`}
         aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}>
         <MoreVertical size={20} aria-hidden="true" />
       </button>
-      {open && <div className="document-menu-items" onClick={() => setOpen(false)}>{children}</div>}
+      {open && <div className="file-menu-items" onClick={() => setOpen(false)}>{children}</div>}
     </div>
   );
 }
@@ -91,7 +106,8 @@ export function DocumentsPage() {
   };
   useEffect(() => {
     const identity = accounts.identity;
-    if (!identity) {
+    // A browser-only account has no online files to watch.
+    if (!identity || !cloudMode) {
       setLoading(false);
       return;
     }
@@ -169,51 +185,69 @@ export function DocumentsPage() {
     }
   });
   const uploading = uploadProgress !== null;
+  const unavailable = !uid || !cloudMode;
   const shown = documents.filter((document) => filter === "all" || filterOf(document) === filter);
   return (
     <section className="safe-feature-page documents-page">
-      <div className="documents-actions" data-walkthrough-id="documents-upload">
-        <label className={`button documents-add ${session.busy || !uid ? "disabled" : ""}`}>
-          <Plus size={19} aria-hidden="true" /> {uploading ? "Adding your file…" : "Add a file"}
-          <input
-            className="sr-only"
-            type="file"
-            disabled={session.busy || !uid}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) upload(file);
-            }}
-          />
-        </label>
-        <button type="button" className="icon-button documents-refresh" aria-label="Refresh" title="Refresh"
-          disabled={loading} onClick={() => void refresh()}>
-          <RefreshCw size={18} aria-hidden="true" />
-        </button>
-      </div>
-      <div className="documents-filters" role="group" aria-label="Filter files">
-        {FILTERS.map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
-            <Icon size={22} aria-hidden="true" /> {label}
-          </button>
-        ))}
+      <div className="file-toolbar">
+        {cloudMode && (
+          <div className="segmented file-tabs" role="group" aria-label="Filter files">
+            {FILTERS.map(({ id, label }) => (
+              <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="file-actions" data-walkthrough-id="documents-upload">
+          <label className={`button file-add ${session.busy || unavailable ? "disabled" : ""}`}>
+            <Plus size={19} aria-hidden="true" /> {uploading ? "Adding your file…" : "Add a file"}
+            <input
+              className="sr-only"
+              type="file"
+              disabled={session.busy || unavailable}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) upload(file);
+              }}
+            />
+          </label>
+          {cloudMode && (
+            <button type="button" className="icon-button" aria-label="Refresh" title="Refresh"
+              disabled={loading} onClick={() => void refresh()}>
+              <RefreshCw size={18} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="status-banner" role="status">{notice}</p>}
       {uploading && (
         <progress className="progress-bar" aria-label="Upload progress" max={100} value={Math.round(uploadProgress * 100)} />
       )}
-      {loading && documents.length === 0 ? (
+      {!cloudMode ? (
+        <Empty title="Files need an online account">
+          This account is saved only in this browser, so files can’t be added here.
+        </Empty>
+      ) : loading && documents.length === 0 ? (
         <Empty title="Loading your files…" />
       ) : shown.length === 0 ? (
         <Empty title="No files here yet">Add a file to keep it safe here.</Empty>
       ) : (
         <div className="document-grid">
-          {shown.map((document) => {
+          {shown.map((document, index) => {
             const own = document.ownerUid === uid;
             const blocked = !document.approved || session.busy;
+            const emergency = isEmergencyReport(document.name, document.mimeType);
+            const emergencyDateTime = emergency ? formatEmergencyDateTime(document.createdAt) : "";
+            const { shape, tint, Icon } = badgeOf(document);
             return (
-              <article className="panel browser-document" key={document.id}>
+              <article
+                className={`file-card${emergency ? " is-emergency-pdf" : ""}`}
+                key={document.id}
+                style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }}
+              >
                 <button
                   type="button"
                   className="browser-document-preview-button"
@@ -223,48 +257,77 @@ export function DocumentsPage() {
                 >
                   <BlurredDocumentPreview document={document} identity={accounts.identity} showEvidenceBadge />
                 </button>
-                <div className="browser-document-info">
-                  <h3>{document.name}</h3>
-                  <p>
-                    {!document.approved
-                      ? document.approvalMessage
-                      : `${new Date(document.createdAt).toLocaleDateString()}${own ? "" : " · Shared with you"}`}
-                  </p>
+                <div className="file-info">
+                  <ShapeMark shape={shape} tint={tint as Tint} solid>
+                    <Icon size={18} />
+                  </ShapeMark>
+                  <div>
+                    <h3>{document.name}</h3>
+                    {!document.approved ? (
+                      <>
+                        <p>{document.approvalMessage}</p>
+                        <p>Unavailable on this device</p>
+                      </>
+                    ) : emergency ? (
+                      <p>
+                        {EMERGENCY_PDF_LABEL}
+                        {emergencyDateTime && (
+                          <>
+                            {" · "}
+                            <time dateTime={new Date(document.createdAt).toISOString()}>
+                              {emergencyDateTime}
+                            </time>
+                          </>
+                        )}
+                        {own ? "" : " · Shared with you"}
+                      </p>
+                    ) : (
+                      <p>
+                        {`${new Date(document.createdAt).toLocaleDateString()}${own ? "" : " · Shared with you"}`}
+                      </p>
+                    )}
+                  </div>
                 </div>
-                {!document.approved && <p className="document-unavailable">Unavailable on this device</p>}
-                <DocumentMenu name={document.name} disabled={blocked}>
-                  <button type="button" onClick={() => open(document)}>
-                    <Eye size={17} aria-hidden="true" /> Open document
-                  </button>
-                  {own && <>
-                    <button type="button" aria-label={`Share ${document.name}`}
-                      onClick={() => { setNotice(""); setSharing(document); }}>
-                      <Share2 size={17} aria-hidden="true" /> Share
+                <div className="file-foot">
+                  {emergency ? (
+                    <span className="file-emergency-label">
+                      <AlertTriangle size={16} aria-hidden="true" />
+                      <span>{EMERGENCY_PDF_LABEL}</span>
+                    </span>
+                  ) : own ? (
+                    <label className="file-evidence">
+                      <input
+                        type="checkbox"
+                        checked={document.evidence}
+                        disabled={session.busy}
+                        onChange={(event) => {
+                          const evidence = event.target.checked;
+                          void session.perform(async () => {
+                            await setBrowserDocumentEvidence(document.id, evidence);
+                            setDocuments((current) => current.map((item) =>
+                              item.id === document.id ? { ...item, evidence } : item,
+                            ));
+                          });
+                        }}
+                      />
+                      Evidence
+                    </label>
+                  ) : null}
+                  <DocumentMenu name={document.name} disabled={blocked}>
+                    <button type="button" onClick={() => open(document)}>
+                      <Eye size={17} aria-hidden="true" /> Open document
                     </button>
-                    <button type="button" aria-label={`Save ${document.name}`} onClick={() => setSaving(document)}>
-                      <Download size={17} aria-hidden="true" /> Save
-                    </button>
-                  </>}
-                </DocumentMenu>
-                {own && (
-                  <label className="document-evidence-toggle">
-                    <input
-                      type="checkbox"
-                      checked={document.evidence}
-                      disabled={session.busy}
-                      onChange={(event) => {
-                        const evidence = event.target.checked;
-                        void session.perform(async () => {
-                          await setBrowserDocumentEvidence(document.id, evidence);
-                          setDocuments((current) => current.map((item) =>
-                            item.id === document.id ? { ...item, evidence } : item,
-                          ));
-                        });
-                      }}
-                    />
-                    Evidence
-                  </label>
-                )}
+                    {own && <>
+                      <button type="button" aria-label={`Share ${document.name}`}
+                        onClick={() => { setNotice(""); setSharing(document); }}>
+                        <Share2 size={17} aria-hidden="true" /> Share
+                      </button>
+                      <button type="button" aria-label={`Save ${document.name}`} onClick={() => setSaving(document)}>
+                        <Download size={17} aria-hidden="true" /> Save
+                      </button>
+                    </>}
+                  </DocumentMenu>
+                </div>
               </article>
             );
           })}

@@ -171,7 +171,7 @@ internal fun EmailConsentSection(
             )
             Text(
                 uiText(R.string.email_communication_consent),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -391,7 +391,7 @@ internal fun ProfileSetup(session: SessionViewModel) {
 
                 uiText(R.string.ui_safe_entry_cover) -> Column(
                     verticalArrangement = Arrangement.spacedBy(
-                        14.dp
+                        OliveSpace.lg
                     )
                 ) {
                     OnboardingGroup {
@@ -441,11 +441,11 @@ internal fun ProfileSetup(session: SessionViewModel) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                             ) {
-                                OliveAvatar(contact.name, size = 36.dp)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                OliveAvatar(contact.name, size = OliveSpace.chapter)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                                     Text(
                                         contact.name,
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = MaterialTheme.typography.titleMedium,
                                     )
                                     Text(
                                         listOf(contact.relationship, contact.details)

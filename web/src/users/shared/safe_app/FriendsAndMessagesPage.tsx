@@ -1,15 +1,19 @@
 // All safe-app roles: shows friends and direct messages in the web safe app.
 import { FriendInviteControls } from "./FriendInviteControls";
-import { ChatAvatar, chatDay, ChatRow, InboxMenu } from "./InboxParts";
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { ChatAvatar, chatDay, ChatRow, InboxMenu, InboxPeople, MessageBubble, PersonAvatar } from "./InboxParts";
+import { ShapeMark, type Shape, type Tint } from "./ShapeMark";
+import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ChevronRight,
   FileLock2,
   FileText,
+  HeartHandshake,
+  Info,
   MapPin,
   MessageCircle,
   Send,
-  ShieldCheck,
+  TriangleAlert,
 } from "lucide-react";
 import { Button, Empty, Form, Modal } from "../../../components/SharedComponents";
 import { useSession } from "../../../session/SessionProvider";
@@ -22,13 +26,13 @@ import {
 } from "../../../services/MediaService";
 import { loadSharedPrivateEntry } from "../../../services/SharedPrivateEntryService";
 import type { Entry } from "../../../domain/DomainModels";
-import { VoiceMessageBubble, VoiceMessageComposer } from "./VoiceMessages";
+import { VoiceControl, VoiceMessageBubble, VoiceMessageComposer } from "./VoiceMessages";
 import { SafeMediaViewer } from "./SafeMediaViewer";
 import {
   BlurredDocumentPreview,
   NoteAttachmentPreviewGrid,
 } from "../../../components/BlurredDocumentPreview";
-import { sharedMessage } from "./SharedMessageContent";
+import { sharedMessage, type SharedMessage } from "./SharedMessageContent";
 import { StaffClockedOutPopup, StaffHandoverBar } from "./StaffHandover";
 import { useChatDeviceKey, useChatTimeline, useMembershipHistory } from "../useChatTimeline";
 import { useDecryptedFile } from "../useDecryptedFile";
@@ -47,10 +51,159 @@ const chatTabs = [
 type ChatTab = (typeof chatTabs)[number]["id"];
 type InboxView = "chats" | "archived" | "sent";
 
+const sharedMarks: Record<Exclude<SharedMessage["kind"], "voice">, [Shape, Tint, typeof FileText]> = {
+  media: ["clover", "rose", FileLock2],
+  incident: ["clover", "rose", TriangleAlert],
+  note: ["cookie", "sun", FileText],
+  "safety-plan": ["cookie", "mint", HeartHandshake],
+  location: ["circle", "teal", MapPin],
+};
+function SharedMark({ kind }: { kind: SharedMessage["kind"] }) {
+  if (kind === "voice") return null;
+  const [shape, tint, Icon] = sharedMarks[kind];
+  return <ShapeMark shape={shape} tint={tint} solid><Icon size={18} /></ShapeMark>;
+}
+
 const itemTime = (item: ReturnType<typeof useChatTimeline>[number]) =>
   item.kind === "message" ? item.message.clientSentAt : item.event.createdAt;
 
+const itemKey = (item: ReturnType<typeof useChatTimeline>[number]) =>
+  item.kind === "message" ? item.message.id : item.event.id;
+
+function ChatHeading({ avatar, name, subtitle, onBack, onInfo, children }: {
+  avatar: ReactNode;
+  name: string;
+  subtitle: string;
+  onBack?: () => void;
+  onInfo?: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <header className="chat-heading">
+      <button
+        className="icon-button"
+        onClick={onBack}
+        aria-label="Back to conversations"
+      >
+        <ArrowLeft size={22} aria-hidden="true" />
+      </button>
+      {avatar}
+      <div className="chat-heading-title">
+        <h2>{name}</h2>
+        <small>{subtitle}</small>
+      </div>
+      {children}
+      <button type="button" className="icon-button chat-info-open" aria-label="Chat info" aria-haspopup="dialog"
+        onClick={onInfo}>
+        <Info size={22} aria-hidden="true" />
+      </button>
+    </header>
+  );
+}
+
+function ChatLog({ children }: { children: ReactNode }) {
+  return (
+    <div
+      className="chat-messages"
+      aria-label="Conversation messages"
+      role="log"
+      aria-live="polite"
+    >
+      {children}
+    </div>
+  );
+}
+
+function ChatComposer({ children, draft, onChange, disabled, onSubmit }: {
+  children: ReactNode;
+  draft: string;
+  onChange?: (value: string) => void;
+  disabled: boolean;
+  onSubmit?: () => Promise<void>;
+}) {
+  return (
+    <div className="chat-composer-dock">
+      {children}
+      <Form
+        className="chat-compose"
+        onSubmit={onSubmit ?? (async () => {})}
+      >
+        <label className="sr-only" htmlFor="message-draft">
+          Write a message
+        </label>
+        <textarea
+          id="message-draft"
+          value={draft}
+          readOnly={!onChange}
+          onChange={(e) => onChange?.(e.target.value)}
+          maxLength={2000}
+          rows={1}
+          placeholder="Message"
+          required
+        />
+        <Button
+          type="submit"
+          disabled={disabled}
+        >
+          <Send size={20} aria-hidden="true" />
+          <span className="sr-only">Send message</span>
+        </Button>
+      </Form>
+    </div>
+  );
+}
+
+const exampleMessages = [
+  "Walk in the park tomorrow?",
+  "Sounds good. What time?",
+  "How about ten?",
+  "Ten works for me.",
+  "Meet by the fountain?",
+  "Yes, I?ll bring coffee.",
+  "Great, see you there!",
+];
+
+const exampleIdentity = { uid: "example", username: "You", role: "USER" as const };
+
+function exampleThread(start: number): Conversation {
+  return {
+    id: "example-chat", friendshipId: "", type: "DIRECT",
+    participantIds: [exampleIdentity.uid, "sam"],
+    participantUsernames: { [exampleIdentity.uid]: exampleIdentity.username, sam: "Sam" },
+    lastMessage: exampleMessages[exampleMessages.length - 1],
+    updatedAt: start + (exampleMessages.length - 1) * 60_000,
+    ownerUid: "", staffUid: "", adminUid: "", supportOrigin: "", supportTag: "", closedAt: 0,
+  };
+}
+
+function ExampleChat({ start }: { start: number }) {
+  return <>
+    <ChatHeading avatar={<PersonAvatar name="Sam" />} name="Sam" subtitle="Example chat" />
+    <ChatLog>
+      <p className="chat-day">{chatDay(start)}</p>
+      {exampleMessages.map((body, index) => (
+        <MessageBubble key={body} own={index % 2 === 1} follows={false} ends
+          sender={index % 2 ? "You" : "Sam"} time={start + index * 60_000}>
+          <p>{body}</p>
+        </MessageBubble>
+      ))}
+    </ChatLog>
+    <ChatComposer draft="" disabled>
+      <div className="voice-compose"><VoiceControl /></div>
+    </ChatComposer>
+  </>;
+}
+
 export default function Messages() {
+  const wt = useWalkthroughAction();
+  const example = wt.stepId === "chat_in_chat_tools";
+  return <>
+    {example && <span className="sr-only">Example chat with Sam about a walk. Messaging controls are inactive.</span>}
+    <Inbox key={wt.stepId ? "tour" : "live"} example={example} />
+  </>;
+}
+
+function Inbox({ example }: { example: boolean }) {
   const session = useSession();
   const [social, setSocial] = useState<{
     friends: Friend[];
@@ -58,19 +211,11 @@ export default function Messages() {
     outgoing: Request[];
   }>({ friends: [], incoming: [], outgoing: [] });
   const [conversation, setConversation] = useState<Conversation | null>(null);
-  const [chatTab, setChatTab] = useState<ChatTab>("dms");
+  const [selectedTab, setChatTab] = useState<ChatTab>("dms");
   const [view, setView] = useState<InboxView>("chats");
   const wt = useWalkthroughAction();
-  useEffect(() => {
-    if (wt.action?.startsWith("messages_")) setView("chats");
-    if (wt.action === "messages_tab_dms" || wt.action === "messages_open_invite") {
-      setConversation(null);
-      setChatTab("dms");
-    } else if (wt.action === "messages_tab_tickets") {
-      setConversation(null);
-      setChatTab("tickets");
-    }
-  }, [wt.stepId, wt.action]);
+  const touring = Boolean(wt.stepId);
+  const chatTab = touring ? wt.action === "messages_tab_tickets" ? "tickets" : "dms" : selectedTab;
   const tabsId = useId();
   const tabButtons = useRef<Partial<Record<ChatTab, HTMLButtonElement>>>({});
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -78,16 +223,17 @@ export default function Messages() {
 
   const [feedback, setFeedback] = useState("");
   const [draft, setDraft] = useState("");
+  const identity = touring ? exampleIdentity : accounts.identity;
   const roomScope = conversation ? JSON.stringify([
-    accounts.identity?.uid, conversation.id, conversation.participantIds,
+    identity?.uid, conversation.id, conversation.participantIds,
   ]) : "";
   const [room, setRoom] = useState<{ scope: string; key: CryptoKey } | null>(null);
   const roomKey = room?.scope === roomScope ? room.key : null;
-  const media = useDecryptedFile(JSON.stringify([accounts.identity?.uid, conversation?.id]));
+  const media = useDecryptedFile(JSON.stringify([identity?.uid, conversation?.id]));
   const [viewerEntry, setViewerEntry] = useState<Entry | null>(null);
   const messageEnd = useRef<HTMLDivElement>(null);
-  const identity = accounts.identity;
   const deviceKeyAvailable = useChatDeviceKey(conversation?.id, identity?.uid);
+  const [infoFor, setInfoFor] = useState<string>();
   const timeline = useChatTimeline(conversation?.id, identity?.uid, rows);
   const [managingTicket, setManagingTicket] = useState<string>();
   const [removingTicketFriend, setRemovingTicketFriend] = useState(false);
@@ -102,6 +248,7 @@ export default function Messages() {
     event.action === "ADDED" && conversation?.participantIds.includes(event.participantUid) &&
     ![identity?.uid, conversation.staffUid, conversation.adminUid].includes(event.participantUid));
   useEffect(() => {
+    if (touring) return;
     const requested = session.requestedConversation;
     if (!requested || requested.uid !== identity?.uid) return;
     const ticket = conversations.find((item) => item.id === requested.id);
@@ -116,7 +263,7 @@ export default function Messages() {
   }, [timeline, conversation?.id]);
   // Restart secure-message listeners when the signed-in account changes.
   useEffect(() => {
-    if (!cloudMode || !identity) return;
+    if (touring || !cloudMode || !identity) return;
     let active = true;
     const stops: (() => void)[] = [];
     void messaging
@@ -166,7 +313,7 @@ export default function Messages() {
     setRoom(null);
     media.close();
     setViewerEntry(null);
-    if (!conversation || !identity || conversation.participantIds.length < 2) return;
+    if (touring || !conversation || !identity || conversation.participantIds.length < 2) return;
     let active = true;
     let stop: (() => void) | undefined;
     void messaging
@@ -203,9 +350,9 @@ export default function Messages() {
       stop?.();
     };
   }, [roomScope, deviceKeyAvailable]);
-  if (!cloudMode)
+  if (!cloudMode && !touring)
     return (
-      <section className="panel compact-empty-card">
+      <section className="panel messages-offline">
         <Empty
           title="Messages need an online account"
           action={<span className="mode-pill">Browser-only account</span>}
@@ -244,7 +391,19 @@ export default function Messages() {
         );
     });
   };
-  const tabConversations = conversations.filter((item) => (item.type === "SUPPORT") === (chatTab === "tickets"));
+  const openShared = (shared: SharedMessage) => {
+    if (shared.kind === "media") openMedia(shared.id);
+    else if (shared.kind === "incident" || shared.kind === "note") openEntry(shared.id);
+    else if (shared.kind === "safety-plan") session.setPage("SafetyPlan");
+    else if (shared.kind === "location") session.setPage("Location");
+  };
+  const formerStaff = messaging.formerStaffUids(timeline);
+  const sharedItems = timeline.flatMap((item) => {
+    const shared = item.kind === "message" && !item.message.deleted ? sharedMessage(item.message.body) : null;
+    return shared && shared.kind !== "voice" ? [{ key: itemKey(item), shared }] : [];
+  });
+  const start = new Date().setHours(9, 12, 0, 0);
+  const tabConversations = example ? [exampleThread(start)] : conversations.filter((item) => (item.type === "SUPPORT") === (chatTab === "tickets"));
   const activeConversations = tabConversations.filter((item) => !item.closedAt);
   const archivedConversations = tabConversations.filter((item) => item.closedAt);
   function selectTab(tab: ChatTab) {
@@ -263,12 +422,13 @@ export default function Messages() {
       ? [{ label: `Sent requests (${social.outgoing.length})`, onSelect: () => setView("sent") }] : []),
   ];
   return (
-    <div className={`messages-layout ${conversation ? "chat-open" : ""}`}>
+    <div inert={example} className={`messages-layout ${example || conversation ? "chat-open" : ""}`}>
       <aside className="conversation-sidebar">
-        <div className="inbox-heading">
-          <h2>Chats</h2>
+        <div className={`inbox-rail ${chatTab === "dms" ? "" : "is-empty"}`}>
           <FriendInviteControls showButton={chatTab === "dms"} />
-          <InboxMenu key={chatTab} items={menuItems} />
+          {chatTab === "dms" && (
+            <InboxPeople conversations={activeConversations} identity={identity} onOpen={touring ? undefined : setConversation} />
+          )}
         </div>
         <div className="message-tabs" role="tablist" aria-label="Chat type">
           {chatTabs.map(({ id, label }) => (
@@ -297,6 +457,10 @@ export default function Messages() {
             </button>
           ))}
         </div>
+        <div className="inbox-heading">
+          <h2>Chats</h2>
+          <InboxMenu key={chatTab} items={menuItems} />
+        </div>
         {chatTabs.filter(({ id }) => id !== chatTab).map(({ id }) => (
           <div key={id} role="tabpanel" id={`${tabsId}-${id}-panel`} aria-labelledby={`${tabsId}-${id}`} hidden />
         ))}
@@ -310,6 +474,7 @@ export default function Messages() {
             <h3>Friend requests</h3>
             {social.incoming.map((request) => (
               <div className="request-row" key={request.id}>
+                <PersonAvatar name={request.senderUsername} />
                 <strong>@{request.senderUsername}</strong>
                 <div>
                   <Button
@@ -335,6 +500,7 @@ export default function Messages() {
             <h3>Sent requests</h3>
             {social.outgoing.map((request) => (
               <div className="request-row" key={request.id}>
+                <PersonAvatar name={request.recipientUsername} />
                 <strong>@{request.recipientUsername}</strong>
                 <Button
                   variant="outline"
@@ -353,7 +519,7 @@ export default function Messages() {
               {showArchived && <h3>Archived chats</h3>}
               {listed.map((item) => (
                 <ChatRow key={item.id} conversation={item} identity={identity}
-                  selected={conversation?.id === item.id} onOpen={() => setConversation(item)} />
+                  selected={example || conversation?.id === item.id} onOpen={touring ? undefined : () => setConversation(item)} />
               ))}
               {!listed.length && (
                 <p className="help-note">
@@ -366,28 +532,19 @@ export default function Messages() {
         </div>
       </aside>
       <section className="chat-panel">
-        {conversation ? (
+        {example ? <ExampleChat start={start} /> : conversation ? (
           <>
-            <header className="chat-heading">
-              <button
-                className="icon-button"
-                onClick={() => setConversation(null)}
-                aria-label="Back to conversations"
-              >
-                <ArrowLeft size={18} />
-              </button>
-              <ChatAvatar conversation={conversation} identity={identity} />
-              <div className="chat-heading-title">
-                <h2>{messaging.conversationName(conversation, identity)}</h2>
-                <small>{conversation.type === "SUPPORT" ? "Support conversation" : "Direct message"}</small>
-              </div>
+            <ChatHeading avatar={<ChatAvatar conversation={conversation} identity={identity} />}
+              name={messaging.conversationName(conversation, identity)}
+              subtitle={conversation.type === "SUPPORT" ? "Support conversation" : "Direct message"}
+              onBack={() => setConversation(null)} onInfo={() => setInfoFor(conversation.id)}>
               {ownsOpenTicket && (
-                <Button type="button" variant="outline" className="chat-heading-action"
+                <Button type="button" variant="outline"
                   onClick={() => setManagingTicket(isManagingTicket ? undefined : conversation.id)}>
                   {isManagingTicket ? "Hide added friends" : "Manage added friends"}
                 </Button>
               )}
-            </header>
+            </ChatHeading>
             {isManagingTicket && (
               <div className="organization-ticket-actions" aria-label="Friends added to this ticket">
                 {removableFriends.length === 0 && <p className="help-note">No added friends to remove.</p>}
@@ -409,13 +566,7 @@ export default function Messages() {
                 ))}
               </div>
             )}
-            <StaffHandoverBar conversation={conversation} identity={identity} />
-            <div
-              className="chat-messages"
-              aria-label="Conversation messages"
-              role="log"
-              aria-live="polite"
-            >
+            <ChatLog>
               {timeline.map((item, index) => {
                 const previous = timeline[index - 1];
                 const day = chatDay(itemTime(item));
@@ -431,29 +582,27 @@ export default function Messages() {
                 );
                 const { message } = item;
                 const own = message.senderUid === identity.uid;
-                // A run of messages from one person shows the name once.
+                const next = timeline[index + 1];
+                // A run of messages from one person shows the name and the time once.
                 const sameSender = !newDay && previous.kind === "message" && previous.message.senderUid === message.senderUid;
+                const ends = next?.kind !== "message" || next.message.senderUid !== message.senderUid ||
+                  chatDay(itemTime(next)) !== day;
                 const shared = !message.deleted ? sharedMessage(message.body) : null;
-                const icon = shared?.kind === "media" ? <FileLock2 />
-                  : shared?.kind === "incident" ? <ShieldCheck />
-                    : shared?.kind === "location" ? <MapPin /> : <FileText />;
                 return (
                   <Fragment key={message.id}>
                     {dayLabel}
-                    <article className={`chat-bubble ${own ? "own" : ""} ${sameSender ? "follows" : ""}`}>
-                      <small className={own || sameSender ? "sr-only" : undefined}>{messaging.chatSenderName(conversation, message, identity.role, messaging.formerStaffUids(timeline))}</small>
+                    <MessageBubble own={own} follows={sameSender} ends={ends} time={message.clientSentAt}
+                      sender={messaging.chatSenderName(conversation, message, identity.role, formerStaff)}
+                      onUnsend={own && !message.deleted
+                        ? () => void action(() => messaging.unsendMessage(conversation.id, message, identity))
+                        : undefined}>
                       {shared?.kind === "voice" ? (
                         <VoiceMessageBubble key={identity.uid + shared.id} mediaId={shared.id} identity={identity} />
                       ) : shared ? (
                         <button
                           type="button"
                           className={`shared-message-card ${shared.kind === "media" ? "with-preview" : ""}`}
-                          onClick={() => {
-                            if (shared.kind === "media") openMedia(shared.id);
-                            else if (shared.kind === "incident" || shared.kind === "note") openEntry(shared.id);
-                            else if (shared.kind === "safety-plan") session.setPage("SafetyPlan");
-                            else session.setPage("Location");
-                          }}
+                          onClick={() => openShared(shared)}
                         >
                           {shared.kind === "media" && (
                             <BlurredDocumentPreview
@@ -463,7 +612,7 @@ export default function Messages() {
                             />
                           )}
                           <div className="shared-message-row">
-                            {icon}
+                            <SharedMark kind={shared.kind} />
                             <span>
                               <small>{shared.kind.replace("-", " ")}</small>
                               <strong>{shared.title}</strong>
@@ -482,44 +631,37 @@ export default function Messages() {
                           })()}
                         </button>
                       ) : (
-                        <p>{message.deleted ? "Message unsent" : message.body}</p>
+                        <p className={message.deleted ? "is-unsent" : undefined}>{message.deleted ? "Message unsent" : message.body}</p>
                       )}
-                      <footer className="chat-message-meta">
-                        <time>
-                          {new Date(message.clientSentAt).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </time>
-                        {own && !message.deleted && (
-                          <button
-                            type="button"
-                            className="text-link"
-                            onClick={() =>
-                              void action(() =>
-                                messaging.unsendMessage(conversation.id, message, identity),
-                              )
-                            }
-                          >
-                            Unsend
-                          </button>
-                        )}
-                      </footer>
-                    </article>
+                    </MessageBubble>
                   </Fragment>
                 );
               })}
               {!rows.length && (
                 <div className="chat-empty-state">
-                  <MessageCircle />
+                  <ShapeMark shape="flower" tint="sky" solid><MessageCircle size={34} /></ShapeMark>
                   <strong>No messages yet</strong>
                   <span>Send a message when you are ready.</span>
                 </div>
               )}
               <div ref={messageEnd} />
-            </div>
+            </ChatLog>
+            <StaffHandoverBar conversation={conversation} identity={identity} />
             {!conversation.closedAt && (
-              <div className="chat-composer-dock">
+              <ChatComposer draft={draft} onChange={setDraft}
+                disabled={session.busy || !draft.trim() || !roomKey || conversation.participantIds.length < 2}
+                onSubmit={async () => {
+                  await action(async () => {
+                    await messaging.sendMessage(
+                      conversation.id,
+                      identity,
+                      draft,
+                      roomKey!,
+                    );
+                    setDraft("");
+                  });
+                }}
+              >
                 <VoiceMessageComposer
                   key={`${identity.uid}:${conversation.id}`}
                   identity={identity}
@@ -527,41 +669,7 @@ export default function Messages() {
                   roomKey={roomKey}
                   disabled={session.busy || !roomKey || conversation.participantIds.length < 2}
                 />
-                <Form
-                  className="chat-compose"
-                  onSubmit={async () => {
-                    await action(async () => {
-                      await messaging.sendMessage(
-                        conversation.id,
-                        identity,
-                        draft,
-                        roomKey!,
-                      );
-                      setDraft("");
-                    });
-                  }}
-                >
-                  <label className="sr-only" htmlFor="message-draft">
-                    Write a message
-                  </label>
-                  <textarea
-                    id="message-draft"
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    maxLength={2000}
-                    rows={1}
-                    placeholder="Message"
-                    required
-                  />
-                  <Button
-                    type="submit"
-                    disabled={session.busy || !draft.trim() || !roomKey || Boolean(conversation.closedAt) || conversation.participantIds.length < 2}
-                  >
-                    <Send size={18} aria-hidden="true" />
-                    <span className="sr-only">Send message</span>
-                  </Button>
-                </Form>
-              </div>
+              </ChatComposer>
             )}
           </>
         ) : (
@@ -575,6 +683,49 @@ export default function Messages() {
         <p className="form-error message-feedback" role="status">
           {feedback}
         </p>
+      )}
+      {conversation && infoFor === conversation.id && (
+        <Modal title="Chat info" onClose={() => setInfoFor(undefined)}>
+          <div className="chat-info">
+            <div className="chat-info-top">
+              <ChatAvatar conversation={conversation} identity={identity} />
+              <strong>{messaging.conversationName(conversation, identity)}</strong>
+              <span>{conversation.participantIds.length === 1 ? "1 person" : `${conversation.participantIds.length} people`}</span>
+            </div>
+            <section>
+              <h3>People in this chat</h3>
+              <ul className="chat-info-list">
+                {conversation.participantIds.map((uid) => {
+                  const name = messaging.chatSenderName(conversation, {
+                    senderUid: uid, senderUsername: conversation.participantUsernames[uid] || "Chat member",
+                  }, identity.role, formerStaff);
+                  return (
+                    <li key={uid}>
+                      <PersonAvatar name={name} />
+                      <span><strong>{name}</strong>{uid === identity.uid && <small>You</small>}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+            <section>
+              <h3>Shared items</h3>
+              {sharedItems.length ? (
+                <ul className="chat-info-list">
+                  {sharedItems.map(({ key, shared }) => (
+                    <li key={key}>
+                      <button type="button" onClick={() => { setInfoFor(undefined); openShared(shared); }}>
+                        <SharedMark kind={shared.kind} />
+                        <span><strong>{shared.title}</strong></span>
+                        <ChevronRight size={20} aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p>Nothing shared yet.</p>}
+            </section>
+          </div>
+        </Modal>
       )}
       {!wt.stepId && <StaffClockedOutPopup conversations={conversations} identity={identity} />}
       {media.file && (

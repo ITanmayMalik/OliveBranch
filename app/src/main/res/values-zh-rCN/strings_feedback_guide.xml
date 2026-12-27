@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_example_chat">聊天示例</string>
+    <string name="guide_example_call">通话示例</string>
+    <string name="guide_chat_hello">小雅，你好！</string>
+    <string name="guide_chat_free">今天下午有空吗？</string>
+    <string name="guide_chat_yes">有啊！</string>
+    <string name="guide_chat_park">公园旁边那家吗？</string>
+    <string name="guide_chat_terrace">对，坐露台吧。</string>
+    <string name="guide_chat_name">小雅</string>
+    <string name="guide_chat_question">三点喝咖啡吗？</string>
+    <string name="guide_chat_reply">好啊！</string>
+    <string name="guide_chat_goodbye">到时候见！</string>
+    <string name="guide_voice_time">0:06</string>
+    <string name="guide_call_time">01:24</string>
+    <string name="guide_call_title">通话中</string>
+    <string name="guide_call_body">可以静音、开启或关闭视频，也可以挂断。</string>
+    <string name="guide_tools_title">聊天工具</string>
+    <string name="guide_tools_body">添加附件、录制语音或发送消息。</string>
+    <string name="guide_buttons_title">通话</string>
+    <string name="guide_buttons_body">在聊天中选择语音或视频通话。</string>
+    <string name="guide_home_feature_grid">聊天、笔记、文档、地图、平安计时和模拟来电。</string>
+    <string name="guide_home_profile_activity">联系人、账号活动、本导览和退出登录。</string>
+</resources>

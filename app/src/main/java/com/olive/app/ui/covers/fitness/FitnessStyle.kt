@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.OliveArrive
 import com.olive.app.ui.shared.OliveTextButton
@@ -89,12 +90,12 @@ internal const val FIT_REVEAL_MS = 450
 
 /** Gaps used across the fitness pages. */
 internal object FitSpace {
-    val xs = 4.dp
-    val sm = 8.dp
-    val md = 12.dp
-    val lg = 16.dp
-    val xl = 20.dp
-    val section = 28.dp
+    val xs = OliveSpace.xs
+    val sm = OliveSpace.sm
+    val md = OliveSpace.md
+    val lg = OliveSpace.lg
+    val xl = OliveSpace.xl
+    val section = OliveSpace.section
 }
 
 /** Corner shapes used across the fitness pages. */
@@ -268,7 +269,7 @@ internal fun FitButton(
     tone: FitTone = FitTone.Leaf,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
-) = FitSolidButton(onClick, modifier.heightIn(min = 52.dp), enabled, tone.fill, tone.onFill, 0.dp, contentPadding, content)
+) = FitSolidButton(onClick, modifier.heightIn(min = 48.dp), enabled, tone.fill, tone.onFill, 0.dp, contentPadding, content)
 
 /** Second action: one solid pale colour on a softer shadow. */
 @Composable
@@ -334,8 +335,8 @@ internal fun FitIconBadge(icon: ImageVector, tone: FitTone, modifier: Modifier =
 @Composable
 internal fun FitChip(text: String, tone: FitTone, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     Row(
-        modifier.clip(CircleShape).background(tone.soft).padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier.clip(CircleShape).background(tone.soft).padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = tone.solid)
@@ -358,7 +359,7 @@ internal fun FitSectionHeader(
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             title, Modifier.weight(1f).semantics { heading() }, color = FitColors.ink,
-            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
         )
         if (action != null && onAction != null) OliveTextButton(onClick = onAction) { Text(action) }
     }
@@ -529,7 +530,7 @@ internal fun FitBarChart(
     }
     Column(
         modifier.fillMaxWidth().clearAndSetSemantics { if (description != null) contentDescription = description },
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
         Canvas(Modifier.fillMaxWidth().height(chartHeight).then(touch)) {
             if (values.isEmpty()) return@Canvas

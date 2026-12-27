@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_pdf_saved">Emergency PDF saved</string>
+    <string name="fb_pdf_failed">Emergency PDF not saved</string>
+    <string name="fb_open_documents">Open Documents</string>
+    <string name="fb_quick_menu">Quick menu</string>
+    <string name="fb_choose_shortcuts">Choose your shortcuts</string>
+    <string name="fb_emergency_first">Emergency always stays first.</string>
+    <string name="fb_install_name">In Android\'s list, this app is called \"%1$s\".</string>
+</resources>

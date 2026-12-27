@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
@@ -95,7 +94,7 @@ internal fun SafeContactProfile(session: SessionViewModel, profile: UserProfile)
  */
 @Composable
 internal fun SafeContactIdentityCard(profile: UserProfile, onClick: () -> Unit) {
-    val avatarSize = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) 52.dp else 64.dp
+    val avatarSize = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) 48.dp else 64.dp
     OliveBlock(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().testTag("safe_contact_identity"),
@@ -108,7 +107,7 @@ internal fun SafeContactIdentityCard(profile: UserProfile, onClick: () -> Unit) 
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                 Text(
                     profile.fullName.ifBlank { profile.username },
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleLarge,
                 )
                 Text(
                     "@${profile.username}",

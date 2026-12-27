@@ -19,15 +19,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 
 /** Switch with a tick while it is on, so its state never depends on colour alone. */
 @Composable
@@ -55,7 +51,7 @@ internal fun OliveProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
     tint: OliveTint = OliveTint.Olive,
-    height: Dp = 10.dp,
+    height: Dp = OliveSpace.sm,
 ) {
     val target = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
     val shown = animateFloatAsState(

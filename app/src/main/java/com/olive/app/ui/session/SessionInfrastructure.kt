@@ -174,6 +174,22 @@ internal class SessionAccess(private val runtime: SessionRuntime) {
     }
 
     /**
+     * Saves who opened the private area in the background. A phone that cannot save it, such as one with no
+     * storage left, must still show the PIN screen instead of closing the app.
+     */
+    private fun recordEntry(uid: String, event: TriggerEvent): Job = with(runtime) {
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                store.recordTrigger(uid, event)
+                history.queueHistorySync()
+            }.onFailure {
+                if (it is CancellationException) throw it
+                android.util.Log.w("OliveCover", "Could not record the entry", it)
+            }
+        }
+    }
+
+    /**
      * Opens trigger.
      *
      * @return True when open trigger.
@@ -192,10 +208,7 @@ internal class SessionAccess(private val runtime: SessionRuntime) {
                             CoverType.FITNESS -> "Olive search"
                         })
                     activeTriggerId = event.id
-                    triggerJob = scope.launch(Dispatchers.IO) {
-                        store.recordTrigger(device.uid, event)
-                        history.queueHistorySync()
-                    }
+                    triggerJob = recordEntry(device.uid, event)
                     pinChallengeVersion++
                     message = null
                     screen = SessionScreen.Pin
@@ -222,10 +235,7 @@ internal class SessionAccess(private val runtime: SessionRuntime) {
                 if (device.role != AccountRole.USER) return
                 val event = TriggerEvent(source = source)
                 activeTriggerId = event.id
-                triggerJob = scope.launch(Dispatchers.IO) {
-                    store.recordTrigger(device.uid, event)
-                    history.queueHistorySync()
-                }
+                triggerJob = recordEntry(device.uid, event)
                 pinChallengeVersion++
                 message = null
                 screen = SessionScreen.Pin

@@ -2,45 +2,26 @@
 package com.olive.app.ui.users.user.dashboard
 
 import com.olive.app.ui.shared.failureText
-import com.olive.app.ui.shared.OliveFloatingActionButton as FloatingActionButton
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.AccountIdentity
-import com.olive.app.data.account.AccountRole
-import com.olive.app.data.account.UserProfile
 import com.olive.app.data.messaging.ChatConversation
 import com.olive.app.data.location.DeviceLocation
 import com.olive.app.ui.shared.*
-import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.users.safecontact.SharedEntryViewer
 import com.olive.app.ui.users.shared.camera.CameraScreen
 import com.olive.app.ui.users.shared.messaging.MessagesScreen
@@ -53,6 +34,9 @@ import com.olive.app.ui.users.user.documents.EmergencyReportLocation
 import com.olive.app.ui.users.user.documents.SafetyDocumentsScreen
 import com.olive.app.ui.users.user.location.LocationMapScreen
 import com.olive.app.ui.users.user.notes.PrivateNotes
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -161,21 +145,21 @@ private fun StaffHelpScreen(session: SessionViewModel) {
         stringResource(R.string.support_staff_help), session.navigation::back, "staff_help_back",
         stringResource(R.string.support_staff_search_help),
     ) {
-        // The sky block holds the status. White action cards sit on top of it.
+        // The sky block keeps the status and its actions together.
         OliveBlock(OliveTint.Sky) {
             val assigned = newest?.staffUid?.isNotBlank() == true || controller.staffUid.isNotBlank()
             val searching = !assigned
             if (searching && controller.error == null) Surface(
                 shape = oliveCorners(28.dp), color = ElevatedPaper, modifier = Modifier.fillMaxWidth(),
             ) {
-                LoadingSkeleton(SkeletonLayout.SupportAssignment, Modifier.fillMaxWidth().padding(16.dp))
+                LoadingSkeleton(SkeletonLayout.SupportAssignment, Modifier.fillMaxWidth().padding(OliveSpace.lg))
             }
             // An error replaces the searching status, so nobody waits for help that is not coming.
             if (!searching || controller.error == null) Text(
                 if (!assigned) stringResource(R.string.support_looking_for_staff)
                 else stringResource(R.string.chat_staff_assigned),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center
             )
             controller.error?.let { OliveNotice(stringResource(it), icon = Icons.Outlined.Info) }
@@ -185,23 +169,16 @@ private fun StaffHelpScreen(session: SessionViewModel) {
                     session.navigation.openSafePage(SafePage.Messages)
                     session.messages.openConversation(newest)
                 },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("open_staff_ticket"),
+                modifier = Modifier.fillMaxWidth().heightIn(min = OliveSpace.control).testTag("open_staff_ticket"),
             ) { Text(stringResource(R.string.chat_open_ticket, newest.ticketNumber())) }
-            // Show the matching status after the user requests staff help.
-            if (controller.requested) Surface(
-                shape = oliveCorners(28.dp), color = ElevatedPaper, modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(OliveSpace.md)) {
-                    OutlinedButton(
-                        onClick = {
-                            controller.cancelRequest()
-                            session.navigation.back()
-                        },
-                        enabled = controller.saving == 0,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("cancel_staff_help")
-                    ) { Text(stringResource(R.string.support_cancel_staff_request)) }
-                }
-            }
+            if (controller.requested) OutlinedButton(
+                onClick = {
+                    controller.cancelRequest()
+                    session.navigation.back()
+                },
+                enabled = controller.saving == 0,
+                modifier = Modifier.fillMaxWidth().heightIn(min = OliveSpace.control).testTag("cancel_staff_help"),
+            ) { Text(stringResource(R.string.support_cancel_staff_request)) }
         }
         // Plain hint lines, so nothing here looks tappable.
         OliveHint(
@@ -212,59 +189,60 @@ private fun StaffHelpScreen(session: SessionViewModel) {
     }
 }
 
+internal data class EmergencyResult(val saved: Boolean, val message: String)
+
 @Composable
-internal fun EmergencyActions(session: SessionViewModel,
-    content: @Composable (report: () -> Unit, busy: Boolean, result: String?, dismiss: () -> Unit) -> Unit) {
+internal fun EmergencyActions(
+    session: SessionViewModel,
+    content: @Composable (report: () -> Unit, busy: Boolean, result: EmergencyResult?, dismiss: () -> Unit) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var resultMessage by remember { mutableStateOf<String?>(null) }
-    var emergencyExportBusy by remember { mutableStateOf(false) }
-    val emergencySavedMessage = stringResource(R.string.emergency_report_saved)
-    val emergencyVerificationFailureMessage = stringResource(R.string.emergency_report_device_verification_failed)
+    val requestLocation = LocalEmergencyLocationPermissionRequest.current
+    var result by remember(session.coverAccountId, session.coverReset, session.screen) { mutableStateOf<EmergencyResult?>(null) }
+    var busy by remember(session.coverAccountId, session.coverReset, session.screen) { mutableStateOf(false) }
 
-    /**
-     * The emergency action adds the completed report to the user's encrypted Documents list.
-     */
     fun createEmergencyReport() {
-        if (emergencyExportBusy) return
+        if (busy || session.screen != SessionScreen.Safe) return
         val profile = session.profile ?: return
         val ownerUid = session.coverAccountId ?: return
-        emergencyExportBusy = true
-        scope.launch {
-            if (!session.localMode) {
-                runCatching {
-                    com.olive.app.location.AdminLocationService.start(context, ownerUid, profile.fullName)
-                }
+        fun stillOpen() = scope.isActive && session.screen == SessionScreen.Safe && session.coverAccountId == ownerUid
+        fun startLocation() {
+            if (!session.localMode) runCatching {
+                com.olive.app.location.AdminLocationService.start(context, ownerUid, profile.fullName)
             }
-            session.documents.createEmergencyReport(
-                identity = AccountIdentity(ownerUid, session.coverUsername),
-                profile = profile,
-                entries = session.privateEntries,
-                location = {
+        }
+        busy = true
+        startLocation()
+        session.documents.createEmergencyReport(
+            identity = AccountIdentity(ownerUid, session.coverUsername),
+            profile = profile,
+            entries = session.privateEntries,
+            // The controller sends the alert before asking for this optional location.
+            location = {
+                try {
+                    // Only someone still in the private area is asked. After a Quick Exit a place already allowed is still used.
+                    if (stillOpen() && requestLocation() && stillOpen()) startLocation()
                     DeviceLocation.currentCoordinates(context)?.let {
                         EmergencyReportLocation(it.latitude, it.longitude, it.accuracy, it.timestamp)
                     }
-                },
-            ) { result ->
-                emergencyExportBusy = false
-                resultMessage = result.fold({ emergencySavedMessage }) { error ->
-                    if (error is com.olive.app.data.media.MediaDeviceVerificationException)
-                        emergencyVerificationFailureMessage else context.failureText(R.string.ft_emergency_failed, error)
+                } catch (_: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    null
                 }
+            },
+        ) { outcome ->
+            busy = false
+            if (stillOpen()) {
+                val message = outcome.fold({ context.getString(R.string.emergency_report_saved) }) { error ->
+                    if (error is com.olive.app.data.media.MediaDeviceVerificationException)
+                        context.getString(R.string.emergency_report_device_verification_failed)
+                    else context.failureText(R.string.ft_emergency_failed, error)
+                }
+                result = EmergencyResult(outcome.isSuccess, message)
             }
         }
     }
 
-    val requestLocationPermission = LocalLocationPermissionRequest.current
-    /**
-     * Starts emergency report.
-     */
-    fun beginEmergencyReport() {
-        scope.launch {
-            requestLocationPermission()
-            if (session.screen == SessionScreen.Safe) createEmergencyReport()
-        }
-    }
-
-    content(::beginEmergencyReport, emergencyExportBusy, resultMessage) { resultMessage = null }
+    content(::createEmergencyReport, busy, result) { result = null }
 }

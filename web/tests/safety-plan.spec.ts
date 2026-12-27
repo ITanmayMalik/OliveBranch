@@ -309,7 +309,8 @@ test("ticket owners open shared records, manage invited friends and can unsend t
   await page.getByRole("textbox", { name: "Write a message" }).fill("Synthetic reply");
   await page.getByRole("button", { name: "Send message" }).click();
   const reply = log.locator("article").filter({ hasText: "Synthetic reply" });
-  await reply.getByRole("button", { name: "Unsend" }).click();
+  await reply.getByText("Synthetic reply").click({ button: "right" });
+  await page.getByRole("button", { name: "Unsend" }).click();
   await expect(reply).toHaveCount(0);
   await page.getByRole("button", { name: "Back to conversations" }).click();
   await expect(page.getByText("Select a ticket chat")).toBeVisible();
@@ -322,7 +323,10 @@ test("administrator filters accounts and confirms deletion only for eligible rec
   await expect(page.getByRole("heading", { name: "Accounts", exact: true })).toBeFocused();
   const results = page.getByRole("region", { name: "Account results" });
   const row = (username: string) => results.getByRole("row").filter({ hasText: "@" + username });
+  const openActions = (username: string) => row(username).getByRole("button", { name: "Actions for @" + username }).click();
+  await openActions("main_admin");
   await expect(row("main_admin").getByRole("button", { name: "Delete" })).toBeDisabled();
+  await page.keyboard.press("Escape");
   await page.getByLabel("Profile status").selectOption("required");
   await expect(row("main_admin")).toHaveCount(0);
   await expect(row("pending_person")).toBeVisible();
@@ -338,10 +342,12 @@ test("administrator filters accounts and confirms deletion only for eligible rec
 
   await page.getByRole("searchbox", { name: "Search accounts" }).fill("Fixture Staff");
   await expect(row("pending_person")).toHaveCount(0);
+  await openActions("staff_fixture");
   await row("staff_fixture").getByRole("button", { name: "Delete" }).click();
   const confirm = page.getByRole("dialog", { name: "Delete this account?" });
   await confirm.getByRole("button", { name: "Cancel" }).click();
   await expect(row("staff_fixture")).toBeVisible();
+  await openActions("staff_fixture");
   await row("staff_fixture").getByRole("button", { name: "Delete" }).click();
   await confirm.getByRole("button", { name: "Delete @staff_fixture" }).click();
   await expect(results.getByText("No matching accounts.")).toBeVisible();

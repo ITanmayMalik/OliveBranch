@@ -24,18 +24,25 @@ const paths = {
   square: "M50 2C86 2 98 14 98 50S86 98 50 98 2 86 2 50 14 2 50 2Z",
 };
 export type Shape = keyof typeof paths;
-export type Tint = "mint" | "sun" | "rose" | "sky" | "lilac";
+export type Tint = "mint" | "sun" | "rose" | "sky" | "lilac" | "teal";
 
-export function ShapeMark({ shape, tint, solid = false, children }: {
-  shape: Shape;
+/** Each topic colour has its own outline, the same as in the phone app. */
+export const shapeOf: Record<Tint, Shape> = {
+  mint: "cookie", sun: "cookie", rose: "clover", sky: "flower", lilac: "square", teal: "circle",
+};
+
+export function ShapeMark({ shape, tint, solid = false, size, children }: {
+  shape?: Shape;
   tint: Tint;
+  /** Small 36, medium 44, large 88 pixels. The icon then fills half of it. */
+  size?: "sm" | "md" | "lg";
   /** Fills with the strong colour instead of the soft one. */
   solid?: boolean;
   children: ReactNode;
 }) {
   return (
-    <span className="shape-mark" data-tint={tint} data-solid={solid || undefined} aria-hidden="true">
-      <svg viewBox="0 0 100 100" focusable="false"><path d={paths[shape]} /></svg>
+    <span className="shape-mark" data-tint={tint} data-solid={solid || undefined} data-size={size} aria-hidden="true">
+      <svg viewBox="0 0 100 100" focusable="false"><path d={paths[shape ?? shapeOf[tint]]} /></svg>
       <span>{children}</span>
     </span>
   );

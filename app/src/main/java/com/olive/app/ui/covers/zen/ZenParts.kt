@@ -217,7 +217,7 @@ internal fun ZenSoftButton(
     enabled: Boolean = true,
     icon: ImageVector? = null,
 ) = OliveFilledTonalButton(
-    onClick, modifier.heightIn(min = 52.dp), enabled, ZenPill,
+    onClick, modifier.heightIn(min = 48.dp), enabled, ZenPill,
     contentPadding = PaddingValues(horizontal = OliveSpace.xl, vertical = OliveSpace.md),
 ) { ZenButtonLabel(text, icon) }
 
@@ -255,8 +255,8 @@ internal fun ZenChip(
         modifier.olivePress(source, enabled).clip(ZenPill).background(fill)
             .border(1.dp, if (selected) Color.Transparent else colors.outlineVariant, ZenPill)
             .selectable(selected, source, LocalIndication.current, enabled, role, onClick)
-            .testTag(tag).heightIn(min = 48.dp).widthIn(min = 60.dp)
-            .padding(horizontal = 18.dp, vertical = OliveSpace.sm),
+            .testTag(tag).heightIn(min = 48.dp).widthIn(min = 64.dp)
+            .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {

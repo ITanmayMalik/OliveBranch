@@ -48,6 +48,26 @@ import androidx.compose.runtime.setValue
 import java.io.File
 
 /**
+ * Returns whether [mimeType] and [name] identify an exported emergency report PDF.
+ *
+ * @param mimeType Document MIME type string.
+ * @param name Original filename of the document.
+ * @return `true` when the file is a PDF named `emergency-report-*.pdf` (ignoring case).
+ */
+internal fun isEmergencyReportFile(mimeType: String, name: String): Boolean {
+    val clean = mimeType.substringBefore(';').trim().lowercase()
+    val isPdf = clean == "application/pdf" || clean.isEmpty() || clean == "application/octet-stream"
+    val trimmed = name.trim()
+    return isPdf &&
+        trimmed.startsWith("emergency-report-", ignoreCase = true) &&
+        trimmed.endsWith(".pdf", ignoreCase = true)
+}
+
+/** True when this document is an exported emergency report PDF. */
+internal val SafetyDocument.isEmergencyReport: Boolean
+    get() = isEmergencyReportFile(mimeType, name)
+
+/**
  * Resolves the compact badge label displayed on a blurred preview tile for a file type.
  *
  * @param mimeType Document MIME type string.
@@ -55,6 +75,7 @@ import java.io.File
  * @return String resource for the badge label.
  */
 internal fun previewBadgeLabel(mimeType: String, name: String): Int {
+    if (isEmergencyReportFile(mimeType, name)) return R.string.docs_emergency_pdf
     val clean = mimeType.substringBefore(';').trim().lowercase()
     return when {
         clean.startsWith("image/") -> R.string.files_upload_badge_photo
@@ -113,6 +134,7 @@ internal fun BlurredDocumentPreviewSurface(
     val mimeType = document?.mimeType ?: fallbackMimeType
     val name = document?.name ?: fallbackName
     val isVideo = mimeType.substringBefore(';').trim().lowercase().startsWith("video/")
+    val isEmergency = document?.isEmergencyReport ?: isEmergencyReportFile(mimeType, name)
     val shape = MaterialTheme.shapes.medium
     Surface(
         modifier = modifier.clip(shape),
@@ -142,7 +164,7 @@ internal fun BlurredDocumentPreviewSurface(
                 )
                 if (loading) {
                     CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(18.dp),
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(16.dp),
                         strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -156,27 +178,31 @@ internal fun BlurredDocumentPreviewSurface(
                     modifier = Modifier.size(32.dp).align(Alignment.Center),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(24.dp))
                     }
                 }
             }
-            if (showTypeBadge) {
+            val showEmergencyBadge = showEvidenceBadge && isEmergency
+            val showMarkedEvidenceBadge = showEvidenceBadge && !isEmergency && document?.evidence == true
+            if (showTypeBadge && !showEmergencyBadge) {
                 Surface(
                     shape = OlivePill,
                     color = Color.Black.copy(alpha = 0.76f),
                     contentColor = Color.White,
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
                 ) {
                     Text(
                         text = stringResource(previewBadgeLabel(mimeType, name)),
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = OliveSpace.sm, vertical = 2.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = OliveSpace.sm, vertical = 4.dp),
                     )
                 }
             }
-            if ((showEvidenceBadge && document?.evidence == true) || offlineCached) {
+            if (showEmergencyBadge || showMarkedEvidenceBadge || offlineCached) {
                 Row(
-                    Modifier.align(Alignment.TopEnd).padding(6.dp),
+                    Modifier.align(Alignment.TopEnd).padding(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -189,11 +215,25 @@ internal fun BlurredDocumentPreviewSurface(
                             Icon(
                                 Icons.Outlined.OfflinePin,
                                 contentDescription = null,
-                                modifier = Modifier.padding(3.dp).size(14.dp),
+                                modifier = Modifier.padding(4.dp).size(16.dp),
                             )
                         }
                     }
-                    if (showEvidenceBadge && document?.evidence == true) {
+                    if (showEmergencyBadge) {
+                        Surface(
+                            shape = OlivePill,
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.docs_emergency_pdf),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = OliveSpace.sm, vertical = 4.dp),
+                            )
+                        }
+                    } else if (showMarkedEvidenceBadge) {
                         Surface(
                             shape = OlivePill,
                             color = MaterialTheme.colorScheme.primary,
@@ -202,7 +242,7 @@ internal fun BlurredDocumentPreviewSurface(
                             Text(
                                 text = stringResource(R.string.evidence),
                                 style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = OliveSpace.sm, vertical = 2.dp),
+                                modifier = Modifier.padding(horizontal = OliveSpace.sm, vertical = 4.dp),
                             )
                         }
                     }
@@ -214,7 +254,7 @@ internal fun BlurredDocumentPreviewSurface(
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(24.dp),
                         strokeWidth = 2.5.dp,
                         color = Color.White,
                     )
@@ -258,8 +298,8 @@ internal fun OliveStoragePreviewGrid(
         modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp).oliveScrollbar(gridState),
         state = gridState,
         contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(documents, key = SafetyDocument::id) { document ->
             LaunchedEffect(document.id, document.objectKey) {
@@ -319,7 +359,7 @@ internal fun NoteAttachmentPreviewStrip(
         val tileHeight = when {
             shownIds.size == 1 -> 88.dp
             shownIds.size == 2 -> 72.dp
-            else -> 60.dp
+            else -> 64.dp
         }
         rows.forEachIndexed { rowIndex, rowIds ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -367,11 +407,11 @@ internal fun NoteEditorAttachmentsSection(
         attached.forEach { controller.requestPreview(it) }
     }
     Column(
-        Modifier.fillMaxWidth().padding(top = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         attached.chunked(2).forEach { rowDocs ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 rowDocs.forEach { document ->
                     OliveCard(
                         modifier = Modifier.weight(1f).testTag("note_attachment_card_${document.id}"),
@@ -406,7 +446,7 @@ internal fun NoteEditorAttachmentsSection(
                                     Icon(
                                         Icons.Outlined.Close,
                                         contentDescription = stringResource(R.string.remove),
-                                        modifier = Modifier.size(18.dp),
+                                        modifier = Modifier.size(16.dp),
                                     )
                                 }
                             }
@@ -443,7 +483,7 @@ internal fun SharedEntryAttachmentsSection(
     }
     Column(
         Modifier.fillMaxWidth().padding(top = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = "${stringResource(R.string.attachments)} (${distinctIds.size})",
@@ -590,7 +630,7 @@ internal fun DocumentSharingDialog(
                                 },
                             )
                             .heightIn(min = 56.dp)
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                     ) {

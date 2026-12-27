@@ -124,12 +124,13 @@ vi.mock("../../../components/BlurredDocumentPreview", () => ({
   ),
 }));
 
+import { SessionContext } from "../../../session/SessionContext";
 import Messages from "./FriendsAndMessagesPage";
 import { FriendInviteControls, InviteCodeEntry } from "./FriendInviteControls";
 import { chatDay, inboxTime, initials } from "./InboxParts";
 import { SafeMediaViewer } from "./SafeMediaViewer";
 import { VoiceMessageBubble, VoiceMessageComposer } from "./VoiceMessages";
-import { WalkthroughActionContext } from "./WalkthroughCoachmark";
+import { WalkthroughActionContext, WalkthroughCoachmark } from "./WalkthroughCoachmark";
 
 const dmConv: Conversation = {
   id: "dm-1",
@@ -236,6 +237,58 @@ describe("FriendsAndMessagesPage, FriendInviteControls, and VoiceMessages", () =
     vi.restoreAllMocks();
   });
 
+  it("protects tour forms while preserving the dialog exit and restores controls on skip", () => {
+    const save = vi.fn();
+    const exit = vi.fn();
+    const page = (step: string | null) => <>
+      <main id="main">
+        <div data-walkthrough-id="active-modal">
+          <form onSubmit={event => { event.preventDefault(); save(); }}>
+            <button type="submit">Save contact</button>
+          </form>
+          <button className="modal-exit" onClick={exit}>Quick Exit</button>
+        </div>
+      </main>
+      <WalkthroughCoachmark role="USER" activeStepId={step} onAdvance={vi.fn()}
+        onOpenContents={vi.fn()} onSkip={vi.fn()} />
+    </>;
+    const view = render(page("contacts_add_modal"));
+    const button = screen.getByText("Save contact");
+    expect(button.hasAttribute("inert")).toBe(true);
+    fireEvent.submit(button.closest("form")!);
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Quick Exit"));
+    expect(exit).toHaveBeenCalledOnce();
+    view.rerender(page(null));
+    expect(button.hasAttribute("inert")).toBe(false);
+    fireEvent.submit(button.closest("form")!);
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it("shows the shared chat UI without live services and returns directly to tickets", () => {
+    const tour = (stepId: string, action: string) => (
+      <WalkthroughActionContext.Provider value={{ stepId, action }}>
+        <Messages />
+      </WalkthroughActionContext.Provider>
+    );
+    const view = renderWithSession(tour("chat_in_chat_tools", "messages_tab_dms"));
+    const chat = screen.getByText("Example chat").closest(".messages-layout.chat-open")!;
+    expect(chat.hasAttribute("inert")).toBe(true);
+    expect(chat.querySelector(".friend-row.selected")?.textContent).toContain("Sam");
+    expect(chat.querySelectorAll(".chat-message time")).toHaveLength(7);
+    expect(chat.querySelectorAll(".chat-message.own")).toHaveLength(3);
+    fireEvent.click(chat.querySelector(".voice-control")!);
+    fireEvent.submit(chat.querySelector(".chat-compose")!);
+    expect(mocks.sendMessage).not.toHaveBeenCalled();
+    expect(mocks.register).not.toHaveBeenCalled();
+    expect(mocks.activeFriendInvite).not.toHaveBeenCalled();
+    expect(mocks.roomKey).not.toHaveBeenCalled();
+    expect(mocks.subscribeConversations).not.toHaveBeenCalled();
+    view.rerender(<SessionContext.Provider value={view.session}>{tour("chat_tickets_tab", "messages_tab_tickets")}</SessionContext.Provider>);
+    expect(screen.queryByText("Example chat")).toBeNull();
+    expect(screen.getByRole("tab", { name: "Ticket chats" }).getAttribute("aria-selected")).toBe("true");
+  });
+
   it("drives FriendInviteControls and InviteCodeEntry", async () => {
     mocks.claimFriendInvite
       .mockResolvedValueOnce({ username: "pat" })
@@ -247,6 +300,15 @@ describe("FriendsAndMessagesPage, FriendInviteControls, and VoiceMessages", () =
       </WalkthroughActionContext.Provider>,
     );
 
+    expect(screen.getByText("000 000").closest("[inert]")).toBeTruthy();
+    fireEvent.click(screen.getByText("Refresh invite code"));
+    fireEvent.submit(screen.getByLabelText(/Have an invite code/i).closest("form")!);
+    expect(mocks.createFriendInvite).not.toHaveBeenCalled();
+    expect(mocks.claimFriendInvite).not.toHaveBeenCalled();
+    expect(mocks.activeFriendInvite).not.toHaveBeenCalled();
+    cleanup();
+    renderWithSession(<FriendInviteControls />);
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(screen.getByText("INV12345")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Copy code" }));
     await waitFor(() => expect(screen.getByText("Copied.")).toBeTruthy());
@@ -329,6 +391,29 @@ describe("FriendsAndMessagesPage, FriendInviteControls, and VoiceMessages", () =
     expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Support Ticket #12/ }));
     expect(screen.queryByRole("button", { name: /call/i })).toBeNull();
+  });
+
+  it("opens message options on a long press only, and lists people and shared items in Chat info", async () => {
+    renderWithSession(<Messages />, { history: { ...emptyHistory(), private_entries: [] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Chat with sam" }));
+    const message = await screen.findByText("Hello there");
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerDown(message, { pointerType: "touch", clientX: 5, clientY: 5 });
+      fireEvent.pointerUp(message, { pointerType: "touch" });
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(screen.queryByRole("button", { name: "Unsend" })).toBeNull();
+      fireEvent.pointerDown(message, { pointerType: "touch", clientX: 5, clientY: 5 });
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(screen.getByRole("button", { name: "Unsend" })).toBeTruthy();
+    } finally { vi.useRealTimers(); }
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("button", { name: "Unsend" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Chat info" }));
+    const info = screen.getByRole("dialog", { name: "Chat info" });
+    expect(info.textContent).toContain("user_oneYou");
+    expect(info.textContent).toContain("photo.jpg");
+    expect(info.textContent).toContain("MyNote");
   });
 
   it("writes short initials, times and day labels", () => {
@@ -503,6 +588,10 @@ describe("FriendsAndMessagesPage, FriendInviteControls, and VoiceMessages", () =
     fireEvent.submit(screen.getByRole("button", { name: "Send message" }).closest("form")!);
     await waitFor(() => expect(mocks.sendMessage).toHaveBeenCalled());
 
+    // A plain tap shows no options. A right click or a long press does.
+    fireEvent.click(screen.getByText("Hello there"));
+    expect(screen.queryByRole("button", { name: "Unsend" })).toBeNull();
+    fireEvent.contextMenu(screen.getByText("Hello there"));
     fireEvent.click(screen.getByRole("button", { name: "Unsend" }));
     await waitFor(() => expect(mocks.unsendMessage).toHaveBeenCalled());
 

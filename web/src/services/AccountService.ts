@@ -133,6 +133,98 @@ function mergeEmailChoice(
     emailNotificationsEnabled: typeof enabled === "boolean" ? enabled : undefined,
   };
 }
+const maxPinDelay = 900_000;
+
+// Keep the read and write together across tabs. Never await Web Crypto inside IDB.
+async function updatePinState<T>(update: (saved: Enrollment | undefined) => T) {
+  const db = await database;
+  const tx = db.transaction?.("device", "readwrite");
+  const saved: Enrollment | undefined = tx
+    ? await tx.store.get("current")
+    : await db.get("device", "current");
+  const previous = saved && { ...saved };
+  const result = update(saved);
+  const changed = (key: string) =>
+    saved?.[key as keyof Enrollment] !== previous?.[key as keyof Enrollment];
+  if (saved && Object.keys(saved).some(changed)) {
+    if (tx) await tx.store.put(saved, "current");
+    else await db.put("device", saved, "current");
+  }
+  if (tx) await tx.done;
+  return result;
+}
+
+function remainingDelay(saved: Enrollment, now: number) {
+  // Persist the cap so a clock rollback cannot restart 15 minutes on every read.
+  if ((saved.lockedUntil ?? 0) > now + maxPinDelay)
+    saved.lockedUntil = now + maxPinDelay;
+  if (saved.lockedUntil && saved.lockedUntil <= now) saved.lockedUntil = 0;
+  return saved.lockedUntil ? saved.lockedUntil - now : 0;
+}
+
+export function pinLockRemainingMs(uid: string) {
+  return updatePinState((saved) =>
+    saved?.uid === uid ? remainingDelay(saved, Date.now()) : 0,
+  );
+}
+
+function retryMessage(ms: number) {
+  const minutes = ms >= 60_000;
+  const count = Math.ceil(ms / (minutes ? 60_000 : 1000));
+  return `Try again in ${count} ${minutes ? "minute" : "second"}${count === 1 ? "" : "s"}.`;
+}
+
+async function verifyPin(pin: string, uid?: string) {
+  // Reserve the guess before the slow check, including the fifth guess.
+  const attempt = await updatePinState((saved) => {
+    if (!saved || (uid !== undefined && saved.uid !== uid))
+      return { error: uid === undefined ? "Incorrect PIN." : "Enroll this browser first." };
+    const now = Date.now();
+    const remaining = remainingDelay(saved, now);
+    if (remaining) return { error: retryMessage(remaining) };
+    saved.pinAttempt = (saved.pinAttempt ?? 0) + 1;
+    saved.failures = (saved.failures ?? 0) + 1;
+    let rejection = uid === undefined
+      ? `Incorrect PIN. ${5 - saved.failures} attempts remaining.`
+      : "Current PIN is incorrect.";
+    if (saved.failures >= 5) {
+      const lockouts = saved.pinLockouts ?? 0;
+      const delay = Math.min(30_000 * 2 ** lockouts, maxPinDelay);
+      saved.lockedUntil = now + delay;
+      saved.pinLockouts = Math.min(lockouts + 1, 5);
+      saved.failures = 0;
+      rejection = `Too many tries. ${retryMessage(delay)}`;
+    }
+    return { saved, rejection };
+  });
+  if (!attempt.saved) throw new Error(attempt.error);
+  const { saved, rejection } = attempt;
+  let raw: Uint8Array;
+  try {
+    raw = await unwrapKey(pin, saved.pinKey);
+  } catch {
+    throw new Error(rejection);
+  }
+  const current = await updatePinState((record) => {
+    if (!record || record.uid !== saved.uid || record.pinKey.salt !== saved.pinKey.salt)
+      return false;
+    // Keep guesses reserved after this one, even if checks finish out of order.
+    const later = (record.pinAttempt ?? 0) - (saved.pinAttempt ?? 0);
+    if (later >= 0 && later < 5) {
+      record.failures = record.lockedUntil ? later : Math.min(record.failures, later);
+      record.lockedUntil = 0;
+      record.pinLockouts = 0;
+      record.pinLength = validPin(pin) ? pin.length : undefined;
+    }
+    return true;
+  });
+  if (!current) {
+    raw.fill(0);
+    throw new Error("Sign in again.");
+  }
+  return { enrollment: saved, raw };
+}
+
 export class Accounts {
   identity: Identity | null = null;
   private raw: Uint8Array | null = null;
@@ -343,34 +435,20 @@ export class Accounts {
       pinKey: await wrapKey(pin, raw),
       pinLength: validPin(pin) ? pin.length : undefined,
       failures: 0,
+      lockedUntil: 0,
+      pinLockouts: 0,
     };
     await (await database).put("device", enrollment, "current");
     return enrollment;
   }
   async unlock(pin: string) {
-    const enrollment: Enrollment = await (
-      await database
-    ).get("device", "current");
+    let enrollment: Enrollment;
     let raw: Uint8Array;
-    // Older accounts may not have a browser-enrollment file yet.
     try {
-      raw = await unwrapKey(pin, enrollment.pinKey);
-    } catch {
+      ({ enrollment, raw } = await verifyPin(pin));
+    } catch (error) {
       this.lock();
-      const failures = (enrollment?.failures ?? 0) + 1;
-      if (enrollment)
-        await (
-          await database
-        ).put(
-          "device",
-          { ...enrollment, failures: failures >= 5 ? 0 : failures },
-          "current",
-        );
-      throw new Error(
-        failures >= 5
-          ? "Incorrect PIN. Return to your cover and try again."
-          : `Incorrect PIN. ${5 - failures} attempts remaining.`,
-      );
+      throw error;
     }
     this.raw = raw;
     this.identity = {
@@ -378,17 +456,9 @@ export class Accounts {
       username: enrollment.username,
       role: enrollment.role,
     };
-    // Older accounts may not have any failed-entry history yet.
     try {
       const value = await readLocal(enrollment.uid, raw);
       if (!value.profile) throw new Error("Sign in again to finish setup.");
-      await (
-        await database
-      ).put("device", {
-        ...enrollment,
-        pinLength: validPin(pin) ? pin.length : undefined,
-        failures: 0,
-      }, "current");
       if (cloudMode) {
         void recordWebSignIn(true);
         return await this.load();
@@ -548,24 +618,37 @@ export class Accounts {
     });
   }
   async changePin(current: string, next: string, profile: Profile) {
-    const { identity, raw } = this.active();
-    const saved: Enrollment | undefined = await (
-      await database
-    ).get("device", "current");
-    if (!saved || saved.uid !== identity.uid)
-      throw new Error("Enroll this browser first.");
-    let candidate: Uint8Array;
-    try {
-      candidate = await unwrapKey(current, saved.pinKey);
-    } catch {
-      throw new Error("Current PIN is incorrect.");
+    const identity = this.identity;
+    if (!identity) throw new Error("Unlock your account first.");
+    const { raw: candidate, enrollment } = await verifyPin(current, identity.uid);
+    if (identity !== this.identity) {
+      candidate.fill(0);
+      throw new Error("Unlock your account first.");
     }
+    const { raw } = this.active();
     let mismatch = raw.length ^ candidate.length;
     for (let i = 0; i < raw.length; i++) mismatch |= raw[i] ^ candidate[i];
     candidate.fill(0);
-    raw.fill(0);
-    if (mismatch) throw new Error("Current PIN is incorrect.");
-    await this.enroll(profile, next);
+    let pinKey: Enrollment["pinKey"];
+    try {
+      if (mismatch) throw new Error("Current PIN is incorrect.");
+      pinKey = await wrapKey(next, raw);
+    } finally {
+      raw.fill(0);
+    }
+    const changed = await updatePinState((saved) => {
+      if (this.identity !== identity || saved?.uid !== identity.uid ||
+        saved.pinKey.salt !== enrollment.pinKey.salt) return false;
+      saved.pinKey = pinKey;
+      saved.pinLength = validPin(next) ? next.length : undefined;
+      saved.triggerHash = profile.triggerHash;
+      saved.failures = 0;
+      saved.pinLockouts = 0;
+      saved.lockedUntil = 0;
+      saved.pinAttempt = 0;
+      return true;
+    });
+    if (!changed) throw new Error("Enroll this browser first.");
   }
   async signOut() {
     this.lock();

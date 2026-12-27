@@ -12,6 +12,8 @@
     <string name="park_medium">Moyen</string>
     <string name="park_hard">Difficile</string>
     <string name="park_expert">Expert</string>
+    <string name="park_endless">Illimité</string>
+    <string name="park_endless_level">Illimité %1$d</string>
     <string name="park_progress">%1$d sur %2$d</string>
     <string name="park_find">Trouver un niveau</string>
     <string name="park_find_empty">Aucun niveau trouvé.</string>

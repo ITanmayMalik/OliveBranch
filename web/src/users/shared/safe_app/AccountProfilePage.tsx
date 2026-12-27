@@ -7,6 +7,7 @@ import { useSession } from "../../../session/SessionProvider";
 import { accounts } from "../../../services/AccountService";
 import { ProfilePhotoPicker } from "../auth/ProfilePhoto";
 import { Button, Field, Form, shakeNamedFields } from "../../../components/SharedComponents";
+import { ShapeMark } from "./ShapeMark";
 export default function Profile() {
   const s = useSession();
   const p = s.profile!;
@@ -29,7 +30,7 @@ export default function Profile() {
     );
   return (
     <Form
-      className="panel profile-form"
+      className="profile-form"
       onSubmit={async (data, form) => {
         await s.perform(async () => {
           const next = { ...p };
@@ -80,7 +81,9 @@ export default function Profile() {
       }}
     >
       {uid && <ProfilePhotoPicker uid={uid} name={p.fullName || p.username} />}
-      <h2>Personal details</h2>
+      <section className="settings-group" aria-labelledby="profile-details-title">
+      <h2 id="profile-details-title">Personal details</h2>
+      <div className="settings-card">
       <div className="form-grid">
         <Field
           label="Full name"
@@ -118,7 +121,7 @@ export default function Profile() {
         />
       </div>
       <label className="settings-item profile-email-switch">
-        <span className="settings-icon" data-tone="info"><Mail size={22} aria-hidden="true" /></span>
+        <ShapeMark shape="flower" tint="sky" solid><Mail size={22} aria-hidden="true" /></ShapeMark>
         <span className="settings-copy">
           <strong id="email-switch-label">Email notifications</strong>
           <small id="email-switch-note">
@@ -149,8 +152,12 @@ export default function Profile() {
           maxLength={2000}
         />
       </label>
-      <h3>Your location</h3>
-      <div className="form-grid">
+      </div>
+      </section>
+      <section className="settings-group" aria-labelledby="profile-location-title">
+      <h3 id="profile-location-title">Your location</h3>
+      <div className="settings-card">
+      <div className="form-grid profile-address">
         {(
           [
             ["line1", "Street"],
@@ -171,6 +178,8 @@ export default function Profile() {
           />
         ))}
       </div>
+      </div>
+      </section>
       <Button type="submit" disabled={s.busy}>
         Save profile <Check size={17} />
       </Button>

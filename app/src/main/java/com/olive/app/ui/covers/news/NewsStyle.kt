@@ -65,8 +65,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.olive.app.R
+import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.LocalOliveDark
 import com.olive.app.ui.shared.OliveIconButton
 import com.olive.app.ui.shared.isMotionEnabled
@@ -127,13 +127,13 @@ internal object NewsStyle {
 /** Space steps. [page] is the side margin of every page. */
 internal object NewsSpace {
     val hair = 2.dp
-    val xs = 4.dp
-    val sm = 8.dp
-    val md = 12.dp
-    val lg = 16.dp
-    val page = 20.dp
-    val xl = 24.dp
-    val section = 32.dp
+    val xs = OliveSpace.xs
+    val sm = OliveSpace.sm
+    val md = OliveSpace.md
+    val lg = OliveSpace.lg
+    val page = OliveSpace.lg
+    val xl = OliveSpace.xl
+    val section = OliveSpace.section
 }
 
 /** Corners: pictures and cards are gently rounded, controls a little more. */
@@ -147,44 +147,48 @@ internal object NewsShape {
 /** Type scale. Story headlines use the phone's serif. The app's own words, large or small, use its sans serif. Styles carry no colour. */
 internal object NewsType {
     /** Name of the paper at the top of the app. */
-    val masthead = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold)
+    val masthead: TextStyle
+        @Composable get() = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold)
 
     /** Lead story. */
-    val lead = headline(27, 33, FontWeight.Bold)
+    val lead: TextStyle
+        @Composable get() = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
 
     /** Title at the top of the article reader. */
-    val article = headline(30, 37, FontWeight.Bold)
+    val article: TextStyle
+        @Composable get() = MaterialTheme.typography.headlineLarge.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.ExtraBold)
 
     /** Heading of a page section, such as Latest stories. */
-    val section = TextStyle(
-        fontSize = 21.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, lineBreak = LineBreak.Heading,
-    )
+    val section: TextStyle
+        @Composable get() = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
 
     /** Story in a list. */
-    val story = headline(18, 24, FontWeight.Bold)
+    val story: TextStyle
+        @Composable get() = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
 
     /** Story in a narrow column. */
-    val storySmall = headline(16, 21, FontWeight.Bold)
+    val storySmall: TextStyle
+        @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, lineBreak = LineBreak.Heading)
 
     /** Opening sentences under a headline. */
-    val standfirst = TextStyle(fontFamily = FontFamily.Serif, fontSize = 16.sp, lineHeight = 23.sp)
+    val standfirst: TextStyle
+        @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Serif)
 
     /** Running article text. */
-    val body = TextStyle(fontFamily = FontFamily.Serif, fontSize = 18.sp, lineHeight = 29.sp)
+    val body: TextStyle
+        @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Serif)
 
     /** Buttons and tabs. */
-    val control = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+    val control: TextStyle
+        @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
 
     /** Section name above or beside a story. */
-    val topic = TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold)
+    val topic: TextStyle
+        @Composable get() = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
 
     /** Publisher, date and reading time. */
-    val meta = TextStyle(fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium)
-
-    private fun headline(size: Int, line: Int, weight: FontWeight) = TextStyle(
-        fontFamily = FontFamily.Serif, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp,
-        lineBreak = LineBreak.Heading,
-    )
+    val meta: TextStyle
+        @Composable get() = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium)
 }
 
 /** Shared timing. Things arrive quickly and settle slowly. */
@@ -326,9 +330,9 @@ internal fun NewsTopicTag(label: String, topic: String, modifier: Modifier = Mod
     Row(
         modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(NewsSpace.xs),
     ) {
-        Box(Modifier.size(9.dp).background(color, RoundedCornerShape(2.dp)))
+        Box(Modifier.size(NewsSpace.sm).background(color, RoundedCornerShape(2.dp)))
         Text(label, color = color, style = NewsType.topic)
     }
 }
@@ -348,7 +352,7 @@ internal fun NewsNoteTag(
     Row(
         modifier.background(NewsStyle.colors.quiet, NewsShape.tag).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(NewsSpace.xs),
     ) {
         Icon(icon, null, Modifier.size(16.dp), tint = color)
         Text(text, color = color, style = NewsType.topic)

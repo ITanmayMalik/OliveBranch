@@ -1,11 +1,22 @@
 // Cover users: calculates lanes, traffic, obstacles, moving logs, coins, and collisions for Olive Crossing.
 export const CROSSING = {
   columns: 18,
-  rows: 13,
-  rearRows: 4,
+  rows: 30,
+  rearRows: 12,
   cell: 50,
-  playerHalfWidth: 0.3,
-  vehicleInset: 0.06,
+};
+
+/**
+ * Sizes of everything that can touch, in cells. The board draws with them and the rules measure with them,
+ * so a hit is always what the player sees. Positions across a lane count from its far edge.
+ */
+export const SHAPE = {
+  /** The olive is a little wider than deep. `hit` is its square hitbox, smaller than both, so turning never matters. */
+  olive: { width: 0.44, depth: 0.38, hit: 0.36 },
+  /** Bodywork without wheels and shadow. `inset` is left free at both ends of a vehicle. */
+  vehicle: { inset: 0.06, from: 0.24, to: 0.84 },
+  log: { from: 0.26, to: 0.74 },
+  pad: { inset: 0.16, from: 0.22, to: 0.78 },
 };
 
 export type CrossingDirection = "up" | "down" | "left" | "right";
@@ -53,7 +64,35 @@ export interface CrossingWorld {
   coinsCollected: number;
   coinJustCollected?: boolean;
   deathReason?: CrossingDeathReason;
+  /** A hop in the air. The rules use where the olive really is, not only where it will land. */
+  hop?: CrossingHop;
+  /** The lane whose vehicle hit the olive. */
+  hitRow?: number;
 }
+
+export interface CrossingHop {
+  /** Way still to go at the start of the hop, in cells. */
+  offsetX: number;
+  offsetY: number;
+  progress: number;
+  seconds: number;
+}
+
+/** Share of a hop's way that is left. The drawing uses the same curve. */
+export const hopRemain = (progress: number) => (1 - Math.max(0, Math.min(1, progress))) ** 2;
+
+/** The middle of the olive on the ground, in cells. */
+export function olivePlace(world: CrossingWorld) {
+  const remain = world.hop ? hopRemain(world.hop.progress) : 0;
+  return {
+    x: world.playerColumn + 0.5 + (world.hop?.offsetX ?? 0) * remain,
+    y: world.playerRow + 0.5 + (world.hop?.offsetY ?? 0) * remain,
+  };
+}
+
+/** The ends of a vehicle's bodywork along its lane, in cells. */
+export const vehicleSpan = (vehicle: { x: number; width: number }) =>
+  [vehicle.x + SHAPE.vehicle.inset, vehicle.x + vehicle.width - SHAPE.vehicle.inset] as const;
 
 const SAFE_CORRIDORS = new Set([
   Math.floor(CROSSING.columns / 3),
@@ -70,6 +109,9 @@ const validRandom = (random: () => number) => {
   const value = random();
   return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0.5;
 };
+
+// Trains on one track start 3 to 5 seconds apart, a new random time after each.
+const nextTrainIn = (random: () => number) => 3 + validRandom(random) * 2;
 
 const vehicleWidth = (kind: CrossingVehicleKind, random: () => number) => {
   if (kind === "train") return 3.4 + validRandom(random) * 1.6;
@@ -160,8 +202,8 @@ export function createCrossingLane(
     let logSpeed = 0;
     if (useLogs) {
       logSpeed = 0.85 + validRandom(random) * 1.05;
-      const logCount = 6;
       const trackSpan = CROSSING.columns + 14;
+      const logCount = Math.round(trackSpan / 5.3);
       const step = trackSpan / logCount;
       let cursor = -7 + validRandom(random) * 1.5;
       for (let idx = 0; idx < logCount; idx++) {
@@ -203,7 +245,7 @@ export function createCrossingLane(
       vehicles: [],
       pads: [],
       coins: [],
-      spawnIn: 2.4 + validRandom(random) * 2.4,
+      spawnIn: nextTrainIn(random),
       spawnCount: 0,
     };
   }
@@ -260,48 +302,51 @@ export function newCrossing(random: () => number = Math.random): CrossingWorld {
   };
 }
 
-// Reports whether the olive currently touches traffic, water, or a train.
-export function crossingCollision(world: CrossingWorld) {
-  const lane = world.lanes[world.playerRow];
-  if (!lane || lane.type === "grass") return false;
-  const playerLeft = world.playerColumn + 0.5 - CROSSING.playerHalfWidth;
-  const playerRight = world.playerColumn + 0.5 + CROSSING.playerHalfWidth;
-
-  if (lane.type === "water") {
-    if (lane.waterStyle === "logs" && lane.logs && lane.logs.length > 0) {
-      if (
-        world.playerColumn < -0.45 ||
-        world.playerColumn > CROSSING.columns - 0.55
-      ) {
-        return true;
-      }
-      const playerCenter = world.playerColumn + 0.5;
-      const onLog = lane.logs.some(
-        (log) =>
-          playerCenter >= log.x - 0.04 &&
-          playerCenter <= log.x + log.width + 0.04,
-      );
-      return !onLog;
-    }
-    const onPad = lane.pads.some(
-      (column) => Math.abs(world.playerColumn - column) <= 0.42,
-    );
-    return !onPad;
+// Finds the lane whose vehicle overlaps the olive's body, or -1.
+function hitLane(world: CrossingWorld): number {
+  const { x, y } = olivePlace(world);
+  const half = SHAPE.olive.hit / 2;
+  for (let row = Math.floor(y - half); row <= Math.floor(y + half); row++) {
+    const lane = world.lanes[row];
+    if (!lane?.vehicles.length) continue;
+    if (y + half <= row + SHAPE.vehicle.from || y - half >= row + SHAPE.vehicle.to) continue;
+    const hit = lane.vehicles.some((vehicle) => {
+      const [from, to] = vehicleSpan(vehicle);
+      return x + half > from && x - half < to;
+    });
+    if (hit) return row;
   }
-
-  return lane.vehicles.some((vehicle) => {
-    const vehicleLeft = vehicle.x + CROSSING.vehicleInset;
-    const vehicleRight = vehicle.x + vehicle.width - CROSSING.vehicleInset;
-    return playerRight > vehicleLeft && playerLeft < vehicleRight;
-  });
+  return -1;
 }
 
-function detectDeathReason(world: CrossingWorld): CrossingDeathReason | undefined {
+// Tells whether the olive stands in the water: nothing to stand on under its middle.
+function inWater(world: CrossingWorld): boolean {
   const lane = world.lanes[world.playerRow];
-  if (!lane) return undefined;
-  if (lane.type === "water") return "water";
-  if (lane.type === "rail") return "train";
-  return "traffic";
+  // Over the water in the air is fine. Only the landing counts.
+  if (lane?.type !== "water" || world.hop) return false;
+  const middle = world.playerColumn + 0.5;
+  if (lane.waterStyle === "logs" && lane.logs && lane.logs.length > 0) {
+    if (world.playerColumn < -0.45 || world.playerColumn > CROSSING.columns - 0.55) return true;
+    return !lane.logs.some((log) => middle >= log.x && middle <= log.x + log.width);
+  }
+  return !lane.pads.some((column) => (
+    middle >= column + SHAPE.pad.inset && middle <= column + 1 - SHAPE.pad.inset
+  ));
+}
+
+// Reports whether the olive currently touches traffic, water, or a train.
+export function crossingCollision(world: CrossingWorld) {
+  return hitLane(world) >= 0 || inWater(world);
+}
+
+// Adds the end of the run to a world when the olive was hit or fell in.
+function judged(world: CrossingWorld): CrossingWorld {
+  const hitRow = hitLane(world);
+  if (hitRow >= 0) {
+    return { ...world, over: true, hitRow, deathReason: world.lanes[hitRow].type === "rail" ? "train" : "traffic" };
+  }
+  if (inWater(world)) return { ...world, over: true, deathReason: "water" };
+  return { ...world, over: false, deathReason: undefined };
 }
 
 // Changes the rail light as a train gets closer to the crossing.
@@ -312,13 +357,33 @@ export function railSignal(lane: CrossingLane): "green" | "yellow" | "red" {
   return "green";
 }
 
+// Tells how far the crossing barrier is down: 0 is up, 1 is down. It lifts once the train has passed the middle.
+export function railBarrier(lane: CrossingLane): number {
+  if (lane.type !== "rail") return 0;
+  const clamp = (value: number) => Math.max(0, Math.min(1, value));
+  const middle = CROSSING.columns / 2;
+  const trains = lane.vehicles.map((train) => {
+    const past = lane.direction === 1 ? train.x - middle : middle - (train.x + train.width);
+    return clamp(1 - (past - 1) / 9);
+  });
+  return Math.max(clamp((1.8 - lane.spawnIn) / 0.8), ...trains);
+}
+
 // Moves the olive one space when the destination is open inside the board.
+// With `seconds` it hops there over that time and advanceCrossing judges it on the way.
 export function moveCrossing(
   world: CrossingWorld,
   direction: CrossingDirection,
   random: () => number = Math.random,
+  seconds = 0,
+  progress = 0,
 ): CrossingWorld {
   if (world.over) return world;
+  // A new move cuts a hop short, and that landing still counts: open water ends the run.
+  if (world.hop) {
+    const landed = { ...world, hop: undefined };
+    if (inWater(landed)) return judged(landed);
+  }
   if (!["up", "down", "left", "right"].includes(direction)) return world;
 
   let playerColumn = world.playerColumn;
@@ -432,24 +497,73 @@ export function moveCrossing(
     nextLaneId,
     coinsCollected,
     coinJustCollected,
+    hop: undefined,
   };
-
-  const over = crossingCollision(next);
+  if (seconds <= 0) return judged(next);
   return {
     ...next,
-    over,
-    deathReason: over ? detectDeathReason(next) : undefined,
+    hop: {
+      offsetX: world.playerColumn - playerColumn,
+      offsetY: direction === "up" ? 1 : direction === "down" ? -1 : 0,
+      progress,
+      seconds,
+    },
   };
 }
 
-// Moves traffic, trains, and drifting river logs forward for one animation frame.
+// Shows the world part of the way through a frame, for the lanes around the olive.
+function between(before: CrossingWorld, after: CrossingWorld, share: number): CrossingWorld {
+  const lanes = after.lanes.map((lane, row) => {
+    if (Math.abs(row - after.playerRow) > 1 || !lane.vehicles.length) return lane;
+    const earlier = new Map(before.lanes[row].vehicles.map((vehicle) => [vehicle.id, vehicle.x]));
+    return {
+      ...lane,
+      vehicles: lane.vehicles.map((vehicle) => {
+        const from = earlier.get(vehicle.id) ?? vehicle.x;
+        return { ...vehicle, x: from + (vehicle.x - from) * share };
+      }),
+    };
+  });
+  const start = before.hop;
+  return {
+    ...after,
+    lanes,
+    playerColumn: before.playerColumn + (after.playerColumn - before.playerColumn) * share,
+    hop: start && { ...start, progress: Math.min(1, start.progress + ((after.hop?.progress ?? 1) - start.progress) * share) },
+  };
+}
+
+const CHECKS_PER_FRAME = 8;
+
+// Moves everything for one animation frame and stops at the exact moment of a hit.
+// Once the end of a run is decided, `judge` is false and traffic simply goes on.
 export function advanceCrossing(
   world: CrossingWorld,
   seconds: number,
   random: () => number = Math.random,
+  judge = true,
 ): CrossingWorld {
   if (world.over || !Number.isFinite(seconds) || seconds <= 0) return world;
-  const delta = Math.min(seconds, 0.05);
+  const next = stepCrossing(world, Math.min(seconds, 0.05), random);
+  if (!judge) return next;
+  let clear = 0;
+  for (let check = 1; check <= CHECKS_PER_FRAME; check++) {
+    let share = check / CHECKS_PER_FRAME;
+    if (hitLane(between(world, next, share)) < 0) {
+      clear = share;
+      continue;
+    }
+    for (let halving = 0; halving < 6; halving++) {
+      const middle = (clear + share) / 2;
+      if (hitLane(between(world, next, middle)) < 0) clear = middle;
+      else share = middle;
+    }
+    return judged(between(world, next, share));
+  }
+  return judged(next);
+}
+
+function stepCrossing(world: CrossingWorld, delta: number, random: () => number): CrossingWorld {
 
   let playerColumn = world.playerColumn;
   const standingLane = world.lanes[world.playerRow];
@@ -507,8 +621,8 @@ export function advanceCrossing(
 
     let vehicles = moved.filter((vehicle) =>
       lane.direction === 1
-        ? vehicle.x < CROSSING.columns + 6.5
-        : vehicle.x + vehicle.width > -6.5,
+        ? vehicle.x < CROSSING.columns + 9.5
+        : vehicle.x + vehicle.width > -9.5,
     );
 
     let spawnIn = lane.spawnIn - delta;
@@ -519,7 +633,7 @@ export function advanceCrossing(
         lane.type === "rail" ? "train" : pickRoadKind(random());
       const width = vehicleWidth(kind, random);
       const spawnX =
-        lane.direction === 1 ? -width - 5.2 : CROSSING.columns + 5.2;
+        lane.direction === 1 ? -width - 8 : CROSSING.columns + 8;
       const entryClear = vehicles.every((vehicle) =>
         lane.direction === 1
           ? vehicle.x > spawnX + width + 1.8
@@ -534,13 +648,13 @@ export function advanceCrossing(
             width,
             kind,
             speed:
-              kind === "train" ? 12 + random() * 8 : 0.7 + random() * 1.35,
+              kind === "train" ? 36 + random() * 24 : 0.7 + random() * 1.35,
             colorVariant: (lane.id + spawnCount) % 4,
           },
         ];
         spawnCount += 1;
         spawnIn =
-          lane.type === "rail" ? 3 + random() * 4 : 0.9 + random() * 2.6;
+          lane.type === "rail" ? nextTrainIn(random) : 0.9 + random() * 2.6;
       } else {
         spawnIn = 0.2 + random() * 0.25;
       }
@@ -555,10 +669,9 @@ export function advanceCrossing(
     playerColumn,
     coinJustCollected: false,
   };
-  const over = crossingCollision(next);
-  return {
-    ...next,
-    over,
-    deathReason: over ? detectDeathReason(next) : undefined,
-  };
+  if (world.hop) {
+    const progress = world.hop.progress + delta / world.hop.seconds;
+    next.hop = progress >= 1 ? undefined : { ...world.hop, progress };
+  }
+  return next;
 }

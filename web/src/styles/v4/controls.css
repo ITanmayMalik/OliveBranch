@@ -22,12 +22,6 @@
   --btn-line: var(--line);
   --btn-hover: var(--olive-soft);
 }
-.button.light {
-  --btn-bg: var(--white);
-  --btn-fg: var(--olive);
-  --btn-line: var(--line);
-  --btn-hover: var(--olive-soft);
-}
 .button.danger {
   --btn-bg: var(--danger);
   --btn-fg: var(--on-danger);
@@ -45,13 +39,6 @@
   --btn-bg: var(--white);
   --btn-hover: var(--danger-soft);
 }
-.safe-plan-feature .button,
-.landing-cta > .button {
-  --btn-bg: var(--white);
-  --btn-fg: var(--ink);
-  --btn-line: var(--white);
-  --btn-hover: var(--olive-soft);
-}
 :root .button {
   border: 1px solid var(--btn-line);
   border-radius: var(--radius-pill);
@@ -65,7 +52,7 @@
     transform var(--motion-fast) var(--ease-out);
 }
 :root .button.button {
-  min-height: 2.75rem;
+  min-height: var(--space-48);
 }
 :root .button.exit.exit,
 :root .button.outline.danger {
@@ -96,18 +83,18 @@
 }
 /* The dark theme gives every filled button dark text, so Emergency states its own. */
 :root[data-theme="dark"] .button.emergency:not(:disabled) {
-  border-color: var(--danger);
-  color: var(--danger) !important;
+  border-color: var(--btn-line);
+  color: var(--btn-fg) !important;
 }
 :root .chat-compose > .button {
-  width: 2.75rem;
-  min-width: 2.75rem;
+  width: var(--space-48);
+  min-width: var(--space-48);
 }
 
 /* Round icon buttons */
 :root :is(.icon-button, .safe-icon-button) {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
+  min-width: var(--space-48);
+  min-height: var(--space-48);
   border: 1px solid var(--line);
   border-radius: 50%;
   background: var(--white);
@@ -135,13 +122,10 @@
   select,
   textarea
 ) {
-  min-height: 3rem;
+  min-height: var(--space-48);
   border: 1px solid var(--control-outline);
   border-radius: var(--radius-control);
   background: var(--white);
-}
-:root .access-card :is(input:not([type="radio"]), select) {
-  border-radius: var(--radius-control);
 }
 :root .field.field-invalid :is(input, select, textarea):not([type="checkbox"], [type="radio"]),
 :root .field.field :is(input, select, textarea)[aria-invalid="true"],
@@ -199,13 +183,13 @@
  * Segmented tabs: equal parts in one track. The green pill slides behind the labels, and the
  * selected button takes its own green once the pill arrives.
  */
-:where(.segmented, .cover-account-tabs, .filter-row, .entry-type-tabs) {
+:where(.segmented, .filter-row, .entry-type-tabs) {
   width: fit-content;
 }
-:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row, .cover-account-tabs) {
+:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row) {
   --tab-count: 2;
   --tab-index: 0;
-  --tab-gap: 0.25rem;
+  --tab-gap: var(--space-4);
   position: relative;
   isolation: isolate;
   display: grid;
@@ -214,18 +198,18 @@
   grid-auto-columns: minmax(0, 1fr);
   gap: var(--tab-gap);
   max-width: 100%;
-  padding: 0.25rem;
+  padding: var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   background: var(--soft);
 }
-:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row, .cover-account-tabs)::before {
+:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row)::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset-block: 0.25rem;
-  left: 0.25rem;
-  width: calc((100% - 0.5rem - (var(--tab-count) - 1) * var(--tab-gap)) / var(--tab-count));
+  inset-block: var(--space-4);
+  left: var(--space-4);
+  width: calc((100% - var(--space-8) - (var(--tab-count) - 1) * var(--tab-gap)) / var(--tab-count));
   border-radius: var(--radius-pill);
   background: var(--olive);
   box-shadow: var(--shadow-sm);
@@ -233,29 +217,36 @@
   transform: translateX(calc(var(--tab-index) * (100% + var(--tab-gap))));
   transition: transform var(--motion-medium) var(--ease-out);
 }
-:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row, .cover-account-tabs) > button {
-  min-height: 2.75rem;
-  padding: 0.4rem 1rem;
+[dir="rtl"]:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row)::before {
+  right: var(--space-4);
+  left: auto;
+  transform: translateX(calc(var(--tab-index) * (-100% - var(--tab-gap))));
+}
+:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row) > button {
+  min-height: var(--space-48);
+  padding: var(--space-8) var(--space-16);
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-14);
   font-weight: 600;
   box-shadow: none;
   transition: color var(--motion-medium) var(--ease-out);
 }
-:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row, .cover-account-tabs) > button:hover {
+:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row) > button:hover {
   background: color-mix(in srgb, var(--ink) 7%, transparent);
   color: var(--ink);
 }
-:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row, .cover-account-tabs) > button:is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"]) {
+:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row) > button:is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"]) {
   background: var(--olive);
   color: var(--on-olive);
   transition:
     color var(--motion-medium) var(--ease-out),
     background-color 0s linear var(--motion-medium);
 }
-:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row, .cover-account-tabs):has(> [aria-selected="true"], > [aria-pressed="true"], > [aria-checked="true"])::before {
+:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row):has(> [aria-selected="true"], > [aria-pressed="true"], > [aria-checked="true"])::before {
   opacity: 1;
 }
 :root:root :is(.segmented, .entry-type-tabs, .message-tabs, .filter-row):has(> button:nth-child(3):last-child) {
@@ -264,7 +255,7 @@
 :root:root :is(.segmented, .message-tabs, .filter-row):has(> button:nth-child(4):last-child) {
   --tab-count: 4;
 }
-:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row, .cover-account-tabs):has(> button:nth-child(2):is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"])) {
+:root:root :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row):has(> button:nth-child(2):is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"])) {
   --tab-index: 1;
 }
 :root:root :is(.segmented, .message-tabs, .entry-type-tabs, .filter-row):has(> button:nth-child(3):is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"])) {
@@ -275,21 +266,18 @@
 }
 
 /* Chips: separate choices that wrap or scroll */
-.chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-:root :is(.chip, .organization-ticket-tabs button, .org-map-filters button) {
+:root :is(.chip, .organization-ticket-tabs button) {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  min-height: 2.75rem;
-  padding: 0.45rem 0.95rem;
+  gap: var(--space-8);
+  min-height: var(--space-48);
+  padding: var(--space-8) var(--space-16);
   border: 1px solid var(--control-outline);
   border-radius: var(--radius-pill);
   background: var(--white);
   color: var(--ink);
+  font-size: var(--text-14);
+  line-height: var(--line-14);
   font-weight: 600;
   transition:
     background-color var(--motion-medium) var(--ease-out),
@@ -297,20 +285,20 @@
     color var(--motion-medium) var(--ease-out),
     transform var(--motion-fast) var(--ease-out);
 }
-:root :is(.chip, .organization-ticket-tabs button, .org-map-filters button):hover:not(:disabled) {
+:root :is(.chip, .organization-ticket-tabs button):hover:not(:disabled) {
   background: var(--olive-soft);
 }
-:root :is(.chip, .organization-ticket-tabs button, .org-map-filters button):active:not(:disabled) {
+:root :is(.chip, .organization-ticket-tabs button):active:not(:disabled) {
   transform: scale(0.96);
 }
-:root:root :is(.chip, .organization-ticket-tabs button, .org-map-filters button):is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) {
+:root:root :is(.chip, .organization-ticket-tabs button):is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) {
   border-color: var(--olive);
   background: var(--olive);
   color: var(--on-olive);
 }
 
 /* Cards */
-:root :is(.panel, .access-card) {
+:root .panel {
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--white);
@@ -333,8 +321,8 @@
   z-index: 5;
   top: 0;
   align-items: center;
-  gap: 0.6rem;
-  padding-block: 0.6rem;
+  gap: var(--space-8);
+  padding-block: var(--space-8);
   background: inherit;
 }
 .modal-top h2 {
@@ -349,17 +337,23 @@
   display: flex;
   flex: none;
   justify-content: flex-end;
-  padding-block: 0.6rem;
-  background: inherit;
+  padding-block: var(--space-8);
+  background: var(--white);
+}
+:root .modal:has(> .modal-exit-bar):where(:not(:has(> :is(.birthday-picker, .date-picker)))) {
+  padding-bottom: 0;
+}
+@media (max-width: 40rem) {
+  .modal-exit-bar { padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom)); }
 }
 .modal-exit-bar > .modal-exit { margin: 0; }
 :root .modal-top h2,
 :root .empty h3 {
   font-family: inherit;
-  font-size: 1.35rem;
-  font-weight: 650;
+  font-size: var(--text-20);
+  font-weight: 700;
   letter-spacing: -0.02em;
-  line-height: 1.25;
+  line-height: var(--line-20);
 }
 dialog.modal[open] {
   animation: dialog-in var(--motion-medium) var(--ease-out);
@@ -382,7 +376,7 @@ dialog::backdrop {
     margin-block: auto 0;
     border-width: 1px 0 0;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-    padding-bottom: calc(1.35rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--space-24) + env(safe-area-inset-bottom));
   }
   dialog.modal[open] {
     animation-name: sheet-in;
@@ -400,4 +394,248 @@ dialog::backdrop {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
+}
+
+/*
+ * The safe app: the same controls in the phone app's style.
+ * Buttons, chips and tabs are pills 48px high, cards have 26px corners and fields 10px.
+ */
+
+/* Buttons */
+.safe-shell .button.quiet {
+  --btn-bg: var(--tint-sky);
+  --btn-fg: var(--solid-sky);
+  --btn-line: color-mix(in srgb, var(--solid-sky) 55%, transparent);
+  --btn-hover: color-mix(in srgb, var(--solid-sky) 14%, var(--tint-sky));
+}
+.safe-shell .button.outline { --btn-hover: var(--soft); }
+.safe-shell .button:is(.danger, .emergency, .outline.danger, .danger.outline, .danger.quiet) {
+  --btn-bg: var(--danger-fill);
+  --btn-fg: var(--on-danger-fill);
+  --btn-line: color-mix(in srgb, var(--on-danger-fill) 60%, transparent);
+  --btn-hover: color-mix(in srgb, var(--on-danger-fill) 8%, var(--danger-fill));
+}
+.safe-shell .button.exit {
+  --btn-bg: #c62828;
+  --btn-fg: #ffffff;
+  --btn-line: #c62828;
+  --btn-hover: #a91f1f;
+}
+.safe-shell .button.button {
+  min-height: var(--space-48);
+  border-color: var(--btn-line);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  padding: var(--space-8) var(--space-24);
+  gap: var(--space-8);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-16);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: var(--line-16);
+}
+:root .safe-shell .button:hover:not(:disabled) { box-shadow: var(--shadow-md); transform: none; }
+:root .safe-shell .button:active:not(:disabled) { box-shadow: var(--shadow-xs); transform: translateY(1.5px) scale(0.965); }
+/* A disabled button is a quiet pill, not a boxed one. */
+:root:has(.safe-shell) .safe-shell .button:disabled {
+  border-color: var(--line) !important;
+  background: var(--soft) !important;
+  box-shadow: none;
+}
+:root .safe-shell :is(.icon-button, .safe-icon-button) {
+  min-width: var(--space-48);
+  min-height: var(--space-48);
+  border-color: var(--card-line);
+  border-radius: 50%;
+  box-shadow: var(--shadow-sm);
+}
+:root .safe-shell :is(.icon-button, .safe-icon-button):hover:not(:disabled) { background: var(--soft); }
+:root .safe-shell :is(.icon-button, .safe-icon-button):active:not(:disabled) { transform: translateY(1.5px) scale(0.92); }
+:root .safe-shell .input-wrap > .icon-button {
+  min-width: var(--space-48);
+  min-height: var(--space-48);
+  right: 0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+[dir="rtl"] .safe-shell .input-wrap > .icon-button { right: auto; left: 0; }
+.safe-shell .text-link { min-height: var(--space-48); color: var(--olive); font-size: var(--text-16); line-height: var(--line-16); font-weight: 600; }
+
+/* Fields, selects and search */
+.safe-shell :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), select, textarea) {
+  min-height: var(--space-48);
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--control-outline);
+  border-radius: var(--radius-control);
+  background-color: var(--white);
+  color: var(--ink);
+  font-size: var(--text-16);
+  line-height: var(--line-16);
+  box-shadow: none;
+}
+.safe-shell textarea { min-height: 6rem; }
+.safe-shell :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), select, textarea):focus-visible {
+  border-color: var(--olive);
+  outline: 2px solid var(--olive);
+  outline-offset: -1px;
+  background-color: color-mix(in srgb, var(--olive) 5%, var(--white));
+}
+.safe-shell select:not([multiple], [size]) {
+  appearance: none;
+  padding-inline-end: var(--space-48);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%2351584b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+  background-position: right var(--space-16) center;
+  background-repeat: no-repeat;
+}
+[dir="rtl"] .safe-shell select:not([multiple], [size]) { background-position: left var(--space-16) center; }
+:root[data-theme="dark"] .safe-shell select:not([multiple], [size]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23c2d2c5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+}
+.safe-shell .field { gap: var(--space-8); margin-bottom: var(--space-16); }
+.safe-shell .field > :is(span:first-child, label) { color: var(--ink); font-size: var(--text-14); font-weight: 600; line-height: var(--line-14); }
+.safe-shell .field small { font-size: var(--text-14); line-height: var(--line-14); }
+.safe-shell .input-wrap input { padding-inline-end: var(--space-48); }
+[dir="rtl"] .safe-shell .input-wrap input { padding-right: var(--space-16); }
+.safe-shell .search-field > svg { left: var(--space-16); width: 20px; height: 20px; }
+:root .safe-shell .search-field > input { padding-inline-start: var(--space-48); border-radius: var(--radius-pill); }
+[dir="rtl"] .safe-shell .search-field > svg { right: var(--space-16); left: auto; }
+[dir="rtl"] .safe-shell .search-field > input { padding-left: var(--space-16); }
+
+/* Checkboxes and radio buttons */
+.safe-shell input:is([type="checkbox"]:not([role="switch"]), [type="radio"]) {
+  appearance: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 2px solid var(--control-outline);
+  border-radius: 0.4rem;
+  background: var(--white) center / 100% no-repeat;
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
+}
+.safe-shell input[type="radio"] { border-radius: 50%; }
+.safe-shell input:is([type="checkbox"]:not([role="switch"]), [type="radio"]):checked { border-color: var(--olive); background-color: var(--olive); }
+.safe-shell input[type="checkbox"]:not([role="switch"]):checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.2 9.4 3.2 3.2 6.4-7'/%3E%3C/svg%3E");
+}
+:root[data-theme="dark"] .safe-shell input[type="checkbox"]:not([role="switch"]):checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23232d13' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.2 9.4 3.2 3.2 6.4-7'/%3E%3C/svg%3E");
+}
+.safe-shell input[type="radio"]:checked { background-image: radial-gradient(circle, var(--on-olive) 32%, transparent 36%); }
+.safe-shell .checkbox-field { display: flex; align-items: flex-start; gap: var(--space-12); min-height: var(--space-48); color: var(--ink); font-size: var(--text-16); line-height: var(--line-16); cursor: pointer; }
+.safe-shell .checkbox-field.full { grid-column: 1 / -1; }
+
+/* Segmented tabs: one track, and the selected pill glides between the labels. */
+:root:root .safe-shell :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row) {
+  --tab-gap: 0rem;
+  border-color: transparent;
+  background: var(--track);
+}
+:root:root[data-theme="dark"] .safe-shell :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row) { border-color: var(--line); }
+:root:root .safe-shell :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row)::before {
+  box-shadow: 0 1.5px 3px rgba(28, 42, 24, 0.22);
+  transition: transform 340ms var(--ease-arrive);
+}
+[dir="rtl"]:root:root .safe-shell :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row)::before {
+  right: var(--space-4);
+  left: auto;
+  transform: translateX(calc(var(--tab-index) * -100%));
+}
+:root:root .safe-shell :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row) > button {
+  min-height: var(--space-48);
+  padding: var(--space-8) var(--space-16);
+  font-size: var(--text-14);
+  font-weight: 600;
+  line-height: var(--line-14);
+}
+/* The gliding pill is the only fill, so a label never turns green before it arrives. */
+:root:root .safe-shell :is(.segmented, .safety-plan-tabs, .message-tabs, .entry-type-tabs, .filter-row) > button:is([aria-selected="true"], [aria-pressed="true"], [aria-checked="true"]) { background: transparent; }
+
+/* Chips and small labels */
+:root .safe-shell :is(.chip, .organization-ticket-tabs button) { min-height: var(--space-48); padding-inline: var(--space-16); font-size: var(--text-14); line-height: var(--line-14); }
+:root .safe-shell :is(.chip, .organization-ticket-tabs button):active:not(:disabled) { transform: translateY(1.5px) scale(0.965); }
+.safe-shell :is(.mode-pill, .tag) { padding: var(--space-4) var(--space-12); border-color: transparent; background: var(--tint-mint); color: var(--solid-mint); font-size: var(--text-14); line-height: var(--line-14); font-weight: 600; }
+
+/* Cards */
+.safe-shell .panel { padding: var(--space-24); border-color: var(--card-line); }
+.safe-shell .panel :is(h2, h3) { font-weight: 700; }
+
+/* Avatars: a solid colour with white initials. */
+.safe-shell .avatar { overflow: hidden; background: #785580; color: #ffffff; font-family: inherit; font-size: var(--text-16); font-weight: 700; line-height: var(--line-16); }
+
+/* Notices */
+.safe-shell .status-banner {
+  gap: var(--space-16);
+  margin-bottom: var(--space-24);
+  padding: var(--space-16);
+  border: 1px solid color-mix(in srgb, var(--solid-sky) 22%, transparent);
+  border-radius: 22px;
+  background: var(--tint-sky);
+  color: var(--ink);
+  font-size: var(--text-14);
+  line-height: var(--line-14);
+  box-shadow: none;
+}
+.safe-shell .status-banner.status-success { border-color: color-mix(in srgb, var(--solid-mint) 22%, transparent); background: var(--tint-mint); color: var(--ink); }
+.safe-shell .status-banner.status-error { border-color: color-mix(in srgb, var(--danger) 30%, transparent); background: var(--danger-soft); color: var(--danger); }
+.safe-shell .form-error { border-color: color-mix(in srgb, var(--danger) 30%, transparent); border-radius: 22px; font-size: var(--text-14); line-height: var(--line-14); }
+
+/* Nothing here yet: a white card with a filled badge, a short title and one button. */
+.safe-shell .empty {
+  gap: var(--space-8);
+  padding: var(--space-32) var(--space-24);
+  border: 1px solid var(--card-line);
+  border-radius: var(--radius-card);
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
+}
+/* Inside a card or a chat it needs no second card. */
+.safe-shell :is(.panel, .chat-panel, .conversation-sidebar, .modal, .organization-inbox) .empty { border: 0; background: none; box-shadow: none; }
+.safe-shell .empty-icon { width: auto; height: auto; border: 0; background: none; box-shadow: none; }
+.safe-shell .empty h3 { max-width: 32rem; text-wrap: balance; }
+:root .safe-shell .empty h3 { margin: var(--space-8) 0 0; color: var(--ink); font-size: var(--text-20); font-weight: 700; line-height: var(--line-20); letter-spacing: -0.01em; }
+.safe-shell .empty p { max-width: 28rem; text-wrap: pretty; font-size: var(--text-16); line-height: var(--line-16); }
+.safe-shell .empty p:empty { display: none; }
+.safe-shell .empty > .button { margin-top: var(--space-8); }
+
+/* Dialogs rise into place, and slide up as a sheet on a phone. */
+.safe-shell .modal { padding: 0 var(--space-24) var(--space-24); border-color: var(--card-line); }
+.safe-shell .modal-top { align-items: center; min-height: var(--space-64); margin: 0 calc(-1 * var(--space-24)) var(--space-16); padding-block: var(--space-16); padding-inline: var(--space-24) var(--space-16); border: 0; }
+:root .safe-shell .modal-top h2 { margin: 0; font-size: var(--text-24); font-weight: 700; letter-spacing: -0.01em; line-height: var(--line-24); }
+.safe-shell .modal-top > .icon-button { background: var(--soft); border-color: transparent; box-shadow: none; }
+.safe-shell .modal-actions { gap: var(--space-8); margin-top: var(--space-16); }
+.safe-shell .modal-actions .button { margin-top: 0; }
+.safe-shell dialog.modal[open] { animation: dialog-in 320ms var(--ease-arrive); }
+.safe-shell dialog.modal[open]::backdrop { background: rgba(10, 18, 12, 0.42); animation: scrim-in 240ms ease-out; }
+:root[data-theme="dark"] .safe-shell dialog.modal[open]::backdrop { background: rgba(0, 0, 0, 0.6); }
+@keyframes scrim-in { from { opacity: 0; } }
+@media (max-width: 40rem) {
+  .safe-shell .modal { padding: 0 var(--space-16) calc(var(--space-16) + env(safe-area-inset-bottom)); }
+  .safe-shell .modal-top { margin-inline: calc(-1 * var(--space-16)); padding: var(--space-24) var(--space-16) var(--space-16); }
+  :root .safe-shell .modal-top h2 { font-size: var(--text-20); line-height: var(--line-20); }
+  .safe-shell .modal-top::before {
+    content: "";
+    position: absolute;
+    top: var(--space-8);
+    left: 50%;
+    width: 2.5rem;
+    height: 5px;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--control-outline) 55%, transparent);
+    transform: translateX(-50%);
+  }
+  .safe-shell dialog.modal[open] { animation: sheet-in 420ms var(--ease-arrive); }
+  .safe-shell .button.button { padding-inline: var(--space-16); }
+}
+
+/* Progress */
+.safe-shell progress { height: var(--space-8); border: 0; border-radius: var(--radius-pill); overflow: hidden; background: var(--track); accent-color: var(--solid-mint); }
+.safe-shell progress::-webkit-progress-bar { background: var(--track); }
+.safe-shell progress::-webkit-progress-value { border-radius: var(--radius-pill); background: var(--solid-mint); transition: width 450ms var(--ease-arrive); }
+
+@media (prefers-reduced-motion: reduce) {
+  .safe-shell dialog.modal[open], .safe-shell dialog.modal[open]::backdrop { animation: none; }
+  :root .safe-shell :is(.button, .icon-button, .chip):active { transform: none !important; }
+}
+@media (forced-colors: active) {
+  .safe-shell input:is([type="checkbox"]:not([role="switch"]), [type="radio"]) { appearance: auto; }
 }

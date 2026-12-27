@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useSession } from "../../../session/SessionProvider";
 import { Button } from "../../../components/SharedComponents";
+import { ShapeMark, type Shape, type Tint } from "./ShapeMark";
 import {
   clampWalkthroughStep,
   nextWalkthroughTopicIndex,
@@ -38,17 +39,18 @@ export {
   type WebWalkthroughTopic,
 };
 
-const TOPIC_ICONS: Record<string, typeof ShieldCheck> = {
-  cover_entry: Lock,
-  quick_exit: LogOut,
-  safety_plan: ShieldCheck,
-  notes_incidents: NotebookPen,
-  documents: FileLock2,
-  messaging_voice: MessageCircle,
-  location: MapPinned,
-  staff_help: HeartHandshake,
-  hotlines_contacts: PhoneCall,
-  activity_settings: HistoryIcon,
+// Each topic keeps the icon, colour and badge shape it has elsewhere.
+const TOPIC_MARKS: Record<string, [typeof ShieldCheck, Tint, Shape]> = {
+  cover_entry: [Lock, "mint", "cookie"],
+  quick_exit: [LogOut, "mint", "cookie"],
+  safety_plan: [ShieldCheck, "mint", "cookie"],
+  notes_incidents: [NotebookPen, "sun", "cookie"],
+  documents: [FileLock2, "rose", "clover"],
+  messaging_voice: [MessageCircle, "sky", "flower"],
+  location: [MapPinned, "teal", "circle"],
+  staff_help: [HeartHandshake, "sky", "flower"],
+  hotlines_contacts: [PhoneCall, "sky", "flower"],
+  activity_settings: [HistoryIcon, "sun", "cookie"],
 };
 
 export default function WalkthroughPage({
@@ -98,7 +100,7 @@ export default function WalkthroughPage({
             <h3>{group.category.label}</h3>
             <div className="safe-shortcuts">
               {group.topics.map((topic) => {
-                const TopicIcon = TOPIC_ICONS[topic.id] ?? BookOpen;
+                const [TopicIcon, tint, shape] = TOPIC_MARKS[topic.id] ?? [BookOpen, "teal", "circle"];
                 const stepCount = walkthroughStepCountForTopic(role, topic.id);
                 return (
                   <button
@@ -108,9 +110,9 @@ export default function WalkthroughPage({
                     data-testid={`walkthrough-toc-${topic.id}`}
                     onClick={() => launchTarget(topic.id, topic.tourPage)}
                   >
-                    <span className="safe-task-icon" aria-hidden="true">
+                    <ShapeMark shape={shape} tint={tint} solid>
                       <TopicIcon size={21} />
-                    </span>
+                    </ShapeMark>
                     <span className="safe-task-copy">
                       <strong className="walkthrough-toc-title">
                         <span>{topic.title}</span>

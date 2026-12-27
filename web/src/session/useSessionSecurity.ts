@@ -1,5 +1,6 @@
 // Signed-in users: locks or exits the web safe app after privacy events.
 import {
+  createContext,
   useCallback,
   useEffect,
   useRef,
@@ -21,6 +22,8 @@ import type { SiteMode } from "../sites/SiteRouting";
 import type { SessionPhase } from "./SessionContext";
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
+
+export const RefreshEnrollmentContext = createContext<() => Promise<void>>(async () => {});
 
 export const idleTimeoutOptions = [60, 120, 180, 240, 300, 360, 420, 450] as const;
 const defaultIdleTimeout = idleTimeoutOptions[0];
@@ -56,7 +59,6 @@ export function useSessionSecurity({
   setMessage,
   setOnboardingProfile,
   setPath,
-  setPersonalLink,
   setPhase,
   setProfile,
 }: {
@@ -75,7 +77,6 @@ export function useSessionSecurity({
   setMessage: Setter<string>;
   setOnboardingProfile: Setter<Profile | null>;
   setPath: Setter<string>;
-  setPersonalLink: Setter<string>;
   setPhase: Setter<SessionPhase>;
   setProfile: Setter<Profile | null>;
 }) {
@@ -122,7 +123,6 @@ export function useSessionSecurity({
       setProfile(null);
       setHistory(emptyHistory());
       setOnboardingProfile(null);
-      setPersonalLink("");
       setIdleSeconds(null);
       setBusy(false);
       setPhase("public");

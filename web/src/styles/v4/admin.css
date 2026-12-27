@@ -1,0 +1,278 @@
+/* Administrators: accounts, alerts and settings. */
+/* The phone's emergency red: the same in both themes. */
+.organization-workspace { --emergency: #9e1f28; --on-emergency: #ffffff; }
+.organization-workspace .admin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-16);
+  align-items: start;
+}
+.organization-workspace :is(.admin-attention, .admin-accounts, .admin-workload, .admin-alert) { min-width: 0; }
+.organization-workspace :is(h2, h3, p, .admin-person div, .admin-location) { overflow-wrap: anywhere; }
+
+/* Badges inside admin pages */
+/* Keeps the icon on a filled teal badge readable. */
+.organization-workspace .shape-mark[data-solid] { --shape-on: var(--white); }
+.organization-workspace :is(.admin-attention, .admin-role) .shape-mark { width: 3rem; }
+
+/* A section that is only a title and one action needs no card. */
+.organization-workspace .organization-toolbar.admin-heading-row { gap: var(--space-16); padding: 0; }
+.organization-workspace .admin-heading-row h2 { margin: 0; }
+
+/* Overview: emergency first. Red only while something is open. */
+.organization-workspace .admin-attention { display: grid; gap: var(--space-16); }
+.organization-workspace .admin-attention-head { display: flex; align-items: center; gap: var(--space-16); }
+.organization-workspace .admin-attention-head p { color: var(--muted); }
+:root .organization-workspace .admin-attention[data-active="true"] {
+  border-color: var(--emergency);
+  background: var(--emergency);
+  color: var(--on-emergency);
+}
+:root .organization-workspace .admin-attention[data-active="true"] :is(h2, p) { color: var(--on-emergency); }
+:root .organization-workspace .admin-attention[data-active="true"] .shape-mark { --shape-fill: var(--on-emergency); --shape-on: var(--emergency); }
+:root .organization-workspace .admin-attention[data-active="true"] .button {
+  border-color: var(--on-emergency);
+  background: var(--on-emergency);
+  color: var(--emergency);
+}
+:root .organization-workspace .admin-attention[data-active="true"] .button:focus-visible { outline-color: var(--on-emergency); }
+
+/* Totals use the shared tiles; only the safe contacts badge is extra. */
+:root .organization-workspace .organization-icon[data-tone="teal"] { --badge: var(--fill-teal); -webkit-mask: none; mask: none; border-radius: 50%; }
+
+/* Accounts: one card per role, rows divided by fine lines */
+.organization-workspace .admin-search { align-items: end; }
+.organization-workspace .admin-search .field { margin: 0; }
+.organization-workspace .admin-search select { width: 100%; }
+.organization-workspace .admin-search .toolbar-actions > .button:not(:last-child) { flex: 1 1 6.5rem; }
+@media (min-width: 48rem) {
+  .organization-workspace .admin-search .toolbar-actions > .button:not(:last-child) { flex: 0 0 auto; }
+}
+.organization-workspace .admin-accounts { display: grid; gap: var(--space-16); }
+:root .organization-workspace .organization-main .admin-role { padding: var(--space-8) var(--panel-pad); }
+.organization-workspace .admin-role-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  width: 100%;
+  min-height: 4rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-16);
+  text-align: left;
+}
+.organization-workspace .admin-role-toggle > strong { min-width: 0; }
+.organization-workspace .admin-role-toggle > svg:last-child { margin-left: auto; flex: none; color: var(--muted); }
+.organization-workspace .admin-count {
+  min-width: 1.5rem;
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-pill);
+  background: var(--soft);
+  font-size: var(--text-14);
+  font-weight: 700;
+  line-height: var(--line-14);
+  text-align: center;
+}
+.organization-workspace .admin-role-empty { padding: var(--space-12) 0; border-top: 1px solid var(--line); color: var(--muted); }
+
+.organization-workspace .admin-account-list { display: block; width: 100%; }
+.organization-workspace .admin-account-list tbody { display: block; }
+.organization-workspace .admin-account-list tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 15rem) 8.5rem 3rem;
+  grid-template-areas: "who name role status actions";
+  align-items: center;
+  gap: var(--space-4) var(--space-12);
+  padding: var(--space-8) 0;
+  border-top: 1px solid var(--line);
+}
+.organization-workspace .admin-account-list :is(th, td) {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.organization-workspace .admin-account-list th {
+  grid-area: who;
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  color: var(--ink);
+  font-size: var(--text-16);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* Rows are not clickable, so they do not light up. */
+:root .organization-workspace .admin-account-list tr:hover { background: transparent; }
+.organization-workspace .admin-cell-name { grid-area: name; color: var(--muted); }
+.organization-workspace .admin-account-list .admin-cell-role { grid-area: role; display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.organization-workspace .admin-cell-status { grid-area: status; }
+.organization-workspace .admin-cell-actions { grid-area: actions; justify-self: end; }
+@media (max-width: 75rem) {
+  .organization-workspace .admin-account-list tr {
+    grid-template-columns: auto auto minmax(0, 1fr) 3rem;
+    grid-template-areas: "who who who actions" "name name name actions" "role status . actions";
+  }
+  .organization-workspace :is(.admin-cell-name, .admin-account-list .admin-cell-role) { margin-left: var(--space-48); }
+}
+@media (max-width: 30rem) {
+  .organization-workspace .admin-account-list tr {
+    grid-template-columns: minmax(0, 1fr) 3rem;
+    grid-template-areas: "who actions" "name actions" "role actions" "status actions";
+  }
+  .organization-workspace .admin-cell-status { margin-left: var(--space-48); }
+}
+
+.organization-workspace .admin-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--solid-mint);
+  color: var(--white);
+  font-size: var(--text-16);
+  font-weight: 700;
+}
+.organization-workspace .admin-avatar[data-tint="teal"] { background: var(--solid-teal); }
+.organization-workspace .admin-avatar[data-tint="sky"] { background: var(--solid-sky); }
+.organization-workspace .admin-avatar[data-tint="lilac"] { background: var(--solid-lilac); }
+
+.organization-workspace .admin-chip {
+  --chip-bg: var(--tint-mint);
+  --chip-fg: var(--solid-mint);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: fit-content;
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-pill);
+  background: var(--chip-bg);
+  color: var(--chip-fg);
+  font-size: var(--text-14);
+  font-weight: 600;
+  line-height: var(--line-14);
+  white-space: nowrap;
+}
+.organization-workspace .admin-chip[data-tint="sun"] { --chip-bg: var(--tint-sun); --chip-fg: var(--solid-sun); }
+.organization-workspace .admin-chip[data-tint="rose"] { --chip-bg: var(--tint-rose); --chip-fg: var(--solid-rose); }
+.organization-workspace .admin-chip[data-tint="sky"] { --chip-bg: var(--tint-sky); --chip-fg: var(--solid-sky); }
+.organization-workspace .admin-chip[data-tint="teal"] { --chip-bg: var(--tint-teal); --chip-fg: var(--solid-teal); }
+.organization-workspace .admin-chip[data-tint="lilac"] { --chip-bg: var(--tint-lilac); --chip-fg: var(--solid-lilac); }
+
+.organization-workspace .admin-menu { position: relative; }
+.organization-workspace .admin-menu-list {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  display: grid;
+  min-width: 10rem;
+  padding: var(--space-8);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--white);
+  box-shadow: var(--shadow-md);
+}
+
+/* Staff workload */
+.organization-workspace .admin-workload { display: grid; gap: var(--space-12); }
+.organization-workspace .admin-person { display: flex; align-items: center; gap: var(--space-12); }
+.organization-workspace .admin-person div { min-width: 0; }
+.organization-workspace .admin-person h3 { font: 700 var(--text-18)/var(--line-18) system-ui, sans-serif; color: var(--ink); }
+.organization-workspace .admin-person p { color: var(--muted); }
+.organization-workspace .admin-workload dl { display: grid; margin: 0; }
+.organization-workspace .admin-workload dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-12);
+  padding-block: var(--space-8);
+  border-top: 1px solid var(--line);
+}
+.organization-workspace .admin-workload dt { color: var(--muted); }
+.organization-workspace .admin-workload dd { margin: 0; font-weight: 700; }
+
+/* Emergency alerts */
+:root:root .organization-workspace .admin-tabs { width: min(100%, 24rem); }
+:root .organization-workspace .admin-alert { display: grid; gap: var(--space-12); overflow: hidden; }
+:root .organization-workspace .admin-alert[data-urgent="true"] { border-color: var(--emergency); }
+.organization-workspace .admin-alert-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.organization-workspace .admin-alert-head h3 { font: 700 var(--text-20)/var(--line-20) system-ui, sans-serif; color: var(--ink); }
+.organization-workspace :is(.admin-alert-head, .admin-alert-banner) small { display: inline-flex; align-items: center; gap: var(--space-4); }
+.organization-workspace .admin-alert-head small { color: var(--muted); }
+/* An open request gets a solid red header. */
+.organization-workspace .admin-alert[data-urgent="true"] .admin-alert-head {
+  margin: calc(-1 * var(--panel-pad)) calc(-1 * var(--panel-pad)) 0;
+  padding: var(--space-16) var(--panel-pad);
+  background: var(--emergency);
+}
+.organization-workspace .admin-alert[data-urgent="true"] .admin-alert-head :is(h3, small) { color: var(--on-emergency); }
+.organization-workspace .admin-alert[data-urgent="true"] .admin-chip { background: var(--on-emergency); color: var(--emergency); }
+.organization-workspace .admin-alert-actions { display: grid; gap: var(--space-8); }
+.organization-workspace .admin-waiting {
+  padding: var(--space-12) var(--space-16);
+  border-radius: 14px;
+  background: var(--tint-sun);
+  color: var(--solid-sun);
+  font-weight: 600;
+}
+.organization-workspace .admin-location {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.organization-workspace section.panel > h2 + .admin-grid { margin-top: var(--space-16); }
+
+/* Urgent popup */
+.organization-workspace .emergency-alert-modal { display: grid; gap: var(--space-16); }
+.organization-workspace .admin-alert-banner {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-16) var(--space-16);
+  border-radius: 20px;
+  background: var(--emergency);
+  color: var(--on-emergency);
+}
+.organization-workspace .admin-alert-banner h3 { margin: 0; font: 700 var(--text-20)/var(--line-20) system-ui, sans-serif; color: var(--on-emergency); }
+.organization-workspace .admin-alert-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.organization-workspace .admin-alert-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-pill);
+  background: var(--on-emergency);
+  color: var(--emergency);
+  font-size: var(--text-14);
+  font-weight: 700;
+}
+.organization-workspace .admin-alert-buttons { display: grid; gap: var(--space-8); }
+.organization-workspace .admin-alert-buttons .button { margin: 0; }
+
+/* All six totals share one grid. */
+.organization-workspace .organization-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--space-16); }
+.organization-workspace .organization-overview > h2 { grid-column: 1 / -1; margin: var(--space-8) 0 0; }
+/* Mid widths: three by three, so no total is left alone on its row. */
+@media (min-width: 30rem) and (max-width: 75rem) {
+  .organization-workspace .organization-overview { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+:root .organization-workspace .organization-overview > :is(.organization-counts, .organization-ticket-counts) { display: contents; }

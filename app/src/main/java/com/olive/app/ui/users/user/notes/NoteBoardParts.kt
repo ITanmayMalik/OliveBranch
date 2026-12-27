@@ -191,7 +191,7 @@ internal fun NoteBoardControls(
                         {
                             Icon(
                                 if (chosen || option == null) Icons.Outlined.Check else noteKindIcon(option),
-                                null, Modifier.size(20.dp),
+                                null, Modifier.size(24.dp),
                             )
                         }
                     } else null,

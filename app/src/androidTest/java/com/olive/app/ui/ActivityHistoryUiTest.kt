@@ -12,6 +12,7 @@ import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.user.dashboard.ActivityHistory
+import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
 
@@ -51,18 +52,20 @@ class ActivityHistoryUiTest {
         history.performScrollToNode(sixth)
         compose.onNode(sixth).assertIsDisplayed()
 
-        val from = hasTestTag("activity_from")
-        history.performScrollToNode(from)
-        compose.onNode(from).performClick()
-        compose.onNodeWithTag("activity_from_calendar").assertIsDisplayed()
-        compose.onNodeWithText(activity.getString(R.string.next)).performClick()
+        val range = hasTestTag("activity_range")
+        history.performScrollToNode(range)
+        compose.onNode(range).performClick()
+        compose.onNodeWithTag("activity_calendar").assertIsDisplayed()
+        compose.onNodeWithTag("activity_day_${LocalDate.now()}").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("activity_from").performScrollTo().performClick()
         compose.onNodeWithTag("activity_from_clock").assertIsDisplayed()
-        compose.onNodeWithText(activity.getString(R.string.apply)).performClick()
+        compose.onNodeWithTag("activity_time_apply").performClick()
+        compose.onNodeWithTag("activity_date_apply").performClick()
         val recent = hasText("Fixture capture 1")
         history.performScrollToNode(recent)
         compose.onNode(recent).assertIsDisplayed()
         compose.onNode(sixth).assertDoesNotExist()
-        val clear = hasText(activity.getString(R.string.clear))
+        val clear = hasTestTag("activity_range_clear")
         history.performScrollToNode(clear)
         compose.onNode(clear).performClick()
         history.performScrollToNode(sixth)

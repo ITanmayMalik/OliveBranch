@@ -6,7 +6,10 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
+  EllipsisVertical,
   LayoutDashboard,
+  Lock,
   MapPin,
   MessageCircle,
   Plus,
@@ -30,6 +33,7 @@ import {
 import type { Role } from "../../domain/DomainModels";
 import { cloudMode } from "../../services/AccountService";
 import { useSession } from "../../session/SessionProvider";
+import { ShapeMark, type Shape, type Tint } from "../shared/safe_app/ShapeMark";
 import {
   createAccount,
   deleteAccount,
@@ -60,7 +64,6 @@ import {
   OrganizationWorkspace,
   WorkspaceShortcuts,
   type WorkspacePage,
-  type WorkspaceTone,
 } from "../shared/OrganizationWorkspace";
 
 type AdminView =
@@ -155,27 +158,36 @@ const roleGroupLabels: Record<Role, string> = {
   SAFE_CONTACT: "Safe contacts",
 };
 
-const roleDisplay: Record<Role, { icon: LucideIcon; tone: WorkspaceTone }> = {
-  USER: { icon: UserRound, tone: "olive" },
-  SAFE_CONTACT: { icon: Users, tone: "gold" },
-  STAFF: { icon: Briefcase, tone: "info" },
-  ADMIN: { icon: ShieldCheck, tone: "plum" },
+// Each role keeps one badge colour and shape, matching the phone.
+const roleDisplay: Record<Role, { icon: LucideIcon; tint: Tint; shape: Shape }> = {
+  USER: { icon: UserRound, tint: "mint", shape: "cookie" },
+  SAFE_CONTACT: { icon: Users, tint: "teal", shape: "circle" },
+  STAFF: { icon: Briefcase, tint: "sky", shape: "flower" },
+  ADMIN: { icon: ShieldCheck, tint: "lilac", shape: "square" },
 };
 
-function CountCard({ icon: Icon, tone, value, label }: {
+// The shared tiles name their badge colours by tone.
+const tones: Record<Tint, string> = { mint: "olive", teal: "teal", sky: "info", lilac: "plum", sun: "gold", rose: "danger" };
+
+function CountCard({ icon: Icon, tint, value, label }: {
   icon: LucideIcon;
-  tone: WorkspaceTone;
+  tint: Tint;
   value: number;
   label: string;
 }) {
   return (
     <article>
-      <span className="organization-icon" data-tone={tone}><Icon size={19} aria-hidden="true" /></span>
+      <span className="organization-icon" data-tone={tones[tint]}><Icon size={20} aria-hidden="true" /></span>
       <strong>{value}</strong>
       <span>{label}</span>
     </article>
   );
 }
+
+const initials = (name: string) => {
+  const words = name.trim().split(/[\s_.-]+/).filter(Boolean);
+  return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase();
+};
 
 function readAcknowledgedEmergencyIds(storageKey: string): Set<string> {
   try {
@@ -211,6 +223,7 @@ export default function AdminPortal() {
   const [createRole, setCreateRole] = useState<Role>("USER");
   const [removing, setRemoving] = useState<ManagedAccount | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [menuUid, setMenuUid] = useState<string | null>(null);
   const [plans, setPlans] = useState<
     {
       ownerUid: string;
@@ -383,14 +396,23 @@ export default function AdminPortal() {
       alerts={{ view: "emergencies", count: activeEmergencyCount }}>
       {view === "home" && (
         <>
-          <section className="panel organization-attention" data-active={activeEmergencyCount > 0}>
-            <h2>Emergency response</h2>
-            <p>
-              {activeEmergencyCount > 0
-                ? `${activeEmergencyCount} active emergency alert${activeEmergencyCount === 1 ? "" : "s"} awaiting review.`
-                : "No active emergency alerts."}{" "}
-              This dashboard does not dispatch emergency services.
-            </p>
+          <section className="panel admin-attention" data-active={activeEmergencyCount > 0}>
+            <div className="admin-attention-head">
+              {activeEmergencyCount > 0 ? (
+                <ShapeMark shape="burst" tint="rose" solid><AlertTriangle size={24} /></ShapeMark>
+              ) : (
+                <ShapeMark shape="cookie" tint="mint" solid><CheckCircle2 size={24} /></ShapeMark>
+              )}
+              <div>
+                <h2>Emergency response</h2>
+                <p>
+                  {activeEmergencyCount > 0
+                    ? `${activeEmergencyCount} active emergency alert${activeEmergencyCount === 1 ? "" : "s"} awaiting review.`
+                    : "No active emergency alerts."}{" "}
+                  This dashboard does not dispatch emergency services.
+                </p>
+              </div>
+            </div>
             <div className="toolbar-actions">
               <Button onClick={() => navigate("emergencies")}>Open emergency response</Button>
               <Button variant="outline" onClick={() => navigate("map")}>
@@ -411,9 +433,9 @@ export default function AdminPortal() {
             </div>
             {summary && (
               <div className="organization-ticket-counts" aria-label="Support ticket totals">
-                <CountCard icon={MessageCircle} tone="gold"
+                <CountCard icon={MessageCircle} tint="sun"
                   value={summary.tickets.open} label="Open tickets" />
-                <CountCard icon={CheckCircle2} tone="olive"
+                <CountCard icon={CheckCircle2} tint="mint"
                   value={summary.tickets.closed} label="Closed tickets" />
               </div>
             )}
@@ -438,7 +460,7 @@ export default function AdminPortal() {
 
       {view === "accounts" && (
         <>
-          <div className="panel organization-toolbar account-toolbar">
+          <div className="panel organization-toolbar account-toolbar admin-search">
             <Field
               label="Search accounts"
               type="search"
@@ -447,8 +469,8 @@ export default function AdminPortal() {
                 setSearch(event.target.value)
               }
             />
-            <label>
-              Profile status
+            <label className="field">
+              <span>Profile status</span>
               <select
                 value={profileStatus}
                 onChange={(event) => {
@@ -486,7 +508,7 @@ export default function AdminPortal() {
           </div>
 
           <div
-            className="account-results"
+            className="admin-accounts"
             role="region"
             aria-label="Account results"
             tabIndex={0}
@@ -501,12 +523,12 @@ export default function AdminPortal() {
                   (account) => account.role === role,
                 );
                 const expanded = expandedRoles[role];
-                const { icon: RoleIcon, tone } = roleDisplay[role];
+                const { icon: RoleIcon, tint, shape } = roleDisplay[role];
                 return (
-                  <section className="panel account-role-group" key={role}>
+                  <section className="panel admin-role" key={role}>
                     <button
                       type="button"
-                      className="account-role-toggle"
+                      className="admin-role-toggle"
                       aria-expanded={expanded}
                       onClick={() =>
                         setExpandedRoles((current) => ({
@@ -515,72 +537,103 @@ export default function AdminPortal() {
                         }))
                       }
                     >
-                      <span>
-                        <span className="organization-icon" data-tone={tone}>
-                          <RoleIcon size={18} aria-hidden="true" />
-                        </span>
-                        <strong>{roleGroupLabels[role]}</strong>{" "}
-                        <span className="tag">{roleAccounts.length}</span>
-                      </span>
+                      <ShapeMark shape={shape} tint={tint} solid><RoleIcon size={18} /></ShapeMark>
+                      <strong>{roleGroupLabels[role]}</strong>{" "}
+                      <span className="admin-count">{roleAccounts.length}</span>
                       {expanded ? (
-                        <ChevronUp size={18} aria-hidden="true" />
+                        <ChevronUp size={20} aria-hidden="true" />
                       ) : (
-                        <ChevronDown size={18} aria-hidden="true" />
+                        <ChevronDown size={20} aria-hidden="true" />
                       )}
                     </button>
                     {expanded &&
                       (roleAccounts.length === 0 ? (
-                        <p className="account-role-empty">
+                        <p className="admin-role-empty">
                           No matching accounts in this category.
                         </p>
                       ) : (
-                        <div className="table-scroll organization-account-table">
-                          <table role="table">
-                            <caption className="sr-only">
-                              {roleGroupLabels[role]} managed accounts
-                            </caption>
-                            {/* Explicit roles keep the table announced when CSS stacks it into cards. */}
-                            <thead role="rowgroup">
-                              <tr role="row">
-                                <th role="columnheader" scope="col">Username</th>
-                                <th role="columnheader" scope="col">Role</th>
-                                <th role="columnheader" scope="col">Name</th>
-                                <th role="columnheader" scope="col">Profile</th>
-                                <th role="columnheader" scope="col">Actions</th>
-                              </tr>
-                            </thead>
-                            <tbody role="rowgroup">
-                              {roleAccounts.map((account) => (
-                                <tr role="row" key={account.uid}>
-                                  <th role="rowheader" scope="row">
-                                    @{account.username}{" "}
-                                    {account.protected && (
-                                      <span className="tag">Protected</span>
-                                    )}
-                                  </th>
-                                  <td role="cell" data-label="Role">
-                                    <span className="tag">{roleLabels[account.role]}</span>
-                                  </td>
-                                  <td role="cell" data-label="Name">{account.fullName || "—"}</td>
-                                  <td role="cell" data-label="Profile">
-                                    <span className="organization-pill" data-tone={account.profileComplete ? "olive" : "gold"}>
-                                      {account.profileComplete ? "Complete" : "Needs setup"}
+                        <table className="admin-account-list" role="table">
+                          <caption className="sr-only">
+                            {roleGroupLabels[role]} managed accounts
+                          </caption>
+                          {/* Explicit roles keep the table announced when CSS draws it as a list. */}
+                          <thead className="sr-only" role="rowgroup">
+                            <tr role="row">
+                              <th role="columnheader" scope="col">Username</th>
+                              <th role="columnheader" scope="col">Name</th>
+                              <th role="columnheader" scope="col">Role</th>
+                              <th role="columnheader" scope="col">Profile</th>
+                              <th role="columnheader" scope="col">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody role="rowgroup">
+                            {roleAccounts.map((account) => (
+                              <tr role="row" key={account.uid}>
+                                <th role="rowheader" scope="row">
+                                  <span className="admin-avatar" data-tint={tint} aria-hidden="true">
+                                    {initials(account.fullName || account.username)}
+                                  </span>
+                                  @{account.username}
+                                </th>
+                                <td role="cell" className="admin-cell-name">{account.fullName || "—"}</td>
+                                <td role="cell" className="admin-cell-role">
+                                  <span className="admin-chip" data-tint={tint}>{roleLabels[account.role]}</span>
+                                  {account.protected && (
+                                    <span className="admin-chip" data-tint="rose">
+                                      <Lock size={14} aria-hidden="true" /> Protected
                                     </span>
-                                  </td>
-                                  <td role="cell">
-                                    <Button
-                                      variant="outline danger"
-                                      disabled={account.protected || session.busy}
-                                      onClick={() => setRemoving(account)}
+                                  )}
+                                </td>
+                                <td role="cell" className="admin-cell-status">
+                                  <span className="admin-chip" data-tint={account.profileComplete ? "mint" : "sun"}>
+                                    {account.profileComplete
+                                      ? <CheckCircle2 size={14} aria-hidden="true" />
+                                      : <Clock size={14} aria-hidden="true" />}
+                                    {account.profileComplete ? "Complete" : "Needs setup"}
+                                  </span>
+                                </td>
+                                <td role="cell" className="admin-cell-actions">
+                                  <div
+                                    className="admin-menu"
+                                    onBlur={(event) => {
+                                      if (!event.currentTarget.contains(event.relatedTarget)) setMenuUid(null);
+                                    }}
+                                    onKeyDown={(event) => {
+                                      if (event.key !== "Escape") return;
+                                      setMenuUid(null);
+                                      event.currentTarget.querySelector("button")?.focus();
+                                    }}
+                                  >
+                                    <button
+                                      type="button"
+                                      className="icon-button"
+                                      aria-label={`Actions for @${account.username}`}
+                                      aria-expanded={menuUid === account.uid}
+                                      onClick={() => setMenuUid((current) => current === account.uid ? null : account.uid)}
                                     >
-                                      <Trash2 size={16} aria-hidden="true" /> Delete
-                                    </Button>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
+                                      <EllipsisVertical size={20} aria-hidden="true" />
+                                    </button>
+                                    {menuUid === account.uid && (
+                                      // Keeps focus on the trigger so the menu is not closed before the click lands.
+                                      <div className="admin-menu-list" onMouseDown={(event) => event.preventDefault()}>
+                                        <Button
+                                          variant="outline danger"
+                                          disabled={account.protected || session.busy}
+                                          onClick={() => {
+                                            setMenuUid(null);
+                                            setRemoving(account);
+                                          }}
+                                        >
+                                          <Trash2 size={16} aria-hidden="true" /> Delete
+                                        </Button>
+                                      </div>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       ))}
                   </section>
                 );
@@ -592,7 +645,7 @@ export default function AdminPortal() {
 
       {view === "staff" && (
         <>
-          <div className="panel organization-toolbar">
+          <div className="organization-toolbar admin-heading-row">
             <div>
               <h2>Staff workload</h2>
             </div>
@@ -605,31 +658,34 @@ export default function AdminPortal() {
             </Button>
           </div>
           {staffWorkloads.length === 0 ? (
-            <Empty title={session.busy ? "Loading staff accounts…" : "No staff accounts found."}>
+            <Empty icon={Users} tint="sky" title={session.busy ? "Loading staff accounts…" : "No staff accounts found."}>
               Create a Staff account from the Accounts section to assign consultations and support tickets.
             </Empty>
           ) : (
-            <div className="staff-workload-grid">
+            <div className="admin-grid">
               {staffWorkloads.map((member) => (
-                <article key={member.uid} className="panel staff-workload-card">
-                  <div className="staff-workload-head">
+                <article key={member.uid} className="panel admin-workload">
+                  <div className="admin-person">
+                    <span className="admin-avatar" data-tint="sky" aria-hidden="true">
+                      {initials(member.fullName || member.username)}
+                    </span>
                     <div>
                       <h3>@{member.username}</h3>
                       {member.fullName && <p>{member.fullName}</p>}
                     </div>
-                    <span className="tag">
-                      {member.assignedUsers ?? 0} active user
-                      {(member.assignedUsers ?? 0) === 1 ? "" : "s"}
-                    </span>
                   </div>
-                  <dl className="staff-workload-rows">
-                    <div className="staff-workload-row">
+                  <span className="admin-chip" data-tint="sky">
+                    {member.assignedUsers ?? 0} active user
+                    {(member.assignedUsers ?? 0) === 1 ? "" : "s"}
+                  </span>
+                  <dl>
+                    <div>
                       <dt>Safety-plan tasks</dt>
                       <dd>
                         {member.safetyPlans ?? 0} ({member.completedSafetyPlans ?? 0} completed)
                       </dd>
                     </div>
-                    <div className="staff-workload-row">
+                    <div>
                       <dt>Support chat tasks</dt>
                       <dd>
                         {member.supportChats ?? 0} ({member.closedSupportChats ?? 0} closed)
@@ -645,7 +701,7 @@ export default function AdminPortal() {
 
       {view === "plans" && (
         <>
-          <div className="panel organization-toolbar">
+          <div className="organization-toolbar admin-heading-row">
             <h2>Consultation queue</h2>
             <Button
               variant="outline"
@@ -817,6 +873,7 @@ export default function AdminPortal() {
             if (!deleting) setRemoving(null);
           }}
         >
+          <ShapeMark shape="clover" tint="rose" solid><Trash2 size={24} /></ShapeMark>
           <p>
             This permanently deletes @{removing.username} and their cloud
             records. This cannot be undone.

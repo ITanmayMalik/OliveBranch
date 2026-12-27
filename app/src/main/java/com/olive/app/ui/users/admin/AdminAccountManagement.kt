@@ -101,16 +101,16 @@ internal fun AdminAccounts(
                 Button(
                     onClick = onCreate,
                     enabled = !session.busy,
-                    modifier = Modifier.fillMaxWidth().padding(top = OliveSpace.md).heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = OliveSpace.lg).heightIn(min = 48.dp),
                 ) {
-                    Icon(Icons.Outlined.PersonAdd, contentDescription = null, Modifier.size(20.dp))
+                    Icon(Icons.Outlined.PersonAdd, contentDescription = null, Modifier.size(24.dp))
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(stringResource(R.string.create_account))
                 }
             }
             item("account_filters") {
-                OliveSection(Modifier.padding(top = OliveSpace.md)) {
-                    Column(Modifier.fillMaxWidth().padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                OliveSection(Modifier.padding(top = OliveSpace.lg)) {
+                    Column(Modifier.fillMaxWidth().padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                         OutlinedTextField(
                             value = search,
                             onValueChange = { search = it },
@@ -169,7 +169,7 @@ internal fun AdminAccounts(
             }
             if (session.showAdminAccountsSkeleton) {
                 item("loading_accounts") {
-                    LoadingSkeleton(SkeletonLayout.Accounts, Modifier.fillMaxWidth().padding(top = OliveSpace.md), rows = 3)
+                    LoadingSkeleton(SkeletonLayout.Accounts, Modifier.fillMaxWidth().padding(top = OliveSpace.lg), rows = 3)
                 }
                 return@LazyColumn
             }
@@ -255,18 +255,18 @@ private fun AccountRoleHeader(
     val family = oliveTintOf(role.chipTint())
     OliveActionSurface(
         onClick = { onExpandedChange(!expanded) },
-        modifier = modifier.fillMaxWidth().padding(top = OliveSpace.md, bottom = OliveSpace.xs).semantics { heading() },
+        modifier = modifier.fillMaxWidth().padding(top = OliveSpace.xl, bottom = OliveSpace.sm).semantics { heading() },
         shape = MaterialTheme.shapes.large,
         color = ElevatedPaper,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            if (family != null) OliveShapeIcon(role.icon(), family, size = 44.dp)
-            Text("${role.localizedTitle(uiText)} ($accountCount)", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            if (family != null) OliveShapeIcon(role.icon(), family, size = 48.dp)
+            Text("${role.localizedTitle(uiText)} ($accountCount)", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             Icon(
                 if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                 contentDescription = null,
@@ -638,7 +638,7 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
 private fun DialogGroup(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
     OliveSection(title = title) {
         Column(
-            Modifier.fillMaxWidth().padding(OliveSpace.md),
+            Modifier.fillMaxWidth().padding(OliveSpace.lg),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             content = content,
         )

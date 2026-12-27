@@ -231,7 +231,7 @@ private fun GameCard(game: GameId, state: GameState?, wide: Boolean, enabled: Bo
                     drawCoverStar(at, size.height * .44f, if (star < result.stars) Color.White else Color.White.copy(alpha = .3f))
                 }
             } else Surface(shape = GamePillShape, color = if (result == null) Color.White else Color.White.copy(alpha = .22f), contentColor = if (result == null) game.color else Color.White) {
-                Row(Modifier.padding(start = 10.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (result == null) Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
                     Text(status, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 }
@@ -242,7 +242,7 @@ private fun GameCard(game: GameId, state: GameState?, wide: Boolean, enabled: Bo
             Text(stringResource(game.line), style = MaterialTheme.typography.bodyMedium)
         }
         if (wide) Row(
-            Modifier.fillMaxWidth().padding(18.dp).clearAndSetSemantics { },
+            Modifier.fillMaxWidth().padding(16.dp).clearAndSetSemantics { },
             Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {

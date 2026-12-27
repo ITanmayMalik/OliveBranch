@@ -28,12 +28,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.ui.shared.*
 
 /** Size of the solid icon badge on every tile and tool row. */
-internal val HomeIconSize = 46.dp
+internal val HomeIconSize = OliveSpace.chapter
 
 private val TileCorner = 22.dp
 
@@ -78,10 +78,10 @@ internal fun HomeTileCard(tile: HomeTile, wide: Boolean, modifier: Modifier) {
         )
     }
     val words: @Composable () -> Unit = {
-        Column {
-            Text(tile.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+            Text(tile.title, style = MaterialTheme.typography.titleSmall)
             tile.detail?.let {
-                Text(it, style = MaterialTheme.typography.labelMedium, color = tile.tint.solid)
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -92,13 +92,13 @@ internal fun HomeTileCard(tile: HomeTile, wide: Boolean, modifier: Modifier) {
         shape = shape, color = tile.tint.soft, contentColor = Ink, interactionSource = source,
     ) {
         if (wide) Row(
-            Modifier.fillMaxWidth().oliveWash(tile.tint).padding(14.dp),
+            Modifier.fillMaxWidth().oliveWash(tile.tint).padding(OliveSpace.lg),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             badge()
             words()
         } else Column(
-            Modifier.fillMaxSize().oliveWash(tile.tint).padding(OliveSpace.md),
+            Modifier.fillMaxSize().oliveWash(tile.tint).padding(horizontal = OliveSpace.sm, vertical = OliveSpace.lg),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
             badge()
@@ -113,11 +113,11 @@ internal fun HomeToolGroup(title: String, modifier: Modifier = Modifier, content
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         Text(
             title,
-            Modifier.padding(horizontal = OliveSpace.xs).semantics { heading() },
-            style = MaterialTheme.typography.titleMedium,
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onBackground,
         )
-        Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs), content = content)
+        Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm), content = content)
     }
 }
 
@@ -153,10 +153,10 @@ internal fun HomeToolRow(
         enabled = enabled, shape = shape, color = paper, contentColor = scheme.onSurface, interactionSource = source,
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 64.dp)
-                .padding(horizontal = 14.dp, vertical = OliveSpace.sm),
+            Modifier.fillMaxWidth().heightIn(min = OliveSpace.section * 2)
+                .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             if (enabled) OliveShapeIcon(icon, tint, size = HomeIconSize, solid = true)
             else OliveIconBadge(icon, scheme.onSurfaceVariant, HomeIconSize)
@@ -169,8 +169,8 @@ internal fun HomeToolRow(
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
             }
-            if (enabled) Box(Modifier.size(30.dp).background(tint.soft, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(20.dp), tint = tint.solid)
+            if (enabled) Box(Modifier.size(OliveSpace.section).background(tint.soft, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(OliveSpace.lg), tint = tint.solid)
             }
         }
     }

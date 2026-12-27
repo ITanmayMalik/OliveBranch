@@ -26,7 +26,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.ui.shared.ElevatedPaper
-import com.olive.app.ui.shared.Ink
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.OliveShapeIcon
@@ -85,9 +84,9 @@ internal fun ActivityTimelineRow(
                     today.minusDays(1) -> stringResource(R.string.resources_yesterday)
                     else -> DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale).format(place.date)
                 },
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 color = Muted,
-                modifier = Modifier.padding(start = OliveSpace.lg, top = OliveSpace.md, bottom = OliveSpace.sm)
+                modifier = Modifier.padding(top = OliveSpace.xl, bottom = OliveSpace.sm)
                     .semantics { heading() },
             )
         }
@@ -101,8 +100,8 @@ internal fun ActivityTimelineRow(
         ) {
             Column {
                 Column(
-                    Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
-                    verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                    Modifier.padding(OliveSpace.lg),
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 ) {
                     Text(
                         DateTimeFormatter.ofPattern("HH:mm:ss z", locale).withZone(zone)
@@ -139,33 +138,31 @@ internal fun ActivitySectionTitle(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier.fillMaxWidth().padding(top = OliveSpace.lg),
+        modifier.fillMaxWidth().padding(top = OliveSpace.xl),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
-        OliveShapeIcon(icon, tint, shape, size = 44.dp, solid = true)
+        OliveShapeIcon(icon, tint, shape, size = OliveSpace.chapter, solid = true)
         Text(
             title,
             modifier = Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
         )
     }
 }
 
 /**
- * Quiet card shown when a category has nothing to list.
+ * Quiet note shown when a category has nothing to list.
  *
  * @param message Explanation that the category is empty.
  */
 @Composable
 internal fun ActivityEmptyRow(message: String) {
-    Surface(
+    Text(
+        message,
         Modifier.fillMaxWidth().padding(top = OliveSpace.sm),
-        shape = RoundedCornerShape(20.dp),
-        color = ElevatedPaper,
-        contentColor = Ink,
-    ) {
-        Text(message, Modifier.padding(OliveSpace.lg), style = MaterialTheme.typography.bodyLarge)
-    }
+        style = MaterialTheme.typography.bodySmall,
+        color = Muted,
+    )
 }

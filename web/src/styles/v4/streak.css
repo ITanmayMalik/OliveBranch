@@ -1,0 +1,21 @@
+/* Cover users: the flame that counts days in a row, beside a game's name and on its card. */
+.streak { --flame: #b8420f; --flame-soft: #fbe3d3; display: inline-flex; align-items: center; gap: 0.25rem; flex: none; height: 2rem; padding: 0 var(--space-12) 0 var(--space-8); border-radius: 11px; background: var(--flame-soft); color: var(--flame); font: 600 var(--text-14)/var(--line-14) system-ui, sans-serif; white-space: nowrap; animation: streak-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.5); }
+.streak > svg { fill: currentColor; transform-origin: 50% 90%; animation: streak-flick 520ms 260ms ease-in-out 2; }
+/* Not played today yet: an unlit flame. */
+.streak[data-today="false"] { background: var(--soft); color: var(--muted); }
+.streak[data-today="false"] > svg { fill: none; animation: none; }
+:root[data-theme="dark"] .streak { --flame: #ffb48a; --flame-soft: #4a2716; }
+.grove-site .grove-games button { position: relative; }
+.streak[data-small] { position: absolute; top: var(--space-4); right: var(--space-4); height: var(--space-24); padding: 0 var(--space-8) 0 var(--space-4); gap: var(--space-4); border-radius: 8px; animation: none; }
+.streak[data-small] > svg { animation: none; }
+@keyframes streak-in { from { transform: scale(0.4); opacity: 0; } }
+@keyframes streak-flick { 35% { transform: scale(1.18, 1.28) rotate(-5deg); } 70% { transform: scale(0.96, 1.1) rotate(4deg); } }
+@media (max-width: 24rem) { .play-bar { gap: var(--space-8); } .streak { padding-inline: var(--space-8); } .streak-word { display: none; } }
+@media (min-width: 60.01rem) and (max-width: 80rem), (min-width: 44.01rem) and (max-width: 60rem) and (min-aspect-ratio: 1/1) { .play-bar .streak-word { display: none; } }
+/* Phones held sideways have no room beside the name. The cards still show it. */
+@media (max-height: 27rem) and (min-aspect-ratio: 1001/1000) { .play-bar .streak { display: none; } }
+@media (prefers-reduced-motion: reduce) { .streak, .streak > svg { animation: none; } }
+/* The scores share this row, so they give the flame its room. */
+@media (min-width: 60.01rem) and (min-height: 27.01rem) { .grove-play:has(.play-bar .streak) { --bar: 22rem; } }
+@media (min-width: 60.01rem) and (max-width: 80rem) and (min-height: 27.01rem) { .grove-play:has(.play-bar .streak) { --bar: 18rem; } }
+@media (min-width: 44.01rem) and (max-width: 60rem) and (min-aspect-ratio: 1001/1000) { .play-bar .streak { display: none; } }

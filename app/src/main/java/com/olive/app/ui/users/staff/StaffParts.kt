@@ -70,7 +70,7 @@ internal fun Modifier.staffSmoothSize(): Modifier =
 /** Filled arrow that marks what tapping a row does. Decorative: the whole row is the button. */
 @Composable
 internal fun StaffGoDisc(tint: OliveTint) {
-    Box(Modifier.size(36.dp).background(tint.solid, OliveShapes.Circle), contentAlignment = Alignment.Center) {
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(22.dp), tint = tint.onSolid)
+    Box(Modifier.size(32.dp).background(tint.solid, OliveShapes.Circle), contentAlignment = Alignment.Center) {
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(24.dp), tint = tint.onSolid)
     }
 }

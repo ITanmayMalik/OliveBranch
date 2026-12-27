@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -67,6 +68,7 @@ import com.olive.app.ui.shared.rememberOliveMotion
 
 /**
  * @param results Best result of every solved puzzle, by its ID.
+ * @param endlessDone How many Unlimited levels are solved.
  * @param onSearch Runs once for each submitted search, never while typing.
  */
 @Composable
@@ -74,18 +76,20 @@ internal fun ParkHomePage(
     daily: ParkLevel,
     results: Map<String, ParkResult>,
     streak: Int,
+    endlessDone: Int,
     query: String,
     enabled: Boolean,
     onQuery: (String) -> Unit,
     onSearch: () -> Unit,
     onPack: (ParkPack) -> Unit,
     onPlay: (ParkLevel) -> Unit,
+    onEndless: () -> Unit,
 ) {
     val scroll = rememberScrollState()
     Column(
         Modifier.fillMaxSize().oliveScrollbar(scroll).verticalScroll(scroll)
             .padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 24.dp).navigationBarsPadding().testTag("park_home"),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         DailyCard(daily, results[daily.id], enabled, Modifier.oliveAppear(0)) { onPlay(daily) }
         OutlinedTextField(
@@ -112,11 +116,13 @@ internal fun ParkHomePage(
             val next = parkLevels.firstOrNull { it.id !in results }
             if (next != null) ContinueCard(next, enabled) { onPlay(next) }
             ParkPack.entries.forEachIndexed { order, pack -> Box(Modifier.oliveAppear(order + 1)) { PackCard(pack, results, enabled) { onPack(pack) } } }
+            Box(Modifier.oliveAppear(ParkPack.entries.size + 1)) { EndlessCard(endlessDone + 1, enabled, onEndless) }
+            val played = parkLevels.map { it.id } + (1..endlessDone).map(::parkEndlessId)
             ParkCard {
                 Row(Modifier.fillMaxWidth()) {
                     CoverFigure(streak, stringResource(R.string.park_streak), play = true)
-                    CoverFigure(parkLevels.count { it.id in results }, stringResource(R.string.park_solved_count), play = true)
-                    CoverFigure(parkLevels.sumOf { results[it.id]?.stars ?: 0 }, stringResource(R.string.park_stars), play = true)
+                    CoverFigure(played.count { it in results }, stringResource(R.string.park_solved_count), play = true)
+                    CoverFigure(played.sumOf { results[it]?.stars ?: 0 }, stringResource(R.string.park_stars), play = true)
                 }
             }
         }
@@ -162,7 +168,7 @@ private fun DailyCard(level: ParkLevel, result: ParkResult?, enabled: Boolean, m
 private fun ContinueCard(level: ParkLevel, enabled: Boolean, onPlay: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(onPlay, Modifier.fillMaxWidth().testTag("park_continue"), enabled, ParkCardShape, colors.primary, colors.onPrimary) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.park_resume), style = MaterialTheme.typography.labelLarge)
                 Text(
@@ -190,7 +196,7 @@ private fun PackCard(pack: ParkPack, results: Map<String, ParkResult>, enabled: 
         Modifier.fillMaxWidth().testTag("park_pack_${pack.name.lowercase()}").semantics(mergeDescendants = true) { role = Role.Button },
         enabled, onOpen,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(52.dp).background(ParkColor.asphalt, ParkTileShape), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.size(40.dp, 20.dp)) { drawPackCar(pack.car) }
             }
@@ -207,6 +213,29 @@ private fun PackCard(pack: ParkPack, results: Map<String, ParkResult>, enabled: 
                         val start = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - filled
                         if (solved > 0) drawRoundRect(pack.car, Offset(start, 0f), Size(filled.coerceAtLeast(size.height), size.height), round)
                     },
+                )
+            }
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Unlimited, below the last pack. It opens on the first level that is not solved yet. */
+@Composable
+private fun EndlessCard(number: Int, enabled: Boolean, onOpen: () -> Unit) {
+    ParkCard(
+        Modifier.fillMaxWidth().testTag("park_endless").semantics(mergeDescendants = true) { role = Role.Button },
+        enabled, onOpen,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).background(ParkColor.asphalt, ParkTileShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.AllInclusive, null, Modifier.size(32.dp), tint = ParkColor.line)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.park_endless), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "${stringResource(R.string.park_hard)} · ${stringResource(R.string.park_level, number)}",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

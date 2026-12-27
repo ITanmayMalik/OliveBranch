@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -42,7 +43,11 @@ import com.olive.app.ui.shared.oliveBackPreview
 import com.olive.app.ui.shared.rememberOliveBack
 import com.olive.app.ui.shared.requestFocusSafely
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /**
@@ -70,9 +75,20 @@ internal fun ParkCover(session: SessionViewModel, interactive: Boolean = true) {
 
     val daily = remember(today) { parkDaily(today) }
     // Kept as one object while it is open, so the board is never rebuilt under a finger.
-    val level = remember(levelId) { parkLevelById(levelId) }
+    var remade by remember { mutableIntStateOf(0) }
+    val level = remember(levelId, remade) { parkLevelById(levelId) }
+    // Android can close the app in the middle of an Unlimited level. That level is then made again in the background.
+    LaunchedEffect(levelId, level) {
+        val number = parkEndlessNumber(levelId)
+        if (level == null && number != null) {
+            withContext(Dispatchers.Default) { parkEndless(number) }
+            remade++
+        }
+    }
+    val endlessDone = remember(store, saved) { store.endlessDone() }
     val results = remember(store, saved, today, level) {
-        (parkLevels + daily + listOfNotNull(level)).mapNotNull { item -> store.result(item.id)?.let { item.id to it } }.toMap()
+        (parkLevels.map { it.id } + daily.id + listOfNotNull(level?.id) + (1..endlessDone).map(::parkEndlessId))
+            .mapNotNull { id -> store.result(id)?.let { id to it } }.toMap()
     }
     val streak = remember(store, saved, today) { store.streak(today) }
     val submitSearch = rememberCoverSearchSubmit(session, interactive) { query = "" }
@@ -118,6 +134,26 @@ internal fun ParkCover(session: SessionViewModel, interactive: Boolean = true) {
         query = ""
         levelId = it.id
     }
+    // An Unlimited level is made in the background, ahead of time, so opening it does not wait.
+    val scope = rememberCoroutineScope()
+    var making by remember { mutableStateOf<Job?>(null) }
+    val openEndless: (Int) -> Unit = { number ->
+        if (making?.isActive != true) making = scope.launch {
+            val from = levelId
+            val made = withContext(Dispatchers.Default) { parkEndless(number) }
+            // Someone who has moved on in the meantime stays where they are.
+            if (levelId == from && !settingsOpen) open(made)
+        }
+    }
+    LaunchedEffect(interactive, level, endlessDone) {
+        val ahead = when {
+            !interactive -> null
+            level == null -> (endlessDone + 1).takeIf { packName.isEmpty() }
+            level == parkLevels.last() -> endlessDone + 1
+            else -> parkEndlessNumber(level.id)?.plus(1)
+        }
+        if (ahead != null) withContext(Dispatchers.Default) { parkEndless(ahead) }
+    }
     ParkTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
@@ -126,6 +162,7 @@ internal fun ParkCover(session: SessionViewModel, interactive: Boolean = true) {
                         level == null && packName.isEmpty() -> stringResource(R.string.park_app_name)
                         level == null -> stringResource(ParkPack.valueOf(packName).label)
                         level.number == 0 -> stringResource(R.string.park_daily)
+                        parkEndlessNumber(level.id) != null -> stringResource(R.string.park_endless_level, level.number)
                         else -> stringResource(R.string.park_level, level.number)
                     },
                     tag = "park", focus = pageFocus, enabled = interactive,
@@ -145,10 +182,11 @@ internal fun ParkCover(session: SessionViewModel, interactive: Boolean = true) {
                     label = "park page",
                 ) { shown ->
                     val live = interactive && shown == page
-                    val shownLevel = remember(shown) { if (shown.startsWith("level_")) parkLevelById(shown.removePrefix("level_")) else null }
+                    val shownLevel = remember(shown, remade) { if (shown.startsWith("level_")) parkLevelById(shown.removePrefix("level_")) else null }
                     when {
                         shownLevel != null -> kept.SaveableStateProvider(shown) {
-                            val next = parkLevels.getOrNull(shownLevel.number).takeIf { shownLevel.number > 0 }
+                            val endless = parkEndlessNumber(shownLevel.id)
+                            val next = parkLevels.getOrNull(shownLevel.number).takeIf { shownLevel.pack != null }
                             val pack = shownLevel.pack
                             ParkGamePage(
                                 shownLevel, results[shownLevel.id], live,
@@ -157,12 +195,18 @@ internal fun ParkCover(session: SessionViewModel, interactive: Boolean = true) {
                                     store.save(shownLevel.id, it)
                                     saved++
                                 },
-                                onNext = next?.let { { levelId = it.id } },
+                                onNext = when {
+                                    next != null -> ({ levelId = next.id })
+                                    endless != null -> ({ openEndless(endless + 1) })
+                                    // Unlimited comes after the last level.
+                                    shownLevel.pack != null -> ({ openEndless(endlessDone + 1) })
+                                    else -> null
+                                },
                             )
                         }
                         shown.startsWith("pack_") -> ParkPackPage(ParkPack.valueOf(shown.removePrefix("pack_")), results, live, open)
                         else -> ParkHomePage(
-                            daily, results, streak, query, live,
+                            daily, results, streak, endlessDone, query, live,
                             onQuery = { query = it },
                             onSearch = { if (query.isNotBlank()) submitSearch(query) },
                             onPack = {
@@ -170,6 +214,7 @@ internal fun ParkCover(session: SessionViewModel, interactive: Boolean = true) {
                                 packName = it.name
                             },
                             onPlay = open,
+                            onEndless = { openEndless(endlessDone + 1) },
                         )
                     }
                 }
@@ -181,9 +226,10 @@ internal fun ParkCover(session: SessionViewModel, interactive: Boolean = true) {
 /** How far a page is from the first one, so moving in and moving back slide opposite ways. */
 private fun depth(page: String): Int = if (page.isEmpty()) 0 else if (page.startsWith("pack_")) 1 else 2
 
-/** The level with [id]. A daily puzzle left open past midnight keeps its own day. */
+/** The level with [id], or null while an Unlimited one is still being made. A daily puzzle left open past midnight keeps its own day. */
 private fun parkLevelById(id: String): ParkLevel? = when {
     id.isEmpty() -> null
+    parkEndlessNumber(id) != null -> parkEndlessNumber(id)?.let(::parkEndlessReady)
     id.startsWith("day_") -> runCatching { parkDaily(LocalDate.parse(id.removePrefix("day_"))) }.getOrNull()
     else -> parkLevels.firstOrNull { it.id == id }
 }

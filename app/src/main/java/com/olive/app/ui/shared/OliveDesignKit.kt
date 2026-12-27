@@ -1,7 +1,6 @@
 // Shared page building blocks: titles, grouped sections, rows, tiles, and feature cards.
 package com.olive.app.ui.shared
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,10 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +37,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -49,28 +46,27 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 
-/** Spacing steps shared by every page (4/8/12/16/20/24dp rhythm). */
+/** Spacing steps shared by every page. */
 internal object OliveSpace {
     val xs = 4.dp
     val sm = 8.dp
     val md = 12.dp
     val lg = 16.dp
-    val xl = 20.dp
-    val xxl = 24.dp
+    val xl = 24.dp
+    val xxl = xl
     val section = 32.dp
     val chapter = 40.dp
+    val control = 48.dp
 }
 
-/** Covers keep their earlier icon size. */
-private val RowIconSize @Composable get() = if (LocalOliveCover.current) 42.dp else 44.dp
-private val RowIconGap = 14.dp
+private val RowIconSize = OliveSpace.chapter
+private val RowIconGap = OliveSpace.md
 
 /** Text this large needs stacked layouts instead of side-by-side ones. */
 internal const val LARGE_TEXT_SCALE = 1.3f
@@ -178,7 +174,7 @@ internal fun OliveLargeTitle(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        modifier.fillMaxWidth().padding(top = OliveSpace.xs),
+        modifier.fillMaxWidth().padding(top = OliveSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
@@ -218,8 +214,8 @@ internal fun OliveSection(
         if (!title.isNullOrBlank()) {
             Text(
                 title,
-                Modifier.padding(horizontal = OliveSpace.xs).semantics { heading() },
-                style = if (LocalOliveCover.current) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineMedium,
                 color = if (LocalOliveCover.current) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
             )
         }
@@ -306,7 +302,7 @@ internal fun OliveRow(
 ) {
     val scheme = MaterialTheme.colorScheme
     val hairline = OliveHairline
-    val stacked = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val stacked = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE || LocalConfiguration.current.screenWidthDp < 360
     val inset = OliveSpace.lg + if (icon != null) RowIconSize + RowIconGap else 0.dp
     val source = rememberOliveInteraction()
     val interaction = when {
@@ -332,8 +328,8 @@ internal fun OliveRow(
             }
             // Only the row's content sinks. The divider and the touch ripple stay still.
             .then(if (onClick != null) Modifier.olivePress(source, enabled, depth = .014f) else Modifier)
-            .heightIn(min = 62.dp)
-            .padding(horizontal = OliveSpace.lg, vertical = 10.dp),
+            .heightIn(min = 64.dp)
+            .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
@@ -345,11 +341,10 @@ internal fun OliveRow(
             OliveIconBadge(icon, tint, RowIconSize)
             Spacer(Modifier.size(RowIconGap))
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
             Text(
                 title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (LocalOliveCover.current) null else FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleMedium,
                 color = when {
                     !enabled -> scheme.onSurfaceVariant
                     destructive -> scheme.error
@@ -380,7 +375,7 @@ internal fun OliveRow(
             Icon(
                 Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,
-                Modifier.padding(start = OliveSpace.xs).size(20.dp),
+                Modifier.padding(start = OliveSpace.xs).size(OliveSpace.xl),
                 tint = scheme.outline,
             )
         }
@@ -405,7 +400,7 @@ internal fun OliveTile(
     tint: Color = OliveTileColor.Leaf,
     badge: Int = 0,
     enabled: Boolean = true,
-    minHeight: Dp = 118.dp,
+    minHeight: Dp = 120.dp,
     tintedSurface: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -428,7 +423,7 @@ internal fun OliveTile(
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                OliveIconBadge(icon, if (enabled) tint else scheme.onSurfaceVariant, if (LocalOliveCover.current) 46.dp else 54.dp, filled = enabled)
+                OliveIconBadge(icon, if (enabled) tint else scheme.onSurfaceVariant, OliveSpace.control, filled = enabled)
                 Spacer(Modifier.weight(1f))
                 if (badge > 0) {
                     OliveCountBadge(badge)
@@ -436,15 +431,15 @@ internal fun OliveTile(
                     Icon(
                         Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                         contentDescription = null,
-                        modifier = Modifier.padding(top = OliveSpace.xs).size(18.dp),
+                        modifier = Modifier.padding(top = OliveSpace.xs).size(OliveSpace.xl),
                         tint = scheme.outline,
                     )
                 }
             }
-            Column(Modifier.padding(top = OliveSpace.md), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.padding(top = OliveSpace.sm), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant,
                 )
                 if (!subtitle.isNullOrBlank()) {
@@ -461,7 +456,7 @@ internal fun OliveCountBadge(count: Int, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.kit_new_count, count)
     Box(
         modifier.oliveBump(count).clip(OlivePill).background(MaterialTheme.colorScheme.error)
-            .heightIn(min = 24.dp).widthIn(min = 24.dp).padding(horizontal = 7.dp, vertical = 2.dp)
+            .heightIn(min = OliveSpace.xl).widthIn(min = OliveSpace.xl).padding(horizontal = OliveSpace.sm, vertical = OliveSpace.xs)
             .clearAndSetSemantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
@@ -493,7 +488,7 @@ internal fun OliveHero(
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(OliveSpace.lg),
-                verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 content = content,
             )
         }
@@ -515,7 +510,7 @@ internal fun OliveStat(
             Modifier.fillMaxWidth().padding(OliveSpace.lg),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
-            if (icon != null) OliveIconBadge(icon, tint, 32.dp, Modifier.padding(bottom = OliveSpace.xs))
+            if (icon != null) OliveIconBadge(icon, tint, OliveSpace.section, Modifier.padding(bottom = OliveSpace.xs))
             Text(value, Modifier.oliveFreshen(value), style = MaterialTheme.typography.headlineMedium)
             Text(
                 label,

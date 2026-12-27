@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -81,6 +82,7 @@ import com.olive.app.ui.covers.games.GamesStore
 import com.olive.app.ui.covers.games.forDay
 import com.olive.app.ui.covers.games.gameLines
 import com.olive.app.ui.covers.games.parseWheel
+import com.olive.app.ui.covers.park.PARK_EXIT
 import com.olive.app.ui.covers.park.ParkResult
 import com.olive.app.ui.covers.park.ParkStore
 import com.olive.app.ui.covers.park.parkDailyId
@@ -93,6 +95,7 @@ import com.olive.app.ui.users.shared.messaging.ActiveCallDialog
 import com.olive.app.ui.users.shared.messaging.CallOutcomeDialog
 import com.olive.app.ui.users.shared.messaging.FriendInviteDialog
 import com.olive.app.ui.users.shared.messaging.IncomingCallDialog
+import com.olive.app.ui.users.shared.messaging.LocalInboxQuickExit
 import com.olive.app.ui.users.shared.navigation.IdleLockWarningDialog
 import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 import com.olive.app.ui.users.shared.navigation.LocalSafeUpdatePreview
@@ -104,6 +107,9 @@ import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.onboarding.ProfileSetup
 import com.olive.app.ui.users.shared.safetyplan.SharedSafetyPlanList
 import com.olive.app.ui.users.shared.walkthrough.WalkthroughVisits
+import com.olive.app.ui.users.shared.walkthrough.walkthroughTopicsForRole
+import com.olive.app.ui.users.shared.walkthrough.walkthroughTourStepsForRole
+import com.olive.app.ui.users.user.documents.SafetyDocumentUploadFlow
 import com.olive.app.ui.users.user.documents.SafetyDocumentsState
 import com.olive.app.ui.users.user.location.ShareDurationDialog
 import com.olive.app.ui.users.user.notes.NoteSharingDialog
@@ -161,6 +167,8 @@ class UiScreenGalleryTest {
             val board = parkLevels[number - 1].board
             val places = board.start.toMutableList()
             checkNotNull(board.solve(places)).take(count).forEach { move ->
+                // The red car drives out by itself once its way is clear.
+                if (board.range(places, 0).last == PARK_EXIT) return
                 val steps = move.to - places[move.piece]
                 compose.onNodeWithTag("park_piece_${move.piece}").performTouchInput {
                     val cell = minOf(width, height).toFloat()
@@ -328,6 +336,8 @@ class UiScreenGalleryTest {
             park("park-game") { tap("park_pack_medium"); tap("park_level_24"); playPark(24, 3) },
             park("park-hint") { tap("park_pack_expert"); tap("park_level_65"); tap("park_hint"); settle(2_500) },
             park("park-solved") { tap("park_pack_easy"); tap("park_level_7"); playPark(7); settle(3_200) },
+            park("park-endless-card") { compose.onNodeWithTag("park_endless").performScrollTo(); settle() },
+            park("park-endless") { compose.onNodeWithTag("park_endless").performScrollTo(); tap("park_endless"); settle(4_000) },
             park("park-settings") { tap("park_account_settings") },
             games("games-home", played = true),
             games("games-search") { compose.onNodeWithTag("games_search").performTextReplacement("cross"); settle() },
@@ -364,6 +374,22 @@ class UiScreenGalleryTest {
             seed: (SessionViewModel) -> Unit = {}, steps: Steps.() -> Unit = {}) =
             Shot(name, page = page, settleMs = settleMs, parts = parts, seed = seed, steps = steps)
         fun settings(name: String, category: SettingsCategory) = safe(name, SafePage.Settings) { tap(category.tag) }
+        val tour = walkthroughTourStepsForRole(AccountRole.USER)
+        val topics = walkthroughTopicsForRole(AccountRole.USER).map { it.id }.toSet()
+        val guideShots = tour.mapIndexed { index, step ->
+            // A step without a contents row continues from the preceding topic.
+            val topic = tour.subList(0, index + 1).last { it.topicId in topics }.topicId
+            val start = tour.indexOfFirst { it.topicId == topic }
+            val number = (index + 1).toString().padStart(2, '0')
+            safe("guide-$number-${step.id}", SafePage.Walkthrough, parts = 1) {
+                tap("walkthrough_toc_$topic")
+                settle(if (topic == "location_map") 4_000 else 1_200)
+                repeat(index - start) {
+                    tap("walkthrough_tour_next")
+                    settle(1_200)
+                }
+            }
+        }
         return listOf(
             safe("home", SafePage.Home, parts = 10),
             safe("home-end", SafePage.Home, parts = 1) {
@@ -371,6 +397,19 @@ class UiScreenGalleryTest {
                 settle()
             },
             safe("quick-menu-home", SafePage.Home, parts = 1) { tap("support_menu_toggle") },
+            safe("emergency-not-saved", SafePage.Home, parts = 1) { tap("support_emergency"); awaitTag("emergency_result_ok"); settle(800) },
+            Shot("emergency-saved", content = { session ->
+                com.olive.app.ui.users.user.dashboard.EmergencyResultSheet(
+                    com.olive.app.ui.users.user.dashboard.EmergencyResult(true, stringResource(R.string.emergency_report_saved)), {}, session,
+                )
+            }),
+            safe("quick-menu-settings", SafePage.Settings, parts = 1) { tap("settings_quick_menu"); settle(800) },
+            *guideShots.toTypedArray(),
+            safe("safety-plan-questionnaire", SafePage.SafetyPlan, 1_500, parts = 1) {
+                compose.onNodeWithTag("safety_plan_page").performScrollToNode(hasTestTag("safety_tailor_questionnaire"))
+                tap("safety_tailor_questionnaire")
+                awaitTag("safety_questionnaire_page")
+            },
             safe("safety-plan", SafePage.SafetyPlan, 1_500, parts = 6),
             // Ticks real steps, then returns to Home, which must show the same progress.
             safe("home-plan-progress", SafePage.SafetyPlan, 1_500, parts = 1) {
@@ -380,13 +419,28 @@ class UiScreenGalleryTest {
             },
             safe("safety-plan-backup", SafePage.SafetyPlan, 1_500, parts = 1) { tap("safety_backup") },
             safe("live-location", SafePage.Location, 7_000),
+            safe("live-location-place-list", SafePage.Location, 7_000, parts = 1) {
+                tap("nearby_support_list")
+                awaitTag("map_directory_filter_all")
+                settle(1_200)
+            },
             safe("live-location-full-map", SafePage.Location, 7_000, parts = 1) { tap("location_expand_map"); settle(1_500) },
-            Shot("live-location-share-time", content = { ShareDurationDialog(onDismiss = {}, onSelected = {}) }),
+            Shot("live-location-share-time", page = SafePage.Location, settleMs = 4_000, parts = 1, content = { session ->
+                OliveRoot(session)
+                ShareDurationDialog(onDismiss = {}, onSelected = {})
+            }),
             safe("hotlines", SafePage.Hotlines, 1_200),
             safe("talk-to-staff", SafePage.StaffHelp),
             safe("notes", SafePage.Notes, seed = ::seedNotes),
             safe("notes-new-note", SafePage.Notes) { tap("new_private_entry") },
             safe("notes-new-incident", SafePage.Notes) { tap("new_private_entry"); tap("private_kind_incident") },
+            safe("notes-attach", SafePage.Notes, parts = 1) {
+                tap("new_private_entry")
+                tap("private_kind_incident")
+                tap("private_add_attachment")
+                awaitTag("documents_choose_olive_storage")
+                settle(1_200)
+            },
             safe("notes-open-note", SafePage.Notes, seed = ::seedNotes) { tap(hasText("Emergency folder checklist")) },
             safe("notes-list-view", SafePage.Notes, seed = ::seedNotes) { tap("private_view_toggle") },
             safe("notes-checklist", SafePage.Notes, seed = ::seedNotes) { tap(hasText("Things to pack")) },
@@ -396,15 +450,25 @@ class UiScreenGalleryTest {
             }),
             safe("files-empty", SafePage.Documents),
             safe("files", SafePage.Documents) { seedDocuments(session); settle() },
-            safe("files-add", SafePage.Documents) { tap("documents_upload") },
+            // The offline gallery cannot open the disabled upload button.
+            Shot("files-add", page = SafePage.Documents, settleMs = 1_500, parts = 1, content = { session ->
+                OliveRoot(session)
+                SafetyDocumentUploadFlow(session, visible = true, onDismiss = {})
+            }),
             safe("camera-permission", SafePage.Camera, parts = 1),
             safe("messages", SafePage.Messages, seed = ::seedChats),
             safe("messages-requests", SafePage.Messages, seed = ::seedChats) { tap("messages_requests_tab") },
             safe("messages-support-tickets", SafePage.Messages, seed = ::seedChats) { tap("messages_tickets_tab") },
             safe("messages-add-someone", SafePage.Messages, seed = ::seedChats) { tap("messages_add_someone") },
-            Shot("messages-invite-code", settleMs = 1_500, content = {
-                FriendInviteDialog("snapshot-user", { FriendInvite("SAMPLE22", "https://example.test/invite", System.currentTimeMillis() + 600_000) },
-                    { _, _ -> com.olive.app.data.messaging.ChatSubscription {} }, {})
+            Shot("messages-invite-code", page = SafePage.Messages, settleMs = 1_500, parts = 1, content = { session ->
+                OliveRoot(session)
+                CompositionLocalProvider(LocalInboxQuickExit provides LocalQuickExit.current) {
+                    FriendInviteDialog(
+                        "snapshot-user",
+                        { FriendInvite("SAMPLE22", "https://example.test/invite", System.currentTimeMillis() + 600_000) },
+                        { _, _ -> com.olive.app.data.messaging.ChatSubscription {} }, {},
+                    )
+                }
             }),
             safe("chat", SafePage.Messages, seed = ::seedChats) { openChat("snapshot-user", support = false) },
             safe("chat-quick-exit", SafePage.Messages, parts = 1, seed = ::seedChats) {
@@ -685,6 +749,7 @@ class UiScreenGalleryTest {
                 file("doc-1", "Lease agreement.pdf", "application/pdf"),
                 file("doc-2", "Front door.jpg", "image/jpeg", evidence = true),
                 file("doc-3", "Voicemail clip.mp4", "video/mp4"),
+                file("doc-4", "emergency-report-1f0c.pdf", "application/pdf"),
             )))
         }
     }

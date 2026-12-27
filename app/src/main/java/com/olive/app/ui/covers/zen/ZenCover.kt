@@ -335,7 +335,7 @@ private fun ZenTabBar(selected: ZenTab, enabled: Boolean, onSelect: (ZenTab) -> 
         Modifier.fillMaxWidth().background(colors.surfaceContainer)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
             .then(if (largeText) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
-            .padding(horizontal = OliveSpace.sm, vertical = 6.dp).selectableGroup().testTag("zen_navigation"),
+            .padding(horizontal = OliveSpace.sm, vertical = OliveSpace.sm).selectableGroup().testTag("zen_navigation"),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         ZenTab.entries.forEach { tab ->
@@ -345,9 +345,9 @@ private fun ZenTabBar(selected: ZenTab, enabled: Boolean, onSelect: (ZenTab) -> 
             Column(
                 (if (largeText) Modifier.widthIn(min = 80.dp) else Modifier.weight(1f)).clip(ZenPetalSmall)
                     .selectable(chosen, enabled = enabled, role = Role.Tab, onClick = { onSelect(tab) })
-                    .testTag(tab.tag).heightIn(min = 60.dp).padding(horizontal = 2.dp, vertical = 4.dp),
+                    .testTag(tab.tag).heightIn(min = 64.dp).padding(horizontal = 2.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.xs, Alignment.CenterVertically),
             ) {
                 Box(Modifier.size(56.dp, 32.dp).clip(ZenPill).background(soft), contentAlignment = Alignment.Center) {
                     Icon(tab.icon, null, Modifier.size(25.dp), tint = tint)

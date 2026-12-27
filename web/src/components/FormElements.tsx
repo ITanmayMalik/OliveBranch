@@ -1,7 +1,8 @@
 // All app roles: draws shared web buttons, fields, and dialogs.
 import { useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Check, Eye, EyeOff, Leaf, LogOut, X } from "lucide-react";
+import { Check, Eye, EyeOff, Leaf, LogOut, X, type LucideIcon } from "lucide-react";
 import { SessionContext } from "../session/SessionContext";
+import { ShapeMark, type Tint } from "../users/shared/safe_app/ShapeMark";
 import { OliveProgress } from "./BrandElements";
 import {
   clearFieldInvalid,
@@ -208,15 +209,20 @@ export function Empty({
   title,
   children,
   action,
+  icon: Icon = Leaf,
+  tint = "mint",
 }: {
   title: string;
   children?: ReactNode;
   action?: ReactNode;
+  /** The topic's icon and colour. */
+  icon?: LucideIcon;
+  tint?: Tint;
 }) {
   return (
     <div className="empty">
       <span className="empty-icon">
-        <Leaf size={28} strokeWidth={1.2} />
+        <ShapeMark tint={tint} solid size="lg"><Icon /></ShapeMark>
       </span>
       <h3>{title}</h3>
       <p>{children}</p>

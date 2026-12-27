@@ -13,7 +13,7 @@ test("download and organization pages open from the main website", async ({
 
   await page.goto("/admin");
   await expect(
-    page.getByRole("option", { name: "Organization staff" }),
+    page.getByRole("radio", { name: "Staff", exact: true }),
   ).toBeAttached();
   await expect(page).toHaveURL(/\/admin$/);
 });
@@ -43,13 +43,15 @@ test("short cover URLs and legacy bookmarks open the same cover with the right i
   await expect(page.locator('a[href$="/account"],a[href$="/get"]')).toHaveCount(
     0,
   );
-  await page.getByRole("tab", { name: "Account", exact: true }).click();
-  await page.getByRole("button", { name: "olive icon", exact: true }).click({
+  await page.getByRole("button", { name: "Account" }).click();
+  await page.getByRole("button", { name: "P", exact: true }).click({
     clickCount: 2,
     delay: 120,
   });
+  // The cover has a sign-in of its own, so wait until it has gone.
+  await expect(page.locator(".grove-site")).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Sign in", exact: true }),
+    page.getByRole("button", { name: "Sign in to an existing account", exact: true }),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/account");

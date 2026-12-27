@@ -107,6 +107,7 @@ import com.olive.app.ui.shared.oliveErrorShake
 import com.olive.app.ui.shared.oliveScrollbar
 import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
+import com.olive.app.ui.users.user.dashboard.aboveQuickExit
 import com.olive.app.ui.users.shared.navigation.Status
 import com.olive.app.ui.users.user.documents.NoteEditorAttachmentsSection
 import java.time.Instant
@@ -200,7 +201,7 @@ internal fun NoteEditorScreen(
                 scaleX = .94f + .06f * opening.value
                 scaleY = scaleX
             }
-            .oliveBackPreview(backProgress).background(MaterialTheme.colorScheme.background),
+            .oliveBackPreview(backProgress).background(MaterialTheme.colorScheme.background).aboveQuickExit(),
     ) {
         EditorTopBar(session, entry, editingId, formatter, editorTitleFocus, onBack, onTrash, onSave)
         if (scrolled) HorizontalDivider(color = OliveHairline)
@@ -325,7 +326,7 @@ internal fun NoteEditorScreen(
                 Button(
                     onClick = onSave,
                     enabled = !session.busy,
-                    modifier = Modifier.fillMaxWidth().padding(top = OliveSpace.sm).heightIn(min = 52.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = OliveSpace.sm).heightIn(min = 56.dp)
                         .testTag("save_private_entry"),
                 ) {
                     Text(
@@ -580,9 +581,9 @@ private fun EditorTool(
         },
     ) {
         Column(
-            Modifier.heightIn(min = 56.dp).padding(horizontal = OliveSpace.xs, vertical = 6.dp),
+            Modifier.heightIn(min = 56.dp).padding(horizontal = OliveSpace.xs, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         ) {
             Icon(icon, null, Modifier.size(24.dp), tint = content)
             Text(

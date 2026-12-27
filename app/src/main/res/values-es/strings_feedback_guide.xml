@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_example_chat">Chat de ejemplo</string>
+    <string name="guide_example_call">Llamada de ejemplo</string>
+    <string name="guide_chat_hello">¡Hola, Maya!</string>
+    <string name="guide_chat_free">¿Tienes tiempo esta tarde?</string>
+    <string name="guide_chat_yes">¡Sí!</string>
+    <string name="guide_chat_park">¿Junto al parque?</string>
+    <string name="guide_chat_terrace">Sí, en la terraza.</string>
+    <string name="guide_chat_name">Maya</string>
+    <string name="guide_chat_question">¿Café a las tres?</string>
+    <string name="guide_chat_reply">¡Me parece bien!</string>
+    <string name="guide_chat_goodbye">¡Nos vemos allí!</string>
+    <string name="guide_voice_time">0:06</string>
+    <string name="guide_call_time">01:24</string>
+    <string name="guide_call_title">En una llamada</string>
+    <string name="guide_call_body">Silencia el micrófono, activa o desactiva el vídeo o cuelga.</string>
+    <string name="guide_tools_title">Herramientas del chat</string>
+    <string name="guide_tools_body">Adjunta un archivo, graba un audio o envía un mensaje.</string>
+    <string name="guide_buttons_title">Llamadas</string>
+    <string name="guide_buttons_body">Elige una llamada de voz o vídeo en el chat.</string>
+    <string name="guide_home_feature_grid">Chats, notas, documentos, mapa, aviso de llegada y llamada falsa.</string>
+    <string name="guide_home_profile_activity">Contactos, actividad de la cuenta, este recorrido y cerrar sesión.</string>
+</resources>

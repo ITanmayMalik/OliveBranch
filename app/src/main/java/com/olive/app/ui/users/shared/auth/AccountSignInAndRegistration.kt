@@ -38,7 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+
 import com.olive.app.security.InputPolicy
 import com.olive.app.ui.users.user.account.*
 import androidx.compose.ui.semantics.semantics
@@ -122,7 +122,7 @@ internal fun Welcome(session: SessionViewModel) {
                     Text(
                         text = if (isOrg) uiText(R.string.olive_tree) else uiText(R.string.olive_branch),
                         fontFamily = FontFamily.Serif,
-                        fontSize = 20.sp,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.primary,
                         textAlign = TextAlign.Center,
@@ -130,7 +130,7 @@ internal fun Welcome(session: SessionViewModel) {
                     Text(
                         text = uiText(R.string.welcome),
                         style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onBackground,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
@@ -140,7 +140,7 @@ internal fun Welcome(session: SessionViewModel) {
                     )
                     Text(
                         text = uiText(R.string.first_choose_what_kind_of_account_you_use),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = Muted,
                         textAlign = TextAlign.Center,
                     )
@@ -222,7 +222,7 @@ internal fun Welcome(session: SessionViewModel) {
                     Text(
                         text = role.localizedDescription(uiText),
                         modifier = Modifier.oliveFreshen(role),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = Muted,
                     )
                     // Users and safe contacts can create accounts here. Organization accounts are created by an admin.
@@ -232,13 +232,13 @@ internal fun Welcome(session: SessionViewModel) {
                             enabled = !session.account.busy,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 56.dp)
+                                .heightIn(min = OliveSpace.chapter + OliveSpace.sm)
                                 .testTag("new_user"),
                         ) {
                             Icon(
                                 Icons.Outlined.PersonAdd,
                                 contentDescription = null,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(OliveSpace.xl),
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
@@ -251,13 +251,13 @@ internal fun Welcome(session: SessionViewModel) {
                             enabled = !session.account.busy,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 56.dp)
+                                .heightIn(min = OliveSpace.chapter + OliveSpace.sm)
                                 .testTag("returning_user"),
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Outlined.Login,
                                 contentDescription = null,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(OliveSpace.xl),
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
@@ -279,13 +279,13 @@ internal fun Welcome(session: SessionViewModel) {
                             enabled = !session.account.busy,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 56.dp)
+                                .heightIn(min = OliveSpace.chapter + OliveSpace.sm)
                                 .testTag("returning_user"),
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Outlined.Login,
                                 contentDescription = null,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(OliveSpace.xl),
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
@@ -298,8 +298,8 @@ internal fun Welcome(session: SessionViewModel) {
                 }
                 if (role == AccountRole.USER) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg),
+                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                         verticalAlignment = Alignment.Top,
                     ) {
                         Icon(
@@ -457,7 +457,7 @@ internal fun Credentials(session: SessionViewModel, create: Boolean) {
                     session.account.clearCredentialError()
                 }
                 // UI spacing, keep related validation bullets close together below their input field.
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                     RequirementBullet(
                         uiText(R.string.ui_8_24_characters),
                         username.length in 8..24,
@@ -492,7 +492,7 @@ internal fun Credentials(session: SessionViewModel, create: Boolean) {
                     session.account.clearCredentialError()
                 }
                 // UI spacing, password requirements read as one compact list.
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                     RequirementBullet(
                         uiText(R.string.ui_8_24_characters),
                         InputPolicy.passwordHasValidLength(password),

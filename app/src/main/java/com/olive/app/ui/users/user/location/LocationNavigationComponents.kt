@@ -306,7 +306,7 @@ internal fun TripSummaryMetrics(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     formatRouteDuration(remainingSeconds),
@@ -333,7 +333,7 @@ internal fun TripSummaryMetrics(
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
             imageVector = if (routeProfile == RouteProfile.DRIVING) Icons.Outlined.DirectionsCar
@@ -353,7 +353,7 @@ internal fun TripSummaryMetrics(
         OliveProgressBar(
             progress = routeCompletionProgress(route.distanceMeters, remainingMeters),
             tint = OliveTint.Olive,
-            height = 6.dp,
+            height = 8.dp,
         )
     }
 }
@@ -506,9 +506,8 @@ internal fun ShareDurationDialog(onDismiss: () -> Unit, inWindow: Boolean, onSel
     var custom by remember { mutableStateOf("") }
     val customDuration = ShareDurationPolicy.customDurationMilliseconds(custom)
     val bodyContent: @Composable () -> Unit = {
-        // The walkthrough dialog handles its own layout, so only the alert dialog scrolls here.
         Column(
-            if (inWindow) Modifier else Modifier.verticalScroll(rememberScrollState()),
+            Modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             OliveFilledTonalButton(

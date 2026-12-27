@@ -1,30 +1,39 @@
 // All safe-app roles: shows account and privacy settings.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ChevronDown, ChevronRight, Copy, History, KeyRound, Link2, LockKeyhole, Monitor, Moon, RefreshCw, Search, ShieldCheck, Smartphone, Sun, Timer,
 } from "lucide-react";
 import { useSession } from "../../../session/SessionProvider";
-import { idleTimeoutOptions } from "../../../session/useSessionSecurity";
+import { idleTimeoutOptions, RefreshEnrollmentContext } from "../../../session/useSessionSecurity";
 import { Button, Field, Form, Modal, shakeNamedFields } from "../../../components/SharedComponents";
 import { newEvent, passwordExcludesUsername, validPassword, validPin } from "../../../domain/DomainModels";
 import { accounts, triggerHash } from "../../../services/AccountService";
-import { issueEntryLink, savedEntryLink } from "../../../services/PrivateEntryLinks";
+import { issueEntryLink, sharedEntryLink } from "../../../services/PrivateEntryLinks";
 import { PasswordRecoveryCard } from "../PasswordRecoveryCard";
 import { ProfilePhotoPicker } from "../auth/ProfilePhoto";
 import { setAppearance, useAppearance } from "../../../components/AppearanceSettings";
 import { siteHref } from "../../../sites/SiteRouting";
 import { useWalkthroughAction } from "./WalkthroughCoachmark";
+import { QuickMenuSettings } from "./QuickMenu";
+import { ShapeMark, type Shape, type Tint } from "./ShapeMark";
 type RowProps = {
   title: string;
   note?: string;
   icon: typeof KeyRound;
-  tone: "olive" | "info" | "plum" | "gold";
+  tone: Topic;
 };
+// One colour and badge shape for each topic, as on the phone.
+const topics = { olive: ["cookie", "mint"], gold: ["cookie", "sun"], sky: ["flower", "sky"], plum: ["square", "lilac"], teal: ["circle", "teal"] } satisfies Record<string, [Shape, Tint]>;
+type Topic = keyof typeof topics;
+function RowIcon({ tone, icon: Icon }: { tone: Topic; icon: typeof KeyRound }) {
+  const [shape, tint] = topics[tone];
+  return <ShapeMark shape={shape} tint={tint} solid><Icon size={22} aria-hidden="true" /></ShapeMark>;
+}
 // Draws the icon and words at the start of a settings row.
 function RowLabel({ title, note, icon: Icon, tone }: RowProps) {
   return (
     <>
-      <span className="settings-icon" data-tone={tone}><Icon size={22} aria-hidden="true" /></span>
+      <RowIcon tone={tone} icon={Icon} />
       <span className="settings-copy">
         <strong>{title}</strong>
         {note && <small>{note}</small>}
@@ -88,6 +97,7 @@ function IdleSlider({ value, onSave }: { value: number; onSave: (seconds: number
 }
 export default function Settings() {
   const s = useSession();
+  const refreshEnrollment = useContext(RefreshEnrollmentContext);
   const p = s.profile!;
   const [link, setLink] = useState<string | null>(null);
   const [confirmRotation, setConfirmRotation] = useState(false);
@@ -108,7 +118,7 @@ export default function Settings() {
   // Update the form when another device changes this account profile.
   useEffect(() => {
     let live = true;
-    void savedEntryLink(accounts.identity!.uid)
+    void sharedEntryLink(accounts.identity!.uid)
       .then((value) => {
         if (live) setLink(value);
       })
@@ -140,9 +150,10 @@ export default function Settings() {
           <ChevronRight className="settings-chevron" size={20} aria-hidden="true" />
         </button>
       </div>
+      <div className="settings-column">
       <section className="settings-group" aria-labelledby="settings-look-title">
         <h2 id="settings-look-title">Appearance</h2>
-        <div className="settings-themes" role="group" aria-label="Light or dark">
+        <div className="segmented settings-themes" role="group" aria-label="Light or dark">
           {themes.map(([mode, label, Icon]) => (
             <button key={mode} type="button" aria-pressed={appearance === mode} onClick={() => setAppearance(mode)}>
               <Icon size={18} aria-hidden="true" /> {label}
@@ -155,7 +166,7 @@ export default function Settings() {
         <div className="settings-card">
           {p.role === "USER" && (
             <div className="settings-item" data-walkthrough-id="settings-privacy">
-              <span className="settings-icon" data-tone="olive"><Timer size={22} aria-hidden="true" /></span>
+              <RowIcon tone="teal" icon={Timer} />
               <label className="settings-copy" htmlFor="idle-lock-delay"><strong>Idle lock delay</strong></label>
               <IdleSlider
                 value={s.idleTimeoutSeconds}
@@ -165,7 +176,7 @@ export default function Settings() {
           )}
           <div data-walkthrough-id="settings-entry-link">
             <div className="settings-item">
-              <RowLabel title="Your private link" note="Opens your sign-in page." icon={Link2} tone="info" />
+              <RowLabel title="Your private link" note="Opens your sign-in page." icon={Link2} tone="sky" />
             </div>
             <div className="settings-fold-body">
               {link && (
@@ -197,6 +208,8 @@ export default function Settings() {
           <p className="settings-note">Quick Exit does not clear browser history or prevent screen recording.</p>
         )}
       </section>
+      </div>
+      <div className="settings-column">
       <section className="settings-group" aria-labelledby="settings-security-title">
         <h2 id="settings-security-title">Password and access</h2>
         <div className="settings-card">
@@ -277,6 +290,7 @@ export default function Settings() {
                       shakeNamedFields(form, ["current"]);
                       throw failure;
                     }
+                    await refreshEnrollment();
                     await s.record("settings", newEvent("Changed browser PIN"));
                     setNotice("Browser PIN updated.");
                   });
@@ -354,7 +368,7 @@ export default function Settings() {
             </FoldRow>
           )}
           {s.cloudMode && (
-            <FoldRow title="Password recovery" icon={ShieldCheck} tone="info">
+            <FoldRow title="Password recovery" icon={ShieldCheck} tone="sky">
               <PasswordRecoveryCard onNotice={setNotice} />
             </FoldRow>
           )}
@@ -368,7 +382,7 @@ export default function Settings() {
               title={s.cloudMode ? "Synced with your phone" : "Saved in this browser only"}
               note={s.cloudMode ? undefined : "Separate from your phone account."}
               icon={RefreshCw}
-              tone="info"
+              tone="teal"
             />
             <Button variant="outline" disabled={s.busy} onClick={() => void s.perform(s.refresh)}>
               Refresh account
@@ -376,11 +390,12 @@ export default function Settings() {
           </div>
         </div>
       </section>
+      {p.role === "USER" && <QuickMenuSettings account={accounts.identity?.uid || p.username} />}
       <section className="settings-group" aria-labelledby="settings-more-title">
         <h2 id="settings-more-title">More</h2>
         <div className="settings-card">
           <button type="button" className="settings-item settings-link" onClick={() => s.setPage("Activity")}>
-            <RowLabel title="Account activity" note="Changes and sign-ins." icon={History} tone="plum" />
+            <RowLabel title="Account activity" note="Changes and sign-ins." icon={History} tone="gold" />
             <ChevronRight className="settings-chevron" size={20} aria-hidden="true" />
           </button>
           <a className="settings-item settings-link" href={siteHref("/get")}>
@@ -389,6 +404,7 @@ export default function Settings() {
           </a>
         </div>
       </section>
+      </div>
       {confirmRotation && (
         <Modal
           title="Replace your personal link?"

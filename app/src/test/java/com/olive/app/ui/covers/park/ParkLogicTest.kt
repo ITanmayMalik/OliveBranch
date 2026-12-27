@@ -23,6 +23,35 @@ class ParkLogicTest {
     }
 
     @Test
+    fun everyUnlimitedLevelIsHardSolvableAndItsOwnBoard() {
+        val millis = mutableListOf<Long>()
+        val levels = (1..200).map { number ->
+            val started = System.nanoTime()
+            parkEndless(number).also { millis += (System.nanoTime() - started) / 1_000_000 }
+        }
+        println("unlimited: ${millis.average()} ms, slowest ${millis.max()}, goals ${levels.groupingBy { it.goal }.eachCount().toSortedMap()}")
+        levels.forEach { level ->
+            assertTrue("Level ${level.id}", level.goal in PARK_ENDLESS_GOAL)
+            assertEquals("Level ${level.id}", level.goal, checkNotNull(level.board.solve(level.board.start)).size)
+            assertEquals(ParkPiece(2, 2, true), level.board.pieces[0])
+        }
+        val twice = (levels + parkLevels).groupBy { it.board.pieces.zip(it.board.start).toSet() }.values.filter { it.size > 1 }
+        assertEquals("No board comes twice", emptyList<List<String>>(), twice.map { same -> same.map { it.id } }.filter { ids -> ids.any { it.startsWith("free_") } })
+    }
+
+    @Test
+    fun anUnlimitedNumberAlwaysOpensTheSameBoard() {
+        val first = parkEndless(5).board
+        // Enough others to push it out of the short memory.
+        (100..110).forEach(::parkEndless)
+        assertEquals(first.start, parkEndless(5).board.start)
+        assertEquals(first.pieces, parkEndless(5).board.pieces)
+        assertEquals(5, parkEndlessNumber(parkEndlessId(5)))
+        assertEquals(null, parkEndlessNumber("5"))
+        assertEquals(null, parkEndlessNumber("free_0"))
+    }
+
+    @Test
     fun slidingTheSameCarCountsOnceAndUndoGoesBack() {
         val start = ParkPlay(listOf(0, 2))
         val once = start.slide(ParkMove(1, 3))
@@ -30,6 +59,16 @@ class ParkLogicTest {
         assertEquals(start, once.slide(ParkMove(1, 2)))
         assertEquals(start, once.slide(ParkMove(1, 4)).undo())
         assertEquals(2, once.slide(ParkMove(0, 1)).moves)
+    }
+
+    @Test
+    fun theRedCarLeavesByItselfOnlyWhenItsWholeWayIsClear() {
+        val board = ParkBoard(listOf(ParkPiece(2, 2, true), ParkPiece(4, 2, false)), listOf(0, 1))
+        val blocked = ParkPlay(board.start)
+        assertEquals(blocked, board.driveOut(blocked))
+        val out = board.driveOut(blocked.slide(ParkMove(1, 3)))
+        assertEquals(PARK_EXIT, out.positions[0])
+        assertEquals(2, out.moves)
     }
 
     @Test

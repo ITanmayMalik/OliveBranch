@@ -174,7 +174,7 @@ internal fun GroupsGame(run: GameRun, modifier: Modifier = Modifier) {
         Column(
             Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             val left = GROUPS_MISTAKES - board.mistakes
             val leftSpoken = stringResource(R.string.games_groups_mistakes_left, left, GROUPS_MISTAKES)
@@ -182,7 +182,7 @@ internal fun GroupsGame(run: GameRun, modifier: Modifier = Modifier) {
                 Modifier.padding(top = 8.dp).semantics {
                     contentDescription = leftSpoken
                 },
-                Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 Alignment.CenterVertically,
             ) {
                 repeat(GROUPS_MISTAKES) { index ->

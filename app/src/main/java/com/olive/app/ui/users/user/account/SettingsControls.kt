@@ -130,7 +130,7 @@ internal fun SettingsChoiceMark(selected: Boolean) {
     Icon(
         if (selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
         null,
-        Modifier.size(28.dp).graphicsLayer { scaleX = markSize; scaleY = markSize },
+        Modifier.size(24.dp).graphicsLayer { scaleX = markSize; scaleY = markSize },
         tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
     )
 }
@@ -168,10 +168,10 @@ internal fun SettingsChoiceCard(
                 .alpha(if (enabled) 1f else .6f)
                 .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             OliveIconBadge(icon, tint, 48.dp, iconModifier)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     title,
                     style = MaterialTheme.typography.titleMedium,
@@ -211,9 +211,9 @@ internal fun SettingsChoicePill(label: String, selected: Boolean, onSelect: () -
                 .then(modifier)
                 .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (selected) Icon(Icons.Outlined.Check, null, Modifier.size(20.dp), tint = scheme.onPrimary)
+            if (selected) Icon(Icons.Outlined.Check, null, Modifier.size(16.dp), tint = scheme.onPrimary)
             Text(label, style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -322,7 +322,7 @@ internal fun UpdateAppSection() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                 ) {
-                    Icon(Icons.Outlined.FileDownload, null, Modifier.size(18.dp), tint = scheme.onPrimary)
+                    Icon(Icons.Outlined.FileDownload, null, Modifier.size(16.dp), tint = scheme.onPrimary)
                     Text(downloadLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -333,8 +333,8 @@ internal fun UpdateAppSection() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                 ) {
-                    OliveShapeIcon(Icons.Outlined.FileDownload, OliveTint.Sky, size = 44.dp)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    OliveShapeIcon(Icons.Outlined.FileDownload, OliveTint.Sky, size = 40.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             stringResource(R.string.settings_update_app),
                             style = MaterialTheme.typography.titleMedium,
@@ -352,8 +352,8 @@ internal fun UpdateAppSection() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
-                OliveShapeIcon(Icons.Outlined.FileDownload, OliveTint.Sky, size = 44.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                OliveShapeIcon(Icons.Outlined.FileDownload, OliveTint.Sky, size = 40.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         stringResource(R.string.settings_update_app),
                         style = MaterialTheme.typography.titleMedium,
@@ -395,7 +395,7 @@ internal fun SettingsTabs(
         // A half-circle around a tall stack would cut into the labels, so the stack uses card corners.
         Column(
             modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(track).padding(4.dp).selectableGroup(),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             tabs.forEach { tab ->
                 val fill = if (tab == selected) Modifier.background(thumb, OlivePill) else Modifier

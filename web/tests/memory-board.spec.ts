@@ -14,14 +14,16 @@ test("all board sizes stay usable without horizontal scrolling", async ({
     await page.goto("/game");
     for (let size = 5; size <= 8; size++) {
       await page
-        .getByLabel("Board size", { exact: true })
-        .selectOption(String(size));
+        .getByRole("button", { name: `${size} by ${size}`, exact: true })
+        .click();
       await expect(page.locator(".memory-card")).toHaveCount(size * size);
       await expect(page.locator(".memory-card button")).toHaveCount(0);
       await expect(page.locator("button.memory-card")).toHaveCount(
         size * size - (size % 2),
       );
       await expect(page.locator(".memory-free")).toHaveCount(size % 2);
+      // The cards are dealt in first. Their places count once they lie still.
+      await page.waitForFunction(() => document.querySelector(".memory-grid")!.getAnimations({ subtree: true }).every((a) => a.playState === "finished"));
       const layout = await page.evaluate(() => {
         const board = document
           .querySelector(".memory-grid")!
@@ -66,10 +68,10 @@ test("changing size cancels pending flips, and odd boards can be completed", asy
 }) => {
   await page.clock.install();
   await page.goto("/game");
-  await page.getByLabel("Board size", { exact: true }).selectOption("8");
+  await page.getByRole("button", { name: "8 by 8", exact: true }).click();
   await page.getByRole("button", { name: "Turn card 1", exact: true }).click();
   await page.getByRole("button", { name: "Turn card 2", exact: true }).click();
-  await page.getByLabel("Board size", { exact: true }).selectOption("5");
+  await page.getByRole("button", { name: "5 by 5", exact: true }).click();
   await page.clock.runFor(1100);
   await expect(page.locator(".memory-card.turned")).toHaveCount(0);
   await expect(page.locator(".memory-card.matched")).toHaveCount(0);
@@ -105,7 +107,7 @@ test("changing size cancels pending flips, and odd boards can be completed", asy
       await page
         .getByRole("button", { name: `Turn card ${index}`, exact: true })
         .click();
-    await page.clock.runFor(400);
+    await page.clock.runFor(600);
   }
   await expect(page.locator(".memory-card.matched")).toHaveCount(24);
   await expect(page.getByRole("status")).toContainText(

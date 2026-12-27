@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,10 +23,13 @@ import com.olive.app.data.location.RouteDirection
 import com.olive.app.ui.covers.fitness.FitnessOutdoorWorkoutCard
 import com.olive.app.ui.covers.fitness.FitnessWorkoutStore
 import com.olive.app.ui.covers.fitness.OutdoorWorkoutType
+import com.olive.app.ui.shared.LocalWalkthroughTargets
 import com.olive.app.ui.shared.OliveTheme
+import com.olive.app.ui.shared.WalkthroughTargetRegistry
 import com.olive.app.ui.users.user.location.FullScreenLocationMap
 import com.olive.app.ui.users.user.location.ShareDurationDialog
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -151,6 +156,29 @@ class WorkoutAndRoutingUiTest {
         compose.runOnIdle { assertEquals(10_800_000L, chosen) }
         compose.onNodeWithText(text(R.string.location_one_hour)).performClick()
         compose.runOnIdle { assertEquals(3_600_000L, chosen) }
+    }
+
+    @Test
+    fun theGuideShareTimePopupKeepsTheSameControlsAsTheRealOne() {
+        val targets = WalkthroughTargetRegistry()
+        var touring by mutableStateOf(false)
+        compose.setContent {
+            CompositionLocalProvider(LocalWalkthroughTargets provides targets) {
+                OliveTheme { ShareDurationDialog(onDismiss = {}, inWindow = touring, onSelected = {}) }
+            }
+        }
+        fun controls(): List<String> {
+            compose.onNodeWithTag("location_duration_10_seconds").assertExists()
+            compose.onNodeWithTag("location_custom_hours").assertExists()
+            compose.onNodeWithTag("location_custom_confirm").assertExists()
+            val key = SemanticsProperties.TestTag
+            return compose.onAllNodes(SemanticsMatcher.keyIsDefined(key), useUnmergedTree = true)
+                .fetchSemanticsNodes().map { it.config[key] }.sorted()
+        }
+        val real = controls()
+        compose.runOnIdle { touring = true }
+        assertEquals(real, controls())
+        compose.runOnIdle { assertTrue("location_duration_dialog" in targets.bounds) }
     }
 
     @Test

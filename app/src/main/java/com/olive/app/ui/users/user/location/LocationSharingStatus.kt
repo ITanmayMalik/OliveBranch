@@ -76,12 +76,12 @@ internal fun LocationSharingBar(sharing: FullScreenSharing, modifier: Modifier =
         Row(
             slot.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         ) {
             OliveIconBadge(
                 icon = if (sharing.active) Icons.Filled.LocationOn else Icons.Outlined.LocationOff,
                 tint = if (sharing.active) OliveTileColor.Leaf else Muted,
-                size = 42.dp,
+                size = 40.dp,
             )
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         }
@@ -98,8 +98,8 @@ internal fun LocationSharingBar(sharing: FullScreenSharing, modifier: Modifier =
         ) {
             Column(Modifier.weight(1f)) {
                 details(Modifier.fillMaxWidth())
-                // Lines up with the title, past the 42dp badge and its gap.
-                if (sharing.active) SharingTimeLeft(sharing.expiresAt, Modifier.padding(start = 54.dp))
+                // Lines up with the title, past the 40dp badge and its gap.
+                if (sharing.active) SharingTimeLeft(sharing.expiresAt, Modifier.padding(start = 56.dp))
             }
             SharingButton(sharing)
         }

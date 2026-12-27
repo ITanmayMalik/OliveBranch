@@ -147,7 +147,7 @@ internal fun LocationMapControls(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                     ) {
-                        Icon(Icons.Outlined.Navigation, null, Modifier.size(22.dp))
+                        Icon(Icons.Outlined.Navigation, null, Modifier.size(24.dp))
                         Text(
                             stringResource(R.string.map4_recenter),
                             style = MaterialTheme.typography.titleMedium,
@@ -337,12 +337,12 @@ internal fun DirectoryMapFilterRow(
                     Row(
                         Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
                             Icons.Outlined.LocationOn,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(16.dp),
                             tint = scheme.primary,
                         )
                         Text(

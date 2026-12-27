@@ -42,10 +42,10 @@ test("public cover opens a new ad-free document before private entry", async ({ 
   }));
   await page.goto("/");
   await expect.poll(() => page.evaluate(() => (window as any).__fixtureAdsense)).toBe(true);
-  await page.getByRole("tab", { name: "Account", exact: true }).click();
   const navigation = page.waitForRequest(request => request.isNavigationRequest() && new URL(request.url()).pathname === "/entry");
   const loaded = page.waitForEvent("domcontentloaded");
-  await page.getByRole("button", { name: "olive icon" }).dblclick();
+  await page.getByRole("button", { name: "Account" }).click();
+  await page.getByRole("button", { name: "P", exact: true }).dblclick();
   await navigation;
   await loaded;
   await expect.poll(() => page.evaluate(() => (window as any).__fixtureAdsense)).toBeUndefined();

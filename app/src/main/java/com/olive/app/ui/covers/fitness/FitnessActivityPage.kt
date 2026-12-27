@@ -63,7 +63,7 @@ internal fun FitnessActivityPage(
         Modifier.fillMaxSize().oliveScrollbar(listState).testTag("fitness_activity"),
         state = listState,
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(FitSpace.lg),
     ) {
         item {
             FitnessOutdoorWorkoutCard(

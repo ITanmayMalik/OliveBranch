@@ -1,0 +1,333 @@
+/* Little Grove: the full games page. Loaded last, so it decides the cover's look. */
+.cover-container.grove-site {
+  --paper: #f4f8f3; --white: #ffffff; --soft: #e8f1e6; --line: #d5e1d3; --control-outline: #64796a;
+  --ink: #14261b; --muted: #43574a; --olive: #1f6b3c; --olive-soft: #dcefd9; --on-olive: #ffffff;
+  --card-back: #2f7d49; --card-back-line: #a9d99a;
+  --right: #0f766e; --near: #b4540a; --miss: #66756b; --bad: #b3261e; --bad-soft: #fbdcd8; --gold: #8a5a00; --star: #e39a12;
+  --table: #d9ecd6; --sky: #cfeaf5; --sun: #fbd66b; --cloud: #ffffff; --far: #b3d79c; --mid: #86bb6d; --grass: #5b9a50; --trunk: #7a5638; --crown: #3f8449; --fruit: #24402a;
+  display: flex; flex-direction: column; width: 100%; height: auto; min-height: 100dvh; overflow: visible; overflow-x: clip;
+  background: var(--paper); color: var(--ink);
+}
+:root[data-theme="dark"] .cover-container.grove-site {
+  --paper: #0d1b14; --white: #14271d; --soft: #1d3629; --line: #2a4938; --control-outline: #7fa48c;
+  --ink: #f0f7ee; --muted: #bfd3c3; --olive: #93db8b; --olive-soft: #21492f; --on-olive: #0c2114;
+  --card-back: #2c7a48; --card-back-line: #b6e8a4;
+  --right: #14877d; --near: #b85f15; --miss: #45594d; --bad: #ff9d94; --bad-soft: #55261f; --gold: #f5cd6b; --star: #ffc857;
+  --table: #1c3f2b; --sky: #173a49; --sun: #f6e3a4; --cloud: #2b5566; --far: #1f5444; --mid: #1b4a35; --grass: #1d5a38; --trunk: #6d4d35; --crown: #2f7a48; --fruit: #b9e08a;
+}
+
+/* Header */
+.cover-container.grove-site .cover-top-bar[data-settings-header="true"] { justify-content: flex-start; min-height: var(--space-64); padding-inline: var(--space-16) var(--space-64); gap: var(--space-8); background: var(--white); border-bottom: 1px solid var(--line); }
+.cover-container.grove-site .cover-brand { font-size: var(--text-20); line-height: var(--line-20); font-weight: 800; letter-spacing: -0.02em; }
+.grove-mark { flex: none; border-radius: 8px; }
+/* Leaves the corner to the light pull. */
+.grove-account-tab { display: inline-flex; align-items: center; gap: var(--space-8); min-height: var(--space-48); margin-inline: auto var(--space-24); padding: 0 1rem; border: 0; border-radius: 15px; background: var(--soft); color: var(--ink); font-size: var(--text-16); line-height: var(--line-16); font-weight: 600; cursor: pointer; transition: background 160ms, transform 160ms; }
+.grove-account-tab svg { color: var(--olive); } .grove-account-tab:hover { background: var(--olive-soft); } .grove-account-tab:active { transform: scale(0.95); }
+.grove-account-tab[aria-pressed="true"], .grove-account-tab[aria-pressed="true"] svg { background: var(--olive); color: var(--on-olive); }
+
+/* Account */
+.grove-account {
+  --bg-a: #e5f0e3; --bg-a-edge: #c8dbc5; --bg-a-mark: #c4d8c1;
+  --bg-b: #dcead9; --bg-b-edge: #bcd3b9; --bg-b-mark: #b6ceb3;
+  --bg-up: #eedcd6; --bg-up-edge: #d6b8ae;
+  --bg-in: #dbe7f3; --bg-in-edge: #bad0e4;
+  position: relative; isolation: isolate; display: grid; place-items: center; min-height: 0; overflow: auto; padding: var(--space-16); background: var(--paper);
+}
+:root[data-theme="dark"] .grove-account {
+  --bg-a: #1a3828; --bg-a-edge: #102419; --bg-a-mark: #254d38;
+  --bg-b: #1f412f; --bg-b-edge: #132a1e; --bg-b-mark: #2b5941;
+  --bg-up: #38231c; --bg-up-edge: #221410;
+  --bg-in: #183047; --bg-in-edge: #0f1f2e;
+}
+.account-backdrop { --wing: calc(50% - 12.5rem); --drift-scale: 1; position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; user-select: none; }
+.account-bg-piece { --piece-size: var(--s); position: absolute; top: var(--y); width: var(--piece-size); height: var(--piece-size); transform: rotate(var(--r)); }
+.account-bg-piece[data-side="left"] { left: min(calc(var(--wing) * var(--x) + var(--xo, 0px)), calc(var(--wing) - var(--piece-size) * 1.16 - 12px)); }
+.account-bg-piece[data-side="right"] { right: min(calc(var(--wing) * var(--x) + var(--xo, 0px)), calc(var(--wing) - var(--piece-size) * 1.16 - 12px)); }
+.account-bg-drift { display: block; width: 100%; height: 100%; perspective: 520px; animation: account-bg-drift var(--dur) ease-in-out var(--delay) infinite alternate; }
+@keyframes account-bg-drift {
+  from { transform: translate3d(calc(var(--dx) * -0.5 * var(--drift-scale)), calc(var(--dy) * -0.5 * var(--drift-scale)), 0) rotate(calc(var(--dr) * -0.5)); }
+  to { transform: translate3d(calc(var(--dx) * 0.5 * var(--drift-scale)), calc(var(--dy) * 0.5 * var(--drift-scale)), 0) rotate(calc(var(--dr) * 0.5)); }
+}
+.account-bg-body { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 600ms cubic-bezier(0.4, 0, 0.2, 1) var(--flip-delay, 0ms); }
+.grove-account[data-mode="in"] .account-bg-piece[data-accent="true"] .account-bg-body { transform: rotateY(180deg); }
+.account-bg-face {
+  position: absolute; inset: 0; display: grid; place-items: center; -webkit-backface-visibility: hidden; backface-visibility: hidden;
+  border-radius: clamp(10px, calc(var(--piece-size) * 0.21), 22px);
+  background: var(--face); color: var(--mark, transparent);
+  box-shadow: 0 clamp(3px, calc(var(--piece-size) * 0.065), 7px) 0 var(--edge);
+}
+.account-bg-piece[data-tone="a"] .account-bg-face { --face: var(--bg-a); --edge: var(--bg-a-edge); --mark: var(--bg-a-mark); }
+.account-bg-piece[data-tone="b"] .account-bg-face { --face: var(--bg-b); --edge: var(--bg-b-edge); --mark: var(--bg-b-mark); }
+.account-bg-face.is-up { --face: var(--bg-up); --edge: var(--bg-up-edge); }
+.account-bg-face.is-in { --face: var(--bg-in); --edge: var(--bg-in-edge); transform: rotateY(180deg); }
+.account-bg-face svg { display: block; width: 54%; height: 54%; }
+@media (max-width: 47.99rem) {
+  .account-backdrop { --drift-scale: 0.6; }
+  .account-bg-piece:not([data-mobile]) { display: none; }
+  .account-bg-piece[data-mobile] { --piece-size: var(--ms); }
+  .account-bg-piece[data-mobile][data-side="left"] { left: var(--mx); }
+  .account-bg-piece[data-mobile][data-side="right"] { right: var(--mx); }
+  .account-bg-piece[data-mobile="top"] { top: var(--my); bottom: auto; }
+  .account-bg-piece[data-mobile="bottom"] { top: auto; bottom: var(--my); }
+}
+@media (max-width: 47.99rem) and (max-height: 619px) {
+  .account-backdrop { display: none; }
+}
+.account-card { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); width: min(100%, 21rem); text-align: center; }
+.account-card > .account-back { position: absolute; top: 0; left: 0; width: var(--space-48); height: var(--space-48); color: var(--muted); background: transparent; box-shadow: none; }
+.account-logo { display: block; justify-self: center; color: var(--olive); }
+.account-tiles { display: flex; justify-content: center; gap: var(--space-4); margin: var(--space-16) 0; user-select: none; }
+.account-tile { padding: 0; border: 0; background: transparent; cursor: default; width: clamp(34px, 10.6vw, 40px); aspect-ratio: 1; perspective: 180px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; animation: account-hop 200ms ease-out calc(var(--i) * 30ms); }
+.account-tile:nth-child(5) { margin-left: var(--space-8); }
+button.account-tile { position: relative; }
+button.account-tile::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: var(--space-48); height: var(--space-48); transform: translate(-50%, -50%); }
+.account-tiles[data-wait="true"] .account-piece { animation: account-wave 300ms ease-in-out calc(var(--i) * 70ms); }
+@keyframes account-hop { 50% { transform: translateY(-5px); } }
+@keyframes account-wave { 50% { translate: 0 -4px; } }
+.account-piece, .account-letter { position: relative; display: block; height: 100%; transform-style: preserve-3d; transition: transform 420ms ease-in-out; }
+.account-letter > span, .account-leaf { position: absolute; inset: 0; display: grid; place-items: center; backface-visibility: hidden; border-radius: 10px; color: var(--on-olive); font: 800 1.28rem/1 system-ui, sans-serif; box-shadow: 0 3px color-mix(in srgb, var(--face, var(--olive)) 64%, black); background: var(--face, var(--olive)); }
+.account-tile:nth-child(n+5) .account-letter > span { --face: #ac492f; color: white; }
+.account-tile:nth-child(n+5) .account-letter > span + span { --face: #265688; transform: rotateX(180deg); }
+:root[data-theme="dark"] .account-tile:nth-child(n+5) .account-letter > span { --face: #ffab86; color: #36180e; }
+:root[data-theme="dark"] .account-tile:nth-child(n+5) .account-letter > span + span { --face: #91caff; color: #102c48; }
+.account-tile:last-child .account-letter { transition-delay: 90ms; }
+.grove-account[data-mode="in"] .account-tile:nth-child(n+5) .account-letter, .account-leaf, .account-tiles[data-saved="true"] .account-piece { transform: rotateX(180deg); }
+.account-tiles[data-saved="true"] .account-letter { visibility: hidden; transition: visibility 0s 210ms; }
+.account-tiles[data-saved="false"] .account-piece { transition: none; }
+.account-card h1 { margin: 0; color: var(--ink); font: 800 var(--text-28)/var(--line-28) system-ui, sans-serif; }
+.account-card h1, .account-action { display: grid; }
+.account-card :is(h1, .account-action) span { grid-area: 1 / 1; }
+.account-card :is(h1, .account-action) span[aria-hidden="true"] { visibility: hidden; }
+.account-card .choice-row { display: block; margin: var(--space-16) auto var(--space-24); width: min(100%, 13rem); }
+.account-card .choice-row > span { display: none; }
+.account-card .choice-row > div { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: var(--space-4); border-radius: 13px; }
+.account-card .choice-row > div::before { content: ""; position: absolute; inset: var(--space-4) 50% var(--space-4) var(--space-4); border-radius: 10px; background: var(--white); box-shadow: 0 1px 3px #10291824; transition: transform 300ms ease; }
+.grove-account[data-mode="in"] .choice-row > div::before { transform: translateX(100%); }
+.account-card .choice-row button { position: relative; height: var(--space-48); padding: 0; color: var(--muted); font-size: var(--text-16); line-height: var(--line-16); font-weight: 600; transition: none; }
+.account-card .choice-row button:is(:hover, :active, [aria-pressed="true"]) { background: transparent; color: var(--olive); transform: none; animation: none; }
+.account-card .choice-row button[aria-pressed="false"] { font-weight: 500; }
+.account-card form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); text-align: start; }
+.account-card label { display: grid; gap: var(--space-4); color: var(--ink); font-size: var(--text-14); line-height: var(--line-14); font-weight: 600; }
+.grove-account .account-card input { min-width: 0; min-height: var(--space-48); width: 100%; height: var(--space-48); padding: 0 var(--space-16); border: 1px solid var(--control-outline); border-radius: 10px; background: var(--white); color: var(--ink); font: 400 var(--text-16)/var(--line-16) system-ui, sans-serif; }
+.account-card :is(input, button):focus-visible { outline: 3px solid var(--olive); outline-offset: 2px; }
+.account-hidden-text { -webkit-text-security: disc; text-security: disc; }
+.grove-account .account-card .button { width: 100%; height: var(--space-48); min-height: var(--space-48); margin-top: var(--space-8); border: 0; border-radius: 10px; background: var(--olive); color: var(--on-olive); box-shadow: none; font-size: var(--text-16); line-height: var(--line-16); font-weight: 600; }
+.grove-account .account-card .button:hover { background: color-mix(in srgb, var(--olive) 88%, var(--ink)); }
+.account-card p { margin: var(--space-16) 0; color: var(--muted); }
+.account-card .account-problem { margin: 0; color: var(--bad); font-size: var(--text-14); line-height: var(--line-14); font-weight: 600; } .account-problem:empty { display: none; }
+.account-card .account-email { display: flex; justify-content: center; align-items: center; gap: var(--space-8); overflow-wrap: anywhere; font-weight: 650; } .account-email svg { flex: none; color: var(--olive); }
+.account-games { display: grid; max-height: 30svh; overflow: auto; margin: 0 0 1rem; padding: 0; list-style: none; font-size: var(--text-14); line-height: var(--line-14); } .account-games li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; padding: var(--space-8) 0; border-bottom: 1px solid var(--line); } .account-games strong { color: var(--olive); }
+@media (prefers-reduced-motion: reduce) {
+  .grove-account, .grove-account *, .grove-account *::before, .grove-account *::after { animation: none !important; transition: none !important; }
+}
+
+/* All games: fifteen cards. The cards grow until the whole set fills the window. */
+.cover-container.grove-site { height: 100dvh; overflow: hidden; }
+.grove-site > main { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.grove-site-body { min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.grove-site-body[data-open="true"] > .grove-home, .grove-site-body[data-open="false"] > .grove-play { display: none; }
+.grove-home { min-width: 0; min-height: 0; container-type: size; display: grid; place-items: center; }
+.grove-site .grove-games {
+  --cols: 5; --rows: 3; --gap: var(--space-8); --label: var(--space-32);
+  /* The widest card that still lets every row fit. */
+  --card: min((100cqi - 2 * var(--gap) - (var(--cols) - 1) * var(--gap)) / var(--cols), ((100cqb - (var(--rows) + 1) * var(--gap)) / var(--rows) - var(--label)) * 1.75);
+  display: grid; grid-template-columns: repeat(var(--cols), var(--card)); gap: var(--gap);
+  grid-auto-rows: min((100cqb - (var(--rows) + 1) * var(--gap)) / var(--rows), var(--card) * 0.85 + var(--label)); overflow: visible; margin: 0; padding: 0;
+}
+.grove-site .grove-games button {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; overflow: hidden; border: 0; border-radius: clamp(12px, 1.6cqi, 22px);
+  background: var(--white); color: var(--ink); font-size: var(--text-16); line-height: var(--line-16); font-weight: 700; text-align: center; cursor: pointer; box-shadow: var(--shadow-sm);
+  transition: transform 240ms cubic-bezier(0.2, 0.9, 0.3, 1.4), box-shadow 240ms; animation: card-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+}
+.grove-site .grove-games button:nth-child(3n + 1) { animation-delay: 60ms; } .grove-site .grove-games button:nth-child(3n + 2) { animation-delay: 120ms; }
+.grove-site .grove-games button:hover { transform: translateY(-5px); box-shadow: var(--shadow-lg); }
+.grove-site .grove-games button:active { transform: scale(0.96); }
+.grove-site .grove-games .grove-art { flex: 1; width: 100%; min-height: 0; }
+.grove-site .grove-game-name { white-space: normal; display: grid; place-items: center; flex: none; height: var(--label); padding: 0 var(--space-4); }
+.grove-art { display: block; position: relative; overflow: hidden; }
+.still-picture { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; }
+.grove-art svg { display: block; width: 100%; height: 100%; }
+.grove-art .still-picture { position: absolute; inset: 0; display: block; width: 100%; height: 100%; transition: transform 400ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+button:hover > .grove-art .still-picture { transform: scale(1.06); }
+@container (aspect-ratio < 1.15) { .grove-site .grove-games { --cols: 3; --rows: 5; --label: var(--space-40); } }
+
+/* One game. On phones it takes the whole window. The bar and the scores share the top row. */
+.grove-site:has([data-open="true"]) > .cover-top-bar { display: none; }
+.grove-play { --pad: var(--space-8); --bar: 23rem; position: relative; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: var(--pad); animation: play-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.05); }
+.play-bar { position: absolute; z-index: 2; top: var(--pad); left: var(--pad); width: calc(var(--bar) - 1rem); height: var(--space-64); display: flex; align-items: center; gap: var(--space-8); }
+.play-bar h1 { min-width: 0; margin: 0; color: var(--ink); font: 800 var(--text-28)/var(--line-28) system-ui, sans-serif; letter-spacing: -0.035em; white-space: nowrap; }
+.play-icon { display: grid; place-items: center; flex: none; width: var(--space-48); height: var(--space-48); padding: 0; border: 0; border-radius: 15px; background: var(--white); color: var(--olive); cursor: pointer; box-shadow: var(--shadow-xs); transition: transform 160ms, background 160ms; }
+.play-icon:hover { background: var(--olive-soft); } .play-icon:active { transform: scale(0.92); }
+.cover-container.grove-site .grove-game { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; gap: var(--space-8); padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
+.cover-container.grove-site .grove-game > :is(.puzzle-arena, .memory-arena, .flight-arena, .crossing-arena, .canvas-arena) { flex: 1 1 0; min-height: 0; border-radius: 22px; }
+.cover-container.grove-site .grove-game > :is(.memory-arena, .flight-arena, .crossing-arena, .canvas-arena) { container-type: size; display: grid; place-items: center; overflow: hidden; }
+.cover-container.grove-site :is(.flight-stage, .crossing-stage) { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; border: 0; border-radius: 22px; }
+.cover-container.grove-site .flight-stage > svg { width: 100%; height: 100%; }
+.cover-container.grove-site .game-score { display: flex; flex: none; justify-content: flex-end; gap: var(--space-8); min-height: var(--space-64); margin: 0 0 0 var(--bar); padding: 0; border: 0; }
+.cover-container.grove-site .game-score > span { min-width: 7rem; padding: var(--space-8) var(--space-16); border: 0; border-radius: 15px; background: var(--white); box-shadow: var(--shadow-xs); font-size: var(--text-14); line-height: var(--line-14); font-weight: 500; letter-spacing: normal; white-space: nowrap; }
+.cover-container.grove-site .game-score strong { margin-top: 0; color: var(--olive); font-size: var(--text-20); line-height: var(--line-20); font-weight: 700; }
+.cover-container.grove-site .game-bottom { display: flex; flex: none; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--space-8); margin: 0; padding: 0; border: 0; }
+.game-note { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: var(--space-8); min-width: 0; }
+.cover-container.grove-site .game-bottom p { max-width: none; margin: 0; color: var(--muted); font-size: var(--text-14); line-height: var(--line-14); font-weight: 400; }
+.game-buttons { display: flex; flex: none; gap: 0.5rem; }
+.cover-container.grove-site .flight-instructions { display: none; }
+.choice-row, .choice-menu { display: inline-flex; flex: none; align-items: center; gap: var(--space-8); color: var(--muted); font-size: var(--text-14); line-height: var(--line-14); font-weight: 600; }
+.choice-row > div { display: flex; gap: var(--space-4); padding: var(--space-4); border-radius: 15px; background: var(--soft); }
+.choice-row button { min-width: var(--space-48); height: var(--space-48); padding: 0 var(--space-8); border: 0; border-radius: 12px; background: transparent; color: var(--ink); font-size: var(--text-16); line-height: var(--line-16); font-weight: 600; white-space: nowrap; touch-action: manipulation; transition: background 160ms, transform 160ms; }
+.choice-row button:hover { background: var(--white); } .choice-row button:active { transform: scale(0.92); }
+.choice-row button[aria-pressed="true"] { background: var(--olive); color: var(--on-olive); animation: puzzle-pop 300ms; }
+.choice-menu > button { display: inline-flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-width: 7rem; min-height: var(--space-48); padding: 0 var(--space-16) 0 1rem; border: 0; border-radius: 15px; background: var(--soft); color: var(--ink); font-size: var(--text-16); line-height: var(--line-16); font-weight: 600; }
+.choice-menu > button svg { transition: rotate 200ms; } .choice-menu > button[aria-expanded="true"] svg { rotate: 180deg; }
+.choice-menu [popover] { position: fixed; inset: auto; margin: 0; padding: var(--space-8); border: 1px solid var(--line); border-radius: 18px; background: var(--white); color: var(--ink); box-shadow: 0 16px 40px rgba(12, 33, 20, 0.24); }
+.choice-menu [popover]:popover-open { display: grid; gap: var(--space-4); animation: menu-open 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.choice-menu [popover] button { display: flex; align-items: center; justify-content: space-between; gap: var(--space-16); min-height: var(--space-48); padding: 0 var(--space-16); border: 0; border-radius: 13px; background: transparent; color: var(--ink); font-size: var(--text-16); line-height: var(--line-16); font-weight: 600; text-align: start; }
+.choice-menu [popover] button:is(:hover, :focus-visible) { background: var(--soft); } .choice-menu [popover] button svg { color: var(--olive); visibility: hidden; } .choice-menu [popover] button[aria-checked="true"] { font-weight: 600; } .choice-menu [popover] button[aria-checked="true"] svg { visibility: visible; }
+@keyframes menu-open { from { opacity: 0; transform: scaleY(0.8); } }
+.cover-container.grove-site .memory-arena { background: var(--table); }
+.grove-site .memory-card { min-height: 0; }
+.cover-container.grove-site .game-buttons .button { min-width: var(--space-48); min-height: var(--space-48); font-size: var(--text-16); line-height: var(--line-16); font-weight: 600; }
+
+/* Laptops and larger: every game on the left, the open game beside them. */
+@media (min-width: 60.01rem) and (min-height: 27.01rem), (min-width: 44.01rem) and (min-height: 27.01rem) and (min-aspect-ratio: 1001/1000) {
+  .grove-site-body, .grove-site-body[data-open="true"] {
+    --edge: var(--space-16); --high: calc(100dvh - 4.1rem - 2 * var(--edge));
+    /* Three cards side by side, as wide as five rows of whole pictures allow. */
+    grid-template-columns: min(((var(--high) - 2.6rem) / 5 - 1.7rem) * 4.8 + 1.3rem, 36vw) minmax(0, 1fr); gap: var(--edge); padding: var(--edge);
+  }
+  .grove-site-body[data-open] > .grove-home, .grove-site-body[data-open] > .grove-play { display: grid; }
+  .grove-site:has([data-open]) > .cover-top-bar { display: flex; }
+  .play-back { display: none; }
+  .grove-home { place-items: start; }
+  .grove-site .grove-games { --cols: 3; --rows: 5; --gap: var(--space-8); --label: var(--space-32); --card: calc((100cqi - 2 * var(--gap)) / 3); grid-auto-rows: min((100cqb - 4 * var(--gap)) / 5, var(--card) * 0.8 + var(--label)); }
+  .grove-site .grove-games button { border-radius: 14px; }
+  .grove-site .grove-games button[aria-pressed="true"] { background: var(--olive); color: var(--on-olive); box-shadow: 0 0 0 3px var(--olive); }
+  .grove-play { --pad: var(--space-16); --bar: 17rem; border-radius: 24px; background: var(--white); box-shadow: var(--shadow-sm); animation: none; }
+  .cover-container.grove-site .game-score > span, .play-icon { background: var(--soft); box-shadow: none; }
+  /* The light pull hangs over this corner. */
+  .cover-container.grove-site .game-score { padding-right: var(--space-40); }
+  .cover-container.grove-site .grove-game > :is(.puzzle-arena, .memory-arena, .flight-arena, .crossing-arena, .canvas-arena) { border-radius: 18px; }
+}
+@media (min-width: 60.01rem) and (max-width: 80rem) and (min-height: 27.01rem), (min-width: 44.01rem) and (max-width: 80rem) and (min-height: 27.01rem) and (min-aspect-ratio: 1001/1000) {
+  .grove-play { --bar: 16rem; } .play-bar h1 { font-size: var(--text-24); line-height: var(--line-24); }
+  .cover-container.grove-site .game-score { gap: var(--space-8); } .cover-container.grove-site .game-score > span { min-width: 0; padding: var(--space-8) var(--space-12); }
+  .cover-container.grove-site .grove-game .game-buttons .button { padding-inline: var(--space-16); }
+}
+/* Small windows: two narrow columns of games, so the open game keeps most of the room. */
+@media (min-width: 44.01rem) and (max-width: 60rem) and (min-height: 27.01rem) and (min-aspect-ratio: 1001/1000) {
+  .grove-site-body, .grove-site-body[data-open="true"] { grid-template-columns: clamp(10.5rem, 25vw, 14rem) minmax(0, 1fr); }
+  .grove-site .grove-games { width: 100%; --cols: 2; --rows: 8; --gap: var(--space-8); --label: var(--space-24); --card: calc((100cqi - var(--gap)) / 2); grid-auto-rows: calc((100cqb - 7 * var(--gap)) / 8); }
+  .grove-site .grove-games .grove-game-name { height: var(--space-24); max-width: 100%; padding: 0; font-size: 0.75rem; line-height: 1rem; }
+  .grove-play { --bar: 12rem; } .play-bar h1 { font-size: var(--text-18); line-height: var(--line-18); white-space: normal; }
+  .cover-container.grove-site .game-score > span { padding: var(--space-4); font-size: 0.75rem; line-height: 1rem; white-space: normal; overflow-wrap: anywhere; } .cover-container.grove-site .game-score strong { font-size: var(--text-16); line-height: var(--line-16); }
+  .cover-container.grove-site .grove-game .game-buttons .button { padding-inline: var(--space-8); font-size: var(--text-14); line-height: var(--line-14); }
+  .cover-container.grove-site .game-bottom { flex-direction: column; align-items: stretch; }
+  .game-buttons > .button:last-child { margin-inline-start: auto; }
+}
+
+/* Phones and tablets held upright: title, scores, board, then two rows of controls. */
+@media (max-width: 60rem) and (max-aspect-ratio: 1/1), (max-width: 44rem) and (min-height: 27.01rem) {
+  .play-bar { width: calc(100% - 2 * var(--pad)); height: var(--space-48); } .play-bar h1 { font-size: var(--text-24); line-height: var(--line-24); } .play-icon { width: var(--space-48); height: var(--space-48); }
+  .cover-container.grove-site .grove-game { gap: var(--space-8); }
+  .cover-container.grove-site .game-score { justify-content: stretch; gap: var(--space-8); min-height: 0; margin: calc(var(--space-48) + var(--space-8)) 0 0; }
+  .cover-container.grove-site .game-score > span { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) var(--space-8); border-radius: 12px; font-size: var(--text-14); }
+  .cover-container.grove-site .game-score strong { margin: 0; font-size: var(--text-18); line-height: var(--line-18); }
+  .cover-container.grove-site .game-bottom { flex-direction: column; align-items: stretch; gap: var(--space-8); }
+  .cover-container.grove-site .game-bottom p { min-height: var(--line-14); }
+  .game-buttons { gap: var(--space-8); } .game-buttons > .button:last-child { margin-inline-start: auto; }
+  .cover-container.grove-site .grove-game .game-buttons .button { padding-inline: 0.75rem; }
+}
+@media (max-width: 22rem) { .choice-row > span, .choice-menu > span { display: none; } }
+
+/* Phones held sideways: everything but the board moves to a side column. */
+@media (max-height: 27rem) and (min-aspect-ratio: 1001/1000) {
+  .grove-site .cover-top-bar[data-settings-header="true"] { min-height: 3rem; }
+  .grove-site .grove-games button { font-size: var(--text-14); line-height: var(--line-14); }
+  .grove-play { --pad: 0.5rem; --side: clamp(9rem, 26vw, 11.5rem); }
+  .play-bar { width: var(--side); height: var(--space-48); gap: var(--space-8); } .play-bar h1 { font-size: var(--text-16); line-height: var(--line-16); text-align: center; white-space: normal; } .play-icon { width: var(--space-48); height: var(--space-48); }
+  .cover-container.grove-site .grove-game { display: grid; grid-template: auto minmax(0, 1fr) / var(--side) minmax(0, 1fr); gap: 0.4rem 0.6rem; }
+  .cover-container.grove-site .game-score { flex-direction: column; justify-content: flex-start; gap: 0.25rem; min-height: 0; margin: 3.1rem 0 0; }
+  .cover-container.grove-site .game-score > span { display: flex; align-items: center; justify-content: space-between; min-width: 0; padding: 0 var(--space-8); border-radius: 10px; font-size: 0.75rem; line-height: 1rem; }
+  .cover-container.grove-site .game-score strong { margin: 0; font-size: var(--text-16); line-height: var(--line-16); }
+  .cover-container.grove-site .grove-game > :is(.puzzle-arena, .memory-arena, .flight-arena, .crossing-arena, .canvas-arena) { grid-area: 1 / 2 / -1 / -1; border-radius: 16px; }
+  .cover-container.grove-site .game-bottom { grid-area: 2 / 1; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 0.35rem; min-height: 0; }
+  .game-note { flex: 0 1 auto; flex-direction: column; align-items: stretch; gap: 0.25rem; min-height: 0; overflow: hidden; }
+  .cover-container.grove-site .game-bottom p { font-size: var(--text-14); line-height: var(--line-14); }
+  .game-buttons { flex-wrap: wrap; gap: var(--space-4); } .cover-container.grove-site .grove-game .game-buttons .button { flex: 1 1 auto; padding: var(--space-4) var(--space-8); font-size: var(--text-14); line-height: var(--line-14); }
+  .choice-row > span, .choice-menu > span { display: none; } .choice-row > div { flex: 1; } .choice-row button { flex: 1; min-width: 0; padding: 0; font-size: var(--text-14); line-height: var(--line-14); } .choice-menu > button { flex: 1; }
+}
+
+.grove-site .memory-arena > .memory-grid { position: relative; width: min(94cqi, 94cqb); height: min(94cqi, 94cqb); overflow: visible; }
+
+@container (width < 26rem) and (aspect-ratio < 1.15) {
+  .grove-site .grove-games { --label: var(--space-40); }
+  .grove-site .grove-games button { font-size: var(--text-14); line-height: var(--line-14); }
+  .grove-site .grove-game-name { max-width: 100%; padding: 0; }
+}
+@media (max-width: 30rem) and (orientation: portrait) {
+  .grove-site .grove-home { padding: calc(var(--space-80) + var(--space-16)) 0 0; }
+  .grove-site .grove-games { --card: calc((100cqi - 4 * var(--gap)) / 3); }
+  .play-bar { width: calc(100% - 2 * var(--pad) - var(--space-48)); }
+  .play-bar h1 { font-size: var(--text-20); line-height: var(--line-20); white-space: normal; }
+  .cover-container.grove-site .grove-game .game-buttons .button { padding-inline: var(--space-8); gap: var(--space-4); font-size: var(--text-14); line-height: var(--line-14); }
+  .cover-container.grove-site .game-score > span { flex-direction: column; justify-content: center; gap: 0; padding: var(--space-4); white-space: normal; text-align: center; font-size: 0.75rem; line-height: 1rem; }
+}
+@media (max-width: 23rem) and (orientation: portrait) {
+  .game-buttons:has(> :nth-child(3)) { gap: var(--space-4); }
+  .cover-container.grove-site .grove-game .game-buttons:has(> :nth-child(3)) .button {
+    flex-direction: column; padding: var(--space-4); gap: 0;
+  }
+}
+
+/* Nature Pairs: cards are dealt in, turn over, wobble when they differ and jump when they match. */
+.cover-container.grove-site .memory-card:not(.memory-free),
+.cover-container.grove-site .memory-card.turned:not(.matched),
+.cover-container.grove-site .memory-card.matched { position: relative; padding: 0; border: 0; border-radius: 14%; background: transparent; box-shadow: none; perspective: 700px; animation: card-deal 460ms calc(var(--i) * 22ms) cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards; }
+.cover-container.grove-site .memory-card:hover:not(.matched, .turned, .memory-free) .memory-flip { transform: translateY(-5%) rotate(-1.5deg); }
+.cover-container.grove-site .memory-flip { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border: 0; border-radius: inherit; transform-style: preserve-3d; transition: transform 480ms cubic-bezier(0.3, 0.8, 0.3, 1.15); }
+.cover-container.grove-site :is(.turned, .matched) > .memory-flip { transform: rotateY(180deg); }
+.cover-container.grove-site .memory-face { position: absolute; inset: 0; display: block; overflow: hidden; border: 0; border-radius: inherit; backface-visibility: hidden; box-shadow: 0 3px 0 rgba(12, 33, 20, 0.2); }
+.cover-container.grove-site .memory-face-down { background: var(--card-back); } .cover-container.grove-site .memory-face-up { transform: rotateY(180deg); background: var(--tint); }
+.cover-container.grove-site .memory-face svg { display: block; width: 100%; height: 100%; }
+.cover-container.grove-site .memory-card.wrong { animation: puzzle-shake 380ms 460ms; }
+.cover-container.grove-site .memory-card.matched { animation: card-match 620ms cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+.cover-container.grove-site .memory-card.matched::after { content: ""; position: absolute; inset: 0; border: 4px solid var(--star); border-radius: inherit; animation: card-ring 700ms ease-out both; pointer-events: none; }
+.cover-container.grove-site .memory-free { border: 0; cursor: default; animation: card-deal 460ms calc(var(--i) * 22ms) cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards; border-radius: 14%; background: var(--white); color: var(--olive); }
+
+.art-float { animation: art-float 4.5s ease-in-out infinite; }
+.art-drift { animation: art-drift 26s ease-in-out infinite alternate; }
+.art-drive { animation: art-drive 5s ease-in-out infinite alternate; }
+@keyframes art-float { 50% { translate: 0 -6px; } }
+@keyframes art-drift { to { translate: 70px 0; } }
+@keyframes art-drive { to { translate: 90px 0; } }
+@keyframes card-deal { from { opacity: 0; transform: translateY(-60%) rotate(-14deg) scale(0.7); } }
+@keyframes card-match { 30% { transform: scale(1.14) rotate(-3deg); } 60% { transform: scale(0.97) rotate(2deg); } }
+@keyframes card-ring { from { transform: scale(0.9); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+
+@keyframes card-in { from { opacity: 0; transform: translateY(18px) scale(0.94); } }
+@keyframes play-in { from { opacity: 0; transform: scale(0.97); } }
+
+@media (max-width: 24rem) and (max-height: 39rem) {
+  .grove-account { padding-block: var(--space-40) var(--space-8); }
+  .account-tiles { margin-bottom: var(--space-8); }
+  .account-card .choice-row { margin-block: var(--space-8); }
+  .account-card form { gap: var(--space-8); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grove-site *, .grove-site *::before { animation: none !important; transition: none !important; }
+}
+/* Very short phones: the game keeps a size that fingers can use, and the page scrolls a little. */
+@media (max-width: 44rem) and (max-aspect-ratio: 1/1) and (max-height: 39rem) {
+  .grove-site-body[data-open="true"] { overflow-y: auto; }
+  .grove-site-body[data-open="true"] > .grove-play { height: 41rem; }
+}
+/* Phones: nothing to tap may sit under the light pull in the top corner. */
+@media (max-width: 44rem) and (min-height: 27.01rem), (max-width: 60rem) and (max-aspect-ratio: 1/1) {
+  .grove-home { padding-inline: var(--space-48); }
+  .cover-container.grove-site .game-score { padding-right: var(--space-48); }
+}
+@media (max-width: 24rem) { .cover-container.grove-site .game-score strong { font-size: var(--text-16); line-height: var(--line-16); } .cover-container.grove-site .game-score > span { padding-inline: var(--space-4); } }
+@media (max-height: 27rem) and (min-aspect-ratio: 1001/1000) { .grove-home { padding-inline: 2.8rem; } .grove-play { margin-right: 2.5rem; } }
+@media (max-width: 27rem) { .choice-row > span { display: none; } .choice-row button { min-width: var(--space-48); padding: 0 var(--space-4); font-size: var(--text-14); line-height: var(--line-14); } }
+:root[data-theme="dark"] .grove-site .grove-games button[aria-pressed="true"] { background: var(--olive); color: var(--on-olive); }
+@media (max-width: 27rem) { .grove-site .game-score .tries { gap: 0.22rem; } .grove-site .game-score .tries i { width: 0.62rem; height: 0.62rem; } }
+@media (max-width: 30rem) { .grove-account-tab { justify-content: center; width: var(--space-48); margin-inline-end: var(--space-8); padding: 0; } .grove-account-tab > span { display: none; } }

@@ -165,7 +165,12 @@ internal fun LazyListScope.friendRequestLists(session: SessionViewModel) {
         items(incoming, key = { "incoming-${it.id}" }) { request -> IncomingRequestRow(session, request) }
     }
     if (outgoing.isNotEmpty()) {
-        item("requests_outgoing_heading") { InboxHeading(stringResource(R.string.outgoing_friend_requests)) }
+        item("requests_outgoing_heading") {
+            InboxHeading(
+                stringResource(R.string.outgoing_friend_requests),
+                Modifier.padding(top = if (incoming.isEmpty()) 0.dp else OliveSpace.lg),
+            )
+        }
         items(outgoing, key = { "outgoing-${it.id}" }) { request -> OutgoingRequestRow(session, request) }
     }
 }
@@ -198,11 +203,11 @@ private fun CollapsibleFriendHeader(
                 .padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OliveIconBadge(icon, OliveTileColor.Leaf, 32.dp, filled = highlightCount)
+            OliveIconBadge(icon, OliveTileColor.Leaf, OliveSpace.section, filled = highlightCount)
             Spacer(Modifier.width(OliveSpace.md))
             Text(
                 label,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
@@ -215,7 +220,7 @@ private fun CollapsibleFriendHeader(
                 else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,
                 tint = Muted,
-                modifier = Modifier.padding(start = OliveSpace.sm).size(20.dp),
+                modifier = Modifier.padding(start = OliveSpace.sm).size(OliveSpace.xl),
             )
         }
     }
@@ -230,15 +235,18 @@ private fun CollapsibleFriendHeader(
 @Composable
 private fun LazyItemScope.IncomingRequestRow(session: SessionViewModel, request: FriendRequest) {
     OliveCard(
-        modifier = Modifier.animateItem().fillMaxWidth().padding(bottom = OliveSpace.sm).animateContentSize(),
+        modifier = Modifier.animateItem().fillMaxWidth().animateContentSize(),
     ) {
-        Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+        Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
             FriendIdentity(
                 request.senderUsername,
                 caption = stringResource(R.string.inbox_rail_request_caption),
                 highlighted = true,
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            ) {
                 Button(
                     onClick = { session.messages.acceptFriendRequest(request) },
                     enabled = !session.messages.busy,
@@ -268,7 +276,7 @@ private fun FriendIdentity(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
-        ChatAvatar(null, uid, 52.dp) { InboxShapeAvatar(username, size = 52.dp, solid = highlighted) }
+        ChatAvatar(null, uid, 48.dp) { InboxShapeAvatar(username, size = 48.dp, solid = highlighted) }
         Column(Modifier.weight(1f, fill = false)) {
             Text(username, style = MaterialTheme.typography.titleMedium)
             if (caption != null) Text(caption, style = MaterialTheme.typography.bodyMedium, color = Muted)
@@ -285,11 +293,11 @@ private fun FriendIdentity(
 @Composable
 private fun LazyItemScope.OutgoingRequestRow(session: SessionViewModel, request: FriendRequest) {
     OliveCard(
-        modifier = Modifier.animateItem().fillMaxWidth().padding(bottom = OliveSpace.sm).animateContentSize(),
+        modifier = Modifier.animateItem().fillMaxWidth().animateContentSize(),
     ) {
         // The button drops under the name when large text leaves no room beside it.
         FlowRow(
-            Modifier.fillMaxWidth().padding(OliveSpace.md),
+            Modifier.fillMaxWidth().padding(OliveSpace.lg),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -362,12 +370,18 @@ private fun LazyItemScope.FriendRow(
 
 @Composable
 internal fun AddSomeoneSheet(session: SessionViewModel, onDismiss: () -> Unit) {
+    AddSomeoneSheet(session, onDismiss, touring = LocalWalkthroughDirective.current != null)
+}
+
+@Composable
+private fun AddSomeoneSheet(session: SessionViewModel, onDismiss: () -> Unit, touring: Boolean) {
     var sharing by remember { mutableStateOf(false) }
     val uid = session.coverAccountId.orEmpty()
     val invites = session.runtime.messaging.friendInvites
     // Opening Add shows intent, so the code is usually ready before Invite is tapped.
-    LaunchedEffect(uid, session.localMode) { if (!session.localMode) invites.prepare(uid) }
-    InboxSheet(
+    LaunchedEffect(uid, session.localMode, touring) { if (!touring && !session.localMode) invites.prepare(uid) }
+    InviteSheet(
+        target = if (touring) "friend_invite_code_popup" else null,
         title = stringResource(if (sharing) R.string.friend_invite else R.string.inbox_add_someone),
         onDismiss = onDismiss,
     ) {
@@ -379,7 +393,8 @@ internal fun AddSomeoneSheet(session: SessionViewModel, onDismiss: () -> Unit) {
                     session.messages.observeFriendInviteUnavailable(uid, code, onUnavailable)
                 },
                 modifier = Modifier.weight(1f, fill = false),
-                cachedInvite = invites.cached(uid),
+                cachedInvite = if (touring) null else invites.cached(uid),
+                sample = touring,
             )
             TextButton(onClick = { sharing = false }) { Text(stringResource(R.string.back)) }
         } else {
@@ -403,15 +418,13 @@ internal fun AddSomeoneSheet(session: SessionViewModel, onDismiss: () -> Unit) {
                     accountUid = session.coverAccountId,
                     inSheet = true,
                     sideBySide = true,
+                    sample = touring,
                     onConnected = { session.messages.ensureMessagingObservation() },
                 )
-                // A warm fill, so closing does not look like another action.
-                Button(
+                TextButton(
                     onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = OliveTint.Gold.soft,
-                        contentColor = OliveTint.Gold.solid,
-                    ),
+                    shape = OlivePill,
+                    colors = ButtonDefaults.textButtonColors(contentColor = OliveTint.Gold.solid),
                     modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(min = 160.dp)
                         .testTag("add_someone_done"),
                 ) { Text(stringResource(R.string.friend_invite_done)) }
@@ -422,23 +435,7 @@ internal fun AddSomeoneSheet(session: SessionViewModel, onDismiss: () -> Unit) {
 
 @Composable
 internal fun WalkthroughInviteClaim(session: SessionViewModel, onDismiss: () -> Unit) {
-    WalkthroughInWindowDialog(
-        dialogTargetId = "friend_invite_code_popup",
-        title = { Text(stringResource(R.string.inbox_add_someone)) },
-        onDismiss = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.friend_invite_done)) } },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                InviteCodeEntry(
-                    messages = session.messages,
-                    enabled = !session.localMode,
-                    accountUid = session.coverAccountId,
-                    inSheet = true,
-                    onConnected = { session.messages.ensureMessagingObservation() },
-                )
-            }
-        },
-    )
+    AddSomeoneSheet(session, onDismiss, touring = true)
 }
 
 /**
@@ -453,6 +450,7 @@ internal fun InviteCodeEntry(
     accountUid: String? = null,
     inSheet: Boolean = false,
     sideBySide: Boolean = false,
+    sample: Boolean = false,
     onConnected: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -469,6 +467,7 @@ internal fun InviteCodeEntry(
     val effectiveShake = rememberFieldErrorShakeTrigger(fieldMessage, shakeAttempt)
 
     fun submit() {
+        if (sample) return
         // A code that cannot be real is stopped here, so it does not use up a try on the server.
         if (!isInviteCode(code)) {
             fieldError = if (code.isBlank()) R.string.inbox_invite_required else R.string.messages_v4_code_incomplete
@@ -531,28 +530,30 @@ internal fun InviteCodeEntry(
                 )
             }
             val actionButton: @Composable () -> Unit = {
-                Button(
-                    onClick = ::submit,
-                    enabled = enabled && !busy,
-                    modifier = Modifier.testTag("friend_invite_claim"),
-                ) {
+                val claim = Modifier.testTag("friend_invite_claim")
+                val canSubmit = enabled && !busy
+                val label: @Composable RowScope.() -> Unit = {
                     if (busy) {
-                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(Modifier.size(OliveSpace.lg), strokeWidth = 2.dp)
                         Spacer(Modifier.width(OliveSpace.sm))
                     }
                     Text(stringResource(if (busy) R.string.friend_invite_connecting else R.string.friend_invite_connect))
                 }
+                if (sideBySide) OutlinedButton(::submit, modifier = claim, enabled = canSubmit, content = label)
+                else Button(::submit, modifier = claim, enabled = canSubmit, content = label)
             }
-            if (stacked) {
-                inputField(Modifier.fillMaxWidth())
-                actionButton()
-            } else Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                inputField(Modifier.weight(1f))
-                actionButton()
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                if (stacked || maxWidth < 320.dp) Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+                    inputField(Modifier.fillMaxWidth())
+                    actionButton()
+                } else Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    inputField(Modifier.weight(1f))
+                    actionButton()
+                }
             }
             connected?.let {
                 AccessibleMessage(

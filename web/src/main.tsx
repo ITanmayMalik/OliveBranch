@@ -19,7 +19,6 @@ import "./styles.css";
 import { initializeAppearance } from "./components/AppearanceSettings";
 initializeAppearance();
 const Download = lazy(() => import("./public/AppDownloadInstructions"));
-const EntryLink = lazy(() => import("./users/shared/auth/PrivateEntryLink"));
 const SafeApp = lazy(() => import("./users/shared/safe_app/SafeAppLayout"));
 const AdminPortal = lazy(() => import("./users/admin/AdminDashboardPage"));
 const StaffPortal = lazy(() => import("./users/staff/StaffDashboardPage"));
@@ -119,7 +118,6 @@ function Routes({ mode }: { mode: SiteMode }) {
     else content = <AuthPage organizationOnly />;
   } else if (s.phase === "safe" && s.profile) content = <SafeApp />;
   else if (s.phase === "setup") content = <Setup />;
-  else if (s.phase === "link") content = <EntryLink />;
   else if (s.phase === "pin") content = <BrowserPinGate />;
   else if (s.path === "/get") content = <Download />;
   else if (s.path.startsWith("/account")) content = <AuthPage />;
@@ -159,7 +157,7 @@ class ErrorBoundary extends Component<
       <main className="error-page">
         <h1>A little pause.</h1>
         <p>
-          This page could not open. Your stored account has not been deleted.
+          This page could not open. Nothing you saved was lost.
         </p>
         <a href="/">Return to Little Grove</a>
       </main>
