@@ -65,7 +65,7 @@ internal fun SettingsHeading(modifier: Modifier = Modifier) {
     Text(
         stringResource(R.string.settings),
         modifier = modifier.semantics { heading() },
-        style = MaterialTheme.typography.headlineMedium,
+        style = MaterialTheme.typography.headlineLarge,
         fontWeight = FontWeight.Bold,
     )
 }
@@ -187,7 +187,7 @@ internal fun CoverPicker(selected: CoverType, enabled: Boolean, onSelect: (Cover
                         .alpha(if (enabled) 1f else .6f)
                         .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Image(
                         icon,

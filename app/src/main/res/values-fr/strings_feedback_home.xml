@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_pdf_saved">PDF d’urgence enregistré</string>
+    <string name="fb_pdf_failed">Échec de l’enregistrement du PDF d’urgence</string>
+    <string name="fb_open_documents">Ouvrir les documents</string>
+    <string name="fb_quick_menu">Menu rapide</string>
+    <string name="fb_choose_shortcuts">Choisissez vos raccourcis</string>
+    <string name="fb_emergency_first">Urgence reste toujours en premier.</string>
+    <string name="fb_install_name">Dans la liste Android, cette application s’appelle « %1$s ».</string>
+</resources>

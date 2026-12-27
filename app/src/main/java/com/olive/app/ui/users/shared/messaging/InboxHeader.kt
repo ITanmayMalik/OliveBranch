@@ -69,10 +69,11 @@ internal fun InboxListTools(
     searchAvailable: Boolean,
     archivedCount: Int,
     onOpenArchive: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     val searching = searchOpen || query.isNotBlank()
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         if (showingArchived) OliveTextButton(
             onClick = onCloseArchive,
             modifier = Modifier.testTag("archived_chats"),

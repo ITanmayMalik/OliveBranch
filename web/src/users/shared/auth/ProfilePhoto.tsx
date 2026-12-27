@@ -80,19 +80,18 @@ export function ProfilePhotoPicker({ uid, name, bare = false }: { uid: string; n
           />
         </label>
       </div>
+      {!bare && <div className="photo-caption"><strong>Your picture (optional)</strong><small>Stays in this browser.</small></div>}
       {photo && (
         <button type="button" className="text-link" onClick={() => void change(() => removePhoto(uid))}>
           <Trash2 size={17} aria-hidden="true" /> Remove picture
         </button>
       )}
-      {!bare && <small>Stays in this browser.</small>}
       {error && <p className="form-error" role="alert">{error}</p>}
     </>
   );
   return bare ? <div className="profile-photo bare">{body}</div> : (
-    <fieldset className="profile-photo">
-      <legend>Your picture (optional)</legend>
+    <div className="profile-photo" role="group" aria-label="Your picture (optional)">
       {body}
-    </fieldset>
+    </div>
   );
 }

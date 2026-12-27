@@ -50,8 +50,8 @@ internal fun InboxHeading(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         modifier.semantics { heading() },
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.ExtraBold,
+        style = MaterialTheme.typography.headlineMedium,
+        fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onBackground,
     )
 }
@@ -119,10 +119,9 @@ internal fun InboxEmptyBlock(
                 title,
                 Modifier.padding(top = OliveSpace.sm).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
             )
-            Text(message, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+            Text(message, style = MaterialTheme.typography.bodyLarge, color = Muted, textAlign = TextAlign.Center)
             if (action != null) Box(Modifier.padding(top = OliveSpace.sm)) { action() }
         }
     }

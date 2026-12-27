@@ -249,7 +249,7 @@ internal fun ConversationRow(
     val surface = if (selected) lifted.border(2.dp, MaterialTheme.colorScheme.primary, shape) else lifted
     Box(modifier.olivePress(interaction, enabled = true, depth = .017f).then(surface)) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 76.dp)
+            Modifier.fillMaxWidth().heightIn(min = 80.dp)
                 .combinedClickable(
                     interactionSource = interaction,
                     indication = ripple(),
@@ -259,15 +259,15 @@ internal fun ConversationRow(
                 )
                 .testTag("conversation_${conversation.id}")
                 .semantics { if (unread) stateDescription = unreadState }
-                .padding(horizontal = OliveSpace.md, vertical = OliveSpace.md),
+                .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             // Unread chats get the strong colour, read ones a soft wash, so the unread state reads at a glance.
-            ChatAvatar(conversation, directPeer(conversation), 56.dp) {
-                InboxShapeAvatar(title, size = 56.dp, solid = unread, symbol = conversationSymbol(conversation))
+            ChatAvatar(conversation, directPeer(conversation), 48.dp) {
+                InboxShapeAvatar(title, size = 48.dp, solid = unread, symbol = conversationSymbol(conversation))
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                 if (organizationAccount) OliveChip(
                     text = supportTagLabel(conversation.supportTag),
                     tint = when (conversation.supportTag) {
@@ -278,7 +278,6 @@ internal fun ConversationRow(
                 )
                 Text(
                     title, style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (unread) FontWeight.Bold else FontWeight.Medium,
                 )
                 Text(
                     when {
@@ -286,8 +285,8 @@ internal fun ConversationRow(
                         conversation.lastMessageId.isNotBlank() -> uiText(R.string.secure_message)
                         else -> uiText(R.string.new_conversation)
                     },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (unread) FontWeight.Bold else FontWeight.Normal,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (unread) FontWeight.Medium else FontWeight.Normal,
                     color = if (unread) Ink else Muted,
                 )
                 if (large) Row(
@@ -301,7 +300,7 @@ internal fun ConversationRow(
                         color = if (unread) MaterialTheme.colorScheme.primary else Muted,
                     )
                     if (unread) Box(
-                        Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                        Modifier.size(OliveSpace.sm).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
                     )
                 }
             }
@@ -316,7 +315,7 @@ internal fun ConversationRow(
                     color = if (unread) MaterialTheme.colorScheme.primary else Muted,
                 )
                 if (unread) Box(
-                    Modifier.olivePop(Unit, onEntry = true).size(10.dp).clip(CircleShape)
+                    Modifier.olivePop(Unit, onEntry = true).size(OliveSpace.sm).clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary),
                 )
             }

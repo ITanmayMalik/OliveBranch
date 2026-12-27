@@ -552,7 +552,12 @@ internal class SafetyDocumentsController(
                 val available = (repository?.listFor(ownerUid)?.documents ?: state.files)
                     .filterNot(SafetyDocument::isChatOnlyMedia)
                 val relevantIds = incidents.flatMapTo(linkedSetOf()) { it.attachmentIds }.apply {
-                    addAll(available.filter(SafetyDocument::evidence).map(SafetyDocument::id))
+                    // Older emergency PDFs must not be pulled in as standalone evidence.
+                    addAll(
+                        available
+                            .filter { it.evidence && !it.isEmergencyReport }
+                            .map(SafetyDocument::id),
+                    )
                 }
                 val relevant = available.filter { it.id in relevantIds }
                 val files = linkedMapOf<String, EmergencyReportMedia>()

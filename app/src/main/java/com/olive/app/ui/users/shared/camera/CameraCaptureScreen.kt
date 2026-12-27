@@ -278,7 +278,7 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
                             color = Color.White,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(vertical = 2.dp),
+                            modifier = Modifier.padding(vertical = OliveSpace.xs),
                         )
                         IconButton(
                             onClick = viewModel::zoomOut,
@@ -319,7 +319,7 @@ internal fun CameraScreen(session: SessionViewModel, viewModel: CameraViewModel 
                             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                         ) {
                             Icon(Icons.Outlined.ErrorOutline, null, tint = OliveErrorContainer, modifier = Modifier.size(20.dp))
-                            Text(it, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                            Text(it, color = Color.White, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }

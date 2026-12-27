@@ -44,6 +44,10 @@ internal class ParkBoard(val pieces: List<ParkPiece>, val start: List<Int>) {
         return low..high
     }
 
+    /** Once nothing stands between the red car and the exit, it drives out by itself. That counts as its move. */
+    fun driveOut(play: ParkPlay): ParkPlay =
+        if (range(play.positions, 0).last == PARK_EXIT) play.slide(ParkMove(0, PARK_EXIT)) else play
+
     /**
      * Finds a shortest way out by trying every board that can be reached.
      *

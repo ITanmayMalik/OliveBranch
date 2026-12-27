@@ -41,15 +41,16 @@ internal fun SignOutConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) 
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { OliveShapeIcon(Icons.AutoMirrored.Outlined.Logout, OliveTint.Clay, solid = true) },
-        title = { Text(stringResource(R.string.fb_home3_sign_out_title)) },
+        title = { Text(stringResource(R.string.fb_home3_sign_out_title), style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
-                Text(stringResource(R.string.fb_home3_sign_out_body))
+                Text(stringResource(R.string.fb_home3_sign_out_body), style = MaterialTheme.typography.bodyLarge)
                 if (checkInRunning) Text(
                     stringResource(R.string.fb_checkin_sign_out), Modifier.testTag("sign_out_check_in"),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
                 quickExit?.let { OliveSheetQuickExit(it) }

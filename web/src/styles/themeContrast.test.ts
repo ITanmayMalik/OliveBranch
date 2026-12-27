@@ -189,20 +189,20 @@ function loadWebTokens() {
   );
   const primaryBtnBlock = extractRuleBlock(
     appearanceCss,
-    ':root[data-theme="dark"] .button:not(.outline):not(.quiet):not(.exit):not(.light):not(.danger)',
+    ':root:where(:not(:has(.safe-shell)))[data-theme="dark"] .button:not(.outline):not(.quiet):not(.exit):not(.light):not(.danger)',
   );
   const primaryHoverBlock = extractRuleBlock(
     appearanceCss,
-    ':root[data-theme="dark"] :is(.safe-plan-feature .button, .landing-cta > .button):hover:not(:disabled)',
+    ':root[data-theme="dark"] .landing-cta > .button:hover:not(:disabled)',
   );
-  const exitBtnBlock = extractRuleBlock(appearanceCss, ':root[data-theme="dark"] .button.exit');
+  const exitBtnBlock = extractRuleBlock(appearanceCss, ':root:where(:not(:has(.safe-shell)))[data-theme="dark"] .button.exit');
   const exitHoverBlock = extractRuleBlock(
     appearanceCss,
-    ':root[data-theme="dark"] .button.exit:hover',
+    ':root:where(:not(:has(.safe-shell)))[data-theme="dark"] .button.exit:hover',
   );
   const bannerBlock = extractRuleBlock(
     appearanceCss,
-    ':root[data-theme="dark"] :is(.safe-plan-feature, .access-context, .landing-cta)',
+    ':root[data-theme="dark"] :is(.access-context, .landing-cta)',
   );
   const mapPopupBlock = extractRuleBlock(
     appearanceCss,

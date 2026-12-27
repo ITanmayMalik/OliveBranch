@@ -202,9 +202,9 @@ internal fun QuoteBlock(author: String?, quote: String, onClick: () -> Unit) {
         color = LocalContentColor.current.copy(alpha = .14f),
         contentColor = LocalContentColor.current,
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.padding(bottom = 6.dp).testTag("message_quote"),
+        modifier = Modifier.padding(bottom = OliveSpace.sm).heightIn(min = 48.dp).testTag("message_quote"),
     ) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+        Column(Modifier.padding(OliveSpace.sm), verticalArrangement = Arrangement.Center) {
             author?.let { Text(it, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold) }
             Text(quote, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -212,12 +212,17 @@ internal fun QuoteBlock(author: String?, quote: String, onClick: () -> Unit) {
 }
 
 /** The reactions under a bubble. Tapping your own removes it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReactionChips(
     reactions: Map<String, String>, currentUid: String, onRemove: (() -> Unit)?, initial: Set<String>? = null,
 ) {
     val own = reactions[currentUid]
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+        modifier = Modifier.padding(top = OliveSpace.xs),
+    ) {
         Reaction.entries.forEach { reaction ->
             val count = reactions.values.count { it == reaction.code }
             if (count == 0) return@forEach
@@ -232,15 +237,17 @@ internal fun ReactionChips(
                     .oliveLayer(OliveLevel.Group, OlivePill, rim = !mine || LocalOliveDark.current)
                     .clip(OlivePill)
                     .testTag("reaction_${reaction.code}")
-                    .then(if (mine && onRemove != null) Modifier.clickable(onClick = onRemove) else Modifier)
+                    .then(if (mine && onRemove != null) {
+                        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(onClick = onRemove)
+                    } else Modifier)
                     .semantics { contentDescription = name; stateDescription = yours },
             ) {
                 Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        reaction.icon, null, Modifier.size(16.dp),
+                        reaction.icon, null, Modifier.size(OliveSpace.lg),
                         tint = if (mine) MaterialTheme.colorScheme.primary else Muted,
                     )
                     if (count > 1) Text(" $count", style = MaterialTheme.typography.labelSmall, color = Muted)
@@ -258,8 +265,8 @@ internal fun ReplyBanner(author: String, quote: String, onCancel: () -> Unit) {
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = OliveSpace.sm).testTag("reply_banner"),
     ) {
-        Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+        Row(Modifier.padding(start = OliveSpace.lg), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(vertical = OliveSpace.sm)) {
                 Text(
                     stringResource(R.string.chat_replying_to, author),
                     style = MaterialTheme.typography.labelMedium,

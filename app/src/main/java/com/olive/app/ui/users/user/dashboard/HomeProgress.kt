@@ -42,7 +42,7 @@ import com.olive.app.ui.shared.LocalizedIcon as Icon
 
 /** Decorative ring. The caller always states the same count in words. */
 @Composable
-internal fun HomeProgressRing(done: Int, total: Int, icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 72.dp) {
+internal fun HomeProgressRing(done: Int, total: Int, icon: ImageVector, modifier: Modifier = Modifier, size: Dp = OliveSpace.section * 2) {
     val context = LocalContext.current
     val motion = remember(context) { isMotionEnabled(context) }
     val fraction by animateFloatAsState(
@@ -85,7 +85,7 @@ internal fun SafetyStepsCard(steps: List<HomeStep>, modifier: Modifier = Modifie
     Column(
         modifier.fillMaxWidth().testTag("home_safety_steps").oliveLayer(OliveLevel.Group, shape).clip(shape)
             .background(ElevatedPaper).padding(vertical = OliveSpace.lg),
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
         val summary: @Composable ColumnScope.() -> Unit = {
             Text(
@@ -94,14 +94,14 @@ internal fun SafetyStepsCard(steps: List<HomeStep>, modifier: Modifier = Modifie
             )
             Text(
                 stringResource(R.string.home_steps_count, done, known),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (done == steps.size) Text(
                 stringResource(R.string.home_steps_all),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val header = Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg).padding(bottom = OliveSpace.sm)
+        val header = Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg).padding(bottom = OliveSpace.lg)
         if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) {
             Column(header, verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                 HomeProgressRing(done, known, Icons.Outlined.Check)
@@ -111,7 +111,7 @@ internal fun SafetyStepsCard(steps: List<HomeStep>, modifier: Modifier = Modifie
             Row(header, verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
                 HomeProgressRing(done, known, Icons.Outlined.Check)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp), content = summary)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs), content = summary)
             }
         }
         steps.forEach { HomeStepRow(it) }
@@ -126,25 +126,25 @@ private fun HomeStepRow(step: HomeStep) {
     Row(
         Modifier.fillMaxWidth().testTag("home_step_${step.id}")
             .clickable(role = Role.Button, onClick = step.onClick)
-            .heightIn(min = 56.dp).padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
+            .heightIn(min = OliveSpace.control).padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
-        Box(Modifier.size(42.dp).clip(CircleShape).background(badge), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(OliveSpace.chapter).clip(CircleShape).background(badge), contentAlignment = Alignment.Center) {
             Icon(
-                if (done) Icons.Outlined.Check else step.icon, null, Modifier.size(24.dp),
+                if (done) Icons.Outlined.Check else step.icon, null, Modifier.size(OliveSpace.xl),
                 tint = if (done) scheme.onPrimary else scheme.onSurface,
             )
         }
         Column(Modifier.weight(1f)) {
-            Text(stringResource(step.title), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface)
+            Text(stringResource(step.title), style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
             // A step still to do needs no second line: its arrow already invites a tap.
             if (step.state != HomeStepState.Todo) Text(
                 stringResource(if (done) R.string.home_step_done else R.string.home_step_unknown),
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
             )
         }
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(OliveSpace.lg), tint = scheme.onSurfaceVariant)
     }
 }
 
@@ -160,10 +160,10 @@ internal class HomeStat(
 @Composable
 internal fun HomeStatGrid(stats: List<HomeStat>, modifier: Modifier = Modifier) {
     val columns = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) 1 else 2
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
         stats.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
                 row.forEach { HomeStatTile(it, Modifier.weight(1f).fillMaxHeight()) }
             }
         }
@@ -181,16 +181,16 @@ private fun HomeStatTile(stat: HomeStat, modifier: Modifier) {
             .semantics(mergeDescendants = true) { contentDescription = description },
     ) {
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(OliveSpace.lg).clearAndSetSemantics {},
+            Modifier.fillMaxWidth().heightIn(min = OliveSpace.xl * 4).padding(OliveSpace.lg).clearAndSetSemantics {},
             verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                OliveIconBadge(stat.icon, OliveTileColor.Sky, 42.dp)
+                OliveIconBadge(stat.icon, OliveTileColor.Sky, OliveSpace.chapter)
                 Spacer(Modifier.weight(1f))
                 if (click != null) Icon(
                     Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                     null,
-                    Modifier.padding(top = OliveSpace.xs).size(18.dp),
+                    Modifier.padding(top = OliveSpace.xs).size(OliveSpace.lg),
                     tint = MaterialTheme.colorScheme.outline,
                 )
             }

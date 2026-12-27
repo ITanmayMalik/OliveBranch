@@ -71,14 +71,84 @@ export function newFlight(
   };
 }
 type Point = { x: number; y: number };
-export const leafPaths = [
-  "M0 3 Q-24 8 -25 28 Q-5 26 0 3",
-  "M0 9 Q24 12 25 33 Q5 29 0 9",
-];
-// Draws the curved centre line used by one branch.
-export function branchPath(height: number) {
-  return `M27 0 Q17 ${height * 0.36} 29 ${height}`;
+/** Half the size of an olive on a branch. */
+export const OLIVE = { x: 6, y: 7.6 };
+export interface BranchLeaf { x: number; y: number; angle: number; size: number; bend: number }
+export interface BranchOlive { x: number; y: number; stalkX: number; stalkY: number; ripe: boolean }
+/**
+ * One branch. `y` counts from the pointed tip at the gap to the edge of the picture, `x` from the left of the branch.
+ * The drawing and the hit test both use it, so what is seen is what counts.
+ */
+export interface BranchShape { stem: (Point & { half: number })[]; leaves: BranchLeaf[]; olives: BranchOlive[] }
+const shapes = new Map<string, BranchShape>();
+
+/** The lower branch of a pair grows differently from the upper one. */
+export const lowerSeed = (seed = 0.5) => seed + 0.37;
+
+/** Grows a branch from its seed. Every seed gives other bends, leaves and olives. */
+export function branchShape(length: number, down: boolean, seed: number): BranchShape {
+  const key = `${length}|${down}|${seed}`;
+  const known = shapes.get(key);
+  if (known) return known;
+  let state = (Math.floor(Math.abs(seed) * 1e6) + 7) >>> 0;
+  const random = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), state | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const between = (low: number, high: number) => low + random() * (high - low);
+  const swing = between(6, 13) * (random() < 0.5 ? -1 : 1);
+  const control = { x: 27 + swing, y: length * between(0.35, 0.55) }, root = { x: 27 - swing * between(0.1, 0.7), y: length };
+  const thick = Math.min(7.5, 3.5 + length / 40);
+  const stem = quadratic({ x: 27, y: 0 }, control, root, 16).map((p) => ({ ...p, half: 0.7 + thick * Math.min(1, p.y / Math.max(1, length)) ** 0.75 }));
+  const centre = (y: number) => {
+    const i = Math.max(1, stem.findIndex((p) => p.y >= y));
+    const from = stem[i - 1], to = stem[i];
+    return from.x + (to.x - from.x) * Math.max(0, Math.min(1, (y - from.y) / Math.max(0.01, to.y - from.y)));
+  };
+  const leaves: BranchLeaf[] = [], olives: BranchOlive[] = [];
+  let side = random() < 0.5 ? -1 : 1, sinceOlive = between(0, 50);
+  // Leaves take turns left and right and lean towards the tip. Each keeps enough room to be seen whole.
+  for (let y = between(24, 30); y < length - 8; ) {
+    const angle = between(0.62, 1.0), size = Math.min(between(27, 37), (y - 1) / Math.cos(angle));
+    leaves.push({ x: centre(y), y, angle: side * angle, size, bend: between(-0.02, 0.16) * -side });
+    if (sinceOlive > 62 && y > 40 && y < length - 24) {
+      const x = centre(y) - side * between(10, 13);
+      olives.push({ x, y: y + (down ? -1 : 1) * between(9, 13), stalkX: centre(y), stalkY: y, ripe: random() < 0.6 });
+      sinceOlive = 0;
+      y += 6;
+    }
+    const step = between(17, 25);
+    y += step; sinceOlive += step;
+    side = -side;
+  }
+  const shape = { stem, leaves, olives };
+  if (shapes.size > 120) shapes.clear();
+  shapes.set(key, shape);
+  return shape;
 }
+
+/** The two sides of a slim leaf as curves: start, two handles and the tip, along and across the leaf. */
+export const leafSide = (size: number, bend: number, s: number): Point[] => {
+  const w = size * 0.19 * s;
+  return [{ x: 0, y: 0 }, { x: size * 0.24, y: w }, { x: size * 0.7, y: w + size * bend * 0.4 }, { x: size, y: size * bend }];
+};
+/** The outline of a leaf, slightly inside the drawing. */
+function leafOutline({ x, y, angle, size, bend }: BranchLeaf): Point[] {
+  const sin = Math.sin(angle), cos = Math.cos(angle);
+  const edge = (s: number) => {
+    const [a, b, c, d] = leafSide(size * 0.95, bend, s * 0.9);
+    return [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => {
+      const u = 1 - t, mix = (k: "x" | "y") => u ** 3 * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t ** 3 * d[k];
+      const along = mix("x"), across = mix("y");
+      return { x: x + along * sin + across * cos, y: y - along * cos + across * sin };
+    });
+  };
+  return [...edge(1), ...edge(-1).reverse()];
+}
+// Half the width and height of the olive body that counts as a hit, a little inside the drawing.
+const HIT = { x: 19, y: 17 };
 // Tilts the olive up or down to match its movement.
 export function oliveAngle(velocity: number) {
   return Math.max(-25, Math.min(55, velocity / 9));
@@ -94,17 +164,7 @@ function quadratic(a: Point, control: Point, b: Point, count = 12): Point[] {
     };
   });
 }
-const leafOutlines = [
-  [
-    ...quadratic({ x: 0, y: 3 }, { x: -24, y: 8 }, { x: -25, y: 28 }),
-    ...quadratic({ x: -25, y: 28 }, { x: -5, y: 26 }, { x: 0, y: 3 }),
-  ],
-  [
-    ...quadratic({ x: 0, y: 9 }, { x: 24, y: 12 }, { x: 25, y: 33 }),
-    ...quadratic({ x: 25, y: 33 }, { x: 5, y: 29 }, { x: 0, y: 9 }),
-  ],
-];
-// Test the rotated olive body, inset by two pixels for forgiving edge contact.
+// Test the rotated olive body, inset for forgiving edge contact.
 // Its decorative wing and sprig do not count as hits.
 function bodyHitsPolygon(points: Point[], oliveY: number, velocity: number) {
   const angle = (oliveAngle(velocity) * Math.PI) / 180;
@@ -113,7 +173,7 @@ function bodyHitsPolygon(points: Point[], oliveY: number, velocity: number) {
   const local = points.map((p) => {
     const x = p.x - FLIGHT.oliveX,
       y = p.y - oliveY;
-    return { x: (x * cos + y * sin) / 13, y: (-x * sin + y * cos) / 17 };
+    return { x: (x * cos + y * sin) / HIT.x, y: (-x * sin + y * cos) / HIT.y };
   });
   let inside = false;
   // Compare every edge of the leaf with the olive body.
@@ -132,15 +192,16 @@ function bodyHitsPolygon(points: Point[], oliveY: number, velocity: number) {
   }
   return inside;
 }
-// Checks whether the olive's small hitbox touches a branch, thorn, or leaf.
+// Checks whether the olive's small hitbox touches the stem, a leaf or an olive of a branch.
 export function hitsLeafyBranch(
   x: number,
   end: number,
   down: boolean,
   oliveY: number,
   velocity: number,
+  seed = 0.5,
 ) {
-  if (x > FLIGHT.oliveX + 20 || x + 54 < FLIGHT.oliveX - 20) return false;
+  if (x > FLIGHT.oliveX + 32 || x + 54 < FLIGHT.oliveX - 32) return false;
   const height = down ? end : FLIGHT.height - end;
   const direction = down ? -1 : 1;
   // Stop as soon as any branch part touches the olive.
@@ -150,48 +211,13 @@ export function hitsLeafyBranch(
       oliveY,
       velocity,
     );
-  // Follow the same quadratic centerline and round 12px stroke as the drawing.
-  const stem = quadratic(
-    { x: 27, y: 0 },
-    { x: 17, y: height * 0.36 },
-    { x: 29, y: height },
-    24,
-  );
-  // Check each short section of the curved stem.
-  for (let i = 0; i < stem.length; i++) {
-    const a = stem[i];
-    if (
-      hit(
-        Array.from({ length: 16 }, (_, n) => ({
-          x: a.x + 6 * Math.cos((n * Math.PI) / 8),
-          y: a.y + 6 * Math.sin((n * Math.PI) / 8),
-        })),
-      )
-    )
-      return true;
-    // Skip branch points that are outside the current segment.
-    if (i) {
-      const b = stem[i - 1],
-        length = Math.hypot(a.x - b.x, a.y - b.y);
-      const nx = ((a.y - b.y) / length) * 6,
-        ny = (-(a.x - b.x) / length) * 6;
-      if (
-        hit([
-          { x: a.x + nx, y: a.y + ny },
-          { x: b.x + nx, y: b.y + ny },
-          { x: b.x - nx, y: b.y - ny },
-          { x: a.x - nx, y: a.y - ny },
-        ])
-      )
-        return true;
-    }
-  }
-  for (let index = 0; index < Math.floor(height / 33); index++) {
-    for (const outline of leafOutlines)
-      if (hit(outline.map((p) => ({ x: 26 + p.x, y: 20 + index * 33 + p.y }))))
-        return true;
-  }
-  return false;
+  const { stem, leaves, olives } = branchShape(height, down, seed);
+  if (hit([...stem.map((p) => ({ x: p.x + p.half, y: p.y })), ...stem.map((p) => ({ x: p.x - p.half, y: p.y })).reverse()])) return true;
+  if (leaves.some((leaf) => hit(leafOutline(leaf)))) return true;
+  return olives.some((o) => hit(Array.from({ length: 10 }, (_, n) => ({
+    x: o.x + OLIVE.x * 0.9 * Math.cos((n * Math.PI) / 5),
+    y: o.y + OLIVE.y * 0.9 * Math.sin((n * Math.PI) / 5),
+  }))));
 }
 // Applies gravity and moves every branch for one animation frame.
 export function advanceFlight(
@@ -228,14 +254,14 @@ export function advanceFlight(
       seed: validRandom(random),
     });
   const angle = (oliveAngle(velocity) * Math.PI) / 180;
-  const verticalRadius = Math.hypot(13 * Math.sin(angle), 17 * Math.cos(angle));
+  const verticalRadius = Math.hypot(HIT.x * Math.sin(angle), HIT.y * Math.cos(angle));
   const over =
     y - verticalRadius <= 0 ||
     y + verticalRadius >= FLIGHT.height ||
     branches.some(
       (b) =>
-        hitsLeafyBranch(b.x, b.gapY - b.gap / 2, true, y, velocity) ||
-        hitsLeafyBranch(b.x, b.gapY + b.gap / 2, false, y, velocity),
+        hitsLeafyBranch(b.x, b.gapY - b.gap / 2, true, y, velocity, b.seed) ||
+        hitsLeafyBranch(b.x, b.gapY + b.gap / 2, false, y, velocity, lowerSeed(b.seed)),
     );
   return { y, velocity, score, branches, over };
 }

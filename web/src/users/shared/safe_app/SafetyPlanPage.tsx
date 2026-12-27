@@ -1,6 +1,8 @@
 // All safe-app roles: shows and edits safety plans for allowed roles.
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, Paperclip, Plus, ShieldCheck } from "lucide-react";
+import {
+  Backpack, Car, Check, ChevronRight, FileText, Heart, House, Package, Paperclip, Plus, ShieldCheck, UserRound, Users, Wallet,
+} from "lucide-react";
 import { Button, Empty, Modal } from "../../../components/SharedComponents";
 import { accounts, cloudMode } from "../../../services/AccountService";
 import {
@@ -33,6 +35,8 @@ import {
   type BrowserDocument,
 } from "../../../services/MediaService";
 import { SafeMediaViewer } from "./SafeMediaViewer";
+import { ShapeMark, type Shape, type Tint } from "./ShapeMark";
+import { GoldCard } from "./GoldCard";
 import { subscribeSocial, type Friend } from "../../../services/MessagingService";
 import { useWalkthroughAction } from "./WalkthroughCoachmark";
 
@@ -45,6 +49,23 @@ const label = (value: string) =>
 // Short names used by the section tabs.
 const tabLabel = (section: string) =>
   section === "documents" ? "Documents" : section === "grab" ? "Quick-grab" : label(section);
+// Each topic keeps the phone's icon, colour and badge shape.
+const sectionMarks: Record<string, [typeof Heart, Tint, Shape]> = {
+  documents: [FileText, "sun", "cookie"],
+  grab: [Backpack, "rose", "clover"],
+  destination: [House, "sky", "flower"],
+  travel: [Car, "mint", "cookie"],
+  contacts: [Users, "lilac", "square"],
+  finances: [Wallet, "sun", "cookie"],
+  aftercare: [Heart, "rose", "clover"],
+  essentials: [Package, "sun", "cookie"],
+  dependants: [Users, "lilac", "square"],
+};
+export const sectionTint = (section: string): Tint => sectionMarks[section]?.[1] ?? "mint";
+export function SectionBadge({ section }: { section: string }) {
+  const [Icon, tint, shape] = sectionMarks[section] ?? [Heart, "mint", "cookie"];
+  return <ShapeMark shape={shape} tint={tint} solid><Icon size={18} /></ShapeMark>;
+}
 // An answer open in the question sheet. The text it started from shows whether someone else changed the step.
 type OpenAnswer = {
   openId: string;
@@ -285,10 +306,11 @@ export default function SafetyPlan() {
 
   if (!cloudMode)
     return (
-      <Empty title="Safety plans use your shared account.">
-        Connect this browser to Firebase to keep a plan in sync with the mobile
-        app and trusted helpers.
-      </Empty>
+      <section className="panel safety-plan-empty">
+        <Empty title="Safety plans use your shared account.">
+          Connect this browser to Firebase to sync with the phone app.
+        </Empty>
+      </section>
     );
   if (!plan)
     return (
@@ -403,6 +425,10 @@ export default function SafetyPlan() {
       )}
       <div className="safety-workspace">
         <div className="safety-workspace-nav">
+          <GoldCard as="section" className="safety-plan-header">
+            <p><strong>{ready} of {allItems.length}</strong> ready</p>
+            <progress max={Math.max(allItems.length, 1)} value={ready} aria-label="Plan progress" />
+          </GoldCard>
           <div className="safety-plan-tabs" role="tablist" aria-label="Safety plans" data-kind={activeKind}>
             {(["primary", "backup"] as const).map((kind) => (
               <button
@@ -427,16 +453,12 @@ export default function SafetyPlan() {
               </button>
             ))}
           </div>
-          <div className="safety-plan-progress">
-            <progress max={Math.max(allItems.length, 1)} value={ready} aria-label="Plan progress" />
-            <span>{ready} of {allItems.length} ready</span>
-          </div>
           <nav className="safety-section-links" aria-label="Jump to a checklist">
             {safetySections.map((section) => {
               const items = readSafetyChecklist(plan.fields[`${kind}_${section}`]?.value ?? "");
               const complete = items.length > 0 && items.every((item) => item.checked);
               return (
-                <button key={section} type="button" aria-current={activeSection === section ? "true" : undefined}
+                <button key={section} type="button" className="chip" aria-current={activeSection === section ? "true" : undefined}
                   onClick={() => {
                     setActiveSection(section);
                     const checklist = document.getElementById(`${activeKind}_${section}`);
@@ -457,8 +479,8 @@ export default function SafetyPlan() {
               const key = `${kind}_${section}`;
               const items = readSafetyChecklist(plan.fields[key]?.value ?? "");
               return (
-                <fieldset className="safety-checklist" id={key} key={key} tabIndex={-1}>
-                  <legend>{label(section)}</legend>
+                <fieldset className="safety-checklist" id={key} key={key} tabIndex={-1} data-tint={sectionTint(section)}>
+                  <legend><SectionBadge section={section} /><span>{label(section)}</span></legend>
                   <p className="safety-progress">
                     {items.filter((item) => item.checked).length} of {items.length} prepared
                   </p>
@@ -526,8 +548,9 @@ export default function SafetyPlan() {
           </div>
         </section>
       </div>
-      {editable && <section className="panel safety-plan-summary">
-        <ShieldCheck size={28} />
+      {editable && <div className="safety-plan-extras">
+      <section className="panel safety-plan-summary">
+        <ShapeMark shape="flower" tint="sky" solid><ShieldCheck size={20} /></ShapeMark>
         <div>
           <h2>Plan consultation</h2>
           {plan.staffUid && <small>A support staff member is working with you.</small>}
@@ -565,10 +588,10 @@ export default function SafetyPlan() {
               ? "End consultation request"
               : "Request consultation"}
           </Button>
-      </section>}
-      {editable && (friends.length > 0 || selectedContacts.length > 0) && (
-        <section className="panel" data-walkthrough-id="safety-share-contacts">
-          <h3>Share with safe contacts</h3>
+      </section>
+      {(friends.length > 0 || selectedContacts.length > 0) && (
+        <section className="panel safety-plan-share" data-walkthrough-id="safety-share-contacts">
+          <h3><ShapeMark shape="square" tint="lilac" solid><UserRound size={18} /></ShapeMark>Share with safe contacts</h3>
           {friends.map((friend) => (
             <label className="field" key={friend.friendUid}>
               <span><input type="checkbox" checked={selectedContacts.includes(friend.friendUid)}
@@ -588,6 +611,7 @@ export default function SafetyPlan() {
           })}>Save sharing</Button>
         </section>
       )}
+      </div>}
       {documentError && <p className="error" role="status">{documentError}</p>}
       {edit && editable && (
         <Modal title={label(edit.section)} wide onClose={() => setEdit(null)}>

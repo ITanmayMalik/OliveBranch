@@ -303,7 +303,11 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
     fireEvent.submit(modalCreateBtn.closest("form")!);
     await waitFor(() => expect(mocks.createAccount).toHaveBeenCalledTimes(2));
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Delete" }).find((b) => !(b as HTMLButtonElement).disabled)!);
+    // Row actions live in a menu; protected accounts cannot be deleted.
+    fireEvent.click(screen.getByRole("button", { name: "Actions for @admin_one" }));
+    expect((screen.getByRole("button", { name: "Delete" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Actions for @user_one" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.getByText("Delete this account?")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: /Delete @staff_one|Delete @user_one/i }));
     await waitFor(() => expect(mocks.deleteAccount).toHaveBeenCalled());

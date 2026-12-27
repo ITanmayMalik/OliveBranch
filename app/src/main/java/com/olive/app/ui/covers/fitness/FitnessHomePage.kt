@@ -90,7 +90,7 @@ internal fun FitnessHomePage(
         Modifier.fillMaxSize().oliveScrollbar(listState).testTag("fitness_home"),
         state = listState,
         contentPadding = PaddingValues(FitSpace.lg),
-        verticalArrangement = Arrangement.spacedBy(FitSpace.md),
+        verticalArrangement = Arrangement.spacedBy(FitSpace.xl),
     ) {
         item { FitnessDateHeading() }
         if (showGoalQuestionnairePrompt) {
@@ -213,7 +213,7 @@ internal fun WaterTracker(totalMl: Int, goalMl: Int, enabled: Boolean, onAdd: (I
     ) {
         Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FitSpace.sm)) {
             FitIconBadge(Icons.Outlined.LocalDrink, FitTone.Water)
-            Column(Modifier.widthIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.widthIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(FitSpace.sm)) {
                 Text(
                     stringResource(R.string.fitness_diary_volume, totalMl), color = FitColors.ink,
                     style = MaterialTheme.typography.titleMedium.tabularDigits, fontWeight = FontWeight.ExtraBold,
@@ -270,14 +270,14 @@ private fun WaterLogDialog(
         containerColor = FitColors.card,
         modifier = Modifier.testTag("fitness_water_sheet"),
     ) {
-        Column(Modifier.fillMaxHeight(.86f).imePadding().padding(horizontal = 18.dp)) {
+        Column(Modifier.fillMaxHeight(.86f).imePadding().padding(horizontal = FitSpace.lg)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, stringResource(R.string.close)) }
                 Text(stringResource(R.string.nutrition_add_water), style = MaterialTheme.typography.titleLarge.balancedHeadline)
             }
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(FitSpace.lg),
             ) {
                 FitCard(padding = FitSpace.xl) {
                     Column(
@@ -292,7 +292,7 @@ private fun WaterLogDialog(
                 }
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(FitSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     FilledTonalIconButton(onClick = { adjust(-250) }, enabled = enabled && total > 0 && adjustment > -10_000) {
@@ -347,7 +347,7 @@ private fun WaterLogDialog(
                 onClick = { updatedGoal?.let { onSave(adjustment, it) } },
                 enabled = enabled && adjustment != 0 && updatedGoal != null && updatedGoal in 250..10_000,
                 tone = FitTone.Water,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = FitSpace.lg),
             ) { Text(stringResource(R.string.save)) }
         }
     }

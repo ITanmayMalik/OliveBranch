@@ -72,7 +72,7 @@ const pages: WorkspacePage<StaffView>[] = [
     title: "Account settings",
     description: "Your details and password.",
     icon: SettingsIcon,
-    tone: "plum",
+    tone: "olive",
   },
 ];
 

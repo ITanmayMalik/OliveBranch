@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.messaging.ChatConversation
@@ -90,7 +89,7 @@ internal fun StaffHomeSummary(
         }
         if (next != null) OliveButton(
             onClick = { onChat(next) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("staff_next_ticket"),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("staff_next_ticket"),
         ) { Text(stringResource(R.string.home_staff_next)) }
     }
 }
@@ -113,7 +112,7 @@ private fun StaffStatTile(stat: StaffStat, modifier: Modifier) {
             OliveShapeIcon(stat.icon, stat.tint, size = 40.dp, solid = true)
             StaffNumber(
                 stat.count.toString(),
-                MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
+                MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
@@ -140,8 +139,7 @@ internal fun StaffOpenTickets(tickets: List<ChatConversation>, now: Long, onChat
         Text(
             stringResource(R.string.staffui_open_tickets),
             Modifier.padding(horizontal = OliveSpace.xs).semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.headlineMedium,
         )
         shown.forEach { ticket ->
             key(ticket.id) {
@@ -151,13 +149,13 @@ internal fun StaffOpenTickets(tickets: List<ChatConversation>, now: Long, onChat
                         .testTag("staff_open_${ticket.id}").semantics { role = Role.Button },
                 ) {
                     Row(
-                        Modifier.fillMaxWidth().padding(OliveSpace.md),
+                        Modifier.fillMaxWidth().padding(OliveSpace.lg),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                     ) {
-                        OliveShapeIcon(Icons.Outlined.Forum, OliveTint.Olive, size = 44.dp)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(ticket.ticketDisplayName(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        OliveShapeIcon(Icons.Outlined.Forum, OliveTint.Olive, size = 48.dp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+                            Text(ticket.ticketDisplayName(), style = MaterialTheme.typography.titleMedium)
                             if (ticket.updatedAt > 0L) Text(
                                 stringResource(
                                     R.string.staff_queue_last_activity, staffDurationText(timePassed(now - ticket.updatedAt)),

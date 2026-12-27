@@ -33,6 +33,9 @@ internal class ParkStore(context: Context, accountId: String) {
         }
     }
 
+    /** How many Unlimited levels are solved. They open one after another, so there are no gaps. */
+    fun endlessDone(): Int = generateSequence(1) { it + 1 }.takeWhile { result(parkEndlessId(it)) != null }.count()
+
     /** Days in a row with the daily puzzle solved. */
     fun streak(today: LocalDate): Int = parkStreak(today) { result(parkDailyId(it)) != null }
 

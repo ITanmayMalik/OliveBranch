@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_example_chat">مثال على محادثة</string>
+    <string name="guide_example_call">مثال على مكالمة</string>
+    <string name="guide_chat_hello">مرحبًا مايا!</string>
+    <string name="guide_chat_free">هل لديك وقت بعد الظهر؟</string>
+    <string name="guide_chat_yes">نعم!</string>
+    <string name="guide_chat_park">قرب الحديقة؟</string>
+    <string name="guide_chat_terrace">نعم، على الشرفة.</string>
+    <string name="guide_chat_name">مايا</string>
+    <string name="guide_chat_question">نشرب قهوة الساعة الثالثة؟</string>
+    <string name="guide_chat_reply">فكرة رائعة!</string>
+    <string name="guide_chat_goodbye">أراك هناك!</string>
+    <string name="guide_voice_time">٠:٠٦</string>
+    <string name="guide_call_time">٠١:٢٤</string>
+    <string name="guide_call_title">أثناء المكالمة</string>
+    <string name="guide_call_body">يمكنك كتم الصوت أو تشغيل الفيديو أو إيقافه أو إنهاء المكالمة.</string>
+    <string name="guide_tools_title">أدوات المحادثة</string>
+    <string name="guide_tools_body">أرفق ملفًا أو سجّل رسالة صوتية أو أرسل رسالة.</string>
+    <string name="guide_buttons_title">المكالمات</string>
+    <string name="guide_buttons_body">اختر مكالمة صوتية أو مكالمة فيديو من المحادثة.</string>
+    <string name="guide_home_feature_grid">المحادثات والملاحظات والمستندات والخريطة ومؤقت الاطمئنان والمكالمة الوهمية.</string>
+    <string name="guide_home_profile_activity">جهات الاتصال ونشاط الحساب وهذه الجولة وتسجيل الخروج.</string>
+</resources>

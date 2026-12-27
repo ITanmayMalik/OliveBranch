@@ -159,7 +159,7 @@ private fun AnswerWithoutVideo(onClick: () -> Unit) = Button(
     contentPadding = PaddingValues(horizontal = OliveSpace.xl, vertical = OliveSpace.md),
     modifier = Modifier.heightIn(min = 56.dp).testTag("accept_audio_only_call"),
 ) {
-    Icon(Icons.Outlined.VideocamOff, null, Modifier.size(22.dp))
+    Icon(Icons.Outlined.VideocamOff, null, Modifier.size(OliveSpace.xl))
     Spacer(Modifier.width(OliveSpace.sm))
     Text(
         stringResource(R.string.calls2_answer_without_video),
@@ -234,7 +234,6 @@ internal fun ActiveCallDialog(
     // Quick Exit sits in the top end corner. The top bar, the self preview, and a group wide enough to
     // reach the top all start below it when wide, and the top bar keeps clear of it beside it.
     val quickExitRoom = if (onQuickExit != null) CallQuickExitRoom else 0.dp
-    val topBarRoom = Modifier.padding(end = quickExitRoom)
     FullScreenCallDialog(onBack = onMinimize, onQuickExit = onQuickExit, living = phase.reaching) {
         // Space between the name at the top and the controls at the bottom, however tall they are.
         val between = Modifier.safeDrawingPadding().padding(
@@ -254,86 +253,44 @@ internal fun ActiveCallDialog(
                 else -> Modifier
             },
         )
-        CallColumn {
-            val identity: @Composable ColumnScope.(Dp) -> Unit = { avatar ->
-                CallIdentity(
-                    name = name,
-                    status = status,
-                    avatar = avatar,
-                    detail = detail,
-                    isError = failed,
-                    isGroup = isGroupCall,
-                    connected = connected,
-                    pulsing = phase.reaching,
-                )
-                if (isGroupCall && connected && !wide) CallPeople(remote.map { personName(it.userId) })
-            }
-            if (wide && !videoVisible) Row(
-                Modifier.weight(1f).fillMaxWidth().padding(end = quickExitRoom),
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
-            ) {
-                MinimizeCall(onMinimize)
-                CallStage(Modifier.weight(1f).fillMaxHeight(), identity)
-                // Balances the minimize button, so the name stays in the middle.
-                Spacer(Modifier.width(48.dp))
-            } else {
-                CallTopBar(
-                    title = name.takeIf { videoVisible },
-                    status = status,
-                    detail = detail,
-                    isError = failed,
-                    onMinimize = onMinimize,
-                    modifier = topBarRoom.onSizeChanged { topBarHeight = it.height },
-                )
-                if (videoVisible) Spacer(Modifier.weight(1f)) else CallStage(Modifier.weight(1f), identity)
-            }
-            val toggles: @Composable () -> Unit = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CameraNotice(cameraNotice, onCameraNoticeShown)
-                    if (active != null || state is VoipSessionState.Connecting) {
-                        CallControls(active, cameraBusy, onMute, onCamera, onFlipCamera, onSpeaker)
-                    }
+        val toggles: @Composable () -> Unit = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CameraNotice(cameraNotice, onCameraNoticeShown)
+                if (active != null || state is VoipSessionState.Connecting) {
+                    CallControls(
+                        active != null, cameraBusy, onMute, onCamera, onFlipCamera, onSpeaker,
+                        muted = active?.microphoneMuted == true, speakerOn = active?.speakerEnabled == true,
+                        cameraOn = active?.video?.cameraEnabled == true, canFlip = active?.video?.canFlip == true,
+                    )
                 }
             }
-            val finish: @Composable () -> Unit = {
-                if (state !is VoipSessionState.Leaving && state != VoipSessionState.Idle) CallAction(
-                    label = stringResource(
-                        when {
-                            failed -> R.string.close
-                            isGroupCall && connected -> R.string.ui_leave_call
-                            call?.callerId == currentUid -> R.string.ui_end_call
-                            else -> R.string.ui_leave_call
-                        }
-                    ),
-                    icon = if (failed) Icons.Outlined.Close else Icons.Outlined.CallEnd,
-                    color = if (failed) CallControlBackground else CallRed,
-                    tag = "finish_voice_call",
-                    size = CallMainButton,
-                    overVideo = videoVisible,
-                    onClick = onFinish,
-                )
-            }
-            // The red button gets its room first. The other controls scroll if large text needs more.
-            if (wide) Row(
-                Modifier.fillMaxWidth().onSizeChanged { bottomHeight = it.height },
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                Box(
-                    Modifier.weight(1f)
-                        .heightIn(max = (LocalConfiguration.current.screenHeightDp * .45f).dp)
-                        .verticalScroll(rememberScrollState()),
-                ) { toggles() }
-                finish()
-            } else Column(
-                Modifier.fillMaxWidth().onSizeChanged { bottomHeight = it.height },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { toggles() }
-                Spacer(Modifier.height(OliveSpace.lg))
-                finish()
-            }
         }
+        val finish: @Composable () -> Unit = {
+            if (state !is VoipSessionState.Leaving && state != VoipSessionState.Idle) CallAction(
+                label = stringResource(
+                    when {
+                        failed -> R.string.close
+                        isGroupCall && connected -> R.string.ui_leave_call
+                        call?.callerId == currentUid -> R.string.ui_end_call
+                        else -> R.string.ui_leave_call
+                    }
+                ),
+                icon = if (failed) Icons.Outlined.Close else Icons.Outlined.CallEnd,
+                color = if (failed) CallControlBackground else CallRed,
+                tag = "finish_voice_call",
+                size = CallMainButton,
+                overVideo = videoVisible,
+                onClick = onFinish,
+            )
+        }
+        ActiveCallLayout(
+            name, status, detail, failed, isGroupCall, connected, phase.reaching, wide, videoVisible,
+            quickExitRoom, onMinimize, toggles, finish,
+            onTopHeight = { topBarHeight = it }, onBottomHeight = { bottomHeight = it },
+            people = {
+                if (isGroupCall && connected && !wide) CallPeople(remote.map { personName(it.userId) })
+            },
+        )
         val ownVideo = active?.video
         val ownFeed = ownVideo?.local
         if (ownVideo != null && ownFeed != null) CallSelfPreview(
@@ -424,7 +381,7 @@ private fun CallTopBar(
         MinimizeCall(onMinimize)
         if (title != null) CallPanel(Modifier.weight(1f, fill = false)) {
             Column(Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(title, style = MaterialTheme.typography.titleMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                     CallStatusText(status, isError, MaterialTheme.typography.labelMedium)
                     if (detail != null) Text(
@@ -441,27 +398,25 @@ private fun CallTopBar(
 /**
  * Shows microphone, camera, and sound controls on one glass dock.
  *
- * @param active Connected call, or null while connecting, when the controls wait but keep their place.
+ * @param connected Whether the controls are available.
  */
 @Composable
-private fun CallControls(
-    active: VoipSessionState.Active?,
+internal fun CallControls(
+    connected: Boolean,
     cameraBusy: Boolean,
     onMute: (Boolean) -> Unit,
     onCamera: ((Boolean) -> Unit)?,
     onFlipCamera: () -> Unit,
     onSpeaker: (Boolean) -> Unit,
+    muted: Boolean = false, speakerOn: Boolean = false, cameraOn: Boolean = false, canFlip: Boolean = false,
 ) {
-    val muted = active?.microphoneMuted == true
-    val speakerOn = active?.speakerEnabled == true
-    val cameraOn = active?.video?.cameraEnabled == true
     CallPanel(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
-        CallControlRow(Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.md)) {
+        CallControlRow(Modifier.padding(OliveSpace.lg)) {
             CallAction(
                 label = stringResource(if (muted) R.string.ui_unmute else R.string.ui_mute),
                 icon = if (muted) Icons.Outlined.MicOff else Icons.Outlined.Mic,
                 selected = muted,
-                enabled = active != null,
+                enabled = connected,
                 tag = "mute_voice_call",
                 onClick = { onMute(!muted) },
             )
@@ -473,11 +428,11 @@ private fun CallControls(
                 icon = if (cameraOn) Icons.Outlined.Videocam else Icons.Outlined.VideocamOff,
                 selected = cameraOn,
                 // Turning the camera off always works, even while it is still starting.
-                enabled = active != null && (cameraOn || !cameraBusy),
+                enabled = connected && (cameraOn || !cameraBusy),
                 tag = "camera_video_call",
                 onClick = { onCamera(!cameraOn) },
             )
-            if (onCamera != null && cameraOn && active?.video?.canFlip == true) CallAction(
+            if (onCamera != null && cameraOn && canFlip) CallAction(
                 label = stringResource(R.string.call_flip),
                 description = stringResource(R.string.call_flip_camera),
                 icon = Icons.Outlined.Cameraswitch,
@@ -489,7 +444,7 @@ private fun CallControls(
                 label = stringResource(if (speakerOn) R.string.ui_speaker_off else R.string.ui_speaker),
                 icon = if (speakerOn) Icons.AutoMirrored.Outlined.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff,
                 selected = speakerOn,
-                enabled = active != null,
+                enabled = connected,
                 tag = "speaker_voice_call",
                 onClick = { onSpeaker(!speakerOn) },
             )
@@ -662,7 +617,7 @@ internal fun CallHistoryRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(44.dp).background(badgeColor, CircleShape),
+                Modifier.size(OliveSpace.chapter).background(badgeColor, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -677,7 +632,7 @@ internal fun CallHistoryRow(
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
-                Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(label, style = MaterialTheme.typography.titleMedium)
                 val timestamp = call.endedAt.takeIf { it > 0 } ?: call.createdAt
                 if (timestamp > 0) Text(
                     DateTimeFormatter.ofPattern("MMM d, HH:mm")
@@ -689,6 +644,70 @@ internal fun CallHistoryRow(
                 if (joinable && stacked) join()
             }
             if (joinable && !stacked) join()
+        }
+    }
+}
+
+@Composable
+internal fun ActiveCallLayout(
+    name: String, status: String, detail: String?, failed: Boolean, isGroupCall: Boolean,
+    connected: Boolean, reaching: Boolean, wide: Boolean, videoVisible: Boolean,
+    quickExitRoom: Dp, onMinimize: () -> Unit, toggles: @Composable () -> Unit, finish: @Composable () -> Unit,
+    controlsModifier: Modifier = Modifier, onTopHeight: (Int) -> Unit = {}, onBottomHeight: (Int) -> Unit = {},
+    people: @Composable () -> Unit = {},
+) {
+    CallColumn {
+        val identity: @Composable ColumnScope.(Dp) -> Unit = { avatar ->
+            CallIdentity(
+                name = name,
+                status = status,
+                avatar = avatar,
+                detail = detail,
+                isError = failed,
+                isGroup = isGroupCall,
+                connected = connected,
+                pulsing = reaching,
+            )
+            people()
+        }
+        if (wide && !videoVisible) Row(
+            Modifier.weight(1f).fillMaxWidth().padding(end = quickExitRoom),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+        ) {
+            MinimizeCall(onMinimize)
+            CallStage(Modifier.weight(1f).fillMaxHeight(), identity)
+            // Balances the minimize button, so the name stays in the middle.
+            Spacer(Modifier.width(48.dp))
+        } else {
+            CallTopBar(
+                title = name.takeIf { videoVisible },
+                status = status,
+                detail = detail,
+                isError = failed,
+                onMinimize = onMinimize,
+                modifier = Modifier.padding(end = quickExitRoom).onSizeChanged { onTopHeight(it.height) },
+            )
+            if (videoVisible) Spacer(Modifier.weight(1f)) else CallStage(Modifier.weight(1f), identity)
+        }
+        // The red button gets its room first. The other controls scroll if large text needs more.
+        if (wide) Row(
+            controlsModifier.fillMaxWidth().onSizeChanged { onBottomHeight(it.height) },
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Box(
+                Modifier.weight(1f)
+                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * .45f).dp)
+                    .verticalScroll(rememberScrollState()),
+            ) { toggles() }
+            finish()
+        } else Column(
+            controlsModifier.fillMaxWidth().onSizeChanged { onBottomHeight(it.height) },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { toggles() }
+            Spacer(Modifier.height(OliveSpace.lg))
+            finish()
         }
     }
 }

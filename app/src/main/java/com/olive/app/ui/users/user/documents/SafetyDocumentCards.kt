@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -127,7 +128,7 @@ private fun ActivityBar() {
     val context = LocalContext.current
     if (remember(context) { isMotionEnabled(context) }) {
         LinearProgressIndicator(
-            modifier = Modifier.fillMaxWidth().height(6.dp).clip(OlivePill).clearAndSetSemantics {},
+            modifier = Modifier.fillMaxWidth().height(8.dp).clip(OlivePill).clearAndSetSemantics {},
             trackColor = OliveProgressTrack,
         )
     }
@@ -186,7 +187,7 @@ internal fun PendingUploadCard(
                         else -> documentTypeIcon(upload.mimeType)
                     },
                     tint = if (retryable) MaterialTheme.colorScheme.error else documentTypeTint(upload.mimeType),
-                    size = 42.dp,
+                    size = 40.dp,
                 )
                 Column(Modifier.weight(1f)) {
                     Text(upload.name, style = MaterialTheme.typography.titleMedium, maxLines = 2,
@@ -231,7 +232,7 @@ internal fun PendingUploadCard(
             }
             if (retryable) OutlinedButton(onClick = onRetry, modifier = Modifier.align(Alignment.End)) {
                 Icon(Icons.Outlined.Refresh, null)
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.retry))
             }
         }
@@ -297,12 +298,12 @@ internal fun ViewerEvidencePill(
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = OliveSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
                 if (checked) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
                 contentDescription = null,
-                modifier = Modifier.size(20.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
+                modifier = Modifier.size(24.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
             )
             Text(
                 stringResource(R.string.evidence),
@@ -530,7 +531,7 @@ internal fun DocumentDetailsSheet(
                                 size = 40.dp,
                             )
                         }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 entry.label,
                                 style = MaterialTheme.typography.labelMedium,
@@ -649,66 +650,7 @@ internal fun SafetyDocumentCard(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
-            ) {
-                if (own) {
-                    val evidenceTint = OliveTint.Olive
-                    val context = LocalContext.current
-                    val motion = remember(context) { isMotionEnabled(context) }
-                    val pop = rememberTickPop(file.evidence, motion)
-                    val fill by animateColorAsState(
-                        if (file.evidence) evidenceTint.soft else Color.Transparent,
-                        if (motion) tween(200) else snap(),
-                        label = "evidence row",
-                    )
-                    Row(
-                        Modifier.weight(1f)
-                            .heightIn(min = 48.dp)
-                            .clip(OlivePill)
-                            .background(fill)
-                            .testTag("document_evidence_${file.id}")
-                            .toggleable(
-                                value = file.evidence,
-                                enabled = !evidenceUpdating,
-                                role = Role.Checkbox,
-                                onValueChange = onEvidenceChange,
-                            )
-                            // The two-column grid is narrow, so it gives the word as much room as it can.
-                            .padding(horizontal = if (list) 8.dp else 4.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(if (list) 6.dp else 4.dp),
-                    ) {
-                        Checkbox(
-                            checked = file.evidence,
-                            onCheckedChange = null,
-                            enabled = !evidenceUpdating,
-                            modifier = Modifier.size(if (list) 28.dp else 22.dp)
-                                .graphicsLayer { scaleX = pop.value; scaleY = pop.value },
-                        )
-                        Text(
-                            stringResource(R.string.evidence),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (file.evidence) evidenceTint.solid else Ink,
-                            // One word, so it shrinks to fit instead of breaking between letters.
-                            maxLines = 1,
-                            softWrap = false,
-                            autoSize = TextAutoSize.StepBased(
-                                minFontSize = 9.sp,
-                                maxFontSize = MaterialTheme.typography.labelLarge.fontSize,
-                                stepSize = .5.sp,
-                            ),
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (evidenceUpdating) {
-                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        }
-                    }
-                } else {
-                    Spacer(Modifier.weight(1f))
-                }
+            val overflowMenu: @Composable () -> Unit = {
                 DocumentOverflowMenu(
                     file = file,
                     own = own,
@@ -721,6 +663,92 @@ internal fun SafetyDocumentCard(
                     onDelete = onDelete,
                     menuState = menuState,
                 )
+            }
+            val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+            if (file.isEmergencyReport) {
+                // Give the emergency label full card width in the narrow 2-column grid or at large text.
+                if (list && !largeText) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                    ) {
+                        EmergencyReportCardLabel(file = file, modifier = Modifier.weight(1f))
+                        overflowMenu()
+                    }
+                } else {
+                    EmergencyReportCardLabel(file = file, modifier = Modifier.fillMaxWidth())
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        overflowMenu()
+                    }
+                }
+            } else {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                ) {
+                    if (own) {
+                        val evidenceTint = OliveTint.Olive
+                        val context = LocalContext.current
+                        val motion = remember(context) { isMotionEnabled(context) }
+                        val pop = rememberTickPop(file.evidence, motion)
+                        val fill by animateColorAsState(
+                            if (file.evidence) evidenceTint.soft else Color.Transparent,
+                            if (motion) tween(200) else snap(),
+                            label = "evidence row",
+                        )
+                        Row(
+                            Modifier.weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clip(OlivePill)
+                                .background(fill)
+                                .testTag("document_evidence_${file.id}")
+                                .toggleable(
+                                    value = file.evidence,
+                                    enabled = !evidenceUpdating,
+                                    role = Role.Checkbox,
+                                    onValueChange = onEvidenceChange,
+                                )
+                                // The two-column grid is narrow, so it gives the word as much room as it can.
+                                .padding(horizontal = if (list) 8.dp else 4.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(if (list) 8.dp else 4.dp),
+                        ) {
+                            Checkbox(
+                                checked = file.evidence,
+                                onCheckedChange = null,
+                                enabled = !evidenceUpdating,
+                                modifier = Modifier.size(24.dp)
+                                    .graphicsLayer { scaleX = pop.value; scaleY = pop.value },
+                            )
+                            Text(
+                                stringResource(R.string.evidence),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (file.evidence) evidenceTint.solid else Ink,
+                                // One word, so it shrinks to fit instead of breaking between letters.
+                                maxLines = 1,
+                                softWrap = false,
+                                autoSize = TextAutoSize.StepBased(
+                                    minFontSize = 9.sp,
+                                    maxFontSize = MaterialTheme.typography.labelLarge.fontSize,
+                                    stepSize = .5.sp,
+                                ),
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (evidenceUpdating) {
+                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            }
+                        }
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    overflowMenu()
+                }
             }
         }
     }

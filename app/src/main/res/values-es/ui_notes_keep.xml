@@ -16,7 +16,7 @@
     <string name="notes_keep_checked">Hecho</string>
     <string name="notes_keep_unchecked">Sin hacer</string>
     <string name="notes_keep_more">Más opciones</string>
-    <string name="notes_keep_empty_help">Usa la barra de abajo para escribir la primera.</string>
+    <string name="notes_keep_empty_help">Usa los botones de arriba para escribir la primera.</string>
     <string name="notes_keep_files">Fotos y archivos</string>
     <plurals name="notes_keep_selected">
         <item quantity="one">%d seleccionada</item>

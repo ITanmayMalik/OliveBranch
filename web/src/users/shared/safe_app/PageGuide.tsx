@@ -6,15 +6,12 @@ import {
 import type { Page } from "../../../domain/DomainModels";
 import { useSession } from "../../../session/SessionProvider";
 import { Button } from "../../../components/SharedComponents";
-import { ShapeMark, type Shape, type Tint } from "./ShapeMark";
+import { ShapeMark, type Tint } from "./ShapeMark";
 
 type Idea = { text: string; icon: LucideIcon };
 type Guide = { title: string; ideas: [Idea, Idea, Idea] | [Idea, Idea, Idea, Idea]; open?: { page: Page; label: string } };
 
-const looks: { shape: Shape; tint: Tint }[] = [
-  { shape: "flower", tint: "sun" }, { shape: "square", tint: "rose" },
-  { shape: "burst", tint: "sky" }, { shape: "clover", tint: "mint" },
-];
+const tints: Tint[] = ["sun", "rose", "sky", "mint"];
 
 const guides: Partial<Record<Page, Guide>> = {
   Notes: { title: "Worth writing down", ideas: [
@@ -61,8 +58,8 @@ export function PageGuide({ page }: { page: Page }) {
       </div>
       <ul>
         {guide.ideas.map(({ text, icon: Icon }, index) => (
-          <li key={text} data-tint={looks[index].tint}>
-            <ShapeMark {...looks[index]} solid><Icon size={26} /></ShapeMark>
+          <li key={text}>
+            <ShapeMark tint={tints[index]} solid><Icon size={24} /></ShapeMark>
             {text}
           </li>
         ))}

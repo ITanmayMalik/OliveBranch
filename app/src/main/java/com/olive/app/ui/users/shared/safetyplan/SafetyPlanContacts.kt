@@ -174,7 +174,7 @@ internal fun SafetyPlanContactPicker(
                                 modifier = Modifier.testTag("safety_contact_${contact.id}")
                                     .semantics { contentDescription = selectionDescription },
                             )
-                            OliveAvatar(contact.name, size = 34.dp)
+                            OliveAvatar(contact.name, size = 32.dp)
                             Column(Modifier.weight(1f).padding(start = OliveSpace.xs, end = OliveSpace.sm)) {
                                 Text(contact.name, style = MaterialTheme.typography.titleSmall)
                                 val summary = safeContactSummary(contact.name, contact.relationship, contact.details)
@@ -308,7 +308,7 @@ internal fun SafetyPlanContactPicker(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
-                OliveAvatar(contact.name, size = 42.dp)
+                OliveAvatar(contact.name, size = 40.dp)
                 Column(Modifier.weight(1f)) {
                     Text(contact.name, style = MaterialTheme.typography.titleSmall)
                     val summary = safeContactSummary(contact.name, "", contact.details)

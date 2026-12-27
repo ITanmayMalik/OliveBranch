@@ -66,8 +66,8 @@ class SafeWalkthroughTest {
         val userSteps = walkthroughTourStepsForRole(AccountRole.USER)
         val contactSteps = walkthroughTourStepsForRole(AccountRole.SAFE_CONTACT)
 
-        assertEquals(49, userSteps.size)
-        assertEquals(21, contactSteps.size)
+        assertEquals(50, userSteps.size)
+        assertEquals(22, contactSteps.size)
 
         val supportMenuSteps = userSteps.filter { it.id.startsWith("support_menu_") }
         assertEquals(
@@ -128,14 +128,20 @@ class SafeWalkthroughTest {
                 "chat_tabs_dms_tickets",
                 "chat_invite_popup",
                 "chat_enter_invite_code",
-                "chat_in_chat_tools",
                 "chat_ticket_tab_archive",
+                "chat_in_chat_tools",
             ),
             messagingSteps.map { it.id },
         )
 
         // Every topic's steps must appear in a single contiguous block (no split topics).
         listOf(userSteps, contactSteps).forEach { steps ->
+            assertEquals("video_call_buttons", nextWalkthroughTourStepId(steps, "chat_in_chat_tools", 1))
+            assertEquals("chat_demo_call", nextWalkthroughTourStepId(steps, "video_call_buttons", 1))
+            assertEquals(
+                listOf("video_call_buttons", "chat_demo_call"),
+                steps.filter { it.topicId == "video_calls" }.map { it.id },
+            )
             val seenTopics = mutableSetOf<String>()
             var prevTopic: String? = null
             steps.forEach { step ->
@@ -237,6 +243,41 @@ class SafeWalkthroughTest {
             gapPx = gap,
         )
         assertTrue("Popup must sit strictly above the open + menu", aboveSupportMenu.topPx + cardH <= supportMenuList.top)
+    }
+
+    @Test
+    fun checkupAndOverviewUseDifferentSections() {
+        val steps = walkthroughTourStepsForRole(AccountRole.USER)
+        assertEquals("profile_summary_cards", steps.single { it.id == "profile_overview" }.targetId)
+        assertEquals("profile_security_checkup", steps.single { it.id == "profile_security_checkup" }.targetId)
+    }
+
+    @Test
+    fun tallSectionsLeaveTheirHeadingAndExitClearEvenWithLargeText() {
+        val section = Rect(0f, 90f, 360f, 640f)
+        for (exit in listOf(Rect(200f, 550f, 344f, 606f), Rect(16f, 20f, 80f, 76f))) {
+            for (height in listOf(240f, 800f)) {
+                val card = computeCoachmarkPlacement(
+                    section, 360f, 640f, 328f, height, 8f, 624f, 16f, 12f, exit = exit,
+                )
+                assertTrue(card.heightPx > 0f)
+                assertTrue(card.topPx >= section.top + 72f)
+                assertTrue(card.topPx + card.heightPx <= exit.top || card.topPx >= exit.bottom)
+            }
+        }
+    }
+
+    @Test
+    fun nestedControlStaysClearWhenTheWholeSheetCannotFit() {
+        val sheet = Rect(0f, 60f, 360f, 640f)
+        val button = Rect(16f, 210f, 344f, 286f)
+        val exit = Rect(16f, 540f, 200f, 596f)
+        val card = computeCoachmarkPlacement(
+            sheet, 360f, 640f, 328f, 700f, 8f, 624f, 16f, 12f, target = button, exit = exit,
+        )
+        assertTrue(card.heightPx > 0f)
+        assertTrue(card.topPx >= button.bottom)
+        assertTrue(card.topPx + card.heightPx <= exit.top)
     }
 
     @Test

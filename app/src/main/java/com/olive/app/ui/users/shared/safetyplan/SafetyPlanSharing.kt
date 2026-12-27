@@ -169,7 +169,7 @@ internal fun SafetyContactSharingControls(session: SessionViewModel, plan: Safet
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            OliveIconBadge(Icons.Outlined.Share, OliveTileColor.Sky, 42.dp)
+            OliveIconBadge(Icons.Outlined.Share, OliveTileColor.Sky, 40.dp)
             Text(
                 stringResource(R.string.safety_share_safe_contacts),
                 style = MaterialTheme.typography.titleMedium,
@@ -187,7 +187,7 @@ internal fun SafetyContactSharingControls(session: SessionViewModel, plan: Safet
             val canToggle = friend.uid in selected || selected.size < 10
             // The whole row is one control so TalkBack reads the name with the checkbox.
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                Modifier.fillMaxWidth().heightIn(min = 56.dp)
                     .clip(MaterialTheme.shapes.medium)
                     .testTag("safety_share_contact_${friend.uid}")
                     .toggleable(
@@ -203,7 +203,7 @@ internal fun SafetyContactSharingControls(session: SessionViewModel, plan: Safet
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Checkbox(friend.uid in selected, null, enabled = canToggle)
                 }
-                OliveAvatar(displayName, size = 36.dp)
+                OliveAvatar(displayName, size = 32.dp)
                 Column(Modifier.weight(1f)) {
                     Text(displayName, style = MaterialTheme.typography.bodyLarge)
                     if (trusted != null) Text(
@@ -256,7 +256,7 @@ internal fun SafetyConsultationControls(session: SessionViewModel, plan: SafetyP
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            OliveIconBadge(Icons.Outlined.SupportAgent, OliveTileColor.Teal, 42.dp)
+            OliveIconBadge(Icons.Outlined.SupportAgent, OliveTileColor.Teal, 40.dp)
             Text(
                 stringResource(R.string.safety_consult),
                 style = MaterialTheme.typography.titleMedium,

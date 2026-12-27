@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Words in the shared date picker. -->
+<resources>
+    <string name="datepicker_range_title">选择日期</string>
+    <string name="datepicker_incident_title">什么时候发生的？</string>
+    <string name="datepicker_dates">日期</string>
+    <string name="datepicker_today">今天</string>
+    <string name="datepicker_yesterday">昨天</string>
+    <string name="datepicker_last_7">最近 7 天</string>
+    <string name="datepicker_last_30">最近 30 天</string>
+    <string name="datepicker_this_month">本月</string>
+    <string name="datepicker_all_time">全部时间</string>
+    <string name="datepicker_clear">清除</string>
+    <string name="datepicker_clear_dates">清除日期</string>
+    <string name="datepicker_done">完成</string>
+    <string name="datepicker_back">返回</string>
+    <string name="datepicker_previous_month">上个月</string>
+    <string name="datepicker_next_month">下个月</string>
+    <string name="datepicker_previous_years">更早的年份</string>
+    <string name="datepicker_next_years">更晚的年份</string>
+    <string name="datepicker_choose_month">选择月份</string>
+    <string name="datepicker_choose_year">选择年份</string>
+    <string name="datepicker_show_days">显示日期</string>
+    <string name="datepicker_start_time">开始时间</string>
+    <string name="datepicker_end_time">结束时间</string>
+    <string name="datepicker_set_time">设置时间</string>
+    <string name="datepicker_start_day">第一天</string>
+    <string name="datepicker_end_day">最后一天</string>
+    <string name="datepicker_in_range">在所选日期内</string>
+    <string name="datepicker_range">%1$s 至 %2$s</string>
+</resources>

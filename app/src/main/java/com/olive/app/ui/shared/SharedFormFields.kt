@@ -282,10 +282,10 @@ internal fun AddressAutocomplete(
             color = ElevatedPaper,
             border = androidx.compose.foundation.BorderStroke(1.dp, OliveHairline),
         ) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                Text(suggestion.primary, style = MaterialTheme.typography.titleSmall)
+            Column(Modifier.padding(OliveSpace.lg)) {
+                Text(suggestion.primary, style = MaterialTheme.typography.titleMedium)
                 if (suggestion.secondary.isNotBlank()) {
-                    Text(suggestion.secondary, style = MaterialTheme.typography.bodySmall)
+                    Text(suggestion.secondary, style = MaterialTheme.typography.bodySmall, color = Muted)
                 }
             }
         }
@@ -346,7 +346,7 @@ internal fun BirthdayPicker(
     val keyboard = LocalSoftwareKeyboardController.current
     var open by rememberSaveable { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxWidth().testTag(tag), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth().testTag(tag), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
         Text(label, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         OutlinedButton(
             onClick = {
@@ -354,7 +354,7 @@ internal fun BirthdayPicker(
                 focus.clearFocus()
                 open = true
             },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("${tag}_open")
+            modifier = Modifier.fillMaxWidth().heightIn(min = OliveSpace.control).testTag("${tag}_open")
                 .oliveErrorShake(effectiveShake)
                 .semantics { message?.let { error(it) } },
             enabled = enabled,
@@ -406,7 +406,7 @@ private fun BirthdayPickerDialog(
     val ranges = remember(today) { birthdayYears(today) }
     val range = ranges.firstOrNull { it.last == rangeEnd } ?: ranges.first()
     val earliest = today.minusYears(130)
-    val columns = if (LocalDensity.current.fontScale < 1.3f) step.columns else when (step) {
+    val columns = if (LocalDensity.current.fontScale < LARGE_TEXT_SCALE && LocalConfiguration.current.screenWidthDp >= 360) step.columns else when (step) {
         BirthdayStep.Range, BirthdayStep.Month -> 1
         BirthdayStep.Year, BirthdayStep.Day -> 2
     }
@@ -438,12 +438,12 @@ private fun BirthdayPickerDialog(
                 }
                 Column(
                     Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 ) {
                     Text(
                         uiText(step.title),
                         Modifier.focusRequester(headingFocus).focusable().semantics { heading() },
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                     )
                     when (step) {
                         BirthdayStep.Month -> Text(year.toString())
@@ -451,7 +451,7 @@ private fun BirthdayPickerDialog(
                         else -> Unit
                     }
                     choices.chunked(columns).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                             row.forEach { (number, label) ->
                                 OutlinedButton(
                                     onClick = {
@@ -462,9 +462,9 @@ private fun BirthdayPickerDialog(
                                             BirthdayStep.Day -> onSelect(selectedMonth.atDay(number))
                                         }
                                     },
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    modifier = Modifier.weight(1f).heightIn(min = OliveSpace.control)
                                         .testTag("${tag}_${step.name.lowercase()}_$number"),
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = OliveSpace.xs),
                                 ) {
                                     val spokenLabel = when (step) {
                                         BirthdayStep.Range -> uiText(

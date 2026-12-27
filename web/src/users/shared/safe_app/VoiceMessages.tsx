@@ -22,6 +22,15 @@ type Draft = {
   message?: Awaited<ReturnType<typeof prepareVoiceMessage>>;
 };
 
+export function VoiceControl({ disabled, onRecord }: { disabled?: boolean; onRecord?: () => void }) {
+  return (
+    <button type="button" className="icon-button voice-control" onClick={onRecord}
+      disabled={disabled} aria-label="Record a voice message">
+      <Mic size={22} aria-hidden="true" />
+    </button>
+  );
+}
+
 export function VoiceMessageComposer({ conversation, identity, roomKey, disabled }: {
   conversation: Conversation;
   identity: Identity;
@@ -140,14 +149,11 @@ export function VoiceMessageComposer({ conversation, identity, roomKey, disabled
 
   return (
     <div className={`voice-compose ${phase !== "idle" || error ? "active" : ""}`}>
-      <button type="button" className="text-link voice-control" onClick={() => void record()}
-        disabled={disabled || phase !== "idle"} aria-label="Record a voice message">
-        <Mic size={20} aria-hidden="true" />
-      </button>
+      <VoiceControl disabled={disabled || phase !== "idle"} onRecord={() => void record()} />
       {phase === "requesting" && <span role="status">Waiting for microphone access…</span>}
       {phase === "recording" && (
         <>
-          <span role="status">Recording · up to 5 minutes</span>
+          <span role="status" className="voice-recording">Recording · up to 5 minutes</span>
           <button type="button" className="button outline" onClick={() => {
             const recorder = capture.current?.recorder;
             if (recorder?.state === "recording") recorder.stop();
@@ -220,8 +226,8 @@ export function VoiceMessageBubble({ mediaId, identity }: { mediaId: string; ide
       {url ? (
         <audio ref={audio} controls autoPlay preload="metadata" src={url} aria-label="Voice message" />
       ) : (
-        <button type="button" className="shared-message-card" disabled={loading} onClick={() => void open()}>
-          <Play size={19} aria-hidden="true" /> {loading ? "Loading voice message…" : "Play voice message"}
+        <button type="button" className="voice-play" disabled={loading} onClick={() => void open()}>
+          <span><Play size={20} aria-hidden="true" /></span> {loading ? "Loading voice message…" : "Play voice message"}
         </button>
       )}
       {failed && <span role="status">Could not open this voice message.</span>}

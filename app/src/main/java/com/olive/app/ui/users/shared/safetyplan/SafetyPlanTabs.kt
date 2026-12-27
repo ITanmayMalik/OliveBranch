@@ -162,7 +162,7 @@ internal fun SafetyPlanSegmentedTabs(
                         selected = selected, interactionSource = source, indication = null,
                         role = Role.Tab, onClick = { onSelect(isBackup) },
                     )
-                    .heightIn(min = 54.dp)
+                    .heightIn(min = 56.dp)
                     .padding(horizontal = OliveSpace.sm, vertical = OliveSpace.sm)
                     .walkthroughTarget(tag)
                     .testTag(tag)
@@ -178,7 +178,7 @@ internal fun SafetyPlanSegmentedTabs(
                     color = content,
                     textAlign = TextAlign.Center,
                 )
-                if (complete) Icon(Icons.Outlined.Check, null, Modifier.size(18.dp), tint = content)
+                if (complete) Icon(Icons.Outlined.Check, null, Modifier.size(16.dp), tint = content)
             }
         }
     }
@@ -226,7 +226,7 @@ internal fun SafetySectionTabs(
                     cornerRadius = CornerRadius(at.height),
                 )
             },
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SAFETY_CHECKLIST_SECTIONS.forEachIndexed { index, section ->
@@ -249,7 +249,7 @@ internal fun SafetySectionTabs(
                 Modifier
                     .onPlaced { bounds[index] = Rect(it.positionInParent(), it.size.toSize()) }
                     .bringIntoViewRequester(requester)
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = 56.dp)
                     .widthIn(min = 48.dp)
                     .olivePress(source, enabled)
                     .selectable(
@@ -261,11 +261,11 @@ internal fun SafetySectionTabs(
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
-                    Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(if (done) Icons.Outlined.Check else safetySectionIcon(section), null, Modifier.size(18.dp), tint = content)
+                    Icon(if (done) Icons.Outlined.Check else safetySectionIcon(section), null, Modifier.size(16.dp), tint = content)
                     Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
                 }
             }
@@ -296,7 +296,7 @@ internal fun SafetySyncStatus(saving: Boolean, syncing: Boolean, waiting: Boolea
                 .oliveBump(label)
                 .clip(OlivePill)
                 .background(wash)
-                .padding(horizontal = 10.dp, vertical = OliveSpace.xs),
+                .padding(horizontal = 8.dp, vertical = OliveSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {

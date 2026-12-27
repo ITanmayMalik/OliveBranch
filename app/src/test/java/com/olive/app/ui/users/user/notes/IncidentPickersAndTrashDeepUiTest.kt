@@ -9,7 +9,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.olive.app.support.OliveUiTestHost
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -47,12 +49,22 @@ class IncidentPickersAndTrashDeepUiTest {
         compose.waitForIdle()
         compose.onNodeWithTag("incident_date_apply").performClick()
         compose.waitForIdle()
-        assertTrue(date.isNotBlank() && date != "not-a-date")
+        assertEquals(LocalDate.now().toString(), date)
+        // The date sheet leaves an untouched time alone.
+        assertEquals("09:30", time)
 
         compose.onNodeWithTag("incident_time").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("incident_time_apply").performClick()
         compose.waitForIdle()
+        assertEquals("09:30", time)
+
+        compose.onNodeWithTag("incident_date").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("incident_quick_1").performClick()
+        compose.onNodeWithTag("incident_date_apply").performClick()
+        compose.waitForIdle()
+        assertEquals(LocalDate.now().minusDays(1).toString(), date)
     }
 
     @Test

@@ -70,9 +70,12 @@ internal fun PrivateNotes(session: SessionViewModel) {
     val uiText = rememberResourceText()
     val offerUndo = LocalOliveUndo.current
     val noteTrashed = stringResource(R.string.undo_note_trashed)
+    val directive = LocalWalkthroughDirective.current
     // A trip to the camera disposes this page, so its draft is picked up once on the way back.
-    val draft = remember { session.runtime.state.noteDraft?.takeIf { it.ownerUid == session.coverAccountId } }
-    LaunchedEffect(Unit) { session.runtime.state.noteDraft = null }
+    val draft = remember {
+        session.runtime.state.noteDraft?.takeIf { directive == null && it.ownerUid == session.coverAccountId }
+    }
+    LaunchedEffect(Unit) { if (directive == null) session.runtime.state.noteDraft = null }
     var editorOpen by remember { mutableStateOf(draft != null) }
     var editorVersion by remember { mutableIntStateOf(0) }
     var newEntryId by remember { mutableStateOf(draft?.newEntryId ?: java.util.UUID.randomUUID().toString()) }
@@ -255,12 +258,11 @@ internal fun PrivateNotes(session: SessionViewModel) {
         awaitedUploads = awaitedUploads - arrived.keys
     }
     LaunchedEffect(editorOpen, editingId) {
-        if (editorOpen) {
+        if (editorOpen && !attachmentMenuOpen) {
             withFrameNanos { }
             editorTitleFocus.requestFocusSafely()
         }
     }
-    val directive = LocalWalkthroughDirective.current
     var wtOpenedEditor by remember { mutableStateOf(false) }
     var wtOpenedAttach by remember { mutableStateOf(false) }
     LaunchedEffect(directive?.stepId, directive?.action) {
@@ -397,13 +399,14 @@ internal fun PrivateNotes(session: SessionViewModel) {
                 incidentLocation = uiText(R.string.incident_dropped_pin, lat, lon)
                 locationSuggestions = emptyList()
             },
-            onAttachPhotos = photoSources.media,
+            onAttachPhotos = { if (directive == null) photoSources.media() },
             onOpenAttachments = { attachmentMenuOpen = true },
             onOpenDocument = { doc ->
                 session.documents.download(doc) { resolved, local -> openedAttachment = resolved to local }
             },
             onRemoveAttachment = { selectedAttachments = selectedAttachments - it },
-            onSave = {
+            onSave = save@{
+                if (directive != null) return@save
                 // An untouched body is stored exactly as it was written.
                 val text = if (body == entry?.body) body else withoutTrailingBlankChecks(body)
                 val valid = withoutBlankChecks(body).isNotBlank() && (kind == PrivateEntryKind.Note ||
@@ -428,7 +431,7 @@ internal fun PrivateNotes(session: SessionViewModel) {
         SafetyDocumentUploadFlow(
             session = session,
             visible = attachmentMenuOpen,
-            inWindowSheet = wtOpenedAttach,
+            inWindowSheet = wtOpenedAttach || directive != null,
             onDismiss = { attachmentMenuOpen = false; wtOpenedAttach = false },
             onSelectExisting = { document -> selectedAttachments = selectedAttachments + document.id },
             onUploadQueued = { awaitedUploads = awaitedUploads + it },

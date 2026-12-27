@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   advanceFlight,
+  branchShape,
   FLIGHT,
   hitsLeafyBranch,
   newFlight,
@@ -120,17 +121,37 @@ describe("Olive Flight physics", () => {
   });
   // Inputs: the values in this case. Expected: does not collide with empty space beside the narrow branch tip.
   it("does not collide with empty space beside the narrow branch tip", () => {
-    expect(hitsLeafyBranch(95, 230, false, 230, 0)).toBe(false);
-    expect(hitsLeafyBranch(95, 230, true, 230, 0)).toBe(false);
+    expect(hitsLeafyBranch(110, 230, false, 230, 0)).toBe(false);
+    expect(hitsLeafyBranch(110, 230, true, 230, 0)).toBe(false);
     expect(hitsLeafyBranch(80, 230, false, 230, 0)).toBe(true);
     expect(hitsLeafyBranch(80, 230, true, 230, 0)).toBe(true);
   });
   // Inputs: the values in this case. Expected: detects visible leaves without filling the empty space between them.
   it("detects visible leaves without filling the empty space between them", () => {
-    expect(hitsLeafyBranch(50, 200, false, 245, 0)).toBe(true);
-    expect(hitsLeafyBranch(50, 200, false, 210, 0)).toBe(false);
-    expect(hitsLeafyBranch(50, 280, true, 235, 0)).toBe(true);
-    expect(hitsLeafyBranch(50, 280, true, 270, 0)).toBe(false);
+    expect(hitsLeafyBranch(42, 200, false, 245, 0)).toBe(true);
+    expect(hitsLeafyBranch(42, 200, false, 210, 0)).toBe(false);
+    expect(hitsLeafyBranch(42, 280, true, 235, 0)).toBe(true);
+    expect(hitsLeafyBranch(42, 280, true, 270, 0)).toBe(false);
+  });
+  // Inputs: many seeds. Expected: every branch is pointed, stays in its lane, differs from the others, and its leaves never cross on one side.
+  it("grows a different pointed branch from every seed, with leaves that do not overlap", () => {
+    const seen = new Set<string>();
+    for (let n = 0; n < 200; n++) {
+      const down = n % 2 === 0, length = 80 + n, shape = branchShape(length, down, n / 200);
+      seen.add(shape.leaves.map((leaf) => leaf.size.toFixed(2)).join());
+      expect(shape.stem[0].half).toBeLessThan(1);
+      expect(shape.stem.at(-1)!.half).toBeGreaterThan(4);
+      for (const side of [-1, 1]) {
+        const row = shape.leaves.filter((leaf) => Math.sign(leaf.angle) === side);
+        for (const leaf of row) {
+          const tip = { x: leaf.x + leaf.size * Math.sin(leaf.angle), y: leaf.y - leaf.size * Math.cos(leaf.angle) };
+          expect(tip.y).toBeGreaterThan(0);
+          expect(Math.abs(tip.x - 27)).toBeLessThan(42);
+        }
+        for (let i = 1; i < row.length; i++) expect(row[i].y - row[i - 1].y).toBeGreaterThan(30);
+      }
+    }
+    expect(seen.size).toBe(200);
   });
   // Inputs: the values in this case. Expected: flaps upward then falls under gravity.
   it("flaps upward then falls under gravity", () => {

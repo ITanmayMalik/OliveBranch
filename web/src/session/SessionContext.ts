@@ -14,7 +14,6 @@ import type {
 export type SessionPhase =
   | "public"
   | "setup"
-  | "link"
   | "pin"
   | "safe"
   | "portal";
@@ -23,7 +22,6 @@ export type SessionValue = {
   path: string;
   go: (path: string) => void;
   phase: SessionPhase;
-  personalLink: string;
   hasEntryToken: boolean;
   profile: Profile | null;
   history: History;

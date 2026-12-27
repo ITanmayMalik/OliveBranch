@@ -386,7 +386,7 @@ internal fun MapSearchResults(
                 Row(
                     Modifier.heightIn(min = 64.dp).padding(horizontal = OliveSpace.xs, vertical = OliveSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     MapPlaceBadge(place.kind)
                     Column(Modifier.weight(1f)) {
@@ -436,7 +436,7 @@ internal fun MapPlaceCard(
     onClose: () -> Unit,
 ) {
     OliveBlock(OliveTint.Sky, Modifier.oliveAppear(0).testTag("map_place_card")) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             MapPlaceBadge(place.kind)
             Column(Modifier.weight(1f)) {
                 Text(
@@ -519,7 +519,7 @@ internal object MapSearchTyping {
 /** Icon and label used inside the map's buttons. */
 @Composable
 internal fun MapButtonLabel(icon: ImageVector, label: String) {
-    Icon(icon, null, Modifier.size(22.dp))
+    Icon(icon, null, Modifier.size(24.dp))
     Spacer(Modifier.width(OliveSpace.sm))
     Text(label, fontWeight = FontWeight.SemiBold)
 }
@@ -532,7 +532,7 @@ private fun MapPlaceBadge(kind: DestinationSuggestionKind) {
         DestinationSuggestionKind.BusinessOrLandmark -> Icons.Outlined.Storefront to OliveTileColor.Honey
         DestinationSuggestionKind.Address -> Icons.Outlined.LocationOn to OliveTileColor.Rose
     }
-    OliveIconBadge(icon, tint, 42.dp)
+    OliveIconBadge(icon, tint, 40.dp)
 }
 
 /** Straight-line distance to a place, or null while the position is unknown. */

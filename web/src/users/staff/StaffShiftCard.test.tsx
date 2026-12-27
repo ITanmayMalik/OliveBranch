@@ -47,6 +47,25 @@ describe("StaffShiftCard", () => {
     expect(mocks.start.mock.calls[0][0]).toBeGreaterThanOrEqual(before + 8 * 60 * MINUTE);
   });
 
+  it("starts a shift that ends at a chosen time", async () => {
+    mocks.status.mockResolvedValue(shift({}));
+    mocks.start.mockImplementation(async (endsAt: number) => shift({ shiftEndsAt: endsAt }));
+    renderWithSession(<StaffShiftCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start shift" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/within the next 16 hours/);
+    expect(mocks.start).not.toHaveBeenCalled();
+    // The wheels stand at the full hour before eight hours from now.
+    fireEvent.click(screen.getByLabelText("Or end at"));
+    fireEvent.click(button("Done"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(button("Start shift"));
+    await screen.findByText(/On shift until/);
+    const endsAt = mocks.start.mock.calls[0][0] as number;
+    expect(new Date(endsAt).getMinutes()).toBe(0);
+    expect(endsAt - Date.now()).toBeGreaterThan(6.9 * 60 * MINUTE);
+    expect(endsAt - Date.now()).toBeLessThanOrEqual(8 * 60 * MINUTE);
+  });
+
   it("keeps clock out disabled until ten minutes before the end", async () => {
     mocks.status.mockResolvedValue(shift({ shiftEndsAt: Date.now() + 60 * MINUTE }));
     renderWithSession(<StaffShiftCard />);

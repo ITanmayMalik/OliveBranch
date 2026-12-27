@@ -1,7 +1,9 @@
 // The map page: search, live location sharing, support places and guidance over one map.
 package com.olive.app.ui.users.user.location
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +54,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.olive.app.R
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.account.AccountRole
@@ -101,6 +104,8 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
     val context = LocalContext.current
     val profile = session.profile ?: return
     val uid = session.coverAccountId ?: return
+    val wt = LocalWalkthroughDirective.current
+    val touring = wt != null
     val requestPermission = LocalLocationPermissionRequest.current
     val requestBackgroundPermission = LocalBackgroundLocationPermissionRequest.current
     val youLabel = stringResource(R.string.you)
@@ -123,6 +128,13 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
      * @return True when the current location permission is sufficient to open the map.
      */
     suspend fun requestMapAccess(retry: Boolean = false): Boolean {
+        if (touring) {
+            fun granted(permission: String) =
+                ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+            val allowed = granted(Manifest.permission.ACCESS_COARSE_LOCATION) || granted(Manifest.permission.ACCESS_FINE_LOCATION)
+            foregroundDenied = !allowed
+            return allowed
+        }
         val granted = if (retry || permissionResult == null) requestPermission() else permissionResult == true
         permissionResult = granted
         foregroundDenied = !granted
@@ -142,7 +154,7 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         AccountIdentity(uid, profile.username), profile, session.messages.friends,
         session.localMode, youLabel, savedLocationLabel,
     )
-    LaunchedEffect(controller, uid, profile, session.messages.friends, youLabel, savedLocationLabel, session.localMode) {
+    LaunchedEffect(controller, uid, profile, session.messages.friends, youLabel, savedLocationLabel, session.localMode, touring) {
         controller.open(configuration) { requestMapAccess() }
     }
     DisposableEffect(controller) { onDispose(controller::closeMap) }
@@ -230,7 +242,6 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
 
     var selectedResource by remember(uid) { mutableStateOf<HotlineResource?>(null) }
     var showDirectoryList by remember(uid) { mutableStateOf(false) }
-    val wt = LocalWalkthroughDirective.current
     var wtPopup by remember(uid) { mutableStateOf<String?>(null) }
     LaunchedEffect(wt?.stepId, wt?.action) {
         if (wt?.action == "location_open_directory") { showDirectoryList = true; durationDialog = false; wtPopup = "dir" }
@@ -546,7 +557,9 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                 content = {
                     if (isUser) {
                         if (requestBackgroundPermission != null) BackgroundLocationButton(
-                            requestBackgroundPermission, explainBackground, { explainBackground = false },
+                            requestPermission = { if (touring) false else requestBackgroundPermission() },
+                            autoExplain = explainBackground,
+                            onExplained = { explainBackground = false },
                         )
                         SafeToStayPlaces(
                             names = stayNames,
@@ -591,11 +604,11 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
     }
     if (profile.role == AccountRole.USER && durationDialog) {
         ShareDurationDialog(
-            inWindow = wtPopup == "dur",
+            inWindow = touring || wtPopup == "dur",
             onDismiss = { durationDialog = false; wtPopup = null },
             onSelected = { durationMillis ->
                 durationDialog = false; wtPopup = null
-                controller.startSharing(configuration, durationMillis, requestPermission, permissionRequired, startFailed)
+                if (!touring) controller.startSharing(configuration, durationMillis, requestPermission, permissionRequired, startFailed)
             },
         )
     }
@@ -603,12 +616,12 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         DirectoryPlacesListDialog(
             places = visibleDirectoryPlaces,
             savedIds = savedIds,
-            onToggleSave = { SavedHotlineStore.toggle(context, uid, it.id) },
+            onToggleSave = { if (!touring) SavedHotlineStore.toggle(context, uid, it.id) },
             onSelect = {
-                selectedResource = it
+                if (!touring) selectedResource = it
                 showDirectoryList = false; wtPopup = null
             },
-            inWindow = wtPopup == "dir",
+            inWindow = touring || wtPopup == "dir",
             onDismiss = { showDirectoryList = false; wtPopup = null },
         )
     }
@@ -691,7 +704,7 @@ internal fun LocationShareFriendPicker(
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
                 }
-                OliveAvatar(contactName ?: friend.username, size = 36.dp)
+                OliveAvatar(contactName ?: friend.username, size = 32.dp)
                 Spacer(Modifier.width(OliveSpace.md))
                 Column(Modifier.weight(1f)) {
                     Text(contactName ?: friend.username, maxLines = 1, overflow = TextOverflow.Ellipsis)

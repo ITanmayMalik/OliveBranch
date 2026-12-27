@@ -61,6 +61,12 @@ internal fun MessagesScreen(
     exit: (() -> Unit)? = null,
     initialSupportFilter: String? = null,
 ) {
+    val wtDirective = LocalWalkthroughDirective.current
+    val chatExit = exit.takeIf { session.accountRole == AccountRole.USER }
+    if (wtDirective?.action?.startsWith("messages_demo_chat") == true) {
+        WalkthroughDemoChat(inCall = wtDirective.action == "messages_demo_chat_call", exit = chatExit)
+        return
+    }
     val currentUid = session.coverAccountId.orEmpty()
     val active = session.messages.activeConversation?.takeIf { currentUid in it.participantIds }
     // Keep the chosen list visible while a phone opens a chat and returns from it.
@@ -97,7 +103,6 @@ internal fun MessagesScreen(
         showingArchived = it
         if (it) requestsOpen = false
     }
-    val chatExit = exit.takeIf { session.accountRole == AccountRole.USER }
     val listState = rememberLazyListState()
     val invites = session.runtime.messaging.friendInvites
     LaunchedEffect(currentUid, session.localMode, session.accountRole) {
@@ -105,7 +110,6 @@ internal fun MessagesScreen(
             invites.lookUp(currentUid)
         }
     }
-    val wtDirective = LocalWalkthroughDirective.current
     var wtInviteOpen by remember(currentUid) { mutableStateOf(false) }
     var wtClaimOpen by remember(currentUid) { mutableStateOf(false) }
     LaunchedEffect(wtDirective?.stepId, wtDirective?.action) {

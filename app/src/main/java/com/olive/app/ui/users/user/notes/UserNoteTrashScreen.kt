@@ -7,9 +7,7 @@ import com.olive.app.ui.shared.OliveCard as Card
 import com.olive.app.ui.shared.OliveFilledTonalButton
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
-import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,8 +23,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -35,8 +31,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.olive.app.R
 import com.olive.app.data.account.PRIVATE_ENTRY_TRASH_RETENTION_MS
 import com.olive.app.data.account.PrivateEntry
@@ -48,14 +42,13 @@ import com.olive.app.data.messaging.Friend
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveButton as Button
+import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 import com.olive.app.ui.users.user.documents.NoteAttachmentPreviewStrip
 import com.olive.app.ui.users.user.documents.SafetyDocumentsController
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
@@ -90,7 +83,13 @@ internal fun Trash(
     }
     Column(Modifier.fillMaxSize()) {
         OliveTopBar(
-            title = {},
+            title = {
+                Text(
+                    uiText(R.string.ui_trash),
+                    Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.headlineLarge,
+                )
+            },
             scrolled = scrolled,
             leading = {
                 IconButton(onClick = close, modifier = Modifier.testTag("close_scratchpad")) {
@@ -111,11 +110,12 @@ internal fun Trash(
             verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             item {
-                OliveLargeTitle(
-                    uiText(R.string.ui_trash),
-                    subtitle = if (PRIVATE_ENTRY_TRASH_RETENTION_MS < 60_000L)
+                Text(
+                    if (PRIVATE_ENTRY_TRASH_RETENTION_MS < 60_000L)
                         uiText(R.string.ui_for_testing_deleted_notes_stay_here_for_10_seconds_before_their_p)
                     else uiText(R.string.deleted_notes_stay_here_for_30_days_then_their_private_contents_are_permanently_erased),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             // Tell the user when there are no deleted notes to restore.
@@ -157,7 +157,7 @@ internal fun Trash(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 OliveChip(
                                     text = if (PRIVATE_ENTRY_TRASH_RETENTION_MS < 60_000L)
                                         uiText(
@@ -181,8 +181,8 @@ internal fun Trash(
                                 contentPadding = PaddingValues(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
                                 modifier = Modifier.testTag("restore_private_entry"),
                             ) {
-                                Icon(Icons.Outlined.RestoreFromTrash, null, Modifier.size(20.dp))
-                                Spacer(Modifier.width(6.dp))
+                                Icon(Icons.Outlined.RestoreFromTrash, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Text(stringResource(R.string.restore), fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -257,7 +257,7 @@ internal fun PrivateEntryEditLog(
                             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                         ) {
                             Box(
-                                Modifier.sizeIn(minWidth = 34.dp, minHeight = 34.dp)
+                                Modifier.sizeIn(minWidth = 32.dp, minHeight = 32.dp)
                                     .clip(CircleShape)
                                     .background(OliveTint.Olive.soft)
                                     .padding(horizontal = OliveSpace.sm, vertical = OliveSpace.xs),
@@ -329,11 +329,12 @@ private enum class IncidentPicker { Date, Time }
 /**
  * Renders the incident date time fields composable.
  *
+ * @param date Saved day as yyyy-MM-dd, or an empty string.
+ * @param time Saved time as HH:mm, or an empty string.
  * @param enabled Whether the date and time fields accept input.
  * @param onDateChange Called when date change is triggered.
  * @param onTimeChange Called when time change is triggered.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun IncidentDateTimeFields(
     date: String,
@@ -346,198 +347,61 @@ internal fun IncidentDateTimeFields(
     val today = LocalDate.now()
     val initialDate = remember(date, today) { parseIncidentDate(date, today) }
     val initialTime = remember(time) { runCatching { LocalTime.parse(time) }.getOrNull() }
-    val use24Hour = DateFormat.is24HourFormat(LocalContext.current)
-    val locale = LocalConfiguration.current.locales[0]
-    val timePattern = DateFormat.getBestDateTimePattern(locale, if (use24Hour) "Hm" else "hm")
-    val dateLabel = stringResource(R.string.incident_date)
-    val timeLabel = stringResource(R.string.incident_time)
+    val dateFormat = rememberOliveDateFormat()
+    val timeFormat = rememberOliveTimeFormat()
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        IncidentPickerField(
-            label = dateLabel,
-            value = initialDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)) ?: date,
+    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+        OliveDateField(
+            label = stringResource(R.string.incident_date),
+            value = initialDate?.format(dateFormat) ?: date,
             tag = "incident_date",
-            enabled = enabled,
-            icon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
+            icon = Icons.Outlined.CalendarMonth,
             clearLabel = stringResource(R.string.incident_clear_date),
             onClear = { onDateChange("") },
+            enabled = enabled,
         ) { openPicker = IncidentPicker.Date }
         if (date.isNotBlank() && initialDate == null) {
             Text(stringResource(R.string.incident_date_invalid), color = MaterialTheme.colorScheme.error)
         }
-        IncidentPickerField(
-            label = timeLabel,
-            value = initialTime?.format(DateTimeFormatter.ofPattern(timePattern, locale)) ?: time,
+        OliveDateField(
+            label = stringResource(R.string.incident_time),
+            value = initialTime?.format(timeFormat) ?: time,
             tag = "incident_time",
-            enabled = enabled,
-            icon = { Icon(Icons.Outlined.AccessTime, contentDescription = null) },
+            icon = Icons.Outlined.AccessTime,
             clearLabel = stringResource(R.string.incident_clear_time),
             onClear = { onTimeChange("") },
+            enabled = enabled,
         ) { openPicker = IncidentPicker.Time }
     }
 
+    val quickExit = LocalQuickExit.current
     when (openPicker) {
-        IncidentPicker.Date -> {
-            val calendarDate = initialDate ?: today
-            val picker = rememberDatePickerState(
-                initialSelectedDateMillis = calendarDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-                yearRange = minOf(1900, calendarDate.year)..today.year,
-                selectableDates = object : SelectableDates {
-                    /**
-                     * Checks whether selectable date.
-                     *
-                     * @param utcTimeMillis Duration or timestamp for utc time, in milliseconds.
-                     * @return True when is selectable date.
-                     */
-                    override fun isSelectableDate(utcTimeMillis: Long): Boolean =
-                        !Instant.ofEpochMilli(utcTimeMillis).atOffset(ZoneOffset.UTC).toLocalDate().isAfter(today)
-                    /**
-                     * Checks whether selectable year.
-                     *
-                     * @return True when is selectable year.
-                     */
-                    override fun isSelectableYear(year: Int): Boolean = year <= today.year
-                },
-            )
-            DatePickerDialog(
-                onDismissRequest = { openPicker = null },
-                confirmButton = {
-                    TextButton(
-                        enabled = picker.selectedDateMillis != null,
-                        modifier = Modifier.testTag("incident_date_apply"),
-                        onClick = {
-                            picker.selectedDateMillis?.let {
-                                onDateChange(Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate().toString())
-                            }
-                            openPicker = null
-                        }
-                    ) { Text(stringResource(R.string.apply)) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { openPicker = null }) { Text(stringResource(R.string.cancel)) }
-                }
-            ) {
-                DatePicker(
-                    state = picker,
-                    modifier = Modifier.testTag("incident_calendar"),
-                    showModeToggle = false
-                )
+        IncidentPicker.Date -> OliveDateSheet(
+            title = stringResource(R.string.datepicker_incident_title),
+            tag = "incident",
+            range = false,
+            initial = OliveDates(start = initialDate ?: today, startTime = initialTime),
+            quickExit = quickExit,
+            onDismiss = { openPicker = null },
+        ) { picked ->
+            val day = picked.start?.toString().orEmpty()
+            if (day != date) onDateChange(day)
+            // Clear removes the time as well. An untouched time keeps its saved text.
+            if (picked.start == null || picked.startTime != initialTime) {
+                onTimeChange(picked.startTime?.toString().orEmpty())
             }
+            openPicker = null
         }
-        IncidentPicker.Time -> {
-            val current = initialTime ?: LocalTime.now()
-            val picker = rememberTimePickerState(current.hour, current.minute, is24Hour = use24Hour)
-            Dialog(
-                onDismissRequest = { openPicker = null },
-                properties = DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                Surface(
-                    modifier = Modifier.padding(OliveSpace.lg).widthIn(max = 400.dp).fillMaxWidth()
-                        .oliveLayer(OliveLevel.Floating, oliveBlockShape()),
-                    shape = oliveBlockShape(),
-                    color = RaisedPaper,
-                ) {
-                    Column(
-                        Modifier.verticalScroll(rememberScrollState()).padding(OliveSpace.lg),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            stringResource(R.string.select_time),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.align(Alignment.Start)
-                                .padding(bottom = OliveSpace.lg)
-                                .semantics { heading() },
-                        )
-                        TimePicker(
-                            state = picker,
-                            modifier = Modifier.testTag("incident_clock"),
-                            layoutType = TimePickerLayoutType.Vertical,
-                        )
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.End),
-                        ) {
-                            TextButton(onClick = { openPicker = null }) { Text(stringResource(R.string.cancel)) }
-                            TextButton(
-                                modifier = Modifier.testTag("incident_time_apply"),
-                                onClick = {
-                                    onTimeChange(LocalTime.of(picker.hour, picker.minute).toString())
-                                    openPicker = null
-                                },
-                            ) { Text(stringResource(R.string.apply), fontWeight = FontWeight.Bold) }
-                        }
-                    }
-                }
-            }
+        IncidentPicker.Time -> OliveTimeSheet(
+            tag = "incident",
+            initial = initialTime,
+            quickExit = quickExit,
+            onDismiss = { openPicker = null },
+        ) { picked ->
+            onTimeChange(picked.toString())
+            openPicker = null
         }
         null -> Unit
-    }
-}
-
-/**
- * Renders the incident picker field composable.
- *
- * @param label Caption shown in the field and read by accessibility services.
- * @param enabled Whether the field is active; disabled fields use muted colors.
- * @param icon Leading icon drawn inside the field.
- * @param onClear Called when clear is triggered.
- * @param onClick Called when the field is tapped to choose an incident.
- */
-@Composable
-private fun IncidentPickerField(
-    label: String,
-    value: String,
-    tag: String,
-    enabled: Boolean,
-    icon: @Composable () -> Unit,
-    clearLabel: String,
-    onClear: () -> Unit,
-    onClick: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val fieldShape = MaterialTheme.shapes.medium
-    Surface(
-        modifier = Modifier.fillMaxWidth().oliveLayer(OliveLevel.Group, fieldShape, rim = false),
-        shape = fieldShape,
-        color = if (enabled) ElevatedPaper else scheme.surfaceVariant,
-        contentColor = if (enabled) Ink else scheme.onSurfaceVariant,
-        border = BorderStroke(1.dp, if (enabled) OliveOutline else OliveHairline),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                modifier = Modifier.weight(1f)
-                    .heightIn(min = 56.dp)
-                    .testTag(tag)
-                    .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                    .padding(start = OliveSpace.lg, end = OliveSpace.sm, top = OliveSpace.md, bottom = OliveSpace.md),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
-            ) {
-                CompositionLocalProvider(
-                    LocalContentColor provides if (enabled) scheme.primary else scheme.onSurfaceVariant,
-                ) { icon() }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(label, style = MaterialTheme.typography.labelMedium, color = Muted)
-                    Text(
-                        value.ifBlank { stringResource(R.string.olive_not_selected) },
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = if (value.isNotBlank()) FontWeight.Medium else FontWeight.Normal,
-                        color = if (value.isNotBlank() && enabled) Ink else Muted,
-                    )
-                }
-            }
-            if (value.isNotBlank()) {
-                IconButton(
-                    onClick = onClear,
-                    enabled = enabled,
-                    modifier = Modifier.padding(end = OliveSpace.xs).testTag("${tag}_clear"),
-                    colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) {
-                    Icon(Icons.Outlined.Close, contentDescription = clearLabel)
-                }
-            }
-        }
     }
 }
 

@@ -1,182 +1,4 @@
 /* Styles the Little Grove game cover to match the Safe App design language. */
-.grove {
-  --radius: 1rem;
-  background: var(--paper);
-  height: 100%;
-  min-height: 0;
-  color: var(--ink);
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  padding-inline: clamp(0.65rem, 2.8vw, 2.5rem);
-  overflow: hidden;
-}
-.grove.grove-landing {
-  height: 100svh;
-  height: 100dvh;
-}
-.grove .button {
-  border-radius: 0.65rem;
-  min-height: 2.75rem;
-  padding: 0.55rem 0.95rem;
-  gap: 0.5rem;
-}
-.grove .button:hover:not(:disabled) {
-  transform: none;
-}
-.grove-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-block: 0.65rem;
-  min-height: 3.75rem;
-  border-bottom: 1px solid var(--line);
-  gap: 0.75rem;
-}
-.grove-brand {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  color: var(--ink);
-  text-align: left;
-}
-.grove-brand-mark {
-  display: grid;
-  place-items: center;
-  width: 2.3rem;
-  height: 2.3rem;
-  border-radius: 0.75rem;
-  background: var(--tone-dceacb, #dceacb);
-  color: var(--workspace-rail);
-  box-shadow: var(--shadow-xs);
-  flex-shrink: 0;
-}
-.grove-brand > span:last-child {
-  font: 1.28rem/1.08 var(--serif);
-  letter-spacing: -0.025em;
-}
-.grove-brand small {
-  display: block;
-  font: 500 0.68rem/1.25 system-ui, sans-serif;
-  color: var(--muted);
-  margin-top: 0.12rem;
-}
-.grove-header-tools {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-shrink: 0;
-}
-.grove-header-pill {
-  padding: 0.35rem 0.8rem;
-  border-radius: 999px;
-  background: var(--soft);
-  border: 1px solid var(--line);
-  color: var(--olive);
-  font-size: 0.74rem;
-  font-weight: 650;
-}
-.grove-sound-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 2.65rem;
-  padding: 0.42rem 0.9rem;
-  border: 1px solid var(--control-outline);
-  border-radius: 999px;
-  background: var(--white);
-  color: var(--olive);
-  font-size: 0.8rem;
-  font-weight: 600;
-  box-shadow: var(--shadow-xs);
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
-}
-.grove-sound-btn:hover {
-  background: var(--soft);
-  border-color: var(--olive);
-  transform: translateY(-1px);
-}
-.grove-main {
-  width: 100%;
-  margin: auto;
-  display: grid;
-  grid-template-columns: clamp(14.5rem, 20vw, 17rem) minmax(0, 1fr);
-  gap: clamp(1rem, 2.2vw, 1.75rem);
-  align-items: stretch;
-  padding-block: clamp(0.85rem, 2svh, 1.5rem);
-}
-.grove-intro {
-  background: var(--workspace-rail);
-  color: var(--tone-f2f6ee, #f2f6ee);
-  border-radius: 1.25rem;
-  padding: 1.2rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  min-width: 0;
-  box-shadow: var(--shadow-md);
-}
-.grove-intro-head {
-  display: grid;
-  gap: 0.35rem;
-}
-.grove-intro-head .eyebrow {
-  color: var(--tone-c8d9ce, #c8d9ce);
-  font-size: 0.65rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-.grove-intro h1 {
-  font: 650 clamp(1.35rem, 2vw, 1.75rem)/1.16 system-ui, sans-serif;
-  letter-spacing: -0.03em;
-  color: var(--tone-f6faf3, #f6faf3);
-}
-.grove-intro p {
-  font-size: 0.8rem;
-  line-height: 1.5;
-  color: var(--tone-d6e4da, #d6e4da);
-}
-.grove-rail-section {
-  display: grid;
-  gap: 0.35rem;
-}
-.grove-rail-heading {
-  color: var(--tone-bfcec3, #bfcec3);
-  padding-inline: 0.55rem;
-  font: 600 0.69rem/1.4 system-ui, sans-serif;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.grove-intro :focus-visible {
-  outline-color: var(--tone-f0e1aa, #f0e1aa);
-}
-.grove-sidebar-bottom {
-  margin-top: auto;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--tone-486858, #486858);
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-}
-.grove-rail-badge {
-  width: 2.15rem;
-  height: 2.15rem;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--tone-dceacb, #dceacb);
-  color: var(--workspace-rail);
-  flex-shrink: 0;
-}
-.grove-sidebar-bottom strong {
-  display: block;
-  font-size: 0.78rem;
-  color: var(--tone-f2f6ee, #f2f6ee);
-}
-.grove-sidebar-bottom small {
-  display: block;
-  font-size: 0.68rem;
-  color: var(--tone-c8d9ce, #c8d9ce);
-}
 .grove-game {
   container-type: inline-size;
   background: var(--white);
@@ -275,12 +97,12 @@
   font-weight: 700;
   letter-spacing: 0.08em;
 }
-.memory-card:hover:not(.matched) {
+.memory-card:hover:not(.matched, .memory-free) {
   background: var(--tone-dce7d8, #dce7d8);
   border-color: var(--tone-93aa98, #93aa98);
   transform: translateY(-1px);
 }
-.memory-card:active:not(.matched) {
+.memory-card:active:not(.matched, .memory-free) {
   transform: scale(0.96);
 }
 .memory-card.turned {
@@ -312,82 +134,7 @@
   font-size: 0.82rem;
   white-space: nowrap;
 }
-.grove-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  padding-block: 0.65rem 0.9rem;
-  border-top: 1px solid var(--line);
-  font-size: 0.76rem;
-  color: var(--muted);
-}
-.cover-container > .grove {
-  height: 100%;
-  min-height: 0;
-}
-@media (max-width: 60rem) {
-  .grove-header-pill {
-    display: none;
-  }
-}
 @media (max-width: 48rem) {
-  .grove {
-    padding-inline: clamp(0.45rem, 2.5vw, 0.85rem);
-  }
-  .grove-header {
-    min-height: 2.75rem;
-    padding-block: 0.32rem;
-    gap: 0.5rem;
-  }
-  .grove-brand {
-    gap: 0.45rem;
-  }
-  .grove-brand-mark {
-    width: 1.85rem;
-    height: 1.85rem;
-    border-radius: 0.55rem;
-  }
-  .grove-brand > span:last-child {
-    font-size: 1.05rem;
-  }
-  .grove-brand small {
-    display: none;
-  }
-  .grove-sound-btn {
-    min-height: 2.25rem;
-    padding: 0.3rem 0.65rem;
-    font-size: 0.75rem;
-  }
-  .grove-main {
-    height: 100%;
-    min-height: 0;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    padding-block: 0.4rem;
-    gap: 0.45rem;
-  }
-  .grove-intro {
-    padding: 0.45rem 0.55rem;
-    gap: 0.32rem;
-    border-radius: 0.75rem;
-  }
-  .grove-intro-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-  .grove-intro-head .eyebrow,
-  .grove-intro p,
-  .grove-rail-heading,
-  .grove-sidebar-bottom {
-    display: none;
-  }
-  .grove-intro h1 {
-    font-size: clamp(0.98rem, 4vw, 1.15rem);
-    line-height: 1.15;
-  }
   .grove-game {
     width: 100%;
     height: 100%;
@@ -448,9 +195,6 @@
     min-height: 2.35rem;
     padding: 0.35rem 0.65rem;
     font-size: 0.76rem;
-  }
-  .grove-footer {
-    display: none;
   }
 }
 @container (max-width:22rem) {

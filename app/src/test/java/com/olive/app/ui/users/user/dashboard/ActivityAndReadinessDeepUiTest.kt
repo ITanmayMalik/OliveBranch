@@ -78,14 +78,19 @@ class ActivityAndReadinessDeepUiTest {
             }
             compose.waitForIdle()
 
-            // Open date/time picker from ActivityDateTimePicker
+            // Pick today with an exact start time, then clear the range
+            compose.onNodeWithTag("activity_range").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithTag("activity_quick_0").performClick()
+            compose.waitForIdle()
             compose.onNodeWithTag("activity_from").performClick()
             compose.waitForIdle()
-            compose.onNodeWithText(context.getString(R.string.next)).performClick()
+            compose.onNodeWithTag("activity_from_clock").assertExists()
+            compose.onNodeWithTag("activity_time_apply").performClick()
             compose.waitForIdle()
-            compose.onNodeWithText(context.getString(R.string.apply)).performClick()
+            compose.onNodeWithTag("activity_date_apply").performClick()
             compose.waitForIdle()
-            compose.onNodeWithText(context.getString(R.string.clear)).performClick()
+            compose.onNodeWithTag("activity_range_clear").performClick()
             compose.waitForIdle()
 
             // Click See more for Settings

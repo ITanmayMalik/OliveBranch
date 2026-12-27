@@ -6,6 +6,7 @@ import { completePlans, observePlan, olderSafetySections, readSafetyChecklist, s
 import { observeBrowserDocuments, openBrowserDocument, type BrowserDocument } from "../../services/MediaService";
 import { useSession } from "../../session/SessionProvider";
 import { SafeMediaViewer } from "../shared/safe_app/SafeMediaViewer";
+import { SectionBadge, sectionTint } from "../shared/safe_app/SafetyPlanPage";
 
 interface SafetyPlanEditorProps {
   plan: SafetyPlan;
@@ -99,7 +100,7 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
           </div>
           <nav className="safety-section-links" aria-label="Jump to a checklist">
             {sections.map((section) => (
-              <button key={section} type="button" onClick={() => {
+              <button key={section} type="button" className="chip" onClick={() => {
                 const checklist = document.getElementById("consultation-" + kind + "-" + section);
                 checklist?.focus({ preventScroll: true });
                 checklist?.scrollIntoView({ block: "start" });
@@ -113,8 +114,9 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
             const field = plan.fields[key];
             const items = readSafetyChecklist(field?.value ?? "");
             return (
-              <fieldset className="safety-checklist" key={key} id={"consultation-" + kind + "-" + section} tabIndex={-1}>
-                <legend>{safetySectionLabels[section]}</legend>
+              <fieldset className="safety-checklist" key={key} id={"consultation-" + kind + "-" + section} tabIndex={-1}
+                data-tint={sectionTint(section)}>
+                <legend><SectionBadge section={section} /><span>{safetySectionLabels[section]}</span></legend>
                 <p className="safety-progress">
                   {items.filter((item) => item.checked).length} of {items.length} prepared
                 </p>
@@ -165,7 +167,7 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
                     })}
                   </div>;
                 })}
-                <Button variant="quiet" disabled={session.busy || items.length >= 80} onClick={() => void session.perform(async () => {
+                <Button variant="outline" disabled={session.busy || items.length >= 80} onClick={() => void session.perform(async () => {
                   const result = await saveField(plan, key, writeSafetyChecklist([
                     ...items, { id: crypto.randomUUID(), text: "", checked: false },
                   ]));

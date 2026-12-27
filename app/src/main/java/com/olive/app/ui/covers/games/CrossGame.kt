@@ -271,7 +271,7 @@ private fun CrossBoardPage(run: GameRun, game: GameId, puzzle: CrossPuzzle, boar
                 onNext = { goTo(board.neighbour(current, forward = true)); forward = true },
                 tag = "${tagPrefix}_clue_bar",
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                 GameButton(
                     stringResource(R.string.games_cross_clues),
                     onClick = { listOpen = true },

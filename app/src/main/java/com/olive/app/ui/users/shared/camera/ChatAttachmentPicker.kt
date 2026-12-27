@@ -145,7 +145,7 @@ internal fun AttachmentPicker(
                 }
                 Text(
                     text = sheetTitle,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.focusRequester(titleFocus).focusable()
@@ -244,7 +244,7 @@ internal fun AttachmentPicker(
                                 colors = CardDefaults.outlinedCardColors(containerColor = ElevatedPaper),
                                 border = BorderStroke(0.dp, Color.Transparent),
                             ) {
-                                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(Modifier.padding(OliveSpace.sm), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                                     BlurredDocumentPreviewSurface(
                                         document = document,
                                         preview = session.documents.previewFor(document.id),
@@ -267,7 +267,7 @@ internal fun AttachmentPicker(
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
                 ) {
                     // Opens the selected photo, video, document, or camera source.
                     when (selectedCategory) {
@@ -289,11 +289,11 @@ internal fun AttachmentPicker(
                                     colors = CardDefaults.outlinedCardColors(containerColor = ElevatedPaper),
                                     border = BorderStroke(0.dp, Color.Transparent),
                                 ) {
-                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                                         Text(
                                             note.title.ifBlank { stringResource(R.string.untitled_note) },
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
                                         )
                                         if (note.body.isNotBlank()) {
                                             Text(
@@ -333,11 +333,11 @@ internal fun AttachmentPicker(
                                     colors = CardDefaults.outlinedCardColors(containerColor = ElevatedPaper),
                                     border = BorderStroke(0.dp, Color.Transparent),
                                 ) {
-                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                                         Text(
                                             incident.title.ifBlank { stringResource(R.string.incident) },
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
                                         )
                                         if (incident.body.isNotBlank()) {
                                             Text(

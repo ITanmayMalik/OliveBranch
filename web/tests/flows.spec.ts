@@ -1,57 +1,128 @@
 // Tests cover entry, sign-in, and safe-app navigation in the browser.
 import { test, expect, type Page } from "./coverageFixture";
 import AxeBuilder from "@axe-core/playwright";
-const password = "Test-password1!";
-async function onboard(page: Page, pin = "123456") {
-  await page.goto("/account/create");
-  await page.getByLabel("Username", { exact: true }).fill("website_tester");
+import { createProfile, onboard, password, settled, startAccount, toPin, unlock, welcome } from "./accountFlow";
+
+test("short desktop setup fits Create account and keeps Personal details clear", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 585 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await startAccount(page);
+  await page.getByLabel("Username", { exact: true }).fill("desktop_tester");
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByLabel("Confirm password", { exact: true }).fill(password);
-  await page
-    .getByRole("button", { name: "Create account", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Set up your profile" }),
-  ).toBeVisible();
-  await expect(page.getByLabel("Language", { exact: true })).toHaveCount(0);
-  await page.getByLabel("Full name", { exact: true }).fill("Test Person");
-  await page.getByRole("button", { name: "Choose date of birth" }).click();
-  const picker = page.getByRole("dialog", { name: "Choose date of birth" });
-  await picker.getByRole("button", { name: "2006–1997", exact: true }).click();
-  await picker.getByRole("button", { name: "2000", exact: true }).click();
-  await picker.getByRole("button", { name: "January", exact: true }).click();
-  await picker.getByRole("button", { name: "2", exact: true }).click();
-  await page.getByLabel("City", { exact: true }).fill("Edmonton");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page
-    .getByLabel("Trigger word or phrase", { exact: true })
-    .fill("moon garden");
-  await page.getByLabel("Browser PIN", { exact: true }).fill(pin);
-  await page.getByLabel("Confirm PIN", { exact: true }).fill(pin);
-  await page.getByRole("button", { name: "Open my everyday app" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Your own doorway." }),
-  ).toBeVisible();
-  const link = await page
-    .getByRole("textbox", { name: "Your personal entry link" })
-    .inputValue();
-  expect(link).toMatch(/\/entry#[A-Za-z0-9_-]{43}$/);
-  return link;
+  await page.evaluate(() => document.fonts.ready);
+  const submit = page.getByRole("button", { name: "Create account", exact: true });
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(585);
+  await submit.click();
+  await expect(page.getByRole("heading", { name: "Personal details" })).toBeVisible();
+  const details = page.locator('[data-page="details"]');
+  const chain = page.getByTestId("appearance-pull-chain");
+  await expect(chain).toBeVisible();
+  const bounds = await chain.boundingBox();
+  expect(await page.locator(".setup-page, .setup-page *").evaluateAll(elements =>
+    elements.filter(el => /auto|scroll/.test(getComputedStyle(el).overflowY) &&
+      el.scrollHeight > el.clientHeight + 1).map(el => el.className),
+  )).toEqual([]);
+  const controls = details.locator("input:visible, textarea, button:visible");
+  await expect(details.locator('[name="fullName"]')).toBeVisible();
+  expect(await controls.evaluateAll((elements, box) => elements.filter(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.left < box.x + box.width && rect.right > box.x &&
+      rect.top < box.y + box.height && rect.bottom > box.y;
+  }).map(el => el.outerHTML.split(">")[0]), bounds!)).toEqual([]);
+  const row = details.locator('[name="fullName"], .birthday-field > button, [name="email"]');
+  const sizes = await row.evaluateAll(elements => elements.map(el => {
+    const { top, height } = el.getBoundingClientRect();
+    return [top, height];
+  }));
+  expect(sizes).toEqual([sizes[0], sizes[0], sizes[0]]);
+});
+
+test("phone setup keeps Finish above Quick Exit before scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await startAccount(page);
+  await createProfile(page, "phone_tester");
+  await toPin(page);
+  // "Create a PIN" ends with Continue, "Repeat your PIN" with Finish. Both must stay in sight.
+  const finish = page.locator(".setup-controls").getByRole("button", { name: /^(Continue|Finish)$/ });
+  const exit = page.getByRole("button", { name: "Quick Exit", exact: true });
+  for (const [width, height, repeating] of [[390, 800], [360, 740], [320, 700], [390, 800, true], [360, 740, true], [320, 700, true]] as const) {
+    if (repeating && width === 390) {
+      await page.getByLabel("Browser PIN", { exact: true }).fill("482615");
+      await finish.click();
+      await expect(page.getByRole("heading", { name: "Repeat your PIN" })).toBeVisible();
+      await expect(finish).toHaveText("Finish");
+    }
+    await page.setViewportSize({ width, height });
+    await expect(exit).toBeInViewport({ ratio: 1 });
+    await expect(finish).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    const box = (await finish.boundingBox())!;
+    expect(box.y + box.height).toBeLessThan((await exit.boundingBox())!.y);
+    const pad = (await page.getByRole("group", { name: "PIN keypad" }).boundingBox())!;
+    expect(pad.y + pad.height).toBeLessThan(box.y);
+  }
+});
+
+for (const scenario of ["offline", "immediate close"]) {
+  test(`sign out (${scenario}) leaves no browser PIN`, async ({ page, context }) => {
+    const link = await onboard(page);
+    const signOut = page.getByRole("button", { name: "Sign out", exact: true });
+    const enrolled = (tab: Page) => tab.evaluate(async () => {
+      const { database } = await import("/src/services/LocalDataStore.ts");
+      return Boolean(await (await database).get("device", "current"));
+    });
+    expect(await enrolled(page)).toBe(true);
+    if (scenario === "offline") {
+      await context.setOffline(true);
+      await signOut.click();
+      await expect.poll(() => enrolled(page)).toBe(false);
+      await context.setOffline(false);
+    } else {
+      await signOut.click({ noWaitAfter: true });
+      await page.close();
+    }
+    const reopened = await context.newPage();
+    await reopened.goto(link);
+    await expect(reopened.getByRole("heading", { name: "Welcome" })).toBeVisible();
+    expect(await enrolled(reopened)).toBe(false);
+    await expect(reopened.getByLabel("Browser PIN", { exact: true })).toHaveCount(0);
+    await expect(reopened.getByRole("heading", { name: "Your Safe Space" })).toHaveCount(0);
+  });
 }
-async function unlock(page: Page, link: string) {
+
+test("five wrong PINs lock for 30 seconds then a minute", async ({ page }) => {
+  const link = await onboard(page);
+  await page.clock.install();
   await page.goto(link);
-  await expect(page.getByLabel("Browser PIN", { exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
-  await page.getByLabel("Browser PIN", { exact: true }).fill("123456");
-  await page.getByRole("button", { name: "Unlock", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Your Safe Space" }),
-  ).toBeVisible();
-}
+  const input = page.getByLabel("Browser PIN", { exact: true });
+  const submit = page.getByRole("button", { name: "Unlock", exact: true });
+  await expect(input).toBeEnabled();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
+  for (const duration of [30, 60]) {
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      await input.fill("999999");
+      await submit.click();
+      await expect(input).toHaveValue("");
+      if (attempt < 5) await expect(page.getByRole("alert")).toContainText("Incorrect PIN");
+      await expect(page.getByRole("heading", { name: "Your Safe Space" })).toHaveCount(0);
+    }
+    await expect(page.locator("#pin-delay")).toContainText(duration === 30 ? "0:30" : "1:00");
+    await page.clock.fastForward(duration * 1000 - 1);
+    await expect(input).toBeDisabled();
+    await expect(submit).toBeDisabled();
+    await page.clock.fastForward(1001);
+    await expect(input).toBeEnabled();
+  }
+  await page.clock.resume();
+  await unlock(page, link);
+});
+
 test("account settings validate new credentials and rotate only a confirmed entry link", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const link = await onboard(page);
-  await page.getByRole("button", { name: "Continue to my cover" }).click();
+  await page.getByRole("button", { name: "Quick Exit" }).click();
   await expect(page.getByRole("heading", { name: "Nature Pairs" })).toBeVisible();
   await unlock(page, link);
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
@@ -86,7 +157,7 @@ test("account settings validate new credentials and rotate only a confirmed entr
 
 test("browser PIN supports a short PIN on a narrow screen", async ({ page }) => {
   const link = await onboard(page, "3456");
-  await page.getByRole("button", { name: "Continue to my cover" }).click();
+  await page.getByRole("button", { name: "Quick Exit" }).click();
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto(link);
   const pin = page.getByLabel("Browser PIN", { exact: true });
@@ -98,29 +169,50 @@ test("browser PIN supports a short PIN on a narrow screen", async ({ page }) => 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
   const unlockButton = page.getByRole("button", { name: "Unlock", exact: true });
   await expect(unlockButton).toBeDisabled();
-  await page.getByText("Use on-screen keypad", { exact: true }).click();
   const keypad = page.getByRole("group", { name: "PIN keypad" });
-  for (const digit of ["3", "4", "5", "7"]) {
+  for (const digit of ["3", "4", "5"]) {
     await keypad.getByRole("button", { name: digit, exact: true }).click();
   }
   await keypad.getByRole("button", { name: "Delete digit" }).click();
   await expect(unlockButton).toBeDisabled();
-  await pin.fill("3456");
+  await expect(page.locator(".pin-dot.filled")).toHaveCount(2);
+  // A pasted PIN waits for Unlock or Enter.
+  await pin.fill("3457");
   await expect(page.locator(".pin-dot.filled")).toHaveCount(4);
+  await expect(unlockButton).toBeEnabled();
   await pin.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("4 attempts remaining");
+  // The last digit from the pad unlocks by itself.
+  for (const digit of ["3", "4", "5", "6"]) {
+    await keypad.getByRole("button", { name: digit, exact: true }).click();
+  }
   await expect(page.getByRole("heading", { name: "Your Safe Space" })).toBeVisible();
 });
 test("incident entry can be edited, pinned, found and restored from trash", async ({ page }) => {
   const link = await onboard(page);
-  await page.getByRole("button", { name: "Continue to my cover" }).click();
+  await page.getByRole("button", { name: "Quick Exit" }).click();
   await expect(page.getByRole("heading", { name: "Nature Pairs" })).toBeVisible();
   await unlock(page, link);
-  await page.getByRole("main").getByRole("button", { name: "Notes & incidents", exact: true }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Notes & incidents", exact: true }).click();
   await page.getByRole("button", { name: "New incident" }).click();
   await expect(page.getByRole("tab", { name: "Incident" })).toHaveAttribute("aria-selected", "true");
   await page.getByLabel("Title (optional)").fill("Synthetic incident");
-  await page.getByLabel("Date of incident").fill("2026-05-15");
-  await page.getByLabel("Approx. time of incident").fill("13:20");
+  await page.getByLabel("Date of incident").click();
+  const calendar = page.getByRole("dialog", { name: "Choose a date" });
+  await calendar.getByRole("button", { name: /choose month and year/ }).click();
+  await calendar.getByRole("button", { name: /, choose year$/ }).click();
+  await calendar.getByRole("button", { name: "2026", exact: true }).click();
+  await calendar.getByRole("button", { name: "May 2026", exact: true }).click();
+  await calendar.getByRole("gridcell", { name: "Friday, May 15, 2026" }).click();
+  await calendar.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByLabel("Approx. time of incident").click();
+  const wheels = page.getByRole("dialog", { name: "Choose a time" });
+  for (const [wheel, keys] of [["Hour", "1"], ["Minute", "20"], ["AM or PM", "p"]]) {
+    await wheels.getByRole("listbox", { name: wheel }).focus();
+    await page.keyboard.type(keys);
+  }
+  await wheels.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.getByLabel("Approx. time of incident")).toContainText("1:20 PM");
   await page.getByLabel("Location of incident").fill("Synthetic location");
   await page.getByLabel("Incident details (required)").fill("First version");
   await page.getByRole("button", { name: "Save entry" }).click();
@@ -132,7 +224,7 @@ test("incident entry can be edited, pinned, found and restored from trash", asyn
   await expect(page.getByText("First version")).toHaveCount(0);
   await page.getByRole("button", { name: "Show Synthetic incident" }).click();
   await page.getByRole("button", { name: /Synthetic incident First version/ }).click();
-  await expect(page.getByLabel("Date of incident")).toHaveValue("2026-05-15");
+  await expect(page.getByLabel("Date of incident")).toContainText("Fri, May 15, 2026");
   await expect(page.getByLabel("Location of incident")).toHaveValue("Synthetic location");
   await page.getByLabel("Incident details (required)").fill("Revised body");
   await page.getByRole("button", { name: "Save entry" }).click();
@@ -151,9 +243,9 @@ test("incident entry can be edited, pinned, found and restored from trash", asyn
 test("incident pin loads and keeps the selected location when address lookup is unavailable", async ({ page }) => {
   await page.route("**/api/locations?**", (route) => route.fulfill({ status: 503, json: {} }));
   const link = await onboard(page);
-  await page.getByRole("button", { name: "Continue to my cover" }).click();
+  await page.getByRole("button", { name: "Quick Exit" }).click();
   await unlock(page, link);
-  await page.getByRole("main").getByRole("button", { name: "Notes & incidents", exact: true }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Notes & incidents", exact: true }).click();
   await page.getByRole("button", { name: "New incident", exact: true }).click();
   await page.getByRole("button", { name: "Choose incident location on map" }).click();
 
@@ -183,7 +275,7 @@ test("account creation enforces current credential rules before onboarding", asy
   page,
 }) => {
   await page.clock.setFixedTime(new Date(2026, 10, 17, 12));
-  await page.goto("/account/create");
+  await startAccount(page);
   const username = page.getByLabel("Username", { exact: true });
   const passwordField = page.getByLabel("Password", { exact: true });
   const confirmation = page.getByLabel("Confirm password", { exact: true });
@@ -203,42 +295,39 @@ test("account creation enforces current credential rules before onboarding", asy
   await confirmation.fill(password);
   await submit.click();
   await expect(
-    page.getByRole("heading", { name: "Set up your profile" }),
+    page.getByRole("heading", { name: "Personal details" }),
   ).toBeVisible();
   await page.getByLabel("Full name", { exact: true }).fill("Test Person");
-  await page.getByLabel("City", { exact: true }).fill("Edmonton");
   await page.getByRole("button", { name: "Choose date of birth" }).click();
   const picker = page.getByRole("dialog", { name: "Choose date of birth" });
-  const option = (name: string) => picker.getByRole("button", { name, exact: true });
-  await expect(option("2016–2007")).toBeVisible();
-  await expect(option("1926")).toHaveCount(0);
-  await option("2026–2017").click();
-  await option("2026").click();
-  await expect(option("December")).toHaveCount(0);
-  await option("November").click();
-  await expect(option("18")).toHaveCount(0);
-  await option("17").click();
+  const wheel = (name: string) => picker.getByRole("listbox", { name });
+  const option = (list: string, name: string) => wheel(list).getByRole("option", { name, exact: true });
+  const done = picker.getByRole("button", { name: "Done", exact: true });
+  await expect(wheel("Month")).toBeFocused();
+  await expect(option("Year", "1926")).toHaveCount(0);
+  await expect(option("Year", "2027")).toHaveCount(0);
+  await wheel("Year").press("End");
+  await expect(option("Month", "December")).toHaveCount(0);
+  await wheel("Month").pressSequentially("nov");
+  await expect(option("Day", "18")).toHaveCount(0);
+  await wheel("Day").press("End");
+  await done.click();
   await expect(page.locator('input[name="dob"]')).toHaveValue("2026-11-17");
   await page.getByRole("button", { name: /November 17, 2026/ }).click();
-  await option("1936–1927").click();
-  await expect(picker.getByRole("button", { name: /^\d{4}$/ })).toHaveText(
-    Array.from({ length: 10 }, (_, i) => String(1936 - i)),
-  );
-  await option("Back").click();
-  await option("2006–1997").click();
-  await expect(picker.getByRole("button", { name: /^\d{4}$/ })).toHaveText(
-    Array.from({ length: 10 }, (_, i) => String(2006 - i)),
-  );
-  await option("2001").click();
-  await option("February").click();
-  await expect(option("29")).toHaveCount(0);
-  await option("Back").click();
-  await option("Back").click();
-  await option("2000").click();
-  await option("February").click();
-  await option("29").click();
+  await wheel("Year").press("Home");
+  await expect(picker.locator(".birthday-date")).toHaveText("November 17, 1927");
+  await page.keyboard.press("Escape");
+  await expect(page.locator('input[name="dob"]')).toHaveValue("2026-11-17");
+  await page.getByRole("button", { name: /November 17, 2026/ }).click();
+  await wheel("Month").press("2");
+  await wheel("Year").pressSequentially("2001");
+  await expect(option("Day", "28")).toHaveCount(1);
+  await expect(option("Day", "29")).toHaveCount(0);
+  await option("Year", "2000").click();
+  await wheel("Day").press("End");
+  await done.click();
   await expect(page.locator('input[name="dob"]')).toHaveValue("2000-02-29");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await toPin(page);
   await expect(page.getByLabel("Browser PIN", { exact: true })).toBeVisible();
 });
 // Inputs: the values in this case. Expected: plain domain and guessed private paths show Little Grove.
@@ -258,9 +347,9 @@ test("plain domain and guessed private paths show Little Grove", async ({
 
 test("hotlines filter by province, city, type, and phone number", async ({ page }) => {
   const link = await onboard(page);
-  await page.getByRole("button", { name: "Continue to my cover" }).click();
+  await page.getByRole("button", { name: "Quick Exit" }).click();
   await unlock(page, link);
-  await page.getByRole("main").getByRole("button", { name: "Hotlines", exact: true }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Hotlines", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Support hotlines and shelters" })).toBeVisible();
   await page.getByLabel("Province or territory").selectOption("AB");
   await page.getByLabel("City").selectOption("Edmonton");
@@ -281,14 +370,14 @@ test("account onboarding, unique-link gate, encrypted notes, contact CRUD, setti
   page,
 }) => {
   const link = await onboard(page);
-  await page.getByRole("button", { name: "Continue to my cover" }).click();
+  await page.getByRole("button", { name: "Quick Exit" }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/");
   await expect(
     page.locator(".grove-games"),
   ).toBeVisible();
   await unlock(page, link);
-  await page.getByRole("main").getByRole("button", { name: "Notes & incidents", exact: true }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Notes & incidents", exact: true }).click();
   await page.getByRole("button", { name: "New note", exact: true }).click();
   await page.getByLabel("Title (optional)").fill("Private fixture note");
   await page
@@ -369,8 +458,10 @@ test("returning account opens the PIN gate at the root URL without revealing pri
   page,
 }) => {
   await onboard(page);
-  await page.getByRole("button", { name: "Continue to my cover" }).click();
-  await page.goto("/account/sign-in");
+  await page.getByRole("button", { name: "Quick Exit" }).click();
+  await welcome(page);
+  await page.getByRole("button", { name: "Sign in to an existing account" }).click();
+  await expect(page.getByRole("button", { name: "Forgot your PIN?" })).toBeVisible();
   await page.getByLabel("Username", { exact: true }).fill("website_tester");
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -388,7 +479,7 @@ test("returning account opens the PIN gate at the root URL without revealing pri
 
 test("a browser enrollment with a phone cover migrates to its own game field", async ({ page }) => {
   const link = await onboard(page);
-  await page.getByRole("button", { name: "Continue to my cover" }).click();
+  await page.getByRole("button", { name: "Quick Exit" }).click();
   await page.evaluate(async () => {
     const { database } = await import("/src/services/LocalDataStore.ts");
     const db = await database;
@@ -413,7 +504,7 @@ test("personal links can be rotated and wrong PINs do not reveal private data", 
   page,
 }) => {
   const original = await onboard(page);
-  await page.getByRole("button", { name: "Continue to my cover" }).click();
+  await page.getByRole("button", { name: "Quick Exit" }).click();
   await page.goto(original);
   await page.getByLabel("Browser PIN", { exact: true }).fill("999999");
   await page.getByRole("button", { name: "Unlock", exact: true }).click();
@@ -448,7 +539,7 @@ test("Quick Exit cancels an in-flight PIN operation and idle dialog autofocus do
   page,
 }) => {
   const link = await onboard(page);
-  await page.getByRole("button", { name: "Continue to my cover" }).click();
+  await page.getByRole("button", { name: "Quick Exit" }).click();
   await page.goto(link);
   await page.getByLabel("Browser PIN", { exact: true }).fill("123456");
   await page
@@ -589,6 +680,7 @@ test("public game and account screens meet core accessibility checks", async ({
   for (const path of ["/", "/account/create", "/account/sign-in", "/admin", "/get"]) {
     await page.goto(path);
     await expect(page.locator("h1,h2").first()).toBeVisible();
+    await settled(page);
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
       .analyze();
@@ -627,6 +719,7 @@ test("signed-in safe app pages meet core accessibility checks", async ({
     if (section !== "Home") {
       await navigation.getByRole("button", { name: section, exact: true }).click();
     }
+    await settled(page);
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
       .analyze();

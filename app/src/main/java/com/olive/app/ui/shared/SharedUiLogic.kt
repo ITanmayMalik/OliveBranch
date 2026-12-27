@@ -211,6 +211,41 @@ internal fun saveAppearanceMode(context: Context, mode: AppearanceMode) {
 }
 
 /**
+ * Decides when a held chain clicks. The first pull has to pass the threshold. After that, moving back up a little
+ * readies it, and the next pull down clicks again, so a held chain works like a real light.
+ *
+ * @param thresholdPx Stretch in pixels that the first pull needs.
+ */
+internal class PullChainLatch(private val thresholdPx: Float) {
+    private var first = true
+    private var ready = true
+    private var low = 0f
+    private var high = 0f
+
+    /**
+     * Takes the chain's current stretch and reports whether it clicked just now.
+     */
+    fun move(stretchPx: Float): Boolean {
+        if (ready) {
+            low = minOf(low, stretchPx)
+            val clicked = if (first) stretchPx >= thresholdPx else stretchPx - low >= thresholdPx * 0.55f
+            if (clicked) {
+                first = false
+                ready = false
+                high = stretchPx
+            }
+            return clicked
+        }
+        high = maxOf(high, stretchPx)
+        if (high - stretchPx >= thresholdPx * 0.4f) {
+            ready = true
+            low = stretchPx
+        }
+        return false
+    }
+}
+
+/**
  * Checks whether system animator motion is enabled on this device.
  *
  * @param context Android context used to query system animator settings.

@@ -1,0 +1,90 @@
+/* Minesweeper: a lawn over warm soil, with beetles for mines. */
+.puzzle-game[data-game="mines"] {
+  --tint: #d3e9ea;
+  --lawn: #90cf76; --lawn-odd: #7dbd63; --lawn-edge: #5a9a48; --lawn-over: #a2da8a; --frame: #2f6b3a;
+  --soil: #f6ebd8; --soil-odd: #efe1ca; --pole: #20402a; --cloth: #b3201a;
+  --n1: #0b5cad; --n2: #00695c; --n3: #b02a10; --n4: #5c2d9c; --n5: #7a3b00; --n6: #00667a; --n7: #1b1b1b; --n8: #8a1457;
+}
+:root[data-theme="dark"] .puzzle-game[data-game="mines"] {
+  --tint: #143a44;
+  --lawn: #2a7347; --lawn-odd: #205e38; --lawn-edge: #174a2b; --lawn-over: #348555; --frame: #0f3a22;
+  --soil: #46301f; --soil-odd: #3d2919; --pole: #f3fbef; --cloth: #ffab96;
+  --n1: #9accff; --n2: #7fe6b4; --n3: #ffab96; --n4: #dcbcff; --n5: #ffd36e; --n6: #7be4f0; --n7: #ffffff; --n8: #ffb0d8;
+}
+/* This board always fits its box, so even the shortest phone needs no scrolling. */
+.grove-site .grove-site-body[data-open="true"]:has(> .grove-play[data-game="mines"]) { overflow: hidden; }
+.grove-site .grove-site-body[data-open="true"] > .grove-play[data-game="mines"] { height: auto; }
+
+.puzzle-game[data-game="mines"] .puzzle-stage { padding: 6px; animation: none; }
+.mines-view { max-width: 100%; max-height: 100%; overflow: hidden; border-radius: 14px; }
+.mines-view[data-slides="true"] { overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.mines-view[data-slides="true"]::-webkit-scrollbar { display: none; }
+.mines-board {
+  display: grid; grid-template-columns: repeat(var(--cols), var(--s)); width: max-content; padding: 4px; border-radius: 14px; background: var(--frame);
+  touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; animation: puzzle-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+.puzzle-stage .mine {
+  position: relative; display: grid; place-items: center; width: var(--s); height: var(--s); min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0;
+  background: var(--soil); font: 850 calc(var(--s) * 0.62)/1 system-ui, sans-serif; touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent;
+}
+.puzzle-stage .mine[data-odd] { background: var(--soil-odd); }
+/* The lawn lies on top. Opening a square lifts it away, later the further it is from the click. */
+.mine::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; background: var(--lawn); box-shadow: inset 0 calc(var(--s) * -0.09) 0 var(--lawn-edge);
+  transition: transform 220ms var(--d) cubic-bezier(0.4, 0, 0.7, 0.4), opacity 220ms var(--d) ease-in, border-radius 160ms var(--d), background 120ms;
+}
+.mine[data-odd]::before { background: var(--lawn-odd); }
+.mine:is([data-show="open"], [data-show="beetle"], [data-show="hit"])::before { transform: scale(0.35) rotate(20deg); opacity: 0; border-radius: 40%; pointer-events: none; }
+@media (hover: hover) { .mine:is([data-show="covered"], [data-show="flag"]):hover::before { background: var(--lawn-over); } }
+.mine[data-show="covered"]:active::before { background: var(--lawn-over); box-shadow: none; }
+.mines-board:is([data-status="won"], [data-status="lost"]) .mine { cursor: default; }
+.puzzle-stage .mine:focus-visible { z-index: 3; outline: 3px solid var(--ink); outline-offset: -3px; box-shadow: 0 0 0 2px var(--white); }
+
+.mine b { font-weight: 850; }
+.mine [data-n="1"] { color: var(--n1); } .mine [data-n="2"] { color: var(--n2); } .mine [data-n="3"] { color: var(--n3); } .mine [data-n="4"] { color: var(--n4); }
+.mine [data-n="5"] { color: var(--n5); } .mine [data-n="6"] { color: var(--n6); } .mine [data-n="7"] { color: var(--n7); } .mine [data-n="8"] { color: var(--n8); }
+
+.mine > svg { position: relative; z-index: 2; width: 82%; height: 82%; pointer-events: none; }
+.mine-flag { transform-origin: 35% 90%; animation: mine-flag 260ms cubic-bezier(0.2, 0.9, 0.3, 1.6); }
+.mine-flag .pole { fill: var(--pole); } .mine-flag .cloth { fill: var(--cloth); }
+.mine[data-show="wrong"]::after { content: ""; position: absolute; z-index: 3; width: 92%; height: 12%; border-radius: 99px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--white); rotate: -45deg; animation: puzzle-fade 200ms 400ms both; }
+.mine-beetle .legs { fill: none; stroke: #2a1c1a; stroke-width: 2.6; stroke-linecap: round; } .mine-beetle .head { fill: #2a1c1a; } .mine-beetle .shell { fill: #d63a2f; } .mine-beetle .seam { fill: none; stroke: #2a1c1a; stroke-width: 2; }
+:root[data-theme="dark"] .mine-beetle .legs { stroke: #f7e6d6; } :root[data-theme="dark"] .mine-beetle > .head { fill: #f7e6d6; } :root[data-theme="dark"] .mine-beetle .shell { fill: #ff7565; }
+.mine .mine-beetle { animation: mine-pop 300ms var(--d) cubic-bezier(0.2, 0.9, 0.3, 1.5) both; }
+.puzzle-stage .mine[data-show="hit"] { background: #ffc23d; } .mine[data-show="hit"] .mine-beetle { animation: mine-wake 520ms cubic-bezier(0.3, 0.7, 0.4, 1); }
+.puzzle-stage .mine[data-show="hit"] .mine-beetle .legs { stroke: #2a1c1a; } .puzzle-stage .mine[data-show="hit"] .mine-beetle > .head { fill: #2a1c1a; } .puzzle-stage .mine[data-show="hit"] .mine-beetle .shell { fill: #d63a2f; }
+.mine .mine-flower { width: 90%; height: 90%; animation: mine-bloom 520ms var(--d) cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
+.mine-flower .petals { fill: #fff; } .mine-flower .heart { fill: #e39a12; }
+[data-tint="1"] .petals { fill: #d6457f; } [data-tint="1"] .heart, [data-tint="2"] .heart { fill: #ffe08a; } [data-tint="2"] .petals { fill: #7447c4; } [data-tint="3"] .petals { fill: #ffd95e; } [data-tint="3"] .heart { fill: #9a4a10; }
+/* A tap during the ending jumps to its last picture. */
+.mines-board[data-settled="true"] .mine > svg, .mines-board[data-settled="true"] .mine::before { transition: none; animation: none; }
+
+/* Fills up under a finger that is held down, until the flag stands. */
+.mine[data-hold]::after { content: ""; position: absolute; z-index: 2; width: 84%; height: 84%; border-radius: 50%; background: var(--cloth); animation: mine-hold 240ms 80ms linear both; pointer-events: none; }
+
+.mines-switch { position: absolute; top: 8px; left: 8px; z-index: 4; min-height: 44px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--white); color: var(--ink); font: 700 1rem system-ui, sans-serif; }
+.mines-switch[aria-pressed="true"] { background: var(--olive); color: var(--on-olive); }
+.mines-switch:not(:focus-visible) { width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+
+/* The board has already shown its ending, so the card comes at once. */
+.puzzle-game[data-game="mines"] .puzzle-result-wrap { animation-delay: 0ms; } .puzzle-game[data-game="mines"] .puzzle-result { animation-delay: 40ms; }
+.puzzle-game[data-game="mines"] .puzzle-stars svg:nth-child(1) { animation-delay: 260ms; } .puzzle-game[data-game="mines"] .puzzle-stars svg:nth-child(2) { animation-delay: 400ms; } .puzzle-game[data-game="mines"] .puzzle-stars svg:nth-child(3) { animation-delay: 540ms; }
+.puzzle-game[data-game="mines"] .puzzle-confetti i { animation-delay: 300ms; }
+.puzzle-result > .mine-beetle { width: 64px; height: 64px; }
+
+@keyframes mine-flag { from { opacity: 0; transform: translateY(-35%) scale(1.5); } }
+@keyframes mine-hold { from { opacity: 0; transform: scale(0.1); } to { opacity: 0.75; transform: none; } }
+@keyframes mine-pop { from { opacity: 0; transform: scale(0.2); } }
+@keyframes mine-wake { 25% { transform: scale(1.35) rotate(-10deg); } 55% { transform: scale(1.2) rotate(10deg); } }
+@keyframes mine-bloom { from { opacity: 0; transform: scale(0) rotate(-120deg); } }
+/* The long name leaves room for the buttons beside it. */
+@media (max-width: 22rem) { .grove-play[data-game="mines"] .play-bar { gap: 4px; } .grove-play[data-game="mines"] .play-bar h1 { font-size: 0.875rem; } }
+@media (max-height: 27rem) and (min-aspect-ratio: 1001/1000) {
+  .grove-play[data-game="mines"] { --side: 13rem; } .grove-play[data-game="mines"] .play-bar { gap: 4px; } .grove-play[data-game="mines"] .play-bar h1 { flex: 1; font-size: 0.875rem; }
+}
+/* Short windows: a smaller card, so nothing in it needs scrolling. */
+@media (max-height: 39rem) {
+  .puzzle-game[data-game="mines"] .puzzle-result-wrap { padding: 8px; } .puzzle-game[data-game="mines"] .puzzle-result { gap: 4px; padding: 12px 16px 4px; width: min(100%, 19rem); }
+  .puzzle-game[data-game="mines"] .puzzle-stars svg { width: 36px; height: 36px; } .puzzle-game[data-game="mines"] .puzzle-result > .mine-beetle { width: 48px; height: 48px; }
+  .puzzle-game[data-game="mines"] .puzzle-result .button { margin-top: 4px; }
+}

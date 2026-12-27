@@ -338,7 +338,7 @@ internal fun BreathPhaseText(
         words,
         modifier = modifier.fillMaxWidth().graphicsLayer { alpha = fade.value }.testTag("${tagPrefix}_phase")
             .semantics { liveRegion = LiveRegionMode.Polite },
-        style = style ?: MaterialTheme.typography.headlineSmall,
+        style = style ?: MaterialTheme.typography.headlineMedium,
         textAlign = TextAlign.Center,
     )
 }
@@ -361,7 +361,7 @@ internal fun BreathingToggle(
     Button(
         onClick = onToggle,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("${tagPrefix}_toggle"),
+        modifier = Modifier.fillMaxWidth().heightIn(min = OliveSpace.control).testTag("${tagPrefix}_toggle"),
     ) {
         Icon(
             when (state) {
@@ -370,7 +370,7 @@ internal fun BreathingToggle(
                 BreathingState.Complete -> Icons.Outlined.Refresh
             },
             contentDescription = null,
-            modifier = Modifier.padding(end = OliveSpace.sm).size(20.dp),
+            modifier = Modifier.padding(end = OliveSpace.sm).size(OliveSpace.xl),
         )
         Text(stringResource(when (state) {
             BreathingState.Ready -> R.string.zen_begin
@@ -404,17 +404,17 @@ internal fun GroundingSteps(active: Boolean = true, tagPrefix: String = "groundi
     OliveSection(Modifier.fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth().padding(OliveSpace.xl),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         ) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
-                OliveIconBadge(Icons.Outlined.Spa, OliveTileColor.Teal, 36.dp)
+                OliveIconBadge(Icons.Outlined.Spa, OliveTileColor.Teal, OliveSpace.chapter)
                 if (!done) Text(
                     stringResource(R.string.home_ground_progress, step + 1, groundingSteps.size),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -439,11 +439,11 @@ internal fun GroundingSteps(active: Boolean = true, tagPrefix: String = "groundi
             }
         },
         enabled = active,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("${tagPrefix}_next"),
+        modifier = Modifier.fillMaxWidth().heightIn(min = OliveSpace.control).testTag("${tagPrefix}_next"),
     ) { Text(stringResource(if (done) R.string.home_ground_again else R.string.home_ground_next)) }
     if (step > 0 && !done) TextButton(
         onClick = { step-- },
         enabled = active,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = OliveSpace.control),
     ) { Text(stringResource(R.string.home_ground_back)) }
 }

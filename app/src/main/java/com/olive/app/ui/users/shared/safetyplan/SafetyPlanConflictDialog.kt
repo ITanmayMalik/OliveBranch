@@ -130,7 +130,7 @@ internal fun SafetyConflictDialog(key: String, mine: String, incoming: String, e
                     Surface(
                         Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 52.dp)
+                            .heightIn(min = 56.dp)
                             .olivePress(source, enabled)
                             .oliveLayer(OliveLevel.Group, choiceShape, rim = !selected)
                             .selectable(

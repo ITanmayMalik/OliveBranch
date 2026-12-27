@@ -1,12 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Leave room for launcher masks and shift the artwork slightly left to center the leaf. -->
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:insetLeft="13%"
-    android:insetTop="15%"
-    android:insetRight="17%"
-    android:insetBottom="15%">
-    <bitmap
-        android:filter="true"
-        android:gravity="fill"
-        android:src="@drawable/fitness_launcher_art" />
-</inset>
+<!-- An F made of two leaves, sized to stay inside every launcher mask. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="384"
+    android:viewportHeight="384">
+    <group
+        android:scaleX="0.196"
+        android:scaleY="0.196"
+        android:translateX="60"
+        android:translateY="68.3">
+        <path
+            android:fillColor="#1F6B34"
+            android:pathData="M320,787C300,540 450,300 740,300C870,300 975,285 1031,228C1040,390 950,508 780,508H690C500,508 365,620 320,787Z" />
+        <path
+            android:fillColor="#2F9A4C"
+            android:pathData="M316,965C312,740 460,582 700,582C800,582 880,565 932,520C930,680 830,777 680,777H640C480,777 500,1034 352,1034C325,1034 314,1005 316,965Z" />
+    </group>
+</vector>

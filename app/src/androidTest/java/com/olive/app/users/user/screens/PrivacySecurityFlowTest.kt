@@ -193,12 +193,14 @@ class PrivacySecurityFlowTest : OliveUiTestBase() {
             bytes.contains("test-password-123")
         )
 
-        compose.onNodeWithTag("activity_list").performScrollToNode(hasTestTag("activity_from"))
-        click("activity_from")
-        compose.onNodeWithTag("activity_from_calendar").assertExists()
-        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithTag("activity_list").performScrollToNode(hasTestTag("activity_range"))
+        click("activity_range")
+        compose.onNodeWithTag("activity_calendar").assertExists()
+        compose.onNodeWithTag("activity_quick_0").performClick()
+        compose.onNodeWithTag("activity_from").performScrollTo().performClick()
         compose.onNodeWithTag("activity_from_clock").assertExists()
-        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithTag("activity_time_apply_leave").performClick()
+        compose.onNodeWithTag("activity_date_apply").performClick()
     }
 
     // Checks the background and in flight unlock never reopen safe area step with the test's sample data.

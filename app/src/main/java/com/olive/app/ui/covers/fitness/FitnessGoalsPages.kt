@@ -208,7 +208,7 @@ private fun QuestionnaireEntryCard(enabled: Boolean, onOpen: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
             FitIconBadge(Icons.Outlined.Flag, FitTone.Leaf, size = 44.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FitSpace.xs)) {
                 Text(
                     stringResource(R.string.fitness_questionnaire_recalculate_title),
                     style = MaterialTheme.typography.titleMedium,

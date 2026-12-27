@@ -1,85 +1,61 @@
 // The public cover owns no private session; private entry opens a fresh document.
-import { useRef, useState } from "react";
-import { Leaf, Sprout } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CircleUserRound } from "lucide-react";
 import { ThemePullChain } from "../components/AppearanceSettings";
 import Game from "./covers/OliveGamesCover";
+import GroveAccount from "./GroveAccount";
+
+/** The account page has its own step in the browser history, so Back returns to the game that was open. */
+const onAccount = () => (window.history.state as { groveAccount?: boolean } | null)?.groveAccount === true;
+
+/** Two clicks count as one double click only this close together. A later one starts over. */
+const DOUBLE_CLICK_MS = 450;
 
 export default function PublicCoverPage({ onPrivateEntry }: { onPrivateEntry: () => void }) {
-  const [accountOpen, setAccountOpen] = useState(false);
+  const [account, setAccount] = useState(onAccount);
   const lastOliveTap = useRef(0);
+  const goingBack = useRef(false);
   const tapOlive = () => {
     const now = Date.now();
-    if (now - lastOliveTap.current > 1500) {
+    if (now - lastOliveTap.current > DOUBLE_CLICK_MS) {
       lastOliveTap.current = now;
       return;
     }
     lastOliveTap.current = 0;
+    // Whoever comes back to the cover sees the games, not this page.
+    window.history.replaceState(null, "");
     onPrivateEntry();
   };
+
+  useEffect(() => {
+    const move = () => { goingBack.current = false; setAccount(onAccount()); };
+    window.addEventListener("popstate", move);
+    return () => window.removeEventListener("popstate", move);
+  }, []);
+
+  function open() {
+    if (account) return;
+    window.history.pushState({ groveAccount: true }, "");
+    setAccount(true);
+  }
+  function back() {
+    if (goingBack.current) return;
+    goingBack.current = true;
+    window.history.back();
+  }
   return (
-    <main
-      id="main"
-      className="cover-container game-cover"
-    >
-      <div className="cover-top-bar" data-settings-header="true">
+    <div className="cover-container game-cover grove-site">
+      <header className="cover-top-bar" data-settings-header="true">
         <span className="cover-brand">
-          <span className="grove-brand-mark" aria-hidden="true">
-            <Sprout size={20} strokeWidth={1.75} />
-          </span>
+          <img src="/icons/game.svg" width={32} height={32} alt="" className="grove-mark" />
           Little Grove
         </span>
-        <nav
-          className="cover-account-tabs"
-          role="tablist"
-          aria-label="Little Grove pages"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!accountOpen}
-            aria-controls="cover-display-panel"
-            onClick={() => setAccountOpen(false)}
-          >
-            Game
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={accountOpen}
-            aria-controls="cover-account-panel"
-            onClick={() => setAccountOpen(true)}
-          >
-            Account
-          </button>
-        </nav>
-        <ThemePullChain />
-      </div>
-      <div
-        id="cover-display-panel"
-        className="cover-tab-panel"
-        role="tabpanel"
-        hidden={accountOpen}
-      >
-        <Game />
-      </div>
-      <section
-        id="cover-account-panel"
-        className="cover-account-panel"
-        role="tabpanel"
-        aria-label="Account"
-        hidden={!accountOpen}
-      >
-        <h1>Your account.</h1>
-        <p>Account access and settings.</p>
-        <button
-          type="button"
-          className="cover-hidden-olive"
-          aria-label="olive icon"
-          onClick={tapOlive}
-        >
-          <Leaf aria-hidden="true" />
+        <button type="button" className="grove-account-tab" aria-label="Account" aria-pressed={account} onClick={account ? back : open}>
+          <CircleUserRound size={20} aria-hidden="true" /><span>Account</span>
         </button>
-      </section>
-    </main>
+        <ThemePullChain />
+      </header>
+      <main id="main">{account ? <GroveAccount onLastTile={tapOlive} onBack={back} /> : <Game />}</main>
+    </div>
   );
 }

@@ -82,6 +82,9 @@ private val DriveOff = CubicBezierEasing(.6f, -.18f, .85f, .5f)
 /** How long the drive out takes, for the win screen that follows it. */
 internal const val PARK_DRIVE_MILLIS = 720
 
+/** How long the red car waits for the last car to slide out of its way. */
+internal const val PARK_WAIT_MILLIS = 200L
+
 /**
  * The board to play on. It always runs left to right, because the exit is on the right.
  *
@@ -165,7 +168,11 @@ private fun ParkVehicle(
     LaunchedEffect(place, leaving) {
         when {
             !leaving -> settle(place.toFloat())
-            motion -> shown.animateTo(GONE, tween(PARK_DRIVE_MILLIS, easing = DriveOff))
+            motion -> {
+                // A red car let go halfway leaves at once. One that stood still waits for the way to clear.
+                if (shown.value == shown.value.roundToInt().toFloat()) delay(PARK_WAIT_MILLIS)
+                shown.animateTo(GONE, tween(PARK_DRIVE_MILLIS, easing = DriveOff))
+            }
             else -> shown.snapTo(GONE)
         }
     }

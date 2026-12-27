@@ -22,6 +22,7 @@ import com.olive.app.ui.users.shared.navigation.SessionScreen
 import com.olive.app.ui.users.shared.onboarding.SafetyPlanQuestionnaireDialog
 import com.olive.app.ui.users.shared.safetyplan.SafeContactSafetyPlansScreen
 import com.olive.app.ui.users.shared.safetyplan.SafetyPlanScreen
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -179,7 +180,13 @@ class RolePortalsAndSafetyPlanDeepUiTest {
             stage = 2
             compose.mainClock.autoAdvance = true
             compose.waitForIdle()
-            compose.onNodeWithTag("safety_intake_dialog_save").performClick()
+            compose.onNodeWithTag("safety_intake_dialog_save").performScrollTo().performClick()
+            compose.waitForIdle()
+            // The guide only shows the page, so its sample answers are never saved.
+            assertFalse(savedQuestionnaire)
+
+            compose.runOnIdle { stage = 3 }
+            compose.onNodeWithTag("safety_intake_dialog_save").performScrollTo().performClick()
             compose.waitForIdle()
             assertTrue(savedQuestionnaire)
         }

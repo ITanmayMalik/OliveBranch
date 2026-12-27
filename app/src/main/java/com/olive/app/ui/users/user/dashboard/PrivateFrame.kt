@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,7 +21,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
@@ -36,7 +34,7 @@ import com.olive.app.ui.users.shared.onboarding.rememberProfilePhoto
 private val MenuButtonStrip = 72.dp
 
 /** Gap between the safe bottom edge and Quick Exit, so it lines up with the menu button. */
-private val QuickExitBottomGap = 12.dp
+private val QuickExitBottomGap = OliveSpace.md
 
 /** Smallest Quick Exit width, used until the button has been measured. */
 private val QuickExitMinWidth = 56.dp
@@ -74,7 +72,9 @@ internal fun PrivateFrame(
     session: SessionViewModel, exit: () -> Unit, barsInPages: Boolean = false, body: @Composable () -> Unit,
 ) {
     val page = session.page.privatePage()
-    val chat = page == SafePage.Messages && session.messages.activeConversation != null
+    val demo = LocalWalkthroughDirective.current?.action?.startsWith("messages_demo_chat") == true
+    fun openChat(shown: SafePage) = shown == SafePage.Messages && (demo || session.messages.activeConversation != null)
+    val chat = openChat(page)
     // An open chat and the camera fill the screen and place their own Quick Exit.
     val hideChrome = chat || page == SafePage.Camera
     val density = LocalDensity.current
@@ -101,21 +101,12 @@ internal fun PrivateFrame(
             // The secondary features belong to Home only; other screens keep to their own actions.
             val hasMenu = page == SafePage.Home
             val menuOpen = quickMenuOpen && hasMenu
-            // The sync or test strip and any notice. A page with its own bar draws them under that bar.
             val footer: @Composable (SafePage) -> Unit = { shown ->
                 if (shown != SafePage.Location) PrivateStatus(session)
-                if (result != null) {
-                    Box(Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs)) {
-                        OliveNotice(result, actions = {
-                            OliveTextButton(onClick = dismiss) { Text(stringResource(R.string.ok)) }
-                        })
-                    }
-                }
             }
             // During a page change the old page keeps its own bar and space until it is gone.
             val chrome: @Composable (SafePage, @Composable () -> Unit) -> Unit = { shown, content ->
-                val fullScreen = shown == SafePage.Camera ||
-                    (shown == SafePage.Messages && session.messages.activeConversation != null)
+                val fullScreen = shown == SafePage.Camera || openChat(shown)
                 val topExit = typing && !(shown == SafePage.Location && MapSearchTyping.active)
                 val ownBar = shown.drawsOwnTopBar()
                 // A second tap on a bar that is already leaving must not go back twice.
@@ -132,24 +123,21 @@ internal fun PrivateFrame(
                         if (!fullScreen) {
                             when (shown) {
                                 SafePage.Home -> HomeTopBar(session, busy, report)
-                                SafePage.Messages -> PageTopBar(stringResource(R.string.messages), 0.dp) {
+                                SafePage.Messages -> PageTopBar(stringResource(R.string.messages), LocalTopEndReserve.current) {
                                     whenOpen { session.navigation.back() }
                                 }
                                 // The pull chain hangs beside the title.
                                 SafePage.Settings -> PageTopBar(
-                                    stringResource(R.string.settings), PullChainWidth + OliveSpace.xs,
+                                    stringResource(R.string.settings),
+                                    maxOf(PullChainWidth + OliveSpace.xs, LocalTopEndReserve.current),
                                 ) { whenOpen { settingsUp?.invoke() ?: session.navigation.back() } }
                                 else -> Unit
                             }
                             if (!ownBar) footer(shown)
                         }
                         // Pages draw to the bottom edge, so the floating buttons sit over the page instead of on a strip.
-                        // Notes keep a bar at the bottom, which stays above the menu button. That button hides while typing.
-                        val bottom = if (fullScreen || shown != SafePage.Notes) Modifier else Modifier
-                            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                            .padding(bottom = if (typing) 0.dp else MenuButtonStrip)
                         val barFooter: (@Composable () -> Unit)? = if (!fullScreen && ownBar) { { footer(shown) } } else null
-                        Box(Modifier.weight(1f).fillMaxWidth().then(bottom)) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
                             CompositionLocalProvider(LocalPrivateBarFooter provides barFooter) { content() }
                         }
                     }
@@ -173,10 +161,11 @@ internal fun PrivateFrame(
                         onExpanded = { quickMenuOpen = it },
                         toggleTag = "support_menu_toggle",
                         listTag = "support_action_list",
-                        items = supportMenuItems(session, page, busy, report),
+                        items = supportMenuItems(session, busy, report),
                     )
                     // Drawn last so it stays above the page and the open menu. Its tap closes the menu before it exits.
-                    if (!mapTyping) FloatingQuickExit(
+                    val sheetExit = LocalWalkthroughTargets.current?.bounds?.get(TourSheetExit)
+                    if (!mapTyping && (sheetExit == null || sheetExit.isEmpty)) FloatingQuickExit(
                         onClick = { quickMenuOpen = false; exit() },
                         compact = !exitLabelled,
                         // Beside the keyboard it could be tapped instead of Enter, so it moves to the top while typing.
@@ -189,8 +178,46 @@ internal fun PrivateFrame(
                     )
                 }
             }
+            if (result != null && session.screen == SessionScreen.Safe) {
+                EmergencyResultSheet(result, dismiss, session)
+            }
         }
     }
+}
+
+@Composable
+internal fun EmergencyResultSheet(result: EmergencyResult, dismiss: () -> Unit, session: SessionViewModel) {
+    OliveSheet(
+        onDismiss = dismiss,
+        title = stringResource(if (result.saved) R.string.fb_pdf_saved else R.string.fb_pdf_failed),
+        quickExit = LocalQuickExit.current,
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+            Text(result.message)
+            if (result.saved && session.page != SafePage.Documents) {
+                OliveButton(
+                    onClick = {
+                        dismiss()
+                        session.navigation.openSafePage(SafePage.Documents)
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("emergency_open_documents"),
+                ) { Text(stringResource(R.string.fb_open_documents)) }
+            }
+            OliveOutlinedButton(
+                onClick = dismiss,
+                modifier = Modifier.fillMaxWidth().testTag("emergency_result_ok"),
+            ) { Text(stringResource(R.string.ok)) }
+        }
+    }
+}
+
+/** For a screen with a toolbar at its bottom edge: keeps that toolbar above Quick Exit, which moves up while typing. */
+@Composable
+internal fun Modifier.aboveQuickExit(): Modifier {
+    if (!LocalPrivateFrame.current) return this
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    return windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+        .padding(bottom = if (typing) 0.dp else MenuButtonStrip)
 }
 
 /** Pages whose body draws its own OliveTopBar. The frame's status strip goes under that bar there. */
@@ -198,32 +225,12 @@ private fun SafePage.drawsOwnTopBar() =
     this != SafePage.Home && this != SafePage.Messages && this != SafePage.Settings &&
         this != SafePage.Location && this != SafePage.Camera
 
-/** Emergency first, then the secondary features. The page already open, and Home's own staff button, are left out. */
 @Composable
-private fun supportMenuItems(
-    session: SessionViewModel,
-    page: SafePage,
-    emergencyBusy: Boolean,
-    onEmergency: () -> Unit,
-): List<OliveQuickMenuItem> {
-    val emergency = OliveQuickMenuItem(
-        if (emergencyBusy) R.string.emergency_report_creating else R.string.support_emergency,
-        Icons.Outlined.WarningAmber, "support_emergency", MaterialTheme.colorScheme.error,
-        emergency = true, enabled = !emergencyBusy, onClick = onEmergency,
-    )
-    fun link(target: SafePage, label: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, tag: String,
-        tint: androidx.compose.ui.graphics.Color) =
-        target to OliveQuickMenuItem(label, icon, tag, tint) { session.navigation.openSafePage(target) }
-    val links = listOf(
-        link(SafePage.StaffHelp, R.string.support_staff_help, Icons.Outlined.SupportAgent, "support_staff_help", OliveTileColor.Sky),
-        link(SafePage.Location, R.string.location_map, Icons.Outlined.LocationOn, "support_location", OliveTileColor.Teal),
-        link(SafePage.Hotlines, R.string.support_hotlines, Icons.Outlined.PhoneInTalk, "support_hotlines", OliveTileColor.Rose),
-        link(SafePage.Contacts, R.string.safe_contacts, Icons.Outlined.Contacts, "support_contacts", OliveTileColor.Honey),
-        link(SafePage.Walkthrough, R.string.support_walkthrough, Icons.AutoMirrored.Outlined.MenuBook, "support_walkthrough", OliveTileColor.Leaf),
-    )
-    return listOf(emergency) + links
-        .filter { (target, _) -> target != page && !(page == SafePage.Home && target == SafePage.StaffHelp) }
-        .map { it.second }
+private fun supportMenuItems(session: SessionViewModel, busy: Boolean, report: () -> Unit): List<OliveQuickMenuItem> {
+    val context = LocalContext.current
+    val uid = session.coverAccountId.orEmpty()
+    val pages = remember(context, uid) { QuickMenuChoices(context, uid).read() }
+    return quickMenuItems(pages, busy, MaterialTheme.colorScheme.error, report, session.navigation::openSafePage)
 }
 
 /** Home's bar: profile picture, title and Settings. Emergency has its own row, or joins the bar when there is room. */
@@ -233,22 +240,33 @@ private fun HomeTopBar(session: SessionViewModel, emergencyBusy: Boolean, onEmer
     BoxWithConstraints(
         Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg),
     ) {
-        val inline = !largeText && maxWidth >= 600.dp
+        val exitReserve = LocalTopEndReserve.current
+        val roomForTitle = maxWidth - exitReserve
+        val inline = !largeText && roomForTitle >= 600.dp
         Column(Modifier.fillMaxWidth()) {
+            val separateTitle = exitReserve > 0.dp && roomForTitle < 320.dp
+            val homeTitle: @Composable (Modifier) -> Unit = { titleModifier ->
+                Text(
+                    stringResource(R.string.home),
+                    titleModifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+            if (separateTitle) {
+                Box(
+                    Modifier.fillMaxWidth().padding(end = exitReserve).heightIn(min = OliveHeaderHeight),
+                    contentAlignment = Alignment.CenterStart,
+                ) { homeTitle(Modifier) }
+            }
             Row(
-                Modifier.fillMaxWidth().heightIn(min = OliveHeaderHeight).walkthroughTarget("home_header"),
+                Modifier.fillMaxWidth().padding(end = if (separateTitle) 0.dp else exitReserve)
+                    .heightIn(min = OliveHeaderHeight).walkthroughTarget("home_header"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
                 ProfileButton(session)
-                Text(
-                    stringResource(R.string.home),
-                    Modifier.weight(1f).semantics { heading() },
-                    style = if (largeText) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (separateTitle) Spacer(Modifier.weight(1f)) else homeTitle(Modifier.weight(1f))
                 if (inline) EmergencyTopButton(emergencyBusy, onEmergency)
                 // Shows only while a newer version is waiting, right beside Settings.
                 SafeAppUpdateReminder()
@@ -256,17 +274,17 @@ private fun HomeTopBar(session: SessionViewModel, emergencyBusy: Boolean, onEmer
                 OliveFilledTonalIconButton(
                     onClick = { session.navigation.openSafePage(SafePage.Camera) },
                     enabled = !session.localMode,
-                    modifier = Modifier.size(48.dp).testTag("safe_camera"),
+                    modifier = Modifier.size(OliveSpace.control).testTag("safe_camera"),
                     shape = CircleShape,
-                ) { Icon(Icons.Outlined.PhotoCamera, stringResource(R.string.camera_title), Modifier.size(26.dp)) }
+                ) { Icon(Icons.Outlined.PhotoCamera, stringResource(R.string.camera_title), Modifier.size(OliveSpace.xl)) }
                 OliveFilledTonalIconButton(
                     onClick = { session.navigation.openSafePage(SafePage.Settings) },
-                    modifier = Modifier.size(48.dp).testTag("home_settings_row"),
+                    modifier = Modifier.size(OliveSpace.control).testTag("home_settings_row"),
                     shape = CircleShape,
-                ) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings), Modifier.size(26.dp)) }
+                ) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings), Modifier.size(OliveSpace.xl)) }
             }
             if (!inline) EmergencyTopButton(
-                emergencyBusy, onEmergency, Modifier.fillMaxWidth().padding(bottom = OliveSpace.xs),
+                emergencyBusy, onEmergency, Modifier.fillMaxWidth().padding(bottom = OliveSpace.sm),
             )
         }
     }
@@ -280,7 +298,7 @@ private fun ProfileButton(session: SessionViewModel) {
     val photo = rememberProfilePhoto(session.coverAccountId)
     val source = rememberOliveInteraction()
     Box(
-        Modifier.size(48.dp).olivePress(source, depth = .08f).clip(CircleShape)
+        Modifier.size(OliveSpace.control).olivePress(source, depth = .08f).clip(CircleShape)
             .clickable(source, LocalIndication.current, role = Role.Button) { session.navigation.openSafePage(SafePage.Profile) }
             .testTag("safe_profile")
             .semantics { contentDescription = label },
@@ -291,7 +309,7 @@ private fun ProfileButton(session: SessionViewModel) {
             ProfilePhotoAvatar(
                 photo.image,
                 profile?.fullName.orEmpty().ifBlank { profile?.username.orEmpty() },
-                size = 44.dp,
+                size = OliveSpace.chapter,
             )
         }
     }
@@ -305,7 +323,7 @@ private fun PageTopBar(title: String, endReserve: Dp, onBack: () -> Unit) {
             .padding(start = OliveSpace.sm, end = OliveSpace.lg + endReserve)
             .heightIn(min = OliveHeaderHeight),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
         OliveIconButton(onClick = onBack, modifier = Modifier.testTag("safe_home")) {
             Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
@@ -313,7 +331,7 @@ private fun PageTopBar(title: String, endReserve: Dp, onBack: () -> Unit) {
         Text(
             title,
             Modifier.weight(1f).semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.colorScheme.onBackground,
         )
     }
@@ -334,17 +352,17 @@ private fun EmergencyTopButton(busy: Boolean, onClick: () -> Unit, modifier: Mod
         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error.copy(alpha = .55f)),
         modifier = modifier.olivePress(source, !busy, depth = .025f)
             .oliveLayer(OliveLevel.Group, OlivePill, pressed || busy, rim = false)
-            .heightIn(min = 52.dp)
+            .heightIn(min = OliveSpace.control)
             .walkthroughTarget("support_emergency")
             .testTag("support_emergency"),
     ) {
         Row(
-            Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
+            Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.CenterHorizontally),
         ) {
-            Icon(Icons.Outlined.WarningAmber, null, Modifier.size(24.dp))
-            Text(emergency, style = MaterialTheme.typography.titleSmall)
+            Icon(Icons.Outlined.WarningAmber, null, Modifier.size(OliveSpace.xl))
+            Text(emergency, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -362,10 +380,10 @@ private fun PrivateStatus(session: SessionViewModel) {
             shape = shape,
             color = if (dark) OliveDepth.slate else OliveDepth.pearl,
             border = null,
-            modifier = Modifier.fillMaxWidth().oliveLayer(OliveLevel.Group, shape).heightIn(min = 48.dp),
+            modifier = Modifier.fillMaxWidth().oliveLayer(OliveLevel.Group, shape).heightIn(min = OliveSpace.control),
         ) {
             Row(
-                Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
+                Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
@@ -373,7 +391,7 @@ private fun PrivateStatus(session: SessionViewModel) {
                 Icon(
                     if (sync) Icons.Outlined.CloudUpload else Icons.Outlined.CloudOff,
                     null,
-                    Modifier.size(18.dp),
+                    Modifier.size(OliveSpace.lg),
                     tint = ink,
                 )
                 Text(
@@ -382,12 +400,12 @@ private fun PrivateStatus(session: SessionViewModel) {
                     style = MaterialTheme.typography.bodySmall,
                     color = ink,
                 )
-                Icon(Icons.Outlined.ExpandMore, null, Modifier.size(20.dp), tint = ink)
+                Icon(Icons.Outlined.ExpandMore, null, Modifier.size(OliveSpace.lg), tint = ink)
             }
         }
     }
     if (details) OliveSheet(onDismiss = { details = false }, quickExit = LocalQuickExit.current) {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
             if (sync) OliveNotice(
                 stringResource(R.string.profile_changes_are_saved_on_this_device_and_awaiting_cloud_sync),
                 actions = {
@@ -396,7 +414,7 @@ private fun PrivateStatus(session: SessionViewModel) {
                     }
                 },
             )
-            if (session.localMode) Text(stringResource(R.string.nav_test_help))
+            if (session.localMode) Text(stringResource(R.string.nav_test_help), style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

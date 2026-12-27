@@ -134,7 +134,7 @@ internal fun SafetyQuestionSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
             ) {
-                OliveIconBadge(icon, tint, 44.dp)
+                OliveIconBadge(icon, tint, 48.dp)
                 Column(Modifier.weight(1f).padding(start = OliveSpace.sm)) {
                     Text(label, style = MaterialTheme.typography.labelLarge, color = Ink)
                     Text(
@@ -173,19 +173,19 @@ internal fun SafetyQuestionSheet(
                 OliveOutlinedIconButton(
                     onClick = { onPrevious?.invoke() },
                     enabled = enabled && onPrevious != null,
-                    modifier = Modifier.size(52.dp).testTag("safety_question_previous"),
+                    modifier = Modifier.size(56.dp).testTag("safety_question_previous"),
                 ) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.plan4_previous))
                 }
                 OliveButton(
                     onClick = onSave,
                     enabled = enabled,
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag(saveTag),
+                    modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag(saveTag),
                 ) { Text(saveLabel) }
                 OliveOutlinedIconButton(
                     onClick = { onNext?.invoke() },
                     enabled = enabled && onNext != null,
-                    modifier = Modifier.size(52.dp).testTag("safety_question_next"),
+                    modifier = Modifier.size(56.dp).testTag("safety_question_next"),
                 ) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowForward, stringResource(R.string.plan4_next))
                 }
@@ -380,7 +380,7 @@ private fun SafetySuggestionChip(
         Box(
             Modifier
                 .weight(1f)
-                .heightIn(min = 52.dp)
+                .heightIn(min = 56.dp)
                 .olivePress(source)
                 .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onApply),
             contentAlignment = Alignment.CenterStart,
@@ -394,7 +394,7 @@ private fun SafetySuggestionChip(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
             ) {
-                Icon(Icons.Outlined.Add, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Outlined.Add, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                 Text(text, style = MaterialTheme.typography.bodyMedium, color = Ink)
             }
         }
@@ -408,7 +408,7 @@ private fun SafetySuggestionChip(
             contentAlignment = Alignment.Center,
         ) {
             Box(
-                Modifier.size(34.dp).oliveLayer(OliveLevel.Group, CircleShape).clip(CircleShape).background(ElevatedPaper),
+                Modifier.size(32.dp).oliveLayer(OliveLevel.Group, CircleShape).clip(CircleShape).background(ElevatedPaper),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Outlined.Edit, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
@@ -424,7 +424,7 @@ private fun SafetySuggestionChip(
             contentAlignment = Alignment.Center,
         ) {
             Box(
-                Modifier.size(34.dp).oliveLayer(OliveLevel.Group, CircleShape).clip(CircleShape).background(ElevatedPaper),
+                Modifier.size(32.dp).oliveLayer(OliveLevel.Group, CircleShape).clip(CircleShape).background(ElevatedPaper),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(16.dp), tint = Muted)

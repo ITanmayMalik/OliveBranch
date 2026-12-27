@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockSession, installDomMocks } from "../test-utils/domTestHarness";
 import { emptyProfile } from "../domain/DomainModels";
@@ -42,7 +42,6 @@ vi.mock("../users/shared/auth/AccountEntryPage", () => ({
   AuthPage: ({ organizationOnly }: { organizationOnly?: boolean }) => <div>{organizationOnly ? "OrgAuthMock" : "AuthMock"}</div>,
   Setup: () => <div>SetupMock</div>,
 }));
-vi.mock("../users/shared/auth/PrivateEntryLink", () => ({ default: () => <div>EntryLinkMock</div> }));
 vi.mock("../users/shared/auth/BrowserPinGate", () => ({ default: () => <div>PinGateMock</div> }));
 vi.mock("../users/shared/safe_app/SafeAppLayout", () => ({ default: () => <div>SafeAppMock</div> }));
 vi.mock("../users/admin/AdminDashboardPage", () => ({ default: () => <div>AdminPortalMock</div> }));
@@ -73,20 +72,81 @@ describe("Shared components and main.tsx entrypoint", () => {
     delete document.documentElement.dataset.olivePrivateRedirect;
   });
 
-  it("renders BirthdayField multi-step picker, clear button, and validation errors", () => {
-    const { rerender } = render(<BirthdayField defaultValue="1995-04-12" error="" />);
-    fireEvent.click(screen.getByRole("button", { name: /1995/i }));
-    fireEvent.click(screen.getByRole("button", { name: "1996\u20131987" }));
-    fireEvent.click(screen.getByRole("button", { name: "1995" }));
-    fireEvent.click(screen.getByRole("button", { name: /Back/i }));
-    fireEvent.click(screen.getByRole("button", { name: "1995" }));
-    fireEvent.click(screen.getByRole("button", { name: "April" }));
-    fireEvent.click(screen.getByRole("button", { name: "15" }));
-    expect(screen.getByRole("button", { name: /Clear date/i })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Clear date/i }));
+  describe("BirthdayField", () => {
+    const wheel = (name: string) => screen.getByRole("listbox", { name });
+    const labels = (name: string) => within(wheel(name)).getAllByRole("option").map((option) => option.textContent);
+    const chosen = (name: string) => within(wheel(name)).getByRole("option", { selected: true }).textContent;
+    const type = (name: string, keys: string) => [...keys].forEach((key) => fireEvent.keyDown(wheel(name), { key }));
+    const dob = () => document.querySelector<HTMLInputElement>('input[name="dob"]')!.value;
 
-    rerender(<BirthdayField required error="Enter a birthday" shakeTrigger={1} />);
-    expect(screen.getByRole("alert").textContent).toBe("Enter a birthday");
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2026, 10, 17, 12));
+    });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("chooses a date by click, clears it, and shows errors", () => {
+      const onChange = vi.fn();
+      const { rerender } = render(<BirthdayField defaultValue="1995-04-12" error="" onChange={onChange} />);
+      const field = screen.getByRole("button", { name: /1995/i });
+      field.focus();
+      fireEvent.click(field);
+      expect([chosen("Month"), chosen("Day"), chosen("Year")]).toEqual(["April", "12", "1995"]);
+      expect(document.activeElement).toBe(wheel("Month"));
+      fireEvent.click(screen.getByRole("option", { name: "15" }));
+      expect(dob()).toBe("1995-04-12");
+      fireEvent.click(screen.getByRole("button", { name: "Done" }));
+      expect(dob()).toBe("1995-04-15");
+      expect(onChange).toHaveBeenLastCalledWith("1995-04-15");
+      expect(document.activeElement).toBe(field);
+      fireEvent.click(screen.getByRole("button", { name: /Clear date/i }));
+      expect(dob()).toBe("");
+      expect(screen.queryByRole("button", { name: /Clear date/i })).toBeNull();
+
+      rerender(<BirthdayField required error="Enter a birthday" shakeTrigger={1} />);
+      expect(screen.getByRole("alert").textContent).toBe("Enter a birthday");
+      expect(document.querySelector(".birthday-field")!.classList.contains("field-shake")).toBe(true);
+    });
+
+    it("starts at an adult year, takes typed dates, and closes without changing", () => {
+      render(<BirthdayField required />);
+      const open = () => fireEvent.click(screen.getByRole("button", { name: "Choose date of birth" }));
+      open();
+      expect(chosen("Year")).toBe("2000");
+      type("Month", "ma");
+      expect(chosen("Month")).toBe("March");
+      type("Day", "31");
+      type("Year", "1987");
+      expect(document.querySelector(".birthday-date")!.textContent).toBe("March 31, 1987");
+      fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(dob()).toBe("");
+      open();
+      type("Month", "12");
+      type("Day", "05");
+      type("Year", "1960");
+      fireEvent.keyDown(wheel("Year"), { key: "Enter" });
+      expect(dob()).toBe("1960-12-05");
+    });
+
+    it("keeps to real days and the allowed range", () => {
+      render(<BirthdayField required defaultValue="2000-02-29" />);
+      fireEvent.click(screen.getByRole("button", { name: /2000/ }));
+      expect(labels("Day")).toHaveLength(29);
+      fireEvent.keyDown(wheel("Year"), { key: "ArrowDown" });
+      expect(labels("Day")).toHaveLength(28);
+      expect(chosen("Day")).toBe("28");
+      fireEvent.keyDown(wheel("Year"), { key: "PageUp" });
+      expect(chosen("Year")).toBe("1991");
+      fireEvent.keyDown(wheel("Year"), { key: "Home" });
+      expect(chosen("Year")).toBe("1927");
+      fireEvent.keyDown(wheel("Year"), { key: "End" });
+      expect(chosen("Year")).toBe("2026");
+      expect(labels("Month").at(-1)).toBe("November");
+      type("Month", "dec");
+      expect(chosen("Month")).toBe("November");
+      expect(labels("Day").at(-1)).toBe("17");
+    });
   });
 
   it("renders FormElements, BrandElements, Modal variants, StepProgress, and Empty", () => {
@@ -244,7 +304,6 @@ describe("Shared components and main.tsx entrypoint", () => {
     // Account routes across phases.
     for (const [phase, path, text] of [
       ["setup", "/", "SetupMock"],
-      ["link", "/", "EntryLinkMock"],
       ["pin", "/", "PinGateMock"],
       ["public", "/account/sign-in", "AuthMock"],
       ["public", "/get", "DownloadMock"],

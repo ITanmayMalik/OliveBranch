@@ -104,6 +104,7 @@ vi.mock("../../../components/BlurredDocumentPreview", () => ({
 import HotlinesPage from "./HotlinesPage";
 import SafetyPlanEditor from "../../staff/StaffSafetyPlanEditor";
 import SafetyPlan from "./SafetyPlanPage";
+import { WalkthroughActionContext } from "./WalkthroughCoachmark";
 import { DocumentsPage, LocationPage, StaffHelpPage } from "./SupportAndLocationPages";
 
 const docFixture: BrowserDocument = {
@@ -231,7 +232,7 @@ describe("SafetyPlanPage, StaffHelpPage, LocationPage, and DocumentsPage", () =>
     // Open document preview in SafeMediaViewer, attach another saved doc, upload new file, remove attachment.
     fireEvent.click(screen.getByRole("button", { name: "id-scan.jpg" }));
     await waitFor(() => expect(screen.getByAltText("id-scan.jpg")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Close dialog" }));
 
     openStep();
     fireEvent.click(screen.getAllByRole("button", { name: "Quick Exit", hidden: true })[0]);
@@ -380,6 +381,14 @@ describe("SafetyPlanPage, StaffHelpPage, LocationPage, and DocumentsPage", () =>
       configurable: true,
       value: { getCurrentPosition },
     });
+    renderWithSession(
+      <WalkthroughActionContext.Provider value={{ stepId: "location_map_view", action: null }}>
+        <LocationPage />
+      </WalkthroughActionContext.Provider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Update location" }));
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    cleanup();
     renderWithSession(<LocationPage />);
     await waitFor(() => expect(screen.getByText(/Accuracy about 12 m/i)).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Update location" }));
@@ -395,7 +404,7 @@ describe("SafetyPlanPage, StaffHelpPage, LocationPage, and DocumentsPage", () =>
     fireEvent.click(screen.getByRole("button", { name: "More options for id-scan.jpg" }));
     fireEvent.click(screen.getByRole("button", { name: "Open document" }));
     await waitFor(() => expect(screen.getByAltText("id-scan.jpg")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Close dialog" }));
 
     const docUploadInput = document.querySelector('input[type="file"]') as HTMLInputElement;
     const imgFile = new File(["img"], "snap.png", { type: "image/png" });

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { Map as MapboxMap, Marker } from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
+import { Map as MapIcon } from "lucide-react";
 import { mapboxStyleForTheme, useIsDarkTheme } from "./mapTheme";
+import { ShapeMark } from "./safe_app/ShapeMark";
 
 type Coordinates = { latitude: number; longitude: number };
 export type MapHandle = {
@@ -166,6 +168,7 @@ export function FadedMap(props: MapProps) {
       {status === "loading" && <div className="faded-map-status" role="status">Loading map…</div>}
       {status === "error" && (
         <div className="faded-map-status" role="status">
+          <ShapeMark shape="circle" tint="teal" solid><MapIcon size={24} /></ShapeMark>
           <span>Map unavailable.</span>
           <button type="button" className="button outline" onClick={() => {
             setStatus("loading");

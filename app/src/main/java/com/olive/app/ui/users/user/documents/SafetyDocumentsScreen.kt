@@ -136,7 +136,7 @@ private fun DocumentFilterCell(option: DocumentFilter, selected: Boolean, onClic
         verticalArrangement = Arrangement.spacedBy(OliveSpace.xs, Alignment.CenterVertically),
     ) {
         Box(
-            Modifier.graphicsLayer { scaleX = pop; scaleY = pop }.size(38.dp)
+            Modifier.graphicsLayer { scaleX = pop; scaleY = pop }.size(40.dp)
                 .background(if (selected) Color.Transparent else tint.soft, tint.shape),
             contentAlignment = Alignment.Center,
         ) {
@@ -271,8 +271,7 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
                 title = {
                     Text(
                         stringResource(R.string.support_documents),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.headlineLarge,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.semantics { heading() },
@@ -480,7 +479,7 @@ internal fun SafetyDocumentsScreen(session: SessionViewModel) {
     SafetyDocumentUploadFlow(
         session = session,
         visible = choosingUpload,
-        inWindowSheet = wtUploadOpen,
+        inWindowSheet = wtUploadOpen || wtDirective != null,
         onDismiss = {
             choosingUpload = false
             wtUploadOpen = false

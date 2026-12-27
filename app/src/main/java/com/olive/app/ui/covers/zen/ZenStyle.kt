@@ -155,15 +155,15 @@ private fun ZenMaterial(colors: ColorScheme, content: @Composable () -> Unit) {
  */
 private fun zenTypography(base: Typography): Typography = base.copy(
     // Numbers: the timer, the breath count and the minutes.
-    displayLarge = base.displayLarge.copy(fontSize = 64.sp, lineHeight = 70.sp, fontWeight = FontWeight.Light),
-    displayMedium = base.displayMedium.copy(fontSize = 48.sp, lineHeight = 54.sp, fontWeight = FontWeight.Light),
+    displayLarge = base.displayLarge.copy(fontSize = 48.sp, lineHeight = 56.sp, fontWeight = FontWeight.Light),
+    displayMedium = base.displayMedium.copy(fontSize = 40.sp, lineHeight = 48.sp, fontWeight = FontWeight.Light),
     // Words: page titles, session names and the thought of the day.
-    displaySmall = base.displaySmall.copy(fontFamily = FontFamily.Serif, fontSize = 36.sp, lineHeight = 44.sp),
+    displaySmall = base.displaySmall.copy(fontFamily = FontFamily.Serif, fontSize = 32.sp, lineHeight = 40.sp),
     headlineLarge = base.headlineLarge.copy(fontFamily = FontFamily.Serif, fontSize = 32.sp, lineHeight = 40.sp),
-    headlineMedium = base.headlineMedium.copy(fontFamily = FontFamily.Serif, fontSize = 27.sp, lineHeight = 35.sp),
-    headlineSmall = base.headlineSmall.copy(fontFamily = FontFamily.Serif, fontSize = 23.sp, lineHeight = 31.sp),
-    titleLarge = base.titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
-    titleMedium = base.titleMedium.copy(fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold),
+    headlineMedium = base.headlineMedium.copy(fontFamily = FontFamily.Serif, fontSize = 28.sp, lineHeight = 36.sp),
+    headlineSmall = base.headlineSmall.copy(fontFamily = FontFamily.Serif, fontSize = 24.sp, lineHeight = 32.sp),
+    titleLarge = base.titleLarge.copy(fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
+    titleMedium = base.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
 )
 
 /** Text field colours that follow the section accent. */

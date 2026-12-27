@@ -41,6 +41,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -60,6 +61,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.repeatOnLifecycle
 import com.olive.app.R
+import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.oliveScrollbar
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -92,8 +94,8 @@ internal fun FitnessVitalsPage(
     LazyColumn(
         modifier = Modifier.fillMaxSize().oliveScrollbar(listState).testTag("fitness_vitals"),
         state = listState,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(FitSpace.lg),
+        verticalArrangement = Arrangement.spacedBy(FitSpace.xl),
     ) {
         // Keys keep the page still when another day adds or removes a card.
         item(key = "hero") { VitalsHero(selectedVitals) }
@@ -154,42 +156,36 @@ private fun VitalsTiles(vitals: HeartRateVitals?) {
     val bpm = stringResource(R.string.fitness_bpm)
     val peakTime = vitals?.let { day -> day.samples.firstOrNull { it.bpm == day.peakBpm }?.recordedAt }?.let(::vitalsClock)
     val lowestTime = vitals?.let { day -> day.samples.firstOrNull { it.bpm == day.lowestBpm }?.recordedAt }?.let(::vitalsClock)
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            VitalsTile(
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.fitness_resting_heart_rate),
-                tone = FitTone.Leaf,
-                value = vitals?.restingBpm?.toString() ?: "—",
-                unit = bpm,
-                time = null,
-            )
-            VitalsTile(
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.fitness_average_heart_rate),
-                tone = FitTone.Slate,
-                value = vitals?.averageBpm?.toString() ?: "—",
-                unit = bpm,
-                time = null,
-            )
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            VitalsTile(
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.fitness_peak_heart_rate),
-                tone = FitTone.Ember,
-                value = vitals?.peakBpm?.toString() ?: "—",
-                unit = bpm,
-                time = peakTime,
-            )
-            VitalsTile(
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.fitness_lowest_heart_rate),
-                tone = FitTone.Water,
-                value = vitals?.lowestBpm?.toString() ?: "—",
-                unit = bpm,
-                time = lowestTime,
-            )
+    val singleColumn = LocalConfiguration.current.screenWidthDp < 400 || LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    Column(verticalArrangement = Arrangement.spacedBy(FitSpace.lg)) {
+        (0..3).toList().chunked(if (singleColumn) 1 else 2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FitSpace.lg)) {
+                pair.forEach { index ->
+                    VitalsTile(
+                        modifier = Modifier.weight(1f),
+                        label = stringResource(when (index) {
+                            0 -> R.string.fitness_resting_heart_rate
+                            1 -> R.string.fitness_average_heart_rate
+                            2 -> R.string.fitness_peak_heart_rate
+                            else -> R.string.fitness_lowest_heart_rate
+                        }),
+                        tone = when (index) {
+                            0 -> FitTone.Leaf
+                            1 -> FitTone.Slate
+                            2 -> FitTone.Ember
+                            else -> FitTone.Water
+                        },
+                        value = when (index) {
+                            0 -> vitals?.restingBpm
+                            1 -> vitals?.averageBpm
+                            2 -> vitals?.peakBpm
+                            else -> vitals?.lowestBpm
+                        }?.toString() ?: "—",
+                        unit = bpm,
+                        time = when (index) { 2 -> peakTime; 3 -> lowestTime; else -> null },
+                    )
+                }
+            }
         }
     }
 }
@@ -221,7 +217,7 @@ private fun VitalsTile(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(4.dp).height(48.dp).clip(RoundedCornerShape(2.dp)).background(tone.vivid))
             Spacer(Modifier.width(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(FitSpace.xs)) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         value,
@@ -280,7 +276,7 @@ private fun HeartRateGraphCard(
     FitCard(Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = graphDescription },
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(FitSpace.sm),
         ) {
             Text(
                 text = stringResource(R.string.fitness_heart_rate_graph),
@@ -390,36 +386,39 @@ private fun HeartRateGraphCard(
                 }
             }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(start = 42.dp, end = 6.dp).clearAndSetSemantics { },
-        ) {
-            (0L..13L).forEach { offset ->
-                val date = startDate.plusDays(offset)
-                val selected = date == selectedDate
-                Box(
-                    modifier = Modifier.weight(1f).height(48.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .selectable(
-                            selected = selected,
-                            role = Role.RadioButton,
-                            onClick = { onDateSelected(date) },
-                        ).semantics {
-                            contentDescription = date.format(
-                                DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FitSpace.sm)) {
+            (0L..13L).toList().chunked(5).forEach { week ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FitSpace.xs)) {
+                    week.forEach { offset ->
+                        val date = startDate.plusDays(offset)
+                        val selected = date == selectedDate
+                        Box(
+                            modifier = Modifier.weight(1f).height(48.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { onDateSelected(date) },
+                                ).semantics {
+                                    contentDescription = date.format(
+                                        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+                                    )
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) Box(
+                                Modifier.fillMaxWidth().height(32.dp).background(FitTone.Ember.fill, RoundedCornerShape(10.dp)),
                             )
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (selected) Box(
-                        Modifier.fillMaxWidth().height(30.dp).background(FitTone.Ember.fill, RoundedCornerShape(10.dp)),
-                    )
-                    Text(
-                        text = date.dayOfMonth.toString(),
-                        color = if (selected) FitTone.Ember.onFill else FitColors.subtle,
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    )
+                            Text(
+                                text = date.dayOfMonth.toString(),
+                                color = if (selected) FitTone.Ember.onFill else FitColors.subtle,
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                    repeat(5 - week.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

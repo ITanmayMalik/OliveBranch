@@ -309,7 +309,7 @@ internal fun ProfilePhotoCameraDialog(
                                     tint = OliveErrorContainer,
                                     modifier = Modifier.size(20.dp),
                                 )
-                                Text(message, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                                Text(message, color = Color.White, style = MaterialTheme.typography.bodyLarge)
                             }
                         }
                     }
@@ -519,7 +519,7 @@ private fun ProfileCameraReview(file: File, onRetake: () -> Unit, onUse: () -> U
         ) {
             OliveOutlinedButton(
                 onClick = onRetake,
-                modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("profile_camera_retake"),
+                modifier = Modifier.weight(1f).heightIn(min = OliveSpace.chapter + OliveSpace.sm).testTag("profile_camera_retake"),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = CallControlBackground.copy(alpha = 0.72f),
                     contentColor = Paper,
@@ -530,7 +530,7 @@ private fun ProfileCameraReview(file: File, onRetake: () -> Unit, onUse: () -> U
             }
             OliveButton(
                 onClick = onUse,
-                modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("profile_camera_use"),
+                modifier = Modifier.weight(1f).heightIn(min = OliveSpace.chapter + OliveSpace.sm).testTag("profile_camera_use"),
             ) {
                 Text(stringResource(R.string.list_account_use_photo))
             }

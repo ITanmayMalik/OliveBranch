@@ -62,7 +62,6 @@ import com.olive.app.ui.shared.AccessibleMessage
 import com.olive.app.ui.shared.LoadingSkeleton
 import com.olive.app.ui.shared.LocalPrivateBottomClearance
 import com.olive.app.ui.shared.LocalTopEndReserve
-import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveEmptyState
 import com.olive.app.ui.shared.OliveNotice
 import com.olive.app.ui.shared.OliveRow
@@ -86,6 +85,8 @@ import kotlinx.coroutines.withContext
 internal val LocalHotlineLocationLookup =
     staticCompositionLocalOf<suspend (Context) -> DeliveryAddress?> { DeviceLocation::address }
 internal val LocalLocationPermissionRequest =
+    staticCompositionLocalOf<suspend () -> Boolean> { { false } }
+internal val LocalEmergencyLocationPermissionRequest =
     staticCompositionLocalOf<suspend () -> Boolean> { { false } }
 internal val LocalBackgroundLocationPermissionRequest =
     staticCompositionLocalOf<(suspend () -> Boolean)?> { null }
@@ -197,9 +198,9 @@ internal fun SafeResourcesScreen(
                 .padding(
                     start = OliveSpace.sm,
                     end = OliveSpace.lg + topEndReserve,
-                    top = OliveSpace.xs,
+                    top = OliveSpace.sm,
                 )
-                .heightIn(min = 48.dp),
+                .heightIn(min = OliveSpace.control),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
@@ -233,10 +234,10 @@ internal fun SafeResourcesScreen(
             contentPadding = PaddingValues(
                 start = OliveSpace.lg,
                 end = OliveSpace.lg,
-                top = OliveSpace.xs,
+                top = OliveSpace.sm,
                 bottom = LocalPrivateBottomClearance.current,
             ),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         ) {
             if (catalog == null) item {
                 if (directory == null) LoadingSkeleton(SkeletonLayout.HotlineDirectory) else {
@@ -246,7 +247,7 @@ internal fun SafeResourcesScreen(
             }
             if (catalog != null) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                         if (hasSearchRegion) {
                             CompactHotlineSearchField(
                                 query = query,
@@ -320,11 +321,11 @@ internal fun SafeResourcesScreen(
                             item(key = "group_${kind.name}") {
                                 Text(
                                     hotlineGroupTitle(kind),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Muted,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onBackground,
                                     modifier = Modifier
-                                        .padding(top = if (index == 0) 0.dp else OliveSpace.xs)
+                                        .padding(top = if (index == 0) 0.dp else OliveSpace.sm)
                                         .semantics { heading() },
                                 )
                             }

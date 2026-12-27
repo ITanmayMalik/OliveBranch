@@ -228,7 +228,7 @@ private fun ShiftStatusLine(phase: StaffShiftPhase, tint: OliveTint) {
                 else -> Icons.Outlined.Schedule
             },
             tint,
-            size = 52.dp,
+            size = 48.dp,
             solid = true,
         )
         staffShiftStatus(phase)?.let {
@@ -237,7 +237,6 @@ private fun ShiftStatusLine(phase: StaffShiftPhase, tint: OliveTint) {
                 Modifier.align(Alignment.CenterVertically).background(tint.soft, OlivePill)
                     .padding(horizontal = OliveSpace.md, vertical = OliveSpace.sm).testTag("staff_shift_status"),
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
                 color = tint.solid,
             )
         }
@@ -253,7 +252,7 @@ private fun ShiftHoursLeft(leftMillis: Long, tint: OliveTint) {
     val blocks = maxOf(8, ceil(hours).toInt())
     val fill = tint.solid
     val track = OliveProgressTrack
-    Canvas(Modifier.fillMaxWidth().height(10.dp).clearAndSetSemantics {}) {
+    Canvas(Modifier.fillMaxWidth().height(8.dp).clearAndSetSemantics {}) {
         val gap = 3.dp.toPx()
         val width = (size.width - gap * (blocks - 1)) / blocks
         val corner = CornerRadius(size.height / 2)
@@ -320,8 +319,7 @@ private fun ShiftSummary(phase: StaffShiftPhase, state: StaffShiftUiState, now: 
         }
         StaffNumber(
             title,
-            if (phase == StaffShiftPhase.Loading || phase == StaffShiftPhase.OffShift) style
-            else style.copy(fontWeight = FontWeight.Black),
+            style,
         )
         detail?.let {
             Text(
@@ -355,7 +353,7 @@ private fun StartActions(now: Long, saving: Boolean, onStart: (Long) -> Unit, on
             val button = widthModifier.heightIn(min = 56.dp).testTag("staff_shift_start_$hours")
                 .semantics { contentDescription = description }
             val content: @Composable RowScope.() -> Unit = {
-                Text(label, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(label, Modifier.clearAndSetSemantics { })
             }
             if (hours == 8L) Button(onClick = start, enabled = !saving, modifier = button, content = content)
             else FilledTonalButton(onClick = start, enabled = !saving, modifier = button, content = content)
@@ -397,7 +395,7 @@ private fun WorkingActions(
     onExtend: () -> Unit,
     onClockOut: () -> Unit,
 ) {
-    val size = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+    val size = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     val clockOut: @Composable () -> Unit = {
         val modifier = size.testTag("staff_clock_out")
         val content: @Composable RowScope.() -> Unit = { Text(stringResource(R.string.staff_shift_clock_out)) }

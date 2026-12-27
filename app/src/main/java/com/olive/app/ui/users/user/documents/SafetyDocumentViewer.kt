@@ -346,7 +346,7 @@ private fun ImageViewer(
                             style = MaterialTheme.typography.titleSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = OliveSpace.sm).semantics { heading() },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = OliveSpace.sm).semantics { heading() },
                         )
                     }
                 } else {

@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { emptyProfile, type Entry } from "../domain/DomainModels";
 import { buildEmergencyReportPdf } from "./EmergencyReportPdf";
 import {
@@ -10,9 +10,11 @@ import {
 
 const mocks = vi.hoisted(() => ({
   callable: vi.fn(),
+  locate: vi.fn(),
   rtdbSet: vi.fn(),
   uploadEmergencyReportPdf: vi.fn(),
 }));
+vi.mock("./EmergencyReportPdf", { spy: true });
 vi.mock("./AccountService", () => ({
   firebase: async () => ({ db: {}, rtdb: {}, functions: {} }),
 }));
@@ -36,6 +38,15 @@ vi.mock("firebase/functions", () => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: mocks.locate } });
+  mocks.callable.mockResolvedValue(response);
+  mocks.uploadEmergencyReportPdf.mockResolvedValue({ jobId: "job" });
+  mocks.rtdbSet.mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 it("parses Firestore emergency reports with optional resolved timestamps", () => {
@@ -141,18 +152,7 @@ it("submits emergency alerts in cloud and local modes with location and PDF uplo
   mocks.rtdbSet.mockResolvedValue(undefined);
   mocks.uploadEmergencyReportPdf.mockResolvedValue({ mediaId: "media-1", jobId: "job-1" });
 
-  Object.defineProperty(globalThis, "navigator", {
-    configurable: true,
-    value: {
-      geolocation: {
-        getCurrentPosition: (success: (pos: unknown) => void) =>
-          success({
-            coords: { latitude: 53.5461, longitude: -113.4938, accuracy: 8 },
-            timestamp: 1_700_000_000_000,
-          }),
-      },
-    },
-  });
+  mocks.locate.mockImplementationOnce((success) => success(position));
 
   const cloudResult = await submitEmergencyAlert({
     identity,
@@ -186,6 +186,100 @@ it("submits emergency alerts in cloud and local modes with location and PDF uplo
     cloudMode: false,
   });
   expect(localResult.pdfAttached).toBe(false);
-  expect(localResult.locationShared).toBe(true);
+  expect(localResult.locationShared).toBe(false);
+  expect(mocks.locate).toHaveBeenCalledOnce();
   expect(mocks.callable).not.toHaveBeenCalled();
+});
+
+const request = {
+  profile: emptyProfile("user", "USER"), entries: [], cloudMode: true,
+  identity: { uid: "one", username: "user", role: "USER" as const },
+  stillOpen: () => true,
+};
+const response = { data: { recipients: [{ uid: "admin" }] } };
+const position = {
+  coords: { latitude: 53.5461, longitude: -113.4938, accuracy: 8 },
+  timestamp: 1_700_000_000_000,
+};
+
+it("waits for acknowledgement, then gives an open prompt eight seconds and shares a late fix", async () => {
+  vi.useFakeTimers();
+  let acknowledge!: (value: typeof response) => void;
+  mocks.callable.mockReturnValueOnce(new Promise((resolve) => { acknowledge = resolve; }));
+  const result = submitEmergencyAlert(request);
+  await vi.dynamicImportSettled();
+  expect(mocks.callable).toHaveBeenCalledExactlyOnceWith("emergencyStart", { id: expect.any(String) });
+  expect(buildEmergencyReportPdf).not.toHaveBeenCalled();
+  expect(mocks.locate).not.toHaveBeenCalled();
+  acknowledge(response);
+  await vi.advanceTimersByTimeAsync(7999);
+  expect(mocks.locate).toHaveBeenCalledOnce();
+  expect(buildEmergencyReportPdf).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  const emergencyId = mocks.callable.mock.calls[0][1].id;
+  expect(await result).toEqual({ emergencyId, locationShared: false, pdfAttached: true });
+  expect(buildEmergencyReportPdf).toHaveBeenCalledExactlyOnceWith(request.profile, [], null);
+  expect(mocks.uploadEmergencyReportPdf).toHaveBeenCalledWith(expect.any(File), request.identity, response.data.recipients);
+  expect(mocks.callable.mock.calls[1]).toEqual(["emergencyAttachUpload", { id: emergencyId, jobId: "job" }]);
+  mocks.locate.mock.calls[0][0](position);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(mocks.rtdbSet).toHaveBeenCalledWith({ path: "adminLiveLocations/one" }, expect.objectContaining(position.coords));
+  expect(mocks.uploadEmergencyReportPdf).toHaveBeenCalledOnce();
+});
+
+it("includes a fix at seven seconds without waiting for the live write", async () => {
+  vi.useFakeTimers();
+  mocks.locate.mockImplementationOnce((success) => setTimeout(() => success(position), 7000));
+  mocks.rtdbSet.mockReturnValueOnce(new Promise(() => {}));
+  const result = submitEmergencyAlert(request);
+  await vi.dynamicImportSettled();
+  await vi.advanceTimersByTimeAsync(7000);
+  expect((await result).pdfAttached).toBe(true);
+  expect(mocks.rtdbSet).toHaveBeenCalledBefore(vi.mocked(buildEmergencyReportPdf));
+  expect(buildEmergencyReportPdf).toHaveBeenCalledExactlyOnceWith(request.profile, [], {
+    ...position.coords, timestamp: position.timestamp,
+  });
+});
+
+it("saves without a location when access is denied", async () => {
+  mocks.locate.mockImplementationOnce((_, deny) => deny());
+  expect((await submitEmergencyAlert(request)).pdfAttached).toBe(true);
+  expect(buildEmergencyReportPdf).toHaveBeenCalledWith(request.profile, [], null);
+  expect(mocks.rtdbSet).not.toHaveBeenCalled();
+});
+
+it("propagates a failed start without attempting location or a PDF", async () => {
+  mocks.callable.mockRejectedValueOnce(new Error("offline"));
+  await expect(submitEmergencyAlert(request)).rejects.toThrow("offline");
+  expect(mocks.locate).not.toHaveBeenCalled();
+  expect(buildEmergencyReportPdf).not.toHaveBeenCalled();
+  expect(mocks.uploadEmergencyReportPdf).not.toHaveBeenCalled();
+  expect(mocks.callable).toHaveBeenCalledOnce();
+});
+
+it("keeps the confirmed alert when PDF generation throws", async () => {
+  mocks.locate.mockImplementationOnce((_, deny) => deny());
+  vi.mocked(buildEmergencyReportPdf).mockImplementationOnce(() => { throw new Error("PDF failed"); });
+  expect((await submitEmergencyAlert(request)).pdfAttached).toBe(false);
+  expect(mocks.callable).toHaveBeenCalledExactlyOnceWith("emergencyStart", { id: expect.any(String) });
+  expect(mocks.uploadEmergencyReportPdf).not.toHaveBeenCalled();
+});
+
+it("distinguishes upload failure from alert failure after exit without a permissions API", async () => {
+  mocks.uploadEmergencyReportPdf.mockRejectedValueOnce(new Error("upload"));
+  expect((await submitEmergencyAlert({ ...request, stillOpen: () => false })).pdfAttached).toBe(false);
+  expect(mocks.callable).toHaveBeenCalledOnce();
+  expect(mocks.locate).not.toHaveBeenCalled();
+});
+
+it.each(["prompt", "denied", "granted"])("after Quick exit uses only existing permission (%s)", async (state) => {
+  const query = vi.fn().mockResolvedValue({ state });
+  vi.stubGlobal("navigator", { permissions: { query }, geolocation: { getCurrentPosition: mocks.locate } });
+  mocks.locate.mockImplementationOnce((success) => success(position));
+  const result = await submitEmergencyAlert({ ...request, stillOpen: () => false });
+  expect(query).toHaveBeenCalledWith({ name: "geolocation" });
+  expect(mocks.locate).toHaveBeenCalledTimes(state === "granted" ? 1 : 0);
+  expect(mocks.rtdbSet).toHaveBeenCalledTimes(state === "granted" ? 1 : 0);
+  expect(result.locationShared).toBe(state === "granted");
+  expect(result.pdfAttached).toBe(true);
 });

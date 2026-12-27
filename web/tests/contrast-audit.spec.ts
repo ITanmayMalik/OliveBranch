@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "./coverageFixture";
 import AxeBuilder from "@axe-core/playwright";
+import { onboard, settled, unlock } from "./accountFlow";
 
 async function openPopulatedPanel(page: Page, role: string, panel: string) {
   await page.route("**/__test_safety_plan?*", async route => {
@@ -13,59 +14,15 @@ async function openPopulatedPanel(page: Page, role: string, panel: string) {
   await page.route(/\/src\/services\/FriendInviteService\.ts(?:\?|$)/, route => route.fulfill({status:307,headers:{location:"/tests/socialBackend.ts"}}));
   await page.goto("/__test_safety_plan?"+new URLSearchParams({role,panel}));
 }
-const password = "Test-password1!";
-async function onboard(page: Page, pin = "123456", username = "contrast_tester") {
-  await page.goto("/account/create");
-  await page.getByLabel("Username", { exact: true }).fill(username);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByLabel("Confirm password", { exact: true }).fill(password);
-  await page
-    .getByRole("button", { name: "Create account", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Set up your profile" }),
-  ).toBeVisible();
-  await expect(page.getByLabel("Language", { exact: true })).toHaveCount(0);
-  await page.getByLabel("Full name", { exact: true }).fill("Test Person");
-  await page.getByRole("button", { name: "Choose date of birth" }).click();
-  const picker = page.getByRole("dialog", { name: "Choose date of birth" });
-  await picker.getByRole("button", { name: "2006–1997", exact: true }).click();
-  await picker.getByRole("button", { name: "2000", exact: true }).click();
-  await picker.getByRole("button", { name: "January", exact: true }).click();
-  await picker.getByRole("button", { name: "2", exact: true }).click();
-  await page.getByLabel("City", { exact: true }).fill("Edmonton");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page
-    .getByLabel("Trigger word or phrase", { exact: true })
-    .fill("moon garden");
-  await page.getByLabel("Browser PIN", { exact: true }).fill(pin);
-  await page.getByLabel("Confirm PIN", { exact: true }).fill(pin);
-  await page.getByRole("button", { name: "Open my everyday app" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Your own doorway." }),
-  ).toBeVisible();
-  const link = await page
-    .getByRole("textbox", { name: "Your personal entry link" })
-    .inputValue();
-  expect(link).toMatch(/\/entry#[A-Za-z0-9_-]{43}$/);
-  return link;
-}
-async function unlock(page: Page, link: string) {
-  await page.goto(link);
-  await expect(page.getByLabel("Browser PIN", { exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
-  await page.getByLabel("Browser PIN", { exact: true }).fill("123456");
-  await page.getByRole("button", { name: "Unlock", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Your Safe Space" }),
-  ).toBeVisible();
-}
+
 for (const mode of ["LIGHT", "DARK"] as const) {
   test(`${mode} real public and private pages have no text contrast violations`, async ({page}, info) => {
     test.setTimeout(180000);
     await page.addInitScript(value => localStorage.setItem("olive-appearance", value), mode);
     const failures: unknown[] = [];
     const audit = async (name: string) => {
+      // Text that is still fading in has no real colour yet.
+      await settled(page);
       const result = await new AxeBuilder({page}).withRules(["color-contrast"]).analyze();
       for (const violation of result.violations) for (const node of violation.nodes) failures.push({page:name, target:node.target, summary:node.failureSummary});
     };

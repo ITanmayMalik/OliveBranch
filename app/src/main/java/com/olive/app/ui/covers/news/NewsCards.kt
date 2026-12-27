@@ -178,7 +178,7 @@ internal fun NewsArticleCard(
                     horizontalArrangement = Arrangement.spacedBy(NewsSpace.md),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NewsSpace.sm)) {
                         NewsTopicTag(
                             newsTopicLabel(story.topicKey), story.topicKey, Modifier.testTag("news_article_topic"),
                         )
@@ -253,9 +253,9 @@ internal fun NewsHeroCard(
                         .align(Alignment.BottomStart)
                         .padding(NewsSpace.md)
                         .background(news.accent, NewsShape.tag)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                        .padding(horizontal = NewsSpace.sm, vertical = NewsSpace.xs),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(NewsSpace.xs),
                 ) {
                     Icon(Icons.Outlined.Star, null, Modifier.size(16.dp), tint = news.onAccent)
                     Text(uiText(R.string.news_top_story), color = news.onAccent, style = NewsType.topic)

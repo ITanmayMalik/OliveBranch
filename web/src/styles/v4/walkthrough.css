@@ -5,11 +5,11 @@
   z-index: 1200;
   box-sizing: border-box;
   display: grid;
-  gap: 0.6rem;
-  width: min(368px, calc(100vw - 2rem));
-  max-height: calc(100vh - 2rem);
+  gap: var(--space-12);
+  width: min(23rem, calc(100vw - var(--space-32)));
+  max-height: calc(100dvh - var(--space-32));
   overflow: auto;
-  padding: 1rem 1.15rem;
+  padding: var(--space-24);
   background: var(--walkthrough-surface, var(--white));
   color: var(--walkthrough-content, var(--ink));
   border: 1px solid var(--walkthrough-outline, var(--control-outline));
@@ -19,46 +19,60 @@
 }
 .walkthrough-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--space-8);
 }
 .walkthrough-count {
-  padding: 0.2rem 0.65rem;
+  padding: var(--space-4) var(--space-12);
   border-radius: var(--radius-pill);
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: var(--text-14);
+  font-weight: 600;
+  line-height: var(--line-14);
+  font-variant-numeric: tabular-nums;
 }
 .walkthrough-card-title {
-  font-size: 1.15rem;
-  line-height: 1.25;
+  color: var(--walkthrough-content, var(--ink));
+  font-size: var(--text-20);
+  font-weight: 700;
+  line-height: var(--line-20);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 .walkthrough-card p {
   margin: 0;
-  font-size: 0.95rem;
-  line-height: 1.4;
+  color: var(--muted);
+  font-size: var(--text-16);
+  font-weight: 400;
+  line-height: var(--line-16);
+  overflow-wrap: anywhere;
 }
 .walkthrough-card-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
 }
 .walkthrough-card button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  min-height: 44px;
+  gap: var(--space-8);
+  min-height: 3rem;
   margin: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   font: inherit;
-  font-weight: 700;
+  font-size: var(--text-16);
+  font-weight: 600;
+  line-height: var(--line-16);
   cursor: pointer;
 }
 .walkthrough-card .walkthrough-link {
-  min-width: 44px;
-  padding: 0.4rem 0.6rem;
+  min-width: 3rem;
+  padding: var(--space-8);
   background: transparent;
   border: 1px solid transparent;
   color: inherit;
@@ -66,10 +80,10 @@
   text-underline-offset: 0.2em;
 }
 .walkthrough-card-actions .walkthrough-link {
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 .walkthrough-card .walkthrough-button {
-  padding: 0.4rem 1rem;
+  padding: var(--space-8) var(--space-24);
   background: transparent;
   border: 1px solid var(--control-outline);
   color: inherit;
@@ -82,7 +96,7 @@
   filter: brightness(0.94);
 }
 .walkthrough-card button:active {
-  transform: translateY(1px);
+  transform: translateY(1.5px) scale(0.965);
 }
 .walkthrough-card button:focus-visible {
   outline: 3px solid var(--olive);
@@ -91,6 +105,17 @@
 .walkthrough-highlight {
   animation: walkthrough-in 180ms ease-out;
 }
+
+/* In dark mode the card and ring use the app's deep greens. */
+:root[data-theme="dark"]:root .walkthrough-card,
+:root[data-theme="dark"]:root .walkthrough-highlight {
+  --walkthrough-surface: var(--white);
+  --walkthrough-content: var(--ink);
+  --walkthrough-outline: var(--control-outline);
+  --walkthrough-action: var(--olive);
+  --walkthrough-on-action: var(--on-olive);
+  --walkthrough-highlight: var(--olive);
+}
 @keyframes walkthrough-in {
   from {
     opacity: 0;
@@ -98,22 +123,80 @@
 }
 
 /* Contents page: grouped rows like a settings screen. */
+.safe-dashboard.walkthrough-page {
+  gap: var(--space-24);
+}
 .walkthrough-page .walkthrough-toc-header {
+  margin: 0;
+  padding: var(--space-24);
+  gap: var(--space-16) var(--space-24);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--white);
   box-shadow: var(--shadow-sm);
 }
+.walkthrough-page .walkthrough-toc-header > div:first-child {
+  min-width: 0;
+}
+.walkthrough-page .walkthrough-toc-header h2 {
+  margin: 0 0 var(--space-8);
+  color: var(--ink);
+  font-size: var(--text-24);
+  font-weight: 700;
+  line-height: var(--line-24);
+  letter-spacing: -0.015em;
+}
 .walkthrough-page .walkthrough-toc-header p {
   margin: 0;
   color: var(--muted);
+  font-size: var(--text-16);
+  font-weight: 400;
+  line-height: var(--line-16);
+}
+.walkthrough-page .walkthrough-toc-actions {
+  gap: var(--space-16);
+}
+.safe-shell .walkthrough-page .button {
+  font-size: var(--text-16);
+  font-weight: 600;
+  line-height: var(--line-16);
+}
+.walkthrough-page .tag {
+  line-height: var(--line-14);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.walkthrough-page .walkthrough-toc-group {
+  margin-bottom: var(--space-32);
+}
+.walkthrough-page .walkthrough-toc-group:last-child {
+  margin-bottom: 0;
+}
+.walkthrough-page .walkthrough-toc-group > h3 {
+  margin: 0 0 var(--space-16);
+  color: var(--ink);
+  font-size: var(--text-18);
+  font-weight: 700;
+  line-height: var(--line-18);
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+.safe-shell .walkthrough-page .safe-shortcuts {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-16);
+}
+.walkthrough-page .walkthrough-toc-group .shape-mark {
+  width: 3rem;
 }
 .walkthrough-page .walkthrough-toc-group .safe-task {
-  min-height: 64px;
+  min-height: 4rem;
+  padding: var(--space-16);
+  gap: var(--space-16);
+  text-align: start;
   background: var(--white);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-sm);
   transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 .walkthrough-page .walkthrough-toc-group .safe-task:hover {
@@ -125,6 +208,47 @@
   outline: 3px solid var(--olive);
   outline-offset: 2px;
 }
+.walkthrough-page .walkthrough-toc-group .safe-task-copy {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.walkthrough-page .walkthrough-toc-group .safe-task-copy > strong {
+  color: var(--ink);
+  font-size: var(--text-16);
+  font-weight: 600;
+  line-height: var(--line-16);
+}
+.walkthrough-page .walkthrough-toc-title > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.walkthrough-page .walkthrough-toc-group .safe-task-copy > span {
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 400;
+  line-height: var(--line-14);
+  overflow-wrap: anywhere;
+}
+[dir="rtl"] .walkthrough-page .walkthrough-toc-group .safe-task:hover .safe-task-arrow {
+  transform: translateX(-3px);
+}
+
+@media (max-width: 24rem) {
+  .walkthrough-card {
+    padding: var(--space-16);
+    gap: var(--space-8);
+  }
+  .walkthrough-card .walkthrough-button {
+    padding: var(--space-8) var(--space-16);
+  }
+  .walkthrough-page .walkthrough-toc-header {
+    padding: var(--space-16);
+  }
+  .walkthrough-page .walkthrough-toc-group .safe-task {
+    gap: var(--space-12);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .walkthrough-card,
@@ -132,13 +256,9 @@
     animation: none;
   }
   .walkthrough-page .walkthrough-toc-group .safe-task,
+  .walkthrough-page .walkthrough-toc-group .safe-task-arrow,
   .walkthrough-card button {
     transition: none;
     transform: none;
   }
-}
-
-.walkthrough-page .walkthrough-toc-header h2 {
-  font-size: 1.5rem;
-  line-height: 1.25;
 }

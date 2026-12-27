@@ -48,6 +48,17 @@ export interface Profile {
   // Older profiles have no value here, which means on.
   emailNotificationsEnabled?: boolean;
   phone: string;
+  // Answers that shape the safety plan. The phone app reads the same names.
+  safetyIntake?: SafetyIntake;
+}
+export interface SafetyIntake {
+  completed: boolean;
+  abuseTypes: string[];
+  immigrationStatus: string;
+  dependants: string[];
+  financialSituation: string;
+  transportSituation: string;
+  circumstances: string[];
 }
 export interface Entry {
   id: string;
@@ -110,6 +121,9 @@ export interface Enrollment {
   pinKey: WrappedKey;
   pinLength?: number;
   failures: number;
+  lockedUntil?: number;
+  pinLockouts?: number;
+  pinAttempt?: number;
 }
 export const covers: {
   id: Cover;

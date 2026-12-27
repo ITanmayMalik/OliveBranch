@@ -14,6 +14,7 @@ import { accounts, cloudMode } from "../../services/AccountService";
 import { saveOrganizationProfile } from "../../services/OrganizationProfileService";
 import { useSession } from "../../session/SessionProvider";
 import { PasswordRecoveryCard } from "./PasswordRecoveryCard";
+import { ShapeMark } from "./safe_app/ShapeMark";
 
 export function OrganizationSettingsPanel() {
   const session = useSession();
@@ -23,7 +24,7 @@ export function OrganizationSettingsPanel() {
 
   if (!profile) {
     return (
-      <Empty title="Account details unavailable">
+      <Empty icon={UserRound} tint="lilac" title="Account details unavailable">
         Sign in to manage your organization profile and password.
       </Empty>
     );
@@ -52,7 +53,7 @@ export function OrganizationSettingsPanel() {
 
       <section className="panel">
         <h2>
-          <span className="organization-icon" data-tone="plum"><UserRound size={18} aria-hidden="true" /></span>
+          <ShapeMark shape="cookie" tint="mint" solid><UserRound size={20} /></ShapeMark>
           <span>Profile details</span>
         </h2>
         <Form
@@ -120,7 +121,7 @@ export function OrganizationSettingsPanel() {
 
       <section className="panel">
         <h2>
-          <span className="organization-icon" data-tone="info"><LockKeyhole size={18} aria-hidden="true" /></span>
+          <ShapeMark shape="cookie" tint="mint" solid><LockKeyhole size={20} /></ShapeMark>
           <span>Password</span>
         </h2>
         <Form

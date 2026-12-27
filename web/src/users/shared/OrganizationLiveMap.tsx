@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GeoJSONSource, Map as MapboxMap, Popup } from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { Crosshair, ExternalLink, Scan } from "lucide-react";
+import { Crosshair, ExternalLink, MapPin, Scan } from "lucide-react";
 import { Button, Empty } from "../../components/SharedComponents";
 import type { AdminLiveLocation } from "../../services/EmergencyResponseService";
 import {
@@ -537,7 +537,7 @@ export function OrganizationLiveMap({
             {loading && allPoints.length === 0 ? (
               <p role="status">Loading live location feed…</p>
             ) : visiblePoints.length === 0 ? (
-              <Empty title={allPoints.length === 0 ? "No shared locations yet." : "No matching users."}>
+              <Empty icon={MapPin} tint="teal" title={allPoints.length === 0 ? "No shared locations yet." : "No matching users."}>
                 {allPoints.length === 0
                   ? "People who share their location appear here."
                   : "Try another name or filter."}

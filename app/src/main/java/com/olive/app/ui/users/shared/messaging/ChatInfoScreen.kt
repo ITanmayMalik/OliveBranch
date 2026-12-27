@@ -85,7 +85,7 @@ private fun ChatInfoAction(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            OliveShapeIcon(icon, tint, size = 44.dp)
+            OliveShapeIcon(icon, tint, size = OliveSpace.chapter)
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         }
     }
@@ -178,7 +178,7 @@ internal fun ChatInfoDialog(
             Column(Modifier.fillMaxWidth()) {
                 Row(
                     Modifier.fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (!showAddPeople) {
@@ -188,7 +188,7 @@ internal fun ChatInfoDialog(
                     }
                     Text(
                         title,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.headlineLarge,
                         modifier = Modifier.weight(1f),
                     )
                     if (showAddPeople) {
@@ -206,7 +206,7 @@ internal fun ChatInfoDialog(
                     Text(
                         message,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm)
                             .testTag("chat_add_participant_error")
                             .semantics { liveRegion = LiveRegionMode.Polite },
                     )
@@ -215,20 +215,20 @@ internal fun ChatInfoDialog(
                     Text(
                         message,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm)
                             .testTag("chat_request_staff_error")
                             .semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
                 val contentPadding = PaddingValues(
-                    start = 20.dp, top = 16.dp, end = 20.dp, bottom = 24.dp,
+                    start = OliveSpace.lg, top = OliveSpace.lg, end = OliveSpace.lg, bottom = OliveSpace.xl,
                 )
                 val swap = Modifier.oliveSwap(showAddPeople)
                 if (showAddPeople) {
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().then(swap).testTag("chat_add_people_list"),
                         contentPadding = contentPadding,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                     ) {
                         if (candidates.isEmpty()) item {
                             Text(
@@ -257,7 +257,7 @@ internal fun ChatInfoDialog(
                     Modifier.fillMaxWidth().then(swap),
                     state = chatInfoScroll,
                     contentPadding = contentPadding,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 ) {
                     item {
                         Column(
@@ -271,7 +271,7 @@ internal fun ChatInfoDialog(
                                     symbol = conversationSymbol(conversation),
                                 )
                             }
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(OliveSpace.sm))
                             Text(
                                 conversation.displayName(currentUid, session.accountRole),
                                 style = MaterialTheme.typography.titleLarge,
@@ -287,7 +287,7 @@ internal fun ChatInfoDialog(
                     item("members") {
                         OliveSection(
                             title = stringResource(R.string.chat_members),
-                            modifier = Modifier.padding(top = OliveSpace.sm),
+                            modifier = Modifier.padding(top = OliveSpace.lg),
                         ) {
                             conversation.participantIds.forEachIndexed { index, uid ->
                                 val organizationMember = conversation.type == "SUPPORT" && personalViewer &&
@@ -305,17 +305,17 @@ internal fun ChatInfoDialog(
                                     }
                                     else -> conversation.participantUsernames[uid].orEmpty().ifBlank { stringResource(R.string.account) }
                                 }
-                                if (index > 0) HorizontalDivider(Modifier.padding(start = 70.dp), color = OliveHairline)
+                                if (index > 0) HorizontalDivider(Modifier.padding(start = OliveSpace.lg * 2 + OliveSpace.chapter), color = OliveHairline)
                                 ListItem(
                                     modifier = Modifier.fillMaxWidth().testTag("chat_member_$uid"),
-                                    content = { Text(name) },
+                                    content = { Text(name, style = MaterialTheme.typography.titleMedium) },
                                     supportingContent = if (uid == currentUid) ({ Text(stringResource(R.string.you)) }) else null,
                                     leadingContent = {
                                         // In a ticket only its owner is shown as the ticket itself.
                                         ChatAvatar(
                                             conversation.takeIf { conversation.type != "SUPPORT" || uid == it.ownerUid },
-                                            uid, 42.dp,
-                                        ) { OliveAvatar(name, size = 42.dp) }
+                                            uid, OliveSpace.chapter,
+                                        ) { OliveAvatar(name, size = OliveSpace.chapter) }
                                     },
                                     trailingContent = if (uid != currentUid && when {
                                         ownsOpenTicket -> uid in ticketFriends && uid != conversation.staffUid && uid != conversation.adminUid
@@ -346,7 +346,6 @@ internal fun ChatInfoDialog(
 
                     if (canAddPeople) {
                         item {
-                            Spacer(Modifier.height(4.dp))
                             ChatInfoAction(
                                 Icons.Outlined.PersonAdd,
                                 stringResource(R.string.chat_add_people),
@@ -361,11 +360,12 @@ internal fun ChatInfoDialog(
                         item {
                             Text(
                                 stringResource(R.string.chat_request_staff_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(top = 12.dp).semantics { heading() },
+                                style = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.padding(top = OliveSpace.lg, bottom = OliveSpace.sm).semantics { heading() },
                             )
                             Text(
                                 stringResource(R.string.chat_request_staff_description),
+                                style = MaterialTheme.typography.bodyLarge,
                                 color = Muted,
                             )
                         }
@@ -387,12 +387,12 @@ internal fun ChatInfoDialog(
                     item {
                         Text(
                             stringResource(R.string.chat_shared_items),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(top = 12.dp).semantics { heading() },
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.padding(top = OliveSpace.lg).semantics { heading() },
                         )
                     }
                     if (sharedItems.isEmpty()) item {
-                        Text(stringResource(R.string.chat_no_shared_items), color = Muted)
+                        Text(stringResource(R.string.chat_no_shared_items), style = MaterialTheme.typography.bodySmall, color = Muted)
                     }
                     items(sharedItems, key = SharedChatItem::key) { item ->
                         when (item.kind) {

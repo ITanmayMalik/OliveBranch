@@ -16,7 +16,7 @@
     <string name="notes_keep_checked">تم</string>
     <string name="notes_keep_unchecked">لم يتم</string>
     <string name="notes_keep_more">خيارات أخرى</string>
-    <string name="notes_keep_empty_help">استخدم الشريط في الأسفل لكتابة ملاحظتك الأولى.</string>
+    <string name="notes_keep_empty_help">استخدم الأزرار في الأعلى لكتابة ملاحظتك الأولى.</string>
     <string name="notes_keep_files">الصور والملفات</string>
     <plurals name="notes_keep_selected">
         <item quantity="zero">تم تحديد %d</item>

@@ -69,7 +69,7 @@ import com.olive.app.ui.shared.OliveSection
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.OliveTopBar
-import com.olive.app.ui.shared.WalkthroughInWindowDialog
+import com.olive.app.ui.shared.walkthroughTarget
 import com.olive.app.ui.shared.oliveScrollbar
 import com.olive.app.ui.shared.oliveTintWash
 import com.olive.app.ui.users.shared.safetyplan.SafetyBackButton
@@ -125,7 +125,7 @@ internal fun SafetyPlanQuestionnaireForm(
     Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xxl)) {
         Text(
             stringResource(R.string.plan4_intro),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             color = Muted,
         )
         IntakeQuestion.entries.forEach { question ->
@@ -224,7 +224,7 @@ private fun IntakeAnswers(
  * @param enabled Whether the controls are currently enabled.
  * @param onDismiss Callback invoked when the user closes without saving.
  * @param onSave Callback invoked with the updated completed [SafetyPlanIntake].
- * @param inWindow Whether the guided tour hosts the questionnaire inside the current window.
+ * @param inWindow Whether to measure the page for the tour and discard its answers.
  */
 @Composable
 internal fun SafetyPlanQuestionnaireDialog(
@@ -236,33 +236,7 @@ internal fun SafetyPlanQuestionnaireDialog(
 ) {
     var draft by remember(initialIntake) { mutableStateOf(initialIntake) }
     var asking by remember { mutableStateOf(false) }
-    val save = { onSave(draft.copy(completed = true)) }
-    if (inWindow) {
-        WalkthroughInWindowDialog(
-            dialogTargetId = "safety_questionnaire_dialog",
-            title = {
-                Text(
-                    stringResource(R.string.onboarding_safety_questionnaire),
-                    modifier = Modifier.semantics { heading() },
-                )
-            },
-            onDismiss = { if (enabled) onDismiss() },
-            confirmButton = {
-                Button(onClick = save, enabled = enabled, modifier = Modifier.testTag("safety_intake_dialog_save")) {
-                    Text(stringResource(R.string.safety_intake_dialog_apply))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismiss, enabled = enabled) { Text(stringResource(R.string.cancel)) }
-            },
-            text = {
-                Column(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
-                    SafetyPlanQuestionnaireForm(draft, enabled) { draft = it }
-                }
-            },
-        )
-        return
-    }
+    val save = { if (inWindow) onDismiss() else onSave(draft.copy(completed = true)) }
     // Leaving with changed answers asks first, so a stray back press cannot lose them.
     if (asking) {
         AlertDialog(
@@ -282,12 +256,13 @@ internal fun SafetyPlanQuestionnaireDialog(
         )
     }
     val close = {
-        val changed = draft != initialIntake
+        val changed = !inWindow && draft != initialIntake
         asking = changed
         if (!changed) onDismiss()
     }
     BackHandler(onBack = close)
-    Column(Modifier.fillMaxSize().testTag("safety_questionnaire_page")) {
+    val page = Modifier.fillMaxSize().testTag("safety_questionnaire_page")
+    Column(if (inWindow) page.walkthroughTarget("safety_questionnaire_dialog") else page) {
         OliveTopBar(
             title = {
                 Text(
@@ -310,7 +285,7 @@ internal fun SafetyPlanQuestionnaireDialog(
             Button(
                 onClick = save,
                 enabled = enabled,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("safety_intake_dialog_save"),
+                modifier = Modifier.fillMaxWidth().heightIn(min = OliveSpace.chapter + OliveSpace.sm).testTag("safety_intake_dialog_save"),
             ) { Text(stringResource(R.string.save)) }
         }
     }

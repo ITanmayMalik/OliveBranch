@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ShowChart
@@ -61,10 +59,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.olive.app.R
 import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.OliveIconButton as IconButton
@@ -90,13 +86,13 @@ internal fun FitnessHeader(
     val appLabel = stringResource(R.string.olive_fitness)
     Row(
         Modifier.fillMaxWidth().padding(horizontal = FitSpace.lg),
-        horizontalArrangement = Arrangement.spacedBy(FitSpace.md),
+        horizontalArrangement = Arrangement.spacedBy(FitSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) HeaderButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), enabled, "fitness_back", onBack)
         Text(
             if (onBack != null) pageLabel else stringResource(R.string.fitring_title),
-            style = if (onBack != null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.weight(1f).testTag("fitness_page_title").focusRequester(pageFocus).focusable(enabled).semantics {
                 heading()
@@ -210,7 +206,7 @@ internal fun FitSlidingTabs(
     }
 }
 
-/** One segment. The pill behind it marks the selection. */
+/** One segment. The pill behind it marks the selection. Labels wrap instead of shrinking. */
 @Composable
 private fun RowScope.SlidingTab(tab: FitTab, selected: Boolean, enabled: Boolean, motion: Boolean, onClick: () -> Unit) {
     // Large text needs the whole segment for the word, so the icon steps aside.
@@ -218,9 +214,9 @@ private fun RowScope.SlidingTab(tab: FitTab, selected: Boolean, enabled: Boolean
     val ink by animateColorAsState(
         if (selected) FitColors.onPill else FitColors.subtle, if (motion) tween(180) else snap(), label = "fitness tab",
     )
-    val style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-    Row(
-        Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp).clip(CircleShape)
+    val style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+    Column(
+        Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).clip(CircleShape)
             .then(if (tab.focus != null) Modifier.focusProperties { canFocus = true }.focusRequester(tab.focus) else Modifier)
             .selectable(selected = selected, enabled = enabled, role = Role.Tab, onClick = onClick)
             .then(if (tab.tag != null) Modifier.testTag(tab.tag) else Modifier)
@@ -233,15 +229,11 @@ private fun RowScope.SlidingTab(tab: FitTab, selected: Boolean, enabled: Boolean
                     true
                 }
             }
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = FitSpace.xs, vertical = FitSpace.sm),
+        verticalArrangement = Arrangement.spacedBy(FitSpace.xs, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (tab.icon != null && !largeText) Icon(tab.icon, null, Modifier.size(20.dp), tint = ink)
-        BasicText(
-            tab.label, Modifier.weight(1f, fill = false), style = style, color = { ink },
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 14.sp, stepSize = .5.sp),
-        )
+        if (tab.icon != null && !largeText) Icon(tab.icon, null, Modifier.size(24.dp), tint = ink)
+        Text(tab.label, style = style, color = ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }

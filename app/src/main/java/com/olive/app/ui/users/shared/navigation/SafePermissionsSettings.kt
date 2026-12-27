@@ -68,7 +68,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -261,6 +261,7 @@ internal fun SafePermissionsSettings() {
         Text(stringResource(permissionStatus(canInstall).label),
             style = MaterialTheme.typography.labelLarge,
             color = permissionStatusColor(permissionStatus(canInstall)))
+        OliveNotice(stringResource(R.string.fb_install_name, stringResource(R.string.app_name)))
         Button(
             onClick = { open(installUpdatesPermissionIntent(context)) },
             modifier = Modifier.fillMaxWidth().testTag("settings_install_permission"),
@@ -280,7 +281,7 @@ internal fun SafePermissionsSettings() {
                 else -> true
             }
         }.forEachIndexed { index, entry ->
-            if (index > 0) SettingsDivider(Modifier.padding(start = 54.dp))
+            if (index > 0) SettingsDivider(Modifier.padding(start = OliveSpace.chapter + OliveSpace.md))
             val status = remember(entry, resumed, actions.revision, health) { status(entry) }
             PermissionExplanation(entry.title, entry.reason, entry.icon, status, permissionAction(entry, status), id = entry.name)
         }
@@ -293,7 +294,7 @@ internal fun SafePermissionsSettings() {
     }
     SettingsSection(stringResource(R.string.app_permissions_automatic), targetId = "settings_perm_automatic_card") {
         automaticPermissions.forEachIndexed { index, entry ->
-            if (index > 0) SettingsDivider(Modifier.padding(start = 54.dp))
+            if (index > 0) SettingsDivider(Modifier.padding(start = OliveSpace.chapter + OliveSpace.md))
             PermissionExplanation(entry.first, entry.second, entry.third, PermissionStatus.Automatic)
         }
     }
@@ -358,9 +359,9 @@ private fun PermissionExplanation(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
     ) {
-        OliveIconBadge(icon, permissionBadgeTint(status), 42.dp)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
+        OliveIconBadge(icon, permissionBadgeTint(status), OliveSpace.chapter)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(reason), style = MaterialTheme.typography.bodySmall, color = Muted)
             if (stacked) statusAndAction(Alignment.Start)
         }
@@ -541,8 +542,8 @@ internal fun SafeAppUpdateError() {
 @Composable
 internal fun FormColumn(
     scrollResetKey: Any? = null,
-    topPadding: Dp = 16.dp,
-    itemSpacing: Dp = 16.dp,
+    topPadding: Dp = OliveSpace.lg,
+    itemSpacing: Dp = OliveSpace.lg,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val scrollState = rememberScrollState()
@@ -581,17 +582,20 @@ internal fun Heading(
     }
     // Leaves the end of the heading to Quick Exit when it floats at the top.
     val exitReserve = com.olive.app.ui.shared.LocalTopEndReserve.current
-    Text(
-        appName, Modifier.padding(end = exitReserve), fontFamily = FontFamily.Serif, fontSize = 20.sp,
-        color = MaterialTheme.colorScheme.primary,
-    )
-    Text(
-        title,
-        modifier = Modifier.padding(end = exitReserve).focusRequester(focusRequester).focusable().semantics { heading() },
-        style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.Bold,
-    )
-    if (subtitle.isNotBlank()) Text(subtitle, color = Muted)
+    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+        Text(
+            appName, Modifier.padding(end = exitReserve), fontFamily = FontFamily.Serif,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            title,
+            modifier = Modifier.padding(end = exitReserve).focusRequester(focusRequester).focusable().semantics { heading() },
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.ExtraBold,
+        )
+        if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = Muted)
+    }
 }
 
 /**
@@ -607,7 +611,7 @@ internal fun ModeNotice(session: SessionViewModel) {
     ) {
         Text(
             stringResource(R.string.local_test_mode_accounts_stay_on_this_installation_firebase_is_not_connected_use_fictional_information_while_testing),
-            Modifier.padding(14.dp),
+            Modifier.padding(OliveSpace.lg),
             style = MaterialTheme.typography.bodySmall
         )
     }
@@ -625,7 +629,7 @@ internal fun Status(session: SessionViewModel, showMessage: Boolean = true) {
     if (showMessage) session.message?.let {
         AccessibleMessage(
             it,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm)
                 .testTag("session_message")
                 .semantics { liveRegion = LiveRegionMode.Polite },
             color = MaterialTheme.colorScheme.primary,
@@ -637,7 +641,7 @@ internal fun Status(session: SessionViewModel, showMessage: Boolean = true) {
         enter = fadeIn(tween(120)) + expandVertically(),
         exit = fadeOut(tween(100)) + shrinkVertically()
     ) {
-        LoadingSkeleton(SkeletonLayout.Action, Modifier.fillMaxWidth().padding(horizontal = 18.dp))
+        LoadingSkeleton(SkeletonLayout.Action, Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg))
     }
 }
 
@@ -762,7 +766,7 @@ internal fun IdleLockWarningDialog(
         onDismissRequest = onStayHere,
         title = { Text(stringResource(R.string.locking_soon)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
                 Text(
                     if (usesCover) uiText(
                         R.string.ui_no_activity_returning_to_your_cover_in_value_seconds,
@@ -773,15 +777,15 @@ internal fun IdleLockWarningDialog(
                     ),
                 )
                 if (extendOptions.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                         Text(
                             stringResource(R.string.idle_lock_extend_prompt),
                             style = MaterialTheme.typography.labelLarge,
                         )
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+                            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                         ) {
                             extendOptions.forEach { optionSeconds ->
                                 OliveOutlinedButton(

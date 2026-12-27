@@ -4,14 +4,13 @@ package com.olive.app.ui.users.user.dashboard
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 import com.olive.app.ui.shared.OliveOutline
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
-import com.olive.app.ui.shared.OlivePill
+import com.olive.app.ui.shared.oliveCorners
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,9 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
@@ -79,7 +76,10 @@ import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.keepVisibleWhileTyping
 import com.olive.app.ui.shared.walkthroughTarget
 
-/** Compact pill search input that keeps a 48dp touch target without tall floating-label margins. */
+private val HotlineControlShape = oliveCorners(12.dp)
+private val HotlineFilterShape = oliveCorners(10.dp)
+
+/** Compact search input that keeps a 48dp touch target without tall floating-label margins. */
 @Composable
 internal fun CompactHotlineSearchField(
     query: String,
@@ -89,14 +89,14 @@ internal fun CompactHotlineSearchField(
     val scheme = MaterialTheme.colorScheme
     val clearLabel = stringResource(R.string.clear_search)
     Surface(
-        shape = OlivePill,
+        shape = HotlineControlShape,
         color = ElevatedPaper,
         border = BorderStroke(1.dp, OliveOutline),
         shadowElevation = if (LocalOliveDark.current) 0.dp else 3.dp,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = OliveSpace.control),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = OliveSpace.md, end = OliveSpace.xs),
+            Modifier.fillMaxWidth().padding(start = OliveSpace.lg, end = OliveSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
@@ -104,33 +104,31 @@ internal fun CompactHotlineSearchField(
                 Icons.Outlined.Search,
                 contentDescription = null,
                 tint = Muted,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(OliveSpace.xl),
             )
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
                 cursorBrush = SolidColor(scheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = OliveSpace.control)
                     .testTag("hotline_search")
                     .semantics { contentDescription = label }
                     .keepVisibleWhileTyping(),
                 decorationBox = { innerTextField ->
                     Box(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        Modifier.fillMaxWidth().heightIn(min = OliveSpace.control),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (query.isEmpty()) {
                             Text(
                                 label,
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodyLarge,
                                 color = Muted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         innerTextField()
@@ -146,7 +144,7 @@ internal fun CompactHotlineSearchField(
                         Icons.Outlined.Close,
                         contentDescription = clearLabel,
                         tint = Muted,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(OliveSpace.xl),
                     )
                 }
             } else {
@@ -183,7 +181,7 @@ internal fun HotlineLocationBar(
 
     Column(
         Modifier.fillMaxWidth().walkthroughTarget("hotline_location_bar"),
-        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -195,23 +193,25 @@ internal fun HotlineLocationBar(
                 OutlinedButton(
                     onClick = { onChoosingRegion(true) },
                     enabled = !locating,
-                    contentPadding = PaddingValues(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("hotline_region"),
+                    shape = HotlineControlShape,
+                    contentPadding = PaddingValues(
+                        horizontal = if (largeText) OliveSpace.sm else OliveSpace.lg,
+                        vertical = OliveSpace.sm,
+                    ),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = OliveSpace.control).testTag("hotline_region"),
                 ) {
                     Icon(
                         Icons.Outlined.LocationOn,
                         contentDescription = stringResource(R.string.resources_region_heading),
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(OliveSpace.xl),
                     )
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(
                         text = regionLabel,
                         modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = if (largeText) Int.MAX_VALUE else 2,
-                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelLarge,
                     )
-                    Icon(Icons.Outlined.ExpandMore, contentDescription = null, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Outlined.ExpandMore, contentDescription = null, modifier = Modifier.size(OliveSpace.xl))
                 }
                 DropdownMenu(
                     expanded = choosingRegion,
@@ -219,12 +219,12 @@ internal fun HotlineLocationBar(
                     modifier = Modifier.width(menuWidth),
                 ) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.support_saved_location)) },
+                        text = { Text(stringResource(R.string.support_saved_location), style = MaterialTheme.typography.bodyLarge) },
                         onClick = onSelectSaved,
                     )
                     (listOf("CA") + CanadianRegion.entries.map { it.code }).forEach { code ->
                         DropdownMenuItem(
-                            text = { Text(hotlineRegionName(code)) },
+                            text = { Text(hotlineRegionName(code), style = MaterialTheme.typography.bodyLarge) },
                             onClick = { onSelectRegion(code) },
                             modifier = Modifier.testTag("hotline_region_$code"),
                         )
@@ -234,21 +234,22 @@ internal fun HotlineLocationBar(
             OliveFilledTonalButton(
                 onClick = onLocate,
                 enabled = !locating,
+                shape = HotlineControlShape,
                 contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.size(56.dp).testTag("hotline_use_device_location")
+                modifier = Modifier.size(OliveSpace.control).testTag("hotline_use_device_location")
                     .semantics { contentDescription = deviceLabel },
             ) {
                 if (locating) {
-                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(Modifier.size(OliveSpace.xl), strokeWidth = 2.dp)
                 } else {
-                    Icon(Icons.Outlined.MyLocation, contentDescription = null, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Outlined.MyLocation, contentDescription = null, modifier = Modifier.size(OliveSpace.xl))
                 }
             }
         }
         if (locationError != null || permissionDenied) {
             Column(
-                Modifier.padding(horizontal = OliveSpace.sm, vertical = OliveSpace.xs),
-                verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+                Modifier.padding(vertical = OliveSpace.sm),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
                 locationError?.let { error ->
                     AccessibleMessage(
@@ -258,7 +259,8 @@ internal fun HotlineLocationBar(
                 }
                 if (permissionDenied) OutlinedButton(
                     onClick = onOpenPermissions,
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("hotline_location_permissions"),
+                    shape = HotlineControlShape,
+                    modifier = Modifier.heightIn(min = OliveSpace.control).testTag("hotline_location_permissions"),
                 ) {
                     Text(stringResource(R.string.support_location_permissions))
                 }
@@ -280,7 +282,7 @@ internal fun hotlineTabLabel(tab: HotlineTab): String = stringResource(
 )
 
 /**
- * One scrolling strip of categories, with the Saved and 24/7 filters as small toggles under it.
+ * Wrapping categories, with the Saved and 24/7 filters as small toggles under them.
  * The two filters combine with each other and with any category.
  *
  * @param selected Category that is currently selected.
@@ -291,6 +293,7 @@ internal fun hotlineTabLabel(tab: HotlineTab): String = stringResource(
  * @param onlyAlwaysOpen Whether the 24/7 filter is active.
  * @param onToggleAlwaysOpen Called when the user toggles the 24/7 filter.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HotlineCategoryTabs(
     selected: HotlineTab,
@@ -306,11 +309,12 @@ internal fun HotlineCategoryTabs(
             .fillMaxWidth()
             .walkthroughTarget("hotline_tabs")
             .testTag("hotline_tabs"),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup()
-                .testTag("hotline_category_strip"),
+        FlowRow(
+            Modifier.fillMaxWidth().selectableGroup().testTag("hotline_category_strip"),
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
             HotlineTab.entries.forEach { tab ->
                 HotlineFilterPill(
@@ -322,7 +326,10 @@ internal fun HotlineCategoryTabs(
                 )
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+        ) {
             HotlineFilterPill(
                 label = stringResource(R.string.support_tab_saved, savedCount),
                 selected = onlySaved,
@@ -369,28 +376,26 @@ private fun HotlineFilterPill(
         )
     }
     Box(
-        modifier.heightIn(min = 52.dp).widthIn(min = 56.dp).then(interaction),
+        modifier.heightIn(min = OliveSpace.control).widthIn(min = OliveSpace.control).then(interaction),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             Modifier
-                .heightIn(min = 44.dp)
-                .shadow(if (LocalOliveDark.current || selected) 0.dp else 3.dp, OlivePill, clip = false)
-                .clip(OlivePill)
+                .heightIn(min = OliveSpace.chapter)
+                .shadow(if (LocalOliveDark.current || selected) 0.dp else 3.dp, HotlineFilterShape, clip = false)
+                .clip(HotlineFilterShape)
                 .background(if (selected) scheme.primary else ElevatedPaper)
-                .border(1.dp, if (selected) scheme.primary else OliveOutline, OlivePill)
+                .border(1.dp, if (selected) scheme.primary else OliveOutline, HotlineFilterShape)
                 .indication(source, LocalIndication.current)
-                .padding(horizontal = 18.dp, vertical = 10.dp),
+                .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
-            if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = content)
+            if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(OliveSpace.xl), tint = content)
             Text(
                 label,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelLarge,
                 color = content,
-                maxLines = 1,
             )
         }
     }

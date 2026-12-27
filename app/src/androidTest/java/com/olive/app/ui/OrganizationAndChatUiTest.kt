@@ -773,6 +773,30 @@ class OrganizationAndChatUiTest {
     }
 
     @Test
+    fun managedAccountFormStopsBadCredentialsBeforeTheServer() {
+        val session = session(AccountRole.ADMIN) {}
+        var dismissed = false
+        compose.setContent { OliveTheme { CreateAccountDialog(session) { dismissed = true } } }
+        fun create() = compose.onNodeWithText(text(R.string.create)).performClick()
+        fun assertError(id: Int) = compose.onNodeWithText(text(id), useUnmergedTree = true).assertExists()
+
+        compose.onNodeWithTag("admin_username").performScrollTo().performTextReplacement("abc")
+        compose.onNodeWithTag("admin_password").performScrollTo().performTextReplacement("weak")
+        create()
+        assertError(R.string.ui_invalid_username)
+        assertError(R.string.ui_invalid_password)
+
+        compose.onNodeWithTag("admin_username").performScrollTo().performTextReplacement("staff_member")
+        compose.onNodeWithTag("admin_password").performScrollTo().performTextReplacement("Staff_Member1!")
+        create()
+        assertError(R.string.password_excludes_username)
+        compose.runOnIdle {
+            assertEquals(false, dismissed)
+            assertEquals(false, session.busy)
+        }
+    }
+
+    @Test
     fun organizationProfileSetupValidatesContactDetailsAndRetainsDraftWhenGoingBack() {
         val session = session(AccountRole.STAFF) {
             runtime.state.screen = SessionScreen.OrganizationProfileSetup

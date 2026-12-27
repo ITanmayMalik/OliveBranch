@@ -138,7 +138,7 @@ internal fun NewsFeedSkeleton(modifier: Modifier = Modifier, rows: Int = 3) {
         repeat(rows) {
             NewsDivider(Modifier.padding(vertical = NewsSpace.xs))
             Row(horizontalArrangement = Arrangement.spacedBy(NewsSpace.lg)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NewsSpace.sm)) {
                     SkeletonLine(.35f, 12)
                     SkeletonLine(1f, 18)
                     SkeletonLine(.8f, 18)
@@ -172,8 +172,8 @@ internal fun NewsNotice(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(NewsSpace.lg),
     ) {
-        Box(Modifier.size(72.dp).background(news.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(34.dp), tint = news.accent)
+        Box(Modifier.size(64.dp).background(news.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(32.dp), tint = news.accent)
         }
         Text(message, color = news.ink, style = NewsType.standfirst, textAlign = TextAlign.Center)
         if (action != null) NewsButton(onClick = onAction) {

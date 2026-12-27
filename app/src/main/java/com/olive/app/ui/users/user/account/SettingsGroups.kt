@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -21,6 +22,10 @@ import com.olive.app.R
 import com.olive.app.data.account.UserProfile
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
+import com.olive.app.ui.users.shared.navigation.LocalQuickExit
+import com.olive.app.ui.users.user.dashboard.QuickMenuChoices
+import com.olive.app.ui.users.user.dashboard.featureColor
+import com.olive.app.ui.users.user.dashboard.quickMenuChoices
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.onboarding.ProfilePhotoAvatar
@@ -50,6 +55,9 @@ internal fun SettingsGroups(session: SessionViewModel, profile: UserProfile, cho
     val entryMethod = text(
         if (session.account.usesDeviceLock) R.string.entry_device_lock else R.string.profile_pin_title,
     )
+    val uid = session.coverAccountId
+    var showMenu by remember(uid) { mutableStateOf(false) }
+    if (showMenu && uid != null) QuickMenuSheet(uid) { showMenu = false }
     val scroll = rememberScrollState()
     Column(
         Modifier.fillMaxSize().oliveScrollbar(scroll).verticalScroll(scroll)
@@ -74,9 +82,39 @@ internal fun SettingsGroups(session: SessionViewModel, profile: UserProfile, cho
         }
         HomeToolGroup(text(R.string.nav_device), Modifier.padding(top = OliveSpace.xs)) {
             group(SettingsCategory.Privacy, text(R.string.settings_lock_after, duration), first = true)
+            HomeToolRow(
+                text(R.string.fb_quick_menu), Icons.Outlined.Tune, OliveTint.Olive,
+                Modifier.testTag("settings_quick_menu"), subtitle = text(R.string.fb_choose_shortcuts),
+            ) { showMenu = true }
             group(SettingsCategory.Permissions, text(R.string.settings_permissions_info), last = true)
         }
         AppVersionFooter()
+    }
+}
+
+@Composable
+private fun QuickMenuSheet(uid: String, dismiss: () -> Unit) {
+    val context = LocalContext.current
+    val choices = remember(context, uid) { QuickMenuChoices(context, uid) }
+    var selected by remember(choices) { mutableStateOf(choices.read()) }
+    OliveSheet(onDismiss = dismiss, title = stringResource(R.string.fb_quick_menu), quickExit = LocalQuickExit.current) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Text(stringResource(R.string.fb_emergency_first), Modifier.padding(bottom = OliveSpace.md))
+            quickMenuChoices.forEachIndexed { index, choice ->
+                val page = choice.page
+                SettingsSwitchRow(
+                    title = stringResource(choice.label),
+                    icon = choice.icon,
+                    tint = page.featureColor(),
+                    checked = page in selected,
+                    tag = "quick_menu_choice_${page.name.lowercase()}",
+                    divider = index < quickMenuChoices.lastIndex,
+                ) { checked ->
+                    selected = if (checked) selected + page else selected - page
+                    choices.save(selected)
+                }
+            }
+        }
     }
 }
 
@@ -97,10 +135,10 @@ private fun SettingsProfileCard(session: SessionViewModel, profile: UserProfile)
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            Box(Modifier.border(2.5.dp, OliveTint.Olive.solid, CircleShape).padding(5.dp)) {
-                ProfilePhotoAvatar(photo.image, name, 66.dp)
+            Box(Modifier.border(2.5.dp, OliveTint.Olive.solid, CircleShape).padding(4.dp)) {
+                ProfilePhotoAvatar(photo.image, name, 64.dp)
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(stringResource(R.string.my_profile), style = MaterialTheme.typography.bodyMedium, color = Muted)
             }

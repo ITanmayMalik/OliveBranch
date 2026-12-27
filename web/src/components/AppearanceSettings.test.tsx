@@ -10,6 +10,7 @@ import {
   applyAppearance,
   initializeAppearance,
   readAppearance,
+  createPullChainLatch,
   resolvePullChainVector,
 } from "./AppearanceSettings";
 
@@ -154,7 +155,6 @@ it("wires ThemePullChain across all website page headers, removes old radios, an
     "src/public/AppDownloadInstructions.tsx",
     "src/users/shared/auth/AccountEntryPage.tsx",
     "src/users/shared/auth/BrowserPinGate.tsx",
-    "src/users/shared/auth/PrivateEntryLink.tsx",
   ]) {
     const content = readFileSync(resolve(process.cwd(), pagePath), "utf8");
     expect(content).toContain("ThemePullChain");
@@ -168,12 +168,15 @@ it("wires ThemePullChain across all website page headers, removes old radios, an
     ".grove-intro",
     ".memory-options",
     '.grove-games button[aria-pressed="true"]',
-    ".safe-plan-feature",
     ".access-context",
     ".landing-cta",
   ]) {
     expect(css).toContain(selector);
   }
+
+  // The safety plan card is now the gold line card, which keeps its dark olive in both themes.
+  const gold = readFileSync(resolve(process.cwd(), "src/styles/v4/gold.css"), "utf8");
+  expect(gold).toContain(':root[data-theme="dark"] .gold-card');
 
   // All pages must inherit the single :root palette from base.css without redefining it.
   for (const sheet of [
@@ -207,4 +210,16 @@ it("draws one long chain from the top edge, with the pull button over its weight
 
   // One size on every page: no sheet may resize it.
   expect(css.match(/\.theme-pull-chain-anchor \{/g)).toHaveLength(1);
+});
+
+it("clicks again on every pull while the chain is held", () => {
+  const pull = createPullChainLatch();
+  const clicks = (path: number[]) => path.map(pull).filter(Boolean).length;
+  expect(clicks([5, 15, 25])).toBe(0);
+  expect(clicks([30, 45, 60])).toBe(1);
+  // Back up and down again, slowly, then in small quick pulls, without letting go.
+  expect(clicks([40, 10, 0, 20, 40])).toBe(1);
+  expect(clicks([28, 44, 30, 46, 32, 48])).toBe(3);
+  // A trembling hand changes nothing.
+  expect(clicks([45, 49, 44, 50, 46])).toBe(0);
 });

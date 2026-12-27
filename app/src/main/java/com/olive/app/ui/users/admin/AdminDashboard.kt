@@ -10,7 +10,6 @@ import com.olive.app.ui.shared.OliveTextButton as TextButton
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.Color
@@ -306,7 +305,7 @@ private fun AdminDashboard(
             OutlinedButton(
                 onClick = { confirmSignOut = true },
                 enabled = !session.busy,
-                modifier = Modifier.fillMaxWidth().oliveAppear(4).testTag("sign_out"),
+                modifier = Modifier.fillMaxWidth().oliveAppear(4).heightIn(min = 48.dp).testTag("sign_out"),
             ) { Text(stringResource(R.string.sign_out)) }
         }
     }
@@ -381,14 +380,14 @@ private fun AdminAttention(
                     if (urgent) Box(
                         Modifier.adminPop(open).size(56.dp).background(Color.White, OliveShapes.Burst),
                         contentAlignment = Alignment.Center,
-                    ) { Icon(icon, null, Modifier.size(28.dp), tint = OliveDepth.emergencyStart) }
+                    ) { Icon(icon, null, Modifier.size(32.dp), tint = OliveDepth.emergencyStart) }
                     else OliveShapeIcon(
                         icon,
                         if (emergencyError != null || emergencies == null) OliveTint.Gold else OliveTint.Olive,
-                        size = 52.dp,
+                        size = 56.dp,
                         solid = true,
                     )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                         Text(uiText(R.string.admin_emergency_response), style = MaterialTheme.typography.titleLarge, color = content)
                         Text(
                             status,
@@ -399,7 +398,6 @@ private fun AdminAttention(
                     if (urgent) Text(
                         adminCount(open).toString(),
                         style = MaterialTheme.typography.displayMedium,
-                        fontWeight = FontWeight.Bold,
                         color = content,
                     ) else Icon(
                         Icons.AutoMirrored.Outlined.KeyboardArrowRight,
@@ -500,15 +498,14 @@ internal fun AdminStatTile(count: Int, label: String, modifier: Modifier = Modif
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
-                OliveShapeIcon(style.first, family, modifier = Modifier.adminPop(count), size = 44.dp, solid = true)
+                OliveShapeIcon(style.first, family, modifier = Modifier.adminPop(count), size = 48.dp, solid = true)
                 Text(
                     adminCount(count).toString(),
                     style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
     }
@@ -524,7 +521,7 @@ internal fun AdminStatTile(count: Int, label: String, modifier: Modifier = Modif
             Modifier.fillMaxWidth().padding(OliveSpace.lg),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
-            if (style != null) OliveIconBadge(style.first, style.second, 42.dp)
+            if (style != null) OliveIconBadge(style.first, style.second, 40.dp)
             Text(count.toString(), style = MaterialTheme.typography.headlineMedium)
             Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

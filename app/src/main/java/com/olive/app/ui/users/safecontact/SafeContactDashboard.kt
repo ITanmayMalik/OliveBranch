@@ -30,13 +30,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.messaging.Friend
 import com.olive.app.data.messaging.VoipSessionState
 import com.olive.app.ui.shared.Ink
+import com.olive.app.ui.shared.LocalWalkthroughDirective
 import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.LoadingSkeleton
 import com.olive.app.ui.shared.LocalizedIcon as Icon
@@ -108,12 +108,13 @@ internal fun SafeContactArea(session: SessionViewModel, exit: () -> Unit, guideT
             }
         }
     }
-    val inActiveChat = session.page == SafePage.Messages && session.messages.activeConversation != null
+    val demo = LocalWalkthroughDirective.current?.action?.startsWith("messages_demo_chat") == true
+    val inActiveChat = session.page == SafePage.Messages && (demo || session.messages.activeConversation != null)
     // Home already shows everything. Notes keeps its own bottom bar, and the other pages need their full height.
     val showQuickMenu = session.page == SafePage.SafetyPlan || session.page == SafePage.Documents ||
         (session.page == SafePage.Messages && !inActiveChat)
     var quickMenuOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(session.page) { quickMenuOpen = false }
+    LaunchedEffect(session.page, inActiveChat) { quickMenuOpen = false }
     val motion = rememberOliveMotion()
     val ltr = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Ltr
     val scMenuItems = listOf(
@@ -225,7 +226,7 @@ private fun SafeContactHome(session: SessionViewModel) {
                 ) { Icon(Icons.Outlined.AccountCircle, stringResource(R.string.my_profile)) }
             },
         )
-        Box(Modifier.weight(1f).fillMaxWidth().roleHubInsets()) { FormColumn {
+        Box(Modifier.weight(1f).fillMaxWidth().roleHubInsets()) { FormColumn(itemSpacing = OliveSpace.xl) {
             val newItems = listOf(
                 unread to R.string.contact_attention_messages,
                 plans to R.string.contact_attention_plans,
@@ -236,7 +237,7 @@ private fun SafeContactHome(session: SessionViewModel) {
             OliveHero(Modifier.testTag("safe_contact_attention").oliveAppear(0)) {
                 Text(
                     stringResource(if (nothingNew) R.string.contact_attention_none else R.string.contact_attention_title),
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleLarge,
                 )
                 Text(
                     stringResource(if (nothingNew) R.string.contact_attention_none_help else R.string.contact_home_subtitle),
@@ -369,7 +370,7 @@ private fun SafeHeading(text: String) {
     Text(
         text,
         Modifier.padding(horizontal = OliveSpace.xs).semantics { heading() },
-        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+        style = MaterialTheme.typography.headlineMedium,
         color = MaterialTheme.colorScheme.onBackground,
     )
 }
@@ -396,7 +397,7 @@ private fun SafeTopicBlock(
         Text(
             title,
             Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.headlineMedium,
             color = tint.solid,
         )
         content()
@@ -436,7 +437,7 @@ private fun SafeContactTiles(tiles: List<SafeTile>, title: String, modifier: Mod
 private fun SafeTileCard(tile: SafeTile, modifier: Modifier) {
     OliveActionSurface(
         onClick = tile.onClick,
-        modifier = modifier.heightIn(min = 124.dp).testTag(tile.tag).semantics { role = Role.Button },
+        modifier = modifier.heightIn(min = 128.dp).testTag(tile.tag).semantics { role = Role.Button },
         shape = oliveBlockShape(),
         color = tile.tint.soft,
         contentColor = Ink,
@@ -446,13 +447,13 @@ private fun SafeTileCard(tile: SafeTile, modifier: Modifier) {
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                OliveShapeIcon(tile.icon, tile.tint, size = 52.dp, solid = true)
+                OliveShapeIcon(tile.icon, tile.tint, size = 48.dp, solid = true)
                 Spacer(Modifier.weight(1f))
                 if (tile.badge > 0) OliveCountBadge(tile.badge)
             }
             Text(
                 stringResource(tile.titleRes),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleMedium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = OliveSpace.md),
@@ -593,7 +594,7 @@ private fun HomeListCard(name: String, detail: String?, tag: String, tint: Olive
             Icon(
                 Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(24.dp),
                 tint = tint.solid,
             )
         }
@@ -687,7 +688,7 @@ private fun SafeContactPerson(session: SessionViewModel, friend: Friend) {
         }
     }
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+        Modifier.fillMaxWidth().padding(OliveSpace.lg),
         verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
         Row(
@@ -696,7 +697,7 @@ private fun SafeContactPerson(session: SessionViewModel, friend: Friend) {
         ) {
             OliveAvatar(friend.username, size = if (stacked) 48.dp else 56.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
-                Text(friend.username, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                Text(friend.username, style = MaterialTheme.typography.titleLarge)
                 if (hasBadges && !stacked) badges()
             }
         }

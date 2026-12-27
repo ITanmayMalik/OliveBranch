@@ -80,9 +80,9 @@ internal fun GuidanceTurnCard(direction: RouteDirection?, distanceMeters: Double
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         ) {
             Box(
-                Modifier.size(60.dp).background(MaterialTheme.colorScheme.onPrimary.copy(alpha = .18f), OliveShapes.Cookie),
+                Modifier.size(64.dp).background(MaterialTheme.colorScheme.onPrimary.copy(alpha = .18f), OliveShapes.Cookie),
                 contentAlignment = Alignment.Center,
-            ) { Icon(maneuverIconFor(direction?.text), null, Modifier.size(38.dp)) }
+            ) { Icon(maneuverIconFor(direction?.text), null, Modifier.size(40.dp)) }
             Column(Modifier.weight(1f)) {
                 if (distanceMeters != null && distanceMeters >= AT_TURN_METERS) Text(
                     formatRouteDistance(distanceMeters),
@@ -205,7 +205,7 @@ internal fun MapStatusCard(
                         horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(20.dp))
+                        Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(24.dp))
                         AccessibleMessage(
                             it,
                             color = MaterialTheme.colorScheme.onErrorContainer,
@@ -254,7 +254,7 @@ private fun MapBottomCard(
 private fun EndGuidanceButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     OliveButton(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 52.dp).testTag("full_screen_stop_navigation"),
+        modifier = modifier.heightIn(min = 56.dp).testTag("full_screen_stop_navigation"),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.error,
             contentColor = MaterialTheme.colorScheme.onError,

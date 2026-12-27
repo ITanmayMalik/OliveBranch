@@ -2,7 +2,6 @@
 package com.olive.app.ui.users.user.dashboard
 
 import com.olive.app.ui.shared.OlivePill
-import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.users.shared.navigation.*
@@ -23,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -49,10 +47,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.olive.app.R
 import com.olive.app.notification.OliveNotificationManager
 import com.olive.app.ui.shared.LocalizedIcon as Icon
-import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -70,109 +65,33 @@ import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
- * Tap a range edge to choose its local calendar date first and clock time second. UI sizing, date/time controls split the row evenly with 8dp gaps and 14x12dp button content padding.
+ * One field for the days shown on the page. Its sheet picks the range, and exact times when they matter.
  *
- * @param label Label shown above the date control.
- * @param onChange Called with the chosen epoch milliseconds, or null when the date is cleared.
+ * @param onChange Receives the picked range, which is empty for all time.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ActivityDateTimePicker(
-    label: String,
-    value: Long?,
-    tag: String,
-    onChange: (Long?) -> Unit
-) {
-    val uiText = rememberResourceText()
-    var showDate by remember { mutableStateOf(false) }
-    var showTime by remember { mutableStateOf(false) }
-    var pendingDate by remember { mutableStateOf<LocalDate?>(null) }
-    val zone = ZoneId.systemDefault()
-    val locale = remember { Locale.getDefault() }
-    val display = value?.let {
-        DateTimeFormatter.ofPattern("MMM d, yyyy · HH:mm", locale).withZone(zone)
-            .format(Instant.ofEpochMilli(it))
-    }
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+private fun ActivityRangeField(dates: OliveDates, modifier: Modifier = Modifier, onChange: (OliveDates) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    OliveDateField(
+        label = stringResource(R.string.datepicker_dates),
+        value = oliveRangeText(dates),
+        tag = "activity_range",
+        icon = Icons.Outlined.CalendarMonth,
+        clearLabel = stringResource(R.string.datepicker_clear_dates),
+        onClear = { onChange(OliveDates()) },
+        modifier = modifier,
+        placeholder = stringResource(R.string.datepicker_all_time),
+    ) { open = true }
+    if (open) OliveDateSheet(
+        title = stringResource(R.string.datepicker_range_title),
+        tag = "activity",
+        range = true,
+        initial = dates,
+        quickExit = LocalQuickExit.current,
+        onDismiss = { open = false },
     ) {
-        OutlinedButton(
-            onClick = { showDate = true },
-            modifier = Modifier.weight(1f).testTag(tag),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
-        ) {
-            Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(24.dp))
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-                Text(label, style = MaterialTheme.typography.labelMedium)
-                Text(
-                    display ?: uiText(R.string.olive_not_selected),
-                    color = if (value == null) Muted else MaterialTheme.colorScheme.onSurface
-                )
-            }
-            Icon(Icons.Outlined.AccessTime, null)
-        }
-        if (value != null) TextButton(onClick = { onChange(null) }) { Text(stringResource(R.string.clear)) }
-    }
-    // Run this part only when show date key value.
-    if (showDate) key(value) {
-        val initial = value ?: System.currentTimeMillis()
-        val localDate = Instant.ofEpochMilli(initial).atZone(zone).toLocalDate()
-        val utcDate = localDate.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-        val picker = rememberDatePickerState(initialSelectedDateMillis = utcDate)
-        DatePickerDialog(
-            onDismissRequest = { showDate = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingDate = picker.selectedDateMillis?.let {
-                        Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDate()
-                    } ?: localDate
-                    showDate = false
-                    showTime = true
-                }) { Text(stringResource(R.string.next)) }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showDate = false
-                }) { Text(stringResource(R.string.cancel)) }
-            }) {
-            DatePicker(state = picker, modifier = Modifier.testTag("${tag}_calendar"))
-        }
-    }
-    // Skip the next action unless show time key pending date, value.
-    if (showTime) key(pendingDate, value) {
-        val initial = value?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalTime() }
-            ?: java.time.LocalTime.now(zone)
-        val picker = rememberTimePickerState(
-            initialHour = initial.hour,
-            initialMinute = initial.minute,
-            is24Hour = true
-        )
-        AlertDialog(
-            onDismissRequest = { showTime = false },
-            title = { Text(stringResource(R.string.select_time)) },
-            text = {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    TimePicker(state = picker, modifier = Modifier.testTag("${tag}_clock"))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val date = pendingDate ?: LocalDate.now(zone)
-                    onChange(
-                        date.atTime(picker.hour, picker.minute).atZone(zone).toInstant()
-                            .toEpochMilli()
-                    )
-                    showTime = false
-                }) { Text(stringResource(R.string.apply)) }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showTime = false
-                }) { Text(stringResource(R.string.cancel)) }
-            })
+        onChange(it)
+        open = false
     }
 }
 
@@ -184,13 +103,13 @@ private fun ActivityDateTimePicker(
 @Composable
 internal fun ActivityHistory(session: SessionViewModel) {
     val uiText = rememberResourceText()
-    var from by remember { mutableStateOf<Long?>(null) }
-    var to by remember { mutableStateOf<Long?>(null) }
+    var dates by remember { mutableStateOf(OliveDates()) }
+    val (from, to) = remember(dates) { dates.minuteBounds(ZoneId.systemDefault()) }
     /**
      * Keeps history rows that fall inside the dates chosen by the user.
      */
     fun inRange(time: Long) =
-        (from == null || time >= from!!) && (to == null || time <= to!! + 59_999)
+        (from == null || time >= from) && (to == null || time <= to + 59_999)
 
     val settings = session.settingsHistory.filter { inRange(it.timestamp) }
     val triggers = session.triggerHistory.filter { inRange(it.timestamp) }
@@ -262,7 +181,7 @@ internal fun ActivityHistory(session: SessionViewModel) {
             Text(
                 pageTitle,
                 Modifier.weight(1f).focusRequester(titleFocus).focusable().semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -297,12 +216,9 @@ internal fun ActivityHistory(session: SessionViewModel) {
                 if (selected == null && settings.isEmpty() && triggers.isEmpty() && attempts.isEmpty() && privacy.isEmpty()) {
                     OliveHint(uiText(R.string.activity_idea_private), Modifier.padding(top = OliveSpace.md))
                 }
-                OliveSection(Modifier.padding(top = OliveSpace.md).walkthroughTarget("activity_date_filters")) {
-                    Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
-                        ActivityDateTimePicker(uiText(R.string.from), from, "activity_from") { from = it }
-                        ActivityDateTimePicker(uiText(R.string.to), to, "activity_to") { to = it }
-                    }
-                }
+                ActivityRangeField(
+                    dates, Modifier.padding(top = OliveSpace.lg).walkthroughTarget("activity_date_filters"),
+                ) { dates = it }
             }
             if (selected == null || selected == ActivityCategory.Settings) {
                 item {

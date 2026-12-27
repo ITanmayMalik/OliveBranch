@@ -1,6 +1,6 @@
 // Safe-app users: shows the user safe contacts and friends.
 import { useEffect, useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { MessageCircle, Pencil, Phone, Plus, Trash2 } from "lucide-react";
 import type { Contact } from "../../../domain/DomainModels";
 import { useSession } from "../../../session/SessionProvider";
 import { Button, Empty, Field, Form, Modal, shakeNamedFields } from "../../../components/SharedComponents";
@@ -24,6 +24,28 @@ export function partialContact(id: string, name: string, relationship: string, d
 const typedName = ({ name, details }: Contact) =>
   name && name === details.trim().slice(0, 120) ? "" : name;
 
+// What a contact's details can be used for: a phone number to call or text, or an email address to write to.
+export function reachOf(details: string) {
+  const email = details.match(/[^\s@,;:<>]+@[^\s@,;:<>]+\.[^\s@,;:<>]+/)?.[0];
+  const number = details.replace(email ?? "", "").match(/\+?\(?\d[\d\s().-]*\d/)?.[0].replace(/[^\d+]/g, "");
+  const phone = number && number.replace("+", "").length >= 7 ? number : undefined;
+  return {
+    call: phone && `tel:${phone}`,
+    message: phone ? `sms:${phone}` : email && `mailto:${email}`,
+  };
+}
+
+const AVATAR_TINTS = ["mint", "sky", "sun", "lilac", "rose", "teal"];
+// The same name keeps the same colour.
+const avatarTint = (name: string) =>
+  AVATAR_TINTS[[...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % AVATAR_TINTS.length];
+// First and last word, as on the phone.
+function initials(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const picked = words.length > 1 ? [words[0], words[words.length - 1]] : words;
+  return picked.map((word) => [...word][0].toUpperCase()).join("") || "?";
+}
+
 export default function Contacts() {
   const s = useSession();
   const p = s.profile!;
@@ -42,7 +64,7 @@ export default function Contacts() {
   }, [wt.stepId, wt.action]);
   return (
     <>
-      <div className="page-toolbar">
+      <div className="page-toolbar contacts-toolbar">
         <p>{p.contacts.length} of 100 contacts</p>
         <Button
           disabled={p.contacts.length >= 100}
@@ -51,39 +73,60 @@ export default function Contacts() {
             setEditing({ id: crypto.randomUUID(), name: "", details: "" });
           }}
         >
-          <Plus size={17} /> Add a contact
+          <Plus size={17} aria-hidden="true" /> Add a contact
         </Button>
       </div>
-      <div className="safe-card-grid">
-        {p.contacts.map((contact) => (
-          <article className="contact-card panel" key={contact.id}>
-            <span className="avatar">{(contact.name.trim()[0] || "?").toUpperCase()}</span>
-            <h2>{contact.name}</h2>
-            {contact.relationship && contact.relationship !== contact.name && <p>{contact.relationship}</p>}
-            {contact.details && contact.details !== contact.name && <p className="preserve-lines">{contact.details}</p>}
-            <div className="toolbar-actions">
-              <Button variant="outline" onClick={() => { setFormError(""); setEditing(contact); }}>
-                <Pencil size={16} aria-hidden="true" /> Edit
-              </Button>
-              <Button
-                variant="outline danger"
-                onClick={() =>
-                  void s.perform(() =>
-                    s.saveProfile(
-                      {
-                        ...p,
-                        contacts: p.contacts.filter((c) => c.id !== contact.id),
-                      },
-                      "Removed a trusted contact",
-                    ),
-                  )
-                }
-              >
-                <Trash2 size={16} aria-hidden="true" /> Remove
-              </Button>
-            </div>
-          </article>
-        ))}
+      <div className="contacts-list">
+        {p.contacts.map((contact, index) => {
+          const reach = reachOf(contact.details);
+          return (
+            <article className="trusted-contact" key={contact.id} style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }}>
+              <div className="trusted-contact-who">
+                <span className="contact-avatar" data-tint={avatarTint(contact.name)} aria-hidden="true">
+                  {initials(contact.name)}
+                </span>
+                <div>
+                  <h2>{contact.name}</h2>
+                  {contact.relationship && contact.relationship !== contact.name && <p>{contact.relationship}</p>}
+                  {contact.details && contact.details !== contact.name && <p className="preserve-lines">{contact.details}</p>}
+                </div>
+              </div>
+              <div className="trusted-contact-actions">
+                {reach.call && (
+                  <a className="button" href={reach.call} aria-label={`Call ${contact.name}`}>
+                    <Phone size={17} aria-hidden="true" /> Call
+                  </a>
+                )}
+                {reach.message && (
+                  <a className="button outline" href={reach.message} aria-label={`Message ${contact.name}`}>
+                    <MessageCircle size={17} aria-hidden="true" /> Message
+                  </a>
+                )}
+                <span className="trusted-contact-manage">
+                  <button type="button" className="icon-button" aria-label="Edit" title="Edit"
+                    onClick={() => { setFormError(""); setEditing(contact); }}>
+                    <Pencil size={18} aria-hidden="true" />
+                  </button>
+                  <button type="button" className="icon-button remove" aria-label="Remove" title="Remove"
+                    onClick={() =>
+                      void s.perform(() =>
+                        s.saveProfile(
+                          {
+                            ...p,
+                            contacts: p.contacts.filter((c) => c.id !== contact.id),
+                          },
+                          "Removed a trusted contact",
+                        ),
+                      )
+                    }
+                  >
+                    <Trash2 size={18} aria-hidden="true" />
+                  </button>
+                </span>
+              </div>
+            </article>
+          );
+        })}
       </div>
       {!p.contacts.length && (
         <Empty title="You don’t have to hold every detail in your head.">

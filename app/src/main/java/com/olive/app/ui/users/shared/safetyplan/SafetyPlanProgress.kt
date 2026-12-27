@@ -48,6 +48,6 @@ internal fun SafetyProgressBadge(complete: Boolean) {
             scaleX = scale.value
             scaleY = scale.value
         },
-        size = 42.dp,
+        size = 40.dp,
     )
 }

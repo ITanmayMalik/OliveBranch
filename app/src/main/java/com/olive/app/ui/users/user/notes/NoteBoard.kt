@@ -2,7 +2,6 @@
 package com.olive.app.ui.users.user.notes
 
 import com.olive.app.ui.shared.oliveAppear
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -268,8 +267,7 @@ private fun BoardTopBar(
         title = {
             Text(
                 stringResource(R.string.notes_incidents),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineLarge,
                 modifier = Modifier.semantics { heading() },
             )
         },

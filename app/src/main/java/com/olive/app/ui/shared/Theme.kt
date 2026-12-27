@@ -194,28 +194,28 @@ private fun TextStyle.step(size: Int, line: Int, weight: FontWeight, tracking: F
 )
 
 /**
- * Builds the app type scale. Large titles are tight and bold, and nothing is smaller than 14sp.
+ * Builds the app type scale: 14, 16, 18, 20, 24, 28, 32, 40 and 48, each on a 4-point line height. Large titles are tight and bold, and nothing is smaller than 14sp.
  *
  * @param joinedScript Whether to drop letter spacing, which would pull joined Arabic letters apart.
  */
 private fun oliveTypography(joinedScript: Boolean): Typography {
     val tight = if (joinedScript) 0f else 1f
     return materialType.copy(
-        displayLarge = materialType.displayLarge.step(48, 54, FontWeight.ExtraBold, -0.02f * tight, title = true),
-        displayMedium = materialType.displayMedium.step(40, 46, FontWeight.ExtraBold, -0.02f * tight, title = true),
-        displaySmall = materialType.displaySmall.step(34, 41, FontWeight.ExtraBold, -0.018f * tight, title = true),
-        headlineLarge = materialType.headlineLarge.step(30, 37, FontWeight.ExtraBold, -0.015f * tight, title = true),
-        headlineMedium = materialType.headlineMedium.step(26, 32, FontWeight.ExtraBold, -0.012f * tight, title = true),
-        headlineSmall = materialType.headlineSmall.step(22, 28, FontWeight.ExtraBold, -0.01f * tight, title = true),
-        titleLarge = materialType.titleLarge.step(20, 26, FontWeight.Bold, -0.008f * tight, title = true),
-        titleMedium = materialType.titleMedium.step(17, 22, FontWeight.Bold, -0.004f * tight, title = true),
-        titleSmall = materialType.titleSmall.step(15, 20, FontWeight.Bold, 0f, title = true),
-        bodyLarge = materialType.bodyLarge.step(16, 23, FontWeight.Normal, 0f, title = false),
-        bodyMedium = materialType.bodyMedium.step(15, 21, FontWeight.Normal, 0f, title = false),
+        displayLarge = materialType.displayLarge.step(48, 56, FontWeight.ExtraBold, -0.02f * tight, title = true),
+        displayMedium = materialType.displayMedium.step(40, 48, FontWeight.ExtraBold, -0.02f * tight, title = true),
+        displaySmall = materialType.displaySmall.step(32, 40, FontWeight.ExtraBold, -0.018f * tight, title = true),
+        headlineLarge = materialType.headlineLarge.step(28, 36, FontWeight.ExtraBold, -0.015f * tight, title = true),
+        headlineMedium = materialType.headlineMedium.step(24, 32, FontWeight.ExtraBold, -0.012f * tight, title = true),
+        headlineSmall = materialType.headlineSmall.step(20, 28, FontWeight.ExtraBold, -0.01f * tight, title = true),
+        titleLarge = materialType.titleLarge.step(20, 28, FontWeight.Bold, -0.008f * tight, title = true),
+        titleMedium = materialType.titleMedium.step(18, 24, FontWeight.Bold, -0.004f * tight, title = true),
+        titleSmall = materialType.titleSmall.step(16, 24, FontWeight.Bold, 0f, title = true),
+        bodyLarge = materialType.bodyLarge.step(16, 24, FontWeight.Normal, 0f, title = false),
+        bodyMedium = materialType.bodyMedium.step(14, 20, FontWeight.Normal, 0f, title = false),
         bodySmall = materialType.bodySmall.step(14, 20, FontWeight.Normal, 0f, title = false),
-        labelLarge = materialType.labelLarge.step(15, 20, FontWeight.SemiBold, 0f, title = false),
-        labelMedium = materialType.labelMedium.step(14, 19, FontWeight.Medium, 0f, title = false),
-        labelSmall = materialType.labelSmall.step(14, 19, FontWeight.Medium, 0f, title = false),
+        labelLarge = materialType.labelLarge.step(16, 24, FontWeight.SemiBold, 0f, title = false),
+        labelMedium = materialType.labelMedium.step(14, 20, FontWeight.Medium, 0f, title = false),
+        labelSmall = materialType.labelSmall.step(14, 20, FontWeight.Medium, 0f, title = false),
     )
 }
 

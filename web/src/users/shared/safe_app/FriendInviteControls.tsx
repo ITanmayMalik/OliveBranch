@@ -1,6 +1,6 @@
 // Safe-app users: adds people with one-time invite codes.
 import { useEffect, useRef, useState } from "react";
-import { Copy, Link, QrCode, RefreshCw, UserPlus } from "lucide-react";
+import { Copy, Link, Plus, QrCode, RefreshCw } from "lucide-react";
 import { Button, Field, Form, Modal, shakeNamedFields } from "../../../components/SharedComponents";
 import { accounts, cloudMode } from "../../../services/AccountService";
 import { activeFriendInvite } from "../../../services/ActiveFriendInvite";
@@ -9,11 +9,13 @@ import { claimFriendInvite, createFriendInvite, subscribeFriendInvite, type Frie
 import { useWalkthroughAction } from "./WalkthroughCoachmark";
 
 export function InviteCodeEntry() {
+  const touring = Boolean(useWalkthroughAction().stepId);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState(false);
   return <div className="invite-code-entry" data-walkthrough-id="messages-invite-code"><Form onSubmit={async (_data, form) => {
+    if (touring) return;
     setFeedback(""); setError(false);
     if (!code.trim()) {
       shakeNamedFields(form, ["inviteCode"]);
@@ -69,10 +71,11 @@ type HeldInvite = FriendInvite & { uid: string };
  * locking or changing accounts forgets it.
  */
 export function FriendInviteControls({ showButton = true }: { showButton?: boolean }) {
-  const uid = accounts.identity?.uid;
   const wt = useWalkthroughAction();
+  const uid = wt.stepId ? undefined : accounts.identity?.uid;
   const [opened, setOpened] = useState(false);
-  const [wtOpened, setWtOpened] = useState(false);
+  const touring = Boolean(wt.stepId);
+  const wtOpened = wt.action === "messages_open_invite" || wt.stepId === "chat_enter_code";
   const [held, setHeld] = useState<HeldInvite>();
   const [unavailable, setUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -82,9 +85,10 @@ export function FriendInviteControls({ showButton = true }: { showButton?: boole
   const request = useRef(0);
   const creating = useRef(false);
   const invite = held && held.uid === uid ? held : undefined;
-  const shown = invite && !unavailable ? invite : undefined;
+  const shown = wtOpened ? { code: "000 000", link: "", expiresAt: 0 } : invite && !unavailable ? invite : undefined;
 
   async function generate(owner: string, refresh: boolean) {
+    if (touring) return;
     const turn = ++request.current;
     creating.current = true;
     // The old code goes first, so a failed refresh never leaves a cancelled code on screen.
@@ -100,6 +104,7 @@ export function FriendInviteControls({ showButton = true }: { showButton?: boole
   }
   // Shows the sheet at once. A code that still works is reused.
   function open() {
+    if (touring) return;
     setOpened(true); setFeedback("");
     if (!cloudMode || !uid || creating.current) return;
     if (!shown || shown.expiresAt <= Date.now()) void generate(uid, false);
@@ -107,48 +112,40 @@ export function FriendInviteControls({ showButton = true }: { showButton?: boole
   useEffect(() => {
     const turn = ++request.current;
     creating.current = false;
-    setOpened(false); setWtOpened(false); setHeld(undefined); setUnavailable(false);
+    setOpened(false); setHeld(undefined); setUnavailable(false);
     setBusy(false); setFeedback(""); setShowQr(false);
     // Finds an invite that is already active. It never creates one.
-    if (cloudMode && uid) void activeFriendInvite(uid).then((found) => {
+    if (!touring && cloudMode && uid) void activeFriendInvite(uid).then((found) => {
       if (found && turn === request.current) setHeld({ ...found, uid });
     }).catch(() => undefined);
     return () => { request.current++; };
-  }, [uid]);
+  }, [uid, touring]);
   useEffect(() => {
-    if (wt.action === "messages_open_invite" || wt.stepId === "chat_enter_code") {
-      setWtOpened(true);
-      open();
-    } else if (wtOpened) {
-      setOpened(false);
-      setWtOpened(false);
-    }
-  }, [wt.stepId, wt.action]);
-  useEffect(() => {
-    if (!uid || !invite) return;
+    if (touring || !uid || !invite) return;
     let active = true;
     let stop: (() => void) | undefined;
     void subscribeFriendInvite(uid, value => {
       if (active && (value.code !== invite.code || value.claimedBy)) setUnavailable(true);
     }).then(cleanup => { if (active) stop = cleanup; else cleanup(); }).catch(() => undefined);
     return () => { active = false; stop?.(); };
-  }, [uid, invite?.code]);
+  }, [uid, invite?.code, touring]);
   useEffect(() => {
     if (!invite) return;
     const timer = setTimeout(() => setUnavailable(true), Math.max(0, invite.expiresAt - Date.now()));
     return () => clearTimeout(timer);
   }, [invite]);
   async function copy(value: string) {
+    if (touring) return;
     try { await navigator.clipboard.writeText(value); setFeedback("Copied."); }
     catch { setFeedback("Could not copy. Select the code above instead."); }
   }
   return <>
-    {showButton && <Button aria-haspopup="dialog" onClick={open}>
-      <UserPlus size={18} aria-hidden="true" /> Add
-    </Button>}
-    {opened && <Modal title="Add someone" nonModal={wtOpened} onClose={() => { setOpened(false); setWtOpened(false); setShowQr(false); }}>
-      <div className="invite-sheet">
-        {!cloudMode ? <p className="help-note">Invites need an online account.</p> : <section aria-label="Your invite code">
+    {showButton && <button type="button" className="rail-item" aria-haspopup="dialog" onClick={open}>
+      <span className="rail-add"><Plus size={30} aria-hidden="true" /></span> <span>Add</span>
+    </button>}
+    {(wtOpened || opened) && <Modal title="Add someone" nonModal={wtOpened} onClose={() => { setOpened(false); setShowQr(false); }}>
+      <div className="invite-sheet" inert={wtOpened}>
+        {!cloudMode && !wtOpened ? <p className="help-note">Invites need an online account.</p> : <section aria-label="Your invite code">
           <h3>Your invite code</h3>
           {unavailable && invite && <p role="status">This invite has expired or been used. Refresh to create another.</p>}
           {(shown || busy) && <p className="invite-code-display">
@@ -162,12 +159,12 @@ export function FriendInviteControls({ showButton = true }: { showButton?: boole
               <Copy size={18} aria-hidden="true" /> Copy code</Button>
             <Button variant="outline" disabled={!shown} onClick={() => shown && void copy(shown.link)}>
               <Link size={18} aria-hidden="true" /> Copy link</Button>
-            <Button variant="outline" disabled={!shown} aria-expanded={showQr} onClick={() => setShowQr(!showQr)}>
+            <Button variant="outline" disabled={!shown} aria-expanded={showQr} onClick={() => !touring && setShowQr(!showQr)}>
               <QrCode size={18} aria-hidden="true" /> {showQr ? "Hide QR code" : "Show QR code"}</Button>
           </div>}
           {feedback && <p role="status">{feedback}</p>}
           {shown && showQr && <InviteQrCode link={shown.link} />}
-          {shown && <p className="invite-note">
+          {shown && !wtOpened && <p className="invite-note">
             One use. Expires {new Date(shown.expiresAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}.
           </p>}
           <Button variant="quiet" disabled={busy || !uid} onClick={() => uid && void generate(uid, true)}>

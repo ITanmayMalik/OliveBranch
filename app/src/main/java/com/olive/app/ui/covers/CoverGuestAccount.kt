@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
+import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.AccessibleMessage
 import com.olive.app.ui.shared.OliveAvatar
 import com.olive.app.ui.shared.keepVisibleWhileTyping
@@ -73,7 +74,7 @@ internal fun CoverGuestPanel(accountId: String? = null, account: @Composable Col
 
     Column(
         Modifier.fillMaxWidth().testTag("cover_guest_panel"),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
     ) {
         when {
             showingAccount -> {
@@ -145,9 +146,9 @@ private fun GuestProfile(name: String, email: String) {
         color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(20.dp),
+            Modifier.fillMaxWidth().padding(OliveSpace.lg),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
             OliveAvatar(name.ifBlank { email }, size = 72.dp)
             if (name.isNotBlank()) {

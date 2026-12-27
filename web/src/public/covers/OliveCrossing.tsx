@@ -1,5 +1,5 @@
-// Cover users: Crossy Road-style Olive Crossing with selectable voxel Olive characters, coins, logs, and touch controls.
-import { useCallback, useEffect, useRef, useState } from "react";
+// Cover users: Crossy Road-style Olive Crossing with selectable voxel Olive characters, coins, logs, and swipe controls.
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   ArrowDown,
   ArrowLeft,
@@ -15,9 +15,20 @@ import {
 import { Button } from "../../components/SharedComponents";
 import CrossingBoard, {
   HOP_DURATION_SECONDS,
-  crossingCamera,
+  SIGNAL_X,
+  centerRange,
   type CrossingHopAnimation,
 } from "./OliveCrossingBoard";
+import { HAWK_GRAB, HAWK_REDUCED_SECONDS, HAWK_SECONDS } from "./olive-crossing-hawk";
+import { LEAD_MOST, glideCamera, type GlideState } from "./olive-crossing-camera";
+import {
+  ENDING_REDUCED_SECONDS,
+  ENDING_SECONDS,
+  ENDING_STILL,
+  endingKind,
+  type CrossingEnding,
+} from "./olive-crossing-endings";
+import { endSwipe, moveSwipe, startSwipe, type SwipeState } from "./olive-crossing-swipe";
 import { GameOverlay } from "./GameOverlay";
 import { gameSfx } from "./game-audio";
 import {
@@ -31,6 +42,7 @@ import {
   CROSSING,
   advanceCrossing,
   moveCrossing,
+  olivePlace,
   newCrossing,
   type CrossingDeathReason,
   type CrossingDirection,
@@ -40,7 +52,25 @@ import {
 type CrossingPhase = "ready" | "running" | "paused" | "over";
 
 const DEFAULT_UNLOCKED: OliveCharacterId[] = ["classic", "sproutling"];
+/** The run ends here. The hawk starts its dive just before. */
 const HAWK_LIMIT_SECONDS = 12;
+
+/** The camera starts with the middle of the grove in the middle of the picture. */
+const CAMERA_START: GlideState = { lead: 0, leadSpeed: 0, center: SIGNAL_X, centerSpeed: 0 };
+/** The camera lets the olive come this close to a side before it follows. */
+const SIDE_ROOM = 100;
+
+/** Seen only by keyboard and screen reader users, when focused. */
+const MOVE_KEYS = [
+  { direction: "up", Icon: ArrowUp },
+  { direction: "left", Icon: ArrowLeft },
+  { direction: "down", Icon: ArrowDown },
+  { direction: "right", Icon: ArrowRight },
+] as const;
+
+const wantsLessMotion = () =>
+  typeof window !== "undefined" &&
+  Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 
 function deathHeadline(reason?: CrossingDeathReason) {
   if (reason === "water") return "Splash! Watch the current";
@@ -82,17 +112,27 @@ export default function OliveCrossing() {
   const hopAnimRef = useRef<CrossingHopAnimation | null>(null);
   const clockRef = useRef(0);
   const [clockSeconds, setClockSeconds] = useState(0);
-  const [eagleLevel, setEagleLevel] = useState(0);
+  const [hawk, setHawk] = useState<number | null>(null);
+  const hawkRef = useRef(false);
+  const [ending, setEnding] = useState<CrossingEnding | null>(null);
+  const endingRef = useRef<{ start: CrossingEnding; reason?: CrossingDeathReason; time: number } | null>(null);
+  const cameraRef = useRef<GlideState>(CAMERA_START);
+  const [view, setView] = useState<GlideState>(CAMERA_START);
+  const queuedRef = useRef<CrossingDirection | null>(null);
+  const [calm] = useState(wantsLessMotion);
   const stallRef = useRef(0);
 
   const [aspectRatio, setAspectRatio] = useState(7 / 8);
+  const aspectRef = useRef(aspectRatio);
+  aspectRef.current = aspectRatio;
 
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   const frameRef = useRef<number | null>(null);
   const lastFrame = useRef(0);
   const boardRef = useRef<HTMLDivElement>(null);
-  const pointerStart = useRef<{ x: number; y: number } | null>(null);
+  const swipesRef = useRef(new Map<number, SwipeState>());
+  const overAt = useRef(0);
 
   useEffect(() => {
     const board = boardRef.current;
@@ -153,66 +193,195 @@ export default function OliveCrossing() {
     else gameSfx.miss();
   }, []);
 
+  const endRun = useCallback((ended: CrossingWorld) => {
+    worldRef.current = ended;
+    hopAnimRef.current = null;
+    queuedRef.current = null;
+    hawkRef.current = false;
+    phaseRef.current = "over";
+    overAt.current = performance.now();
+    setWorld(ended);
+    setHopAnim(null);
+    setHawk(null);
+    setPhase("over");
+  }, []);
+
+  // The run is lost, but the card waits until the olive has shown what happened.
+  const startEnding = useCallback((lost: CrossingWorld) => {
+    queuedRef.current = null;
+    hawkRef.current = false;
+    setHawk(null);
+    const kind = endingKind(lost, lost.deathReason);
+    // The end starts exactly where the olive was hit, also in the middle of a hop.
+    const place = olivePlace(lost);
+    const start: CrossingEnding = {
+      kind,
+      progress: wantsLessMotion() ? ENDING_STILL[kind] : 0,
+      from: {
+        dx: (place.x - lost.playerColumn - 0.5) * CROSSING.cell,
+        dy: (place.y - lost.playerRow - 0.5) * CROSSING.cell,
+        z: lost.hop ? 20 * Math.sin(lost.hop.progress * Math.PI) : 0,
+      },
+      laneY: ((lost.hitRow ?? lost.playerRow) - lost.playerRow) * CROSSING.cell,
+    };
+    endingRef.current = { start, reason: lost.deathReason, time: 0 };
+    hopAnimRef.current = null;
+    setHopAnim(null);
+    const held = { ...lost, over: false, deathReason: undefined, hop: undefined };
+    worldRef.current = held;
+    setWorld(held);
+    setEnding(start);
+  }, []);
+
+  // Makes one hop right away. A hop that follows another starts with the time left over from it.
+  const hopNow = useCallback(
+    (direction: CrossingDirection, progress = 0) => {
+      setFacing(direction);
+      setHop((value) => value + 1);
+
+      const current = worldRef.current;
+      const less = wantsLessMotion();
+      const next = moveCrossing(current, direction, Math.random, less ? 0 : HOP_DURATION_SECONDS, progress);
+      const moved = next !== current;
+      if (next.coinJustCollected) {
+        awardCoin();
+        gameSfx.coin();
+      }
+      const lanesAdded = next.nextLaneId - current.nextLaneId;
+      if (lanesAdded) {
+        // The world does not move: the olive is one lane further up in the picture.
+        cameraRef.current = { ...cameraRef.current, lead: Math.min(LEAD_MOST, cameraRef.current.lead + lanesAdded) };
+        setView(cameraRef.current);
+      }
+      const anim: CrossingHopAnimation | null = less ? null : {
+        direction,
+        progress,
+        offsetX: moved ? current.playerColumn - next.playerColumn : 0,
+        offsetY: !moved ? 0 : direction === "up" ? 1 : direction === "down" ? -1 : 0,
+        blocked: !moved,
+      };
+      hopAnimRef.current = anim;
+      setHopAnim(anim);
+      if (next.over && !current.over) {
+        startEnding(next);
+        return;
+      }
+      worldRef.current = next;
+      setWorld(next);
+      if (next.score > current.score) {
+        stallRef.current = 0;
+        if (!next.coinJustCollected) gameSfx.score();
+      } else if (moved && !next.coinJustCollected) {
+        gameSfx.hop();
+      }
+    },
+    [awardCoin, startEnding],
+  );
+
+  // One input waits while a hop is still in the air. A second one finishes the hop at once, so none is lost.
+  const move = useCallback(
+    (direction: CrossingDirection) => {
+      if (phaseRef.current !== "running" || hawkRef.current || endingRef.current) return;
+      if (!hopAnimRef.current) {
+        hopNow(direction);
+        return;
+      }
+      const waiting = queuedRef.current;
+      if (waiting) hopNow(waiting);
+      queuedRef.current = endingRef.current ? null : direction;
+    },
+    [hopNow],
+  );
+
   const tick = useCallback(
     (time: number) => {
       if (phaseRef.current !== "running") return;
       const elapsed = lastFrame.current ? (time - lastFrame.current) / 1000 : 0;
       lastFrame.current = time;
+      const delta = Math.min(Math.max(elapsed, 0), 0.05);
 
       const current = worldRef.current;
-      if (current.score > 0 && elapsed > 0) {
-        const nextStall = stallRef.current + Math.min(elapsed, 0.05);
-        stallRef.current = nextStall;
-        const ratio = nextStall / HAWK_LIMIT_SECONDS;
-        const quantized = ratio >= 0.6 ? Math.round(ratio * 10) / 10 : 0;
-        setEagleLevel((prev) => (prev === quantized ? prev : quantized));
-
-        if (nextStall >= HAWK_LIMIT_SECONDS) {
-          const swooped: CrossingWorld = {
-            ...current,
-            over: true,
-            deathReason: "eagle",
-          };
-          worldRef.current = swooped;
-          phaseRef.current = "over";
-          setWorld(swooped);
-          setPhase("over");
-          playLossSound("eagle");
-          return;
-        }
+      const lost = endingRef.current;
+      const less = wantsLessMotion();
+      const dive = less ? HAWK_REDUCED_SECONDS : HAWK_SECONDS;
+      if (current.score > 0 && !lost) stallRef.current += delta;
+      if (stallRef.current >= HAWK_LIMIT_SECONDS) {
+        endRun({ ...current, over: true, deathReason: "eagle" });
+        return;
       }
+      const before = hawkRef.current ? (stallRef.current - delta - (HAWK_LIMIT_SECONDS - dive)) / dive : 0;
+      const diving = lost ? 0 : (stallRef.current - (HAWK_LIMIT_SECONDS - dive)) / dive;
+      hawkRef.current = diving > 0;
+      if (hawkRef.current) queuedRef.current = null;
+      if (before < HAWK_GRAB && diving >= HAWK_GRAB) playLossSound("eagle");
+      // With less motion the hawk is simply there with the olive, without the flight.
+      setHawk(diving <= 0 ? null : less ? HAWK_GRAB : diving);
 
-      const next = advanceCrossing(current, elapsed);
-      const clampedDelta = Math.min(Math.max(elapsed, 0), 0.05);
-      clockRef.current += clampedDelta;
+      let next = advanceCrossing(current, elapsed, Math.random, !hawkRef.current && !lost);
+      if (hawkRef.current || lost) {
+        // The end is already decided, so traffic goes on without touching the olive again.
+        const drifted = Math.max(-0.4, Math.min(CROSSING.columns - 0.6, next.playerColumn));
+        next = {
+          ...next,
+          playerColumn: lost || diving >= HAWK_GRAB ? current.playerColumn : drifted,
+          over: false,
+          deathReason: undefined,
+          hitRow: current.hitRow,
+        };
+      }
+      if (lost?.start.kind === "traffic") {
+        // The vehicle clears the flat olive before the card comes.
+        next = {
+          ...next,
+          lanes: next.lanes.map((lane, row) => row !== (next.hitRow ?? next.playerRow) ? lane : {
+            ...lane,
+            vehicles: lane.vehicles.map((vehicle) => ({
+              ...vehicle, x: vehicle.x + lane.direction * Math.max(0, 2.6 - vehicle.speed) * delta,
+            })),
+          }),
+        };
+      }
+      clockRef.current += delta;
       setClockSeconds(clockRef.current);
-      if (hopAnimRef.current && clampedDelta > 0) {
-        const nextProgress = hopAnimRef.current.progress + clampedDelta / HOP_DURATION_SECONDS;
-        if (nextProgress >= 1) {
-          hopAnimRef.current = null;
-          setHopAnim(null);
-        } else {
-          const updatedAnim = { ...hopAnimRef.current, progress: nextProgress };
-          hopAnimRef.current = updatedAnim;
-          setHopAnim(updatedAnim);
-        }
-      }
       worldRef.current = next;
       setWorld(next);
-      if (next.over && !current.over) {
-        hopAnimRef.current = null;
-        setHopAnim(null);
-        phaseRef.current = "over";
-        setPhase("over");
-        playLossSound(next.deathReason);
-        return;
+
+      const [low, high] = centerRange(next.playerColumn, aspectRef.current, SIDE_ROOM);
+      cameraRef.current = glideCamera(cameraRef.current, low, high, delta);
+      setView(cameraRef.current);
+
+      const anim = hopAnimRef.current;
+      if (anim && delta > 0) {
+        const progress = anim.progress + delta / HOP_DURATION_SECONDS;
+        hopAnimRef.current = progress >= 1 ? null : { ...anim, progress };
+        setHopAnim(hopAnimRef.current);
+        const waiting = queuedRef.current;
+        if (progress >= 1 && waiting && !next.over) {
+          queuedRef.current = null;
+          hopNow(waiting, Math.min(0.5, progress - 1));
+        }
+      }
+
+      if (lost) {
+        const { kind } = lost.start;
+        if (lost.time === 0) playLossSound(lost.reason);
+        lost.time += delta;
+        const seconds = less ? ENDING_REDUCED_SECONDS : ENDING_SECONDS[kind];
+        setEnding({ ...lost.start, progress: less ? ENDING_STILL[kind] : Math.min(1, lost.time / seconds) });
+        if (lost.time >= seconds) {
+          endingRef.current = null;
+          endRun({ ...next, over: true, deathReason: lost.reason });
+          return;
+        }
+      } else if (next.over) {
+        startEnding(next);
       }
 
       if (phaseRef.current === "running") {
         frameRef.current = requestAnimationFrame(tick);
       }
     },
-    [playLossSound],
+    [endRun, hopNow, playLossSound, startEnding],
   );
 
   useEffect(() => {
@@ -243,7 +412,14 @@ export default function OliveCrossing() {
     setClockSeconds(0);
     hopAnimRef.current = null;
     setHopAnim(null);
-    setEagleLevel(0);
+    queuedRef.current = null;
+    hawkRef.current = false;
+    setHawk(null);
+    endingRef.current = null;
+    setEnding(null);
+    cameraRef.current = CAMERA_START;
+    setView(CAMERA_START);
+    swipesRef.current.clear();
     setFacing("up");
     const fresh = newCrossing();
     worldRef.current = fresh;
@@ -255,53 +431,11 @@ export default function OliveCrossing() {
     requestAnimationFrame(() => boardRef.current?.focus());
   }, [best]);
 
-  const move = useCallback(
-    (direction: CrossingDirection) => {
-      if (phaseRef.current !== "running") return;
-      setFacing(direction);
-      setHop((value) => value + 1);
-
-      const current = worldRef.current;
-      const next = moveCrossing(current, direction);
-      const moved = next !== current;
-      const reducedMotion =
-        typeof window !== "undefined" &&
-        window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-      if (!reducedMotion && !next.over) {
-        const anim: CrossingHopAnimation = {
-          direction,
-          progress: 0,
-          offsetX: moved ? current.playerColumn - next.playerColumn : 0,
-          offsetY: !moved ? 0 : direction === "up" ? 1 : direction === "down" ? -1 : 0,
-          blocked: !moved,
-        };
-        hopAnimRef.current = anim;
-        setHopAnim(anim);
-      } else {
-        hopAnimRef.current = null;
-        setHopAnim(null);
-      }
-      worldRef.current = next;
-      setWorld(next);
-
-      if (next.coinJustCollected) {
-        awardCoin();
-        gameSfx.coin();
-      }
-      if (next.over && !current.over) {
-        phaseRef.current = "over";
-        setPhase("over");
-        playLossSound(next.deathReason);
-      } else if (next.score > current.score) {
-        stallRef.current = 0;
-        setEagleLevel(0);
-        if (!next.coinJustCollected) gameSfx.score();
-      } else if (next !== current && !next.coinJustCollected) {
-        gameSfx.hop();
-      }
-    },
-    [awardCoin, playLossSound],
-  );
+  const resume = () => {
+    phaseRef.current = "running";
+    setPhase("running");
+    requestAnimationFrame(() => boardRef.current?.focus());
+  };
 
   const handleSelectCharacter = (id: OliveCharacterId) => {
     const target = getOliveCharacter(id);
@@ -325,7 +459,7 @@ export default function OliveCrossing() {
   };
 
   const handleKey = useCallback(
-    (key: string) => {
+    (key: string, repeat = false) => {
       const directions: Record<string, CrossingDirection> = {
         ArrowUp: "up",
         ArrowDown: "down",
@@ -338,7 +472,8 @@ export default function OliveCrossing() {
       };
       const direction = directions[key.toLowerCase()] ?? directions[key];
       if (direction) {
-        move(direction);
+        // A held key hops on, one hop after the other, and stops when it is let go.
+        if (!repeat || !hopAnimRef.current) move(direction);
         return true;
       }
       return false;
@@ -360,48 +495,52 @@ export default function OliveCrossing() {
       ) {
         return;
       }
-      if (handleKey(event.key)) event.preventDefault();
+      if (handleKey(event.key, event.repeat)) event.preventDefault();
     };
     window.addEventListener("keydown", onWindowKeyDown);
     return () => window.removeEventListener("keydown", onWindowKeyDown);
   }, [phase, handleKey]);
 
-  // Supports both swipe gestures anywhere on the board and intuitive tap-relative-to-olive hops.
-  const handleBoardPointerUp = (clientX: number, clientY: number) => {
-    const start = pointerStart.current;
-    pointerStart.current = null;
-    if (!start || phaseRef.current !== "running") return;
+  // Swipes must never scroll, refresh or go back in the browser. The cards keep their own touch.
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board) return;
+    const hold = (event: TouchEvent) => {
+      if (phaseRef.current === "running" && event.cancelable) event.preventDefault();
+    };
+    board.addEventListener("touchstart", hold, { passive: false });
+    board.addEventListener("touchmove", hold, { passive: false });
+    return () => {
+      board.removeEventListener("touchstart", hold);
+      board.removeEventListener("touchmove", hold);
+    };
+  }, []);
 
-    const dx = clientX - start.x;
-    const dy = clientY - start.y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) >= 22) {
-      if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? "right" : "left");
-      else move(dy > 0 ? "down" : "up");
-      return;
+  useEffect(() => {
+    if (phase !== "running") swipesRef.current.clear();
+  }, [phase]);
+
+  const onSwipeStart = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (phaseRef.current !== "running" || event.button > 0) return;
+    swipesRef.current.set(event.pointerId, startSwipe(event.clientX, event.clientY));
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    } catch {
+      // The pointer is already gone. The swipe still works inside the board.
     }
-
-    const matrix = boardRef.current
-      ?.querySelector("svg")
-      ?.getScreenCTM();
-    if (!matrix) return;
-    const w = worldRef.current;
-    const point = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
-    const tap = crossingCamera(w.playerColumn, aspectRatio).unproject(point.x, point.y);
-    const oliveX = w.playerColumn * CROSSING.cell + CROSSING.cell / 2;
-    const oliveY = w.playerRow * CROSSING.cell + CROSSING.cell / 2;
-    const relX = tap.x - oliveX;
-    const relY = tap.y - oliveY;
-
-    if (
-      Math.abs(relX) > Math.abs(relY) * 1.15 &&
-      Math.abs(relX) > CROSSING.cell * 0.6
-    ) {
-      move(relX > 0 ? "right" : "left");
-    } else if (relY > CROSSING.cell * 0.75) {
-      move("down");
-    } else {
-      move("up");
-    }
+  };
+  const onSwipeMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const swipe = swipesRef.current.get(event.pointerId);
+    if (!swipe) return;
+    const step = moveSwipe(swipe, event.clientX, event.clientY, event.timeStamp);
+    swipesRef.current.set(event.pointerId, step.state);
+    if (step.direction) move(step.direction);
+  };
+  const onSwipeEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const swipe = swipesRef.current.get(event.pointerId);
+    swipesRef.current.delete(event.pointerId);
+    const direction = swipe && endSwipe(swipe, event.clientX, event.clientY);
+    if (direction) move(direction);
   };
 
   const activeCharacter = getOliveCharacter(characterId);
@@ -482,24 +621,28 @@ export default function OliveCrossing() {
       <div className="crossing-arena">
         <div
           ref={boardRef}
-          className={`crossing-stage${phase === "over" ? " crossing-crashed" : ""}`}
+          className="crossing-stage"
           role="group"
-          aria-label="Olive Crossing board. Swipe, tap direction buttons, or use arrow keys."
+          aria-label="Olive Crossing board. Swipe to move, tap to hop forward, or use the arrow keys."
           tabIndex={0}
-          onPointerDown={(event) => {
-            if (phaseRef.current !== "running") return;
-            pointerStart.current = { x: event.clientX, y: event.clientY };
-          }}
-          onPointerUp={(event) => {
-            handleBoardPointerUp(event.clientX, event.clientY);
-          }}
-          onPointerCancel={() => {
-            pointerStart.current = null;
+          onPointerDown={onSwipeStart}
+          onPointerMove={onSwipeMove}
+          onPointerUp={onSwipeEnd}
+          onPointerCancel={(event) => swipesRef.current.delete(event.pointerId)}
+          onContextMenu={(event) => event.preventDefault()}
+          onClick={(event) => {
+            // While a card is open, a tap anywhere starts, goes on or plays again. The buttons on it keep their own job.
+            if (event.detail === 0 || phaseRef.current === "running" || (event.target as Element).closest("button, .crossing-char-picker")) return;
+            if (phaseRef.current === "paused") resume();
+            else if (phaseRef.current === "ready" || performance.now() - overAt.current > 500) begin();
           }}
           onKeyDown={(event) => {
-            if (handleKey(event.key)) event.preventDefault();
+            if (handleKey(event.key, event.repeat)) event.preventDefault();
+            // Space and Enter on a button inside a card belong to that button.
+            if (event.target !== event.currentTarget) return;
             if (event.key === " " || event.key === "Enter") {
               event.preventDefault();
+              if (endingRef.current) return;
               if (phaseRef.current === "running") {
                 phaseRef.current = "paused";
                 setPhase("paused");
@@ -520,7 +663,11 @@ export default function OliveCrossing() {
             world={world}
             character={activeCharacter}
             facing={facing}
-            eagleProgress={eagleLevel}
+            hawk={hawk}
+            ending={ending}
+            lead={view.lead}
+            center={view.center}
+            calm={calm}
           />
           {(phase === "ready" || phase === "paused" || phase === "over") && (
             <GameOverlay
@@ -550,7 +697,7 @@ export default function OliveCrossing() {
               scoreLabel="Lanes"
               best={best || null}
               isNewBest={isNewRecord}
-              controlsHint="Swipe or tap on the board, use D-pad, or Arrow keys"
+              controlsHint="Swipe to move, tap to hop. Or use the arrow keys."
               actionLabel={
                 phase === "over"
                   ? "Play again"
@@ -566,12 +713,8 @@ export default function OliveCrossing() {
                     : "Start Olive Crossing"
               }
               onAction={() => {
-                if (phase === "paused") {
-                  setPhase("running");
-                  requestAnimationFrame(() => boardRef.current?.focus());
-                } else {
-                  begin();
-                }
+                if (phase === "paused") resume();
+                else begin();
               }}
               secondaryLabel={phase === "paused" ? "New crossing" : undefined}
               onSecondary={phase === "paused" ? begin : undefined}
@@ -580,50 +723,27 @@ export default function OliveCrossing() {
             </GameOverlay>
           )}
         </div>
+        <div className="crossing-keys" role="group" aria-label="Move the olive">
+          {MOVE_KEYS.map(({ direction, Icon }) => (
+            <button key={direction} type="button" aria-label={`Move ${direction}`} onClick={() => move(direction)}>
+              <Icon aria-hidden="true" />
+            </button>
+          ))}
+        </div>
       </div>
       <div className="game-bottom crossing-bottom">
         <p role="status">{status}</p>
         <div className="crossing-actions">
-          <div className="crossing-pad" aria-label="Move the olive">
-            <button
-              type="button"
-              aria-label="Move up"
-              onClick={() => move("up")}
-            >
-              <ArrowUp />
-            </button>
-            <button
-              type="button"
-              aria-label="Move left"
-              onClick={() => move("left")}
-            >
-              <ArrowLeft />
-            </button>
-            <button
-              type="button"
-              aria-label="Move down"
-              onClick={() => move("down")}
-            >
-              <ArrowDown />
-            </button>
-            <button
-              type="button"
-              aria-label="Move right"
-              onClick={() => move("right")}
-            >
-              <ArrowRight />
-            </button>
-          </div>
           <div className="crossing-round-actions">
             <Button
               variant="quiet"
-              disabled={phase === "ready" || phase === "over"}
+              disabled={phase === "ready" || phase === "over" || ending !== null}
               onClick={() =>
                 setPhase(phase === "running" ? "paused" : "running")
               }
             >
-              {phase === "running" ? <Pause size={16} /> : <Play size={16} />}
-              {phase === "running" ? "Pause" : "Resume"}
+              {phase === "paused" ? <Play size={16} /> : <Pause size={16} />}
+              {phase === "paused" ? "Resume" : "Pause"}
             </Button>
             <Button variant="quiet" onClick={begin}>
               <RotateCcw size={16} /> New crossing
@@ -632,8 +752,7 @@ export default function OliveCrossing() {
         </div>
       </div>
       <p className="flight-instructions">
-        Swipe anywhere, tap a direction button, or use Arrow keys / WASD. Collect
-        coins to unlock all 6 Olive characters.
+        Swipe to move. Tap to hop forward and to start. On a keyboard, use the arrow keys.
       </p>
     </section>
   );

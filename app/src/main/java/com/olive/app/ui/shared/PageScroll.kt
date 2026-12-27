@@ -7,10 +7,9 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
-import androidx.compose.ui.unit.dp
 
 /** Room a setup or PIN page leaves under its last item. Larger while Quick Exit floats at the bottom. */
-internal val LocalSetupBottomClearance = compositionLocalOf { 40.dp }
+internal val LocalSetupBottomClearance = compositionLocalOf { OliveSpace.chapter }
 
 /** ScrollState saves a single Int; lazy lists and grids save the first item and its offset. */
 private fun isScrollPosition(value: Any) =

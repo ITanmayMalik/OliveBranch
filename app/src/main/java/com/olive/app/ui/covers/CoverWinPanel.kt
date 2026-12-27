@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.rememberOliveMotion
 import kotlinx.coroutines.launch
 
@@ -89,7 +90,7 @@ internal fun CoverWinPanel(
             drawRect(Color(0xFF081420), Offset(0f, -above), Size(size.width, size.height + above), alpha = .62f * dim.value)
         })
         Surface(
-            Modifier.padding(20.dp).navigationBarsPadding().widthIn(max = 420.dp).fillMaxWidth().graphicsLayer {
+            Modifier.padding(OliveSpace.xl).navigationBarsPadding().widthIn(max = 420.dp).fillMaxWidth().graphicsLayer {
                 alpha = (rise.value * 1.6f).coerceIn(0f, 1f)
                 translationY = (1f - rise.value) * 120.dp.toPx()
                 scaleX = .86f + .14f * rise.value
@@ -100,8 +101,8 @@ internal fun CoverWinPanel(
             Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 top()
                 Column(
-                    Modifier.fillMaxWidth().padding(20.dp),
-                    Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally,
+                    Modifier.fillMaxWidth().padding(OliveSpace.xl),
+                    Arrangement.spacedBy(OliveSpace.lg), Alignment.CenterHorizontally,
                 ) {
                     Text(
                         title,
@@ -141,7 +142,7 @@ internal fun RowScope.CoverFigure(value: Int?, label: String, play: Boolean = fa
 internal fun CoverWinNote(text: String) {
     val colors = MaterialTheme.colorScheme
     Surface(shape = RoundedCornerShape(50), color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm)) {
             Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         }
     }

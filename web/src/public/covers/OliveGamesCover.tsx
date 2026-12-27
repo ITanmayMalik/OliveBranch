@@ -1,122 +1,65 @@
-// Cover users: shows the Little Grove cover with 6 botanical games and touch-ready controls.
-import { Suspense, lazy, useEffect, useState, type CSSProperties } from "react";
-import {
-  Cloud,
-  Feather,
-  Flower2,
-  Footprints,
-  LayoutGrid,
-  Leaf,
-  Moon,
-  RotateCcw,
-  Sparkles,
-  Sprout,
-  Sun,
-  TreePine,
-  Blocks,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+// Cover users: shows the Little Grove cover with its fifteen games and touch-ready controls.
+import { Component, Suspense, lazy, useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { LayoutGrid, RotateCcw, Sprout, Volume2, VolumeX } from "lucide-react";
 import { Button } from "../../components/SharedComponents";
 import { readCover, writeCover } from "../../services/CoverStateStore";
 import { GameOverlay } from "./GameOverlay";
 import { gameSfx, isGameMuted, setGameMuted } from "./game-audio";
 import { createMemoryBoard } from "./olive-memory-board";
+import { GameArt } from "./GroveArt";
+import { CardBack, MEMORY_PICTURES } from "./MemoryArt";
+import { ChoiceRow } from "./puzzles/Pickers";
+import { quickPress } from "./puzzles/touch";
+import { StillPicture } from "./StillPicture";
+import { StreakFlame, useStreaks } from "./streaks";
+import { GROVE_GAMES, GROVE_GAME_IDS, type GroveGameId } from "./grove-games";
 
-const loadFlight = () => import("./OliveFlight");
-const loadCrossing = () => import("./OliveCrossing");
-const loadBreaker = () => import("./OliveBreaker");
-const loadMerge = () => import("./GroveMerge");
-const loadTetris = () => import("./GroveTetris");
-
-const OliveFlight = lazy(loadFlight);
-const OliveCrossing = lazy(loadCrossing);
-const OliveBreaker = lazy(loadBreaker);
-const GroveMerge = lazy(loadMerge);
-const Tetris = lazy(loadTetris);
+type LazyGame = Exclude<GroveGameId, "pairs">;
+const crossGames = () => import("./puzzles/CrossGame");
+const loaders: Record<LazyGame, () => Promise<{ default: ComponentType }>> = {
+  flight: () => import("./OliveFlight"),
+  crossing: () => import("./OliveCrossing"),
+  park: () => import("./puzzles/ParkOut"),
+  mines: () => import("./OliveMines"),
+  five: () => import("./puzzles/FiveLetters"),
+  groups: () => import("./puzzles/FourGroups"),
+  quick: () => crossGames().then((module) => ({ default: module.QuickCross })),
+  cross: () => crossGames().then((module) => ({ default: module.BigCross })),
+  trail: () => import("./puzzles/WordTrail"),
+  wheel: () => import("./puzzles/WordWheel"),
+  loop: () => import("./puzzles/LetterLoop"),
+  sudoku: () => import("./puzzles/SudokuGame"),
+  tiles: () => import("./puzzles/TilePairs"),
+  dots: () => import("./puzzles/DominoDots"),
+};
+const screens = Object.fromEntries(
+  Object.entries(loaders).map(([id, load]) => [id, lazy(load)]),
+) as unknown as Record<LazyGame, ComponentType>;
 
 function preloadGame(id: GroveGameId) {
-  if (id === "flight") void loadFlight();
-  else if (id === "crossing") void loadCrossing();
-  else if (id === "breaker") void loadBreaker();
-  else if (id === "merge") void loadMerge();
-  else if (id === "tetris") void loadTetris();
+  if (id !== "pairs") void loaders[id]().catch(() => {});
 }
 
-type GroveGameId =
-  | "pairs"
-  | "flight"
-  | "crossing"
-  | "breaker"
-  | "merge"
-  | "tetris";
-
-const GAME_META: Record<
-  GroveGameId,
-  {
-    label: string;
-    eyebrow: string;
-    description: [string, string];
-    icon: typeof Flower2;
+/** Keeps the cover in place when one game cannot load or stops working. */
+class GameBoundary extends Component<{ label: string; onRetry: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
   }
-> = {
-  pairs: {
-    label: "Nature Pairs",
-    eyebrow: "Take a breath",
-    description: [
-      "One little discovery at a time.",
-      "Turn over two cards and find what belongs together.",
-    ],
-    icon: Flower2,
-  },
-  flight: {
-    label: "Olive Flight",
-    eyebrow: "Steady rhythm",
-    description: [
-      "One little olive. A whole grove to explore.",
-      "Find your rhythm and flutter between the branches.",
-    ],
-    icon: Feather,
-  },
-  crossing: {
-    label: "Olive Crossing",
-    eyebrow: "Mindful pace",
-    description: [
-      "Help a little olive cross the busy grove paths.",
-      "Swipe or tap to steer, watch the carts, and cross safely.",
-    ],
-    icon: Footprints,
-  },
-  breaker: {
-    label: "Canopy Breaker",
-    eyebrow: "Arcade focus",
-    description: [
-      "Bounce the olive off the log paddle.",
-      "Clear both brick walls and catch falling power-ups with the paddle.",
-    ],
-    icon: Sparkles,
-  },
-  merge: {
-    label: "Grove 2048",
-    eyebrow: "Botanical puzzle",
-    description: [
-      "Slide tiles across the garden bed to evolve each stage.",
-      "Swipe in any direction to grow from Seed up to Ancient Olive.",
-    ],
-    icon: LayoutGrid,
-  },
-  tetris: {
-    label: "Tetris",
-    eyebrow: "Falling block puzzle",
-    description: [
-      "Rotate and stack falling pieces to clear full rows.",
-      "Use the keyboard or the on-screen controls.",
-    ],
-    icon: Blocks,
-  },
-};
-
-const symbols = [Leaf, Flower2, Sun, Cloud, Moon, TreePine];
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <section className="grove-game puzzle-game" aria-label={`${this.props.label} game`}>
+        <div className="puzzle-arena">
+          <div className="puzzle-empty" role="alert">
+            <p>This game could not load.</p>
+            <Button onClick={this.props.onRetry}>Try again</Button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+}
 
 function GameCoverPlaceholder({
   id,
@@ -125,22 +68,9 @@ function GameCoverPlaceholder({
   id: GroveGameId;
   label: string;
 }) {
-  const arenaClass =
-    id === "crossing"
-      ? "crossing-arena"
-      : id === "flight"
-        ? "flight-arena"
-        : id === "merge"
-          ? "merge-arena"
-          : "canvas-arena";
-  const stageClass =
-    id === "crossing"
-      ? "crossing-stage"
-      : id === "flight"
-        ? "flight-stage"
-        : id === "merge"
-          ? "merge-board-wrap"
-          : "canvas-stage";
+  const kind = id === "crossing" || id === "flight" ? id : "canvas";
+  const arenaClass = `${kind}-arena`;
+  const stageClass = `${kind}-stage`;
 
   return (
     <section
@@ -175,9 +105,18 @@ function GameCoverPlaceholder({
   );
 }
 
-export default function Game({ landing = false }: { landing?: boolean }) {
-  const Content = landing ? "main" : "div";
-  const [game, setGame] = useState<GroveGameId>("pairs");
+const BOARDS = ".memory-arena, .puzzle-stage, .flight-arena, .crossing-arena";
+
+/** The open game lives in the browser history, so Back returns to all games and a refresh stays in the game. */
+const openGame = (): GroveGameId | null => {
+  const id = (window.history.state as { grove?: string } | null)?.grove;
+  return id && id in GROVE_GAMES ? (id as GroveGameId) : null;
+};
+
+export default function Game() {
+  // Phones show all games first and then one game. Larger windows show both, so a game is always ready there.
+  const [opened, setGame] = useState<GroveGameId | null>(openGame);
+  const game = opened ?? "pairs";
   const [muted, setMuted] = useState(() => isGameMuted());
   const [size, setSize] = useState(5);
   const pairCount = Math.floor((size * size) / 2);
@@ -185,9 +124,31 @@ export default function Game({ landing = false }: { landing?: boolean }) {
   const [flipped, setFlipped] = useState<number[]>([]);
   const [matched, setMatched] = useState<number[]>([]);
   const [moves, setMoves] = useState(0);
+  // A new round deals the cards again.
+  const [round, setRound] = useState(0);
+  const back = round % 2 ? "leaves" : "quarters";
   const [best, setBest] = useState<number | null>(null);
   const [previousBest, setPreviousBest] = useState<number | null>(null);
   const [storageReady, setStorageReady] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const goingBack = useRef(false);
+  const { streaks, play } = useStreaks();
+
+  // Only a move on the board counts as playing, not opening a game or pressing the buttons around it. Boards may keep
+  // these events to themselves, so they are read on the way in.
+  useEffect(() => {
+    const onBoard = (target: EventTarget | null) => !!(target as HTMLElement | null)?.closest?.(BOARDS);
+    const tap = (event: PointerEvent) => { if (onBoard(event.target)) play(game); };
+    const key = (event: KeyboardEvent) => {
+      const { target } = event;
+      if (event.ctrlKey || event.metaKey || event.altKey || !/^([a-z0-9 ]|Enter|Arrow\w+)$/i.test(event.key)) return;
+      // Most games listen to the whole page, so a key also counts when nothing is focused.
+      if (onBoard(target) || (game !== "pairs" && target === document.body)) play(game);
+    };
+    window.addEventListener("pointerdown", tap, true);
+    window.addEventListener("keydown", key, true);
+    return () => { window.removeEventListener("pointerdown", tap, true); window.removeEventListener("keydown", key, true); };
+  }, [game, play]);
 
   useEffect(() => {
     let live = true;
@@ -224,7 +185,7 @@ export default function Game({ landing = false }: { landing?: boolean }) {
         }
         setFlipped([]);
       },
-      isMatch ? 320 : 880,
+      isMatch ? 520 : 1050,
     );
     return () => clearTimeout(timer);
   }, [flipped, cards, pairCount]);
@@ -239,6 +200,30 @@ export default function Game({ landing = false }: { landing?: boolean }) {
       void writeCover(`grove-best-${size}`, moves).catch(() => {});
     }
   }, [matched, moves, best, storageReady, pairCount, size]);
+
+  useEffect(() => {
+    const move = () => { goingBack.current = false; setGame(openGame()); };
+    window.addEventListener("popstate", move);
+    return () => window.removeEventListener("popstate", move);
+  }, []);
+
+  function pick(id: GroveGameId) {
+    // One step back always leads to all games, however many games were opened.
+    if (openGame()) window.history.replaceState({ grove: id }, "");
+    else window.history.pushState({ grove: id }, "");
+    setGame(id);
+    gameSfx.tap();
+  }
+
+  function showAll() {
+    // This takes the same way as the Back button, so no empty steps pile up behind the page.
+    if (openGame() && !goingBack.current) {
+      goingBack.current = true;
+      window.history.back();
+    }
+    setGame(null);
+    gameSfx.tap();
+  }
 
   function turn(index: number) {
     if (
@@ -259,7 +244,16 @@ export default function Game({ landing = false }: { landing?: boolean }) {
     setFlipped([]);
     setMatched([]);
     setMoves(0);
+    setRound((n) => n + 1);
     gameSfx.tap();
+  }
+
+  function retry() {
+    if (game === "pairs") return;
+    // Some browsers remember a failed download until the page loads again.
+    if (attempt > 0 && navigator.onLine) { window.location.reload(); return; }
+    screens[game] = lazy(loaders[game]);
+    setAttempt((n) => n + 1);
   }
 
   const toggleAudio = () => {
@@ -270,116 +264,52 @@ export default function Game({ landing = false }: { landing?: boolean }) {
   };
 
   const completed = matched.length === pairCount * 2;
-  const activeCopy = GAME_META[game];
 
+  const Screen = game === "pairs" ? null : screens[game];
+  const { label } = GROVE_GAMES[game];
   return (
-    <div className={`grove ${landing ? "grove-landing" : ""}`}>
-      <Content id={landing ? "main" : undefined} className="grove-main">
-        <aside className="grove-intro" aria-label="Little Grove library">
-          <div className="grove-intro-head">
-            <div>
-              <span className="eyebrow">{activeCopy.eyebrow}</span>
-              <h1>{activeCopy.label}</h1>
-            </div>
+    <div className="grove-site-body" data-open={opened !== null}>
+      <div className="grove-home">
+        <h1 className="sr-only">All games</h1>
+        <div className="grove-games" role="group" aria-label="Choose a game">
+          {GROVE_GAME_IDS.map((id) => (
             <button
+              key={id}
               type="button"
-              className="grove-sound-btn"
-              aria-pressed={!muted}
-              aria-label={muted ? "Unmute game sounds" : "Mute game sounds"}
-              title={muted ? "Sound off" : "Sound on"}
-              onClick={toggleAudio}
+              data-game={id}
+              aria-pressed={game === id}
+              onMouseEnter={() => preloadGame(id)}
+              onFocus={() => preloadGame(id)}
+              onClick={(event) => {
+                // After a tap or click the keyboard belongs to the game, so Space starts it.
+                if (event.detail > 0) event.currentTarget.blur();
+                pick(id);
+              }}
             >
-              {muted ? (
-                <VolumeX size={20} aria-hidden="true" />
-              ) : (
-                <Volume2 size={20} aria-hidden="true" />
-              )}
+              <GameArt id={id} />
+              <span className="grove-game-name">{GROVE_GAMES[id].label}</span>
+              <StreakFlame streak={streaks[id]} small />
             </button>
-            <p>
-              {game === "pairs"
-                ? `${pairCount} pairs. ${activeCopy.description[0]}`
-                : activeCopy.description[0]}{" "}
-              {activeCopy.description[1]}
-            </p>
-          </div>
-          <div className="grove-rail-section">
-            <p className="grove-rail-heading">Games</p>
-            <div className="grove-games" role="group" aria-label="Choose a game">
-              {(Object.keys(GAME_META) as GroveGameId[]).map((id) => {
-                const NavIcon = GAME_META[id].icon;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={game === id}
-                    data-game={id}
-                    onMouseEnter={() => preloadGame(id)}
-                    onFocus={() => preloadGame(id)}
-                    onClick={() => {
-                      setGame(id);
-                      gameSfx.tap();
-                    }}
-                  >
-                    <NavIcon size={17} aria-hidden="true" />
-                    <span>{GAME_META[id].label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          {game === "pairs" && (
-            <div className="memory-options">
-              <label htmlFor="memory-size">Board size</label>
-              <select
-                id="memory-size"
-                value={size}
-                onChange={(event) => restart(Number(event.target.value))}
-              >
-                {Array.from({ length: 4 }, (_, index) => index + 5).map(
-                  (value) => (
-                    <option key={value} value={value}>
-                      {value} × {value}
-                    </option>
-                  ),
-                )}
-              </select>
-              <small>
-                {size % 2
-                  ? "One free center space. Match the numbered pairs."
-                  : "Match the numbered pairs. Best scores are saved per size."}{" "}
-                Changing size starts a new round.
-              </small>
-            </div>
-          )}
-          <div className="grove-sidebar-bottom">
-            <span className="grove-rail-badge" aria-hidden="true">
-              <Sprout size={16} />
-            </span>
-            <div>
-              <strong>No hurry</strong>
-              <small>Touch, swipe, or keyboard</small>
-            </div>
-          </div>
-        </aside>
-
-        {game !== "pairs" ? (
-          <Suspense
-            fallback={
-              <GameCoverPlaceholder id={game} label={activeCopy.label} />
-            }
-          >
-            {game === "flight" ? (
-              <OliveFlight />
-            ) : game === "crossing" ? (
-              <OliveCrossing />
-            ) : game === "breaker" ? (
-              <OliveBreaker />
-            ) : game === "merge" ? (
-              <GroveMerge />
-            ) : (
-              <Tetris />
-            )}
-          </Suspense>
+          ))}
+        </div>
+      </div>
+      <div className="grove-play" data-game={game}>
+        <div className="play-bar">
+          <button type="button" className="play-icon play-back" aria-label="All games" title="All games" onClick={showAll}>
+            <LayoutGrid size={21} aria-hidden="true" />
+          </button>
+          <h1>{label}</h1>
+          <StreakFlame streak={streaks[game]} />
+          <button type="button" className="play-icon" aria-pressed={!muted} aria-label={muted ? "Unmute game sounds" : "Mute game sounds"} onClick={toggleAudio}>
+            {muted ? <VolumeX size={20} aria-hidden="true" /> : <Volume2 size={20} aria-hidden="true" />}
+          </button>
+        </div>
+        {Screen ? (
+          <GameBoundary key={`${game}-${attempt}`} label={label} onRetry={retry}>
+            <Suspense fallback={<GameCoverPlaceholder id={game} label={label} />}>
+              <Screen />
+            </Suspense>
+          </GameBoundary>
         ) : (
           <section className="grove-game" aria-label="Nature pairs memory game">
             <div className="game-score">
@@ -397,8 +327,9 @@ export default function Game({ landing = false }: { landing?: boolean }) {
                 YOUR BEST <strong>{best ?? "—"}</strong>
               </span>
             </div>
-            <div className="memory-arena">
+            <div className="memory-arena" onContextMenu={(event) => event.preventDefault()}>
               <div
+                key={round}
                 className="memory-grid"
                 style={{ "--board-size": size } as CSSProperties}
               >
@@ -407,6 +338,7 @@ export default function Game({ landing = false }: { landing?: boolean }) {
                     return (
                       <div
                         key={index}
+                        style={{ "--i": index } as CSSProperties}
                         className="memory-card memory-free"
                         aria-label="Free center space"
                       >
@@ -414,29 +346,25 @@ export default function Game({ landing = false }: { landing?: boolean }) {
                         <span>FREE</span>
                       </div>
                     );
-                  const Icon = symbols[symbol % symbols.length];
+                  const picture = MEMORY_PICTURES[symbol % MEMORY_PICTURES.length];
                   const visible =
                     flipped.includes(index) || matched.includes(index);
                   return (
                     <button
                       key={index}
-                      className={`memory-card ${visible ? "turned" : ""} ${matched.includes(index) ? "matched" : ""}`}
-                      onClick={() => turn(index)}
+                      style={{ "--i": index, "--tint": picture.tint } as CSSProperties}
+                      className={`memory-card ${visible ? "turned" : ""} ${matched.includes(index) ? "matched" : ""} ${flipped.length === 2 && flipped.includes(index) && cards[flipped[0]] !== cards[flipped[1]] ? "wrong" : ""}`}
+                      {...quickPress(() => turn(index))}
                       aria-label={
                         visible
-                          ? `Card ${index + 1}: pair ${symbol + 1}, ${["leaf", "flower", "sun", "cloud", "moon", "tree"][symbol % symbols.length]}${matched.includes(index) ? ", matched" : ""}`
+                          ? `Card ${index + 1}: pair ${symbol + 1}, ${picture.name}${matched.includes(index) ? ", matched" : ""}`
                           : `Turn card ${index + 1}`
                       }
                       aria-disabled={matched.includes(index)}
                     >
                       <span className="memory-flip" aria-hidden="true">
-                        <span className="memory-face memory-face-down">
-                          <Sprout size={30} strokeWidth={1} />
-                        </span>
-                        <span className="memory-face memory-face-up">
-                          <Icon size={44} strokeWidth={1.2} />
-                          <b>{symbol + 1}</b>
-                        </span>
+                        <span className="memory-face memory-face-down"><StillPicture key={back} id={`back-${back}`}><CardBack kind={back} /></StillPicture></span>
+                        <span className="memory-face memory-face-up"><StillPicture id={`card-${picture.name}`}><svg viewBox="0 0 100 100">{picture.art}</svg></StillPicture></span>
                       </span>
                     </button>
                   );
@@ -459,22 +387,24 @@ export default function Game({ landing = false }: { landing?: boolean }) {
               )}
             </div>
             <div className="game-bottom">
+              <div className="game-note">
               <p role="status">
                 {completed
                   ? "A lovely little finish. Play another round?"
-                  : "No timer. No hurry. Just a little discovery."}
+                  : "Take your time. There is no clock."}
               </p>
+              <ChoiceRow label="Board size" title="Board" value={size} onPick={(next) => restart(next)}
+                choices={[5, 6, 7, 8].map((n) => ({ value: n, label: `${n}×${n}`, name: `${n} by ${n}` }))} />
+              </div>
+              <div className="game-buttons">
               <Button variant="quiet" onClick={() => restart()}>
                 <RotateCcw size={16} /> New round
               </Button>
+              </div>
             </div>
           </section>
         )}
-      </Content>
-      <footer className="grove-footer">
-        <span>Nothing to chase. A moment to enjoy.</span>
-        <span>Play a little. Feel a little lighter.</span>
-      </footer>
+      </div>
     </div>
   );
 }

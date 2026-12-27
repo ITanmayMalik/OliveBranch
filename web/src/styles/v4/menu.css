@@ -1,0 +1,227 @@
+/* The side menu on wide screens: open with names, or folded to a slim strip of badges. */
+/* Phones and tablets keep the sheet from frame.css. Nothing here applies to them. */
+.menu-toggle, .menu-tip { display: none; }
+
+@media (min-width: 60.01rem) {
+  .private-shell {
+    --menu-open: 16.5rem;
+    --menu-slim: 5rem;
+    /* Starts softly like a leaving piece and lands like an arriving one. */
+    --menu-move: 320ms cubic-bezier(0.3, 0, 0.1, 1);
+    /* Names leave quickly, and come back when there is room for them. */
+    --menu-words: 110ms ease-out;
+  }
+  .private-shell:not([data-menu="slim"]) { --menu-words: 220ms var(--ease-arrive) 100ms; }
+  :root .safe-shell.private-shell {
+    grid-template-columns: var(--menu-open) minmax(0, 1fr);
+    transition: grid-template-columns var(--menu-move);
+  }
+  :root .safe-shell.private-shell[data-menu="slim"] { grid-template-columns: var(--menu-slim) minmax(0, 1fr); }
+
+  /* The toggle sits on the edge, so the panel itself does not clip. Its parts do. */
+  :root .safe-shell.private-shell :is(.safe-sidebar, .organization-rail) {
+    z-index: 22;
+    overflow: visible;
+  }
+  :root .safe-shell.private-shell :is(.safe-brand, .organization-brand),
+  .private-shell .workspace-menu { overflow: clip; }
+  :root .safe-shell.private-shell :is(.safe-brand, .organization-brand) { padding: 0; }
+  :root .safe-shell.private-shell :is(.safe-brand, .organization-brand) > :last-child {
+    flex: none;
+    white-space: nowrap;
+    transition: opacity var(--menu-words), translate var(--menu-words);
+  }
+
+  .menu-toggle.menu-toggle {
+    position: absolute;
+    top: 3.625rem;
+    inset-inline-end: -0.875rem;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: var(--white);
+    box-shadow: var(--shadow-sm);
+    color: var(--ink);
+    transition: background-color 160ms ease, scale 160ms ease;
+  }
+  .menu-toggle::after { content: ""; position: absolute; inset: -0.4rem; border-radius: 50%; }
+  .menu-toggle:hover { background: var(--olive-soft); }
+  .menu-toggle:active { scale: 0.92; }
+  .menu-toggle > svg { transition: rotate var(--menu-move); }
+  [data-menu="slim"] .menu-toggle > svg { rotate: 180deg; }
+  [dir="rtl"] .menu-toggle > svg { scale: -1 1; }
+
+  /* Entries fill the menu, so a row closes by itself to a 48px square around its badge. */
+  :root .safe-shell.private-shell .workspace-menu > nav { overflow-x: hidden; }
+  :root .safe-shell.private-shell[data-menu="slim"] .workspace-menu > nav { scrollbar-width: none; }
+  :root .safe-shell.private-shell .workspace-menu .safe-nav-group > button {
+    padding-inline: var(--space-8);
+    border-radius: 1.5rem;
+    transition: border-radius var(--menu-move);
+  }
+  .private-shell .workspace-menu .safe-nav-group > button > .topic-mark + span {
+    flex: none;
+    width: 11rem;
+    text-align: start;
+    pointer-events: none;
+    transition: opacity var(--menu-words), translate var(--menu-words);
+  }
+  .private-shell .workspace-menu .safe-nav-group > button:has(> .organization-nav-alert) > .topic-mark + span { width: 8.75rem; }
+  .menu-glide {
+    left: auto;
+    inset-inline-start: 0;
+    width: 100%;
+    border-radius: 1.5rem;
+    transform: translateY(var(--glide-y));
+    transition: transform 340ms var(--ease-arrive), height 340ms var(--ease-arrive),
+      border-radius var(--menu-move);
+  }
+  :root .safe-shell.private-shell[data-menu="slim"] .workspace-menu .safe-nav-group > button,
+  [data-menu="slim"] .workspace-menu .menu-glide { border-radius: 1rem; }
+  /* The whole width of the strip can be pressed. */
+  [data-menu="slim"] .workspace-menu .safe-nav-group > button::after { content: ""; position: absolute; inset: 0 -1rem; }
+
+  /* Group names turn into fine lines. */
+  :root .safe-shell.private-shell .workspace-menu .safe-nav-group > p {
+    position: relative;
+    padding-inline: var(--space-8);
+    white-space: nowrap;
+    transition: color var(--menu-words);
+  }
+  .private-shell .workspace-menu .safe-nav-group > p::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    inset-inline-start: 0.75rem;
+    width: 1.5rem;
+    border-top: 1px solid var(--control-outline);
+    opacity: 0;
+    transition: opacity 160ms ease;
+  }
+  :root .safe-shell.private-shell[data-menu="slim"] .workspace-menu .safe-nav-group > p { color: transparent; }
+  .private-shell[data-menu="slim"] .workspace-menu .safe-nav-group:not(:first-of-type) > p::after { opacity: 0.55; transition-delay: 140ms; }
+
+  /* The count rides along to the corner of its badge. */
+  .private-shell .organization-nav-alert {
+    position: absolute;
+    top: 50%;
+    inset-inline-end: var(--space-8);
+    translate: 0 -50%;
+    transition: translate var(--menu-move), inset var(--menu-move), min-width var(--menu-move),
+      min-height var(--menu-move), padding var(--menu-move);
+  }
+  .private-shell[data-menu="slim"] .organization-nav-alert {
+    inset-inline-end: 0;
+    min-width: 1.25rem;
+    min-height: 1.25rem;
+    padding-inline: var(--space-4);
+    box-shadow: 0 0 0 2px var(--white);
+    line-height: 1;
+    translate: 0 calc(-50% - 0.7rem);
+  }
+
+  /* Account */
+  :root .safe-shell.private-shell :is(.safe-sidebar-bottom, .organization-session) {
+    width: calc(var(--menu-open) - 2rem - 1px);
+    padding-inline: var(--space-4) 0;
+  }
+  :is(.safe-sidebar-bottom, .organization-session) > :is(.menu-account-name, .workspace-sign-out) {
+    transition: opacity var(--menu-words), translate var(--menu-words);
+  }
+  .menu-account-open.menu-account-open {
+    position: absolute;
+    inset: -0.25rem;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+  }
+  .menu-account-card {
+    position: fixed;
+    bottom: 1rem;
+    inset-inline-start: calc(var(--menu-slim) + 1rem);
+    display: grid;
+    gap: var(--space-4);
+    min-width: 13rem;
+    max-width: 18rem;
+    padding: var(--space-16);
+    border: 1px solid var(--line);
+    border-radius: 1.375rem;
+    background: var(--white);
+    box-shadow: var(--shadow-md);
+    animation: menu-card-arrive 200ms var(--ease-arrive);
+  }
+  :root .safe-shell.private-shell .menu-account-card .button { margin-top: var(--space-12); }
+
+  .private-shell[data-menu="slim"] :is(
+    .safe-brand > :last-child, .organization-brand > :last-child,
+    .safe-nav-group > button > .topic-mark + span,
+    .menu-account-name, .safe-sidebar-bottom > .workspace-sign-out, .organization-session > .workspace-sign-out
+  ) { opacity: 0; translate: -0.5rem 0; }
+  [dir="rtl"] .private-shell[data-menu="slim"] :is(
+    .safe-brand > :last-child, .organization-brand > :last-child,
+    .safe-nav-group > button > .topic-mark + span,
+    .menu-account-name, .safe-sidebar-bottom > .workspace-sign-out, .organization-session > .workspace-sign-out
+  ) { translate: 0.5rem 0; }
+
+  /* The name beside a badge, on hover and keyboard focus. */
+  .menu-tip:not([hidden]) {
+    position: fixed;
+    top: 0;
+    inset-inline-start: calc(var(--menu-slim) + 1rem);
+    display: block;
+    padding: var(--space-4) var(--space-12);
+    border-radius: 0.625rem;
+    background: var(--ink);
+    box-shadow: var(--shadow-sm);
+    color: var(--paper);
+    font-size: var(--text-14);
+    font-weight: 600;
+    line-height: var(--line-14);
+    white-space: nowrap;
+    pointer-events: none;
+    animation: menu-card-arrive 160ms var(--ease-arrive);
+  }
+
+  /* A map takes the width the menu gives up, also where the page column is at its limit. */
+  :root .safe-shell.private-shell .safe-main:has(.map-view):not(:has(.messages-layout, .organization-inbox)) {
+    --column: calc(72rem + var(--chain-room) + 2 * var(--safe-pad-x));
+    max-width: max(var(--column), 100% - (100vw - var(--menu-open) - var(--column)));
+  }
+}
+/* On a short window the last entries fade while there are more below. */
+@property --menu-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@supports (animation-timeline: scroll(self)) {
+  @media (min-width: 60.01rem) {
+    :root .safe-shell.private-shell .workspace-menu > nav {
+      mask-image: linear-gradient(to bottom, #000 calc(100% - var(--menu-fade)), transparent);
+      animation: menu-more linear both;
+      animation-timeline: scroll(self);
+    }
+  }
+}
+@keyframes menu-more { 0%, 70% { --menu-fade: 3.5rem; } 100% { --menu-fade: 0px; } }
+
+/* Six totals: never more than six columns, so a wider page leaves no empty one. */
+@media (min-width: 75.01rem) {
+  .organization-workspace.organization-workspace .organization-overview {
+    grid-template-columns: repeat(auto-fit, minmax(max(8rem, (100% - 5 * var(--space-16)) / 6), 1fr));
+  }
+}
+/* Two columns on a phone: the count stays inside its entry. */
+@media (max-width: 30rem) {
+  :root .safe-shell.private-shell .workspace-menu .safe-nav-group > button:has(> .organization-nav-alert) { gap: var(--space-4); }
+}
+.menu-account-picture { position: relative; display: flex; flex: none; }
+@keyframes menu-card-arrive { from { opacity: 0; translate: -6px 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  :root .safe-shell.private-shell,
+  :root .safe-shell.private-shell :is(.safe-sidebar, .organization-rail) :is(*, ::before, ::after) { transition: none; }
+  .menu-account-card, .menu-tip:not([hidden]) { animation: none; }
+}

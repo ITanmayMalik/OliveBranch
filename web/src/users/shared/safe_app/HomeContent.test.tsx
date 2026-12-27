@@ -62,21 +62,35 @@ describe("Home content", () => {
     const setPage = vi.fn();
     const setRequestedConversation = vi.fn();
     const entry = { id: "n", timestamp: 1, updatedAt: 1, kind: "Note" as const, title: "Private title", body: "Private body", pinned: false, edits: [] };
+    // Notes are optional in the Home shortcuts.
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("v1:4:me"));
+    const key = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem(key, "95");
     const { container, unmount } = renderWithSession(<Home />, {
       profile, setPage, setRequestedConversation,
       history: { ...emptyHistory(), private_entries: [entry, { ...entry, id: "i", kind: "Incident" }, { ...entry, id: "gone", deletedAt: 5 }] },
     });
     expect(await screen.findByText("1 of 2 steps ready")).toBeTruthy();
     expect(await screen.findByText("2 files")).toBeTruthy();
-    expect(screen.getByText("1 note, 1 incident")).toBeTruthy();
+    expect(await screen.findByText("1 note, 1 incident")).toBeTruthy();
     expect(screen.queryByText("friend_closed")).toBeNull();
     for (const secret of ["secret words", "Hidden passport place", "Private title", "Private body"])
       expect(container.textContent).not.toContain(secret);
     fireEvent.click(screen.getByRole("button", { name: /friend_1/ }));
     expect(setRequestedConversation).toHaveBeenCalledWith({ id: "1", uid: "me" });
     expect(setPage).toHaveBeenCalledWith("Messages");
+    localStorage.removeItem(key);
     unmount();
     await waitFor(() => expect(mocks.stop).toHaveBeenCalledTimes(2));
+  });
+
+  it("shows the plan's progress at 0 percent, and greets with the first name only", async () => {
+    mocks.fields = {};
+    renderWithSession(<Home />, { profile: { ...profile, fullName: "Alex Rivera" } });
+    expect(await screen.findByText("Start your plan")).toBeTruthy();
+    expect(screen.getByText("0%")).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "Plan progress" }).getAttribute("aria-valuenow")).toBe("0");
+    expect(screen.getByText(/^Good (morning|afternoon|evening), Alex$/)).toBeTruthy();
   });
 
   it("still works when nothing can load, with 911 and 211 ready to call", async () => {

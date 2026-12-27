@@ -131,14 +131,14 @@ internal fun AppearancePullChain(
     /**
      * Performs haptic feedback and toggles the persisted appearance mode between light and dark.
      */
-    fun performToggle() {
+    fun performToggle(fromDark: Boolean = currentDark) {
         val haptic = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             HapticFeedbackConstants.CONFIRM
         } else {
             HapticFeedbackConstants.CLOCK_TICK
         }
         view.performHapticFeedback(haptic)
-        saveAppearanceMode(context, nextAppearanceModeForToggle(currentDark))
+        saveAppearanceMode(context, nextAppearanceModeForToggle(fromDark))
     }
 
     /**
@@ -232,6 +232,10 @@ internal fun AppearancePullChain(
                         val dragSlopPx = minOf(viewConfiguration.touchSlop, maxDragSlopPx)
                         var dragging = false
                         var toggledInGesture = false
+                        // The screen may not have redrawn between two fast pulls, so the gesture keeps its own count.
+                        var gestureDark = currentDark
+                        val latch = PullChainLatch(thresholdPx)
+                        var grip = down.position
                         var releasedCleanly = false
                         var prevAngle = swayDeg.value
                         var prevTimeMs = down.uptimeMillis
@@ -248,13 +252,25 @@ internal fun AppearancePullChain(
                                 if (change.isConsumed && !dragging) {
                                     break
                                 }
-                                val totalDx = change.position.x - down.position.x
-                                val totalDy = change.position.y - down.position.y
+                                var totalDx = change.position.x - grip.x
+                                var totalDy = change.position.y - grip.y
                                 if (!dragging && hypot(totalDx, totalDy) > dragSlopPx) {
                                     dragging = true
                                 }
                                 if (dragging) {
                                     change.consume()
+                                    // A finger far below the chain takes the grip along, so the chain answers at
+                                    // once when the finger turns back.
+                                    val length = hypot(totalDx, restLengthPx + totalDy)
+                                    val extra = (length - restLengthPx - thresholdPx * 2.5f).coerceAtLeast(0f)
+                                    if (extra > 0f) {
+                                        grip += Offset(
+                                            x = totalDx / length * extra,
+                                            y = (restLengthPx + totalDy) / length * extra,
+                                        )
+                                        totalDx = change.position.x - grip.x
+                                        totalDy = change.position.y - grip.y
+                                    }
                                     val vec = resolvePullChainVector(
                                         dx = totalDx,
                                         dy = totalDy,
@@ -274,10 +290,11 @@ internal fun AppearancePullChain(
                                         slackPx.snapTo(vec.slackCompressionPx)
                                         swayDeg.snapTo(vec.angleDeg)
                                     }
-                                    if (!toggledInGesture && vec.triggered) {
+                                    if (latch.move(length - extra - restLengthPx)) {
                                         toggledInGesture = true
                                         armed = true
-                                        performToggle()
+                                        performToggle(gestureDark)
+                                        gestureDark = !gestureDark
                                     }
                                 }
                             }

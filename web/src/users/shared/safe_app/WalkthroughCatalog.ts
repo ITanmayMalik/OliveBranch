@@ -205,7 +205,7 @@ const ALL_TOUR_STEPS: WebWalkthroughTourStep[] = [
     title: "Menu",
     body: "Move between your tools here.",
     tourPage: "Home",
-    targetSelector: "#safe-navigation",
+    targetSelector: "#safe-navigation, .safe-menu-toggle",
     userOnly: true,
   },
   {
@@ -260,7 +260,7 @@ const ALL_TOUR_STEPS: WebWalkthroughTourStep[] = [
     title: "Ask staff",
     body: "Staff can review your plan with you.",
     tourPage: "SafetyPlan",
-    targetSelector: ".safety-plan-summary",
+    targetSelector: ".safety-plan-summary, .safety-plan-empty",
     userOnly: true,
   },
   {
@@ -269,7 +269,7 @@ const ALL_TOUR_STEPS: WebWalkthroughTourStep[] = [
     title: "Share your plan",
     body: "Choose who can see it. Stop anytime.",
     tourPage: "SafetyPlan",
-    targetSelector: "[data-walkthrough-id='safety-share-contacts'], .safety-plan-summary",
+    targetSelector: "[data-walkthrough-id='safety-share-contacts'], .safety-plan-summary, .safety-plan-empty",
     userOnly: true,
   },
   {
@@ -347,9 +347,9 @@ const ALL_TOUR_STEPS: WebWalkthroughTourStep[] = [
     id: "chat_in_chat_tools",
     topicId: "messaging_voice",
     title: "In a chat",
-    body: "Send files, voice or your plan.",
+    body: "Type a message or record a voice message.",
     tourPage: "Messages",
-    targetSelector: ".chat-panel, .conversation-sidebar, #main .empty",
+    targetSelector: ".chat-composer-dock",
     action: "messages_tab_dms",
   },
   {
@@ -367,7 +367,7 @@ const ALL_TOUR_STEPS: WebWalkthroughTourStep[] = [
     title: "Check location",
     body: "Looks once. Nothing is saved.",
     tourPage: "Location",
-    targetSelector: "#main .panel:first-child",
+    targetSelector: ".map-controls > .map-button",
   },
   {
     id: "location_map_view",
@@ -375,7 +375,7 @@ const ALL_TOUR_STEPS: WebWalkthroughTourStep[] = [
     title: "Map",
     body: "Live sharing is in the Android app.",
     tourPage: "Location",
-    targetSelector: "#main .safe-map, #main .empty",
+    targetSelector: ".map-search",
   },
   {
     id: "staff_request",
@@ -410,7 +410,7 @@ const ALL_TOUR_STEPS: WebWalkthroughTourStep[] = [
     title: "Find help",
     body: "Filter by place or type.",
     tourPage: "Hotlines",
-    targetSelector: "#main .form-grid",
+    targetSelector: "#main .hotline-filters",
     userOnly: true,
   },
   {
@@ -517,6 +517,7 @@ export function computeWebCoachmarkPlacement({
   viewportHeight,
   cardWidth,
   cardHeight,
+  headerBottom,
   safeTop = 16,
   safeBottom = viewportHeight - 84,
   margin = 16,
@@ -527,33 +528,40 @@ export function computeWebCoachmarkPlacement({
   viewportHeight: number;
   cardWidth: number;
   cardHeight: number;
+  headerBottom?: number;
   safeTop?: number;
   safeBottom?: number;
   margin?: number;
   gap?: number;
-}): { left: number; top: number } {
-  const minLeft = margin;
-  const maxLeft = Math.max(minLeft, viewportWidth - margin - cardWidth);
-  const centerX = targetRect.left + targetRect.width / 2;
-  const left = Math.min(maxLeft, Math.max(minLeft, centerX - cardWidth / 2));
-  const maxTop = Math.max(safeTop, safeBottom - cardHeight);
-  const targetCenterY = targetRect.top + targetRect.height / 2;
-  const spaceBelow = safeBottom - targetRect.bottom;
-  const spaceAbove = targetRect.top - safeTop;
-  const preferBelow =
-    spaceBelow >= cardHeight + gap &&
-    (targetCenterY < viewportHeight * 0.55 || spaceBelow >= spaceAbove);
-  let top: number;
-  if (preferBelow) {
-    top = Math.min(maxTop, Math.max(safeTop, targetRect.bottom + gap));
-  } else if (spaceAbove >= cardHeight + gap) {
-    top = Math.min(maxTop, Math.max(safeTop, targetRect.top - gap - cardHeight));
-  } else if (spaceBelow >= spaceAbove) {
-    top = Math.min(maxTop, Math.max(safeTop, targetRect.bottom + gap));
-  } else {
-    top = Math.min(maxTop, Math.max(safeTop, targetRect.top - gap - cardHeight));
+}) {
+  const width = Math.min(cardWidth, viewportWidth - margin * 2);
+  const maxHeight = Math.min(cardHeight, viewportHeight);
+  const limit = viewportHeight - maxHeight;
+  const start = Math.min(safeTop, limit);
+  const end = Math.max(start, safeBottom - maxHeight);
+  const side = targetRect.right + gap + width <= viewportWidth - margin
+    ? targetRect.right + gap
+    : targetRect.left - gap - width;
+  if (side >= margin) {
+    return { left: side, top: Math.max(start, Math.min(end, targetRect.top)), maxHeight, highlight: targetRect };
   }
-  return { left, top };
+
+  const left = Math.max(margin, Math.min(targetRect.left + (targetRect.width - width) / 2, viewportWidth - margin - width));
+  const above = targetRect.top - gap - maxHeight;
+  const below = targetRect.bottom + gap;
+  if (above >= start || below <= end) {
+    const useAbove = above >= start && (below > end || targetRect.top + targetRect.height / 2 >= viewportHeight / 2);
+    const top = useAbove ? Math.min(above, end) : Math.max(below, start);
+    return { left, top, maxHeight, highlight: targetRect };
+  }
+
+  // Frame the exposed portion, keeping the dialog heading and Close above the card.
+  const lower = headerBottom !== undefined || targetRect.top - start <= end + maxHeight - targetRect.bottom;
+  const top = lower ? Math.min(limit, Math.max(end, (headerBottom ?? 0) + gap)) : start;
+  const y1 = lower ? targetRect.top : Math.max(targetRect.top, top + maxHeight + gap);
+  const y2 = lower ? Math.min(targetRect.bottom, top - gap) : targetRect.bottom;
+  const highlight = y2 > y1 ? { ...targetRect, top: y1, bottom: y2, height: y2 - y1 } : targetRect;
+  return { left, top, maxHeight, highlight };
 }
 
 export function walkthroughTopicsForRole(role: Role | undefined): WebWalkthroughTopic[] {

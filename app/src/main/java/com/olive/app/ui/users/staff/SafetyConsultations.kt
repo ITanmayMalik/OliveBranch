@@ -7,7 +7,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.LocalizedIcon as Icon
@@ -131,7 +130,6 @@ internal fun SafetyConsultations(
                 Text(
                     stringResource(R.string.olive_tree),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                 )
             },
@@ -143,7 +141,7 @@ internal fun SafetyConsultations(
                 }
             },
         )
-        FormColumn {
+        FormColumn(itemSpacing = OliveSpace.xl) {
             OliveLargeTitle(
                 title = stringResource(R.string.safety_inbox),
                 modifier = Modifier.focusRequester(titleFocus).focusable(),
@@ -239,14 +237,14 @@ private fun ConsultationGroup(
         ) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 64.dp).background(tint.soft)
-                    .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.md),
+                    .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
                 OliveShapeIcon(Icons.Outlined.HealthAndSafety, tint, size = 48.dp, solid = true)
                 Text(
                     "$title (${consultations.size})", Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge,
                     color = Ink,
                 )
                 Icon(Icons.Outlined.ExpandMore, contentDescription = null, Modifier.graphicsLayer { rotationZ = turn }, tint = Ink)
@@ -268,15 +266,15 @@ private fun ConsultationGroup(
                             .testTag("safety_consultation_${consultation.ownerUid}"),
                     ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(OliveSpace.md),
+                            Modifier.fillMaxWidth().padding(OliveSpace.lg),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                         ) {
-                            OliveShapeIcon(Icons.Outlined.Description, tint, size = 44.dp)
+                            OliveShapeIcon(Icons.Outlined.Description, tint, size = 48.dp)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                                 Text(
                                     consultTicketLabel(consultation),
-                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleMedium,
                                 )
                                 Text(
                                     if (showStaffName && consultation.staffName.isNotBlank()) {

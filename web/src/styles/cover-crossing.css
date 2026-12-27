@@ -1,4 +1,4 @@
-/* Styles interactive cover games, overlays, canvas stages, 2048 tiles, and mobile touch pads. */
+/* Styles interactive cover games, overlays, the crossing board and the loading stage. */
 .grove-games {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -93,8 +93,7 @@
 }
 
 .crossing-arena,
-.canvas-arena,
-.merge-arena {
+.canvas-arena {
   display: grid;
   place-items: center;
 }
@@ -107,8 +106,15 @@
   border-radius: 0.85rem;
   background: var(--tone-eaf0e2, #eaf0e2);
   touch-action: none;
+  overscroll-behavior: none;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   outline: none;
+}
+.crossing-arena {
+  position: relative;
 }
 .crossing-stage > svg {
   display: block;
@@ -116,55 +122,11 @@
   height: 100%;
 }
 .crossing-stage:focus-visible,
-.canvas-stage:focus-visible,
-.merge-board-wrap:focus-visible {
+.canvas-stage:focus-visible {
   box-shadow: inset 0 0 0 3px var(--tone-284b3c, #284b3c);
 }
 
-.crossing-player,
-.crossing-player.crossing-player-riding {
-  transition: none;
-}
-.crossing-lane {
-  animation: crossing-lane-in 0.22s ease-out both;
-}
-.crossing-crashed {
-  animation: crossing-crash 0.28s ease-out;
-}
-.crossing-splash {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: crossing-splash-ring 0.55s ease-out;
-}
-
-@keyframes crossing-lane-in {
-  from {
-    opacity: 0.65;
-  }
-}
-@keyframes crossing-crash {
-  25% {
-    transform: translateX(-5px);
-  }
-  55% {
-    transform: translateX(5px);
-  }
-  80% {
-    transform: translateX(-2px);
-  }
-}
-@keyframes crossing-splash-ring {
-  0% {
-    transform: scale(0.75);
-    opacity: 0.5;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-/* Canvas stage for Canopy Breaker */
+/* Stage shown while a game loads */
 .canvas-stage {
   position: relative;
   width: min(100%, 40rem);
@@ -177,137 +139,13 @@
   user-select: none;
   outline: none;
 }
-.canvas-stage > canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  touch-action: none;
-}
-
-/* Grove 2048 Merge Grid */
-.merge-board-wrap {
-  --board-inset: clamp(0.45rem, 1.4vw, 0.7rem);
-  --tile-gap: clamp(0.35rem, 1.2vw, 0.5rem);
-  position: relative;
-  width: min(100%, 27rem);
-  aspect-ratio: 1;
-  border: 1px solid var(--tone-d9e1d9, #d9e1d9);
-  border-radius: 0.95rem;
-  background: var(--tone-dfe7dd, #dfe7dd);
-  touch-action: none;
-  user-select: none;
-  outline: none;
-}
-.merge-board-stage,
-.merge-tiles-layer {
-  position: absolute;
-  inset: var(--board-inset);
-}
-.merge-tiles-layer {
-  inset: 0;
-  pointer-events: none;
-}
-.merge-tile-node {
-  --tile-size: calc((100% - 3 * var(--tile-gap)) / 4);
-  position: absolute;
-  inset: 0 auto auto 0;
-  width: var(--tile-size);
-  height: var(--tile-size);
-  container-type: inline-size;
-  transform: translate(
-    calc(var(--col) * (100% + var(--tile-gap))),
-    calc(var(--row) * (100% + var(--tile-gap)))
-  );
-  transition: transform 0.12s ease-out;
-}
-.merge-tile-ghost {
-  animation: merge-source 0.12s step-end forwards;
-}
-@keyframes merge-source {
-  to { visibility: hidden; }
-}
-.merge-tile-art {
-  display: block;
-  width: min(34%, 1.8rem);
-  aspect-ratio: 1;
-  flex: 0 0 auto;
-}
-.merge-grid {
-  width: 100%;
-  height: 100%;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(4, minmax(0, 1fr));
-  gap: var(--tile-gap);
-}
-.merge-cell {
-  border-radius: 0.65rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 0.25rem;
-  font-variant-numeric: tabular-nums;
-  transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.merge-empty {
-  background: var(--tone-eef3ec, #eef3ec);
-  border: 1px solid var(--tone-d2ded0, #d2ded0);
-}
-.merge-tile {
-  height: 100%;
-  box-shadow: 0 2px 5px #223e3212;
-  border: 1px solid rgba(34, 62, 50, 0.14);
-}
-.merge-tile strong {
-  font: 700 clamp(0.92rem, 26cqi, 1.65rem)/1 var(--serif);
-}
-.merge-tile small {
-  font-size: clamp(0.48rem, 11cqi, 0.68rem);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  opacity: 0.88;
-  margin-top: 0.15rem;
-}
-.merge-v-2 { background: var(--tone-fbfaf0, #fbfaf0); color: var(--tone-223e32, #223e32); }
-.merge-v-4 { background: var(--tone-e9efe6, #e9efe6); color: var(--tone-223e32, #223e32); }
-.merge-v-8 { background: var(--tone-dceacb, #dceacb); color: var(--tone-1d352a, #1d352a); }
-.merge-v-16 { background: var(--tone-b8d3b0, #b8d3b0); color: var(--tone-193024, #193024); }
-.merge-v-32 { background: var(--tone-8bb48c, #8bb48c); color: var(--tone-14261c, #14261c); }
-.merge-v-64 { background: var(--tone-3e6d4b, #3e6d4b); color: var(--tone-ffffff, #fff); }
-.merge-v-128 { background: var(--tone-2c573e, #2c573e); color: var(--tone-ffffff, #fff); }
-.merge-v-256 { background: var(--tone-8f5c1e, #8f5c1e); color: var(--tone-ffffff, #fff); }
-.merge-v-512 { background: var(--tone-7c4619, #7c4619); color: var(--tone-ffffff, #fff); }
-.merge-v-1024 { background: var(--tone-6c331c, #6c331c); color: var(--tone-ffffff, #fff); }
-.merge-v-2048 { background: var(--tone-223e32, #223e32); color: var(--tone-f6e7a6, #f6e7a6); border-color: var(--tone-d8b54f, #d8b54f); }
-.merge-v-4096 { background: var(--tone-3b315c, #3b315c); color: var(--tone-fff2c2, #fff2c2); }
-
-.merge-pop {
-  animation: merge-pop 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  animation-delay: 0.12s;
-  animation-fill-mode: backwards;
-}
-.merge-spawn {
-  animation: merge-spawn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-}
-@keyframes merge-pop {
-  0% { transform: scale(0.86); opacity: 0; }
-  60% { transform: scale(1.08); }
-  100% { transform: scale(1); }
-}
-@keyframes merge-spawn {
-  from { opacity: 0.35; transform: scale(0.75); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-/* Shared Safe-App Modal-Styled Start / Pause / Game Over Overlay Card */
+/* Shared Start / Pause / Game Over Overlay Card */
 .game-stage-overlay {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: clamp(0.6rem, 2.2cqi, 1.35rem);
+  padding: var(--space-8);
   background: rgba(244, 245, 239, 0.78);
   backdrop-filter: blur(4px);
   overflow-y: auto;
@@ -315,7 +153,7 @@
 }
 .game-overlay-card {
   width: min(100%, 22.5rem);
-  padding: clamp(1rem, 3cqi, 1.45rem);
+  padding: var(--space-16);
   background: var(--tone-ffffff, #ffffff);
   border: 1px solid var(--tone-d9e1d9, #d9e1d9);
   border-radius: 1rem;
@@ -336,7 +174,7 @@
   place-items: center;
 }
 .game-overlay-title {
-  font: 650 clamp(1.18rem, 3cqi, 1.45rem)/1.2 system-ui, sans-serif;
+  font: 700 var(--text-20)/var(--line-20) system-ui, sans-serif;
   letter-spacing: -0.02em;
   color: var(--tone-202c25, #202c25);
 }
@@ -503,13 +341,11 @@
   font-weight: 700;
 }
 
-/* Mobile & iPad Touch Arcade Controls */
-.crossing-bottom,
-.touch-game-bottom {
+/* Crossing buttons */
+.crossing-bottom {
   align-items: center;
 }
-.crossing-actions,
-.touch-arcade-controls {
+.crossing-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -517,79 +353,38 @@
   max-width: 100%;
   gap: 0.55rem;
 }
-.touch-steer-pad {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-.touch-steer-pad > button[type="button"] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  min-width: 5.25rem;
-  min-height: 46px;
-  padding: 0.5rem 0.85rem;
-  border: 1px solid var(--tone-d9e1d9, #d9e1d9);
-  border-radius: 0.65rem;
-  background: var(--tone-e9efe6, #e9efe6);
-  color: var(--tone-284b3c, #284b3c);
-  font-size: 0.84rem;
-  font-weight: 600;
-  touch-action: manipulation;
-  user-select: none;
-}
-.touch-steer-pad > button[type="button"]:hover {
-  background: var(--tone-dce8d9, #dce8d9);
-}
-.touch-steer-pad > button[type="button"]:active {
-  background: var(--tone-cde0cb, #cde0cb);
-  transform: scale(0.97);
-}
 .crossing-round-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
 }
-.crossing-pad {
-  display: grid;
-  grid-template-columns: repeat(3, 2.75rem);
-  grid-template-rows: repeat(2, 2.75rem);
-  gap: 0.25rem;
+/* Arrow buttons for the keyboard and screen readers. They show up only while one has the focus. */
+.crossing-keys {
+  position: absolute;
+  z-index: 5;
+  inset: auto 0.75rem 0.75rem auto;
+  display: flex;
+  gap: 0.35rem;
 }
-.crossing-pad button {
+.crossing-keys:not(:focus-within) {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.crossing-keys button {
   display: grid;
+  flex: none;
   place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  border: 1px solid var(--tone-d9e1d9, #d9e1d9);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--control-outline, #64796a);
   border-radius: 0.65rem;
-  background: var(--tone-e9efe6, #e9efe6);
-  color: var(--tone-284b3c, #284b3c);
+  background: var(--white, #ffffff);
+  color: var(--ink, #14261b);
   cursor: pointer;
   touch-action: manipulation;
-}
-.crossing-pad button:hover {
-  background: var(--tone-dce8d9, #dce8d9);
-}
-.crossing-pad button:active {
-  background: var(--tone-cde0cb, #cde0cb);
-  transform: scale(0.96);
-}
-.crossing-pad button:first-child {
-  grid-column: 2;
-}
-.crossing-pad button:nth-child(2) {
-  grid-column: 1;
-  grid-row: 2;
-}
-.crossing-pad button:nth-child(3) {
-  grid-column: 2;
-  grid-row: 2;
-}
-.crossing-pad button:nth-child(4) {
-  grid-column: 3;
-  grid-row: 2;
 }
 .flight-instructions {
   margin: 0.7rem 0 0;
@@ -603,24 +398,10 @@
   align-items: center;
   gap: 0.35rem;
 }
-.flight-flap-btn {
-  min-height: 46px;
-  padding-inline: 1.15rem;
-}
 .flight-game .game-bottom {
   flex-wrap: wrap;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .crossing-player,
-  .crossing-lane,
-  .crossing-crashed,
-  .merge-pop,
-  .merge-spawn {
-    animation: none;
-    transition: none;
-  }
-}
 
 .cover-container.game-cover {
   width: 100%;
@@ -692,8 +473,7 @@
 @media (max-width: 48rem) {
   .flight-arena,
   .crossing-arena,
-  .canvas-arena,
-  .merge-arena {
+  .canvas-arena {
     flex: 1 1 0;
     min-height: 0;
     width: 100%;
@@ -723,48 +503,19 @@
     height: min(100cqb, calc(100cqi * 3 / 4));
     border-radius: 0.75rem;
   }
-  .merge-board-wrap {
-    width: min(100cqi, 100cqb);
-    height: min(100cqi, 100cqb);
-    padding: 0.35rem;
-    border-radius: 0.8rem;
-  }
   .flight-instructions {
     display: none;
   }
-  .crossing-bottom,
-  .touch-game-bottom {
+  .crossing-bottom {
     gap: 0.3rem;
   }
-  .crossing-actions,
-  .touch-arcade-controls {
+  .crossing-game .crossing-bottom p {
+    flex: 0 1 auto;
+  }
+  .crossing-actions {
     width: 100%;
     justify-content: space-between;
     gap: 0.35rem;
-  }
-  .touch-steer-pad {
-    gap: 0.3rem;
-  }
-  .touch-steer-pad > button[type="button"] {
-    min-width: 3.9rem;
-    min-height: 2.45rem;
-    padding: 0.32rem 0.55rem;
-    font-size: 0.76rem;
-    gap: 0.25rem;
-  }
-  .crossing-pad {
-    grid-template-columns: repeat(3, 2.35rem);
-    grid-template-rows: repeat(2, 2.35rem);
-    gap: 0.2rem;
-  }
-  .crossing-pad button {
-    min-width: 2.35rem;
-    min-height: 2.35rem;
-    border-radius: 0.55rem;
-  }
-  .flight-flap-btn {
-    min-height: 2.45rem;
-    padding-inline: 0.85rem;
   }
   .game-overlay-card {
     padding: 0.75rem 0.9rem;
@@ -772,39 +523,10 @@
   }
 }
 
-@media (max-width: 48rem) and (max-height: 41rem) {
-  .crossing-pad {
-    grid-template-columns: repeat(4, 2.3rem);
-    grid-template-rows: 2.3rem;
-  }
-  .crossing-pad button {
-    min-width: 2.3rem;
-    min-height: 2.3rem;
-  }
-  .crossing-pad button:first-child {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .crossing-pad button:nth-child(2) {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .crossing-pad button:nth-child(3) {
-    grid-column: 3;
-    grid-row: 1;
-  }
-  .crossing-pad button:nth-child(4) {
-    grid-column: 4;
-    grid-row: 1;
-  }
-}
-
 .grove-placeholder-stage {
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, var(--tone-e9efe6, #e9efe6) 0%, var(--tone-f4f5ef, #f4f5ef) 50%, var(--tone-e9efe6, #e9efe6) 100%);
-  background-size: 200% 200%;
-  animation: grove-placeholder-shimmer 1.8s ease-in-out infinite;
+  background: var(--tone-e9efe6, #e9efe6);
 }
 .grove-placeholder-card {
   display: grid;
@@ -824,13 +546,4 @@
 .grove-placeholder-card span {
   font-size: 0.78rem;
   color: var(--tone-526057, #526057);
-}
-@keyframes grove-placeholder-shimmer {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .grove-placeholder-stage {
-    animation: none;
-  }
 }

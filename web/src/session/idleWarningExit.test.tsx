@@ -21,7 +21,7 @@ function PrivatePage() {
     enrollment: null, entryOwner: useRef(null), epoch: useRef(0), mode: "app" as never,
     pendingEntry: useRef(null), phase: "safe", role: "USER", quickExit, setIdleSeconds,
     setBusy: ignore, setEnrollmentAttempt: ignore, setHistory: ignore, setMessage: ignore,
-    setOnboardingProfile: ignore, setPath: ignore, setPersonalLink: ignore, setPhase: ignore, setProfile: ignore,
+    setOnboardingProfile: ignore, setPath: ignore, setPhase: ignore, setProfile: ignore,
   });
   const session = { phase: "safe", profile: { role: "USER" }, quickExit } as unknown as SessionValue;
   return (

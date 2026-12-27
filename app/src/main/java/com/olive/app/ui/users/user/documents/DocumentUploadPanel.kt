@@ -59,7 +59,7 @@ internal fun DocumentSourceTile(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         ) {
-            OliveShapeIcon(icon, tint, shape, size = 52.dp)
+            OliveShapeIcon(icon, tint, shape, size = 48.dp)
             Text(
                 label,
                 Modifier.weight(1f),

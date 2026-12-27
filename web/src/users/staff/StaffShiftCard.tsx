@@ -2,7 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Clock, LogOut } from "lucide-react";
 import { Button, Form, Modal } from "../../components/SharedComponents";
+import { TimeField } from "../../components/DateField";
 import { useSession } from "../../session/SessionProvider";
+import { ShapeMark } from "../shared/safe_app/ShapeMark";
 import { cloudMode } from "../../services/AccountService";
 import {
   canClockOut,
@@ -79,7 +81,9 @@ export function StaffShiftCard({ onChange }: { onChange?: (shift: StaffShift) =>
   return (
     <section className="panel staff-shift-card" aria-labelledby="staff-shift-title">
       <div className="staff-shift-head">
-        <span className="staff-shift-icon"><Clock size={22} aria-hidden="true" /></span>
+        <ShapeMark shape={onShift ? "cookie" : "flower"} tint={onShift ? "mint" : "sky"} solid>
+          <Clock size={24} />
+        </ShapeMark>
         <div className="staff-shift-copy">
           <h2 id="staff-shift-title">
             {!shift ? "Your shift" : onShift ? `On shift until ${clock(shift.shiftEndsAt)}`
@@ -90,7 +94,7 @@ export function StaffShiftCard({ onChange }: { onChange?: (shift: StaffShift) =>
           ) : onShift ? (
             <p>
               <strong className="staff-shift-left">{timeLeftLabel(shift.shiftEndsAt, now)}</strong>
-              {" · "}{openChatsLabel(shift.openChats)}
+              <span className="organization-pill" data-tone="info">{openChatsLabel(shift.openChats)}</span>
             </p>
           ) : (
             <p>
@@ -131,10 +135,10 @@ export function StaffShiftCard({ onChange }: { onChange?: (shift: StaffShift) =>
               start(endsAt);
             }}
           >
-            <label htmlFor="staff-shift-end">Or end at</label>
-            <input id="staff-shift-end" type="time" value={endTime} required
-              aria-describedby={timeError ? "staff-shift-end-error" : undefined}
-              onChange={(event) => { setEndTime(event.target.value); setTimeError(""); }} />
+            <TimeField label="Or end at" value={endTime} required
+              start={`${String(new Date(now + 8 * HOUR).getHours()).padStart(2, "0")}:00`}
+              describedBy={timeError ? "staff-shift-end-error" : undefined}
+              onChange={(value) => { setEndTime(value); setTimeError(""); }} />
             <Button type="submit" variant="outline" disabled={session.busy}>Start shift</Button>
             {timeError && <p id="staff-shift-end-error" role="alert" className="form-error">{timeError}</p>}
           </Form>

@@ -182,7 +182,7 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                     SettingsTabs(
                         tabs,
                         activeTab,
-                        Modifier.padding(start = 12.dp, end = if (userRole) 12.dp else 62.dp, bottom = OliveSpace.xs),
+                        Modifier.padding(start = 12.dp, end = if (userRole) 12.dp else 64.dp, bottom = OliveSpace.xs),
                     ) { tab ->
                         if (tab != activeTab) {
                             keyboard?.hide()
@@ -197,11 +197,11 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                     ) {
-                        OliveShapeIcon(icon, tint, size = 42.dp, solid = true)
+                        OliveShapeIcon(icon, tint, size = 40.dp, solid = true)
                         Text(
                             uiText(page.label),
                             modifier = Modifier.testTag(page.tag).walkthroughTarget(page.tag).semantics { heading() },
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.headlineMedium,
                         )
                     }
                 }

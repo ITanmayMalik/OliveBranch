@@ -401,12 +401,12 @@ private fun FoundWords(found: List<String>, expanded: Boolean, onToggle: () -> U
         Text(stringResource(R.string.games_wheel_empty), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     } else if (expanded) {
         Column(Modifier.fillMaxWidth().heightIn(max = 200.dp).verticalScroll(rememberScrollState()).testTag("games_wheel_found")) {
-            FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(6.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
                 found.forEach { WordChip(it) }
             }
         }
     } else {
-        LazyRow(Modifier.fillMaxWidth().height(40.dp).testTag("games_wheel_found"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyRow(Modifier.fillMaxWidth().height(40.dp).testTag("games_wheel_found"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(found) { WordChip(it) }
         }
     }

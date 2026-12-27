@@ -230,7 +230,7 @@ internal fun SudokuGame(run: GameRun, modifier: Modifier = Modifier) {
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -268,7 +268,7 @@ internal fun SudokuGame(run: GameRun, modifier: Modifier = Modifier) {
             )
         }
         GameMessageLine(message)
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             GameButton(stringResource(R.string.games_undo), { undo() }, Modifier.testTag("games_sudoku_undo"), interactive && session.undo.isNotEmpty())
             GameButton(stringResource(R.string.games_delete), { erase() }, Modifier.testTag("games_sudoku_erase"), interactive && selected >= 0)
             GameButton(stringResource(R.string.games_hint), { hint() }, Modifier.testTag("games_sudoku_hint"), interactive)

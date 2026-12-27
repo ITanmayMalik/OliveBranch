@@ -5,7 +5,7 @@ import {
 } from "../services/AccountService";
 import { database } from "../services/LocalDataStore";
 import {
-  issueEntryLink, savedEntryLink, verifyEntryLink, validEntryToken,
+  ensureBrowserEntry, savedEntryLink, verifyEntryLink, validEntryToken,
 } from "../services/PrivateEntryLinks";
 import {
   canonicalPath, siteDestination, siteMode, webCover, type SiteMode,
@@ -16,7 +16,7 @@ import {
   type Page, type Entry, type Event, type Category,
 } from "../domain/DomainModels";
 import { SessionContext, useSession, type SessionValue } from "./SessionContext";
-import { useSessionSecurity } from "./useSessionSecurity";
+import { RefreshEnrollmentContext, useSessionSecurity } from "./useSessionSecurity";
 import { accountKeysetSession } from "../services/AccountService";
 import { clearDocumentPreviewCache } from "../services/DocumentPreviewCache";
 import {
@@ -61,7 +61,6 @@ export function SessionProvider({
           : canonicalPath(location.pathname),
   );
   const [phase, setPhase] = useState<SessionValue["phase"]>("public");
-  const [personalLink, setPersonalLink] = useState("");
   const [entryAttempt, setEntryAttempt] = useState(0);
   const pendingEntry = useRef(initialEntryToken);
   const entryOwner = useRef<string | null>(null);
@@ -78,6 +77,7 @@ export function SessionProvider({
   const [passwordRecoveryKeysetExists, setPasswordRecoveryKeysetExists] = useState(false);
   const epoch = useRef(0);
   const working = useRef(false);
+  const restoreAttempt = useRef(0);
 
   // Reloads account files when another phone or browser changes this account.
   useEffect(() => {
@@ -155,6 +155,7 @@ export function SessionProvider({
 
   const go = useCallback(
     (to: string) => {
+      restoreAttempt.current++;
       pendingEntry.current = null;
       entryOwner.current = null;
       const canonical = canonicalPath(to);
@@ -191,43 +192,47 @@ export function SessionProvider({
 
   // Restores this browser's saved enrollment and continues a pending private entry.
   useEffect(() => {
-    let live = true;
+    const token = epoch.current;
+    const attempt = ++restoreAttempt.current;
+    const active = () => token === epoch.current && attempt === restoreAttempt.current;
     void database
       .then((db) => db.get("device", "current"))
       .then(async (value) => {
-        if (!live) return;
+        if (!active()) return;
         const stored = value as (Enrollment & { cover?: unknown }) | undefined;
         const savedEnrollment = stored ? { ...stored, webCover: webCover.id } : null;
         if (savedEnrollment) delete savedEnrollment.cover;
         setEnrollment(savedEnrollment);
         if (savedEnrollment && (stored?.webCover !== webCover.id || stored?.cover !== undefined))
           await (await database).put("device", savedEnrollment, "current");
+        if (!active()) return;
         // The public cover opens /entry without reading account data in its ad document.
         if (requestedSavedEntry && savedEnrollment && !pendingEntry.current) {
           const saved = await savedEntryLink(savedEnrollment.uid);
-          const token = saved ? new URL(saved).hash.slice(1) : "";
-          if (live && validEntryToken(token)) pendingEntry.current = token;
+          if (!active()) return;
+          const linkToken = saved ? new URL(saved).hash.slice(1) : "";
+          if (validEntryToken(linkToken)) pendingEntry.current = linkToken;
         }
         // A saved account and a pending link are both needed before showing PIN entry.
-        if (savedEnrollment && pendingEntry.current) {
+        const entryToken = pendingEntry.current;
+        if (savedEnrollment && entryToken) {
           let authenticated = true;
           if (cloudMode) {
             const { auth } = await firebase();
             await auth.authStateReady();
             authenticated = auth.currentUser?.uid === savedEnrollment.uid;
           }
-          const entryToken = pendingEntry.current;
-          if (entryToken && authenticated && live && pendingEntry.current === entryToken) {
+          if (authenticated && active() && pendingEntry.current === entryToken) {
             entryOwner.current = savedEnrollment.uid;
             setPhase("pin");
           }
         }
       })
-      .catch(() =>
-        setMessage("Browser storage is unavailable. Enable site storage and try again."),
-      );
+      .catch(() => {
+        if (active()) setMessage("Browser storage is unavailable. Enable site storage and try again.");
+      });
     return () => {
-      live = false;
+      restoreAttempt.current++;
     };
   }, [entryAttempt]);
 
@@ -246,7 +251,6 @@ export function SessionProvider({
     accounts.lock();
     setProfile(null);
     setOnboardingProfile(null);
-    setPersonalLink("");
     setHistory(emptyHistory());
     setPage("Home");
     setRequestedConversation(null);
@@ -269,7 +273,7 @@ export function SessionProvider({
     enrollment, entryOwner, epoch, mode, pendingEntry, phase,
     role: profile?.role ?? null, quickExit, setBusy,
     setEnrollmentAttempt: setEntryAttempt, setHistory, setIdleSeconds,
-    setMessage, setOnboardingProfile, setPath, setPersonalLink, setPhase, setProfile,
+    setMessage, setOnboardingProfile, setPath, setPhase, setProfile,
   });
 
   // Keeps the browser-tab title matched to the current cover or workspace.
@@ -308,6 +312,7 @@ export function SessionProvider({
           : "Organization accounts sign in at yourolivebranch.ca/admin.",
       );
     const token = epoch.current;
+    restoreAttempt.current++;
     const loaded = await accounts.authenticate(username, password, role, create);
     if (token !== epoch.current) {
       accounts.lock();
@@ -315,13 +320,19 @@ export function SessionProvider({
     }
     const p = loaded.profile;
     if (pendingEntry.current) {
-      if (!(await verifyEntryLink(accounts.identity!.uid, pendingEntry.current))) {
-        accounts.lock();
+      const uid = accounts.identity!.uid;
+      const valid = await verifyEntryLink(uid, pendingEntry.current);
+      if (token !== epoch.current) return;
+      if (!valid) {
+        pendingEntry.current = null;
+        entryOwner.current = null;
+        setPhase("public");
+        await accounts.signOut();
         throw new Error(
           "This link is invalid, has been replaced, or belongs to another account.",
         );
       }
-      entryOwner.current = accounts.identity!.uid;
+      entryOwner.current = uid;
     }
     if (!p || !p.fullName || !p.dob || (!p.triggerHash && role === "USER")) {
       setOnboardingProfile(p);
@@ -342,29 +353,16 @@ export function SessionProvider({
       return;
     }
     const current: Enrollment | undefined = await (await database).get("device", "current");
-    if (path === "/account/link") {
-      setPersonalLink(await issueEntryLink(accounts.identity!.uid));
-      setEnrollment(
-        current && current.uid === accounts.identity?.uid
-          ? { ...current, webCover: webCover.id }
-          : null,
-      );
-      setPhase("link");
-      return;
-    }
-    if (current && current.uid === accounts.identity?.uid) {
+    if (token !== epoch.current) return;
+    // "Forgot your PIN?" ends here too: the password was just checked, so a new PIN can be chosen.
+    if (path !== "/account/link" && current && current.uid === accounts.identity?.uid) {
       setEnrollment({ ...current, webCover: webCover.id, triggerHash: p.triggerHash });
       accounts.lock();
-      const saved = await savedEntryLink(current.uid);
-      const savedToken = saved ? new URL(saved).hash.slice(1) : "";
-      if (validEntryToken(savedToken)) {
-        pendingEntry.current = savedToken;
-        entryOwner.current = current.uid;
-        setPhase("pin");
-      } else {
-        setPath("/account/link");
-        setPhase("public");
-      }
+      const saved = await ensureBrowserEntry(current.uid);
+      if (token !== epoch.current) return;
+      pendingEntry.current = new URL(saved).hash.slice(1);
+      entryOwner.current = current.uid;
+      setPhase("pin");
     } else {
       setOnboardingProfile(p);
       setPhase("setup");
@@ -373,6 +371,7 @@ export function SessionProvider({
 
   // Opens PIN entry only when this browser has a valid saved private link.
   async function beginEntry() {
+    restoreAttempt.current++;
     const epochAtEntry = epoch.current;
     setMessage("");
     const current: Enrollment | undefined = await (await database).get("device", "current");
@@ -397,7 +396,7 @@ export function SessionProvider({
     window.history.replaceState({}, "", "/");
   }
 
-  // Saves the new profile and PIN, then creates this browser's private entry link.
+  // Saves the new profile and PIN, then opens the Safe Space. The entry link is kept in this browser without showing it.
   async function completeSetup(p: Profile, pin: string) {
     const token = epoch.current;
     await accounts.saveProfile(p);
@@ -416,16 +415,16 @@ export function SessionProvider({
     }
     const device = await accounts.enroll(p, pin);
     if (token !== epoch.current) return;
+    await ensureBrowserEntry(device.uid);
+    const loaded = await accounts.load();
+    if (token !== epoch.current) return;
     setEnrollment(device);
     setOnboardingProfile(null);
-    setProfile(null);
-    if (entryOwner.current === device.uid) {
-      accounts.lock();
-      setPhase("pin");
-      return;
-    }
-    setPersonalLink(await issueEntryLink(device.uid));
-    setPhase("link");
+    setProfile(loaded.profile);
+    setHistory(loaded.history);
+    setPhase("safe");
+    setPage("Home");
+    noteInteraction();
   }
 
   // Verifies the link and PIN before loading private account data.
@@ -453,6 +452,11 @@ export function SessionProvider({
     };
     await accounts.saveRecord("triggers", event);
     if (token !== epoch.current) return;
+    // Another tab is in front, so private pages must not open behind it.
+    if (document.hidden) {
+      quickExit();
+      return;
+    }
     setProfile(loaded.profile);
     setHistory({ ...loaded.history, triggers: [event, ...loaded.history.triggers] });
     setPhase("safe");
@@ -520,6 +524,13 @@ export function SessionProvider({
     }
   }
 
+  const refreshEnrollment = useCallback(async () => {
+    const token = epoch.current;
+    const current: Enrollment | undefined = await (await database).get("device", "current");
+    if (token === epoch.current && current && current.uid === accounts.identity?.uid)
+      setEnrollment({ ...current, webCover: webCover.id });
+  }, []);
+
   // Ends the web session and returns to the public cover.
   async function signOut() {
     const returnPath =
@@ -528,23 +539,39 @@ export function SessionProvider({
         : mode === "download"
           ? "/get"
           : "/";
-    await accounts.signOut();
-    epoch.current++;
+    const token = ++epoch.current;
+    let storageError: unknown;
+    try {
+      await (await database).delete("device", "current");
+    } catch (error) {
+      storageError = error;
+    }
+    setEnrollment(null);
+    setOnboardingProfile(null);
+    pendingEntry.current = null;
+    entryOwner.current = null;
     setRequestedConversation(null);
     setProfile(null);
     setHistory(emptyHistory());
-    setEnrollment(null);
     setPasswordRecoveryEnrolled(null);
     setPasswordRecoveryKeysetExists(false);
-    await (await database).delete("device", "current");
     setPhase("public");
     go(returnPath);
+    try {
+      await accounts.signOut();
+      if (storageError) throw storageError;
+    } catch (error) {
+      if (token === epoch.current) setMessage(friendlyError(error));
+      throw error;
+    } finally {
+      if (token === epoch.current) setBusy(false);
+    }
   }
 
   return (
     <SessionContext.Provider
       value={{
-        path, go, phase, personalLink, hasEntryToken: Boolean(pendingEntry.current),
+        path, go, phase, hasEntryToken: Boolean(pendingEntry.current),
         profile, history, enrollment, page, setPage, requestedConversation, setRequestedConversation, busy, message,
         clearMessage: () => setMessage(""), perform, authenticate, completeSetup,
         beginEntry, quickExit, unlock, recoverEncryptedAccess, enablePasswordRecovery, refreshPasswordRecoveryStatus,
@@ -553,7 +580,9 @@ export function SessionProvider({
         record, refresh, signOut, idleSeconds, idleTimeoutSeconds, setIdleTimeoutSeconds, noteInteraction, cloudMode, onboardingProfile,
       }}
     >
-      {children}
+      <RefreshEnrollmentContext.Provider value={refreshEnrollment}>
+        {children}
+      </RefreshEnrollmentContext.Provider>
     </SessionContext.Provider>
   );
 }

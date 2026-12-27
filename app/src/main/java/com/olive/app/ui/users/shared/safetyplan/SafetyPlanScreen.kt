@@ -247,11 +247,12 @@ internal fun SafetyPlanScreen(
         return
     }
     // The questionnaire is a page of its own in this window, so the standard Quick Exit stays on it.
-    val questionnaire: @Composable () -> Unit = {
+    if (questionnaireOpen) {
+        val touring = wtPopup || wt != null
         SafetyPlanQuestionnaireDialog(
-            initialIntake = intake,
+            initialIntake = if (touring) SafetyPlanIntake() else intake,
             enabled = !session.busy && controller.saving == 0,
-            inWindow = wtPopup,
+            inWindow = touring,
             onDismiss = { questionnaireOpen = false; wtPopup = false },
             onSave = { updated ->
                 session.saveSafetyIntake(updated)
@@ -259,9 +260,6 @@ internal fun SafetyPlanScreen(
                 questionnaireOpen = false; wtPopup = false
             },
         )
-    }
-    if (questionnaireOpen && !wtPopup) {
-        questionnaire()
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -272,7 +270,7 @@ internal fun SafetyPlanScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
                             stringResource(R.string.support_safety_plan),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.headlineLarge,
                             modifier = Modifier.semantics { heading() },
                         )
                         if (organizationEditor || safeContact) {
@@ -506,7 +504,7 @@ internal fun SafetyPlanScreen(
                                 Icon(
                                     Icons.Outlined.ExpandMore,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = turn },
+                                    modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = turn },
                                 )
                             }
                         }
@@ -599,6 +597,4 @@ internal fun SafetyPlanScreen(
             controller.edit(target.fieldKey, writeSafetyChecklist(changed))
         },
     )
-    // The guided tour shows the questionnaire over the plan.
-    if (questionnaireOpen) questionnaire()
 }

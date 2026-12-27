@@ -89,7 +89,7 @@ private fun MapProblemNotice(message: String) {
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Outlined.ErrorOutline, contentDescription = null, Modifier.size(20.dp))
+            Icon(Icons.Outlined.ErrorOutline, contentDescription = null, Modifier.size(24.dp))
             AccessibleMessage(
                 message,
                 color = MaterialTheme.colorScheme.onErrorContainer,

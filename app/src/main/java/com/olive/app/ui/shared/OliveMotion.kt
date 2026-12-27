@@ -301,7 +301,7 @@ internal fun OliveSlideSheet(
             border = if (LocalOliveDark.current) BorderStroke(1.dp, Color.White.copy(alpha = .12f)) else null,
         ) {
             Column(Modifier.fillMaxWidth()) {
-                Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().padding(top = OliveSpace.sm), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(width = 40.dp, height = 5.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = .55f), OlivePill))
                 }
                 Box(Modifier.weight(1f, fill = false)) { content() }
@@ -311,7 +311,7 @@ internal fun OliveSlideSheet(
         }
         if (quickExit != null) Box(
             Modifier.align(Alignment.BottomEnd).onSizeChanged { exitHeight = it.height }
-                .navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+                .navigationBarsPadding().padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
         ) { FloatingQuickExit(quickExit) }
     }
 }

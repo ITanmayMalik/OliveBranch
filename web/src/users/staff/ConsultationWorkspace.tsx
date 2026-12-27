@@ -4,6 +4,7 @@ import { Empty } from "../../components/SharedComponents";
 import type { Role } from "../../domain/DomainModels";
 import type { SafetyPlan } from "../../services/SafetyPlanService";
 import SafetyPlanEditor from "./StaffSafetyPlanEditor";
+import { ShapeMark } from "../shared/safe_app/ShapeMark";
 
 type Consultation = {
   ownerUid: string;
@@ -56,9 +57,9 @@ function ConsultationListGroup({
               disabled={busy}
               onClick={() => onOpen(ownerUid)}
             >
-              <span className="organization-ticket-icon">
-                <ShieldCheck size={18} aria-hidden="true" />
-              </span>
+              <ShapeMark shape="cookie" tint="mint" solid>
+                <ShieldCheck size={20} />
+              </ShapeMark>
               <span className="consultation-ticket-copy">
                 <strong>
                   {ticketNumber >= 0 ? "Consult Ticket #" + ticketNumber : "Consult Ticket"}
@@ -162,7 +163,7 @@ export function ConsultationWorkspace({
             />
           </>
         ) : (
-          <Empty title="Select a consultation">
+          <Empty icon={ShieldCheck} title="Select a consultation">
             The plan opens here.
           </Empty>
         )}

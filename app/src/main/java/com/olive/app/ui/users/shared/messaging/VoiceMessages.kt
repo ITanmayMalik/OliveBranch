@@ -84,19 +84,18 @@ internal fun VoiceMessageUploadStatus(upload: MediaUploadPresentation? = null, o
         modifier = Modifier
             .oliveSwap(failed, onEntry = true)
             .fillMaxWidth()
-            .padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
+            .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs),
     ) {
         Row(
             Modifier.padding(start = OliveSpace.md, end = OliveSpace.xs, top = OliveSpace.xs, bottom = OliveSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
-            if (failed) Icon(Icons.Outlined.ErrorOutline, contentDescription = null, modifier = Modifier.size(18.dp), tint = content)
+            if (failed) Icon(Icons.Outlined.ErrorOutline, contentDescription = null, modifier = Modifier.size(OliveSpace.xl), tint = content)
             Column(Modifier.weight(1f).padding(vertical = OliveSpace.xs)) {
                 Text(
                     stringResource(if (failed) R.string.voice_send_failed else R.string.voice_sending),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.labelLarge,
                     color = content,
                 )
                 upload?.error?.takeIf { failed }?.let {
@@ -350,7 +349,7 @@ internal fun VoiceMessageComposer(
                             enabled && draft == null -> OliveTint.Olive.solid
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        modifier = Modifier.padding(6.dp).size(24.dp),
+                        modifier = Modifier.padding(OliveSpace.xs).size(OliveSpace.xl),
                     )
                 }
             }
@@ -618,8 +617,7 @@ private fun VoiceAudioButton(
                 Text(
                     speedLabel,
                     color = tint,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         }

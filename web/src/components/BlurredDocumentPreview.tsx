@@ -9,8 +9,13 @@ import {
   loadDocumentPreviewById,
   type CachedDocumentPreview,
 } from "../services/DocumentPreviewCache";
+import { EMERGENCY_PDF_LABEL, isEmergencyReport } from "./emergencyReport";
+import "../users/user/contacts_and_notes/documents-emergency.css";
+
+export { isEmergencyReport };
 
 function typeLabel(mimeType: string, name: string): string {
+  if (isEmergencyReport(name, mimeType)) return EMERGENCY_PDF_LABEL;
   const clean = mimeType.toLowerCase().split(";", 1)[0].trim();
   if (clean.startsWith("image/")) return "Photo";
   if (clean.startsWith("video/")) return "Video";
@@ -86,6 +91,7 @@ export function BlurredDocumentPreview({
   const mimeType = resolvedDoc?.mimeType ?? "";
   const name = resolvedDoc?.name ?? "";
   const isVideo = mimeType.toLowerCase().startsWith("video/") || preview?.kind === "video";
+  const emergency = isEmergencyReport(name, mimeType);
   const badge = typeLabel(mimeType, name);
 
   return (
@@ -108,8 +114,12 @@ export function BlurredDocumentPreview({
           <Play size={16} fill="currentColor" />
         </span>
       )}
-      {!compact && <span className="blurred-preview-badge">{badge}</span>}
-      {showEvidenceBadge && resolvedDoc?.evidence && (
+      {!compact && (
+        <span className={`blurred-preview-badge${emergency ? " is-emergency" : ""}`}>
+          {badge}
+        </span>
+      )}
+      {showEvidenceBadge && !emergency && resolvedDoc?.evidence && (
         <span className="blurred-preview-evidence">Evidence</span>
       )}
     </div>

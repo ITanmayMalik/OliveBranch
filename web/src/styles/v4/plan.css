@@ -1,138 +1,197 @@
-/* Styles the safety plan and hotlines. */
+/* Styles the safety plan. The repeated class names outrank older colour-block rules. */
 
-/* Primary and backup switch with a sliding thumb. */
-.safety-plan-web .safety-workspace { grid-template-columns: minmax(0, 1fr); }
-.safety-plan-web .safety-workspace-nav {
+/* One column: the gold header, the two plans, the section chips, then the checklists. */
+.safety-plan-web { gap: var(--space-24); }
+.safe-shell :is(.safety-plan-web, .consultation-editor, .safety-sheet) .button {
+  font-size: var(--text-16);
+  font-weight: 600;
+  line-height: var(--line-16);
+}
+.safe-shell .safety-plan-web .safety-workspace,
+.consultation-editor .safety-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-24); }
+.safe-shell .safety-plan-web .safety-workspace-nav,
+.consultation-editor .safety-workspace-nav {
   position: static;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
   max-height: none;
   overflow: visible;
-  gap: 0.75rem;
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-xs);
-}
-:root :is(.safety-plan-web, .consultation-editor) .safety-plan-tabs {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: var(--soft);
-  isolation: isolate;
-}
-:is(.safety-plan-web, .consultation-editor) .safety-plan-tabs::before,
-.hotline-scope:not([data-scope="other"])::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset-block: 4px;
-  left: 4px;
-  width: calc(50% - 4px);
-  border-radius: var(--radius-pill);
-  background: var(--olive);
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.22s ease;
-}
-:is(.safety-plan-web, .consultation-editor) .safety-plan-tabs[data-kind="backup"]::before,
-.hotline-scope[data-scope="all"]::before {
-  transform: translateX(100%);
-}
-:root :is(.safety-plan-web, .consultation-editor) .safety-plan-tabs > button {
-  min-height: 2.75rem;
-  border-radius: var(--radius-pill);
-  background: transparent;
+  padding: 0;
+  border: 0;
+  background: none;
   box-shadow: none;
-  color: var(--ink);
-  font-weight: 650;
 }
-:root :is(.safety-plan-web, .consultation-editor) .safety-plan-tabs > button:is([aria-selected="true"], [aria-pressed="true"]) {
-  background: transparent;
-  color: var(--white);
+.safety-plan-header p { margin: 0 0 var(--space-16); font-size: var(--text-16); font-weight: 600; line-height: var(--line-16); }
+.safety-plan-header strong {
+  margin-inline-end: var(--space-4);
+  color: var(--gold-text);
+  font-size: var(--text-32);
+  font-weight: 800;
+  line-height: var(--line-32);
+  font-variant-numeric: tabular-nums;
 }
-
-/* Progress for the plan on screen. */
-.safety-plan-progress { display: flex; align-items: center; gap: 0.75rem; font-weight: 650; }
-.safety-plan-progress progress {
-  flex: 1;
-  min-width: 0;
-  height: 0.65rem;
+.safety-plan-header progress {
+  display: block;
+  width: min(100%, 30rem);
+  height: var(--space-8);
   appearance: none;
   border: 0;
   border-radius: var(--radius-pill);
   overflow: hidden;
-  background: var(--soft);
-  accent-color: var(--olive);
+  background: var(--gold-todo);
 }
-.safety-plan-progress progress::-webkit-progress-bar { background: var(--soft); }
-.safety-plan-progress progress::-webkit-progress-value { background: var(--olive); transition: width 0.25s ease; }
-.safety-plan-progress progress::-moz-progress-bar { background: var(--olive); }
-
-/* Section tabs and resource filters share one round chip. */
-.safety-plan-web .safety-section-links,
-.hotline-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.safety-plan-web .safety-section-links button,
-.consultation-editor .safety-section-links button,
-.hotline-chips button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  min-height: 2.75rem;
-  padding: 0.45rem 1rem;
-  border: 1px solid var(--control-outline);
+.safety-plan-header progress::-webkit-progress-bar { background: var(--gold-todo); }
+.safety-plan-header progress::-webkit-progress-value {
   border-radius: var(--radius-pill);
-  background: var(--white);
-  color: var(--ink);
-  font-weight: 600;
-  box-shadow: var(--shadow-xs);
-  transition: background-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+  background: var(--gold-done);
+  transition: width 0.45s var(--ease-arrive);
 }
-.safety-plan-web .safety-section-links button[aria-current="true"],
-.hotline-chips button[aria-pressed="true"] {
+.safety-plan-header progress::-moz-progress-bar { border-radius: var(--radius-pill); background: var(--gold-done); }
+
+.safety-section-links,
+.safe-shell .safety-section-links { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+:root .safety-section-links .chip {
+  min-height: 3rem;
+  padding: var(--space-8) var(--space-16);
+  font-size: var(--text-14);
+  font-weight: 600;
+  line-height: var(--line-14);
+  text-align: center;
+}
+:root .safety-section-links .chip[aria-current="true"] {
   border-color: var(--olive);
   background: var(--olive);
-  color: var(--white);
+  color: var(--on-olive);
 }
 
-/* Question cards. */
-.safe-shell .safety-checklist,
-.consultation-editor .safety-checklist { border-radius: var(--radius-card); }
-.safety-question {
+/* Checklists: white cards in one or two even columns, depending on the room. */
+:root:root :is(.safety-plan-web, .consultation-editor) .safety-checklist-stack.safety-checklist-stack {
+  display: block;
+  columns: 24rem 2;
+  column-gap: var(--space-16);
+}
+:root:root :is(.safety-plan-web, .consultation-editor) .safety-checklist-stack > .safety-checklist.safety-checklist {
+  --card-pad: var(--space-24);
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 var(--space-16);
+  padding: var(--card-pad);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
+  break-inside: avoid;
+  animation: safety-card-in 420ms var(--ease-arrive) backwards;
+}
+/* Floating the legend puts the title inside the card. The count sits at its trailing edge. */
+:root:root :is(.safety-plan-web, .consultation-editor) .safety-checklist.safety-checklist > legend {
+  float: inline-start;
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  width: 100%;
+  min-height: var(--space-40);
+  margin: 0 0 var(--space-8);
+  padding: 0;
+  padding-inline-end: 8rem;
+  color: var(--ink);
+  font-size: var(--text-20);
+  font-weight: 700;
+  line-height: var(--line-20);
+  letter-spacing: -0.01em;
+}
+.safety-checklist > legend ~ * { clear: both; }
+.safety-checklist > legend > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.safety-checklist .shape-mark,
+.safety-plan-extras .shape-mark { width: var(--space-40); }
+:root:root :is(.safety-plan-web, .consultation-editor) .safety-checklist.safety-checklist > .safety-progress {
+  position: absolute;
+  inset-block-start: var(--card-pad);
+  inset-inline-end: var(--card-pad);
+  clear: none;
+  display: flex;
+  align-items: center;
+  height: var(--space-40);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 500;
+  line-height: var(--line-14);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Steps: clean rows divided by fine lines. */
+.safety-plan-web .safety-checklist-items { display: block; clear: both; }
+:root:root .safety-plan-web .safety-question.safety-question {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--white);
-  box-shadow: var(--shadow-sm);
+  column-gap: var(--space-4);
 }
-.safety-question.done { background: var(--olive-soft); border-color: var(--olive); }
+:root:root .safety-plan-web .safety-question.safety-question + .safety-question,
+.consultation-editor .safety-checklist > div + div { border-top: 1px solid var(--line); }
 .safety-question-check {
   display: grid;
   place-items: center;
-  min-width: 2.75rem;
-  min-height: 3.25rem;
+  min-width: var(--space-48);
+  min-height: 3.5rem;
   cursor: pointer;
 }
-.safety-question-check input { width: 1.3rem; height: 1.3rem; accent-color: var(--olive); }
+:root :is(.safety-plan-web, .consultation-editor) .safety-checklist input[type="checkbox"] {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--control-outline);
+  border-radius: 50%;
+  background: var(--white);
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease-arrive), border-color 0.2s var(--ease-arrive), transform 0.16s var(--ease-arrive);
+}
+:root :is(.safety-plan-web, .consultation-editor) .safety-checklist input[type="checkbox"]::after {
+  content: "";
+  width: 0.4rem;
+  height: 0.75rem;
+  margin-top: -0.15rem;
+  border: solid var(--on-olive);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform 0.25s var(--ease-arrive);
+}
+:root :is(.safety-plan-web, .consultation-editor) .safety-checklist input[type="checkbox"]:checked {
+  border-color: var(--olive);
+  background: var(--olive);
+}
+:root :is(.safety-plan-web, .consultation-editor) .safety-checklist input[type="checkbox"]:checked::after { transform: rotate(45deg) scale(1); }
+:root :is(.safety-plan-web, .consultation-editor) .safety-checklist input[type="checkbox"]:active:not(:disabled) { transform: scale(0.88); }
+:root :is(.safety-plan-web, .consultation-editor) .safety-checklist input[type="checkbox"]:disabled { cursor: default; opacity: 0.7; }
 .safety-question-open {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-8);
   min-width: 0;
-  min-height: 3.25rem;
-  padding: 0.6rem 0.75rem;
+  min-height: 3.5rem;
+  padding: var(--space-8);
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--ink);
-  text-align: left;
+  text-align: start;
   transition: background-color 0.18s ease, transform 0.12s ease;
 }
 .safety-question-open:hover { background: var(--soft); }
-.safety-question-open:active,
-.safety-plan-web .safety-section-links button:active,
-.hotline-chips button:active { transform: scale(0.98); }
+.safety-question-open:active { transform: scale(0.98); }
+.safety-question-open > svg { flex: none; color: var(--muted); }
 .safety-question-text {
   flex: 1;
   min-width: 0;
@@ -140,11 +199,83 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  font-size: var(--text-16);
+  font-weight: 400;
+  line-height: var(--line-16);
   overflow-wrap: anywhere;
 }
-span.safety-question-text { padding: 0.6rem 0.75rem; }
-.safety-question-files { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--muted); }
-.safety-question .safety-step-documents { grid-column: 2; padding: 0 0.75rem 0.6rem; }
+span.safety-question-text { padding: var(--space-8); }
+.safety-question.done .safety-question-text { color: var(--muted); }
+.safety-question-files {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 500;
+  line-height: var(--line-14);
+  font-variant-numeric: tabular-nums;
+}
+.safety-question .safety-step-documents { grid-column: 2; min-width: 0; padding: 0 var(--space-8) var(--space-8); overflow-wrap: anywhere; }
+.safety-step-document { font-size: var(--text-14); line-height: var(--line-14); }
+
+/* Add step takes the topic colour of its card. */
+.safety-checklist[data-tint="mint"] > .button { --btn-bg: var(--tint-mint); --btn-fg: var(--solid-mint); --btn-hover: var(--tint-mint); }
+.safety-checklist[data-tint="sun"] > .button { --btn-bg: var(--tint-sun); --btn-fg: var(--solid-sun); --btn-hover: var(--tint-sun); }
+.safety-checklist[data-tint="rose"] > .button { --btn-bg: var(--tint-rose); --btn-fg: var(--solid-rose); --btn-hover: var(--tint-rose); }
+.safety-checklist[data-tint="sky"] > .button { --btn-bg: var(--tint-sky); --btn-fg: var(--solid-sky); --btn-hover: var(--tint-sky); }
+.safety-checklist[data-tint="lilac"] > .button { --btn-bg: var(--tint-lilac); --btn-fg: var(--solid-lilac); --btn-hover: var(--tint-lilac); }
+:root:root .safety-checklist.safety-checklist[data-tint] > .button.outline {
+  --btn-line: color-mix(in srgb, var(--btn-fg) 35%, transparent);
+  width: auto;
+  min-height: 3rem;
+  margin: var(--space-16) 0 0;
+  padding-inline: var(--space-24);
+  border-color: var(--btn-line);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+}
+
+/* Shared plan banner, consultation and sharing cards. */
+:root .safe-shell .shared-plan-heading h2 { font-size: var(--text-20); font-weight: 700; line-height: var(--line-20); letter-spacing: -0.01em; }
+.safety-plan-extras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--space-16); min-width: 0; }
+.safe-shell .safety-plan-extras > .panel { min-width: 0; margin: 0; }
+.safe-shell .safety-plan-extras .safety-plan-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-16); }
+.safe-shell .safety-plan-summary > div { display: grid; gap: var(--space-8); justify-items: start; flex: 1 1 12rem; min-width: 0; }
+:root .safe-shell .safety-plan-summary h2 { margin: 0; font-size: var(--text-20); font-weight: 700; line-height: var(--line-20); letter-spacing: -0.01em; }
+.safe-shell .safety-plan-summary :is(small, p) { color: var(--muted); font-size: var(--text-14); line-height: var(--line-14); }
+:root .safety-plan-share h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin: 0 0 var(--space-8);
+  font-size: var(--text-20);
+  font-weight: 700;
+  line-height: var(--line-20);
+  letter-spacing: -0.01em;
+}
+.safety-plan-share .field { min-height: 3rem; justify-content: center; margin: 0; padding: var(--space-8) 0; overflow-wrap: anywhere; }
+.safety-plan-share .field + .field { border-top: 1px solid var(--line); }
+:root .safety-plan-share .field > span:first-child { gap: var(--space-12); font-size: var(--text-16); font-weight: 500; line-height: var(--line-16); }
+.safety-plan-share > .button { margin-top: var(--space-16); }
+
+/* Browser-only: a plain empty card. */
+.safe-shell .safety-plan-empty .empty { background: transparent; }
+
+/* Staff editor rows. */
+.consultation-editor .safety-checklist-row { display: flex; align-items: center; gap: var(--space-12); min-height: 3.5rem; margin: 0; padding-block: var(--space-8); }
+.consultation-editor .safety-checklist-row > input[type="text"] { flex: 1; min-width: 0; line-height: var(--line-16); }
+.consultation-editor .safety-checklist-row > span { flex: 1; min-width: 0; font-size: var(--text-16); font-weight: 400; line-height: var(--line-16); overflow-wrap: anywhere; }
+.consultation-editor .safety-checklist-row .completed { color: var(--muted); }
+
+@keyframes safety-card-in { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) {
+  :root:root :is(.safety-plan-web, .consultation-editor) .safety-checklist-stack > .safety-checklist.safety-checklist { animation: none; }
+  .safety-question-open,
+  .safety-plan-header progress::-webkit-progress-value,
+  :root :is(.safety-plan-web, .consultation-editor) .safety-checklist input[type="checkbox"],
+  :root :is(.safety-plan-web, .consultation-editor) .safety-checklist input[type="checkbox"]::after { transition: none; }
+}
 
 /* The large question sheet: fixed title and buttons, scrolling middle. */
 .modal.wide:has(.safety-sheet) {
@@ -155,108 +286,83 @@ span.safety-question-text { padding: 0.6rem 0.75rem; }
   overflow: hidden;
 }
 .modal.wide:has(.safety-sheet)[open] { display: flex; flex-direction: column; }
-.safety-sheet { display: flex; flex: 1; flex-direction: column; gap: 0.75rem; min-height: 0; }
+.safety-sheet { display: flex; flex: 1; flex-direction: column; gap: var(--space-16); min-height: 0; }
 .safety-sheet-body {
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: stretch;
-  gap: 1rem;
+  gap: var(--space-16);
   min-height: 0;
   overflow-y: auto;
-  padding: 4px;
+  margin-inline: calc(-1 * var(--space-4));
+  padding: var(--space-4);
 }
 .safety-sheet-body > * { flex: none; }
+.safety-sheet .field { margin-bottom: 0; }
 .safety-sheet textarea {
   width: 100%;
-  min-height: 11rem;
-  padding: 1rem;
+  min-height: 8rem;
+  padding: var(--space-16);
   border: 1px solid var(--control-outline);
   border-radius: var(--radius-control);
-  font-size: 1.05rem;
+  font-size: var(--text-16);
+  line-height: var(--line-16);
   resize: vertical;
 }
-.safety-sheet-documents { display: grid; gap: 0.6rem; justify-items: start; }
+.safety-sheet-documents { display: grid; gap: var(--space-16); justify-items: start; }
 .safety-sheet-documents .field { width: 100%; }
-.safety-sheet .safety-remove-step { min-height: 2.75rem; align-self: flex-start; color: var(--danger); }
+.safety-sheet .safety-remove-step {
+  min-height: 3rem;
+  align-self: flex-start;
+  padding-inline: var(--space-8);
+  color: var(--danger);
+  font-size: var(--text-14);
+  font-weight: 600;
+  line-height: var(--line-14);
+}
+.safety-sheet > .error { margin: 0; font-size: var(--text-14); line-height: var(--line-14); }
 .safety-sheet-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-  padding-top: 0.75rem;
+  gap: var(--space-16);
+  padding-top: var(--space-16);
   border-top: 1px solid var(--line);
 }
 .modal .safety-sheet-actions .button { margin: 0; min-height: 3rem; }
 @media (max-width: 40rem) {
+  :root:root :is(.safety-plan-web, .consultation-editor) .safety-checklist-stack > .safety-checklist.safety-checklist { --card-pad: var(--space-16); }
+  .safe-shell .safety-plan-extras > .panel { padding: var(--space-16); }
   .modal.wide:has(.safety-sheet) {
     width: 100%;
     height: 96svh;
     max-height: 96svh;
     margin: auto 0 0;
-    padding: 1rem;
+    padding: 0 var(--space-16) calc(var(--space-16) + env(safe-area-inset-bottom));
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   }
 }
 
-/* Hotline directory. */
-.hotline-scope {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: var(--soft);
-}
-.hotline-scope button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  min-height: 2.75rem;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--ink);
-  font-weight: 650;
-}
-.hotline-scope button[aria-pressed="true"] { color: var(--white); }
-.safe-shell .hotlines-page .hotline-card {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--white);
-  box-shadow: var(--shadow-sm);
-}
-.hotlines-page .hotline-meta { display: flex; align-items: center; gap: 0.3rem; }
-.safe-shell .hotlines-page .hotline-actions { margin-top: auto; }
-.safe-shell .hotlines-page .hotline-actions .button { flex: 1 1 9rem; justify-content: center; min-height: 3rem; }
-
-@media (prefers-reduced-motion: reduce) {
-  :is(.safety-plan-web, .consultation-editor) .safety-plan-tabs::before,
-  .hotline-scope::before,
-  .safety-question-open,
-  .safety-plan-web .safety-section-links button,
-  .hotline-chips button,
-  .safety-plan-progress progress::-webkit-progress-value { transition: none; }
+/* Staff editor: the cards sit on the page, not inside another card. */
+:root:root .consultation-editor.panel { border: 0; background: none; box-shadow: none; padding: 0; }
+:root:root .consultation-editor > h2 { margin-bottom: var(--space-16); font-size: var(--text-24); font-weight: 700; line-height: var(--line-24); letter-spacing: -0.01em; }
+.consultation-editor .safety-checklist > div > :not(label) {
+  margin-block: 0 var(--space-8);
+  margin-inline: var(--space-40) var(--space-12);
+  font-size: var(--text-14);
+  line-height: var(--line-14);
+  overflow-wrap: anywhere;
 }
 
-/* Hotline controls in little space: area and province in one bar, the rest as half-width pills. */
-.safe-shell .hotlines-page .hotlines-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; padding: 0.75rem; }
-.hotline-where { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.hotline-where > .hotline-scope { flex: 1 1 16rem; }
-.hotline-where > select { flex: 1 1 11rem; }
-.safe-shell .hotlines-page .hotlines-filters :is(input, select) { width: 100%; min-width: 0; min-height: 2.75rem; border-radius: var(--radius-pill); }
-.safe-shell .hotlines-page .hotlines-filters .hotline-where > select { width: auto; }
-.hotlines-page .hotline-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.hotlines-page .hotline-chips > button:first-child { grid-column: 1 / -1; }
-.safe-shell .hotlines-page .hotlines-hero .toolbar-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
-.safe-shell .hotlines-page .hotlines-hero .button { justify-content: center; min-height: 2.75rem; margin: 0; white-space: normal; text-align: center; }
-.safe-shell .hotlines-page .hotlines-hero .button.emergency { grid-column: 1 / -1; }
-@media (min-width: 60.01rem) {
-  .hotlines-page .hotline-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .hotlines-page .hotline-chips > button:first-child { grid-column: auto; }
-  .safe-shell .hotlines-page .hotlines-hero .toolbar-actions { grid-template-columns: repeat(4, max-content); width: auto; }
-  .safe-shell .hotlines-page .hotlines-hero .button.emergency { grid-column: auto; }
+/* On a narrow screen the count moves under the title. */
+@media (max-width: 30rem) {
+  :root:root :is(.safety-plan-web, .consultation-editor) .safety-checklist.safety-checklist > legend { padding-inline-end: 0; margin-bottom: 0; }
+  :root:root :is(.safety-plan-web, .consultation-editor) .safety-checklist.safety-checklist > .safety-progress {
+    position: static;
+    clear: both;
+    height: auto;
+    margin: 0;
+    padding-block: 0 var(--space-8);
+    padding-inline-start: calc(var(--space-40) + var(--space-12));
+  }
 }
-/* Safety plan section pills are small. */
-.safety-plan-web .safety-section-links button, .consultation-editor .safety-section-links button { min-height: 2.25rem; padding: 0.25rem 0.7rem; font-size: 0.85rem; }

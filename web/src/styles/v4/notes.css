@@ -1,83 +1,219 @@
-/* Styles the notes, incidents, documents and contacts. */
+/* Styles the notes and incidents. */
 
-/* Notes are a quiet green, incidents a soft orange. */
+/* As on the phone: a note is olive paper, an incident gold paper, each with a filled pill. */
 .is-note {
-  --entry-surface: var(--note-surface);
-  --entry-accent: var(--olive);
+  --entry-surface: var(--tint-mint);
+  --entry-accent: var(--solid-mint);
 }
 .is-incident {
-  --entry-surface: var(--incident-surface);
-  --entry-accent: var(--incident-accent);
+  --entry-surface: var(--tint-sun);
+  --entry-accent: var(--solid-sun);
 }
 
-/* Board */
-.note-new-actions,
-.document-buttons {
+/* Toolbar: one line when there is room, then two tidy rows, then stacked. */
+.safe-shell .notes-page .page-toolbar {
+  display: block;
+  margin-bottom: var(--space-16);
+  container-type: inline-size;
+}
+.notes-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-16);
+  align-items: center;
+}
+.note-new-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
+  gap: var(--space-8);
+}
+.safe-shell .notes-page .button,
+.safe-shell .modal .note-editor .button {
+  min-height: 3rem;
+  font-size: var(--text-16);
+  font-weight: 600;
+  line-height: var(--line-16);
+}
+.safe-shell .notes-bar .button {
+  padding-inline: var(--space-16);
+  white-space: nowrap;
 }
 .safe-shell .button.incident-button {
-  --btn-bg: var(--incident-surface);
-  --btn-fg: var(--incident-accent);
-  --btn-line: var(--incident-accent);
-  --btn-hover: color-mix(in srgb, var(--incident-accent) 10%, var(--incident-surface));
+  --btn-bg: var(--tint-sun);
+  --btn-fg: var(--solid-sun);
+  --btn-line: color-mix(in srgb, var(--solid-sun) 55%, transparent);
+  --btn-hover: color-mix(in srgb, var(--solid-sun) 10%, var(--tint-sun));
+  border-width: 1.5px;
 }
+/* The base sheet clears every outlined button, so this fill is stated outright. */
+:root .safe-shell .button.button.incident-button {
+  border-color: var(--btn-line);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+}
+:root .safe-shell .button.button.incident-button:hover:not(:disabled) {
+  background: var(--btn-hover);
+}
+.safe-shell .notes-bar > .search-field {
+  flex: 1 1 9rem;
+  min-width: 0;
+  max-width: none;
+}
+.safe-shell .notes-bar > .search-field > input {
+  width: 100%;
+  min-height: 3rem;
+  font-size: var(--text-16);
+  line-height: var(--line-16);
+}
+.notes-bar > .toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  align-items: center;
+  justify-content: space-between;
+}
+.notes-bar .entry-type-tabs {
+  flex: 0 1 16rem;
+}
+:root:root .safe-shell :is(.notes-bar, .note-editor-top) .entry-type-tabs > button {
+  min-height: 3rem;
+  padding: var(--space-8) var(--space-12);
+  font-size: var(--text-14);
+  font-weight: 600;
+  line-height: var(--line-14);
+}
+@container (max-width: 54rem) {
+  .notes-bar > .toolbar-actions {
+    flex: 1 0 100%;
+  }
+  .notes-bar .entry-type-tabs {
+    flex: 0 1 22rem;
+  }
+}
+@container (max-width: 34rem) {
+  .notes-bar > .note-new-actions,
+  .safe-shell .notes-bar > .search-field {
+    flex: 1 0 100%;
+  }
+  .notes-bar .entry-type-tabs {
+    flex: 1 1 14rem;
+  }
+  .notes-bar > .toolbar-actions > .button {
+    margin-inline-start: auto;
+  }
+}
+@container (max-width: 24rem) {
+  .safe-shell .notes-bar .button {
+    white-space: normal;
+  }
+  :root:root .safe-shell .notes-bar .entry-type-tabs > button {
+    padding-inline: var(--space-8);
+  }
+}
+@container (max-width: 22rem) {
+  .note-new-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Quick note and trash retention notice */
 .note-quick-add {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.6rem;
+  gap: var(--space-8);
   align-items: end;
-  margin-bottom: 1.1rem;
+  margin-bottom: var(--space-24);
 }
 .safe-shell .note-quick-add > textarea {
   width: 100%;
   min-height: 3rem;
   max-height: 12rem;
+  font-size: var(--text-16);
+  line-height: var(--line-16);
   field-sizing: content;
   resize: vertical;
 }
-.safe-shell .note-card {
-  gap: 0.35rem;
-  border: 1px solid color-mix(in srgb, var(--entry-accent) 35%, var(--line));
-  border-radius: var(--radius-card);
+.safe-shell .notes-page > .help-note {
+  margin-block: 0 var(--space-24);
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 400;
+  line-height: var(--line-14);
+}
+
+/* Board */
+.safe-shell .notes-page .notes-grid {
+  gap: var(--space-16);
+}
+:root .safe-shell.user-shell .notes-page .note-card.panel {
+  gap: var(--space-16);
+  min-height: 0;
+  padding: var(--space-16);
+  border: 1px solid color-mix(in srgb, var(--entry-accent) 18%, transparent);
+  border-radius: 22px;
   background: var(--entry-surface);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-sm);
 }
 .safe-shell .note-meta {
+  flex-wrap: wrap;
   justify-content: flex-start;
+  gap: var(--space-8);
 }
-.safe-shell .note-meta .tag {
-  border-color: var(--entry-accent);
-  background: var(--white);
-  color: var(--entry-accent);
+.note-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-pill);
+  background: var(--entry-accent);
+  color: var(--white);
+  font-size: var(--text-14);
+  font-weight: 600;
+  line-height: var(--line-14);
 }
 .note-file-count {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  color: var(--ink);
-  font-size: 0.78rem;
+  gap: var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-14);
 }
 .safe-shell .note-meta time {
-  margin-left: auto;
+  margin-left: 0;
+  margin-inline-start: auto;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--text-14);
+  line-height: var(--line-14);
 }
 .safe-shell .note-open {
   display: block;
   width: 100%;
-  border-radius: var(--radius-sm);
+  min-height: 3rem;
+  padding: var(--space-4) 0;
+  border-radius: var(--radius-control);
+  text-align: start;
+}
+.safe-shell .notes-page .note-open h2 {
+  margin: 0;
+  font-size: var(--text-20);
+  font-weight: 700;
+  line-height: var(--line-20);
 }
 .safe-shell .note-body-preview {
   max-height: 9rem;
   overflow: hidden;
-  margin-top: 0.5rem;
+  margin-top: var(--space-8);
 }
 .safe-shell .note-body-preview p {
-  margin-top: 0.2rem;
-  color: var(--ink);
-  font-size: 0.9rem;
+  margin-top: var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 400;
+  line-height: var(--line-14);
+}
+.safe-shell .note-body-preview p:first-child {
+  margin-top: 0;
 }
 .note-preview-check.done {
   text-decoration: line-through;
@@ -86,51 +222,97 @@
   display: inline-block;
   width: 0.85em;
   height: 0.85em;
-  margin-right: 0.45em;
+  margin-inline-end: 0.45em;
   border: 1.5px solid var(--control-outline);
   border-radius: 0.2em;
   vertical-align: -0.08em;
 }
 .done > .note-preview-box {
-  background: var(--entry-accent);
+  background: var(--olive);
 }
 /* Three plain bars stand in for the hidden words. */
 .note-hidden-lines {
   display: block;
-  height: 2.9rem;
-  margin-top: 0.85rem;
+  height: 3rem;
+  margin-top: var(--space-8);
   background:
-    linear-gradient(var(--bar), var(--bar)) 0 0 / 92% 0.5rem no-repeat,
-    linear-gradient(var(--bar), var(--bar)) 0 1.1rem / 76% 0.5rem no-repeat,
-    linear-gradient(var(--bar), var(--bar)) 0 2.2rem / 50% 0.5rem no-repeat;
-  --bar: color-mix(in srgb, var(--muted) 24%, transparent);
+    linear-gradient(var(--bar), var(--bar)) 0 0.25rem / 92% 0.5rem no-repeat,
+    linear-gradient(var(--bar), var(--bar)) 0 1.25rem / 76% 0.5rem no-repeat,
+    linear-gradient(var(--bar), var(--bar)) 0 2.25rem / 50% 0.5rem no-repeat;
+  --bar: color-mix(in srgb, var(--entry-accent) 35%, transparent);
+}
+[dir="rtl"] .note-hidden-lines {
+  background-position: 100% 0.25rem, 100% 1.25rem, 100% 2.25rem;
 }
 .note-reveal {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
-  gap: 0.45rem;
-  min-height: 2.75rem;
-  margin-bottom: 0.5rem;
-  padding: 0.35rem 1rem;
-  border: 1px solid var(--entry-accent);
+  gap: var(--space-8);
+  min-height: 3rem;
+  padding: var(--space-8) var(--space-24);
+  border: 1px solid color-mix(in srgb, var(--entry-accent) 38%, transparent);
   border-radius: var(--radius-pill);
   background: var(--white);
   color: var(--entry-accent);
-  font-size: 0.86rem;
+  font-size: var(--text-14);
   font-weight: 600;
+  line-height: var(--line-14);
 }
 .note-reveal:hover {
-  box-shadow: var(--shadow-sm);
+  background: var(--olive-soft);
+}
+.safe-shell .note-actions > button:last-child {
+  margin-left: 0;
+  margin-inline-start: auto;
 }
 .safe-shell .note-actions .text-link,
 .safe-shell .note-actions small {
-  font-size: 0.8rem;
+  font-size: var(--text-14);
+  line-height: var(--line-14);
+}
+.safe-shell .note-actions .text-link {
+  min-height: 3rem;
+  padding-inline: var(--space-8);
+  font-weight: 600;
+}
+.safe-shell .note-actions small {
+  color: var(--muted);
+}
+.safe-shell .revision {
+  padding-block: var(--space-16);
+}
+.safe-shell .revision :is(time, strong, del, p) {
+  font-size: var(--text-14);
+  line-height: var(--line-14);
+}
+.safe-shell .revision strong {
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .notes-page .note-card {
+    animation: note-arrive 420ms var(--ease-arrive, cubic-bezier(0.05, 0.7, 0.1, 1)) backwards;
+  }
+  .notes-page .note-card:nth-child(2) { animation-delay: 45ms; }
+  .notes-page .note-card:nth-child(3) { animation-delay: 90ms; }
+  .notes-page .note-card:nth-child(4) { animation-delay: 135ms; }
+  .notes-page .note-card:nth-child(n + 5) { animation-delay: 180ms; }
+}
+@keyframes note-arrive {
+  from { opacity: 0; transform: translateY(1rem) scale(0.97); }
+}
+/* An empty board or trash is an ordinary white card. */
+.safe-shell .notes-page .empty {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
 }
 
 /* Editor: the page scrolls between a fixed top and a fixed bar of tools. */
 .safe-shell .modal:has(> .note-editor) {
   padding: 0;
+  background: var(--paper);
   overflow: hidden;
 }
 .safe-shell dialog.modal[open]:has(> .note-editor),
@@ -142,7 +324,12 @@
   flex: none;
   align-items: center;
   margin: 0;
-  padding: 0.85rem 1.25rem;
+  padding: var(--space-16) var(--space-24);
+}
+:root .safe-shell .modal:has(> .note-editor) > .modal-top h2 {
+  font-size: var(--text-20);
+  font-weight: 700;
+  line-height: var(--line-20);
 }
 .note-editor {
   display: flex;
@@ -154,9 +341,9 @@
   display: flex;
   flex: none;
   flex-wrap: wrap;
-  gap: 0.6rem;
+  gap: var(--space-8);
   align-items: center;
-  padding: 0.75rem 1.25rem;
+  padding: var(--space-16) var(--space-24);
 }
 .safe-shell .note-editor-top > .entry-type-tabs {
   flex: 1 1 14rem;
@@ -169,21 +356,29 @@
   display: grid;
   flex: 1 1 auto;
   align-content: start;
-  gap: 1rem;
+  gap: var(--space-16);
   min-height: 0;
-  padding: 0.25rem 1.25rem 1.25rem;
+  padding: var(--space-8) var(--space-24) var(--space-24);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.safe-shell .note-editor-scroll small {
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-14);
 }
 .note-paper,
 .note-incident-details {
   display: grid;
-  gap: 0.9rem;
-  padding: 1rem;
-  border: 1px solid color-mix(in srgb, var(--entry-accent) 35%, var(--line));
+  gap: var(--space-16);
+  padding: var(--space-16);
+  border: 1px solid var(--line);
   border-radius: var(--radius-card);
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
 }
 .note-paper {
+  border-color: color-mix(in srgb, var(--entry-accent) 22%, transparent);
   background: var(--entry-surface);
 }
 .note-incident-details {
@@ -195,22 +390,52 @@
 .note-editor .field {
   margin: 0;
 }
+.safe-shell .note-editor .field > :is(span:first-child, label) {
+  font-size: var(--text-14);
+  font-weight: 600;
+  line-height: var(--line-14);
+}
 .safe-shell .note-editor :is(input:not([type="checkbox"], [type="file"]), textarea) {
   width: 100%;
   border: 1px solid var(--control-outline);
   background: var(--white);
   color: var(--ink);
+  font-size: var(--text-16);
+  line-height: var(--line-16);
 }
 .safe-shell .note-editor .incident-location-input input {
-  border-radius: var(--radius-control) 0 0 var(--radius-control);
+  border-start-start-radius: var(--radius-control);
+  border-end-start-radius: var(--radius-control);
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.safe-shell .note-editor .incident-location-input button {
+  width: 3rem;
+  min-height: 3rem;
+  border: 1px solid var(--control-outline);
+  border-inline-start: 0;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-start-end-radius: var(--radius-control);
+  border-end-end-radius: var(--radius-control);
+}
+.safe-shell .note-editor .attachment-storage-grid {
+  gap: var(--space-16);
+}
+.safe-shell .note-editor .attachment-storage-card {
+  text-align: start;
+}
+.safe-shell .note-editor .attachment-storage-meta span {
+  font-size: var(--text-14);
+  line-height: var(--line-14);
 }
 .note-editor-bar {
   display: grid;
   flex: none;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.6rem;
+  gap: var(--space-16);
   align-items: center;
-  padding: 0.75rem 1.25rem max(0.75rem, env(safe-area-inset-bottom));
+  padding: var(--space-16) var(--space-24) max(var(--space-16), env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   background: var(--white);
 }
@@ -219,61 +444,59 @@
   width: 100%;
   margin: 0;
 }
+.safe-shell .note-editor-bar > p {
+  font-size: var(--text-14);
+  line-height: var(--line-14);
+}
 .note-tools {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
+  gap: var(--space-8);
   max-width: 26rem;
 }
-.note-tool,
-.documents-filters > button {
+.note-tool {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
+  gap: var(--space-8);
   min-width: 0;
   min-height: 3rem;
-  padding: 0.35rem 0.5rem;
+  padding: var(--space-8) var(--space-12);
   border: 1px solid var(--control-outline);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   background: var(--white);
   color: var(--ink);
   box-shadow: var(--shadow-xs);
-  font-size: 0.84rem;
+  font-size: var(--text-14);
   font-weight: 600;
+  line-height: var(--line-14);
   cursor: pointer;
   transition:
     background-color var(--motion-medium) var(--ease-out),
     color var(--motion-medium) var(--ease-out);
 }
-.note-tool:hover,
-.documents-filters > button:hover {
+.note-tool:hover {
   background: var(--olive-soft);
 }
-.note-tool:is([aria-pressed="true"], [aria-expanded="true"]),
-.documents-filters > button[aria-pressed="true"] {
+.note-tool:is([aria-pressed="true"], [aria-expanded="true"]) {
   border-color: var(--olive);
   background: var(--olive);
   color: var(--on-olive);
 }
-:is(.note-tool, .documents-add):focus-within {
+.note-tool:focus-within {
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
-:is(.note-tool, .documents-add).disabled {
+.note-tool.disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
-/* The hidden file box is positioned against its own button, so focus never scrolls the page. */
-.note-tool,
-.documents-add {
-  position: relative;
 }
 
 /* Checklist */
 .note-checklist {
   display: grid;
-  gap: 0.55rem;
+  gap: var(--space-8);
   justify-items: start;
 }
 .note-checklist > textarea,
@@ -282,111 +505,38 @@
 }
 .note-check-row {
   display: grid;
-  grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
-  gap: 0.35rem;
+  grid-template-columns: 3rem minmax(0, 1fr) 3rem;
+  gap: var(--space-8);
   align-items: center;
 }
 .note-check-box {
   display: grid;
   place-items: center;
-  min-height: 2.75rem;
+  min-width: 3rem;
+  min-height: 3rem;
   cursor: pointer;
 }
 .note-check-box > input {
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 1.5rem;
+  height: 1.5rem;
   accent-color: var(--olive);
 }
 .note-check-row.done > input {
   text-decoration: line-through;
 }
 
-/* Documents */
-.documents-page {
-  display: grid;
-  gap: 1rem;
-}
-.documents-actions {
-  display: flex;
-  gap: 0.6rem;
-  align-items: center;
-}
-.safe-shell .documents-add {
-  flex: 1;
-  max-width: 24rem;
-  min-height: 3.25rem;
-}
-.documents-filters {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.6rem;
-}
-.documents-filters > button {
-  flex-direction: column;
-  min-height: 4.25rem;
-  overflow-wrap: anywhere;
-}
-.safe-shell .browser-document {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--white);
-}
-.document-evidence-toggle {
-  min-height: 2.75rem;
-  cursor: pointer;
-}
-.document-evidence-toggle input {
-  width: 1.25rem;
-  height: 1.25rem;
-  accent-color: var(--olive);
-}
-.document-share,
-.document-share-list {
-  display: grid;
-  gap: 0.75rem;
-}
-.document-share-name {
-  overflow-wrap: anywhere;
-}
-.document-share-list > label {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 3.25rem;
-  padding: 0.5rem 0.9rem;
-  border: 1px solid var(--control-outline);
-  border-radius: var(--radius-control);
-  background: var(--white);
-  cursor: pointer;
-}
-.document-share-list > label.selected {
-  border-color: var(--olive);
-  background: var(--olive-soft);
-  box-shadow: inset 0 0 0 1px var(--olive);
-}
-.document-share-list input {
-  width: 1.25rem;
-  height: 1.25rem;
-  accent-color: var(--olive);
-}
-
-/* Contacts */
-.safe-shell .contact-card {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--white);
-  overflow-wrap: anywhere;
+.safe-shell .modal:has(> .note-editor) > .modal-exit-bar {
+  padding: var(--space-8) var(--space-24);
+  border-top: 1px solid var(--line);
 }
 
 @media (max-width: 42rem) {
-  .notes-page .page-toolbar > .note-new-actions,
-  .notes-page .page-toolbar > .toolbar-actions {
-    width: 100%;
-  }
+  .safe-shell .modal:has(> .note-editor) > .modal-top,
   .note-editor-top,
   .note-editor-scroll,
-  .note-editor-bar {
-    padding-inline: 0.9rem;
+  .note-editor-bar,
+  .safe-shell .modal:has(> .note-editor) > .modal-exit-bar {
+    padding-inline: var(--space-16);
   }
   .note-editor-bar,
   .note-incident-details {
@@ -397,16 +547,17 @@
   }
   .note-tool {
     flex-direction: column;
-    gap: 0.15rem;
-    font-size: 0.78rem;
+    gap: var(--space-4);
+    padding: var(--space-8) var(--space-4);
+    font-size: var(--text-14);
+    line-height: var(--line-14);
+    text-align: center;
+    overflow-wrap: anywhere;
   }
 }
-@media (max-width: 22rem) {
-  .documents-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .note-new-actions {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 40rem) {
+  .safe-shell .modal:has(> .note-editor) > .modal-top {
+    padding: var(--space-24) var(--space-16) var(--space-16);
   }
 }
 /* Very short windows and high zoom scroll the whole editor instead. */
@@ -423,18 +574,7 @@
 @media (prefers-reduced-motion: reduce) {
   .note-tool,
   .note-card,
-  .browser-document,
-  .documents-filters > button,
   .entry-type-tabs button {
     transition: none;
   }
 }
-.safe-shell .modal:has(> .note-editor) > .modal-exit-bar { padding: 0.5rem 1.25rem; border-top: 1px solid var(--line); }
-
-/* A file's other actions, behind three dots. */
-.document-menu { display: grid; justify-items: end; gap: 0.35rem; }
-.safe-shell .document-menu-toggle { min-width: 2.75rem; min-height: 2.75rem; border-radius: var(--radius-pill); background: var(--soft); color: var(--ink); }
-.document-menu-items { display: grid; justify-self: stretch; gap: 0.25rem; }
-.document-menu-items button { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.4rem 0.9rem; border: 0; border-radius: var(--radius-pill); background: var(--soft); color: var(--ink); font-weight: 600; text-align: start; }
-.document-menu-items button:hover { background: var(--olive-soft); }
-.document-unavailable { color: var(--muted); }

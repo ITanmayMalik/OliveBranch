@@ -144,11 +144,11 @@ internal fun WatchVitalsSummary(state: WatchFitnessState) {
     Column(
         modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 WatchShapeBadge(WatchIcons.Heart, WatchHeart, 40.dp, WatchFlower)
@@ -332,7 +332,7 @@ internal fun ScrollableWatchPage(
             }
             .padding(top = 4.dp, bottom = endSpace),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         content = content,
     )
 }
@@ -351,14 +351,14 @@ internal fun WatchSummaryCard(
     Column(
         modifier = Modifier.fillMaxWidth().clip(WatchCardShape)
             .background(WatchNightCard)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (title != null) {
             Text(
                 title,
                 color = WatchInk,
-                fontSize = 15.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.semantics { heading() },
             )
@@ -393,11 +393,11 @@ internal fun MacroProgressRow(label: String, value: Float, goal: Int, color: Col
     val progress = (value / goal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
     Column(
         modifier = Modifier.fillMaxWidth().clip(WatchMetricShape).background(color, WatchMetricShape)
-            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
             .semantics(mergeDescendants = true) {
                 contentDescription = "$label, ${value.roundToInt()} of $goal grams"
             },
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -426,15 +426,15 @@ internal fun TinyMetric(value: String, label: String, modifier: Modifier = Modif
     val captionColor = if (block == WatchNightTrack) WatchInkSubtle else WatchSurface
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.padding(horizontal = 3.dp, vertical = 3.dp)
+        modifier = modifier.padding(horizontal = 2.dp, vertical = 4.dp)
             .clip(WatchMetricShape).background(block, WatchMetricShape)
-            .padding(vertical = 6.dp)
+            .padding(vertical = 8.dp)
             .semantics(mergeDescendants = true) {
                 contentDescription = "$label, $value"
             },
     ) {
         WatchNumber(value, 21.sp, color = if (value == "--") WatchInkSubtle else onBlock)
-        Text(label, color = captionColor, fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center)
+        Text(label, color = captionColor, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center)
     }
 }
 

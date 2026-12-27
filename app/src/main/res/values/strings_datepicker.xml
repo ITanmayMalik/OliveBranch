@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Words in the shared date picker. -->
+<resources>
+    <string name="datepicker_range_title">Choose dates</string>
+    <string name="datepicker_incident_title">When did it happen?</string>
+    <string name="datepicker_dates">Dates</string>
+    <string name="datepicker_today">Today</string>
+    <string name="datepicker_yesterday">Yesterday</string>
+    <string name="datepicker_last_7">Last 7 days</string>
+    <string name="datepicker_last_30">Last 30 days</string>
+    <string name="datepicker_this_month">This month</string>
+    <string name="datepicker_all_time">All time</string>
+    <string name="datepicker_clear">Clear</string>
+    <string name="datepicker_clear_dates">Clear dates</string>
+    <string name="datepicker_done">Done</string>
+    <string name="datepicker_back">Back</string>
+    <string name="datepicker_previous_month">Previous month</string>
+    <string name="datepicker_next_month">Next month</string>
+    <string name="datepicker_previous_years">Earlier years</string>
+    <string name="datepicker_next_years">Later years</string>
+    <string name="datepicker_choose_month">Choose a month</string>
+    <string name="datepicker_choose_year">Choose a year</string>
+    <string name="datepicker_show_days">Show the days</string>
+    <string name="datepicker_start_time">Start time</string>
+    <string name="datepicker_end_time">End time</string>
+    <string name="datepicker_set_time">Set time</string>
+    <string name="datepicker_start_day">First day</string>
+    <string name="datepicker_end_day">Last day</string>
+    <string name="datepicker_in_range">In your dates</string>
+    <string name="datepicker_range">%1$s – %2$s</string>
+</resources>

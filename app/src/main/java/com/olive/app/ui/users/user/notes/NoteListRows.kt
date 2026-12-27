@@ -92,11 +92,11 @@ internal fun NoteKindLine(kind: PrivateEntryKind, attachments: Int, attachmentTa
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         Row(
             modifier = Modifier.clip(OlivePill).background(accent)
-                .padding(horizontal = 10.dp, vertical = OliveSpace.xs),
+                .padding(horizontal = 8.dp, vertical = OliveSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(noteKindIcon(kind), contentDescription = null, tint = onAccent, modifier = Modifier.size(18.dp))
+            Icon(noteKindIcon(kind), contentDescription = null, tint = onAccent, modifier = Modifier.size(16.dp))
             Text(
                 stringResource(if (isIncident) R.string.incident else R.string.note),
                 style = MaterialTheme.typography.labelMedium,
@@ -106,13 +106,13 @@ internal fun NoteKindLine(kind: PrivateEntryKind, attachments: Int, attachmentTa
         }
         if (attachments > 0) Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(
                 Icons.Outlined.AttachFile,
                 contentDescription = null,
                 tint = Muted,
-                modifier = Modifier.size(20.dp).testTag(attachmentTag),
+                modifier = Modifier.size(16.dp).testTag(attachmentTag),
             )
             val count = stringResource(R.string.note_attachment_count, attachments)
             // Spoken as text so it does not replace the note's title and preview.
@@ -135,7 +135,7 @@ private fun HiddenLines(accent: Color) {
         verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
         listOf(.92f, .78f, .5f).forEach { width ->
-            Box(Modifier.fillMaxWidth(width).height(9.dp).clip(OlivePill).background(ink))
+            Box(Modifier.fillMaxWidth(width).height(8.dp).clip(OlivePill).background(ink))
         }
     }
 }
@@ -173,15 +173,15 @@ internal fun ConcealedNotePreviewRow(
                     .oliveLayer(OliveLevel.Group, OlivePill, rim = false)
                     .clip(OlivePill).background(ElevatedPaper)
                     .border(1.dp, accent.copy(alpha = .38f), OlivePill)
-                    .padding(horizontal = OliveSpace.md, vertical = 6.dp),
+                    .padding(horizontal = OliveSpace.md, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
                     if (revealed) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                     contentDescription = null,
                     tint = accent,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(16.dp),
                 )
                 Text(
                     stringResource(if (revealed) R.string.notes_keep_hide else R.string.notes_keep_show),
@@ -326,7 +326,7 @@ internal fun PrivateNoteCard(
         }
         Column(
             Modifier.fillMaxWidth().padding(end = OliveSpace.md, bottom = OliveSpace.md),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             NoteKindLine(entry.kind, entry.attachmentIds.size, "private_entry_attachment_icon")
             IncidentLine(entry)
@@ -388,7 +388,7 @@ internal fun SharedPrivateNoteCard(
     ) {
         Column(
             Modifier.fillMaxWidth().padding(top = OliveSpace.md, end = OliveSpace.md, bottom = OliveSpace.md),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
                 entry.title.ifBlank { stringResource(R.string.untitled_entry) },
@@ -409,13 +409,13 @@ internal fun SharedPrivateNoteCard(
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
                     Icons.Outlined.FolderShared,
                     null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(16.dp),
                 )
                 Text(
                     sharedByLabel,

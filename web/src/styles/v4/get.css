@@ -1,0 +1,53 @@
+/* The page that hands out the app: the gold line card, then one white card for each way in. */
+.get-page { min-height: 100dvh; background: var(--paper); color: var(--ink); }
+@media (min-width: 48rem) { .get-page { --access-gutter: var(--space-32); } }
+@media (min-width: 80rem) { .get-page { --access-gutter: var(--space-64); } }
+.get-main { display: grid; gap: var(--space-24); width: min(100%, 68rem); margin-inline: auto; padding-block: var(--space-8) var(--space-48); }
+.get-main > .text-link { justify-self: start; }
+.get-page > .access-header { width: min(100%, 68rem); }
+.get-page .get-hero { padding: var(--space-32); }
+.get-page .get-hero h1 { font-size: var(--text-40); font-weight: 800; line-height: var(--line-40); letter-spacing: -0.02em; }
+.get-page .get-hero p { max-width: 44ch; margin-top: var(--space-8); font-size: var(--text-16); line-height: var(--line-16); }
+.get-hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-16); margin-top: var(--space-24); }
+:root .get-page .button { min-height: var(--space-48); font-size: var(--text-16); line-height: var(--line-16); padding: var(--space-8) var(--space-24); border-radius: 999px; font-weight: 600; background: var(--olive); color: var(--on-olive); transition: transform 160ms var(--ease-out), background-color 160ms; }
+:root .get-page .button:hover { background: var(--olive-hover); color: var(--on-olive); }
+:root .get-page .button.outline { border: 1px solid var(--control-outline); background: var(--white); color: var(--ink); }
+:root .get-page .button.outline:hover { background: var(--soft); color: var(--ink); }
+:root .get-page .button:active { transform: translateY(1.5px) scale(0.965); }
+
+.get-invite-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-16); font-size: var(--text-16); line-height: var(--line-16); }
+:root .get-page .button.quiet { background: transparent; color: var(--olive); }
+:root .get-page .button.quiet:hover { background: var(--soft); }
+.download-invite-sheet { gap: var(--space-24); }
+.download-invite-sheet > section { gap: var(--space-8); }
+.download-invite-sheet > section > .invite-note { font-size: var(--text-14); line-height: var(--line-14); }
+
+.get-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: var(--space-24); }
+.get-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-8); min-width: 0; padding: var(--space-24); border: 1px solid var(--card-line); border-radius: var(--radius-card); background: var(--white); box-shadow: 0 6px 18px -10px rgba(28, 42, 24, 0.32); }
+:root[data-theme="dark"] .get-card { box-shadow: none; }
+.get-page .get-card h2 { font-size: var(--text-20); font-weight: 700; line-height: var(--line-20); letter-spacing: -0.01em; }
+.get-card h3 { font-size: var(--text-18); line-height: var(--line-18); font-weight: 600; color: var(--ink); }
+.get-card p { color: var(--muted); font-size: var(--text-16); line-height: var(--line-16); }
+.get-card > :is(.button, .text-link) { margin-top: auto; }
+.get-qr { align-self: center; margin-top: auto; padding: var(--space-16); border: 1px solid var(--line); border-radius: 22px; background: #fff; color: #28331b; transition: transform 160ms var(--ease-out); }
+.get-qr:active { transform: scale(0.98); }
+.get-qr img { display: block; width: 8rem; height: auto; aspect-ratio: 1; }
+.get-card .get-note { align-self: center; font-size: var(--text-14); line-height: var(--line-14); text-align: center; }
+.get-steps { display: grid; width: 100%; margin: 0; padding: 0; list-style: none; }
+.get-steps li { display: grid; grid-template-columns: var(--space-24) minmax(0, 1fr); gap: var(--space-8); padding-block: var(--space-16); }
+.get-steps li + li { border-top: 1px solid var(--line); }
+.get-steps li > svg { margin-top: 2px; color: var(--solid-lilac); }
+.get-steps a { text-decoration: underline; text-underline-offset: 0.2em; }
+.get-steps p { margin-top: var(--space-4); font-size: var(--text-14); line-height: var(--line-14); }
+
+@media (max-width: 30rem) {
+  .get-page .get-hero { padding: var(--space-24); }
+  .get-page .get-hero h1 { font-size: var(--text-32); line-height: var(--line-32); }
+  .get-hero-actions .button { width: 100%; white-space: normal; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .get-cards > * { animation: get-rise 420ms var(--ease-arrive) backwards; }
+  .get-cards > :nth-child(2) { animation-delay: 45ms; }
+  .get-cards > :nth-child(3) { animation-delay: 90ms; }
+}
+@keyframes get-rise { from { opacity: 0; transform: translateY(12px); } }

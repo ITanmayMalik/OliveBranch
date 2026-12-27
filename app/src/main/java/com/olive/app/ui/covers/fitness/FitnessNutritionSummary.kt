@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -69,7 +71,7 @@ internal fun CaloriesHero(snapshot: FitnessSnapshot) {
     }
     val track = FitColors.track
     FitCard(padding = FitSpace.lg, spacing = FitSpace.lg) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FitSpace.lg)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FitSpace.lg, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(FitSpace.lg)) {
             CalorieRing(segments, track, summary, Modifier.size(150.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
@@ -82,7 +84,7 @@ internal fun CaloriesHero(snapshot: FitnessSnapshot) {
                     Text(stringResource(R.string.fitfood_eaten), style = MaterialTheme.typography.labelMedium, color = FitColors.subtle)
                 }
             }
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).widthIn(min = 160.dp)) {
                 Text(
                     stringResource(R.string.fitfood_calories_left),
                     style = MaterialTheme.typography.titleSmall,
@@ -91,7 +93,7 @@ internal fun CaloriesHero(snapshot: FitnessSnapshot) {
                 )
                 Text(
                     remainingText,
-                    style = MaterialTheme.typography.displaySmall.tabularDigits,
+                    style = MaterialTheme.typography.headlineLarge.tabularDigits,
                     fontWeight = FontWeight.ExtraBold,
                     color = FitTone.Leaf.solid,
                     maxLines = 1,

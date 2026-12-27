@@ -15,12 +15,10 @@ vi.mock("../../services/CoverStateStore", () => ({
 }));
 
 import { computePlayerPose, crossingCamera } from "./OliveCrossingBoard";
-import OliveBreaker from "./OliveBreaker";
 import OliveCrossing from "./OliveCrossing";
 import OliveFlight from "./OliveFlight";
-import GroveTetris from "./GroveTetris";
-import GroveMerge from "./GroveMerge";
 import Game from "./OliveGamesCover";
+import { GROVE_GAMES, GROVE_GAME_IDS } from "./grove-games";
 import { GameOverlay } from "./GameOverlay";
 import PublicCoverPage from "../PublicCoverPage";
 import DownloadPage from "../AppDownloadInstructions";
@@ -41,8 +39,8 @@ describe("Public cover games, overlays, and download pages", () => {
   });
 
   it("renders OliveGamesCover, toggles audio, flips cards, and switches through all subgames", async () => {
-    const { container } = render(<Game landing />);
-    expect(container.querySelector("h1")?.textContent).toBe("Nature Pairs");
+    const { container } = render(<Game />);
+    expect(container.querySelector(".play-bar h1")?.textContent).toBe("Nature Pairs");
 
     // Flip two cards to trigger turn + timer, toggle audio mute, change board size.
     const card1 = screen.getByLabelText("Turn card 1");
@@ -53,97 +51,61 @@ describe("Public cover games, overlays, and download pages", () => {
     fireEvent.click(screen.getByLabelText(/game sounds/i));
     fireEvent.click(screen.getByLabelText(/game sounds/i));
 
-    fireEvent.change(screen.getByLabelText("Board size"), { target: { value: "6" } });
+    fireEvent.click(screen.getByRole("button", { name: "6 by 6" }));
     fireEvent.click(screen.getByText("New round"));
 
     // Hover/switch to lazy-loaded games.
-    for (const label of ["Olive Flight", "Olive Crossing", "Canopy Breaker", "Grove 2048", "Tetris"]) {
+    for (const { label } of Object.values(GROVE_GAMES).slice(1)) {
       const btn = screen.getByRole("button", { name: label });
       fireEvent.mouseEnter(btn);
       fireEvent.click(btn);
-      await waitFor(() => expect(container.querySelector("h1")?.textContent).toBe(label));
+      await waitFor(() => expect(container.querySelector(".play-bar h1")?.textContent).toBe(label));
     }
   });
 
-  it("shows one distinct icon per game and marks only the chosen one", () => {
+  it("shows one distinct picture per game and marks only the chosen one", () => {
     const { container } = render(<Game />);
     const picker = screen.getByRole("group", { name: "Choose a game" });
     const buttons = Array.from(picker.querySelectorAll("button"));
     expect(buttons.map((button) => button.dataset.game)).toEqual([
-      "pairs", "flight", "crossing", "breaker", "merge", "tetris",
+      "pairs", "park", "mines", "five", "groups", "quick", "cross", "trail",
+      "wheel", "loop", "sudoku", "tiles", "dots", "flight", "crossing",
     ]);
-    const icons = buttons.map((button) =>
-      button.querySelector(":scope > svg")?.getAttribute("class"),
-    );
-    expect(new Set(icons).size).toBe(6);
+    const pictures = buttons.map((button) => button.querySelector(".grove-art")?.innerHTML);
+    expect(new Set(pictures).size).toBe(GROVE_GAME_IDS.length);
     expect(buttons.filter((button) => button.getAttribute("aria-pressed") === "true"))
       .toEqual([buttons[0]]);
     expect(container.textContent).not.toMatch(/safe|private|abuse|emergency|quick exit/i);
+  });
+
+  it("does not count a key held down on the last tile as two presses", () => {
+    render(<PublicCoverPage onPrivateEntry={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
+    const tile = screen.getByRole("button", { name: "P" });
+    // The browser turns an Enter it is allowed to handle into a click.
+    expect(fireEvent.keyDown(tile, { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(tile, { key: "Enter", repeat: true })).toBe(false);
   });
 
   it("opens the hidden entry only for two quick taps and never hints at it", () => {
     vi.useFakeTimers();
     const onEntry = vi.fn();
     const { container } = render(<PublicCoverPage onPrivateEntry={onEntry} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Account" }));
+    expect(screen.queryByRole("tab")).toBeNull();
     expect(container.textContent).not.toMatch(/safe|private|abuse|emergency|quick exit/i);
-    const leaf = screen.getByRole("button", { name: "olive icon" });
+    // The way in lives on the last letter tile of the Account page.
+    expect(screen.queryByRole("button", { name: "P" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
+    expect(container.textContent).not.toMatch(/safe|private|abuse|emergency|quick exit/i);
+    const leaf = screen.getByRole("button", { name: "P" });
     fireEvent.click(leaf);
     act(() => {
-      vi.advanceTimersByTime(1_600);
+      vi.advanceTimersByTime(500);
     });
     fireEvent.click(leaf);
     expect(onEntry).not.toHaveBeenCalled();
     fireEvent.click(leaf);
     expect(onEntry).toHaveBeenCalledTimes(1);
-  });
-
-  it("drives OliveBreaker ready, serve, keyboard/pointer controls, pause, and resume", async () => {
-    vi.useFakeTimers();
-    render(<OliveBreaker />);
-    await act(async () => {
-      await vi.runOnlyPendingTimersAsync();
-    });
-
-    fireEvent.click(screen.getByLabelText("Start Canopy Breaker"));
-    const stage = screen.getByRole("group", { name: /Canopy Breaker board/i });
-    fireEvent.keyDown(stage, { key: " " }); // serve ball
-    fireEvent.keyDown(stage, { key: "ArrowLeft" });
-    await act(async () => {
-      vi.advanceTimersByTime(220);
-    });
-    fireEvent.keyUp(stage, { key: "ArrowLeft" });
-    fireEvent.keyDown(stage, { key: "ArrowRight" });
-    await act(async () => {
-      vi.advanceTimersByTime(120);
-    });
-    fireEvent.keyUp(stage, { key: "ArrowRight" });
-
-    // Pointer controls + buttons + pause/resume + frame ticks + New round + visibility pause.
-    const canvas = document.querySelector("canvas");
-    if (canvas) {
-      canvas.getBoundingClientRect = () =>
-        ({ left: 0, top: 0, width: 320, height: 480, right: 320, bottom: 480, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
-      fireEvent.pointerMove(canvas, { clientX: 120, clientY: 120 });
-      fireEvent.pointerDown(canvas, { clientX: 140, clientY: 120, button: 0 });
-    }
-    fireEvent.click(screen.getByLabelText("Move paddle left"));
-    fireEvent.click(screen.getByLabelText("Move paddle right"));
-    await act(async () => {
-      vi.advanceTimersByTime(7_200);
-    });
-    const pauseBtn = screen.queryByRole("button", { name: "Pause" });
-    if (pauseBtn) {
-      fireEvent.click(pauseBtn);
-      expect(screen.getByText("Paused")).toBeTruthy();
-      fireEvent.click(screen.getAllByRole("button", { name: "Resume" })[0]);
-    }
-    Object.defineProperty(document, "hidden", { configurable: true, value: true });
-    act(() => {
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    Object.defineProperty(document, "hidden", { configurable: true, value: false });
-    fireEvent.click(screen.getAllByRole("button", { name: /New round/i })[0]);
   });
 
   it("drives OliveCrossing characters, hop animation poses, keyboard, and D-pad controls", async () => {
@@ -227,7 +189,7 @@ describe("Public cover games, overlays, and download pages", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "New crossing" })[0]);
   }, 20_000);
 
-  it("drives OliveFlight, GroveTetris, and GroveMerge interactions cleanly", async () => {
+  it("drives OliveFlight interactions cleanly", async () => {
     vi.useFakeTimers();
 
     // OliveFlight: non-zero canvas/stage sizing, visibility pause, flap bursts, game-over, restart.
@@ -264,63 +226,14 @@ describe("Public cover games, overlays, and download pages", () => {
       if (widthDesc) Object.defineProperty(HTMLElement.prototype, "clientWidth", widthDesc);
       if (heightDesc) Object.defineProperty(HTMLElement.prototype, "clientHeight", heightDesc);
     }
-
-    // GroveTetris
-    render(<GroveTetris />);
-    await act(async () => {
-      await vi.runOnlyPendingTimersAsync();
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Start Tetris" }));
-    const tetrisBoard = screen.getByRole("group", { name: /Tetris board/i });
-    fireEvent.keyDown(tetrisBoard, { key: "ArrowLeft" });
-    fireEvent.keyDown(tetrisBoard, { key: "ArrowRight" });
-    fireEvent.keyDown(tetrisBoard, { key: "ArrowUp" });
-    fireEvent.keyDown(tetrisBoard, { key: "ArrowDown" });
-    fireEvent.keyDown(tetrisBoard, { key: "c" });
-    fireEvent.keyDown(tetrisBoard, { key: " " });
-    await act(async () => {
-      vi.advanceTimersByTime(120);
-    });
-    fireEvent.keyUp(tetrisBoard, { key: "ArrowDown" });
-    fireEvent.keyUp(tetrisBoard, { key: "ArrowLeft" });
-    fireEvent.keyDown(tetrisBoard, { key: "Escape" });
-    expect(screen.getByText("Paused")).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("button", { name: "Resume" })[0]);
-    cleanup();
-
-    // GroveMerge: mock setPointerCapture + swipe all directions + buttons.
-    Element.prototype.setPointerCapture = vi.fn();
-    render(<GroveMerge />);
-    await act(async () => {
-      await vi.runOnlyPendingTimersAsync();
-    });
-    const mergeBoard = screen.getByRole("group", { name: /Grove 2048 board/i });
-    fireEvent.keyDown(mergeBoard, { key: "ArrowLeft" });
-    fireEvent.keyDown(mergeBoard, { key: "ArrowUp" });
-    fireEvent.keyDown(mergeBoard, { key: "ArrowRight" });
-    fireEvent.keyDown(mergeBoard, { key: "ArrowDown" });
-    fireEvent.pointerDown(mergeBoard, { clientX: 0, clientY: 0, pointerId: 1, button: 0, isPrimary: true });
-    fireEvent.pointerUp(mergeBoard, { clientX: 80, clientY: 0, pointerId: 1 });
-    fireEvent.pointerDown(mergeBoard, { clientX: 80, clientY: 0, pointerId: 2, button: 0, isPrimary: true });
-    fireEvent.pointerUp(mergeBoard, { clientX: 0, clientY: 0, pointerId: 2 });
-    fireEvent.pointerDown(mergeBoard, { clientX: 0, clientY: 0, pointerId: 3, button: 0, isPrimary: true });
-    fireEvent.pointerUp(mergeBoard, { clientX: 0, clientY: 80, pointerId: 3 });
-    fireEvent.pointerDown(mergeBoard, { clientX: 0, clientY: 80, pointerId: 4, button: 0, isPrimary: true });
-    fireEvent.pointerUp(mergeBoard, { clientX: 0, clientY: 0, pointerId: 4 });
-    fireEvent.pointerDown(mergeBoard, { clientX: 0, clientY: 0, pointerId: 5, button: 0, isPrimary: true });
-    fireEvent.pointerCancel(mergeBoard);
-    fireEvent.click(screen.getByLabelText("Slide up"));
-    fireEvent.click(screen.getByLabelText("Slide down"));
-    fireEvent.click(screen.getByLabelText("Slide left"));
-    fireEvent.click(screen.getByLabelText("Slide right"));
-    fireEvent.click(screen.getAllByRole("button", { name: /New round/i })[0]);
   });
 
-  it("renders PublicCoverPage tabs, hidden entry gesture, DownloadPage, DownloadInvite, and GameOverlay", async () => {
+  it("renders PublicCoverPage, hidden entry gesture, DownloadPage, DownloadInvite, and GameOverlay", async () => {
     const onEntry = vi.fn();
     render(<PublicCoverPage onPrivateEntry={onEntry} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Account" }));
-    const leafBtn = screen.getByRole("button", { name: "olive icon" });
+    expect(screen.queryByRole("tab")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
+    const leafBtn = screen.getByRole("button", { name: "P" });
     fireEvent.click(leafBtn);
     fireEvent.click(leafBtn);
     expect(onEntry).toHaveBeenCalledTimes(1);

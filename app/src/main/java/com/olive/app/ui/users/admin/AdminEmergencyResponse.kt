@@ -142,7 +142,7 @@ internal fun EmergencyResponseScreen(
             modifier = Modifier.fillMaxWidth().weight(1f),
             state = listState,
             contentPadding = PaddingValues(start = OliveSpace.lg, end = OliveSpace.lg, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.lg),
         ) {
             item {
                 OliveLargeTitle(
@@ -255,7 +255,7 @@ private fun EmergencyFilterTabs(
         )
     }
     if (largeText) {
-        Column(group, verticalArrangement = Arrangement.spacedBy(2.dp)) { tabs(Modifier.fillMaxWidth()) }
+        Column(group, verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) { tabs(Modifier.fillMaxWidth()) }
     } else {
         Row(group.height(IntrinsicSize.Min)) { tabs(Modifier.weight(1f).fillMaxHeight()) }
     }
@@ -301,7 +301,7 @@ private fun EmergencyFilterTab(
         Icon(
             if (urgentCount) Icons.Outlined.WarningAmber else Icons.Outlined.CheckCircle,
             contentDescription = null,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(24.dp),
             tint = labelColor,
         )
         Text(
@@ -382,7 +382,6 @@ private fun EmergencyAlertCard(
                 Text(
                     alert.ownerName,
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
                     color = if (!completed) Color.White else colors.onSurface,
                 )
                 time?.let {
@@ -402,7 +401,7 @@ private fun EmergencyAlertCard(
         }
         Column(
             Modifier.fillMaxWidth().padding(OliveSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
             if (!completed) {
                 Text(
@@ -414,13 +413,13 @@ private fun EmergencyAlertCard(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Button(onClick = onTrack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.MyLocation, null, Modifier.size(20.dp))
+                    Icon(Icons.Outlined.MyLocation, null, Modifier.size(24.dp))
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(stringResource(R.string.emergency_response_track))
                 }
             } else {
                 OutlinedButton(onClick = onTrack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.MyLocation, null, Modifier.size(20.dp))
+                    Icon(Icons.Outlined.MyLocation, null, Modifier.size(24.dp))
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(stringResource(R.string.emergency_response_track))
                 }
@@ -439,12 +438,12 @@ private fun EmergencyAlertCard(
                 ) {
                     if (openingPdf) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(24.dp),
                             strokeWidth = 2.dp,
                             color = colors.primary,
                         )
                     } else {
-                        Icon(Icons.Outlined.Description, null, Modifier.size(20.dp))
+                        Icon(Icons.Outlined.Description, null, Modifier.size(24.dp))
                     }
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(stringResource(R.string.emergency_response_pdf))
@@ -458,7 +457,7 @@ private fun EmergencyAlertCard(
             ) {
                 if (resolveInProgress) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(24.dp),
                         strokeWidth = 2.dp,
                         color = colors.primary,
                     )
@@ -466,7 +465,7 @@ private fun EmergencyAlertCard(
                     Icon(
                         if (!completed) Icons.Outlined.CheckCircle else Icons.Outlined.Replay,
                         null,
-                        Modifier.size(20.dp),
+                        Modifier.size(24.dp),
                     )
                 }
                 Spacer(Modifier.width(OliveSpace.sm))

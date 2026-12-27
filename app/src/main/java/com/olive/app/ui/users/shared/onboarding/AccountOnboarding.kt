@@ -103,13 +103,13 @@ internal fun OnboardingNavigation(
 ) {
     val uiText = rememberResourceText()
     Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxWidth().padding(top = OliveSpace.sm),
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg)
     ) {
         OutlinedButton(
             onClick = back,
             enabled = enabled,
-            modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("onboarding_back")
+            modifier = Modifier.weight(1f).heightIn(min = OliveSpace.chapter + OliveSpace.sm).testTag("onboarding_back")
         ) {
             Icon(Icons.AutoMirrored.Outlined.ArrowBack, null)
             Spacer(Modifier.width(8.dp))
@@ -117,7 +117,7 @@ internal fun OnboardingNavigation(
                 stringResource(R.string.back)
             )
         }
-        Button(onClick = next, enabled = enabled, modifier = Modifier.weight(1.5f).heightIn(min = 56.dp).testTag(nextTag)) {
+        Button(onClick = next, enabled = enabled, modifier = Modifier.weight(1.5f).heightIn(min = OliveSpace.chapter + OliveSpace.sm).testTag(nextTag)) {
             Text(
                 nextLabel ?: if (last) uiText(R.string.ui_finish) else uiText(R.string.next)
             )

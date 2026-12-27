@@ -265,7 +265,7 @@ internal fun LoopGame(run: GameRun, modifier: Modifier = Modifier) {
                 )
             }
 
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1f).testTag("games_loop_delete")) {
                     GameButton(
                         stringResource(R.string.games_delete), { if (live) update(play.delete(), run.motion) }, Modifier.fillMaxWidth(),

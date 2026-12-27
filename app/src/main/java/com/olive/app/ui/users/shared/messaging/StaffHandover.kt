@@ -87,20 +87,20 @@ internal fun StaffHandoverBar(
         // Only the message scrolls when the chat page caps the height, so the button always stays in view.
         Column(
             Modifier.padding(OliveSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
             Row(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
                 verticalAlignment = Alignment.Top,
             ) {
-                OliveShapeIcon(Icons.Outlined.Schedule, OliveTint.Gold, size = 36.dp, solid = true)
+                OliveShapeIcon(Icons.Outlined.Schedule, OliveTint.Gold, size = OliveSpace.section, solid = true)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
                     Text(
                         stringResource(
                             if (conversation.staffUid == currentUid) R.string.handover_staff_title else R.string.handover_title,
                         ),
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleLarge,
                         color = Ink,
                     )
                     Text(
@@ -112,7 +112,7 @@ internal fun StaffHandoverBar(
                                 else -> R.string.handover_bar_member
                             },
                         ),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = Ink,
                     )
                 }
@@ -153,22 +153,24 @@ internal fun StaffClockedOutPopup(session: SessionViewModel) {
     AlertDialog(
         onDismissRequest = { if (!saving) controller.dismissAnnouncement() },
         modifier = Modifier.testTag("staff_clocked_out_popup"),
-        icon = { OliveIconBadge(Icons.Outlined.Schedule, OliveTileColor.Honey, 40.dp) },
-        title = { Text(stringResource(R.string.handover_title), textAlign = TextAlign.Center) },
+        icon = { OliveIconBadge(Icons.Outlined.Schedule, OliveTileColor.Honey, OliveSpace.chapter) },
+        title = {
+            Text(stringResource(R.string.handover_title), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+        },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
-                Text(stringResource(R.string.handover_popup_body))
-                Text(stringResource(R.string.handover_new_staff_can_read))
+                Text(stringResource(R.string.handover_popup_body), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.handover_new_staff_can_read), style = MaterialTheme.typography.bodySmall)
                 HandoverError(session, handover, conversation.id)
             }
         },
         confirmButton = {
             Column(
                 Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Button(
@@ -225,7 +227,7 @@ private fun HandoverError(session: SessionViewModel, handover: StaffHandoverUiSt
     val nobodyAvailable = error == R.string.handover_nobody_available
     // Only the user's own Safe App has the hotline page.
     val hotlines = nobodyAvailable && session.accountRole == AccountRole.USER
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.xs)) {
         Text(
             stringResource(error),
             color = if (nobodyAvailable) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,

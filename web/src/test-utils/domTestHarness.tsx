@@ -143,7 +143,6 @@ export function createMockSession(overrides: Partial<SessionValue> = {}): Sessio
     path: "/",
     go: vi.fn(),
     phase: "safe",
-    personalLink: "https://yourolivebranch.ca/#token123456",
     hasEntryToken: false,
     profile: defaultProfile,
     history: emptyHistory(),

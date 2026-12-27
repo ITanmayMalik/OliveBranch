@@ -1,183 +1,181 @@
-/* Home: the plan, people to call, chats, a quick note and every tool. */
-.home-greeting { margin: 0 0 -1.25rem; font-size: clamp(1.35rem, 3vw, 1.9rem); font-weight: 800; letter-spacing: -0.03em; overflow-wrap: anywhere; }
-/* Documents, the plan, chats and a quick note: an even two by two at every width. */
-.home-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 1fr;
-  gap: 1rem;
-}
-.home-grid > * { min-width: 0; }
-.home-documents { background: var(--tint-sky); }
-.home-documents .button { align-self: flex-start; margin-top: auto; }
-.home-card { display: flex; flex-direction: column; gap: 0.75rem; padding: clamp(1.15rem, 2vw, 1.6rem); border-radius: 2.25rem; color: var(--ink); }
-:root .home-card h2, :root .home-page .safe-dashboard-section > h2 { margin: 0; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
-.home-card ul { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
-.home-card p { margin: 0; }
+/* Home: the gold plan card, support, white tiles, then a quick note, chats and phone lines. */
+:root .safe-shell .home-page { gap: var(--space-24); }
+.home-greeting { margin: 0; color: var(--ink); font-size: var(--text-24); font-weight: 700; letter-spacing: -0.015em; line-height: var(--line-24); overflow-wrap: anywhere; }
+.home-top, .home-bottom { display: grid; gap: var(--space-16); }
+.home-top > *, .home-bottom > * { min-width: 0; }
 
-/* Plan */
-:root .safe-shell.user-shell .home-page .safe-plan-feature {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-content: space-between;
-  align-items: center;
-  gap: 1.25rem;
-  margin: 0;
-  padding: clamp(1.25rem, 2.4vw, 2rem);
-  border: 0;
-  border-radius: 2.25rem 2.25rem 5.5rem 2.25rem;
-  background: var(--tint-mint);
-}
-:root .safe-shell.user-shell .home-page .safe-plan-feature h2 { font-size: clamp(1.6rem, 2.8vw, 2.4rem); font-weight: 800; letter-spacing: -0.03em; }
-:root .safe-shell.user-shell .home-page .safe-plan-feature p { margin: 0.35rem 0 0; color: var(--ink); font-size: 1.1rem; }
-.home-page .safe-plan-feature progress {
-  display: block;
-  width: min(100%, 22rem);
-  height: 0.85rem;
-  margin-top: 0.9rem;
-  overflow: hidden;
-  border: 0;
-  border-radius: var(--radius-pill);
+.home-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  padding: var(--space-24);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
   background: var(--white);
-  accent-color: var(--solid-mint);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
 }
-.home-page .safe-plan-feature progress::-webkit-progress-bar { background: var(--white); }
-.home-page .safe-plan-feature progress::-webkit-progress-value { border-radius: var(--radius-pill); background: var(--solid-mint); }
-.home-page .safe-plan-feature progress::-moz-progress-bar { border-radius: var(--radius-pill); background: var(--solid-mint); }
-.home-page .safe-plan-feature .button { margin-top: 1.15rem; }
-:root .safe-shell.user-shell .home-page .safe-plan-feature-mark { display: block; width: auto; height: auto; background: none; }
-.home-page .safe-plan-feature-mark .shape-mark { width: clamp(6rem, 12vw, 10.5rem); }
-:root .safe-shell .home-page .safe-plan-feature-mark .shape-mark > svg { width: 100%; height: 100%; }
-:root .safe-shell .home-page .safe-plan-feature-mark .shape-mark span svg { width: 3.25rem; height: 3.25rem; }
-@media (min-width: 60.01rem) { :root .safe-shell .home-page .safe-plan-feature-mark .shape-mark span svg { width: 5rem; height: 5rem; } }
-.home-plan-sections { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0; padding: 0 2.5rem 0 0; list-style: none; }
+:root .home-page :is(.home-card, .home-plan) > h2 { margin: 0; font-size: var(--text-20); font-weight: 700; letter-spacing: -0.01em; line-height: var(--line-20); }
+.home-card p { margin: 0; color: var(--muted); font-size: var(--text-16); line-height: var(--line-16); }
+.home-card > .text-link { align-self: flex-start; min-height: var(--space-48); font-size: var(--text-16); line-height: var(--line-16); font-weight: 600; }
+
+/* Plan. The branch sits at the end of the card, so the words keep to the start. */
+.home-page .home-plan { display: flex; flex-direction: column; gap: var(--space-16); }
+.home-plan-main { width: min(100%, 21rem); }
+.home-plan-main > * { display: block; margin: 0; }
+.home-plan-main > .home-plan-count:not(.is-words) { display: inline-block; margin-inline-end: var(--space-8); }
+.home-plan-count + span { display: inline-block; }
+.home-plan-count { color: var(--gold-text); font-size: var(--text-40); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: var(--line-40); }
+.home-plan-count.is-words { font-size: var(--text-28); line-height: var(--line-28); }
+.home-plan-main > :is(span:not(.home-plan-spoken), p) { color: var(--muted); font-size: var(--text-16); line-height: var(--line-16); }
+.home-plan-main > .home-plan-progress { display: flex; align-items: center; gap: var(--space-12); margin-top: var(--space-16); }
+.home-plan-progress > b { color: var(--gold-text); font-size: var(--text-16); font-variant-numeric: tabular-nums; line-height: var(--line-16); }
+.home-plan-bar { display: flex; flex: 1; gap: var(--space-4); }
+.home-plan-bar > i { position: relative; flex: 1; height: var(--space-8); overflow: hidden; border-radius: var(--radius-pill); background: var(--gold-todo); }
+.home-plan-bar > i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  inset-inline-end: auto;
+  width: calc(var(--part) * 100%);
+  border-radius: inherit;
+  background: var(--gold-done);
+}
+.home-plan-sections { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: 0; padding: 0; list-style: none; }
 .home-plan-sections li {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.8rem;
+  gap: var(--space-8);
+  padding: var(--space-4) var(--space-12);
+  border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   background: var(--white);
   color: var(--ink);
-  font-size: 0.88rem;
-  font-weight: 600;
+  font-size: var(--text-14);
+  line-height: var(--line-14);
 }
-.home-plan-sections li[data-done="true"] { background: var(--solid-mint); color: var(--white); }
-/* On a phone only the checklists with steps left are listed. */
-@media (max-width: 40rem) {
-  .home-plan-sections li[data-done="true"] { display: none; }
-  .home-page .safe-plan-feature-mark .shape-mark { width: 5rem; }
-  :root .safe-shell .home-page .safe-plan-feature-mark .shape-mark span svg { width: 2.5rem; height: 2.5rem; }
+.home-plan-sections b { color: var(--gold-text); font-variant-numeric: tabular-nums; }
+.home-plan-sections svg { flex: none; color: var(--gold-text); }
+.home-plan > .button { align-self: flex-start; margin-top: auto; }
+
+/* Heard by screen readers as one sentence. */
+.home-plan-spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Support: one main button, then two in the soft colour of their topic, spread over the height of the gold card. */
+.home-support { justify-content: space-between; }
+.home-support > .button { flex: 1 0 auto; width: 100%; max-height: var(--space-64); text-decoration: none; }
+:root .home-support > .home-topic {
+  --btn-bg: var(--tint-sky);
+  --btn-fg: var(--solid-sky);
+  --btn-line: color-mix(in srgb, var(--solid-sky) 55%, transparent);
+  --btn-hover: color-mix(in srgb, var(--solid-sky) 10%, var(--tint-sky));
+}
+:root .home-support > .home-topic[data-topic="danger"] {
+  --btn-bg: var(--tint-rose);
+  --btn-fg: var(--solid-rose);
+  --btn-line: color-mix(in srgb, var(--solid-rose) 55%, transparent);
+  --btn-hover: color-mix(in srgb, var(--solid-rose) 10%, var(--tint-rose));
 }
 
-/* People to call */
-.home-call { background: var(--tint-rose); }
-.home-call-urgent {
+/* Tiles: six columns shared by three across, or by two across on a very narrow screen. */
+.home-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-16); }
+.home-tile {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  min-height: 3.25rem;
-  border-radius: var(--radius-pill);
-  background: var(--danger);
-  color: var(--on-danger);
-  font-weight: 700;
-  text-decoration: none;
-}
-.home-call-urgent:hover { background: var(--danger-hover); color: var(--on-danger); }
-.home-call li a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-height: 3.5rem;
-  padding: 0.5rem 1rem;
-  border-radius: 1.4rem;
-  background: var(--white);
-  color: var(--ink);
-  text-decoration: none;
-}
-.home-call li a:hover { background: var(--soft); }
-.home-call li span { display: grid; min-width: 0; }
-.home-call li small { color: var(--muted); font-size: 0.82rem; }
-.home-call li b { flex: none; color: var(--solid-rose); }
-.home-call > .text-link { align-self: flex-start; min-height: 2.75rem; color: var(--ink); font-weight: 700; }
-
-/* Chats */
-.home-chats { background: var(--tint-lilac); }
-.home-chats .button { align-self: flex-start; }
-.home-chats li button {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  width: 100%;
-  min-height: 3.75rem;
-  padding: 0.5rem 1rem 0.5rem 0.6rem;
-  border: 0;
-  border-radius: 1.6rem;
-  background: var(--white);
-  color: var(--ink);
-  text-align: start;
-  cursor: pointer;
-}
-.home-chats li button:hover { background: var(--soft); }
-.home-chats li strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.home-chats li time { flex: none; color: var(--muted); font-size: 0.85rem; }
-
-/* Quick note */
-.home-note { background: var(--tint-sun); }
-:root .safe-shell .home-note .note-quick-add { display: flex; flex: 1; flex-direction: column; align-items: stretch; gap: 0.75rem; margin: 0; padding: 0; border: 0; background: none; }
-:root .safe-shell .home-note textarea { flex: 1; width: 100%; min-height: 7rem; padding: 0.9rem 1.1rem; border-radius: 1.6rem; background: var(--white); resize: none; }
-.home-note .button { align-self: flex-end; }
-
-/* Tools */
-:root .safe-shell .home-page { gap: 2.25rem; }
-.home-page > .page-guide { margin-top: 0; }
-:root .safe-shell.user-shell .home-page .safe-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-top: 0.9rem; }
-:root .safe-shell.user-shell .home-page .safe-task {
-  display: flex;
+  grid-column: span 2;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.2rem;
-  min-height: 0;
-  padding: 1.1rem;
-  border: 0;
-  border-radius: 2rem;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-16);
+  border: 1px solid var(--line);
+  border-radius: 22px;
   background: var(--white);
+  color: var(--ink);
   text-align: start;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: transform 160ms var(--ease-arrive), border-color 160ms;
 }
-:root .safe-shell.user-shell .home-page .safe-task:hover { background: var(--soft); }
-.home-page .safe-task .shape-mark { margin-bottom: 0.75rem; }
-.home-page .safe-task small { color: var(--muted); font-size: 0.9rem; font-weight: 500; }
-.home-page .safe-task-arrow { display: none; }
-@media (min-width: 60.01rem) {
-  :root .safe-shell.user-shell .home-page .safe-shortcuts { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; }
-  :root .safe-shell.user-shell .home-page .safe-task { padding: 1.35rem; }
-  :root .home-page .safe-task:nth-child(odd) { border-end-end-radius: 4rem; }
-  :root .home-page .safe-task:nth-child(even) { border-start-end-radius: 4rem; }
+.home-tiles[data-count="5"] > .home-tile:nth-child(-n + 2) { grid-column: span 3; }
+.home-tile > .shape-mark { width: var(--space-48); margin-bottom: var(--space-8); transition: transform 160ms var(--ease-arrive); }
+.home-tile > strong { font-size: var(--text-16); font-weight: 700; line-height: var(--line-16); overflow-wrap: anywhere; }
+.home-tile > small { font-size: var(--text-14); font-weight: 500; line-height: var(--line-14); overflow-wrap: anywhere; }
+.home-tile > small[data-tint="rose"] { color: var(--solid-rose); }
+.home-tile > small[data-tint="sky"] { color: var(--solid-sky); }
+.home-tile > small[data-tint="sun"] { color: var(--solid-sun); }
+.home-tile > small[data-tint="lilac"] { color: var(--solid-lilac); }
+.home-tile:hover { border-color: var(--control-outline); }
+.home-tile:active { transform: translateY(1.5px) scale(0.96); }
+.home-tile:active > .shape-mark { transform: scale(0.92) rotate(-6deg); }
+@media (max-width: 28rem) {
+  .home-card, .home-page .home-plan { padding: var(--space-16); }
+  .home-tile { padding-inline: var(--space-12); }
+}
+@media (max-width: 24rem) {
+  .home-tiles > .home-tile { grid-column: span 3; }
+  .home-tiles[data-count="5"] > .home-tile:first-child { grid-column: 1 / -1; }
 }
 
-@media (max-width: 40rem) {
-  .home-grid { gap: 0.6rem; grid-auto-rows: auto; }
-  .home-grid > .home-card, :root .safe-shell.user-shell .home-page .home-grid > .safe-plan-feature {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-start;
-    gap: 0.5rem;
-    padding: 0.8rem;
-    border-radius: 1.4rem;
-  }
-  :root .home-grid h2, :root .safe-shell.user-shell .home-page .home-grid > .safe-plan-feature h2 { font-size: 1.05rem; overflow-wrap: anywhere; }
-  .home-grid p, :root .safe-shell.user-shell .home-page .home-grid > .safe-plan-feature p { font-size: 0.9rem; }
-  :root .safe-shell .home-grid .button { padding-inline: 0.7rem; font-size: 0.85rem; white-space: normal; }
-  .home-grid .safe-plan-feature-copy { display: flex; flex: 1; flex-direction: column; align-items: flex-start; }
-  .home-grid .safe-plan-feature .button { margin-top: auto; }
-  :root .safe-shell.user-shell .home-page .home-grid .safe-plan-feature-mark,
-  .home-grid .home-plan-sections, .home-grid .home-chats .avatar, .home-grid .home-chats time { display: none; }
-  .home-grid .home-chats li button { min-height: 2.75rem; padding: 0.3rem 0.6rem; }
-  :root .safe-shell .home-grid .home-note textarea { min-height: 4.5rem; padding: 0.6rem 0.7rem; border-radius: 1rem; }
+/* Rows of chats and phone lines, divided by fine lines. */
+.home-rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.home-rows > li + li { border-top: 1px solid var(--line); }
+.home-rows :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  width: 100%;
+  min-height: var(--space-64);
+  padding: var(--space-8) 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
 }
-/* Checklist chips stay small. */
-.home-grid .home-plan-sections { gap: 0.3rem; padding: 0; }
-.home-grid .home-plan-sections li { padding: 0.15rem 0.55rem; font-size: 0.75rem; }
+.home-rows :is(a, button):hover strong { text-decoration: underline; }
+.home-rows a > span:last-child { display: grid; flex: 1; min-width: 0; }
+.home-rows strong { min-width: 0; font-size: var(--text-16); font-weight: 600; line-height: var(--line-16); overflow-wrap: anywhere; }
+.home-rows small { color: var(--muted); font-size: var(--text-14); line-height: var(--line-14); overflow-wrap: anywhere; }
+.home-rows .shape-mark { width: var(--space-40); }
+.home-chats .home-rows strong { flex: 1; }
+:root .safe-shell.user-shell .home-chats .chat-avatar { width: var(--space-40); height: var(--space-40); font-size: var(--text-16); line-height: var(--line-16); }
+.home-chats time { flex: none; color: var(--muted); font-size: var(--text-14); line-height: var(--line-14); }
+.home-chats > .button { align-self: flex-start; }
+
+/* Quick note */
+:root .safe-shell .home-note .note-quick-add { display: flex; flex: 1; flex-direction: column; align-items: stretch; gap: var(--space-16); margin: 0; padding: 0; border: 0; background: none; }
+:root .safe-shell .home-note textarea { flex: 1; width: 100%; min-height: 6rem; max-height: none; padding: var(--space-12) var(--space-16); border: 1px solid var(--control-outline); border-radius: var(--radius-control); background: var(--white); resize: none; }
+.home-note .button { align-self: flex-end; }
+
+.home-page > .page-guide { margin-top: var(--space-8); }
+
+@media (min-width: 44rem) {
+  .home-top { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  .home-bottom { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-bottom > .home-lines { grid-column: 1 / -1; }
+}
+@media (min-width: 70rem) {
+  .home-tiles, .home-tiles[data-count] { grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+  .home-tiles[data-count] > .home-tile:nth-child(n) { grid-column: auto; }
+  .home-bottom { grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+  .home-bottom > .home-lines { grid-column: auto; }
+}
+/* On a phone 911 and the hotlines share one line, as in the phone app. */
+@media (max-width: 43.99rem) {
+  .home-greeting { font-size: var(--text-20); line-height: var(--line-20); }
+  .home-top, .home-bottom { gap: var(--space-16); }
+  .home-tiles { gap: var(--space-8); }
+  .home-support { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); }
+  .home-support > :is(h2, .button:not(.home-topic)) { grid-column: 1 / -1; }
+  :root .home-page .home-support > h2 { margin-bottom: var(--space-8); }
+  .home-support > .home-topic { padding-inline: var(--space-12); }
+}
+
+/* Cards arrive one after another, once. */
+@media (prefers-reduced-motion: no-preference) {
+  .home-top > *, .home-tile, .home-bottom > * { animation: home-arrive 420ms var(--ease-arrive) calc(var(--order) * 45ms) backwards; }
+  .home-plan-bar > i::before { animation: home-fill 450ms var(--ease-arrive) 200ms backwards; }
+}
+@keyframes home-arrive { from { opacity: 0; transform: translateY(1.5rem) scale(0.97); } }
+@keyframes home-fill { from { width: 0; } }

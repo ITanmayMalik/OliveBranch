@@ -96,7 +96,7 @@ private val ToggleSize = 56.dp
 private const val RowStaggerMillis = 32
 
 /** Space the '+' button adds under itself, above the caller's offset. */
-private val ToggleLift = 4.dp
+private val ToggleLift = OliveSpace.xs
 
 /**
  * Renders the circular '+' trigger and its ultra-round pop-up menu card.
@@ -115,7 +115,7 @@ internal fun BoxScope.OliveQuickMenuOverlay(
     toggleTag: String,
     listTag: String,
     items: List<OliveQuickMenuItem>,
-    bottomOffset: Dp = 8.dp,
+    bottomOffset: Dp = OliveSpace.sm,
     menuClearance: Dp = 72.dp,
     topClearance: Dp = 0.dp,
 ) {
@@ -197,7 +197,7 @@ internal fun BoxScope.OliveQuickMenuOverlay(
             color = ElevatedPaper,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(OliveSpace.sm)) {
                 items.forEachIndexed { index, item ->
                     // The row nearest the button lands first and the others stack on top of it.
                     val wait = (items.lastIndex - index) * RowStaggerMillis
@@ -210,7 +210,7 @@ internal fun BoxScope.OliveQuickMenuOverlay(
                                 slideInVertically(tween(300, wait, OliveArrive)) { it / 3 },
                         exit = ExitTransition.None,
                     ) {
-                        Box(Modifier.padding(top = if (index == 0) 0.dp else 8.dp)) {
+                        Box(Modifier.padding(top = if (index == 0) 0.dp else OliveSpace.sm)) {
                             OliveQuickMenuRow(
                                 item, if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier,
                             ) {
@@ -255,7 +255,7 @@ internal fun BoxScope.OliveQuickMenuOverlay(
                 stateDescription = toggleState
             },
     ) {
-        Icon(Icons.Outlined.Add, null, Modifier.size(30.dp).graphicsLayer { rotationZ = rotation.value })
+        Icon(Icons.Outlined.Add, null, Modifier.size(OliveSpace.section).graphicsLayer { rotationZ = rotation.value })
     }
 }
 
@@ -281,23 +281,23 @@ private fun OliveQuickMenuRow(item: OliveQuickMenuItem, modifier: Modifier = Mod
             .walkthroughTarget(item.testTag).testTag(item.testTag),
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                .padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
+            Modifier.fillMaxWidth().heightIn(min = OliveSpace.control)
+                .padding(OliveSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
-            OliveShapeIcon(item.icon, family, size = 44.dp, solid = item.emergency && item.enabled)
+            OliveShapeIcon(item.icon, family, size = OliveSpace.chapter, solid = item.emergency && item.enabled)
             Text(
                 stringResource(item.labelRes),
                 Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (item.emergency) FontWeight.Bold else FontWeight.SemiBold,
                 color = content,
             )
             Icon(
                 Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 null,
-                Modifier.size(20.dp),
+                Modifier.size(OliveSpace.xl),
                 tint = content,
             )
         }

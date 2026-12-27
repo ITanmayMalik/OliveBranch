@@ -273,7 +273,7 @@ internal fun CallIdentity(
             OliveAvatar(name, size = avatar, symbol = symbol)
         }
     }
-    Spacer(Modifier.height(OliveSpace.md))
+    Spacer(Modifier.height(OliveSpace.lg))
     CallWords(name, status, detail, isError, connected, small = false, align = TextAlign.Center)
 }
 
@@ -299,7 +299,6 @@ private fun CallWords(
         color = Color.White,
         style = if (small) type.titleLarge else type.headlineLarge,
         textAlign = align,
-        fontWeight = FontWeight.Bold,
         modifier = Modifier.semantics { heading() },
     )
     Spacer(Modifier.height(OliveSpace.xs))
@@ -308,14 +307,14 @@ private fun CallWords(
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
         if (isError) Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(20.dp), tint = CallPalette.Alert)
-        CallStatusText(status, isError, type.titleMedium, Modifier.weight(1f, fill = false), align)
+        CallStatusText(status, isError, type.labelLarge, Modifier.weight(1f, fill = false), align)
     }
     if (!detail.isNullOrBlank()) {
         Spacer(Modifier.height(OliveSpace.xs))
         Text(
             detail,
             color = Color.White.copy(alpha = .86f),
-            style = if (connected && !small) type.headlineMedium else type.bodyLarge,
+            style = if (connected && !small) type.headlineMedium else type.bodySmall,
             fontWeight = if (connected && !small) FontWeight.SemiBold else FontWeight.Normal,
             textAlign = align,
             modifier = Modifier.testTag("call_detail"),
@@ -390,7 +389,7 @@ internal fun CallAction(
 ) {
     // As wide as the longest word, so captions never break inside a word or get cut off.
     Column(
-        modifier.padding(horizontal = 3.dp).widthIn(min = minWidth).width(IntrinsicSize.Min),
+        modifier.padding(horizontal = OliveSpace.xs).widthIn(min = minWidth).width(IntrinsicSize.Min),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val change = if (rememberCallMotion()) tween<Color>(220) else snap<Color>()
@@ -414,14 +413,14 @@ internal fun CallAction(
                 disabledContentColor = Color.White.copy(alpha = .60f),
             ),
             contentPadding = PaddingValues(0.dp),
-        ) { Icon(icon, null, Modifier.size(if (size > 60.dp) 30.dp else 24.dp)) }
+        ) { Icon(icon, null, Modifier.size(if (size > 64.dp) OliveSpace.section else OliveSpace.xl)) }
         Spacer(Modifier.height(OliveSpace.sm))
         Text(
             label,
             modifier = Modifier.clearAndSetSemantics { }.then(
                 if (overVideo) Modifier
                     .background(CallPalette.Scrim, OlivePill)
-                    .padding(horizontal = OliveSpace.sm, vertical = 2.dp)
+                    .padding(horizontal = OliveSpace.sm, vertical = OliveSpace.xs)
                 else Modifier,
             ),
             color = Color.White,

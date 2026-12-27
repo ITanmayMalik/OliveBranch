@@ -31,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -73,7 +72,7 @@ private fun Modifier.oliveLift(shape: Shape, enabled: Boolean, source: MutableIn
     if (LocalOliveCover.current) return this
     val pressed by source.collectIsPressedAsState()
     // The light upper edge is only needed where shadows cannot be seen.
-    return defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+    return defaultMinSize(minWidth = OliveSpace.control, minHeight = OliveSpace.control)
         .oliveLayer(OliveLevel.Group, shape, pressed || !enabled, rim = enabled && LocalOliveDark.current)
 }
 
@@ -86,7 +85,7 @@ private fun OliveBusyContent(content: @Composable RowScope.() -> Unit) {
             Modifier.graphicsLayer { alpha = .01f }, horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically, content = content,
         )
-        CircularProgressIndicator(Modifier.size(22.dp), color = LocalContentColor.current, strokeWidth = 2.5.dp)
+        CircularProgressIndicator(Modifier.size(OliveSpace.xl), color = LocalContentColor.current, strokeWidth = 2.5.dp)
     }
 }
 
@@ -129,7 +128,7 @@ private fun oliveOutlinedBorder(enabled: Boolean): BorderStroke =
 /** Fills the whole 48dp touch target unless the caller already chose a height. */
 @Composable
 private fun Modifier.oliveButtonSize(): Modifier =
-    if (LocalOliveCover.current) this else defaultMinSize(minHeight = 48.dp)
+    if (LocalOliveCover.current) this else defaultMinSize(minHeight = OliveSpace.control)
 
 /**
  * Renders an elevated Olive button with themed press animations.
@@ -497,7 +496,7 @@ internal fun LoadingSkeleton(
     val label = stringResource(R.string.ui_loading)
     Column(
         modifier.testTag("loading_skeleton").semantics { contentDescription = label }.skeletonPulse(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
     ) {
         when (layout) {
             SkeletonLayout.Conversation -> repeat(rows) { index ->
@@ -509,7 +508,7 @@ internal fun LoadingSkeleton(
             }
             SkeletonLayout.ChatList, SkeletonLayout.TicketList, SkeletonLayout.Contacts -> repeat(rows) {
                 SkeletonCard {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
                         val contact = layout == SkeletonLayout.Contacts
                         SkeletonBlock(Modifier.size(if (contact) 24.dp else 40.dp),
                             if (layout == SkeletonLayout.ChatList) CircleShape else MaterialTheme.shapes.small)
@@ -520,7 +519,7 @@ internal fun LoadingSkeleton(
             }
             SkeletonLayout.Documents -> repeat(rows) {
                 SkeletonCard {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
                         SkeletonBlock(Modifier.width(34.dp).height(44.dp))
                         SkeletonLines(.68f, .42f, modifier = Modifier.weight(1f))
                         SkeletonBlock(Modifier.size(24.dp), CircleShape)
@@ -540,7 +539,7 @@ internal fun LoadingSkeleton(
                 SkeletonLines(.40f, height = 14.dp)
                 SkeletonBlock(Modifier.fillMaxWidth().height(8.dp), CircleShape)
                 repeat(3) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
                         SkeletonBlock(Modifier.size(19.dp))
                         SkeletonLines(.75f, height = 10.dp)
                     }
@@ -553,15 +552,15 @@ internal fun LoadingSkeleton(
                 }
             }
             SkeletonLayout.History -> repeat(rows) { index ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                     ) {
                         SkeletonBlock(Modifier.size(12.dp), CircleShape)
                         if (index < rows - 1) SkeletonBlock(Modifier.width(2.dp).height(37.dp))
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                         SkeletonLines(.29f, height = 9.dp)
                         SkeletonLines(.66f, .84f)
                     }
@@ -569,7 +568,7 @@ internal fun LoadingSkeleton(
             }
             SkeletonLayout.Accounts, SkeletonLayout.StaffWorkload -> repeat(rows) {
                 SkeletonCard {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
                         SkeletonBlock(Modifier.size(32.dp), CircleShape)
                         SkeletonLines(.55f, .73f, modifier = Modifier.weight(1f))
                         SkeletonBlock(Modifier.width(47.dp).height(19.dp), CircleShape)
@@ -596,21 +595,21 @@ internal fun LoadingSkeleton(
                 }
             }
             SkeletonLayout.SupportAssignment -> SkeletonCard {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
                     SkeletonBlock(Modifier.size(46.dp), CircleShape)
                     SkeletonLines(.75f, .53f, modifier = Modifier.weight(1f))
                 }
             }
             SkeletonLayout.NearbySupport -> Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
                 SkeletonBlock(Modifier.size(14.dp), CircleShape)
                 SkeletonBlock(Modifier.width(112.dp).height(24.dp), CircleShape)
             }
             SkeletonLayout.Directions -> Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(OliveSpace.md),
             ) {
                 val foreground = LocalContentColor.current.copy(alpha = .32f)
                 SkeletonBlock(Modifier.size(28.dp), CircleShape, foreground)
@@ -685,7 +684,7 @@ internal fun LoadingSkeleton(
                     .heightIn(max = 360.dp).fillMaxWidth().aspectRatio(.72f),
             ) {
                 SkeletonLines(.70f, height = 15.dp)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(OliveSpace.sm))
                 repeat(3) { SkeletonLines(.94f, .87f, .61f) }
             }
             SkeletonLayout.TextDocument -> SkeletonCard {
@@ -719,7 +718,7 @@ private fun SkeletonCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+        Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm), content = content)
     }
 }
 
@@ -736,7 +735,7 @@ private fun SkeletonLines(
     modifier: Modifier = Modifier,
     height: Dp = 11.dp,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         widths.forEach { width -> SkeletonBlock(Modifier.fillMaxWidth(width).height(height)) }
     }
 }
@@ -748,12 +747,12 @@ private fun SkeletonLines(
  */
 @Composable
 private fun MetricRow(columns: Int, compact: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         repeat(columns) {
             SkeletonCard(Modifier.weight(1f)) {
                 if (compact) Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 ) {
                     SkeletonBlock(Modifier.size(width = 30.dp, height = 20.dp))
                     SkeletonLines(.85f, modifier = Modifier.weight(1f), height = 9.dp)
@@ -771,7 +770,7 @@ private fun MetricRow(columns: Int, compact: Boolean = false) {
  */
 @Composable
 private fun SkeletonActions(count: Int) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         repeat(count) { SkeletonBlock(Modifier.weight(1f).height(32.dp), CircleShape) }
     }
 }
@@ -781,7 +780,7 @@ private fun SkeletonActions(count: Int) {
  */
 @Composable
 private fun FoodResultPlaceholder() {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
         SkeletonLines(.72f, .46f, modifier = Modifier.weight(1f))
         SkeletonBlock(Modifier.width(37.dp).height(16.dp))
         SkeletonBlock(Modifier.size(27.dp), CircleShape)
@@ -797,7 +796,7 @@ private fun FitnessChartPlaceholder() {
         SkeletonLines(.40f, height = 15.dp)
         Row(
             Modifier.fillMaxWidth().height(88.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             verticalAlignment = Alignment.Bottom,
         ) {
             repeat(7) { SkeletonBlock(Modifier.weight(1f).fillMaxHeight(.54f)) }
@@ -828,10 +827,10 @@ internal fun SkeletonBlock(
 internal fun SecureFileOpeningIndicator(modifier: Modifier = Modifier) {
     Row(
         modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        CircularProgressIndicator(Modifier.size(OliveSpace.xl), strokeWidth = 2.dp)
         Text(stringResource(R.string.documents_opening_securely), style = MaterialTheme.typography.labelLarge)
     }
 }

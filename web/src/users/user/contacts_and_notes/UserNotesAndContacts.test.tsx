@@ -123,6 +123,8 @@ describe("UserNotesPage, UserContactsPage, and IncidentLocationPicker", () => {
 
     renderWithSession(<Contacts />, { profile, saveProfile });
     expect(screen.getByText("Jordan")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Call Jordan" }).getAttribute("href")).toBe("tel:5550100");
+    expect(screen.getByRole("link", { name: "Message Jordan" }).getAttribute("href")).toBe("sms:5550100");
 
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(saveProfile).toHaveBeenCalled());

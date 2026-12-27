@@ -284,7 +284,7 @@ private fun ContactCard(
         Column(Modifier.padding(start = OliveSpace.md, end = OliveSpace.md, top = OliveSpace.md, bottom = OliveSpace.xs)) {
             Row(horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
                 OliveAvatar(contact.name, size = 48.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                         Text(
                             contact.name,
@@ -352,7 +352,7 @@ private fun SafeToStayBadge(contact: SafeContact, tint: OliveTint, enabled: Bool
                 .background(if (on) tint.solid else Color.Transparent)
                 .border(1.dp, tint.solid, OlivePill)
                 .indication(source, LocalIndication.current)
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
         ) {
@@ -370,7 +370,7 @@ private fun SafeToStayBadge(contact: SafeContact, tint: OliveTint, enabled: Bool
 /** A small icon with one way to reach the person. */
 @Composable
 private fun ContactLine(icon: ImageVector, text: String, tint: OliveTint) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(icon, null, Modifier.padding(top = 2.dp).size(16.dp), tint.solid)
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }

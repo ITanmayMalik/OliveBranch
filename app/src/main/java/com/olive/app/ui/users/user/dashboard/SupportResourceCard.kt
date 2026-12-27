@@ -3,7 +3,9 @@ package com.olive.app.ui.users.user.dashboard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -47,18 +50,24 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.safety.HotlineResource
 import com.olive.app.data.safety.HotlineResourceKind
+import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveCard
-import com.olive.app.ui.shared.OliveChip
-import com.olive.app.ui.shared.OliveIconBadge
 import com.olive.app.ui.shared.OliveFilledTonalButton
 import com.olive.app.ui.shared.OliveOutlinedButton
-import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.OliveTint
+import com.olive.app.ui.shared.oliveCorners
+import com.olive.app.ui.shared.oliveReadableTint
+import com.olive.app.ui.shared.oliveTintWash
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveIconButton as IconButton
+
+private val HotlineCardShape = oliveCorners(14.dp)
+private val HotlineControlShape = oliveCorners(12.dp)
+private val HotlineChipShape = oliveCorners(10.dp)
+private val HotlineIconShape = oliveCorners(10.dp)
 
 /**
  * Shows a support directory entry with its type, availability, contact details and clear call, text and website buttons.
@@ -69,6 +78,7 @@ import com.olive.app.ui.shared.OliveIconButton as IconButton
  * @param onOpen Opens the dialer (true), or the website or text message (false), for the given value.
  * @param onNavigate Runs when the user chooses to start navigation, or null when there is no address.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HotlineResourceCard(
     resource: HotlineResource,
@@ -85,17 +95,31 @@ internal fun HotlineResourceCard(
         HotlineResourceKind.Counseling -> Icons.Outlined.Psychology to OliveTileColor.Teal
         HotlineResourceKind.CrisisService -> Icons.Outlined.HealthAndSafety to colors.error
     }
-    OliveCard(Modifier.fillMaxWidth().testTag("hotline_${resource.id}")) {
-        Column(Modifier.padding(OliveSpace.md), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+    OliveCard(Modifier.fillMaxWidth().testTag("hotline_${resource.id}"), shape = HotlineCardShape) {
+        Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.lg)) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
-                OliveIconBadge(kindIcon, kindColor, 52.dp)
+                val iconWash = oliveTintWash(kindColor, ElevatedPaper)
+                Box(
+                    Modifier
+                        .size(OliveSpace.chapter)
+                        .clip(HotlineIconShape)
+                        .background(iconWash),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = kindIcon,
+                        contentDescription = null,
+                        tint = oliveReadableTint(kindColor, iconWash),
+                        modifier = Modifier.size(OliveSpace.xl),
+                    )
+                }
                 Column(
                     Modifier.weight(1f).semantics(mergeDescendants = true) {},
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                 ) {
                     Text(
                         resource.name,
@@ -128,12 +152,11 @@ internal fun HotlineResourceCard(
 
             Column(
                 Modifier.semantics(mergeDescendants = true) {},
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
                 Text(
                     resource.phone,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
                     color = colors.primary,
                 )
                 if (resource.textNumber.isNotBlank()) {
@@ -147,55 +170,47 @@ internal fun HotlineResourceCard(
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                     verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
                 ) {
-                    OliveChip(hotlineKindLabel(resource.kind), tint = kindColor)
+                    HotlineChip(
+                        label = hotlineKindLabel(resource.kind),
+                        containerColor = colors.surfaceVariant,
+                        contentColor = colors.onSurfaceVariant,
+                    )
                     if (resource.is247) {
                         val description = stringResource(R.string.hotline_available_247)
-                        OliveChip(
-                            stringResource(R.string.support_badge_247),
+                        HotlineChip(
+                            label = stringResource(R.string.support_badge_247),
+                            containerColor = OliveTint.Olive.soft,
+                            contentColor = OliveTint.Olive.solid,
                             modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(description) },
                             icon = Icons.Outlined.Schedule,
-                            tint = OliveTileColor.Leaf,
                         )
                     }
                     if (resource.hours.isNotBlank()) {
-                        // Opening hours sit in a sky pill so they are easy to spot before a call.
-                        Row(
-                            Modifier.clip(OlivePill).background(OliveTint.Sky.soft)
-                                .padding(horizontal = 10.dp, vertical = OliveSpace.xs),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            Icon(
-                                Icons.Outlined.Schedule,
-                                contentDescription = null,
-                                tint = OliveTint.Sky.solid,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                stringResource(R.string.resource_hours, resource.hours),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = OliveTint.Sky.solid,
-                            )
-                        }
+                        HotlineChip(
+                            label = stringResource(R.string.resource_hours, resource.hours),
+                            containerColor = colors.surfaceVariant,
+                            contentColor = colors.onSurfaceVariant,
+                            icon = Icons.Outlined.Schedule,
+                        )
                     }
                 }
-                Text(resource.description, style = MaterialTheme.typography.bodyMedium)
+                Text(resource.description, style = MaterialTheme.typography.bodyLarge)
                 if (resource.address.isNotBlank()) {
                     Row(
                         verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                     ) {
                         Icon(
                             Icons.Outlined.LocationOn,
                             contentDescription = null,
                             tint = Muted,
-                            modifier = Modifier.size(18.dp).padding(top = 2.dp),
+                            modifier = Modifier.size(OliveSpace.lg).padding(top = 2.dp),
                         )
                         SelectionContainer {
                             Text(
                                 stringResource(R.string.support_address_label, resource.address),
                                 style = MaterialTheme.typography.bodySmall,
+                                color = Muted,
                             )
                         }
                     }
@@ -205,9 +220,10 @@ internal fun HotlineResourceCard(
             val callLabel = stringResource(R.string.v4_resource_call_label, resource.name, resource.phone)
             Button(
                 onClick = { onOpen(resource.phoneUri, true) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)
+                shape = HotlineControlShape,
+                modifier = Modifier.fillMaxWidth().heightIn(min = OliveSpace.control)
                     .testTag("hotline_call_${resource.id}").semantics { contentDescription = callLabel },
-            ) { ResourceAction(Icons.Outlined.Phone, stringResource(R.string.v4_resource_call), large = true) }
+            ) { ResourceAction(Icons.Outlined.Phone, stringResource(R.string.v4_resource_call)) }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                 verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
@@ -216,32 +232,68 @@ internal fun HotlineResourceCard(
                     val textLabel = stringResource(R.string.v4_resource_text_label, resource.name, resource.textNumber)
                     OliveFilledTonalButton(
                         onClick = { onOpen("smsto:" + resource.textNumber.filter { it.isDigit() || it == '+' }, false) },
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("hotline_text_${resource.id}")
+                        shape = HotlineControlShape,
+                        modifier = Modifier.heightIn(min = OliveSpace.control).testTag("hotline_text_${resource.id}")
                             .semantics { contentDescription = textLabel },
                     ) { ResourceAction(Icons.AutoMirrored.Outlined.Message, stringResource(R.string.v4_resource_text)) }
                 }
                 val websiteLabel = stringResource(R.string.v4_resource_website_label, resource.name)
                 OliveOutlinedButton(
                     onClick = { onOpen(resource.website, false) },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("hotline_website_${resource.id}")
+                    shape = HotlineControlShape,
+                    modifier = Modifier.heightIn(min = OliveSpace.control).testTag("hotline_website_${resource.id}")
                         .semantics { contentDescription = websiteLabel },
                 ) { ResourceAction(Icons.Outlined.Public, stringResource(R.string.v4_resource_website)) }
                 if (onNavigate != null) OliveOutlinedButton(
                     onClick = onNavigate,
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("hotline_route_${resource.id}"),
+                    shape = HotlineControlShape,
+                    modifier = Modifier.heightIn(min = OliveSpace.control).testTag("hotline_route_${resource.id}"),
                 ) { ResourceAction(Icons.Outlined.Navigation, stringResource(R.string.support_route_on_map)) }
             }
         }
     }
 }
 
+/** Quiet metadata chip with modest corners for hotline cards. */
+@Composable
+private fun HotlineChip(
+    label: String,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+) {
+    Row(
+        modifier
+            .clip(HotlineChipShape)
+            .background(containerColor)
+            .padding(horizontal = OliveSpace.sm, vertical = OliveSpace.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OliveSpace.xs),
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(OliveSpace.lg),
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = contentColor,
+        )
+    }
+}
+
 /** Icon and label inside one of the entry's buttons. */
 @Composable
-private fun ResourceAction(icon: ImageVector, label: String, large: Boolean = false) {
-    Icon(icon, null, Modifier.size(if (large) 26.dp else 22.dp))
+private fun ResourceAction(icon: ImageVector, label: String) {
+    Icon(icon, null, Modifier.size(OliveSpace.xl))
     Spacer(Modifier.width(OliveSpace.sm))
-    if (large) Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-    else Text(label)
+    Text(label, style = MaterialTheme.typography.labelLarge)
 }
 
 /**
@@ -251,12 +303,16 @@ private fun ResourceAction(icon: ImageVector, label: String, large: Boolean = fa
  */
 @Composable
 internal fun SavedResourcesEmptyCard(onShowAll: () -> Unit) {
-    Column(Modifier.fillMaxWidth().testTag("hotline_saved_empty")) {
-        Text(stringResource(R.string.support_saved_empty_title), style = MaterialTheme.typography.titleMedium)
+    Column(
+        Modifier.fillMaxWidth().testTag("hotline_saved_empty"),
+        verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
+    ) {
+        Text(stringResource(R.string.support_saved_empty_title), style = MaterialTheme.typography.titleLarge)
         OliveHint(stringResource(R.string.fb_home_saved_hint), tint = OliveTint.Clay)
         OliveOutlinedButton(
             onClick = onShowAll,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("hotline_saved_show_all"),
+            shape = HotlineControlShape,
+            modifier = Modifier.fillMaxWidth().heightIn(min = OliveSpace.control).testTag("hotline_saved_show_all"),
         ) { Text(stringResource(R.string.fb_home_show_all)) }
     }
 }
