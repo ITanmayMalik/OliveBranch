@@ -14,5 +14,8 @@
     "firebase-admin": "^14.5.1",
     "livekit-server-sdk": "^2.20.1"
   },
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "overrides": {
+    "@fastify/busboy": "^3.2.7"
+  }
 }
