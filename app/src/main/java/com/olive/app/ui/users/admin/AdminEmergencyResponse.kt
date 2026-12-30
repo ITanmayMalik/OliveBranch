@@ -85,6 +85,7 @@ internal fun observeEmergencyAlerts(session: SessionViewModel): Pair<List<Emerge
  * @param error Throwable or error message describing a failure, or null when not provided.
  * @param onBack Callback invoked when the user navigates back.
  * @param onTrack Called when track is triggered.
+ * @param assignments Who is working on each open request.
  */
 @Composable
 internal fun EmergencyResponseScreen(
@@ -93,6 +94,7 @@ internal fun EmergencyResponseScreen(
     error: String?,
     onBack: () -> Unit,
     onTrack: (String) -> Unit,
+    assignments: EmergencyAssignments = EmergencyAssignments(),
 ) {
     var opened by remember { mutableStateOf<Pair<SafetyDocument, File>?>(null) }
     var showResolved by remember { mutableStateOf(false) }
@@ -181,6 +183,7 @@ internal fun EmergencyResponseScreen(
                     resolveEnabled = alert.id !in pendingResolutions && alert.id !in resolving,
                     resolveInProgress = alert.id in resolving,
                     resolveError = resolveErrors[alert.id],
+                    assignment = { EmergencyAssignmentPanel(session, alert.id, assignments) },
                     onTrack = { onTrack(alert.ownerUid) },
                     onOpenPdf = {
                         session.coverAccountId?.let { uid ->
@@ -338,6 +341,7 @@ private fun EmergencyFilterTab(
  * @param resolveEnabled Whether the status action can currently be used.
  * @param resolveInProgress Whether the server has not yet answered a status change.
  * @param resolveError The error message shown when the status change failed.
+ * @param assignment Who is working on an open request, with the actions for it.
  * @param onTrack Runs when the admin opens live tracking for the alert.
  * @param onOpenPdf Runs when the admin opens the emergency report PDF.
  * @param onToggleResolved Runs when the admin resolves or reopens the request.
@@ -352,6 +356,7 @@ private fun EmergencyAlertCard(
     resolveEnabled: Boolean,
     resolveInProgress: Boolean,
     resolveError: String?,
+    assignment: @Composable () -> Unit,
     onTrack: () -> Unit,
     onOpenPdf: () -> Unit,
     onToggleResolved: () -> Unit,
@@ -404,6 +409,7 @@ private fun EmergencyAlertCard(
             verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
         ) {
             if (!completed) {
+                assignment()
                 Text(
                     stringResource(
                         if (alert.mediaId.isBlank()) R.string.admin_next_step_location

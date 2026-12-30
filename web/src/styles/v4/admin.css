@@ -240,6 +240,12 @@
   border-radius: 14px;
   background: var(--paper);
 }
+/* Who is working on it: on every open request and in the popup. */
+.organization-workspace .admin-assignment { justify-items: stretch; gap: var(--space-8); }
+.organization-workspace .admin-assignment p, .organization-workspace .admin-assignment h4 { margin: 0; overflow-wrap: anywhere; }
+.organization-workspace .admin-assignment-actions { display: grid; gap: var(--space-8); }
+.organization-workspace .admin-assignment-actions .button { margin: 0; }
+.organization-workspace .admin-assignment-actions:empty { display: none; }
 .organization-workspace section.panel > h2 + .admin-grid { margin-top: var(--space-16); }
 
 /* Urgent popup */

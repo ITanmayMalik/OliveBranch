@@ -5,6 +5,7 @@ const {auth, db, bucket, FieldValue} = adminClient;
 const {text, roleFromUser, protectedAccount} = require("./accountPolicy");
 const {readProfile, deleteOrganizationLogin, requireAdmin, listEveryUser} = require("./accountStorage");
 const {saveSupportConversation, PLAN_CONSULT} = require("./supportGroups");
+const {forgetAccount} = require("./emergencyResponse").internal;
 const {stripeKey, closeFitnessBilling} = require("./fitnessAiBilling");
 
 // Runs async work in bounded batches so Firestore cleanup finishes well within callable timeouts.
@@ -167,6 +168,7 @@ exports.adminDeleteAccount = onCall({secrets: [stripeKey], timeoutSeconds: 120},
     releaseSupportRequests(uid),
     clearStaffAssignments(uid),
     clearAdminAssignments(uid),
+    forgetAccount(uid),
   ]);
   // Frees the global username only after its conversations and private records are cleaned up.
   await Promise.all([

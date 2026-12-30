@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Administrators only: who is working on an emergency. -->
+<resources>
+    <string name="emergency_assign_nobody">Nadie se está ocupando de esto todavía.</string>
+    <string name="emergency_assign_mine">Se está ocupando de esto desde %1$s.</string>
+    <string name="emergency_assign_other">%1$s se está ocupando de esto desde %2$s.</string>
+    <string name="emergency_assign_asked_other">Se le preguntó si sigue ocupándose de esto: %1$s.</string>
+    <string name="emergency_assign_unanswered_other">%1$s no ha confirmado si sigue ocupándose de esto. Otra persona puede asumirlo.</string>
+    <string name="emergency_assign_question">¿Sigue ocupándose de esto?</string>
+    <string name="emergency_assign_question_until">Si no responde antes de %1$s, se avisará a todos los administradores y otra persona podrá asumirlo.</string>
+    <string name="emergency_assign_question_late">No respondió a tiempo. Se avisó a todos los administradores y otra persona puede asumirlo.</string>
+    <string name="emergency_assign_take">Asignármelo</string>
+    <string name="emergency_assign_still">Sigo ocupándome</string>
+    <string name="emergency_assign_back">Devolverlo</string>
+    <string name="emergency_assign_checking">Comprobando quién se está ocupando de esto…</string>
+    <string name="emergency_assign_load_failed">No se pudo cargar quién se está ocupando de esto.</string>
+    <string name="emergency_assign_failed">No se pudo actualizar quién se está ocupando de esto.</string>
+    <string name="emergency_assign_taken">Otra persona lo asumió primero: %1$s</string>
+    <string name="emergency_assign_moved">Ahora se ocupa %1$s.</string>
+    <string name="emergency_assign_released">Ya no lo tiene asignado.</string>
+    <string name="emergency_assign_resolved">Esta emergencia ya está resuelta.</string>
+    <string name="emergency_assign_notification">¿Sigue ocupándose de esto? Abra Respuesta de emergencia para responder.</string>
+</resources>

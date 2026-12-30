@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { emptyProfile, type Entry } from "../domain/DomainModels";
+import { onSnapshot } from "firebase/firestore";
 import { buildEmergencyReportPdf } from "./EmergencyReportPdf";
 import {
+  observeEmergencyAssignments,
   parseAdminLiveLocation,
   parseEmergencyReport,
+  respondToEmergency,
   setEmergencyResolved,
   submitEmergencyAlert,
 } from "./EmergencyResponseService";
@@ -26,6 +29,8 @@ vi.mock("./MediaService", () => ({
 vi.mock("firebase/firestore", () => ({
   collection: vi.fn(),
   onSnapshot: vi.fn(),
+  query: vi.fn(),
+  where: vi.fn(),
 }));
 vi.mock("firebase/database", () => ({
   ref: (_rtdb: unknown, path: string) => ({ path }),
@@ -68,6 +73,32 @@ it("parses Firestore emergency reports with optional resolved timestamps", () =>
   });
 
   expect(parseEmergencyReport("em-bad", { ownerUid: "" })).toBeNull();
+});
+
+it("never shows who is working on an emergency from the cache as current", async () => {
+  const onUpdate = vi.fn(), onError = vi.fn();
+  await observeEmergencyAssignments(onUpdate, onError);
+  const receive = vi.mocked(onSnapshot).mock.calls[0][2] as unknown as (snapshot: unknown) => void;
+  const rows = (fromCache: boolean) => ({
+    metadata: { fromCache },
+    docs: [{ id: "em-1", data: () => ({ round: 2, assignedUid: "a", assignedName: "Ana", assignedAt: 5 }) }],
+  });
+  receive(rows(true));
+  expect(onUpdate).not.toHaveBeenCalled();
+  expect(onError).not.toHaveBeenCalled();
+  receive(rows(false));
+  expect(onUpdate).toHaveBeenCalledWith({
+    "em-1": { id: "em-1", round: 2, uid: "a", name: "Ana", since: 5, askedAt: 0, answerBy: 0, unanswered: false },
+  });
+  receive(rows(true));
+  expect(onError).toHaveBeenCalledTimes(1);
+});
+
+it("sends an administrator's answer to the server and passes its refusal on", async () => {
+  await respondToEmergency("em-1", "emergencyTake");
+  expect(mocks.callable).toHaveBeenCalledWith("emergencyTake", { id: "em-1" });
+  mocks.callable.mockRejectedValueOnce(new Error("Someone else took it first: Ana"));
+  await expect(respondToEmergency("em-1", "emergencyTake")).rejects.toThrow("Ana");
 });
 
 it("validates coordinates on admin live location points", () => {

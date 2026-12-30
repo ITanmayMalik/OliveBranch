@@ -1,5 +1,6 @@
 // Gallery only: one made-up emergency and live location.
 import type { AdminLiveLocation, EmergencyReport } from "../../../src/services/EmergencyResponseService";
+import type { EmergencyAssignments } from "../../../src/domain/EmergencyAssignment";
 import { HOUR, MIN, NOW } from "./data";
 export * from "../../../src/services/EmergencyResponseService";
 
@@ -17,6 +18,11 @@ export async function observeAdminLiveLocations(update: (rows: Record<string, Ad
   });
   return () => {};
 }
+export async function observeEmergencyAssignments(update: (rows: NonNullable<EmergencyAssignments>) => void) {
+  update({ em1: { id: "em1", round: 1, uid: "", name: "", since: 0, askedAt: 0, answerBy: 0, unanswered: false } });
+  return () => {};
+}
+export async function respondToEmergency() {}
 export async function setEmergencyResolved() {}
 export async function openEmergencyReportPdf() {}
 export async function submitEmergencyAlert() { return { emergencyId: "gallery", locationShared: true, pdfAttached: true }; }

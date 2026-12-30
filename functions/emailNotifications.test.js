@@ -423,10 +423,19 @@ test("emergency creation emails every active Admin with no user payload", async 
   seedAccount(f, "admin_disabled", "ADMIN", { email: "disabled@yourolivebranch.ca", disabled: true });
   seedAccount(f, "staff1", "STAFF", { email: "staff@yourolivebranch.ca" });
 
+  f.records.set("emergencyReports/em-123", { ownerUid: "owner" });
   await f.notifications.emailOnEmergencyCreated({ params: { id: "em-123" } });
   assert.equal(f.sent.length, 1);
   assert.equal(f.sent[0].mail.to, "admin1@yourolivebranch.ca");
-  assert.match(f.sent[0].mail.subject, /Emergency response needed/);
+  const { subject, text, html } = f.sent[0].mail;
+  assert.equal(subject, "An alert needs a response");
+  assert.match(text, /Sign in to see it\./);
+  assert.doesNotMatch([subject, text, html].join(" "), /emergency|user|location|safety/i);
+
+  // A late retry must not send people to something that is finished.
+  f.records.set("emergencyReports/em-124", { ownerUid: "owner", resolvedAt: 1 });
+  await f.notifications.emailOnEmergencyCreated({ params: { id: "em-124" } });
+  assert.equal(f.sent.length, 1);
 });
 
 test("legacy USER account without role custom claim still triggers live location emails", async () => {

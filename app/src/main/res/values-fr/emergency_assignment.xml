@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Administrators only: who is working on an emergency. -->
+<resources>
+    <string name="emergency_assign_nobody">Personne ne s’en occupe pour le moment.</string>
+    <string name="emergency_assign_mine">Vous vous en occupez depuis %1$s.</string>
+    <string name="emergency_assign_other">%1$s s’en occupe depuis %2$s.</string>
+    <string name="emergency_assign_asked_other">Question posée le %1$s : cette personne s’en occupe-t-elle toujours ?</string>
+    <string name="emergency_assign_unanswered_other">%1$s n’a pas confirmé s’en occuper toujours. Quelqu’un d’autre peut prendre le relais.</string>
+    <string name="emergency_assign_question">Vous en occupez-vous toujours ?</string>
+    <string name="emergency_assign_question_until">Sans réponse de votre part avant %1$s, tous les administrateurs seront alertés et quelqu’un d’autre pourra prendre le relais.</string>
+    <string name="emergency_assign_question_late">Vous n’avez pas répondu à temps. Tous les administrateurs ont été alertés et quelqu’un d’autre peut prendre le relais.</string>
+    <string name="emergency_assign_take">M’en charger</string>
+    <string name="emergency_assign_still">Je m’en occupe toujours</string>
+    <string name="emergency_assign_back">Rendre la demande</string>
+    <string name="emergency_assign_checking">Vérification de la personne qui s’en occupe…</string>
+    <string name="emergency_assign_load_failed">Impossible de savoir qui s’en occupe.</string>
+    <string name="emergency_assign_failed">Impossible de modifier la personne qui s’en occupe.</string>
+    <string name="emergency_assign_taken">Quelqu’un d’autre s’en est chargé en premier : %1$s</string>
+    <string name="emergency_assign_moved">%1$s s’en occupe maintenant.</string>
+    <string name="emergency_assign_released">Cette demande ne vous est plus attribuée.</string>
+    <string name="emergency_assign_resolved">Cette urgence est déjà résolue.</string>
+    <string name="emergency_assign_notification">Vous en occupez-vous toujours ? Ouvrez Intervention d’urgence pour répondre.</string>
+</resources>

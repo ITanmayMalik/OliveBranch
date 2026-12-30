@@ -12,6 +12,7 @@ const {
   resolveEmailRecipient,
   claimCooldown,
 } = require("./emailService");
+const { responseRef, emailAdmins } = require("./emergencyResponse").internal;
 
 const SHORT_LOCATION_THRESHOLD_MS = 60_000;
 const SAFETY_PLAN_EMAIL_COOLDOWN_MS = 5 * 60_000;
@@ -446,25 +447,15 @@ async function handleAppReleaseWritten(event) {
 async function handleEmergencyCreated(event) {
   const emergencyId = text(event.params?.id, 128);
   if (!emergencyId) return;
+  const [report, response] = await Promise.all([
+    db.collection("emergencyReports").doc(emergencyId).get(), responseRef(emergencyId).get(),
+  ]);
+  // A late retry is silent once the emergency is resolved, or once a later alert sent its own emails.
+  if (!report.exists || report.get("resolvedAt") || response.get("round") > 1) return;
   const allUsers = await listEveryUser();
   const admins = allUsers.filter((user) => !user.disabled && roleFromUser(user) === "ADMIN");
-  await Promise.all(admins.map(async (adminUser) => {
-    const recipient = await resolveEmailRecipient(adminUser.uid, ["ADMIN"]);
-    if (!recipient) return;
-    const mail = buildEmail({
-      subject: "URGENT — Olive Branch: Emergency response needed",
-      heading: "Emergency response needed",
-      paragraphs: [
-        "A user has started an emergency response request on Olive Branch.",
-        "Open Olive Branch Workspace immediately to view active emergencies and coordinate support.",
-      ],
-    });
-    await sendEmailOnce(
-      `emergency-alert:${emergencyId}:${adminUser.uid}`,
-      { uid: adminUser.uid, eventType: "emergency_response_needed" },
-      { to: recipient.email, ...mail },
-    );
-  }));
+  const failed = await emailAdmins(admins.map((user) => user.uid), `emergency-alert:${emergencyId}`);
+  if (failed) throw new Error(`Emergency email delivery needs retry for ${failed} recipient(s)`);
 }
 
 // 8. User: cross-device sign-in alert (App vs Web) via client registration callable.

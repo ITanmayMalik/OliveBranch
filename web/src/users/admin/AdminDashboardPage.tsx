@@ -31,7 +31,7 @@ import {
   shakeNamedFields,
 } from "../../components/SharedComponents";
 import type { Role } from "../../domain/DomainModels";
-import { cloudMode } from "../../services/AccountService";
+import { accounts as cloudAccounts, cloudMode } from "../../services/AccountService";
 import { useSession } from "../../session/SessionProvider";
 import { ShapeMark, type Shape, type Tint } from "../shared/safe_app/ShapeMark";
 import {
@@ -45,10 +45,13 @@ import {
 } from "./AdminAccountApi";
 import {
   observeAdminLiveLocations,
+  observeEmergencyAssignments,
   observeEmergencyReports,
+  setEmergencyResolved,
   type AdminLiveLocation,
   type EmergencyReport,
 } from "../../services/EmergencyResponseService";
+import { emergencyPopupKey, type EmergencyAssignments } from "../../domain/EmergencyAssignment";
 import { AdminEmergencyAlertModal } from "./AdminEmergencyAlertModal";
 import { AdminEmergencyResponsePanel } from "./AdminEmergencyResponsePanel";
 import { OrganizationLiveMap } from "../shared/OrganizationLiveMap";
@@ -238,6 +241,8 @@ export default function AdminPortal() {
   const [emergencies, setEmergencies] = useState<EmergencyReport[]>([]);
   const [emergenciesLoading, setEmergenciesLoading] = useState(cloudMode);
   const [emergenciesError, setEmergenciesError] = useState("");
+  const [assignments, setAssignments] = useState<EmergencyAssignments>(null);
+  const [assignmentsFailed, setAssignmentsFailed] = useState(false);
   const [liveLocations, setLiveLocations] = useState<Record<string, AdminLiveLocation>>({});
   const [locationsLoading, setLocationsLoading] = useState(cloudMode);
   const [locationsError, setLocationsError] = useState("");
@@ -283,6 +288,20 @@ export default function AdminPortal() {
     let active = true;
     let stopReports = () => {};
     let stopLocations = () => {};
+    let stopAssignments = () => {};
+    void observeEmergencyAssignments(
+      (rows) => {
+        if (!active) return;
+        setAssignments(rows);
+        setAssignmentsFailed(false);
+      },
+      () => { if (active) setAssignmentsFailed(true); },
+    )
+      .then((stop) => {
+        if (active) stopAssignments = stop;
+        else stop();
+      })
+      .catch(() => { if (active) setAssignmentsFailed(true); });
     void observeEmergencyReports(
       (reports) => {
         if (!active) return;
@@ -327,6 +346,7 @@ export default function AdminPortal() {
       active = false;
       stopReports();
       stopLocations();
+      stopAssignments();
     };
   }, []);
 
@@ -350,10 +370,20 @@ export default function AdminPortal() {
 
   const activeEmergencies = emergencies.filter((item) => item.resolvedAt <= 0);
   const activeEmergencyCount = activeEmergencies.length;
-  const popupAlert =
+  const popup =
     !creating && !removing && view !== "emergencies"
-      ? (activeEmergencies.find((item) => !acknowledgedIds.has(item.id)) ?? null)
+      ? (activeEmergencies
+          .map((alert) => ({
+            alert,
+            key: emergencyPopupKey(alert.id, assignments?.[alert.id], cloudAccounts.identity?.uid ?? "", acknowledgedIds),
+          }))
+          .find((item) => item.key !== null) ?? null)
       : null;
+  const popupAlert = popup?.alert ?? null;
+  // Hides the shown round of this one alert in this browser. Other alerts and other administrators are not affected.
+  const acknowledgePopup = () => {
+    if (popup?.key) acknowledgeEmergencies([popup.alert.id, popup.key]);
+  };
 
   const matchingAccounts = accounts.filter(
     (account) =>
@@ -451,6 +481,8 @@ export default function AdminPortal() {
           locations={liveLocations}
           loading={emergenciesLoading}
           error={emergenciesError}
+          assignments={assignments}
+          assignmentsFailed={assignmentsFailed}
           onTrackOnMap={(ownerUid) => {
             setMapFollowUid(ownerUid);
             setView("map");
@@ -930,14 +962,17 @@ export default function AdminPortal() {
           alert={popupAlert}
           livePoint={liveLocations[popupAlert.ownerUid] ?? null}
           activeCount={activeEmergencyCount}
-          onDismiss={() => acknowledgeEmergencies([popupAlert.id])}
+          assignments={assignments}
+          assignmentsFailed={assignmentsFailed}
+          onResolve={() => setEmergencyResolved(popupAlert.id, true)}
+          onDismiss={acknowledgePopup}
           onTrack={() => {
-            acknowledgeEmergencies([popupAlert.id]);
+            acknowledgePopup();
             setMapFollowUid(popupAlert.ownerUid);
             setView("map");
           }}
           onOpenResponse={() => {
-            acknowledgeEmergencies(activeEmergencies.map((item) => item.id));
+            acknowledgePopup();
             setView("emergencies");
           }}
         />

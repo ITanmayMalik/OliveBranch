@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, render, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyProfile } from "../../domain/DomainModels";
 import type { ManagedAccount, AdminDashboardSummary } from "./AdminAccountApi";
+import type { EmergencyAssignment, EmergencyAssignments } from "../../domain/EmergencyAssignment";
 import type { AdminLiveLocation, EmergencyReport } from "../../services/EmergencyResponseService";
 import type { BrowserDocument } from "../../services/MediaService";
 import { installDomMocks, renderWithSession } from "../../test-utils/domTestHarness";
@@ -20,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   createAccount: vi.fn(async (..._args: unknown[]) => {}),
   deleteAccount: vi.fn(async (..._args: unknown[]) => {}),
   observeEmergencyReports: vi.fn(async (..._args: unknown[]) => () => {}),
+  observeEmergencyAssignments: vi.fn(async (..._args: unknown[]) => () => {}),
+  respondToEmergency: vi.fn(async (..._args: unknown[]) => {}),
   observeAdminLiveLocations: vi.fn(async (..._args: unknown[]) => () => {}),
   openEmergencyReportPdf: vi.fn(async (..._args: unknown[]): Promise<{ document: BrowserDocument; url: string }> => ({
     document: {
@@ -85,6 +88,8 @@ vi.mock("./AdminAccountApi", () => ({
 
 vi.mock("../../services/EmergencyResponseService", () => ({
   observeEmergencyReports: (...args: unknown[]) => mocks.observeEmergencyReports(...args),
+  observeEmergencyAssignments: (...args: unknown[]) => mocks.observeEmergencyAssignments(...args),
+  respondToEmergency: (...args: unknown[]) => mocks.respondToEmergency(...args),
   observeAdminLiveLocations: (...args: unknown[]) => mocks.observeAdminLiveLocations(...args),
   openEmergencyReportPdf: (...args: unknown[]) => mocks.openEmergencyReportPdf(...args),
   setEmergencyResolved: (...args: unknown[]) => mocks.setEmergencyResolved(...args),
@@ -122,6 +127,7 @@ vi.mock("../staff/ConsultationWorkspace", () => ({
 }));
 
 import AdminPortal from "./AdminDashboardPage";
+import { AdminEmergencyAssignment } from "./AdminEmergencyAssignment";
 import { AdminEmergencyResponsePanel } from "./AdminEmergencyResponsePanel";
 import { OrganizationSettingsPanel } from "../shared/OrganizationSettingsPanel";
 
@@ -417,7 +423,7 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
     );
     await waitFor(() => expect(screen.getByTestId("org-live-map-stub").textContent).toBe("Follow:user-1"));
 
-    // Another new alert pops up on map view; Review emergency response acknowledges active alerts and opens Emergencies.
+    // Another new alert pops up on map view; Review emergency response opens Emergencies.
     const alert4: EmergencyReport = {
       id: "e4",
       ownerUid: "user-2",
@@ -437,5 +443,103 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
     );
     await waitFor(() => expect(screen.getByText("Emergency alerts")).toBeTruthy());
     expect(screen.queryByTestId("admin-emergency-alert-modal")).toBeNull();
+  });
+
+  const profile = { ...emptyProfile("admin_one", "ADMIN"), fullName: "Admin One", dob: "1990-01-01", email: "a@b.ca" };
+  const assigned = (id: string, value: Partial<EmergencyAssignment> = {}): EmergencyAssignment =>
+    ({ id, round: 1, uid: "", name: "", since: 0, askedAt: 0, answerBy: 0, unanswered: false, ...value });
+  const popup = () => screen.queryByTestId("admin-emergency-alert-modal");
+
+  // Shows two open alerts and returns a way to change who is working on them.
+  async function openPortal() {
+    mocks.observeEmergencyReports.mockImplementation(async (onData) => {
+      (onData as (r: EmergencyReport[]) => void)([
+        { ...alertsFixture[0], id: "new", ownerName: "Sam Lee" }, alertsFixture[0],
+      ]);
+      return () => {};
+    });
+    let emit: (rows: NonNullable<EmergencyAssignments>) => void = () => {};
+    mocks.observeEmergencyAssignments.mockImplementation(async (onData) => {
+      emit = onData as typeof emit;
+      return () => {};
+    });
+    renderWithSession(<AdminPortal />, { profile });
+    await waitFor(() => expect(popup()).toBeTruthy());
+    return (...rows: EmergencyAssignment[]) => act(() => emit(Object.fromEntries(rows.map((row) => [row.id, row]))));
+  }
+
+  it("reviewing one alert closes only that one, so the other still interrupts", async () => {
+    await openPortal();
+    expect(popup()!.textContent).toContain("Sam Lee");
+    fireEvent.click(within(popup()!).getByRole("button", { name: /Review emergency response/i }));
+    expect(popup()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Overview/ }));
+    await waitFor(() => expect(popup()!.textContent).toContain("Alex Rivera"));
+  });
+
+  it("shows an alert again in a new round, and asks the assigned admin in the popup", async () => {
+    const emit = await openPortal();
+    fireEvent.click(within(popup()!).getByRole("button", { name: "Dismiss" }));
+    fireEvent.click(within(popup()!).getByRole("button", { name: "Dismiss" }));
+    expect(popup()).toBeNull();
+    // Dismissing never told the server anything.
+    expect(mocks.respondToEmergency).not.toHaveBeenCalled();
+
+    emit(assigned("new"), assigned("e1", { round: 2 }));
+    expect(popup()!.textContent).toContain("Alex Rivera");
+    fireEvent.click(within(popup()!).getByRole("button", { name: "Dismiss" }));
+    expect(popup()).toBeNull();
+
+    emit(assigned("new"), assigned("e1", { round: 2, uid: "admin-1", name: "admin_one", since: 5 }));
+    expect(popup()).toBeNull();
+    emit(assigned("new"), assigned("e1", { round: 2, uid: "admin-1", name: "admin_one", since: 5, askedAt: 9, answerBy: 10 }));
+    expect(popup()!.textContent).toContain("Are you still working on this?");
+    fireEvent.click(within(popup()!).getByRole("button", { name: /Mark as resolved/ }));
+    await waitFor(() => expect(mocks.setEmergencyResolved).toHaveBeenCalledWith("e1", true));
+    fireEvent.click(within(popup()!).getByRole("button", { name: /Still working on it/ }));
+    await waitFor(() => expect(mocks.respondToEmergency).toHaveBeenCalledWith("e1", "emergencyStillWorking"));
+  });
+
+  it("taking an alert in the popup opens Emergencies, and a refusal says who was first", async () => {
+    const emit = await openPortal();
+    emit();
+    mocks.respondToEmergency.mockRejectedValueOnce(
+      Object.assign(new Error("Someone else took it first: Ana"), { details: { reason: "taken" } }),
+    );
+    fireEvent.click(within(popup()!).getByRole("button", { name: /Assign to me/ }));
+    await waitFor(() => expect(popup()!.textContent).toContain("Someone else took it first: Ana"));
+    fireEvent.click(within(popup()!).getByRole("button", { name: /Assign to me/ }));
+    await waitFor(() => expect(screen.getByText("Emergency alerts")).toBeTruthy());
+  });
+
+  it("shows each administrator only the actions they can use", () => {
+    const panel = (assignments: EmergencyAssignments, failed = false) => (
+      <AdminEmergencyAssignment alertId="e1" assignments={assignments} failed={failed} />
+    );
+    const buttons = () => within(screen.getByTestId("emergency-assignment")).queryAllByRole("button").map((row) => row.textContent?.trim());
+    const status = () => screen.getByTestId("emergency-assignment").textContent;
+    const view = render(panel(null));
+    expect(status()).toContain("Checking who is working on this");
+    const show = (value?: Partial<EmergencyAssignment>) => view.rerender(panel(value ? { e1: assigned("e1", value) } : {}));
+
+    show();
+    expect(status()).toContain("Nobody is working on this yet.");
+    expect(buttons()).toEqual(["Assign to me"]);
+    show({ uid: "x", name: "Ana", since: 5 });
+    expect(status()).toContain("Ana has been working on this since");
+    expect(buttons()).toEqual([]);
+    show({ uid: "x", name: "Ana", since: 5, askedAt: 6 });
+    expect(status()).toContain("Asked if they are still working on this");
+    expect(buttons()).toEqual([]);
+    show({ uid: "x", name: "Ana", since: 5, askedAt: 6, unanswered: true });
+    expect(status()).toContain("Ana has not answered");
+    expect(buttons()).toEqual(["Assign to me"]);
+    show({ uid: "admin-1", name: "admin_one", since: 5 });
+    expect(buttons()).toEqual(["Hand it back"]);
+    show({ uid: "admin-1", name: "admin_one", since: 5, askedAt: 6, answerBy: 7 });
+    expect(buttons()).toEqual(["Still working on it", "Hand it back"]);
+    view.rerender(panel(null, true));
+    expect(status()).toContain("Could not load who is working on this.");
+    expect(buttons()).toEqual(["Assign to me"]);
   });
 });

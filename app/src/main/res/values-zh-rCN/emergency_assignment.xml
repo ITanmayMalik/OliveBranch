@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Administrators only: who is working on an emergency. -->
+<resources>
+    <string name="emergency_assign_nobody">目前还没有人处理。</string>
+    <string name="emergency_assign_mine">您从 %1$s 开始处理。</string>
+    <string name="emergency_assign_other">%1$s 从 %2$s 开始处理。</string>
+    <string name="emergency_assign_asked_other">已在 %1$s 询问对方是否仍在处理。</string>
+    <string name="emergency_assign_unanswered_other">%1$s 尚未答复是否仍在处理。其他人可以接手。</string>
+    <string name="emergency_assign_question">您还在处理吗？</string>
+    <string name="emergency_assign_question_until">如果您在 %1$s 之前没有答复，将提醒所有管理员，其他人可以接手。</string>
+    <string name="emergency_assign_question_late">您没有及时答复。已提醒所有管理员，其他人可以接手。</string>
+    <string name="emergency_assign_take">分配给我</string>
+    <string name="emergency_assign_still">仍在处理</string>
+    <string name="emergency_assign_back">交回</string>
+    <string name="emergency_assign_checking">正在查看由谁处理…</string>
+    <string name="emergency_assign_load_failed">无法加载由谁处理。</string>
+    <string name="emergency_assign_failed">无法更新由谁处理。</string>
+    <string name="emergency_assign_taken">其他人已先接手：%1$s</string>
+    <string name="emergency_assign_moved">现在由 %1$s 处理。</string>
+    <string name="emergency_assign_released">此请求不再分配给您。</string>
+    <string name="emergency_assign_resolved">此紧急请求已解决。</string>
+    <string name="emergency_assign_notification">您还在处理吗？请打开紧急响应进行答复。</string>
+</resources>

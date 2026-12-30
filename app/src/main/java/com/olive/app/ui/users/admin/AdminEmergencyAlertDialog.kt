@@ -47,6 +47,7 @@ import java.time.format.DateTimeFormatter
  * @param onDismiss Dismisses and acknowledges the alert.
  * @param onTrack Opens the live map focused on the requester.
  * @param onOpenResponse Opens the Emergency response workspace.
+ * @param assignments Who is working on each open request. Closing the popup never changes it.
  */
 @Composable
 internal fun EmergencyAlertDialog(
@@ -55,6 +56,7 @@ internal fun EmergencyAlertDialog(
     onDismiss: () -> Unit,
     onTrack: () -> Unit,
     onOpenResponse: () -> Unit,
+    assignments: EmergencyAssignments = EmergencyAssignments(),
 ) {
     val colors = MaterialTheme.colorScheme
     Dialog(
@@ -125,6 +127,11 @@ internal fun EmergencyAlertDialog(
                             }
                         }
                     }
+                    EmergencyAssignmentPanel(
+                        session, alert.id, assignments,
+                        onTaken = onOpenResponse,
+                        onResolve = { session.emergencyResponses.setResolved(session.coverAccountId, alert.id, true) },
+                    )
                     EmergencyLocationPreview(session, alert.ownerUid)
                     Column(
                         modifier = Modifier.fillMaxWidth(),

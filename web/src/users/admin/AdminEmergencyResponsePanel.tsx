@@ -11,6 +11,8 @@ import {
 import { isLiveLocation, locationAge, useNow } from "../../domain/LiveLocation";
 import type { BrowserDocument } from "../../services/MediaService";
 import { accounts } from "../../services/AccountService";
+import type { EmergencyAssignments } from "../../domain/EmergencyAssignment";
+import { AdminEmergencyAssignment } from "./AdminEmergencyAssignment";
 import { SafeMediaViewer } from "../shared/safe_app/SafeMediaViewer";
 import { useSession } from "../../session/SessionProvider";
 
@@ -20,12 +22,16 @@ export function AdminEmergencyResponsePanel({
   loading,
   error,
   onTrackOnMap,
+  assignments = null,
+  assignmentsFailed = false,
 }: {
   alerts: EmergencyReport[];
   locations: Record<string, AdminLiveLocation>;
   loading: boolean;
   error: string;
   onTrackOnMap?: (ownerUid: string) => void;
+  assignments?: EmergencyAssignments;
+  assignmentsFailed?: boolean;
 }) {
   const session = useSession();
   const [tab, setTab] = useState<"active" | "resolved">("active");
@@ -194,6 +200,10 @@ export function AdminEmergencyResponsePanel({
                     )}
                   </span>
                 </div>
+
+                {!isResolved && (
+                  <AdminEmergencyAssignment alertId={alert.id} assignments={assignments} failed={assignmentsFailed} />
+                )}
 
                 <div className="admin-alert-actions">
                   <Button

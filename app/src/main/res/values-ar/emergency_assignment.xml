@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Administrators only: who is working on an emergency. -->
+<resources>
+    <string name="emergency_assign_nobody">لا أحد يعمل على هذا بعد.</string>
+    <string name="emergency_assign_mine">أنت تعمل على هذا منذ %1$s.</string>
+    <string name="emergency_assign_other">%1$s يعمل على هذا منذ %2$s.</string>
+    <string name="emergency_assign_asked_other">تم السؤال عند %1$s عما إذا كان العمل على هذا مستمرًا.</string>
+    <string name="emergency_assign_unanswered_other">لم يؤكد %1$s استمرار العمل على هذا. يمكن لشخص آخر تولي الأمر.</string>
+    <string name="emergency_assign_question">هل ما زلت تعمل على هذا؟</string>
+    <string name="emergency_assign_question_until">إذا لم تُجب قبل %1$s، فسيتم تنبيه جميع المسؤولين ويمكن لشخص آخر تولي الأمر.</string>
+    <string name="emergency_assign_question_late">لم تُجب في الوقت المحدد. تم تنبيه جميع المسؤولين ويمكن لشخص آخر تولي الأمر.</string>
+    <string name="emergency_assign_take">تعيينه لي</string>
+    <string name="emergency_assign_still">ما زلت أعمل عليه</string>
+    <string name="emergency_assign_back">إعادته</string>
+    <string name="emergency_assign_checking">جارٍ التحقق ممن يعمل على هذا…</string>
+    <string name="emergency_assign_load_failed">تعذر تحميل من يعمل على هذا.</string>
+    <string name="emergency_assign_failed">تعذر تحديث من يعمل على هذا.</string>
+    <string name="emergency_assign_taken">تولى شخص آخر الأمر أولًا: %1$s</string>
+    <string name="emergency_assign_moved">هذا الآن لدى %1$s.</string>
+    <string name="emergency_assign_released">لم يعد هذا معينًا لك.</string>
+    <string name="emergency_assign_resolved">تم حل حالة الطوارئ هذه بالفعل.</string>
+    <string name="emergency_assign_notification">هل ما زلت تعمل على هذا؟ افتح الاستجابة للطوارئ للإجابة.</string>
+</resources>

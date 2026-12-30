@@ -60,21 +60,26 @@ internal fun AdminPortal(session: SessionViewModel) {
     var createOpen by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<AdminAccountSummary?>(null) }
     val (emergencies, emergencyError) = observeEmergencyAlerts(session)
+    val assignments = observeEmergencyAssignments(session)
     val context = LocalContext.current
     val alertPreferences = remember { context.getSharedPreferences("emergency_alerts", android.content.Context.MODE_PRIVATE) }
     val acknowledgementKey = "acknowledged_${session.coverAccountId}"
     var acknowledged by remember(session.coverAccountId) {
         mutableStateOf(alertPreferences.getStringSet(acknowledgementKey, emptySet())!!.toSet())
     }
+    val popup = emergencies.orEmpty().filter { it.resolvedAt == 0L }.firstNotNullOfOrNull { alert ->
+        emergencyPopupKey(alert.id, assignments.byAlert?.get(alert.id), session.coverAccountId, acknowledged)?.let { alert to it }
+    }
     /**
-     * Acknowledges the target.
+     * Hides the shown round of this alert on this phone only.
      */
-    fun acknowledge(id: String) {
-        acknowledged = acknowledged + id
+    fun acknowledge() {
+        val (alert, key) = popup ?: return
+        acknowledged = acknowledged + alert.id + key
         alertPreferences.edit().putStringSet(acknowledgementKey, acknowledged).apply()
     }
     var trackingUid by remember { mutableStateOf<String?>(null) }
-    val alert = emergencies.orEmpty().firstOrNull { it.resolvedAt == 0L && it.id !in acknowledged }
+    val alert = popup?.first
     val showDashboard = {
         // A chat left open behind the hub would keep marking new messages as read.
         if (session.messages.activeConversation != null) session.messages.closeConversation()
@@ -137,6 +142,7 @@ internal fun AdminPortal(session: SessionViewModel) {
                                     session, emergencies, emergencyError,
                                     onBack = showDashboard,
                                     onTrack = { trackingUid = it; page = AdminPage.Map },
+                                    assignments = assignments,
                                 )
                             }
                             AdminPage.SafetyPlans -> Box(Modifier.fillMaxSize().roleSectionInsets()) {
@@ -167,14 +173,15 @@ internal fun AdminPortal(session: SessionViewModel) {
     if (alert != null) EmergencyAlertDialog(
         session = session,
         alert = alert,
-        onDismiss = { acknowledge(alert.id) },
+        assignments = assignments,
+        onDismiss = { acknowledge() },
         onTrack = {
-            acknowledge(alert.id)
+            acknowledge()
             trackingUid = alert.ownerUid
             page = AdminPage.Map
         },
         onOpenResponse = {
-            acknowledge(alert.id)
+            acknowledge()
             page = AdminPage.Emergencies
         },
     )

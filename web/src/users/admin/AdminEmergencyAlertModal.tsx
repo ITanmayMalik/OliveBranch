@@ -3,6 +3,8 @@ import { AlertTriangle, Clock, ExternalLink, FileText, MapPin } from "lucide-rea
 import { Button, Modal } from "../../components/SharedComponents";
 import type { AdminLiveLocation, EmergencyReport } from "../../services/EmergencyResponseService";
 import { isLiveLocation, locationAge, useNow } from "../../domain/LiveLocation";
+import type { EmergencyAssignments } from "../../domain/EmergencyAssignment";
+import { AdminEmergencyAssignment } from "./AdminEmergencyAssignment";
 import { openStreetMapUrl } from "../shared/OrganizationLiveMapModel";
 
 export function AdminEmergencyAlertModal({
@@ -12,6 +14,9 @@ export function AdminEmergencyAlertModal({
   onDismiss,
   onTrack,
   onOpenResponse,
+  assignments = null,
+  assignmentsFailed = false,
+  onResolve,
 }: {
   alert: EmergencyReport;
   livePoint: AdminLiveLocation | null;
@@ -19,6 +24,9 @@ export function AdminEmergencyAlertModal({
   onDismiss: () => void;
   onTrack: () => void;
   onOpenResponse: () => void;
+  assignments?: EmergencyAssignments;
+  assignmentsFailed?: boolean;
+  onResolve?: () => Promise<void>;
 }) {
   const now = useNow();
   return (
@@ -38,6 +46,9 @@ export function AdminEmergencyAlertModal({
             </small>
           )}
         </div>
+
+        <AdminEmergencyAssignment alertId={alert.id} assignments={assignments} failed={assignmentsFailed}
+          onTaken={onOpenResponse} onResolve={onResolve} />
 
         <div className="admin-location">
           {livePoint ? (

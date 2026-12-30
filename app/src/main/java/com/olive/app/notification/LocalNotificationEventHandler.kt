@@ -253,6 +253,14 @@ object LocalNotificationEventHandler {
             }
             return
         }
+        if (data["type"] == "emergency_check_up") {
+            if (data["recipientId"] == uid && !data["emergencyId"].isNullOrBlank()) {
+                OliveNotificationManager.showPriorityUpdate(
+                    context, "emergency-check:$uid:${data["emergencyId"]}", R.string.emergency_assign_notification,
+                )
+            }
+            return
+        }
         if (data["eventId"] == "ticket-assigned") {
             if (data["recipientId"] == uid && conversationId.isNotBlank()) {
                 OliveNotificationManager.showSafeUpdate(
@@ -450,9 +458,10 @@ object OliveNotificationManager {
      * Rings for a new emergency alert on an administrator's phone. It carries no name, place or detail.
      *
      * @param context Context used to build and post the notification.
-     * @param tag Unique for each alert, so a new one rings while another is still showing.
+     * @param tag Unique for each alert, so a new one rings while another is still showing. The same alert rings again too.
+     * @param body Shown only on an unlocked phone.
      */
-    fun showPriorityUpdate(context: Context, tag: String) {
+    fun showPriorityUpdate(context: Context, tag: String, body: Int = R.string.emergency_admin_notification) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
                 context, Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED
@@ -474,7 +483,7 @@ object OliveNotificationManager {
         // The lock screen shows this copy, which is built before the real text is set.
         val public = builder.build()
         if (!disguised) builder.setContentTitle(context.getString(R.string.notification_safe_app_updates))
-            .setContentText(context.getString(R.string.emergency_admin_notification))
+            .setContentText(context.getString(body))
         val notification = builder
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(public)

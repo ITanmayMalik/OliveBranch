@@ -17,11 +17,11 @@ function fixture() {
     ["disabled", {uid: "disabled", disabled: true, customClaims: {role: "ADMIN"}}],
   ]);
   const snapshot = reference => ({
-    id: reference.id, exists: records.has(reference.path),
+    id: reference.id, exists: records.has(reference.path), data: () => records.get(reference.path),
     get: field => records.get(reference.path)?.[field],
   });
   const collection = prefix => ({
-    doc: key => ({
+    doc: (key = `auto-${records.size}`) => ({
       id: key, path: `${prefix}/${key}`,
       get: async () => snapshot({id: key, path: `${prefix}/${key}`}),
       set: async value => { records.set(`${prefix}/${key}`, value); },
@@ -51,6 +51,8 @@ function fixture() {
   const imports = {
     "firebase-functions/v2/https": {onCall: (_, handler) => handler, HttpsError},
     "firebase-functions/v2/firestore": {onDocumentCreated: (_, handler) => handler, onDocumentWritten: (_, handler) => handler},
+    "firebase-functions/v2/scheduler": {onSchedule: (_, handler) => handler},
+    "./emailService": {EMAIL_SECRETS: [], buildEmail: mail => mail, resolveEmailRecipient: async () => null},
     "./safetyPlanAccess": {safetyCaller: async () => caller},
     "./firebaseAdminClient": {
       db, FieldValue: {serverTimestamp: () => 100},
@@ -72,13 +74,18 @@ function fixture() {
       }},
     },
   };
-  const api = {};
-  require("node:vm").compileFunction(
-    fs.readFileSync(path.join(__dirname, "src/emergencyReports.js"), "utf8"),
-    ["require", "exports"], {filename: path.join(__dirname, "src/emergencyReports.js")},
-  )(
-    name => { assert.ok(imports[name], name); return imports[name]; }, api,
-  );
+  function load(name) {
+    const api = {};
+    require("node:vm").compileFunction(
+      fs.readFileSync(path.join(__dirname, `src/${name}.js`), "utf8"),
+      ["require", "exports"], {filename: path.join(__dirname, `src/${name}.js`)},
+    )(
+      name => { assert.ok(imports[name], name); return imports[name]; }, api,
+    );
+    return api;
+  }
+  imports["./emergencyResponse"] = load("emergencyResponse");
+  const api = load("emergencyReports");
   return {api, records, deliveries, failures, positions, users, setCaller: value => { caller = value; }};
 }
 
@@ -86,7 +93,7 @@ test("emergency start is owner-idempotent and rejects other users and organizati
   const f = fixture();
   await f.api.emergencyStart({data: {id}});
   await f.api.emergencyStart({data: {id}});
-  assert.equal(f.records.size, 1);
+  assert.deepEqual([...f.records.keys()], [`emergencyReports/${id}`, `emergencyResponses/${id}`]);
   assert.equal(f.records.get(`emergencyReports/${id}`).ownerUid, "owner");
   for (const caller of [{uid: "other", role: "USER"}, {uid: "staff", role: "STAFF"}]) {
     f.setCaller(caller);
@@ -232,6 +239,7 @@ test("only admins can resolve an emergency; retries retain the first resolver an
   f.setCaller({uid: "admin2", role: "ADMIN"});
   await f.api.emergencyReopen({data: {id}});
   await f.api.emergencyReopen({data: {id}});
+  assert.equal(f.records.get(`emergencyResponses/${id}`).round, 2);
   assert.equal(f.records.get(`emergencyReports/${id}`).resolvedAt, null);
   assert.equal(f.records.get(`emergencyReports/${id}`).reopenedBy, "admin2");
   assert.equal(f.records.get(`emergencyReports/${id}`).mediaId, "pdf");

@@ -721,7 +721,14 @@ internal class EmergencyResponseController(private val context: Context) {
     /**
      * Sets resolved.
      */
-    suspend fun setResolved(accountId: String?, alertId: String, resolved: Boolean) {
+    suspend fun setResolved(accountId: String?, alertId: String, resolved: Boolean) =
+        call(accountId, alertId, if (resolved) "emergencyResolve" else "emergencyReopen")
+
+    /** Takes the emergency, confirms it or hands it back. The server decides and refuses with a reason. */
+    suspend fun respond(accountId: String?, alertId: String, action: EmergencyAction) =
+        call(accountId, alertId, action.callable)
+
+    private suspend fun call(accountId: String?, alertId: String, callable: String) {
         val user = FirebaseAuth.getInstance().currentUser
         check(accountId != null && user?.uid == accountId) { "Sign in again to resolve this request." }
         user.getIdToken(false).await()
@@ -733,7 +740,7 @@ internal class EmergencyResponseController(private val context: Context) {
         }
         check(FirebaseAuth.getInstance().currentUser?.uid == accountId) { "Sign in again to resolve this request." }
         FirebaseFunctions.getInstance("northamerica-northeast1")
-            .getHttpsCallable(if (resolved) "emergencyResolve" else "emergencyReopen")
+            .getHttpsCallable(callable)
             .call(mapOf("id" to alertId)).await()
     }
 }

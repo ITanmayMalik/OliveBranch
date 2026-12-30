@@ -1,5 +1,5 @@
 // Users & Admins: submits emergency alerts, observes active alerts/locations, opens encrypted report PDFs, and resolves or reopens requests.
-import { collection, onSnapshot } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { onValue, ref, set } from "firebase/database";
 import { firebase } from "./AccountService";
 import type {
@@ -8,6 +8,7 @@ import type {
 } from "./MediaService";
 import { buildEmergencyReportPdf, type EmergencyLocationSnapshot } from "./EmergencyReportPdf";
 import type { Entry, Identity, Profile } from "../domain/DomainModels";
+import { parseEmergencyAssignment, type EmergencyAssignments } from "../domain/EmergencyAssignment";
 
 export interface EmergencyReport {
   id: string;
@@ -142,6 +143,38 @@ export async function observeAdminLiveLocations(
       onError(error instanceof Error ? error.message : "Unable to observe live emergency locations.");
     },
   );
+}
+
+// Admins only: who is working on each open emergency. The person who asked for help cannot read this.
+export async function observeEmergencyAssignments(
+  onUpdate: (assignments: NonNullable<EmergencyAssignments>) => void,
+  onError: () => void,
+): Promise<() => void> {
+  const { db } = await firebase();
+  let answered = false;
+  return onSnapshot(
+    query(collection(db, "emergencyResponses"), where("open", "==", true)),
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      // Rows from the cache may name the wrong person. After the first answer they mean that this may be out of date.
+      if (!snapshot.metadata.fromCache) {
+        answered = true;
+        onUpdate(Object.fromEntries(
+          snapshot.docs.map((doc) => [doc.id, parseEmergencyAssignment(doc.id, doc.data())]),
+        ));
+      } else if (answered) onError();
+    },
+    onError,
+  );
+}
+
+export type EmergencyAction = "emergencyTake" | "emergencyStillWorking" | "emergencyHandBack";
+
+// The server decides, and refuses with a reason when somebody else was first.
+export async function respondToEmergency(id: string, action: EmergencyAction): Promise<void> {
+  const { functions } = await firebase();
+  const { httpsCallable } = await import("firebase/functions");
+  await httpsCallable(functions, action)({ id });
 }
 
 export async function setEmergencyResolved(id: string, resolved: boolean): Promise<void> {

@@ -3,7 +3,9 @@ const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onDocumentWritten, onDocumentCreated} = require("firebase-functions/v2/firestore");
 const adminClient = require("./firebaseAdminClient");
 const {safetyCaller} = require("./safetyPlanAccess");
-const {db, auth, messaging, FieldValue} = adminClient;
+const {EMAIL_SECRETS} = require("./emailService");
+const {responseRef, newResponse, settleResponse, pushToEveryAdmin, runNow} = require("./emergencyResponse").internal;
+const {db, auth, FieldValue} = adminClient;
 const options = {enforceAppCheck: true, invoker: "public"};
 const validId = value => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
@@ -112,6 +114,8 @@ exports.emergencyStart = onCall(options, async request => {
       createdAt: FieldValue.serverTimestamp(), mediaId: "",
       status: "awaiting_report",
     });
+    // Saved in the same step, so an alert can never exist without the timer that repeats it.
+    tx.set(responseRef(id), newResponse(caller.uid));
     return false;
   });
   // The reply to this alert was lost and it has since been resolved. Nobody is alerted again by the same id, so the
@@ -147,12 +151,13 @@ async function setEmergencyResolution(request, resolved) {
   if (!validId(id)) throw new HttpsError("invalid-argument", "Invalid emergency id.");
   const reference = db.collection("emergencyReports").doc(id);
   const ownerUid = await db.runTransaction(async tx => {
-    const report = await tx.get(reference);
+    const [report, response] = await Promise.all([tx.get(reference), tx.get(responseRef(id))]);
     if (!report.exists) throw new HttpsError("not-found", "Emergency request not found.");
     if (Boolean(report.get("resolvedAt")) === resolved) return report.get("ownerUid");
     tx.update(reference, resolved
       ? {resolvedAt: FieldValue.serverTimestamp(), resolvedBy: caller.uid}
       : {resolvedAt: null, reopenedAt: FieldValue.serverTimestamp(), reopenedBy: caller.uid});
+    settleResponse(tx, id, response, {resolved, ownerUid: report.get("ownerUid"), callerUid: caller.uid});
     return report.get("ownerUid");
   });
   if (resolved) {
@@ -163,10 +168,11 @@ async function setEmergencyResolution(request, resolved) {
       console.error(JSON.stringify({event: "emergency_location_clear_failed", code: error?.code || error?.name || "unknown"}));
     }
   }
+  if (!resolved) await runNow(id);
   return {resolved};
 }
 exports.emergencyResolve = onCall(options, request => setEmergencyResolution(request, true));
-exports.emergencyReopen = onCall(options, request => setEmergencyResolution(request, false));
+exports.emergencyReopen = onCall({...options, secrets: EMAIL_SECRETS}, request => setEmergencyResolution(request, false));
 
 exports.emergencyAttachUpload = onCall(options, async request => {
   const caller = await safetyCaller(request);
@@ -214,79 +220,22 @@ exports.emergencyUploadCompleted = onDocumentWritten(
   {document: "mediaUploads/{jobId}", retry: true}, event => linkReport(event.params.jobId),
 );
 
-const DEAD_TOKENS = new Set([
-  "messaging/registration-token-not-registered", "messaging/invalid-registration-token",
-]);
-
-/**
- * Pushes one alert to the admin phones that have not received it yet, and returns the phones that were finished.
- * Each phone is named "adminUid/deviceId", so no notification token is copied into the delivery record.
- */
-async function pushToAdmin(uid, emergencyId, delivered) {
-  const devices = await db.collection("notificationTokens").doc(uid).collection("devices").get();
-  const waiting = devices.docs
-    .map(doc => ({key: `${uid}/${doc.id}`, token: doc.get("token")}))
-    .filter(({key, token}) => typeof token === "string" && token && !delivered.has(key));
-  const finished = [];
-  let failed = 0;
-  for (let offset = 0; offset < waiting.length; offset += 500) {
-    const batch = waiting.slice(offset, offset + 500);
-    try {
-      const result = await messaging.sendEachForMulticast({
-        tokens: batch.map(device => device.token),
-        data: {type: "emergency", recipientId: uid, emergencyId},
-        android: {priority: "high"},
-      });
-      result.responses.forEach((response, index) => {
-        // A phone that no longer exists can never succeed, so it is not tried again.
-        if (response.success || DEAD_TOKENS.has(response.error?.code)) finished.push(batch[index].key);
-        else failed++;
-      });
-    } catch {
-      failed += batch.length;
-    }
-  }
-  return {finished, failed};
-}
-
-/** Tries every enabled admin before reporting a failure, so one bad phone never holds back another admin. */
+/** Sends the first alert. Later ones are sent by emergencyResponse.js. */
 async function notifyEmergency(event) {
   const emergencyId = event.params.id;
   const report = await db.collection("emergencyReports").doc(emergencyId).get();
   // A late retry must not raise an alarm for a request that was already resolved or removed.
   if (!report.exists || report.get("resolvedAt")) return;
+  // A later alert already went to every admin, phones that failed here included.
+  if ((await responseRef(emergencyId).get()).get("round") > 1) return;
   const record = db.collection("emergencyPushes").doc(emergencyId);
   const saved = await record.get();
   const delivered = new Set((saved.exists && saved.get("delivered")) || []);
-  const finished = [];
-  let failed = 0;
-  let listError = null;
-  let pageToken;
-  do {
-    let page;
-    try {
-      // Auth records determine recipients, including admins absent from the directory cache.
-      page = await auth.listUsers(1000, pageToken);
-    } catch (error) {
-      listError = error;
-      break;
-    }
-    const admins = page.users.filter(user => !user.disabled && user.customClaims?.role === "ADMIN");
-    const results = await Promise.allSettled(admins.map(user => pushToAdmin(user.uid, emergencyId, delivered)));
-    for (const result of results) {
-      if (result.status === "rejected") {
-        failed++;
-        continue;
-      }
-      finished.push(...result.value.finished);
-      failed += result.value.failed;
-    }
-    pageToken = page.pageToken;
-  } while (pageToken);
-  if (!failed && !listError) return;
+  const {finished, failed, error} = await pushToEveryAdmin(emergencyId, delivered);
+  if (!failed && !error) return;
   // Saved only when a retry is needed. If this write fails, phones may ring twice, which is safer than not at all.
   if (finished.length) await record.set({delivered: [...delivered, ...finished]});
-  throw listError || new Error(`Emergency notification delivery needs retry for ${failed} destination(s)`);
+  throw error || new Error(`Emergency notification delivery needs retry for ${failed} destination(s)`);
 }
 
 exports.notifyEmergency = onDocumentCreated({document: "emergencyReports/{id}", retry: true}, notifyEmergency);

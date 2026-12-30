@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminEmergencyAlertModal } from "./AdminEmergencyAlertModal";
 import type { EmergencyReport, AdminLiveLocation } from "../../services/EmergencyResponseService";
 
+vi.mock("../../services/AccountService", () => ({ accounts: { identity: { uid: "admin-1" } } }));
+vi.mock("../../services/EmergencyResponseService", () => ({ respondToEmergency: vi.fn() }));
+
 const alert: EmergencyReport = {
   id: "report-1", ownerUid: "user-1", ownerName: "Maya Lee", createdAt: 0,
   mediaId: "document-1", status: "active", resolvedAt: 0, resolvedBy: "",
