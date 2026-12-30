@@ -3,12 +3,12 @@ n|After experiencing violence at home, she reaches out to a support organization
 n|A simple QR code is all she needs to get started.
 n|On the outside, Olive looks like an everyday app.
 n|Daily Digest lets her browse and search real news stories without drawing attention.
-n|Olive Fitness offers step tracking, workouts, personal goals, an AI coach, and a companion smartwatch app.
+n|Olive Fitness offers step tracking, workouts, personal goals, and a fitness-only watch app. The watch cannot send an SOS.
 n|And on the web, Little Grove offers six casual games.
 n|Each cover works like a real app of its own, giving Noor discreet, hidden ways into her private space.
-n|Together, they create her account, enter a few personal details, and choose a private trigger word.
-n|Available in five languages, Olive adapts to her device and lets her choose how the app appears.
-n|She can add trusted contacts and connect with friends using an invite code.
+n|Together, they create her account and choose a trigger word checked and kept only on this phone. A new phone asks for it again.
+n|Android supports English, French, Spanish, Arabic, and Simplified Chinese. Web, watch, emails, and emergency reports are English only.
+n|Contacts and Safe Contacts share one page. Saving a person does not connect or alert them; an accepted invite connects them.
 n|A short questionnaire helps personalize her safety plan, from protecting her digital privacy to preparing documents and arranging a safe place to stay.
 n|Finally, she creates a separate PIN. Her private space is ready.
 n|Monday morning. Noor needs to access her private space.
@@ -33,7 +33,7 @@ n|Every edit is logged.
 n|She can keep these records private or securely share them with someone she trusts, with the ability to revoke access.
 n|She also starts gathering important documents.
 n|Olive’s private camera captures photos, videos, and searchable documents without saving anything to her regular phone gallery.
-n|Document recognition happens directly on her device, and saved files are encrypted.
+n|Document text is processed on her phone, then stored encrypted with the saved file. It does not stay only on the phone.
 n|A pull of the lamp chain switches to dark mode, while an interactive walkthrough helps her find unfamiliar features.
 n|She can even log meals by scanning barcodes or nutrition labels directly on her phone.
 n|Wednesday evening. Noor needs someone to talk to.
@@ -43,7 +43,7 @@ n|Eventually, she decides to call.
 e|Hey, Noor. I’m here.
 e|Take your time, okay? You’re not alone.
 n|Even during an encrypted call, Quick Exit remains within reach.
-n|They bring their friend Maya into the conversation.
+n|Adding Maya creates a separate group. Their earlier one-to-one chat stays private.
 n|Olive supports private group messaging, encrypted group calls, and the option to invite a staff member when additional support is needed.
 n|Noor decides it’s time to prepare to leave.
 n|With Elise as a safe contact, she builds a primary and backup safety plan covering essentials, important documents, transportation, and somewhere safe to stay.
@@ -51,27 +51,27 @@ n|She shares her plan with Elise and requests a professional consultation.
 n|Noor decides who can access her plan and can withdraw that access whenever she needs.
 n|Through Support, she can find nearby shelters, crisis lines, and legal assistance.
 n|She can also speak directly with an Olive staff member.
-n|Priya, an advocate, joins her support ticket. For full privacy, staff only see a ticket number—never a username—and only what Noor chooses to share.
+n|Priya joins the numbered support ticket. Ticket messages hide Noor’s username from staff; the staff live map can still show her name when location access is allowed.
 n|Noor invites Elise into her consultation so the three can prepare together.
 n|Thursday evening. Noor prepares for the journey to Elise’s home.
 n|Olive’s map brings nearby support services, saved destinations, and navigation together.
 n|Before leaving, she shares her live location with Elise for one hour.
-n|Their location sharing is end-to-end encrypted and automatically expires when the timer ends.
+n|Location sharing is access-controlled, not end-to-end encrypted. Live updates stop when the timer ends; the last known position stays until removed.
 n|Elise can follow Noor’s journey without revealing her own live location.
 n|Later that night, things escalate.
 n|Noor can’t make a call or send a message.
 n|She opens Olive Fitness and holds the small olive for two seconds.
-n|A discreet vibration confirms her emergency alert. Visually, nothing changes.
-n|Behind the scenes, Olive prepares an emergency report containing her available profile information, emergency contacts, documented incidents, evidence, and current location.
-n|Administrators receive the information without Noor having to explain everything again.
+n|The hold starts an alert attempt. Only admins are notified if it is delivered. The app never contacts emergency services.
+n|The encrypted emergency PDF includes her profile, available coordinates, and all saved, non-deleted incidents, not just records marked as evidence.
+n|If delivery succeeds, admins can open the report once uploaded. This is not a promise of a response.
 n|Across town, Marcus, an administrator, receives the alert through Olive Tree.
-n|He can review her emergency PDF report, send it to the appropriate emergency services when needed, and monitor her live location from a dedicated response dashboard.
+n|He can review the report and available location. The app has not called emergency services.
 n|Access to the organization’s location tools is restricted to authorized personnel.
 n|Near midnight, Noor finally reaches Elise’s home.
 n|The following morning, Priya opens Consult Ticket #7, seeing only the ticket number and the safety plan shared with her—never Noor’s username.
 n|When additional assistance is needed, she can escalate the consultation to an administrator, keeping everyone involved within the same conversation.
 n|Together, they finalize Noor’s plan.
 n|With Noor safely at Elise’s, Marcus resolves the emergency alert, which can be reopened if circumstances change.
-n|Throughout Noor’s journey, her private conversations and shared records are protected by encryption. Her PIN and trigger word stay on her device, and secure account recovery keeps her password out of the server’s hands.
+n|Messages, shared records, and calls are encrypted end to end. Servers can still read the main cloud copy of private notes and see who called, when, and for how long. Firebase Authentication receives the sign-in password.
 n|Olive Branch isn’t about making decisions for Noor. It’s about giving her the tools, support, and control to make her own.
 n|Olive. Everyday on the outside. A safe space inside.

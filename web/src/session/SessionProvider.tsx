@@ -508,7 +508,7 @@ export function SessionProvider({
     setMessage("Encrypted documents and messages are unlocked for this browser tab.");
   }
 
-  // Enrolls ARK + zero-knowledge OPAQUE password recovery for all roles on Web.
+  // Enrolls ARK and OPAQUE password recovery (Firebase Authentication still receives the sign-in password) for all roles on Web.
   async function enablePasswordRecovery(password: string) {
     const uid = accounts.identity?.uid;
     if (!cloudMode || !uid) throw new Error("Sign in before enabling password recovery.");

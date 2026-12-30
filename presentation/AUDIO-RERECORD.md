@@ -1,0 +1,19 @@
+# Narration that needs re-recording
+
+Changed lines were removed from both audio manifests. They use the existing browser speech fallback until new speech is recorded. No old recording is relabeled with corrected text. Unreferenced old clips remain as assets; do not publish them as current narration.
+
+| Clip | Old narration | Replacement narration |
+| --- | --- | --- |
+| `190ed921fe7f.ogg` | Olive Fitness offers step tracking, workouts, personal goals, an AI coach, and a companion smartwatch app. | Olive Fitness offers step tracking, workouts, personal goals, and a fitness-only watch app. The watch cannot send an SOS. |
+| `2b27f61593e1.ogg` | Available in five languages, Olive adapts to her device and lets her choose how the app appears. | Android supports English, French, Spanish, Arabic, and Simplified Chinese. Web, watch, emails, and emergency reports are English only. |
+| `a38da3892e45.ogg` | Together, they create her account, enter a few personal details, and choose a private trigger word. | Together, they create her account and choose a trigger word checked and kept only on this phone. A new phone asks for it again. |
+| `fbf27e0d7dcb.ogg` | She can add trusted contacts and connect with friends using an invite code. | Contacts and Safe Contacts share one page. Saving a person does not connect or alert them; an accepted invite connects them. |
+| `a5e4a419afbb.ogg` | Document recognition happens directly on her device, and saved files are encrypted. | Document text is processed on her phone, then stored encrypted with the saved file. It does not stay only on the phone. |
+| `614742ef33ec.ogg` | They bring their friend Maya into the conversation. | Adding Maya creates a separate group. Their earlier one-to-one chat stays private. |
+| `4016e045d776.ogg` | Priya, an advocate, joins her support ticket. For full privacy, staff only see a ticket number—never a username—and only what Noor chooses to share. | Priya joins the numbered support ticket. Ticket messages hide Noor’s username from staff; the staff live map can still show her name when location access is allowed. |
+| `87ca117eb50f.ogg` | Their location sharing is end-to-end encrypted and automatically expires when the timer ends. | Location sharing is access-controlled, not end-to-end encrypted. Live updates stop when the timer ends; the last known position stays until removed. |
+| `e96d2fe2c6c5.ogg` | Throughout Noor’s journey, her private conversations and shared records are protected by encryption. Her PIN and trigger word stay on her device, and secure account recovery keeps her password out of the server’s hands. | Messages, shared records, and calls are encrypted end to end. Servers can still read the main cloud copy of private notes and see who called, when, and for how long. Firebase Authentication receives the sign-in password. |
+| `3fb1a015418c.ogg` | A discreet vibration confirms her emergency alert. Visually, nothing changes. | The hold starts an alert attempt. Only admins are notified if it is delivered. The app never contacts emergency services. |
+| `7e382d5973b4.ogg` | Behind the scenes, Olive prepares an emergency report containing her available profile information, emergency contacts, documented incidents, evidence, and current location. | The encrypted emergency PDF includes her profile, available coordinates, and all saved, non-deleted incidents, not just records marked as evidence. |
+| `83227f5903db.ogg` | Administrators receive the information without Noor having to explain everything again. | If delivery succeeds, admins can open the report once uploaded. This is not a promise of a response. |
+| `7ff7669add7b.ogg` | He can review her emergency PDF report, send it to the appropriate emergency services when needed, and monitor her live location from a dedicated response dashboard. | He can review the report and available location. The app has not called emergency services. |

@@ -1092,7 +1092,7 @@
                 "App Check"
               ],
               "isDeployed": true,
-              "description": "Starts zero knowledge OPAQUE password recovery registration for an authenticated user.",
+              "description": "Starts OPAQUE password recovery registration for an authenticated user.",
               "syntax": "exports.opaqueRecoveryBeginRegistration = onCall(...)",
               "params": [
                 {

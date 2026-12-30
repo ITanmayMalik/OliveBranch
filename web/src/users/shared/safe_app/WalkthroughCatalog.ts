@@ -131,7 +131,7 @@ const ALL_TOPICS: WebWalkthroughTopic[] = [
     summary: "Check where you are.",
     steps: [
       "Check your location.",
-      "See locations shared with you.",
+      "Shared User locations are available to Safe Contacts on Android, not on web.",
       "Live sharing is in the Android app.",
     ],
     targetPage: "Location",
@@ -144,7 +144,7 @@ const ALL_TOPICS: WebWalkthroughTopic[] = [
     title: "Staff help",
     summary: "Chat privately with staff.",
     steps: [
-      "Ask staff for help.",
+      "Only Users open regular tickets. Users and Safe Contacts can request staff from a chat.",
       "Cancel before someone takes it.",
       "Chat in Friends & messages.",
     ],
@@ -161,7 +161,7 @@ const ALL_TOPICS: WebWalkthroughTopic[] = [
     steps: [
       "Find help near you.",
       "Search by place or type.",
-      "Add trusted contacts.",
+      "Contacts and Safe Contacts share one page. Saving someone does not connect or alert them.",
     ],
     targetPage: "Hotlines",
     targetLabel: "Hotlines",

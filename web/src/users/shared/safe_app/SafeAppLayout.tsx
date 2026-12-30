@@ -509,7 +509,7 @@ export default function SafeApp() {
         <Modal title="Send emergency alert?" onClose={() => setEmergencyOpen(false)}>
           <div className="emergency-confirm-modal" data-testid="user-emergency-confirm-modal">
             <p>
-              Send an alert to Olive Branch and save a private PDF in Documents.
+              Send an alert to admins only and save a private PDF in Documents. The English report includes all saved, non-deleted incidents, not just records marked as evidence.
               Your location is sent once if you allow it. Admins and staff can see it. This does not call 911 or emergency services.
             </p>
             <div className="emergency-confirm-actions">

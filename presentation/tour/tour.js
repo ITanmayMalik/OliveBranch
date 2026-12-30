@@ -6,7 +6,7 @@
   Wednesday night  Fitness Settings olive → Notes & incidents → incident → Documents → private camera (document scan, on-device OCR)
   Wednesday dawn   watch → Fitness Vitals → Nutrition: barcode photo and nutrition-label photo auto-fill the food log.  Thursday evening: Messages + call with Elise → group chat → Safe contacts →
                    Safety plan (share, consultation) → Hotlines → staff help (Priya) → Map view: directory pins, place details,
-                   search + walking route, full-screen navigation, live sharing (E2E) → Elise's map
+                   search + walking route, full-screen navigation, live sharing (access-controlled) → Elise's map
   Friday night     hold the olive 2 s → Marcus (Olive Tree admin): push → Emergency response → live map
   Saturday         Elise (Safe Contact) sees the shared plan → Priya (Staff) picks up the consultation → resolved → end
 
@@ -1182,7 +1182,7 @@ const B = {
     setBeat('cfit'); await device('phone'); await role('fitness'); setClock('7:30');
     show('s-fit', 'fade');
     await sleep(160);
-    say('Olive Fitness offers step tracking, workouts, personal goals, an AI coach, and a companion smartwatch app.', undefined, ['.fit-tabs', '.fit-sum']);
+    say('Olive Fitness offers step tracking, workouts, personal goals, and a fitness-only watch app. The watch cannot send an SOS.', undefined, ['.fit-tabs', '.fit-sum']);
     await sleep(3200);
     show('s-watch', 'fade'); $('#w-val').style.strokeDashoffset = 263.9;
     await device('watch');
@@ -1211,7 +1211,7 @@ const B = {
     await dayCard('Part two', '', 'Setting it up', 'night');
     obRender(1); show('s-ob', 'fade');
     await sleep(160);
-    say('Together, they create her account, enter a few personal details, and choose a private trigger word.', undefined, '#ob-body');
+    say('Together, they create her account and choose a trigger word checked and kept only on this phone. A new phone asks for it again.', undefined, '#ob-body');
     await obFill(0, 'noor', 10); await obFill(1, '••••••••••', 7); await obFill(2, '••••••••••', 7); obMet();
     await stepTap($('#ob-next'), 260, true);
     obRender(2);
@@ -1223,11 +1223,11 @@ const B = {
     obRender(4);
     await obFill(0, 'bluebird', 12); obMet();
     await finishSpeech();
-    say('Available in five languages, Olive adapts to her device and lets her choose how the app appears.', undefined, '#ob-c-fit');
+    say('Android supports English, French, Spanish, Arabic, and Simplified Chinese. Web, watch, emails, and emergency reports are English only.', undefined, '#ob-c-fit');
     await stepTap($('#ob-c-fit'), 1500, true);
     $('#ob-c-news').classList.remove('on'); $('#ob-c-fit').classList.add('on');
     await finishSpeech();
-    say('She can add trusted contacts and connect with friends using an invite code.', undefined, '#ob-f2');
+    say('Contacts and Safe Contacts share one page. Saving a person does not connect or alert them; an accepted invite connects them.', undefined, '#ob-f2');
     await obFill(2, 'Elise', 10); await obFill(3, 'Friend', 10);
     await stepTap($('#ob-next'), 240, true);
     obRender(5);
@@ -1456,7 +1456,7 @@ const B = {
     cv.classList.add('review');
     await sleep(240);
     $('#cam-review').classList.add('show');
-    say('Document recognition happens directly on her device, and saved files are encrypted.', 'top', '#cam-doc');
+    say('Document text is processed on her phone, then stored encrypted with the saved file. It does not stay only on the phone.', 'top', '#cam-doc');
     await stepTap($('#cam-save'), 1800, true);
     $('#cam-saving').classList.add('show');
     await finishSpeech();
@@ -1651,7 +1651,7 @@ const B = {
     document.body.classList.add('ci-owner');
     show('s-chat', 'fade');
     await sleep(200);
-    say('They bring their friend Maya into the conversation.', 'top', '#cv-open');
+    say('Adding Maya creates a separate group. Their earlier one-to-one chat stays private.', 'top', '#cv-open');
     await stepTap($('#cv-open'), 320, true);
     ciPeople([{ n: 'Noor', you: 1 }, { n: 'Elise' }], false);
     $('#ci-av').innerHTML = icon('person');
@@ -1780,7 +1780,7 @@ const B = {
     const t = document.createElement('div'); t.className = 'typing'; t.innerHTML = '<i></i><i></i><i></i>'; $('#tk-msgs').appendChild(t);
     await sleep(700); t.remove();
     ticketBubble('Hello, I’m Priya from the Olive support team. I’m here with you. What would help most tonight?', '20:32');
-    await line('Priya, an advocate, joins her support ticket. For full privacy, staff only see a ticket number—never a username—and only what Noor chooses to share.', undefined, ['#s-ticket .cv-bar', '#tk-msgs']);
+    await line('Priya joins the numbered support ticket. Ticket messages hide Noor’s username from staff; the staff live map can still show her name when location access is allowed.', undefined, ['#s-ticket .cv-bar', '#tk-msgs']);
     showMsgsTab('dms'); $('#tix-badge').hidden = false;
     show('s-msgs', 'sink');
     await sleep(180);
@@ -1863,7 +1863,7 @@ const B = {
     $('#dur-dlg').classList.remove('show'); $('#dur-scrim').classList.remove('show');
     setStatus('#loc-st', 'Sharing until 21:16'); $('#loc-start').innerHTML = 'Stop sharing'; $('#loc-start').classList.add('stop');
     await finishSpeech();
-    await line('Their location sharing is end-to-end encrypted and automatically expires when the timer ends.', undefined, '#loc-card');
+    await line('Location sharing is access-controlled, not end-to-end encrypted. Live updates stop when the timer ends; the last known position stays until removed.', undefined, '#loc-card');
     await duo(true, 'Noor', 'Elise');
     await who('branch');
     await who('safe');
@@ -1906,14 +1906,14 @@ const B = {
     $('#veil').classList.add('on');
     await sleep(320);
     $$('p', vt).forEach((p) => p.classList.add('in'));
-    await line('A discreet vibration confirms her emergency alert. Visually, nothing changes.');
+    await line('The hold starts an alert attempt. Only admins are notified if it is delivered. The app never contacts emergency services.');
   },
   async report() {
     setBeat('report'); await device('phone'); await role('branch'); setClock('11:11');
     show('s-report', 'fade');
     await sleep(200);
-    await line('Behind the scenes, Olive prepares an emergency report containing her available profile information, emergency contacts, documented incidents, evidence, and current location.', undefined, '#rp-user');
-    await line('Administrators receive the information without Noor having to explain everything again.', undefined, '#rp-inc');
+    await line('The encrypted emergency PDF includes her profile, available coordinates, and all saved, non-deleted incidents, not just records marked as evidence.', undefined, '#rp-user');
+    await line('If delivery succeeds, admins can open the report once uploaded. This is not a promise of a response.', undefined, '#rp-inc');
   },
   async admin() {
     setBeat('admin'); await device('phone'); setClock('11:11');
@@ -1927,7 +1927,7 @@ const B = {
     drawMap($('#pop-svg'), 'noor');
     $('#pop-scrim').classList.add('show'); $('#emg-pop').classList.add('show'); stageCue('alert_arrived');
     await line('Across town, Marcus, an administrator, receives the alert through Olive Tree.', undefined, '#emg-pop');
-    say('He can review her emergency PDF report, send it to the appropriate emergency services when needed, and monitor her live location from a dedicated response dashboard.', 'mid');
+    say('He can review the report and available location. The app has not called emergency services.', 'mid');
     await stepTap($('#pop-track'), 900, true);
     $('#emg-pop').classList.remove('show'); $('#pop-scrim').classList.remove('show');
     drawMap($('#map-svg'), { markers: [{ t: 'live', x: 196, y: 400, label: 'noor' }], acc: { x: 196, y: 400, r: 26 }, trail: [[120, 600], [150, 540], [178, 470], [190, 430], [196, 400]] }); $('#sheet').classList.remove('show');
@@ -2009,7 +2009,7 @@ const B = {
     await sleep(250);
     $('.end').classList.add('in');
     await sleep(280);
-    await line('Throughout Noor’s journey, her private conversations and shared records are protected by encryption. Her PIN and trigger word stay on her device, and secure account recovery keeps her password out of the server’s hands.');
+    await line('Messages, shared records, and calls are encrypted end to end. Servers can still read the main cloud copy of private notes and see who called, when, and for how long. Firebase Authentication receives the sign-in password.');
     await line('Olive Branch isn’t about making decisions for Noor. It’s about giving her the tools, support, and control to make her own.');
     await line('Olive. Everyday on the outside. A safe space inside.');
     unsay();

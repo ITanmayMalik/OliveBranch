@@ -104,7 +104,7 @@ function mapCallableFailure(error: unknown): never {
 
 /**
  * Decrypts a server-returned OPAQUE recovery envelope using the client export key
- * and zero-knowledge HKDF-SHA-256 + AES-256-GCM parameters matching Android.
+ * and client-side HKDF-SHA-256 + AES-256-GCM parameters matching Android.
  */
 export async function decryptOpaqueRecoveryEnvelope({
   accountId,

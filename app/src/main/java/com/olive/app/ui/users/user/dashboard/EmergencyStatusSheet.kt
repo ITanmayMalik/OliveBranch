@@ -139,6 +139,7 @@ internal fun EmergencyStatusSheet(
                 EmergencyLocationNotice()
                 Text(stringResource(status.reportText()), Modifier.testTag("emergency_pdf_status"))
             }
+            Text(stringResource(R.string.walkthrough_topic_emergency_step_2))
             Text(stringResource(R.string.emergency_status_no_services), Modifier.testTag("emergency_no_services"))
             if (!confirmed) {
                 OliveButton(

@@ -249,7 +249,7 @@
               "badges": [
                 "function"
               ],
-              "description": "All roles use the same zero knowledge, tab-scoped recovery modal before using the workspace.",
+              "description": "All roles use the same tab-scoped encrypted-access recovery modal before using the workspace.",
               "syntax": "function EncryptedAccessRecovery()",
               "params": [],
               "returnType": "Inferred",
@@ -8763,7 +8763,7 @@
                 "function",
                 "async"
               ],
-              "description": "Decrypts a server-returned OPAQUE recovery envelope using the client export key and zero knowledge HKDF-SHA-256 + AES-256-GCM parameters matching Android.",
+              "description": "Decrypts a server-returned OPAQUE recovery envelope using the client export key and client-side HKDF-SHA-256 + AES-256-GCM parameters matching Android.",
               "syntax": "export async function decryptOpaqueRecoveryEnvelope(\n    { accountId, exportKeyBase64Url, envelope: rawEnvelope, }: { accountId: string; exportKeyBase64Url: string; envelope: unknown; }\n)",
               "params": [
                 {
@@ -10873,7 +10873,7 @@
           "fileName": "PasswordRecoveryCard.tsx",
           "path": "web/src/users/shared/PasswordRecoveryCard.tsx",
           "packageName": "web/src/users/shared/",
-          "summary": "Manages zero knowledge OPAQUE password recovery and ARK access.",
+          "summary": "Manages OPAQUE password recovery and ARK access.",
           "types": [],
           "functions": [
             {

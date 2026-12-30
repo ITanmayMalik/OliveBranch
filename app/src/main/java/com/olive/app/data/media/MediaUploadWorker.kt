@@ -598,7 +598,7 @@ data class MediaUploadRecipient(
 )
 
 /**
- * Combined zero knowledge key envelopes produced during encrypted media preparation.
+ * Combined client-encrypted key envelopes produced during encrypted media preparation.
  *
  * @property allowedUsers Ordered list of authorized Firebase UIDs.
  * @property wrappedKeys Per account primary public key wrappers.
@@ -690,7 +690,7 @@ internal fun wrapMediaKeyForRecipients(
 }
 
 /**
- * Builds the zero knowledge upload manifest without unwrapping or exporting the media AES key.
+ * Builds the client-encrypted upload manifest without unwrapping or exporting the media AES key.
  *
  * @param job The upload job whose state or request data is being read.
  * @return The upload request fields, including the ciphertext metadata and wrapped media keys.

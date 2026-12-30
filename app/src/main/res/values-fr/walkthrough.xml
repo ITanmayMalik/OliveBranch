@@ -21,7 +21,7 @@
 
     <string name="walkthrough_topic_cover_title">Onglets des paramètres et accès secret</string>
     <string name="walkthrough_topic_cover_step_1">Choisissez Daily Digest, Olive Fitness, Zen, Park Out ou Morning Puzzles dans les paramètres pour adapter l’icône et le nom de l’application.</string>
-    <string name="walkthrough_topic_cover_step_2">Dans toute couverture avec une recherche, saisissez votre phrase déclencheuse dans la recherche. Dans toutes les couvertures, vous pouvez toucher deux fois la petite olive sur la page Compte ou Paramètres. Dans Park Out et Morning Puzzles, vous pouvez aussi toucher deux fois le nom d’un niveau ou d’un jeu ouvert.</string>
+    <string name="walkthrough_topic_cover_step_2">Dans les couvertures avec recherche, saisissez votre mot déclencheur ; il est vérifié et conservé uniquement sur ce téléphone. Choisissez-le à nouveau sur un nouveau téléphone. Touchez deux fois l’olive, ou le titre dans un niveau de Park Out ou un jeu de Morning Puzzles, pour ouvrir le code PIN.</string>
     <string name="walkthrough_topic_cover_step_3">Validez votre NIP à 4–6 chiffres ou le verrouillage de l’appareil Android pour ouvrir votre espace sécurisé.</string>
 
     <string name="walkthrough_topic_exit_title">Raccourcis Accueil et Sortie rapide</string>
@@ -40,12 +40,12 @@
 
     <string name="walkthrough_topic_docs_step_1">Importez des PDF, photos, vidéos ou audios ; chaque fichier est chiffré sur votre appareil avant l’envoi.</string>
     <string name="walkthrough_topic_docs_step_2">Utilisez la caméra intégrée pour capturer des preuves sans les enregistrer dans la galerie publique.</string>
-    <string name="walkthrough_topic_docs_step_3">Exécutez la reconnaissance de texte (ROC) sur l’appareil et partagez les documents choisis avec vos contacts.</string>
+    <string name="walkthrough_topic_docs_step_3">Le texte des documents est traité sur ce téléphone et stocké chiffré avec le fichier. Il ne reste pas uniquement sur ce téléphone.</string>
 
     <string name="walkthrough_topic_chat_title">Amis, messages, voix, médias et appels</string>
     <string name="walkthrough_topic_chat_step_1">Touchez Ajouter une personne pour saisir un code ou partager un code d’invitation unique valable 48 heures.</string>
     <string name="walkthrough_topic_chat_step_2">Les messages sont chiffrés de bout en bout : seules les personnes dans la discussion peuvent les lire. Nos serveurs voient toutefois à qui vous parlez et quand.</string>
-    <string name="walkthrough_topic_chat_step_3">Passez un appel vocal ou vidéo, recherchez dans la discussion, annulez un envoi ou ouvrez Infos de discussion. Les appels sont aussi chiffrés de bout en bout, mais nos serveurs savent qui vous appelez et quand.</string>
+    <string name="walkthrough_topic_chat_step_3">Les appels sont chiffrés de bout en bout. Les serveurs voient toujours qui appelle, quand et pendant combien de temps. La sortie rapide reste disponible.</string>
 
     <string name="walkthrough_topic_location_title">Position en direct et navigation</string>
     <string name="walkthrough_topic_location_step_1">Ouvrez la carte pour voir votre position actuelle et le répertoire des lieux enregistrés.</string>
@@ -53,19 +53,19 @@
     <string name="walkthrough_topic_location_step_3">Sélectionnez un contact ou une destination pour suivre l’itinéraire étape par étape.</string>
 
     <string name="walkthrough_topic_staff_title">Aide du personnel et tickets de soutien</string>
-    <string name="walkthrough_topic_staff_step_1">Demandez de l’aide depuis Accueil ou Messages. Vous pouvez annuler pendant l’attente.</string>
+    <string name="walkthrough_topic_staff_step_1">Seuls les Utilisateurs ouvrent des tickets ordinaires depuis l’accueil. Les Utilisateurs et les Contacts de confiance peuvent demander du personnel depuis une discussion. Vous pouvez annuler pendant l’attente.</string>
     <string name="walkthrough_topic_staff_step_2">Patientez pendant l’attribution d’un membre disponible (vous pouvez annuler la demande à tout moment).</string>
     <string name="walkthrough_topic_staff_step_3">Discutez avec le personnel, partagez vos éléments et ajoutez un ami accepté au ticket si nécessaire.</string>
 
     <string name="walkthrough_topic_emergency_title">Alerte et rapport PDF d’urgence</string>
-    <string name="walkthrough_topic_emergency_step_1">Utilisez Urgence dans Accueil ou dans le menu de soutien pour alerter les administrateurs une fois en ligne et enregistrer un rapport.</string>
-    <string name="walkthrough_topic_emergency_step_2">Olive Branch rassemble votre profil, vos incidents et vos coordonnées GPS dans un PDF chiffré dans Documents.</string>
+    <string name="walkthrough_topic_emergency_step_1">Utilisez Urgence ou maintenez l’olive de couverture pendant 2 secondes pour alerter les administrateurs en ligne. Cela ne contacte jamais les services d’urgence et ne signifie pas que de l’aide arrive.</string>
+    <string name="walkthrough_topic_emergency_step_2">Le PDF d’urgence chiffré inclut votre profil, les coordonnées disponibles et tous les incidents enregistrés non supprimés, pas seulement ceux marqués comme preuves. Le texte du rapport est uniquement en anglais.</string>
     <string name="walkthrough_topic_emergency_step_3">En ligne, les administrateurs reçoivent une alerte d’urgence avec votre rapport. Le personnel et eux ne voient votre position que si ce téléphone peut la partager.</string>
 
     <string name="walkthrough_topic_hotlines_title">Lignes d’aide et contacts de confiance</string>
     <string name="walkthrough_topic_hotlines_step_1">Filtrez les lignes d’urgence 24/7, refuges, services juridiques et counselling par province et ville.</string>
     <string name="walkthrough_topic_hotlines_step_2">Touchez le cœur pour enregistrer un service, appelez directement ou affichez les lieux sur la carte.</string>
-    <string name="walkthrough_topic_hotlines_step_3">Dans Contacts de confiance, notez les détails, indiquez chez qui loger en sécurité et liez un ami du chat.</string>
+    <string name="walkthrough_topic_hotlines_step_3">Contacts et Contacts de confiance partagent une page. Enregistrer une personne ne la connecte pas et ne l’avertit pas. Une invitation acceptée établit la connexion.</string>
 
     <string name="walkthrough_topic_activity_title">Activité du compte et journal de sécurité</string>
     <string name="walkthrough_topic_activity_step_1">Ouvrez Activité du compte pour vérifier les changements de paramètres, déclencheurs et tentatives de NIP.</string>

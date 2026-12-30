@@ -12,6 +12,18 @@ Olive Branch helps people experiencing domestic violence make a personal safety 
 
 ## Before you open the app
 
-The Android app can look like an everyday news or fitness app. A PIN or your device lock protects the private workspace. **Quick Exit** returns you to the cover screen. It does not erase your browsing history or hide every trace of activity.
+The Android app can look like Olive Fitness (the default), Daily Digest, Zen, Park Out or Morning Puzzles. A PIN or your device lock protects the private workspace. **Quick Exit** returns you to the cover screen. It does not erase your browsing history or hide every trace of activity.
 
 If someone else monitors your device, consider using a device they cannot access before opening the [guided tour](https://yourolivebranch.ca/tour/).
+
+## Privacy and platform limits
+
+An SOS alerts administrators only. It never calls emergency services and does not mean help is coming. Emergency PDFs include all saved, non-deleted incidents.
+
+Android is available in English, French, Spanish, Arabic and Simplified Chinese. Web, watch, emails and emergency PDF text are English only. The watch is fitness only and cannot send an SOS. A home screen widget is planned. Staff and Admins share the Olive Tree name and icon; it is not a cover.
+
+The trigger word is checked and kept only on the phone; a new phone asks for it again. Contacts and Safe Contacts are one page, and saving a person does not connect or alert them. Only Users open regular support tickets; Users and Safe Contacts can request staff from a chat. Safe Contacts view shared User locations on Android, not web.
+
+Document text is processed on the phone and stored encrypted. Messages, shared note copies, files and calls are encrypted end to end, but the main cloud copy of private notes and incidents remains readable by the server until Item 27 is built. Location and safety-plan cloud data are access-controlled, not end-to-end encrypted. Servers still see who called, when and for how long. Firebase Authentication receives the sign-in password. Android backup is off and there is no general data export; both are deliberate privacy choices.
+
+See [verified safety behavior and deployment limits](docs/SAFETY-IMPLEMENTATION.md).

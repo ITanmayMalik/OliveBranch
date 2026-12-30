@@ -798,7 +798,7 @@ exports.mediaDelete = onCall(options, async (request) => {
   );
   const batch = db.batch();
   batch.delete(reference);
-  // Remove any escrow record left by a pre-zero-knowledge client.
+  // Remove any escrow record left by a older client that used server key escrow.
   batch.delete(db.collection("mediaAccessKeys").doc(mediaId));
   await batch.commit();
   return { deleted: true };

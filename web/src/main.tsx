@@ -36,7 +36,7 @@ function Cover() {
   return <PublicCoverPage onPrivateEntry={() => { void s.perform(s.beginEntry); }} />;
 }
 
-// All roles use the same zero-knowledge, tab-scoped recovery modal before using the workspace.
+// All roles use the same tab-scoped encrypted-access recovery modal before using the workspace.
 function EncryptedAccessRecovery() {
   const s = useSession();
   const [password, setPassword] = useState("");
