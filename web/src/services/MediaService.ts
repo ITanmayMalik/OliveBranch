@@ -141,7 +141,8 @@ async function uploadCiphertext(
       wrappedKeys,
       deviceWrappedKeys,
       accountWrappedKeys,
-      allowedUsers: [uid],
+      // The server needs exactly one wrapped key for every account allowed to read the file.
+      allowedUsers: Object.keys(wrappedKeys),
       encryptionVersion: 2,
     })) as {
       mediaId: string;
@@ -315,53 +316,19 @@ export async function uploadEmergencyReportPdf(
       [identity.uid]: ownerKeys.accountKeysetKey,
     };
 
+    // Matches the server limits: 25 readers including the owner, and 250 device keys.
     for (const recipient of adminRecipients) {
-      if (!recipient?.uid || recipient.uid === identity.uid) continue;
-      if (
-        recipient.accountKeyset &&
-        recipient.accountKeyset.algorithm === "RSA-OAEP-256" &&
-        recipient.accountKeyset.epoch >= 1 &&
-        recipient.accountKeyset.keyId &&
-        recipient.accountKeyset.publicKey
-      ) {
-        try {
-          accountWrappedKeys[recipient.uid] = await accountKeysetWrappers.wrap(
-            recipient.uid,
-            rawKey,
-            {
-              ownerUid: recipient.uid,
-              keyId: recipient.accountKeyset.keyId,
-              epoch: recipient.accountKeyset.epoch,
-              algorithm: recipient.accountKeyset.algorithm,
-              publicKey: recipient.accountKeyset.publicKey,
-            },
-          );
-        } catch {
-          // Ignore invalid admin account keyset wrapper.
-        }
+      if (!recipient?.uid || recipient.uid === identity.uid || recipient.uid.length > 128) continue;
+      if (Object.keys(wrappedKeys).length >= 25) break;
+      // A broken administrator entry must never stop the report from uploading.
+      const keys = await wrapForAdmin(rawKey, recipient).catch(() => null);
+      if (!keys) continue;
+      wrappedKeys[recipient.uid] = keys.primary;
+      for (const [deviceKey, wrapped] of keys.devices) {
+        if (Object.keys(deviceWrappedKeys).length >= 250) break;
+        deviceWrappedKeys[deviceKey] = wrapped;
       }
-      if (typeof recipient.publicKey === "string" && recipient.publicKey) {
-        const primaryDevice = recipient.devices?.find((d) => d.publicKey === recipient.publicKey);
-        const hash = primaryDevice?.mgf1Digest === "SHA-256" ? "SHA-256" : "SHA-1";
-        try {
-          wrappedKeys[recipient.uid] = await wrapForPublicKey(rawKey, recipient.publicKey, hash);
-        } catch {
-          // Ignore invalid admin primary key.
-        }
-      }
-      for (const device of recipient.devices ?? []) {
-        if (!device?.deviceId || !device?.publicKey) continue;
-        const hash = device.mgf1Digest === "SHA-256" ? "SHA-256" : "SHA-1";
-        try {
-          deviceWrappedKeys[`${recipient.uid}--${device.deviceId}`] = await wrapForPublicKey(
-            rawKey,
-            device.publicKey,
-            hash,
-          );
-        } catch {
-          // Ignore invalid admin device key.
-        }
-      }
+      if (keys.account) accountWrappedKeys[recipient.uid] = keys.account;
     }
 
     const jobId = crypto.randomUUID();
@@ -379,6 +346,53 @@ export async function uploadEmergencyReportPdf(
   } finally {
     rawKey.fill(0);
   }
+}
+
+// Wraps the file key for one administrator. Returns null when none of their keys can be used.
+async function wrapForAdmin(rawKey: Uint8Array, recipient: EmergencyAdminRecipient) {
+  let account: AccountWrappedKey | null = null;
+  const keyset = recipient.accountKeyset;
+  if (keyset && keyset.algorithm === "RSA-OAEP-256" && keyset.epoch >= 1 && keyset.keyId && keyset.publicKey) {
+    try {
+      const wrapped = await accountKeysetWrappers.wrap(recipient.uid, rawKey, {
+        ownerUid: recipient.uid,
+        keyId: keyset.keyId,
+        epoch: keyset.epoch,
+        algorithm: keyset.algorithm,
+        publicKey: keyset.publicKey,
+      });
+      // The server accepts only 3072-bit wrappers.
+      if (fromBase64(wrapped.wrappedKey).length === 384) account = wrapped;
+    } catch {
+      // Ignore invalid admin account keyset wrapper.
+    }
+  }
+  const devices: [string, string][] = [];
+  for (const device of recipient.devices ?? []) {
+    if (!device?.deviceId || !device?.publicKey) continue;
+    const deviceKey = `${recipient.uid}--${device.deviceId}`;
+    if (deviceKey.length > 300) continue;
+    const hash = device.mgf1Digest === "SHA-256" ? "SHA-256" : "SHA-1";
+    try {
+      const wrapped = await wrapForPublicKey(rawKey, device.publicKey, hash);
+      if (wrapped.length <= 2048) devices.push([deviceKey, wrapped]);
+    } catch {
+      // Ignore invalid admin device key.
+    }
+  }
+  let primary = "";
+  if (typeof recipient.publicKey === "string" && recipient.publicKey) {
+    const primaryDevice = recipient.devices?.find((d) => d?.publicKey === recipient.publicKey);
+    const hash = primaryDevice?.mgf1Digest === "SHA-256" ? "SHA-256" : "SHA-1";
+    try {
+      primary = await wrapForPublicKey(rawKey, recipient.publicKey, hash);
+    } catch {
+      // Ignore invalid admin primary key.
+    }
+  }
+  // Same order as Android: primary key, then a device key, then the account key.
+  if (!primary || primary.length > 2048) primary = devices[0]?.[1] ?? account?.wrappedKey ?? "";
+  return primary ? { primary, devices, account } : null;
 }
 
 async function wrapForDocumentRecipient(raw: Uint8Array, { uid, username }: { uid: string; username: string }) {
