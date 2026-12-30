@@ -49,6 +49,7 @@ import kotlinx.coroutines.delay
  * @property active Whether live location is currently being shared.
  * @property onShare Opens the sharing choices, offered while not sharing.
  * @property lastKnown What contacts can still see while not sharing.
+ * @property always Contacts who get the location without an end.
  */
 internal class FullScreenSharing(
     val names: List<String>,
@@ -57,7 +58,11 @@ internal class FullScreenSharing(
     val active: Boolean = true,
     val onShare: () -> Unit = {},
     val lastKnown: LastKnownPlace = LastKnownPlace.NONE,
-)
+    val always: List<AlwaysLine> = emptyList(),
+) {
+    /** True while any contact can see a place. */
+    val visibleToOthers get() = active || lastKnown != LastKnownPlace.NONE || always.isNotEmpty()
+}
 
 /**
  * One line that says whether the location is shared, with whom and for how long, with one button.
@@ -91,8 +96,17 @@ internal fun LocationSharingBar(sharing: FullScreenSharing, modifier: Modifier =
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         }
     }
+    val keptPlace = !sharing.active && sharing.lastKnown == LastKnownPlace.VISIBLE
     OliveBlock(OliveTint.Olive, modifier.testTag("location_sharing_status")) {
-        if (stacked) {
+        sharing.always.forEach { AlwaysSharingLine(it) }
+        if (sharing.always.isNotEmpty() && !sharing.active && sharing.lastKnown == LastKnownPlace.NONE) {
+            // "Not sharing" would be wrong here, so only the way to share with others stays.
+            ShareButton(sharing, Modifier.fillMaxWidth())
+        } else if (keptPlace) {
+            details(Modifier.fillMaxWidth())
+            SharingButton(sharing, Modifier.fillMaxWidth())
+            ShareButton(sharing, Modifier.fillMaxWidth())
+        } else if (stacked) {
             details(Modifier.fillMaxWidth())
             if (sharing.active) SharingTimeLeft(sharing.expiresAt)
             SharingButton(sharing, Modifier.fillMaxWidth())
@@ -167,11 +181,15 @@ private fun SharingButton(sharing: FullScreenSharing, modifier: Modifier = Modif
                 contentColor = MaterialTheme.colorScheme.onError,
             ),
         ) { Text(stringResource(R.string.location_kept_remove), fontWeight = FontWeight.SemiBold) }
-    } else {
-        val label = stringResource(R.string.map4_share_location)
-        OliveButton(
-            onClick = sharing.onShare,
-            modifier = modifier.heightIn(min = 48.dp).testTag("open_location_sharing").semantics { contentDescription = label },
-        ) { Text(stringResource(R.string.map4_share), fontWeight = FontWeight.SemiBold) }
-    }
+    } else ShareButton(sharing, modifier)
+}
+
+/** Opens the sharing choices. */
+@Composable
+private fun ShareButton(sharing: FullScreenSharing, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.map4_share_location)
+    OliveButton(
+        onClick = sharing.onShare,
+        modifier = modifier.heightIn(min = 48.dp).testTag("open_location_sharing").semantics { contentDescription = label },
+    ) { Text(stringResource(R.string.map4_share), fontWeight = FontWeight.SemiBold) }
 }

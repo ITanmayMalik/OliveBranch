@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_always_hint">打开“始终”，即可与某人共享位置，没有结束时间。</string>
+    <string name="location_always_label">始终</string>
+    <string name="location_always_someone">一位联系人</string>
+    <string name="location_always_switch">始终与%1$s共享</string>
+    <string name="location_always_on">正在始终与%1$s共享</string>
+    <string name="location_always_silent">已为%1$s打开“始终”，但最近没有发送位置</string>
+    <string name="location_always_paused">目前未与%1$s共享</string>
+    <string name="location_always_elsewhere">%1$s仍能看到来自另一部手机或之前安装的位置</string>
+    <string name="location_always_removing">正在为%1$s关闭</string>
+    <string name="location_always_paused_help">“始终”已打开，但此手机目前没有跟踪你的位置。请确认已允许使用位置信息，然后重新打开此页面。</string>
+    <string name="location_always_removing_help">在此手机联网之前，对方可能仍会看到你最后的位置。</string>
+    <string name="location_always_nothing_sent">尚未发送任何位置。</string>
+    <string name="location_always_sent">上次发送：%1$s</string>
+    <string name="location_always_last_known">对方看到的最后已知位置：%1$s</string>
+    <string name="location_always_turn_off">关闭</string>
+    <string name="location_always_turn_off_description">关闭与%1$s的共享</string>
+    <string name="location_always_short_on">始终打开</string>
+    <string name="location_always_short_silent">最近没有发送</string>
+    <string name="location_always_short_paused">目前未共享</string>
+    <string name="location_always_short_elsewhere">能看到较早的位置</string>
+    <string name="location_always_short_removing">正在关闭</string>
+    <string name="location_always_ask">始终与%1$s共享？</string>
+    <string name="location_always_ask_see">%1$s会一直看到你在哪里，直到你在这里关闭。</string>
+    <string name="location_always_ask_last">如果此手机关机、丢失或离线，对方会继续看到你最后的位置和时间，直到你关闭。</string>
+    <string name="location_always_ask_restart">手机重启后，共享应会重新开始。有些手机会停止后台应用，请不时查看此页面。</string>
+    <string name="location_always_ask_restart_stops">手机重启后，共享会停止，直到你打开应用。要避免这种情况，请在手机设置中始终允许使用位置信息。</string>
+    <string name="location_always_ask_version">对方需要最新版本的 Android 应用。退出登录会关闭此共享。</string>
+    <string name="location_always_confirm">始终共享</string>
+    <string name="sign_out_location_removing">正在为你的联系人移除你的位置…</string>
+    <string name="sign_out_location_unconfirmed">此手机已停止共享，但无法确认你最后的位置已移除。在此账户重新联网并完成移除之前，联系人可能仍会看到它。</string>
+    <string name="sign_out_anyway">仍要退出登录</string>
+    <string name="sign_out_stay">保持登录</string>
+</resources>

@@ -10,6 +10,7 @@ import com.olive.app.security.*
 import com.olive.app.location.LiveLocationCleanup
 import com.olive.app.location.LiveLocationController
 import com.olive.app.location.AdminLocationService
+import com.olive.app.location.AlwaysLocationSharing
 import com.olive.app.notification.LocalNotificationEventHandler
 import com.olive.app.data.messaging.VoipPushTokenRegistration
 import com.olive.app.data.sync.PriorityReconciliationWorker
@@ -376,6 +377,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                 com.olive.app.data.emergency.EmergencyAlertWorker.forget(application)
                 // Also when its time is over, because contacts could still see the last place.
                 LiveLocationController.stop(application, uid)
+                AlwaysLocationSharing.stopAll(application, uid)
                 if (AdminLocationService.active(application)) AdminLocationService.stop(application)
                 navigation.quickExit()
                 historySyncJob?.cancel()

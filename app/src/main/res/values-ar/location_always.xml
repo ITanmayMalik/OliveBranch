@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_always_hint">فعّل «دائمًا» للمشاركة مع شخص دون وقت انتهاء.</string>
+    <string name="location_always_label">دائمًا</string>
+    <string name="location_always_someone">جهة اتصال</string>
+    <string name="location_always_switch">المشاركة دائمًا مع %1$s</string>
+    <string name="location_always_on">المشاركة دائمًا مع %1$s</string>
+    <string name="location_always_silent">المشاركة الدائمة مفعّلة مع %1$s، لكن لم يُرسل شيء مؤخرًا</string>
+    <string name="location_always_paused">لا توجد مشاركة الآن مع %1$s</string>
+    <string name="location_always_elsewhere">لا يزال بإمكان %1$s رؤية موقع من هاتف آخر أو من تثبيت سابق</string>
+    <string name="location_always_removing">جارٍ إيقاف المشاركة مع %1$s</string>
+    <string name="location_always_paused_help">المشاركة الدائمة مفعّلة، لكن هذا الهاتف لا يتتبع موقعك. تأكد من السماح بالموقع، ثم افتح هذه الصفحة مرة أخرى.</string>
+    <string name="location_always_removing_help">قد يبقى آخر موقع لك ظاهرًا إلى أن يتصل هذا الهاتف بالإنترنت.</string>
+    <string name="location_always_nothing_sent">لم يُرسل أي موقع بعد.</string>
+    <string name="location_always_sent">آخر إرسال: %1$s</string>
+    <string name="location_always_last_known">آخر موقع معروف ظاهر: %1$s</string>
+    <string name="location_always_turn_off">إيقاف</string>
+    <string name="location_always_turn_off_description">إيقاف المشاركة مع %1$s</string>
+    <string name="location_always_short_on">مفعّلة دائمًا</string>
+    <string name="location_always_short_silent">لم يُرسل شيء مؤخرًا</string>
+    <string name="location_always_short_paused">لا توجد مشاركة الآن</string>
+    <string name="location_always_short_elsewhere">يظهر موقع أقدم</string>
+    <string name="location_always_short_removing">جارٍ الإيقاف</string>
+    <string name="location_always_ask">المشاركة دائمًا مع %1$s؟</string>
+    <string name="location_always_ask_see">سيتمكن %1$s من رؤية مكانك طوال الوقت، إلى أن توقف ذلك هنا.</string>
+    <string name="location_always_ask_last">إذا كان هذا الهاتف مغلقًا أو مفقودًا أو غير متصل، يبقى آخر موقع لك ووقته ظاهرين إلى أن توقف ذلك.</string>
+    <string name="location_always_ask_restart">من المفترض أن تبدأ المشاركة من جديد بعد إعادة تشغيل الهاتف. بعض الهواتف توقف التطبيقات في الخلفية، لذا تحقق من هذه الصفحة من حين لآخر.</string>
+    <string name="location_always_ask_restart_stops">بعد إعادة تشغيل الهاتف، تتوقف المشاركة إلى أن تفتح التطبيق. لتجنب ذلك، اسمح بالموقع طوال الوقت من إعدادات الهاتف.</string>
+    <string name="location_always_ask_version">يلزم أحدث إصدار من تطبيق Android لرؤية الموقع. تسجيل الخروج يوقف هذه المشاركة.</string>
+    <string name="location_always_confirm">المشاركة دائمًا</string>
+    <string name="sign_out_location_removing">جارٍ إزالة موقعك لدى جهات اتصالك…</string>
+    <string name="sign_out_location_unconfirmed">توقفت المشاركة على هذا الهاتف، لكن تعذّر تأكيد إزالة آخر موقع لك. قد تستمر جهات اتصالك في رؤيته إلى أن يتصل هذا الحساب بالإنترنت مرة أخرى وتتم إزالته.</string>
+    <string name="sign_out_anyway">تسجيل الخروج على أي حال</string>
+    <string name="sign_out_stay">البقاء مسجّلًا</string>
+</resources>

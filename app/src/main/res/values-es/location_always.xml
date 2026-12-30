@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_always_hint">Activa Siempre para compartir con alguien sin hora de fin.</string>
+    <string name="location_always_label">Siempre</string>
+    <string name="location_always_someone">Un contacto</string>
+    <string name="location_always_switch">Compartir siempre con %1$s</string>
+    <string name="location_always_on">Compartiendo siempre con %1$s</string>
+    <string name="location_always_silent">Siempre está activado para %1$s, pero no se ha enviado nada últimamente</string>
+    <string name="location_always_paused">Ahora no se comparte con %1$s</string>
+    <string name="location_always_elsewhere">%1$s todavía puede ver una ubicación de otro teléfono o de una instalación anterior</string>
+    <string name="location_always_removing">Desactivando para %1$s</string>
+    <string name="location_always_paused_help">Siempre está activado, pero este teléfono no está siguiendo tu ubicación. Comprueba que la ubicación esté permitida y vuelve a abrir esta página.</string>
+    <string name="location_always_removing_help">Podría ver tu última ubicación hasta que este teléfono tenga conexión.</string>
+    <string name="location_always_nothing_sent">Todavía no se ha enviado ninguna ubicación.</string>
+    <string name="location_always_sent">Último envío: %1$s</string>
+    <string name="location_always_last_known">Última ubicación conocida que se ve: %1$s</string>
+    <string name="location_always_turn_off">Desactivar</string>
+    <string name="location_always_turn_off_description">Dejar de compartir con %1$s</string>
+    <string name="location_always_short_on">Siempre activado</string>
+    <string name="location_always_short_silent">Nada enviado últimamente</string>
+    <string name="location_always_short_paused">Ahora no se comparte</string>
+    <string name="location_always_short_elsewhere">Ve una ubicación antigua</string>
+    <string name="location_always_short_removing">Desactivando</string>
+    <string name="location_always_ask">¿Compartir siempre con %1$s?</string>
+    <string name="location_always_ask_see">%1$s verá dónde estás en todo momento, hasta que lo desactives aquí.</string>
+    <string name="location_always_ask_last">Si este teléfono está apagado, perdido o sin conexión, seguirá viendo tu última ubicación y su hora hasta que lo desactives.</string>
+    <string name="location_always_ask_restart">Debería volver a compartirse después de reiniciar el teléfono. Algunos teléfonos detienen las aplicaciones en segundo plano, así que revisa esta página de vez en cuando.</string>
+    <string name="location_always_ask_restart_stops">Después de reiniciar el teléfono, se deja de compartir hasta que abras la aplicación. Para evitarlo, permite la ubicación todo el tiempo en los ajustes del teléfono.</string>
+    <string name="location_always_ask_version">Tu contacto necesita la versión más reciente de la aplicación para Android. Al cerrar sesión, esto se desactiva.</string>
+    <string name="location_always_confirm">Compartir siempre</string>
+    <string name="sign_out_location_removing">Eliminando tu ubicación para tus contactos…</string>
+    <string name="sign_out_location_unconfirmed">Se ha dejado de compartir en este teléfono, pero no se pudo confirmar que tu última ubicación se eliminó. Tus contactos podrían seguir viéndola hasta que esta cuenta vuelva a tener conexión y se elimine.</string>
+    <string name="sign_out_anyway">Cerrar sesión de todos modos</string>
+    <string name="sign_out_stay">Mantener la sesión iniciada</string>
+</resources>

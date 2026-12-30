@@ -237,6 +237,21 @@ class LocationSharingRepositorySdkTest {
                 transport.emit(path)
                 looper.idleFor(2, java.util.concurrent.TimeUnit.MINUTES)
                 assertSame(second, values.getValue("/liveLocations/friend"))
+                // A share without an end has its own place, and the trail is only what arrived while watching.
+                val always = values.getValue("/liveLocationAlways/friend/owner")
+                val forever = live - "authorized" + ("wrappedKey" to KeyManager.wrapKey(key, KeyManager.getOrCreatePublicKey()))
+                always.onDataChange(snapshot(forever + ("updatedAt" to now - 1_000L)))
+                always.onDataChange(snapshot(forever))
+                assertTrue(latest.single().live)
+                assertEquals(2, latest.single().trail.size)
+                // A lost phone: the last place stays with its time, never as live and never with a trail.
+                always.onDataChange(snapshot(forever + ("updatedAt" to now - 6 * 60_000L)))
+                assertTrue(latest.single().lastKnown)
+                assertFalse(latest.single().live)
+                assertTrue(latest.single().trail.isEmpty())
+                assertEquals(now - 6 * 60_000L, latest.single().updatedAt)
+                always.onDataChange(snapshot(emptyMap()))
+                assertTrue(latest.isEmpty())
                 subscription.close()
                 assertTrue(transport.listeners.all { it.closed })
             }

@@ -45,6 +45,22 @@
         "$other": { ".validate": false }
       }
     },
+    "liveLocationAlways": {
+      "$ownerUid": {
+        ".read": "auth != null && auth.uid === $ownerUid",
+        ".write": "auth != null && auth.uid === $ownerUid",
+        "$contactUid": {
+          ".read": "auth != null && auth.uid === $contactUid",
+          ".validate": "$contactUid !== $ownerUid && newData.hasChildren(['shareId','wrappedKey','ciphertext','updatedAt','active']) && ((newData.child('shareId').val() === data.child('shareId').val() && newData.child('wrappedKey').val() === data.child('wrappedKey').val()) || (newData.child('shareId').val() !== data.child('shareId').val() && newData.child('wrappedKey').val() !== data.child('wrappedKey').val()))",
+          "shareId": { ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 64" },
+          "wrappedKey": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1000" },
+          "ciphertext": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4096" },
+          "updatedAt": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
+          "active": { ".validate": "newData.isBoolean()" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
     "liveLocationTrails": {
       "$ownerUid": {
         ".read": "auth != null && (auth.uid === $ownerUid || (root.child('liveLocations').child($ownerUid).child('authorized').child(auth.uid).val() === true && ((root.child('liveLocations').child($ownerUid).child('expiresAt').isNumber() && root.child('liveLocations').child($ownerUid).child('expiresAt').val() > now) || (!root.child('liveLocations').child($ownerUid).child('expiresAt').exists() && root.child('liveLocations').child($ownerUid).child('active').val() === true && root.child('liveLocations').child($ownerUid).child('updatedAt').val() > now - 300000))))",

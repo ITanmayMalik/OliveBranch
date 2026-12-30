@@ -965,6 +965,60 @@ test('after a share ends a contact can read only the last place, and no new one 
   await visible(false,false);
 });
 
+test('sharing without an end gives each contact an own place that only they can read and only one share can write', async () => {
+  const owner=env.authenticatedContext('always-owner').database();
+  const first=env.authenticatedContext('always-first').database();
+  const second=env.authenticatedContext('always-second').database();
+  const root='liveLocationAlways/always-owner', path=root+'/always-first', other=root+'/always-second';
+  const share={shareId:'share-one',wrappedKey:'key-one',ciphertext:'pending',updatedAt:Date.now(),active:false};
+  const place=(extra={})=>({shareId:'share-one',ciphertext:'place',updatedAt:Date.now(),active:true,...extra});
+  // A position alone never creates a share, so a late upload cannot bring one back.
+  await assertFails(update(ref(owner,path),place()));
+  await assertSucceeds(set(ref(owner,path),share));
+  await assertSucceeds(set(ref(owner,other),{...share,shareId:'share-two',wrappedKey:'key-two'}));
+  await assertSucceeds(update(ref(owner,path),place()));
+  await assertSucceeds(get(ref(first,path)));
+  await assertSucceeds(get(ref(owner,root)));
+  for(const target of [other,root,'liveLocationAlways']) await assertFails(get(ref(first,target)));
+  await assertFails(get(ref(second,path)));
+  await assertFails(update(ref(first,path),place()));
+  await assertFails(remove(ref(first,path)));
+  // A phone with a wrong clock cannot make its last place look live later.
+  await assertFails(update(ref(owner,path),place({updatedAt:Date.now()+10*60_000})));
+  // The same person can never be both sides, and nothing readable or extra is accepted.
+  await assertFails(set(ref(owner,root+'/always-owner'),share));
+  await assertFails(update(ref(owner,path),{latitude:53.5}));
+  // After another phone started a new share, the old phone can no longer write.
+  await assertSucceeds(set(ref(owner,path),{...share,shareId:'share-new',wrappedKey:'key-new'}));
+  await assertFails(update(ref(owner,path),place()));
+  await assertFails(update(ref(owner,path),{wrappedKey:'other-key'}));
+  // Turned off for one contact: nothing is left for them, and the other contact keeps receiving.
+  await assertSucceeds(remove(ref(owner,path)));
+  assert.equal((await get(ref(first,path))).exists(),false);
+  await assertFails(update(ref(owner,path),place({shareId:'share-new'})));
+  await assertFails(update(ref(owner,path),{active:false}));
+  await assertSucceeds(update(ref(owner,other),place({shareId:'share-two'})));
+  await assertSucceeds(get(ref(second,other)));
+});
+
+test('one contact can be taken out of a timed share, also after it ended', async () => {
+  const owner=env.authenticatedContext('leave-owner').database();
+  const gone=env.authenticatedContext('leave-gone').database();
+  const stays=env.authenticatedContext('leave-stays').database();
+  const path='liveLocations/leave-owner';
+  const start=async expiresAt=>assertSucceeds(set(ref(owner,path),{ciphertext:'place',updatedAt:Date.now(),active:true,
+    expiresAt,trailExpiresAt:expiresAt,authorized:{'leave-gone':true,'leave-stays':true}}));
+  await start(Date.now()+3_600_000);
+  await assertSucceeds(update(ref(owner),{[path+'/authorized/leave-gone']:null}));
+  await assertFails(get(ref(gone,path)));
+  await assertSucceeds(get(ref(stays,path)));
+  await start(Date.now()+1_000);
+  await new Promise(resolve=>setTimeout(resolve,1_500));
+  await assertSucceeds(update(ref(owner),{[path+'/authorized/leave-gone']:null,[path+'/active']:false}));
+  await assertFails(get(ref(gone,path)));
+  await assertSucceeds(get(ref(stays,path)));
+});
+
 test('organization locations are written by users and readable only by admins', async () => {
   const user=env.authenticatedContext('map-user',{role:'USER'}).database();
   const admin=env.authenticatedContext('map-admin',{role:'ADMIN'}).database();

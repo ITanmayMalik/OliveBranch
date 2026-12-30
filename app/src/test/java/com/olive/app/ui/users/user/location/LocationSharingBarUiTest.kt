@@ -7,12 +7,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import com.olive.app.R
+import com.olive.app.data.messaging.Friend
+import com.olive.app.location.AlwaysShare
+import com.olive.app.location.AlwaysStatus
 import com.olive.app.location.LastKnownPlace
 import com.olive.app.support.OliveUiTestHost
 import org.junit.Assert.assertEquals
@@ -56,15 +60,77 @@ class LocationSharingBarUiTest {
         var current by mutableStateOf(FullScreenSharing(emptyList(), 0L, { stops++ }, false, { shares++ }, LastKnownPlace.VISIBLE))
         compose.setContent { OliveUiTestHost { LocationSharingBar(current) } }
         compose.onNodeWithText(text(R.string.location_kept_visible)).assertExists()
-        compose.onNodeWithTag("open_location_sharing").assertDoesNotExist()
+        // A new share is as easy to start as removing the old place.
+        compose.onNodeWithTag("open_location_sharing").performClick()
         compose.onNodeWithTag("remove_last_known_place").performClick()
         compose.runOnIdle {
-            assertEquals(1 to 0, stops to shares)
+            assertEquals(1 to 1, stops to shares)
             current = FullScreenSharing(emptyList(), 0L, { stops++ }, false, { shares++ }, LastKnownPlace.REMOVING)
         }
         // Until the server confirms, the screen must not say that nothing is shared.
         compose.onNodeWithText(text(R.string.location_kept_removing)).assertExists()
         compose.onNodeWithText(text(R.string.maps_not_sharing)).assertDoesNotExist()
+    }
+
+    private fun always(status: AlwaysStatus, updatedAt: Long = System.currentTimeMillis()) =
+        AlwaysLine(listOf("Alex"), status, updatedAt) { stops++ }
+
+    @Test
+    fun alwaysOnIsVisibleNeverCalledNotSharingAndEndsWithOneTap() {
+        var current by mutableStateOf(always(AlwaysStatus.ON))
+        compose.setContent {
+            OliveUiTestHost {
+                LocationSharingBar(FullScreenSharing(emptyList(), 0L, {}, false, { shares++ }, always = listOf(current)))
+            }
+        }
+        compose.onNodeWithText(text(R.string.location_always_on, "Alex")).assertExists()
+        compose.onNodeWithText(text(R.string.maps_not_sharing)).assertDoesNotExist()
+        compose.onNodeWithTag("open_location_sharing").performClick()
+        compose.onNodeWithTag("location_always_turn_off").performClick()
+        compose.runOnIdle {
+            assertEquals(1 to 1, stops to shares)
+            current = always(AlwaysStatus.PAUSED, 0L)
+        }
+        compose.onNodeWithText(text(R.string.location_always_on, "Alex")).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.location_always_paused, "Alex")).assertExists()
+        compose.onNodeWithText(text(R.string.location_always_nothing_sent)).assertExists()
+        compose.runOnIdle { current = always(AlwaysStatus.REMOVING) }
+        compose.onNodeWithText(text(R.string.location_always_removing_help)).assertExists()
+        compose.onNodeWithTag("location_always_turn_off").assertDoesNotExist()
+    }
+
+    @Test
+    fun theSwitchAsksBeforeTurningOnAndTurnsOffAtOnce() {
+        val friend = Friend("friendship", "alex", "alex_s")
+        var asked = 0
+        var turnedOff = 0
+        var share by mutableStateOf<AlwaysShare?>(null)
+        compose.setContent {
+            OliveUiTestHost {
+                LocationShareFriendPicker(
+                    "owner", listOf(friend), emptyMap(), emptySet(), true, { _, _ -> shares++ },
+                    AlwaysToggles(listOfNotNull(share).associateBy { it.contactUid }, true, null, { asked++ }, { turnedOff++ }),
+                )
+            }
+        }
+        compose.onNodeWithTag("location_always_alex").performClick()
+        compose.runOnIdle {
+            assertEquals(1 to 0, asked to turnedOff)
+            share = AlwaysShare("alex", AlwaysStatus.ON, 1L, "id")
+        }
+        compose.onNodeWithText(text(R.string.location_always_short_on)).assertExists()
+        // Someone who is always on cannot also be picked for a timed share.
+        compose.onNodeWithTag("location_friend_alex").assertIsNotEnabled()
+        compose.onNodeWithTag("location_always_alex").performClick()
+        compose.runOnIdle { assertEquals(1 to 1, asked to turnedOff); assertEquals(0, shares) }
+    }
+
+    @Test
+    fun theQuestionSaysWhatARestartDoes() {
+        compose.setContent { OliveUiTestHost { AlwaysShareDialog("Alex", {}, { shares++ }) } }
+        compose.onNodeWithText(text(R.string.location_always_ask_restart_stops)).assertExists()
+        compose.onNodeWithTag("location_always_confirm").performClick()
+        compose.runOnIdle { assertEquals(1, shares) }
     }
 
     @Test

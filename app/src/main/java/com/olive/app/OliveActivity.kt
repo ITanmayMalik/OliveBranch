@@ -25,6 +25,7 @@ import androidx.core.content.ContextCompat
 import com.olive.app.location.LiveLocationController
 import com.olive.app.location.LiveLocationService
 import com.olive.app.location.AdminLocationService
+import com.olive.app.location.AlwaysLocationSharing
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
@@ -355,6 +356,7 @@ class OliveActivity : FragmentActivity() {
                 Intent(this, LiveLocationService::class.java).setAction(LiveLocationService.PING)
             )
         }
+        if (!session.localMode) AlwaysLocationSharing.resume(this, inBackground = false)
         if (!session.localMode && permissions.hasLocation() && permissions.hasBackgroundLocation() &&
             AdminLocationService.active(this)
         ) {

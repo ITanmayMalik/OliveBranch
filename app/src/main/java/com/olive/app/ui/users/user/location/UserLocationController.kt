@@ -103,6 +103,7 @@ internal class LocationMapController(
     private val requestRoute: (suspend (MapLocationPoint, MapLocationPoint) -> LocationRoute?)? = DEFAULT_ROUTE_REQUEST,
 ) {
     private val applicationContext = context.applicationContext
+    val always = AlwaysSharingController(applicationContext, scope, repository)
     private var locationJob: Job? = null
     private var liveLocationUpdates: DeviceLocationUpdates? = null
     private var navigationJob: Job? = null
@@ -134,7 +135,8 @@ internal class LocationMapController(
         }
         scope.launch {
             LiveLocationCleanup.changes.collect {
-                state = state.copy(lastKnown = lastKnownOf(state.ownerUid))
+                val sharedWith = LiveLocationController.selected(applicationContext).takeIf { state.liveActive && pendingStart == null }
+                state = state.copy(lastKnown = lastKnownOf(state.ownerUid), selected = sharedWith?.ifEmpty { null } ?: state.selected)
             }
         }
     }

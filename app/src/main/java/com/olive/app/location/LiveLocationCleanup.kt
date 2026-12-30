@@ -57,6 +57,7 @@ internal object LiveLocationCleanup {
     private const val PREFS = "olive_location_sharing"
     private const val OPEN_TIMEOUT_MILLIS = 15_000L
     private const val CLEAN_TIMEOUT_MILLIS = 20_000L
+    private const val SIGN_OUT_TIMEOUT_MILLIS = 6_000L
     private const val CLOCK_CHANGE_MILLIS = 1_000L
     private const val LEGACY_SILENCE_MILLIS = 5 * 60_000L
 
@@ -112,8 +113,12 @@ internal object LiveLocationCleanup {
             // The new share replaced everything that was there before.
             replace(context, uid, setOf(end))
             keep(context, uid, 0L)
+            AlwaysLocationSharing.timedShareOpened(context, uid)
             end
         }
+
+    /** The contacts of the running share changed. */
+    fun contactsChanged() = revision.update { it + 1 }
 
     /** The share is now saved as the current one, so it no longer needs special protection. */
     fun started(uid: String) {
@@ -144,7 +149,7 @@ internal object LiveLocationCleanup {
     /** Closes a saved share whose time is over, finishes any open removal, and looks for a kept last place. */
     fun reconcile(context: Context, uid: String) {
         LiveLocationController.expire(context)
-        if (needed(context, uid)) retry(context, uid)
+        if (needed(context, uid) || AlwaysLocationSharing.needed(context, uid)) retry(context, uid)
         val application = context.applicationContext
         scope.launch { runCatching { refresh(application, uid) } }
     }
@@ -201,17 +206,41 @@ internal object LiveLocationCleanup {
      * @return True when nothing is left to remove.
      */
     suspend fun run(context: Context, uid: String): Boolean {
-        if (!needed(context, uid)) return true
+        if (!needed(context, uid) && !AlwaysLocationSharing.needed(context, uid)) return true
         return mutex.withLock {
-            if (!needed(context, uid)) return@withLock true
-            try {
-                withTimeoutOrNull(CLEAN_TIMEOUT_MILLIS) { clean(context, uid) } ?: false
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                false
+            val timed = !needed(context, uid) || confirmed { clean(context, uid) }
+            val always = !AlwaysLocationSharing.needed(context, uid) || confirmed {
+                (signedInUid() == uid).also { if (it) AlwaysLocationSharing.clean(context, uid) }
             }
+            timed && always
         }
+    }
+
+    private suspend fun confirmed(removal: suspend () -> Boolean): Boolean = try {
+        withTimeoutOrNull(CLEAN_TIMEOUT_MILLIS) { removal() } ?: false
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        false
+    }
+
+    /** Runs [action] while nothing else is opened or removed. */
+    suspend fun <T> exclusive(action: suspend () -> T): T = mutex.withLock { action() }
+
+    /** True while a contact can see a place that this phone shares, or that it could not remove yet. */
+    fun anythingShared(context: Context, uid: String): Boolean =
+        startingUid == uid || LiveLocationController.saved(context)?.ownerUid == uid || lastKnown(context, uid) != LastKnownPlace.NONE ||
+            AlwaysLocationSharing.on(context, uid).isNotEmpty() || AlwaysLocationSharing.needed(context, uid)
+
+    /**
+     * Ends everything this phone shares, before signing out.
+     *
+     * @return True once the server has confirmed that no contact can see a place any more.
+     */
+    suspend fun removeEverything(context: Context, uid: String): Boolean {
+        LiveLocationController.stop(context, uid)
+        AlwaysLocationSharing.stopAll(context, uid)
+        return withTimeoutOrNull(SIGN_OUT_TIMEOUT_MILLIS) { run(context, uid) } ?: false
     }
 
     /** True while a share may be left on the server that is not the one running or starting now. */
@@ -249,7 +278,7 @@ internal object LiveLocationCleanup {
     private fun removal(uid: String) =
         mapOf<String, Any?>("liveLocations/$uid" to null, "liveLocationTrails/$uid" to null)
 
-    private fun retry(context: Context, uid: String) {
+    fun retry(context: Context, uid: String) {
         val application = context.applicationContext
         runCatching { LiveLocationCleanupWorker.enqueue(application, uid) }
         scope.launch { runCatching { run(application, uid) } }

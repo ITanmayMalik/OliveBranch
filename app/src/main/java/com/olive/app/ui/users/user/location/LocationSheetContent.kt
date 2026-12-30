@@ -110,6 +110,7 @@ private fun MapProblemNotice(message: String) {
  * @param onSelect Runs when a friend is chosen or removed.
  * @param onStart Opens the duration choices.
  * @param onStop Stops sharing.
+ * @param always Shows a switch next to each name for sharing without an end.
  */
 @Composable
 internal fun MapSharingChoices(
@@ -122,6 +123,7 @@ internal fun MapSharingChoices(
     onSelect: (String, Boolean) -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
+    always: AlwaysToggles? = null,
 ) {
     OliveBlock(OliveTint.Olive) {
         Text(
@@ -137,7 +139,11 @@ internal fun MapSharingChoices(
             selected = state.selected,
             enabled = !state.liveActive && !state.working,
             onSelectionChange = onSelect,
+            always = always,
         )
+        always?.error?.let {
+            AccessibleMessage(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        }
         // The status line also stops sharing; this one stays in reach after scrolling.
         if (state.liveActive) OliveFilledTonalButton(
             onClick = onStop,

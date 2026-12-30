@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_always_hint">Activez Toujours pour partager avec quelqu\'un sans heure de fin.</string>
+    <string name="location_always_label">Toujours</string>
+    <string name="location_always_someone">Un contact</string>
+    <string name="location_always_switch">Toujours partager avec %1$s</string>
+    <string name="location_always_on">Partage permanent avec %1$s</string>
+    <string name="location_always_silent">Toujours est activé pour %1$s, mais rien n\'a été envoyé récemment</string>
+    <string name="location_always_paused">Aucun partage en ce moment avec %1$s</string>
+    <string name="location_always_elsewhere">%1$s voit encore une position envoyée par un autre téléphone ou une ancienne installation</string>
+    <string name="location_always_removing">Désactivation pour %1$s</string>
+    <string name="location_always_paused_help">Toujours est activé, mais ce téléphone ne suit pas votre position. Vérifiez que la localisation est autorisée, puis rouvrez cette page.</string>
+    <string name="location_always_removing_help">Votre dernière position peut rester visible jusqu\'à ce que ce téléphone soit en ligne.</string>
+    <string name="location_always_nothing_sent">Aucune position n\'a encore été envoyée.</string>
+    <string name="location_always_sent">Dernier envoi : %1$s</string>
+    <string name="location_always_last_known">Dernière position connue visible : %1$s</string>
+    <string name="location_always_turn_off">Désactiver</string>
+    <string name="location_always_turn_off_description">Désactiver le partage avec %1$s</string>
+    <string name="location_always_short_on">Toujours activé</string>
+    <string name="location_always_short_silent">Rien envoyé récemment</string>
+    <string name="location_always_short_paused">Pas de partage en ce moment</string>
+    <string name="location_always_short_elsewhere">Voit une ancienne position</string>
+    <string name="location_always_short_removing">Désactivation</string>
+    <string name="location_always_ask">Toujours partager avec %1$s ?</string>
+    <string name="location_always_ask_see">%1$s verra où vous êtes en permanence, jusqu\'à ce que vous désactiviez ce partage ici.</string>
+    <string name="location_always_ask_last">Si ce téléphone est éteint, perdu ou hors ligne, votre dernière position et son heure restent visibles jusqu\'à ce que vous désactiviez ce partage.</string>
+    <string name="location_always_ask_restart">Le partage devrait reprendre après un redémarrage du téléphone. Certains téléphones arrêtent les applis en arrière-plan : vérifiez cette page de temps en temps.</string>
+    <string name="location_always_ask_restart_stops">Après un redémarrage du téléphone, le partage s\'arrête jusqu\'à ce que vous ouvriez l\'appli. Pour l\'éviter, autorisez la localisation en permanence dans les réglages du téléphone.</string>
+    <string name="location_always_ask_version">La dernière version de l\'appli Android est nécessaire pour voir la position. La déconnexion désactive ce partage.</string>
+    <string name="location_always_confirm">Toujours partager</string>
+    <string name="sign_out_location_removing">Suppression de votre position pour vos contacts…</string>
+    <string name="sign_out_location_unconfirmed">Le partage est arrêté sur ce téléphone, mais la suppression de votre dernière position n\'a pas pu être confirmée. Vos contacts peuvent continuer à la voir jusqu\'à ce que ce compte soit de nouveau en ligne et qu\'elle soit supprimée.</string>
+    <string name="sign_out_anyway">Se déconnecter quand même</string>
+    <string name="sign_out_stay">Rester connecté</string>
+</resources>

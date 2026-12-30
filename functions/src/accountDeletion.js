@@ -124,6 +124,9 @@ exports.adminDeleteAccount = onCall({secrets: [stripeKey], timeoutSeconds: 120},
     if (adminCount <= 1) throw new HttpsError("failed-precondition", "The last Admin account cannot be deleted.");
   }
   await closeFitnessBilling(uid);
+  // Read before the friendships are deleted: friends may share their location with this account without an end.
+  const friendships = await db.collection("friendships").where("participantIds", "array-contains", uid).get();
+  const friendUids = friendships.docs.flatMap(row => row.data().participantIds).filter(id => id !== uid);
   await Promise.all([
     db.recursiveDelete(db.collection("safetyPlans").doc(uid)),
     db.recursiveDelete(db.collection("supportRequests").doc(uid)),
@@ -151,7 +154,10 @@ exports.adminDeleteAccount = onCall({secrets: [stripeKey], timeoutSeconds: 120},
     db.collection("checkIns").doc(uid).delete(),
     db.collection("liveLocationSessions").doc(uid).delete().catch(() => {}),
     // Not optional: a last known place stays until it is removed, and after this nobody else could remove it.
-    adminClient.database.ref().update({[`liveLocations/${uid}`]: null, [`liveLocationTrails/${uid}`]: null}),
+    adminClient.database.ref().update({
+      [`liveLocations/${uid}`]: null, [`liveLocationTrails/${uid}`]: null, [`liveLocationAlways/${uid}`]: null,
+      ...Object.fromEntries(friendUids.map(id => [`liveLocationAlways/${id}/${uid}`, null])),
+    }),
     db.recursiveDelete(db.collection("liveLocationShares").doc(uid)),
     db.collection("emailCooldowns").doc(`safety-plan--${uid}`).delete().catch(() => {}),
     deleteQuery(db.collection("emailNotificationLogs").where("uid", "==", uid)).catch(() => {}),

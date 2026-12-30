@@ -150,11 +150,11 @@ internal fun GuidanceTripBar(
     }
     MapBottomCard(modifier.testTag("guidance_trip")) {
         // This part scrolls when space is very short, so End never leaves the screen.
-        if (stacked || sharing?.active == true) Column(
+        if (stacked || sharing?.visibleToOthers == true) Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(OliveSpace.md),
         ) {
-            if (sharing?.active == true) {
+            if (sharing?.visibleToOthers == true) {
                 LocationSharingBar(sharing)
                 HorizontalDivider(color = OliveHairline)
             }

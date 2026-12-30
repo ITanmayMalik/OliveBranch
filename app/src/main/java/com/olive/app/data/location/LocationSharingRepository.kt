@@ -13,6 +13,9 @@ import com.olive.app.data.account.DeliveryAddress
 import com.olive.app.data.account.UserProfile
 import com.olive.app.data.messaging.ChatSubscription
 import com.olive.app.data.messaging.Friend
+import com.olive.app.location.AlwaysLocationSharing
+import com.olive.app.location.AlwaysShareRow
+import com.olive.app.location.LiveLocationCleanup
 import com.olive.app.security.EncryptionUtils
 import com.olive.app.security.KeyManager
 import java.io.IOException
@@ -351,6 +354,52 @@ private class LiveLocationSharingDataSource(
             )
         ).await()
     }
+
+    /**
+     * Writes an empty share without an end for one contact. It replaces what this contact had before.
+     *
+     * @return The key that only this contact can also open.
+     */
+    suspend fun openAlwaysShare(ownerUid: String, friend: Friend, shareId: String): SecretKey {
+        require(friend.uid != ownerUid)
+        val key = EncryptionUtils.generateSymmetricKey()
+        val wrapped = KeyManager.wrapKey(key, friendPublicKey(firestore, friend))
+        val database = databaseProvider()
+        ServerClock.watch(database)
+        database.reference.child(AlwaysLocationSharing.PATH).child(ownerUid).child(friend.uid).setValue(
+            mapOf(
+                "shareId" to shareId,
+                "wrappedKey" to wrapped,
+                "ciphertext" to LiveLocationCleanup.NO_PLACE,
+                "updatedAt" to ServerValue.TIMESTAMP,
+                "active" to false,
+            )
+        ).await()
+        return key
+    }
+
+    /** Follows the owner's own always-on shares, including any that were started on another phone. */
+    fun observeAlwaysShares(ownerUid: String, onUpdate: (List<AlwaysShareRow>) -> Unit): ChatSubscription {
+        val database = runCatching(databaseProvider).getOrNull() ?: return ChatSubscription { }
+        ServerClock.watch(database)
+        val shares = database.reference.child(AlwaysLocationSharing.PATH).child(ownerUid)
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) = onUpdate(
+                snapshot.children.mapNotNull { row ->
+                    val started = row.child("ciphertext").value != LiveLocationCleanup.NO_PLACE
+                    AlwaysShareRow(
+                        row.key ?: return@mapNotNull null,
+                        row.child("shareId").value as? String ?: return@mapNotNull null,
+                        (row.child("updatedAt").value as? Number)?.toLong()?.takeIf { started } ?: 0L,
+                    )
+                }
+            )
+
+            override fun onCancelled(error: DatabaseError) = Unit
+        }
+        shares.addValueEventListener(listener)
+        return ChatSubscription { shares.removeEventListener(listener) }
+    }
 }
 
 internal interface LocationSharingDataSource {
@@ -391,6 +440,17 @@ internal interface LocationSharingDataSource {
      * @param expiresAt End of the share in the server's time.
      */
     suspend fun openLiveShare(ownerUid: String, recipientUids: Set<String>, expiresAt: Long) = Unit
+
+    /**
+     * Puts an empty share without an end on the server for one contact.
+     *
+     * @param shareId Names the share.
+     * @return The key for the places of this contact.
+     */
+    suspend fun openAlwaysShare(ownerUid: String, friend: Friend, shareId: String): SecretKey = throw UnsupportedOperationException()
+
+    /** Follows the owner's shares without an end. */
+    fun observeAlwaysShares(ownerUid: String, onUpdate: (List<AlwaysShareRow>) -> Unit): ChatSubscription = ChatSubscription { }
 
     /**
      * Records or clears active live location session metadata for notification scheduling.
@@ -482,6 +542,12 @@ internal class LocationSharingRepository private constructor(
      */
     override suspend fun openLiveShare(ownerUid: String, recipientUids: Set<String>, expiresAt: Long) =
         liveLocations.openShare(ownerUid, recipientUids, expiresAt)
+
+    override suspend fun openAlwaysShare(ownerUid: String, friend: Friend, shareId: String) =
+        liveLocations.openAlwaysShare(ownerUid, friend, shareId)
+
+    override fun observeAlwaysShares(ownerUid: String, onUpdate: (List<AlwaysShareRow>) -> Unit) =
+        liveLocations.observeAlwaysShares(ownerUid, onUpdate)
 
     /**
      * Records or clears live location session timing and recipient metadata.
