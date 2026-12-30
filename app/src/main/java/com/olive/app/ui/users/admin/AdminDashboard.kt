@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -57,7 +58,7 @@ private enum class AdminPage { Dashboard, Accounts, StaffManagement, Settings, M
 internal fun AdminPortal(session: SessionViewModel) {
     val uiText = rememberResourceText()
     LaunchedEffect(session.coverAccountId) { session.messages.ensureMessagingObservation() }
-    var page by remember { mutableStateOf(AdminPage.Dashboard) }
+    var page by rememberSaveable { mutableStateOf(AdminPage.Dashboard) }
     var createOpen by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<AdminAccountSummary?>(null) }
     val (emergencies, emergencyError) = observeEmergencyAlerts(session)

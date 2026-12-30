@@ -234,6 +234,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                             withContext(Dispatchers.IO) { store.enrollWithoutPin(identity, cleanValue) }
                         if (epoch == token) {
                             enrollment = saved
+                            appLock.allowSetup(saved.uid)
                             archivedConversationIds = withContext(Dispatchers.IO) { store.archivedConversationIds(saved.uid) }
                             restoredClosedConversationIds = withContext(Dispatchers.IO) {
                                 store.restoredClosedConversationIds(saved.uid)
@@ -364,8 +365,10 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
     fun signOut() {
         with(runtime) {
             with(state) {
-                if ((screen != SessionScreen.Safe && screen != SessionScreen.Portal) || busy || enrollment == null) return
+                if (screen !in setOf(SessionScreen.Safe, SessionScreen.Portal, SessionScreen.Locked) || busy || enrollment == null) return
                 val uid = enrollment!!.uid
+                val userAccount = accountRole == AccountRole.USER
+                appLock.beginSignOut()
                 accountSyncSubscription?.close()
                 accountSyncSubscription = null
                 prioritySync.stop()
@@ -397,6 +400,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                                     action = "Signed out on this device"
                                 )
                             )
+                            if (!userAccount) store.clearAppLock(uid)
                             store.forgetDevice()
                             messageOutbox.purge(uid)
                             chatCache.purge(uid)
@@ -472,6 +476,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                     } catch (_: Exception) { // A failed quick exit must fail closed and leave the private interface locked.
                     } finally {
                         busy = false
+                        appLock.reset()
                     }
                 }
             }
@@ -515,11 +520,6 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                     store.restoredClosedConversationIds(device.uid)
                 }
                 privateContactNotes = withContext(Dispatchers.IO) { store.privateContactNotes(device.uid) }
-                if (saved.role == AccountRole.SAFE_CONTACT) withContext(Dispatchers.IO) {
-                    store.removePin(
-                        device.uid
-                    )
-                }
             }
         }
     }

@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyHistory, type Entry } from "../../../domain/DomainModels";
 import type { BrowserDocument } from "../../../services/MediaService";
 import type { ChatMembershipEvent, Conversation, Message, Request } from "../../../services/MessagingService";
-import { installDomMocks, renderWithSession } from "../../../test-utils/domTestHarness";
+import { createMockSession, installDomMocks, renderWithSession } from "../../../test-utils/domTestHarness";
 
 const mocks = vi.hoisted(() => ({
   identity: { uid: "uid-1", username: "user_one", role: "USER" as const } as {
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
     role: "USER" | "SAFE_CONTACT" | "STAFF" | "ADMIN";
   },
   cloudMode: true,
+  lockedIdentity: null as object | null,
   register: vi.fn(async (..._args: unknown[]) => {}),
   prepareSupportTickets: vi.fn(async () => {}),
   subscribeSocial: vi.fn(async (..._args: unknown[]) => () => {}),
@@ -57,6 +59,9 @@ vi.mock("../../../services/AccountService", () => ({
     return mocks.cloudMode;
   },
   accounts: {
+    get lockedIdentity() {
+      return mocks.lockedIdentity;
+    },
     get identity() {
       return mocks.identity;
     },
@@ -545,6 +550,35 @@ describe("FriendsAndMessagesPage, FriendInviteControls, and VoiceMessages", () =
 
     fireEvent.click(screen.getByRole("button", { name: "Play voice message" }));
     await waitFor(() => expect(screen.getByLabelText("Voice message")).toBeTruthy());
+  });
+
+  it("brings back the open chat and unsent text after the app lock, but not after an ordinary page change", async () => {
+    mocks.subscribeConversations.mockImplementation(async (...args: unknown[]) => {
+      (args[1] as (value: Conversation[]) => void)([dmConv]);
+      return () => {};
+    });
+    function Page() {
+      const [requestedConversation, setRequestedConversation] = useState<{ id: string; uid: string } | null>(null);
+      return (
+        <SessionContext.Provider value={{ ...createMockSession(), requestedConversation, setRequestedConversation }}>
+          <Messages />
+        </SessionContext.Provider>
+      );
+    }
+    const box = () => screen.queryByLabelText("Write a message") as HTMLTextAreaElement | null;
+    const first = render(<Page />);
+    fireEvent.click((await screen.findAllByRole("button", { name: /sam/i }))[0]);
+    await waitFor(() => expect(box()).toBeTruthy());
+    fireEvent.change(box()!, { target: { value: "not sent" } });
+    mocks.lockedIdentity = {};
+    first.unmount();
+    mocks.lockedIdentity = null;
+    const second = render(<Page />);
+    await waitFor(() => expect(box()?.value).toBe("not sent"));
+    second.unmount();
+    render(<Page />);
+    await act(async () => {});
+    expect(box()?.value ?? "").toBe("");
   });
 
   it("drives FriendsAndMessagesPage DMs, requests, tickets, shared previews, and compose", async () => {

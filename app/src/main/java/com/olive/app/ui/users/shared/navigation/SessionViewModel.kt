@@ -154,6 +154,7 @@ internal class SessionViewModel @JvmOverloads constructor(
     internal val safetyPlans get() = runtime.safety
     internal val staffSupport get() = runtime.staffSupport
     internal val staffShift get() = runtime.staffShift
+    internal val appLock get() = runtime.appLock
 
     // Cover, organization account, and sync state.
     val pendingSync get() = runtime.state.pendingSync
@@ -986,7 +987,20 @@ internal fun canUseVoip(role: AccountRole): Boolean =
  * @return True when the app should show call overlay.
  */
 internal fun shouldShowCallOverlay(screen: SessionScreen, role: AccountRole): Boolean =
-    screen == SessionScreen.Safe && role in setOf(AccountRole.USER, AccountRole.SAFE_CONTACT)
+    screen == SessionScreen.Safe && role in setOf(AccountRole.USER, AccountRole.SAFE_CONTACT) ||
+        screen == SessionScreen.Locked && role == AccountRole.SAFE_CONTACT
+
+/** Leaves the names out of a call shown over the app lock. */
+internal fun callWithoutNames(state: VoipSessionState): VoipSessionState {
+    fun VoipCall.unnamed() = copy(name = "", callerName = "")
+    return when (state) {
+        is VoipSessionState.Connecting -> state.copy(call = state.call.unnamed())
+        is VoipSessionState.Active -> state.copy(call = state.call.unnamed())
+        is VoipSessionState.Leaving -> state.copy(call = state.call.unnamed())
+        is VoipSessionState.Error -> state.copy(call = state.call?.unnamed()).also { it.cause = state.cause }
+        VoipSessionState.Idle -> state
+    }
+}
 
 /**
  * A failed call with no room attached is shown inside its eligible chat instead of covering every safe app page.

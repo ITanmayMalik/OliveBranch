@@ -203,7 +203,7 @@ class DeviceStore(
     }
 
     /**
-     * Safe contacts, staff, and admins use account login only, so their local session never stores a device PIN.
+     * Safe contacts, staff, and admins start without a lock. [saveAppLock] adds one before anything private opens.
      *
      * @param identity Account identity enrolled without an app PIN.
      * @param profile Profile saved for this account without an app PIN.
@@ -239,7 +239,52 @@ class DeviceStore(
     }
 
     /**
-     * Verify only the active User enrollment and count failures here. SessionAccess handles routing after the result.
+     * Saves the app lock of a safe contact, staff member or admin, replacing any earlier one. Users have their own
+     * private entry settings. The caller must already have proof that this is the account owner.
+     *
+     * @param pin New app PIN, or null when the phone's own lock is used.
+     * @param grant Sealed proof from the phone's own lock, or null when a PIN is used.
+     */
+    internal fun saveAppLock(uid: String, pin: String?, grant: JSONObject?): DeviceEnrollment {
+        require((pin == null) != (grant == null))
+        require(pin == null || InputPolicy.validPin(pin))
+        val verifier = pin?.let(SecretVerifier::createPin)
+        var updated: DeviceEnrollment? = null
+        vault.update { root ->
+            check(root.optString("activeUid") == uid)
+            val entry = root.getJSONObject("enrollments").getJSONObject(uid)
+            check(AccountRole.fromStored(entry.optString("role")) != AccountRole.USER)
+            removeAppLock(entry)
+            if (pin != null) entry.put("pinVerifier", verifier).put("pinLength", pin.length)
+            else entry.put("deviceLockGrant", grant).put("entryMethod", SafeEntryMethod.DEVICE_LOCK.name)
+            updated = enrollment(uid, entry)
+        }
+        return checkNotNull(updated)
+    }
+
+    /** Forgets the app lock of a safe contact, staff member or admin who is signing out. */
+    internal fun clearAppLock(uid: String) {
+        vault.update { root ->
+            root.optJSONObject("enrollments")?.optJSONObject(uid)
+                ?.takeIf { AccountRole.fromStored(it.optString("role")) != AccountRole.USER }
+                ?.let(::removeAppLock)
+        }
+    }
+
+    private fun removeAppLock(entry: JSONObject) {
+        listOf("pinVerifier", "pinLength", "deviceLockGrant", "entryMethod", "lockedUntil", "pinLockouts")
+            .forEach(entry::remove)
+        entry.put("failures", 0)
+    }
+
+    /** Returns how long PIN entry stays blocked after too many wrong tries, in milliseconds. */
+    internal fun pinWait(uid: String, now: Long = System.currentTimeMillis()): Long =
+        ((vault.read().optJSONObject("enrollments")?.optJSONObject(uid)?.optLong("lockedUntil") ?: 0L) - now)
+            .coerceAtLeast(0L)
+
+    /**
+     * Verify only the active enrollment and count failures here. SessionAccess handles routing for Users after the
+     * result, and SessionAppLock for every other role.
      *
      * @param uid Account whose PIN is checked.
      * @param pin PIN the user entered for verification.
@@ -251,7 +296,6 @@ class DeviceStore(
         vault.update { root ->
             require(root.optString("activeUid") == uid) { "PIN account is no longer active" }
             val saved = root.getJSONObject("enrollments").getJSONObject(uid)
-            require(AccountRole.fromStored(saved.optString("role")) == AccountRole.USER) { "This account does not use a PIN" }
             check(enrollment(uid, saved).allowsAppPin())
             if (saved.optLong("lockedUntil") > now) {
                 result = PinResult.Rejected(5)
@@ -917,6 +961,9 @@ enum class SafeEntryMethod {
  * @return True when allows app PIN.
  */
 internal fun DeviceEnrollment.allowsAppPin(): Boolean = hasAppPin
+
+/** Whether a safe contact, staff member or admin has already set up the app lock on this phone. */
+internal fun DeviceEnrollment.hasAppLock(): Boolean = hasAppPin || entryMethod == SafeEntryMethod.DEVICE_LOCK
 
 // Defines PIN and device lock settings.
 

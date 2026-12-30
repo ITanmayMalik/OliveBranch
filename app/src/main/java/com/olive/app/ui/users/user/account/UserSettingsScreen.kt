@@ -354,6 +354,7 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                             }
                         }
                         SettingsCategory.Password -> {
+                            com.olive.app.ui.users.shared.auth.ChangeAppLockButton(session)
                             SettingsSection(uiText(R.string.change_account_password), targetId = "settings_card_password") {
                                 Text(stringResource(R.string.your_username_cannot_be_changed))
                                 val currentPasswordError = when {

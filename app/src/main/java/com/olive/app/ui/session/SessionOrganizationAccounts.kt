@@ -66,6 +66,7 @@ internal class OrganizationAccounts(private val runtime: SessionRuntime) {
                     val saved = withContext(Dispatchers.IO) { store.enrollWithoutPin(identity, updated) }
                     if (epoch == token) {
                         enrollment = saved
+                        appLock.allowSetup(saved.uid)
                         archivedConversationIds = withContext(Dispatchers.IO) { store.archivedConversationIds(saved.uid) }
                         restoredClosedConversationIds = withContext(Dispatchers.IO) { store.restoredClosedConversationIds(saved.uid) }
                         privateContactNotes = withContext(Dispatchers.IO) { store.privateContactNotes(saved.uid) }

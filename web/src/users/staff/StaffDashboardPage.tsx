@@ -8,6 +8,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Button } from "../../components/SharedComponents";
+import { useKeptWhileLocked } from "../../session/useKeptWhileLocked";
 import { useSession } from "../../session/SessionProvider";
 import { accounts, cloudMode } from "../../services/AccountService";
 import { register } from "../../services/MessagingService";
@@ -86,7 +87,7 @@ export default function StaffPortal() {
   const [liveLocations, setLiveLocations] = useState<Record<string, AdminLiveLocation>>({});
   const [locationsLoading, setLocationsLoading] = useState(cloudMode);
   const [locationsError, setLocationsError] = useState("");
-  const [view, setView] = useState<StaffView>("home");
+  const [view, setView] = useKeptWhileLocked<StaffView>("staff-view", "home");
 
   // Reload staff tickets when the signed-in session changes.
   const identity = accounts.identity;

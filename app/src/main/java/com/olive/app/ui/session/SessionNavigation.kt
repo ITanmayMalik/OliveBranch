@@ -158,6 +158,7 @@ internal class SessionNavigation(private val runtime: SessionRuntime) {
     fun back() {
         with(runtime) {
             with(state) {
+                if (screen == SessionScreen.Locked) return
                 if (screen == SessionScreen.Safe && walkthroughTourStepId != null) {
                     walkthroughTourStepId = null
                 } else if (screen == SessionScreen.Safe && page == SafePage.Messages && activeConversation != null) conversationActions.closeConversation()

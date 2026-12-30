@@ -225,16 +225,48 @@ internal fun PinPrompt(session: SessionViewModel) {
  * @param session Shared session view model owning application state and actions.
  */
 @Composable
-internal fun SystemPinPrompt(session: SessionViewModel, challenge: Int) {
+internal fun SystemPinPrompt(session: SessionViewModel, challenge: Int) = PinEntryForm(
+    challenge = challenge,
+    expectedLength = session.account.appPinLength,
+    busy = session.account.busy,
+    isOpen = {
+        session.screen == SessionScreen.Pin && !session.privacyBlackout && session.pinChallengeVersion == challenge
+    },
+    errorVersion = session.account.inputErrorVersion,
+    onError = session.account::showError,
+    onSubmit = { session.account.submitPin(it, challenge) },
+) { Status(session) }
+
+/**
+ * The PIN field shared by private entry and the app lock.
+ *
+ * @param expectedLength Number of digits in the saved PIN, or null when it is unknown.
+ * @param isOpen Whether this PIN page is still the one on screen.
+ * @param errorVersion Changes each time a PIN was refused, which shakes the field.
+ * @param onError Shows why an incomplete PIN was not checked.
+ * @param below Extra content under the button.
+ * @param status Message shown above the button.
+ */
+@Composable
+internal fun PinEntryForm(
+    challenge: Int,
+    expectedLength: Int?,
+    busy: Boolean,
+    isOpen: () -> Boolean,
+    errorVersion: Int,
+    onError: (String) -> Unit,
+    onSubmit: (String) -> Unit,
+    below: @Composable () -> Unit = {},
+    status: @Composable () -> Unit,
+) {
     val uiText = rememberResourceText()
-    val expectedLength = session.account.appPinLength
     val pinLabel = stringResource(R.string.a11y_pin)
     val digitsEntered = stringResource(R.string.a11y_digits_entered)
     val pinField = remember(challenge) { TextFieldState() }
     val enteredLength = pinField.text.length
     var localShake by remember(challenge) { mutableIntStateOf(0) }
     var pinError by remember(challenge) { mutableStateOf(false) }
-    val sessionErrorVersion = session.account.inputErrorVersion
+    val sessionErrorVersion = errorVersion
     var lastSeenErrorVersion by remember(challenge) { mutableIntStateOf(sessionErrorVersion) }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -257,21 +289,19 @@ internal fun SystemPinPrompt(session: SessionViewModel, challenge: Int) {
      * Submits the entered PIN or shows feedback if digits are missing.
      */
     fun submit() {
-        if (session.account.busy || session.privacyBlackout || session.screen != SessionScreen.Pin ||
-            session.pinChallengeVersion != challenge) return
+        if (busy || !isOpen()) return
         val attempt = pinField.text.toString()
         if (!InputPolicy.validPin(attempt) || (expectedLength != null && attempt.length != expectedLength)) {
             pinError = true
             localShake += 1
-            session.account.showError(uiText(if (expectedLength == null) R.string.enter_your_4_6_digit_pin else R.string.enter_your_pin))
+            onError(uiText(if (expectedLength == null) R.string.enter_your_4_6_digit_pin else R.string.enter_your_pin))
             return
         }
         pinError = false
         pinField.edit { replace(0, length, "") }
-        session.account.submitPin(attempt, challenge)
+        onSubmit(attempt)
     }
-    val readyForKeyboard = pinFieldPlaced && windowFocused && !session.account.busy &&
-        session.screen == SessionScreen.Pin && !session.privacyBlackout
+    val readyForKeyboard = pinFieldPlaced && windowFocused && !busy && isOpen()
     LaunchedEffect(challenge, readyForKeyboard, keyboard) {
         if (!readyForKeyboard || openedKeyboard || keyboard == null) return@LaunchedEffect
         // The cover editor can finish hiding its IME after the PIN editor has taken focus.
@@ -317,7 +347,7 @@ internal fun SystemPinPrompt(session: SessionViewModel, challenge: Int) {
                         inputTransformation = InputTransformation {
                             if (length > (expectedLength ?: 6) || asCharSequence().any { it !in '0'..'9' }) revertAllChanges()
                         },
-                        enabled = !session.account.busy,
+                        enabled = !busy,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.Transparent),
                         cursorBrush = SolidColor(Color.Unspecified),
                         textObfuscationMode = TextObfuscationMode.Hidden,
@@ -348,11 +378,12 @@ internal fun SystemPinPrompt(session: SessionViewModel, challenge: Int) {
                     )
                 }
             }
-            Status(session)
-            Button(onClick = ::submit, enabled = !session.account.busy,
+            status()
+            Button(onClick = ::submit, enabled = !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = OliveSpace.section + OliveSpace.section).testTag("unlock_submit")) {
                 Text(stringResource(R.string.a11y_unlock), style = MaterialTheme.typography.labelLarge)
             }
+            below()
         }
     }
 }

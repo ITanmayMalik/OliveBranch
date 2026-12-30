@@ -25,8 +25,13 @@ type Setter<T> = Dispatch<SetStateAction<T>>;
 
 export const RefreshEnrollmentContext = createContext<() => Promise<void>>(async () => {});
 
+/** Safe Contacts, Staff and Admins: how long a hidden tab stays open before the app lock. */
+export const appLockHiddenMs = 60_000;
+
 export const idleTimeoutOptions = [60, 120, 180, 240, 300, 360, 420, 450] as const;
 const defaultIdleTimeout = idleTimeoutOptions[0];
+/** The same roles lock after the longest idle time a User can choose. */
+export const appLockIdleMs = Math.max(...idleTimeoutOptions) * 1_000;
 function normalizeIdleTimeout(seconds: unknown) {
   return typeof seconds === "number"
     ? idleTimeoutOptions.filter((option) => option <= seconds).at(-1) ?? defaultIdleTimeout
@@ -52,6 +57,7 @@ export function useSessionSecurity({
   phase,
   role,
   quickExit,
+  lockApp,
   setBusy,
   setEnrollmentAttempt,
   setHistory,
@@ -70,6 +76,7 @@ export function useSessionSecurity({
   phase: SessionPhase;
   role: Role | null;
   quickExit: () => void;
+  lockApp?: () => void;
   setBusy: Setter<boolean>;
   setEnrollmentAttempt: Setter<number>;
   setHistory: Setter<ReturnType<typeof emptyHistory>>;
@@ -217,7 +224,7 @@ export function useSessionSecurity({
 
   // Starts the user idle timer and resets it after keyboard, pointer, or form activity.
   useEffect(() => {
-    // Organization workspaces stay open until their user signs out or exits manually.
+    // Safe Contacts, Staff and Admins have the app lock below instead.
     if (phase !== "safe" || buttonOnlyExit) {
       setIdleSeconds(null);
       return;
@@ -249,6 +256,43 @@ export function useSessionSecurity({
       );
     };
   }, [buttonOnlyExit, idleTimeoutSeconds, phase, noteInteraction, quickExit, setIdleSeconds]);
+
+  // Locks the workspace after a minute in the background, or when nobody uses it.
+  useEffect(() => {
+    const open = phase === "safe" || phase === "portal";
+    if (!buttonOnlyExit || !lockApp || (!open && phase !== "lock-setup")) return;
+    // Nobody else may choose the PIN of a tab that was left on that page, so it needs the password again.
+    const lock = open ? lockApp : quickExit;
+    let hiddenAt = document.hidden ? Date.now() : null;
+    let usedAt = Date.now();
+    const check = () => {
+      const now = Date.now();
+      const past = (since: number, limit: number) => now - since >= limit || now < since;
+      if ((hiddenAt !== null && past(hiddenAt, appLockHiddenMs)) || past(usedAt, appLockIdleMs)) lock();
+    };
+    // A sleeping computer stops the timer, so the time is checked again before the page is seen.
+    const onVisibility = () => {
+      if (document.hidden) hiddenAt ??= Date.now();
+      else {
+        check();
+        hiddenAt = null;
+      }
+    };
+    const onUse = () => {
+      check();
+      usedAt = Date.now();
+    };
+    const events = ["pointerdown", "keydown", "input", "wheel", "touchmove"] as const;
+    const options = { capture: true, passive: true };
+    events.forEach((event) => document.addEventListener(event, onUse, options));
+    document.addEventListener("visibilitychange", onVisibility);
+    const interval = setInterval(check, 1_000);
+    return () => {
+      clearInterval(interval);
+      events.forEach((event) => document.removeEventListener(event, onUse, options));
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [buttonOnlyExit, lockApp, phase, quickExit]);
 
   return { noteInteraction, idleTimeoutSeconds, setIdleTimeoutSeconds };
 }

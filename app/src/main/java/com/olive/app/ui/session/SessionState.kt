@@ -135,7 +135,14 @@ internal class SessionState(private val canEnterSafe: () -> Boolean) {
 
     var screen: SessionScreen
         get() = navigationSnapshot.screen
-        set(value) = updateNavigation { it.copy(screen = if (value == SessionScreen.Safe && !canEnterSafe()) SessionScreen.Cover else value) }
+        set(value) = updateNavigation { it.copy(screen = allowedScreen(value)) }
+
+    /** Private screens need an unlocked session. A User falls back to the cover, everyone else to the app lock. */
+    private fun allowedScreen(value: SessionScreen) = when {
+        value != SessionScreen.Safe && value != SessionScreen.Portal || canEnterSafe() -> value
+        accountRole == AccountRole.USER -> SessionScreen.Cover
+        else -> SessionScreen.Locked
+    }
     var pinChallengeVersion: Int
         get() = navigationSnapshot.pinChallengeVersion
         set(value) = updateNavigation { it.copy(pinChallengeVersion = value) }

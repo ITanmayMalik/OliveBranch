@@ -529,6 +529,7 @@ internal class SessionRuntime(
     val access = SessionAccess(this)
     val entrySettings = SessionEntrySettings(this)
     val deviceAccess = SessionDeviceAccess(this)
+    val appLock = SessionAppLock(this)
     val navigation = SessionNavigation(this)
     val adminPreloader = AdminDataPreloader(this)
     val organization = OrganizationAccounts(this)
@@ -592,13 +593,14 @@ internal class SessionRuntime(
 
     /**
      * User access requires a verified app PIN or Android authentication for this enrollment and epoch.
+     * Safe Contacts, Staff and Admins need the app lock opened for this enrollment. See [SessionAppLock].
      *
      * @return True when can enter safe.
      */
     private fun canEnterSafe(): Boolean {
         val device = enrollment
-        val requiresPin = device?.role == AccountRole.USER || state.accountRole == AccountRole.USER
-        return !requiresPin || (device != null && pinAuthorizedUid == device.uid && pinAuthorizedEpoch == epoch)
+        val user = device?.role == AccountRole.USER || state.accountRole == AccountRole.USER
+        return device != null && pinAuthorizedUid == device.uid && (!user || pinAuthorizedEpoch == epoch)
     }
 
 }

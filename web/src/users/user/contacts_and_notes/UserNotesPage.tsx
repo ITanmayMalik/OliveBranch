@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { NotebookPen, Pin, Plus, RotateCcw, Search, ShieldAlert, Trash2 } from "lucide-react";
 import { useSession } from "../../../session/SessionProvider";
+import { useKeptWhileLocked } from "../../../session/useKeptWhileLocked";
 import { Button, Empty, Modal } from "../../../components/SharedComponents";
 import { purgeEntry, TRASH_RETENTION_MS, type Entry } from "../../../domain/DomainModels";
 import { formatDateTime } from "../../shared/safe_app/ActivityHistoryPage";
@@ -19,7 +20,7 @@ export default function Notes() {
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<"all" | "Note" | "Incident">("all");
   const [trash, setTrash] = useState(false);
-  const [editing, setEditing] = useState<Entry | null>(null);
+  const [editing, setEditing] = useKeptWhileLocked<Entry | null>("note-open", null);
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set());
   const [wtPopup, setWtPopup] = useState(false);
   const [wtTrash, setWtTrash] = useState(false);

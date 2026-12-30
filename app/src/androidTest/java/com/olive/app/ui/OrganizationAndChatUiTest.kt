@@ -129,6 +129,7 @@ class OrganizationAndChatUiTest {
     fun rootRoutesOrganizationAndSafeContactRolesWithoutCoverOrQuickExit() {
         val session = session(AccountRole.STAFF) {
             runtime.enrollment = DeviceEnrollment("staff", "", AccountRole.STAFF)
+            runtime.pinAuthorizedUid = "staff"
             runtime.state.screen = SessionScreen.Portal
         }
         compose.setContent { OliveTheme { OliveRoot(session) } }
@@ -138,6 +139,7 @@ class OrganizationAndChatUiTest {
 
         compose.runOnIdle {
             session.runtime.enrollment = DeviceEnrollment("admin", "", AccountRole.ADMIN)
+            session.runtime.pinAuthorizedUid = "admin"
             session.runtime.state.accountRole = AccountRole.ADMIN
         }
         compose.onNodeWithText(text(R.string.admin_panel)).assertIsDisplayed()
@@ -147,6 +149,7 @@ class OrganizationAndChatUiTest {
         compose.runOnIdle {
             WalkthroughVisits(compose.activity, "contact").markInitialTourSeen()
             session.runtime.enrollment = DeviceEnrollment("contact", "", AccountRole.SAFE_CONTACT)
+            session.runtime.pinAuthorizedUid = "contact"
             session.runtime.state.accountRole = AccountRole.SAFE_CONTACT
             session.runtime.state.profile = UserProfile(
                 "fixture_contact", "Fixture Contact", "", "", "2000-01-01", "English", "", "Edmonton", "",
@@ -267,8 +270,9 @@ class OrganizationAndChatUiTest {
     @Test
     fun adminConsultationGroupsToggleIndependentlyAndKeepOwnerNamesPrivate() {
         val session = session(AccountRole.ADMIN) {
+            runtime.enrollment = DeviceEnrollment("admin", "", AccountRole.ADMIN)
+            runtime.pinAuthorizedUid = "admin"
             runtime.state.screen = SessionScreen.Portal
-            runtime.enrollment = DeviceEnrollment("admin", "")
             safetyPlans.consultations = listOf(
                 SafetyConsultation("owner-a", "Private owner A", "ticket-a", "staff", "Assigned staff", 42L),
                 SafetyConsultation("owner-b", "Private owner B"),
@@ -297,8 +301,9 @@ class OrganizationAndChatUiTest {
     @Test
     fun staffCanOpenAnAnonymousConsultationAndCancelCompletingIt() {
         val session = session(AccountRole.STAFF) {
+            runtime.enrollment = DeviceEnrollment("staff", "", AccountRole.STAFF)
+            runtime.pinAuthorizedUid = "staff"
             runtime.state.screen = SessionScreen.Portal
-            runtime.enrollment = DeviceEnrollment("staff", "")
             safetyPlans.consultations = listOf(
                 SafetyConsultation("owner", "Private owner", "ticket", "staff", ticketNumber = 42L),
             )
@@ -580,6 +585,7 @@ class OrganizationAndChatUiTest {
     fun staffInboxFiltersItsAssignedTicketsByCategory() {
         val session = session(AccountRole.STAFF) {
             runtime.enrollment = DeviceEnrollment("staff", "", AccountRole.STAFF)
+            runtime.pinAuthorizedUid = "staff"
             val ticket = conversation("SUPPORT")
             runtime.state.conversations = listOf(
                 ticket.copy(id = "consult", supportTag = SUPPORT_TAG_PLAN_CONSULT, supportOrigin = SUPPORT_TAG_PLAN_CONSULT),
@@ -605,6 +611,7 @@ class OrganizationAndChatUiTest {
     fun adminDashboardLinksToStaffWorkloadsAndEmergencyInbox() {
         val session = session(AccountRole.ADMIN) {
             runtime.enrollment = DeviceEnrollment("fixture-admin", "", AccountRole.ADMIN)
+            runtime.pinAuthorizedUid = "fixture-admin"
             runtime.state.screen = SessionScreen.Portal
             runtime.state.adminCounts = AccountCounts(openTickets = 12, closedTickets = 7)
             runtime.state.adminAccounts = listOf(
@@ -632,6 +639,7 @@ class OrganizationAndChatUiTest {
     fun adminPortalOpensAccountsAndConfirmsDeletionOnlyAfterSelectingAnEligibleAccount() {
         val session = session(AccountRole.ADMIN) {
             runtime.enrollment = DeviceEnrollment("fixture-admin", "", AccountRole.ADMIN)
+            runtime.pinAuthorizedUid = "fixture-admin"
             runtime.state.screen = SessionScreen.Portal
             runtime.state.adminAccounts = listOf(
                 AdminAccountSummary("staff", "fixture_staff", AccountRole.STAFF, "Synthetic staff", "", "", true, false),
@@ -654,6 +662,7 @@ class OrganizationAndChatUiTest {
     fun staffSettingsKeepProfileAndPasswordInputsInTheirOwnTabs() {
         val session = session(AccountRole.STAFF) {
             runtime.enrollment = DeviceEnrollment("fixture-profile", "", AccountRole.STAFF)
+            runtime.pinAuthorizedUid = "fixture-profile"
             runtime.state.screen = SessionScreen.Portal
             runtime.state.profile = UserProfile(
                 username = "staff_fixture", fullName = "Fixture Name", affectedNames = "", abuserName = "",
@@ -709,7 +718,11 @@ class OrganizationAndChatUiTest {
 
     @Test
     fun failedEmergencyResolutionPreservesTheActiveRequestAndAllowsAnotherAttempt() {
-        val session = session(AccountRole.ADMIN) { runtime.state.screen = SessionScreen.Portal }
+        val session = session(AccountRole.ADMIN) {
+            runtime.enrollment = DeviceEnrollment("admin", "", AccountRole.ADMIN)
+            runtime.pinAuthorizedUid = "admin"
+            runtime.state.screen = SessionScreen.Portal
+        }
         val alerts = listOf(EmergencyAlert("fixture", "owner", "Active fixture request", 100, ""))
         compose.setContent { OliveTheme { EmergencyResponseScreen(session, alerts, null, {}, {}) } }
         val resolve = compose.onNodeWithText(text(R.string.emergency_response_resolve))
@@ -824,8 +837,9 @@ class OrganizationAndChatUiTest {
     @Test
     fun organizationMapOpensFullScreenAndBackReturnsToThePortal() {
         val session = session(AccountRole.ADMIN) {
-            runtime.state.screen = SessionScreen.Portal
             runtime.enrollment = DeviceEnrollment("map-admin-fixture", "", AccountRole.ADMIN)
+            runtime.pinAuthorizedUid = "map-admin-fixture"
+            runtime.state.screen = SessionScreen.Portal
         }
         var backed = false
         compose.setContent { OliveTheme {

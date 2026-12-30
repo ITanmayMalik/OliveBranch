@@ -64,6 +64,7 @@ import {
   staffConsultations,
   type SafetyPlan,
 } from "../../services/SafetyPlanService";
+import { useKeptWhileLocked } from "../../session/useKeptWhileLocked";
 import { ConsultationWorkspace } from "../staff/ConsultationWorkspace";
 import {
   OrganizationWorkspace,
@@ -194,7 +195,9 @@ const initials = (name: string) => {
   return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase();
 };
 
-function readAcknowledgedEmergencyIds(storageKey: string): Set<string> {
+export const acknowledgedEmergenciesKey = (username?: string) => `olive_admin_ack_emergencies_${username || "admin"}`;
+
+export function readAcknowledgedEmergencyIds(storageKey: string): Set<string> {
   try {
     const raw = window.localStorage.getItem(storageKey);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
@@ -207,7 +210,7 @@ function readAcknowledgedEmergencyIds(storageKey: string): Set<string> {
 
 export default function AdminPortal() {
   const session = useSession();
-  const ackStorageKey = `olive_admin_ack_emergencies_${session.profile?.username || "admin"}`;
+  const ackStorageKey = acknowledgedEmergenciesKey(session.profile?.username);
   const [acknowledgedIds, setAcknowledgedIds] = useState<Set<string>>(() =>
     readAcknowledgedEmergencyIds(ackStorageKey),
   );
@@ -250,7 +253,7 @@ export default function AdminPortal() {
   const [locationsLoading, setLocationsLoading] = useState(cloudMode);
   const [locationsError, setLocationsError] = useState("");
   const [mapFollowUid, setMapFollowUid] = useState<string | null>(null);
-  const [view, setView] = useState<AdminView>("home");
+  const [view, setView] = useKeptWhileLocked<AdminView>("admin-view", "home");
 
   // Web admin: Reloads the latest account directory and summary totals.
   async function refresh() {

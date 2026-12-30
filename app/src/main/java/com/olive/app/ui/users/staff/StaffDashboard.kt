@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -60,7 +61,7 @@ internal fun StaffPortal(session: SessionViewModel) {
     DisposableEffect(session.coverAccountId) {
         onDispose { plans.close(preserveAdminIndex = session.accountRole == AccountRole.ADMIN) }
     }
-    var page by remember { mutableStateOf(StaffPage.Dashboard) }
+    var page by rememberSaveable { mutableStateOf(StaffPage.Dashboard) }
     var queuedChat by remember { mutableStateOf<ChatConversation?>(null) }
     var queuedPlanOwner by remember { mutableStateOf<String?>(null) }
     var settingsTab by remember { mutableStateOf(SettingsCategory.Profile) }

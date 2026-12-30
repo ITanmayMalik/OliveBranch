@@ -21,6 +21,11 @@ const mocks = vi.hoisted(() => ({
     authenticate: vi.fn(),
     load: vi.fn(),
     unlock: vi.fn(),
+    appLock: vi.fn(),
+    saveAppLock: vi.fn(),
+    suspend: vi.fn(),
+    resume: vi.fn(),
+    lockedIdentity: null,
     lock: vi.fn(),
     saveProfile: vi.fn(),
     saveRecord: vi.fn(),
@@ -131,6 +136,8 @@ describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
     mocks.keysetCurrent = null;
     vi.clearAllMocks();
     mockObserveAccountChanges.mockResolvedValue(() => {});
+    // Safe Contacts, Staff and Admins in these tests already have an app lock.
+    mockAccounts.appLock.mockResolvedValue(enrollmentFixture);
     mockSavedEntryLink.mockResolvedValue("https://yourolivebranch.ca/#validtoken12345");
     mockEnsureBrowserEntry.mockResolvedValue("https://yourolivebranch.ca/#newtoken12345");
     mockVerifyEntryLink.mockResolvedValue(true);
@@ -561,12 +568,14 @@ describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
     });
     expect(latest.message).toContain("signed in");
 
-    // completeSetup transitions directly for STAFF and SAFE_CONTACT.
+    // New Staff and Safe Contacts choose an app lock before their pages open.
     await act(async () => {
       await latest.perform(() =>
         latest.completeSetup({ ...emptyProfile("staff_new", "STAFF"), fullName: "S", dob: "1990-01-01" }, "123456"),
       );
     });
+    expect(latest.phase).toBe("lock-setup");
+    await act(async () => { await latest.perform(() => latest.saveAppLock("4826")); });
     expect(latest.phase).toBe("portal");
 
     await act(async () => {
@@ -574,6 +583,8 @@ describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
         latest.completeSetup({ ...emptyProfile("safe_new", "SAFE_CONTACT"), fullName: "C", dob: "1991-01-01" }, "123456"),
       );
     });
+    expect(latest.phase).toBe("lock-setup");
+    await act(async () => { await latest.perform(() => latest.saveAppLock("4826")); });
     expect(latest.phase).toBe("safe");
 
     // beginEntry when device enrollment record was removed resets to sign-in.

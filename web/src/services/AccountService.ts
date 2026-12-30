@@ -116,19 +116,19 @@ function mergeEmailChoice(
 const maxPinDelay = 900_000;
 
 // Keep the read and write together across tabs. Never await Web Crypto inside IDB.
-async function updatePinState<T>(update: (saved: Enrollment | undefined) => T) {
+async function updatePinState<T>(update: (saved: Enrollment | undefined) => T, key = "current") {
   const db = await database;
   const tx = db.transaction?.("device", "readwrite");
   const saved: Enrollment | undefined = tx
-    ? await tx.store.get("current")
-    : await db.get("device", "current");
+    ? await tx.store.get(key)
+    : await db.get("device", key);
   const previous = saved && { ...saved };
   const result = update(saved);
-  const changed = (key: string) =>
-    saved?.[key as keyof Enrollment] !== previous?.[key as keyof Enrollment];
+  const changed = (field: string) =>
+    saved?.[field as keyof Enrollment] !== previous?.[field as keyof Enrollment];
   if (saved && Object.keys(saved).some(changed)) {
-    if (tx) await tx.store.put(saved, "current");
-    else await db.put("device", saved, "current");
+    if (tx) await tx.store.put(saved, key);
+    else await db.put("device", saved, key);
   }
   if (tx) await tx.done;
   return result;
@@ -142,11 +142,14 @@ function remainingDelay(saved: Enrollment, now: number) {
   return saved.lockedUntil ? saved.lockedUntil - now : 0;
 }
 
-export function pinLockRemainingMs(uid: string) {
+export function pinLockRemainingMs(uid: string, appLock = false) {
   return updatePinState((saved) =>
     saved?.uid === uid ? remainingDelay(saved, Date.now()) : 0,
-  );
+  appLock ? appLockKey(uid) : undefined);
 }
+
+// Safe Contacts, Staff and Admins keep their app lock apart from a User's private entry in the same browser.
+const appLockKey = (uid: string) => `app-lock:${uid}`;
 
 function retryMessage(ms: number) {
   const minutes = ms >= 60_000;
@@ -154,17 +157,19 @@ function retryMessage(ms: number) {
   return `Try again in ${count} ${minutes ? "minute" : "second"}${count === 1 ? "" : "s"}.`;
 }
 
-async function verifyPin(pin: string, uid?: string) {
+async function verifyPin(pin: string, uid?: string, appLock = false) {
+  const key = uid && appLock ? appLockKey(uid) : undefined;
+  const unlocking = uid === undefined || appLock;
   // Reserve the guess before the slow check, including the fifth guess.
   const attempt = await updatePinState((saved) => {
     if (!saved || (uid !== undefined && saved.uid !== uid))
-      return { error: uid === undefined ? "Incorrect PIN." : "Enroll this browser first." };
+      return { error: appLock ? "Sign in again." : uid === undefined ? "Incorrect PIN." : "Enroll this browser first." };
     const now = Date.now();
     const remaining = remainingDelay(saved, now);
     if (remaining) return { error: retryMessage(remaining) };
     saved.pinAttempt = (saved.pinAttempt ?? 0) + 1;
     saved.failures = (saved.failures ?? 0) + 1;
-    let rejection = uid === undefined
+    let rejection = unlocking
       ? `Incorrect PIN. ${5 - saved.failures} attempts remaining.`
       : "Current PIN is incorrect.";
     if (saved.failures >= 5) {
@@ -176,7 +181,7 @@ async function verifyPin(pin: string, uid?: string) {
       rejection = `Too many tries. ${retryMessage(delay)}`;
     }
     return { saved, rejection };
-  });
+  }, key);
   if (!attempt.saved) throw new Error(attempt.error);
   const { saved, rejection } = attempt;
   let raw: Uint8Array;
@@ -197,7 +202,7 @@ async function verifyPin(pin: string, uid?: string) {
       record.pinLength = validPin(pin) ? pin.length : undefined;
     }
     return true;
-  });
+  }, key);
   if (!current) {
     raw.fill(0);
     throw new Error("Sign in again.");
@@ -208,6 +213,8 @@ async function verifyPin(pin: string, uid?: string) {
 export class Accounts {
   identity: Identity | null = null;
   private raw: Uint8Array | null = null;
+  // While the app lock is shown, the account waits here so that nothing can act as it.
+  private waiting: { identity: Identity; raw: Uint8Array } | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   // The profile as this tab last read or saved it, used to tell a web change from an old value.
   private lastReadProfile: Profile | null = null;
@@ -457,7 +464,56 @@ export class Accounts {
       throw error;
     }
   }
+  /** The account behind the app lock while this tab is locked. */
+  get lockedIdentity(): Identity | null {
+    return this.waiting?.identity ?? null;
+  }
+  /** Reads this browser's app lock for the signed-in or locked account. */
+  async appLock(): Promise<Enrollment | undefined> {
+    const uid = (this.identity ?? this.lockedIdentity)?.uid;
+    return uid ? (await database).get("device", appLockKey(uid)) : undefined;
+  }
+  /** Saves the app lock. The PIN protects a random value, so it is never a way to the account's own keys. */
+  async saveAppLock(pin: string) {
+    if (!validPin(pin)) throw new Error("Enter 4–6 digits.");
+    const identity = this.identity;
+    if (!identity) throw new Error("Unlock your account first.");
+    const enrollment: Enrollment = {
+      uid: identity.uid,
+      username: identity.username,
+      webCover: "GAME",
+      role: identity.role,
+      triggerHash: "",
+      pinKey: await wrapKey(pin, crypto.getRandomValues(new Uint8Array(32))),
+      pinLength: pin.length,
+      failures: 0,
+      lockedUntil: 0,
+      pinLockouts: 0,
+    };
+    if (this.identity !== identity) throw new Error("Unlock your account first.");
+    await (await database).put("device", enrollment, appLockKey(identity.uid));
+  }
+  /** Locks the app in this tab only. Encryption keys stay in this tab's memory, as they did before. */
+  suspend() {
+    if (!this.identity || !this.raw) return;
+    this.waiting = { identity: this.identity, raw: this.raw };
+    this.identity = null;
+    this.raw = null;
+  }
+  /** Opens a locked tab again. A wrong PIN counts for every tab of this browser. */
+  async resume(pin: string) {
+    const waiting = this.waiting;
+    if (!waiting) throw new Error("Sign in again.");
+    const { raw } = await verifyPin(pin, waiting.identity.uid, true);
+    raw.fill(0);
+    if (this.waiting !== waiting) throw new Error("Sign in again.");
+    this.waiting = null;
+    this.identity = waiting.identity;
+    this.raw = waiting.raw;
+  }
   lock() {
+    this.waiting?.raw.fill(0);
+    this.waiting = null;
     this.raw?.fill(0);
     this.raw = null;
     this.identity = null;
@@ -631,7 +687,10 @@ export class Accounts {
     if (!changed) throw new Error("Enroll this browser first.");
   }
   async signOut() {
+    const uid = (this.identity ?? this.lockedIdentity)?.uid;
     this.lock();
+    // A failed delete must not stop the sign-out. The old PIN cannot open anything without the password.
+    if (uid) await database.then((db) => db.delete("device", appLockKey(uid))).catch(() => {});
     if (cloudMode) {
       const { auth } = await firebase();
       await (await import("firebase/auth")).signOut(auth);

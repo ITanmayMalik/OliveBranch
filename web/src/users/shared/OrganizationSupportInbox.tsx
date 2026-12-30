@@ -27,6 +27,7 @@ import {
   requestAdministratorHelp,
 } from "../../services/OrganizationSupportService";
 import { useSession } from "../../session/SessionProvider";
+import { useKeptWhileLocked } from "../../session/useKeptWhileLocked";
 import { useChatDeviceKey, useChatTimeline } from "./useChatTimeline";
 import { useDecryptedFile } from "./useDecryptedFile";
 
@@ -70,7 +71,7 @@ export default function OrganizationSupportInbox() {
   const roomScope = selected ? JSON.stringify([identity?.uid, selected.id, selected.participantIds]) : "";
   const [room, setRoom] = useState<{ scope: string; key: CryptoKey } | null>(null);
   const roomKey = room?.scope === roomScope ? room.key : null;
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useKeptWhileLocked<Record<string, string>>("ticket-drafts", {});
   const draft = selected ? drafts[selected.id] ?? "" : "";
   const [feedback, setFeedback] = useState("");
   const media = useDecryptedFile(JSON.stringify([identity?.uid, selected?.id]));

@@ -157,6 +157,9 @@ class AccountSignInControllerTest {
 
                 session.accountSignIn.authenticate(account.username, password, false)
                 fixture.await { !session.state.busy }
+                assertEquals(AppLockStage.Setup, session.appLock.stage)
+                session.appLock.savePin("4826", "4826")
+                fixture.await { !session.appLock.busy }
                 assertEquals("Role $role returned ${session.state.message}", screen, session.state.screen)
                 assertEquals(account.uid, session.enrollment?.uid)
                 assertEquals(role, session.enrollment?.role)

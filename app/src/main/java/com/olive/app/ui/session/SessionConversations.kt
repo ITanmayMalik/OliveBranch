@@ -820,7 +820,8 @@ internal class SessionConversations(
         with(runtime) {
             with(state) {
                 val uid = enrollment?.uid ?: return
-                if (conversation.lastMessageId.isBlank()) return
+                // Nobody can read a message behind the app lock.
+                if (conversation.lastMessageId.isBlank() || screen == SessionScreen.Locked) return
                 val key = conversationActions.readMessageKey(uid, conversation.id)
                 if (messageReadState.getString(key, null) == conversation.lastMessageId) return
                 messageReadState.edit { putString(key, conversation.lastMessageId) }

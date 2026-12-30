@@ -127,6 +127,9 @@ class OrganizationAccountActionsTest {
                 .thenReturn(completed)
             session.organization.saveOrganizationProfile(" Fixture Staff ", "2000-01-01", " fixture@example.test ", " 5550100 ")
             fixture.await { !session.state.busy }
+            assertEquals(SessionScreen.Locked, session.state.screen)
+            session.appLock.savePin("4826", "4826")
+            fixture.await { !session.appLock.busy }
             assertEquals(SessionScreen.Portal, session.state.screen)
             assertEquals(identity.uid, session.enrollment?.uid)
             assertEquals(completed, session.state.profile)

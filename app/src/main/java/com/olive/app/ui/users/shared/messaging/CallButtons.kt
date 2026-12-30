@@ -161,7 +161,8 @@ internal fun rememberCallPermissions(
     val valid by rememberUpdatedState(stillValid)
     val permissions = remember(context, session) { CallPermissions(context, session) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        permissions.onAnswered(session.screen == SessionScreen.Safe && valid()) {
+        // A call may be answered on the app lock, which only Safe Contacts can see with calls.
+        permissions.onAnswered(session.screen in setOf(SessionScreen.Safe, SessionScreen.Locked) && valid()) {
             session.calls.report(uiText(R.string.ui_microphone_permission_required))
         }
     }

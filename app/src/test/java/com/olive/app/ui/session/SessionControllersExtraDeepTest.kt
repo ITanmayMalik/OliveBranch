@@ -108,7 +108,7 @@ class SessionControllersExtraDeepTest {
                     role = AccountRole.SAFE_CONTACT,
                 ),
             )
-            f.await { !f.runtime.state.busy && f.runtime.enrollment != null && f.runtime.state.screen == SessionScreen.Safe }
+            f.await { !f.runtime.state.busy && f.runtime.enrollment != null && f.runtime.state.screen == SessionScreen.Locked }
             assertEquals(AccountRole.SAFE_CONTACT, f.runtime.state.accountRole)
         }
     }

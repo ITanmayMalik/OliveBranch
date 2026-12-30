@@ -1,5 +1,6 @@
 // Signed-in users: loads the account and keeps web session state in sync.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import {
   accounts, cloudMode, firebase, observeAccountChanges,
 } from "../services/AccountService";
@@ -17,6 +18,7 @@ import {
 } from "../domain/DomainModels";
 import { SessionContext, useSession, type SessionValue } from "./SessionContext";
 import { RefreshEnrollmentContext, useSessionSecurity } from "./useSessionSecurity";
+import { clearKeptWork } from "./useKeptWhileLocked";
 import { accountKeysetSession } from "../services/AccountService";
 import { clearDocumentPreviewCache } from "../services/DocumentPreviewCache";
 import { discardEmergency, resumeEmergency } from "../services/PendingEmergency";
@@ -142,7 +144,8 @@ export function SessionProvider({
   }, [accounts.identity?.uid]);
 
   useEffect(() => {
-    if (phase === "public") clearDocumentPreviewCache();
+    if (phase === "public" || phase === "lock") clearDocumentPreviewCache();
+    if (phase === "public") clearKeptWork();
   }, [phase]);
 
   useEffect(() => {
@@ -272,9 +275,42 @@ export function SessionProvider({
     window.scrollTo({ top: 0 });
   }, [mode, profile?.role]);
 
+  // Hides the workspace behind the app lock at once. Work already being sent still finishes.
+  const changingAppLock = useRef(false);
+  const lockApp = useCallback(() => {
+    changingAppLock.current = false;
+    accounts.suspend();
+    flushSync(() => {
+      setMessage("");
+      setPhase("lock");
+    });
+  }, []);
+  function openWorkspace(role: Role) {
+    setPhase(role === "SAFE_CONTACT" ? "safe" : "portal");
+  }
+  /** Opens the app lock. After the current PIN, a new one can be chosen. */
+  function changeAppLock() {
+    lockApp();
+    changingAppLock.current = true;
+  }
+  async function unlockApp(pin: string) {
+    const token = epoch.current;
+    await accounts.resume(pin);
+    if (token !== epoch.current || !profile) return;
+    if (changingAppLock.current) setPhase("lock-setup");
+    else openWorkspace(profile.role);
+  }
+  async function saveAppLock(pin: string) {
+    const token = epoch.current;
+    await accounts.saveAppLock(pin);
+    if (token !== epoch.current || !profile) return;
+    changingAppLock.current = false;
+    openWorkspace(profile.role);
+  }
+
   const { noteInteraction, idleTimeoutSeconds, setIdleTimeoutSeconds } = useSessionSecurity({
     enrollment, entryOwner, epoch, mode, pendingEntry, phase,
-    role: profile?.role ?? null, quickExit, setBusy,
+    role: profile?.role ?? null, quickExit, lockApp, setBusy,
     setEnrollmentAttempt: setEntryAttempt, setHistory, setIdleSeconds,
     setMessage, setOnboardingProfile, setPath, setPhase, setProfile,
   });
@@ -342,17 +378,15 @@ export function SessionProvider({
       setPhase("setup");
       return;
     }
-    if (role === "STAFF" || role === "ADMIN") {
+    if (role !== "USER") {
+      // The password was just checked, so a browser without an app lock may choose one now.
+      const appLock = await accounts.appLock();
+      if (token !== epoch.current) return;
       setProfile(p);
       setHistory(loaded.history);
-      setPhase("portal");
-      return;
-    }
-    if (role === "SAFE_CONTACT") {
-      setProfile(p);
-      setHistory(loaded.history);
-      setPhase("safe");
       setPage("Home");
+      if (appLock) openWorkspace(role);
+      else setPhase("lock-setup");
       return;
     }
     const current: Enrollment | undefined = await (await database).get("device", "current");
@@ -404,16 +438,11 @@ export function SessionProvider({
     const token = epoch.current;
     await accounts.saveProfile(p);
     if (token !== epoch.current) return;
-    if (p.role === "STAFF" || p.role === "ADMIN") {
-      setProfile(p);
-      setPhase("portal");
-      return;
-    }
-    if (p.role === "SAFE_CONTACT") {
+    if (p.role !== "USER") {
       setProfile(p);
       setHistory(emptyHistory());
       setPage("Home");
-      setPhase("safe");
+      setPhase("lock-setup");
       return;
     }
     const device = await accounts.enroll(p, pin);
@@ -545,7 +574,7 @@ export function SessionProvider({
     const token = ++epoch.current;
     let storageError: unknown;
     // Signing out deletes this account's unsent emergency alert.
-    const leaving = accounts.identity?.uid ?? enrollment?.uid;
+    const leaving = accounts.identity?.uid ?? accounts.lockedIdentity?.uid ?? enrollment?.uid;
     if (leaving) void discardEmergency(leaving);
     try {
       await (await database).delete("device", "current");
@@ -580,7 +609,7 @@ export function SessionProvider({
         path, go, phase, hasEntryToken: Boolean(pendingEntry.current),
         profile, history, enrollment, page, setPage, requestedConversation, setRequestedConversation, busy, message,
         clearMessage: () => setMessage(""), perform, authenticate, completeSetup,
-        beginEntry, quickExit, unlock, recoverEncryptedAccess, enablePasswordRecovery, refreshPasswordRecoveryStatus,
+        beginEntry, quickExit, unlock, unlockApp, saveAppLock, changeAppLock, recoverEncryptedAccess, enablePasswordRecovery, refreshPasswordRecoveryStatus,
         hasEncryptedAccess: Boolean(accounts.identity && accountKeysetSession.current(accounts.identity.uid)),
         passwordRecoveryEnrolled, passwordRecoveryKeysetExists, saveProfile, saveEntry,
         record, refresh, signOut, idleSeconds, idleTimeoutSeconds, setIdleTimeoutSeconds, noteInteraction, cloudMode, onboardingProfile,

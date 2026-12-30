@@ -70,10 +70,11 @@ internal class SessionMessaging(private val runtime: SessionRuntime) {
     /**
      * Checks whether the current screen can keep messaging listeners active.
      *
-     * @return True when the Safe App is open or a staff or admin account is in its portal.
+     * @return True when the Safe App is open or a staff or admin account is in its portal. Listeners that were
+     * already running also stay current behind the app lock, which shows none of their data.
      */
     private fun messagingScreenActive() = with(runtime.state) {
-        screen == SessionScreen.Safe ||
+        screen == SessionScreen.Safe || screen == SessionScreen.Locked ||
                 (screen == SessionScreen.Portal && accountRole in setOf(AccountRole.STAFF, AccountRole.ADMIN))
     }
     /**
@@ -719,6 +720,7 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
     private suspend fun openReturningNonUser(identity: AccountIdentity, profile: UserProfile) {
         val enrolled = withContext(Dispatchers.IO) { runtime.store.enrollWithoutPin(identity, profile) }
         runtime.enrollment = enrolled
+        runtime.appLock.allowSetup(enrolled.uid)
         val state = runtime.state
         state.archivedConversationIds = withContext(Dispatchers.IO) {
             runtime.store.archivedConversationIds(enrolled.uid)

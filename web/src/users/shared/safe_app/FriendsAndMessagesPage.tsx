@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Button, Empty, Form, Modal } from "../../../components/SharedComponents";
 import { useSession } from "../../../session/SessionProvider";
+import { useKeptWhileLocked } from "../../../session/useKeptWhileLocked";
 import { accounts, cloudMode } from "../../../services/AccountService";
 import * as messaging from "../../../services/MessagingService";
 import {
@@ -223,6 +224,9 @@ function Inbox({ example }: { example: boolean }) {
 
   const [feedback, setFeedback] = useState("");
   const [draft, setDraft] = useState("");
+  // The open chat and its unsent text come back after the app lock.
+  const [openChat, setOpenChat] = useKeptWhileLocked<{ id: string; text: string } | null>("open-chat", null);
+  const returning = useRef(openChat);
   const identity = touring ? exampleIdentity : accounts.identity;
   const roomScope = conversation ? JSON.stringify([
     identity?.uid, conversation.id, conversation.participantIds,
@@ -258,6 +262,12 @@ function Inbox({ example }: { example: boolean }) {
     setConversation(ticket);
     session.setRequestedConversation(null);
   }, [conversations, identity?.uid, session.requestedConversation, session.setRequestedConversation]);
+  useEffect(() => {
+    if (returning.current && identity) session.setRequestedConversation({ id: returning.current.id, uid: identity.uid });
+  }, []);
+  useEffect(() => {
+    if (!returning.current) setOpenChat(conversation && { id: conversation.id, text: draft });
+  }, [conversation?.id, draft]);
   useEffect(() => {
     messageEnd.current?.scrollIntoView({ block: "end" });
   }, [timeline, conversation?.id]);
@@ -309,7 +319,9 @@ function Inbox({ example }: { example: boolean }) {
   // Close every Firebase listener when the messaging page leaves.
   useEffect(() => {
     setRows([]);
-    setDraft("");
+    const back = returning.current?.id === conversation?.id ? returning.current : null;
+    if (back) returning.current = null;
+    setDraft(back?.text ?? "");
     setRoom(null);
     media.close();
     setViewerEntry(null);

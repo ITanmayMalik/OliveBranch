@@ -159,7 +159,9 @@ internal fun OrganizationSettings(
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             ) { Text(stringResource(R.string.save_profile)) }
                         }
-                    else -> SettingsGroup(uiText(R.string.change_password)) {
+                    else -> {
+                    com.olive.app.ui.users.shared.auth.ChangeAppLockButton(session)
+                    SettingsGroup(uiText(R.string.change_password)) {
                         val currentError = when {
                             currentPasswordRejected -> wrongPassword
                             passwordErrors && currentPassword.isEmpty() -> uiText(R.string.enter_your_current_password)
@@ -232,6 +234,7 @@ internal fun OrganizationSettings(
                         ) { Text(stringResource(R.string.change_password)) }
                     }.also {
                         if (!session.localMode) SettingsGroup(uiText(R.string.devices_title)) { AccountDevicesSection(session) }
+                    }
                     }
                 }
                     }

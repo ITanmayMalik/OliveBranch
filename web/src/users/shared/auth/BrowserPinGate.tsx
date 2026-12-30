@@ -1,5 +1,5 @@
 // All app roles: unlocks the saved browser enrollment with the user's numeric PIN.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CircleAlert, LogOut } from "lucide-react";
 import { Button, clearFieldInvalid, shakeFormElement } from "../../../components/SharedComponents";
 import { ThemePullChain } from "../../../components/AppearanceSettings";
@@ -42,7 +42,8 @@ function liftAway(page: HTMLElement | null) {
   for (const name of ["pointerdown", "keydown"]) window.addEventListener(name, end, true);
 }
 
-export default function BrowserPinGate() {
+/** @param appLock Set for Safe Contacts, Staff and Admins, whose lock has no cover to exit to. */
+export default function BrowserPinGate({ appLock }: { appLock?: { onSignOut: () => void; children?: ReactNode } }) {
   const session = useSession();
   const page = useRef<HTMLElement>(null);
   const row = useRef<HTMLDivElement>(null);
@@ -53,6 +54,7 @@ export default function BrowserPinGate() {
   // The page's own number pad replaces the touch keyboard, which would cover it.
   const [touch] = useState(() => window.matchMedia?.("(pointer: coarse)")?.matches === true);
   const uid = session.enrollment?.uid;
+  const remainingDelay = (id: string) => appLock ? pinLockRemainingMs(id, true) : pinLockRemainingMs(id);
   const [until, setUntil] = useState(session.enrollment?.lockedUntil ?? 0);
   const [now, setNow] = useState(Date.now);
   const [wait, setWait] = useState(DELAYS[0]);
@@ -70,7 +72,7 @@ export default function BrowserPinGate() {
   useEffect(() => {
     if (!uid) return;
     let active = true;
-    void pinLockRemainingMs(uid).then((delay) => {
+    void remainingDelay(uid).then((delay) => {
       if (active) startDelay(delay);
     }).catch(() => {
       // Keep the enrollment delay if storage is unavailable.
@@ -126,7 +128,7 @@ export default function BrowserPinGate() {
         await session.unlock(value);
         liftAway(page.current);
       } catch (failure) {
-        const delay = uid ? await pinLockRemainingMs(uid).catch(() => 0) : 0;
+        const delay = uid ? await remainingDelay(uid).catch(() => 0) : 0;
         if (delay) {
           startDelay(delay);
           session.clearMessage();
@@ -163,9 +165,9 @@ export default function BrowserPinGate() {
     <main id="main" ref={page} className="access-page pin-page private-shell">
       <header className="access-header" data-settings-header="true">
         <div className="access-header-actions">
-          <Button variant="exit floating-quick-exit" onClick={session.quickExit}>
+          {!appLock && <Button variant="exit floating-quick-exit" onClick={session.quickExit}>
             <LogOut size={17} aria-hidden="true" /> Quick Exit
-          </Button>
+          </Button>}
         </div>
         <ThemePullChain />
       </header>
@@ -230,7 +232,10 @@ export default function BrowserPinGate() {
             <Button type="submit" disabled={!canUnlock || session.busy}>
               {session.busy ? "Unlocking…" : "Unlock"}
             </Button>
-            <button
+            {appLock ? <>
+              {appLock.children}
+              <button className="text-link" type="button" onClick={appLock.onSignOut}>Forgot your PIN?</button>
+            </> : <button
               className="text-link"
               type="button"
               onClick={() => {
@@ -239,7 +244,7 @@ export default function BrowserPinGate() {
               }}
             >
               Forgot your PIN?
-            </button>
+            </button>}
           </div>
         </form>
       </section>

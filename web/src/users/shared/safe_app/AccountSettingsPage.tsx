@@ -270,6 +270,11 @@ export default function Settings() {
               </Button>
             </Form>
           </FoldRow>
+          {p.role !== "USER" && (
+            <FoldRow title="App lock" note="Unlocks this browser." icon={LockKeyhole} tone="olive">
+              <Button variant="outline" onClick={s.changeAppLock}>Change PIN</Button>
+            </FoldRow>
+          )}
           {p.role === "USER" && (
             <FoldRow title="Browser PIN" note="Unlocks this browser." icon={LockKeyhole} tone="olive"
               stepId="settings_browser_pin" walkthroughId="settings-browser-pin">

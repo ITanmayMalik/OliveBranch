@@ -727,7 +727,8 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
     internal fun currentRecoverySession(uid: String, token: Long) = with(runtime) {
         if (epoch != token || state.privacyBlackout) return@with false
         when (state.screen) {
-            SessionScreen.Safe, SessionScreen.Portal -> enrollment?.uid == uid
+            // Recovery started by a sign-in goes on behind the app lock.
+            SessionScreen.Safe, SessionScreen.Portal, SessionScreen.Locked -> enrollment?.uid == uid
             SessionScreen.NewCredentials, SessionScreen.ReturningCredentials ->
                 enrollment == null && pendingIdentity?.uid == uid && accounts.authenticatedUid() == uid
             else -> false

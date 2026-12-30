@@ -74,10 +74,11 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Prevents Android from showing private content in the recent apps preview.
  *
+ * @param appLocked Whether this account opens behind the app lock, whose preview is always blank.
  * @return True when the app should blank recent preview.
  */
-internal fun shouldBlankRecentPreview(protectionEnabled: Boolean, sensitive: Boolean) =
-    protectionEnabled && sensitive
+internal fun shouldBlankRecentPreview(protectionEnabled: Boolean, sensitive: Boolean, appLocked: Boolean = false) =
+    (protectionEnabled || appLocked) && sensitive
 
 /**
  * Keeps FLAG_SECURE active whenever protected private UI, quick exit, or a recent apps cover is displayed.
@@ -129,6 +130,8 @@ class OliveActivity : FragmentActivity() {
 
     private val screenCaptureProtectionEnabled get() =
         com.olive.app.security.ScreenCapturePreferences.enabled(this, session.coverAccountId)
+    // Signed-in accounts without a cover open behind the app lock instead.
+    private val usesAppLock get() = session.coverAccountId != null && !session.usesCover
     private val capturePreferencesListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         applyScreenCaptureProtection()
         syncScreenCaptureCallbacks()
@@ -280,7 +283,7 @@ class OliveActivity : FragmentActivity() {
                         }
                     }
                     OliveRoot(session, locationPermissionVersion, closeApp = ::closeAfterQuickExit)
-                    PasswordRecoveryUnlockDialog(session)
+                    if (session.screen != SessionScreen.Locked) PasswordRecoveryUnlockDialog(session)
                     AccountDeviceDialogs(session)
                 }
             }
@@ -385,6 +388,7 @@ class OliveActivity : FragmentActivity() {
     override fun onStart() {
         activityStarted = true
         activityStopped = false
+        session.appLock.returned()
         super.onStart()
         applyScreenCaptureProtection()
         syncScreenCaptureCallbacks()
@@ -395,6 +399,7 @@ class OliveActivity : FragmentActivity() {
      */
     override fun onStop() {
         activityStarted = false
+        session.appLock.left(systemHandoff = systemHandoffActive())
         if (!systemHandoffActive() && (session.deviceLockRequest != null ||
                     session.screen in setOf(
                 SessionScreen.Pin,
@@ -517,7 +522,7 @@ class OliveActivity : FragmentActivity() {
      * Lifecycle methods register the capture callbacks separately.
      */
     private fun applyScreenCaptureProtection() {
-        val protect = shouldApplySecureWindowFlag(
+        val protect = recentPrivacyCover != null || shouldApplySecureWindowFlag(
             protectionEnabled = screenCaptureProtectionEnabled,
             sensitive = session.sensitive,
             closingForQuickExit = closingForQuickExit,
@@ -525,14 +530,14 @@ class OliveActivity : FragmentActivity() {
         )
         if (protect) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!protect)
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!protect && !usesAppLock)
     }
 
     /**
-     * When capture protection is enabled, cover sensitive content and remove its native accessibility descendants together.
+     * When capture protection or the app lock is in use, cover sensitive content and remove its native accessibility descendants together.
      */
     private fun showRecentPrivacyCover() {
-        if (!shouldBlankRecentPreview(screenCaptureProtectionEnabled, session.sensitive)) return
+        if (!shouldBlankRecentPreview(screenCaptureProtectionEnabled, session.sensitive, usesAppLock)) return
         accessibilityContent.importantForAccessibility =
             View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         privacyCoverEpoch++

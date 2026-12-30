@@ -13,6 +13,7 @@ import { SessionProvider, useSession } from "./session/SessionProvider";
 import { AuthPage, Setup } from "./users/shared/auth/AccountEntryPage";
 import { Button, Field, Modal, shakeFormElement } from "./components/SharedComponents";
 import BrowserPinGate from "./users/shared/auth/BrowserPinGate";
+import { AppLockPage, AppLockSetup } from "./users/shared/auth/AppLockPages";
 import PublicCoverPage from "./public/PublicCoverPage";
 import { siteMode, type SiteMode } from "./sites/SiteRouting";
 import "./styles.css";
@@ -118,6 +119,8 @@ function Routes({ mode }: { mode: SiteMode }) {
   const s = useSession();
   let content: ReactNode;
   if (mode === "download") content = <Download />;
+  else if (s.phase === "lock") content = <AppLockPage />;
+  else if (s.phase === "lock-setup") content = <AppLockSetup />;
   else if (mode === "admin") {
     if (s.phase === "portal" && s.profile)
       content = s.profile.role === "ADMIN" ? <AdminPortal /> : <StaffPortal />;

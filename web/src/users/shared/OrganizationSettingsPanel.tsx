@@ -183,6 +183,15 @@ export function OrganizationSettingsPanel() {
         </Form>
       </section>
 
+      <section className="panel">
+        <h2>
+          <ShapeMark shape="cookie" tint="mint" solid><LockKeyhole size={20} /></ShapeMark>
+          <span>App lock</span>
+        </h2>
+        <p className="help-note">This browser locks after a minute in the background. You will enter your current PIN first.</p>
+        <Button variant="outline" onClick={session.changeAppLock}>Change PIN</Button>
+      </section>
+
       <PasswordRecoveryCard onNotice={setNotice} />
       {cloudMode && (
         <section className="panel">
