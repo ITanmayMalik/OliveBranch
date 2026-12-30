@@ -113,13 +113,13 @@ test("nonmembers, strangers and staff cannot add personal contacts to ticket cha
   f.users.get("friend").customClaims.role = "STAFF";
   await assert.rejects(f.api.conversationAddParticipant({data: {conversationId: "chat", participantUid: "friend"}}), {code: "permission-denied"});
 });
-test("support conversation saves preserve ticket numbers and rotate keys only when a recipient leaves", async () => {
+test("support conversation saves preserve ticket numbers and remaining keys when a recipient leaves", async () => {
   const f = prepared();
   await f.api.saveSupportConversation({ownerUid: "owner", staffUid: "staff", adminUid: "admin", conversationId: "chat", ticketNumber: 524});
   assert.equal(f.records.get("conversations/chat").roomKeys.owner, "owner-key");
   assert.equal(f.records.get("conversations/chat").ticketNumber, 524);
   await f.api.saveSupportConversation({ownerUid: "owner", staffUid: "staff", conversationId: "chat", supportOrigin: "PLAN_CONSULT"});
-  assert.equal(f.records.get("conversations/chat").roomKeys, undefined);
+  assert.deepEqual(f.records.get("conversations/chat").roomKeys, {owner: "owner-key", staff: "staff-key"});
   assert.equal(f.records.get("conversations/chat").supportTag, "PLAN_CONSULT");
   await f.api.closeSupportConversation("chat");
   assert.equal(f.records.get("conversations/chat").ticketStatus, "COMPLETED");

@@ -5,7 +5,7 @@ import type { Identity } from "../domain/DomainModels";
 const f = vi.hoisted(() => ({
   records: new Map<string, any>(), devices: new Map<string, any>(),
   listeners: [] as {path: string, update: (...args: any[]) => any, error: (...args: any[]) => any, stop: ReturnType<typeof vi.fn>}[],
-  writes: [] as any[], call: vi.fn(), failCommit: false,
+  writes: [] as any[], call: vi.fn(), failCommit: false, hasMessages: false,
 }));
 vi.mock("./AccountService", () => ({
   firebase: async () => ({db: {}, functions: {}}),
@@ -27,7 +27,8 @@ vi.mock("firebase/firestore", () => {
   });
   return {
     collection: reference, doc: reference, getDoc: async (ref: any) => snapshot(ref),
-    getDocs: async () => ({docs: [], empty: true}),
+    getDocs: async (ref: any) => ({docs: [], empty: !(f.hasMessages && ref.path.endsWith("/messages"))}),
+    getDocsFromServer: async (ref: any) => ({docs: [], empty: !(f.hasMessages && ref.path.endsWith("/messages"))}),
     query: (ref: any) => ref, where: vi.fn(), orderBy: vi.fn(), limitToLast: vi.fn(), limit: vi.fn(),
     serverTimestamp: () => "server-time", writeBatch: batch,
     setDoc: async (ref: any, value: any) => {f.writes.push(["set", ref.path, value]); f.records.set(ref.path, {...f.records.get(ref.path), ...value});},
@@ -46,7 +47,7 @@ const conversation = (changes: Partial<chat.Conversation> = {}): chat.Conversati
 });
 const event = (action: chat.ChatMembershipEvent["action"]): chat.ChatMembershipEvent => ({id: "event", action, actorUid: "owner", actorName: "Alice", participantUid: "friend", participantName: "Bob", createdAt: 1});
 const row = (id: string, data: any) => ({id, data: () => data});
-beforeEach(() => {f.records.clear(); f.devices.clear(); f.listeners.length = 0; f.writes.length = 0; f.call.mockReset(); f.failCommit = false;});
+beforeEach(() => {f.records.clear(); f.devices.clear(); f.listeners.length = 0; f.writes.length = 0; f.call.mockReset(); f.failCommit = false; f.hasMessages = false;});
 
 it("anonymizes ticket senders and membership logs for staff without hiding names from users", () => {
   const ticket = conversation({type: "SUPPORT", ticketNumber: 524});
@@ -208,4 +209,31 @@ it("reports only server-confirmed device approval and resets availability on err
   expect(update).toHaveBeenLastCalledWith(false);
   stop();
   expect(f.listeners[0].stop).toHaveBeenCalledOnce();
+});
+
+for (const history of ["message", "metadata"] as const) it(`never replaces missing keys when history is indicated by ${history}`, async () => {
+  const peer = await chat.messageDevice("friend");
+  f.records.set("messageDirectory/buddy", {uid: "friend", publicKey: peer.publicKey});
+  f.records.set("conversations/chat", {participantIds: ["owner", "friend"], ...(history === "metadata" ? {lastMessageId: "m1"} : {})});
+  f.hasMessages = history === "message";
+  await expect(chat.roomKey("chat", current, conversation())).rejects.toThrow("existing authorized device");
+  expect(f.writes.filter(([method, path]) => path === "conversations/chat" && method === "update")).toEqual([]);
+  expect(f.writes.filter(([, path]) => path.includes("/deviceKeys/"))).toEqual([]);
+});
+
+it("uses the surviving browser envelope after all conversation key maps are cleared", async () => {
+  const user = {...current, username: "ownername"};
+  const peer = await chat.messageDevice("friend");
+  f.records.set("messageDirectory/buddy", {uid: "friend", publicKey: peer.publicKey});
+  f.records.set("conversations/chat", {participantIds: ["owner", "friend"]});
+  const old = await chat.roomKey("chat", user, conversation());
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt({name: "AES-GCM", iv}, old, new TextEncoder().encode("Earlier words"));
+  f.records.set("conversations/chat", {participantIds: ["owner", "friend"], lastMessageId: "m1"});
+  f.hasMessages = true;
+  f.writes.length = 0;
+  const recovered = await chat.roomKey("chat", user, conversation());
+  const plain = await crypto.subtle.decrypt({name: "AES-GCM", iv}, recovered, encrypted);
+  expect(new TextDecoder().decode(plain)).toBe("Earlier words");
+  expect(f.writes.filter(([method, path]) => method === "update" && path === "conversations/chat")).toEqual([]);
 });

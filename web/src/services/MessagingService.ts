@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   setDoc,
   deleteDoc,
   onSnapshot,
@@ -581,57 +582,49 @@ export async function roomKey(id: string, current: Identity, conversationData: C
     throw new Error(
       "Every person in this chat must open the updated app before secure messages can be sent.",
     );
-  const raw = crypto.getRandomValues(new Uint8Array(32));
-  const wrapped = Object.fromEntries(
-    await Promise.all(
-      Object.entries(publicKeys).map(async ([uid, key]) => [
-        uid,
-        await wrapRoomKey(raw, key),
-      ]),
-    ),
-  );
-  const ownDeviceWrapped = await wrapRoomKey(raw, device.publicKey);
-  const messages = await getDocs(query(collection(conversation, "messages"), limit(1)));
-  try {
-    const selected = await runTransaction(db, async (transaction) => {
+  const messages = await getDocsFromServer(query(collection(conversation, "messages"), limit(1)));
+  const selected = await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(conversation);
     if (!snapshot.exists())
       throw new Error("This conversation is no longer available.");
-    const savedKeys = snapshot.data().participantPublicKeys as
-      Record<string, string> | undefined;
-    const roomKeys = snapshot.data().roomKeys as
-      Record<string, string> | undefined;
+    const savedKeys = snapshot.data().participantPublicKeys as Record<string, string> | undefined;
+    const roomKeys = snapshot.data().roomKeys as Record<string, string> | undefined;
     // Existing room keys may be used only when this browser's public key was already approved.
-    if (savedKeys && roomKeys) {
-      if (savedKeys[current.uid] === device.publicKey && roomKeys[current.uid])
-        return roomKeys[current.uid];
-      if (!messages.empty || snapshot.get("lastMessageId")) throw new Error(
-        "Open this chat on an existing authorized device to approve this browser.",
-      );
+    if (savedKeys?.[current.uid] === device.publicKey && roomKeys?.[current.uid])
+      return roomKeys[current.uid];
+    if (!messages.empty || snapshot.get("lastMessageId")) throw new Error(
+      "Open this chat on an existing authorized device to approve this browser.",
+    );
+    // Generate only after confirming that no existing ciphertext needs its original key.
+    const raw = crypto.getRandomValues(new Uint8Array(32));
+    try {
+      const wrapped = Object.fromEntries(await Promise.all(
+        Object.entries(publicKeys).map(async ([uid, key]) => [uid, await wrapRoomKey(raw, key)]),
+      ));
+      const ownDeviceWrapped = await wrapRoomKey(raw, device.publicKey);
+      transaction.update(conversation, {
+        roomKeys: wrapped,
+        participantPublicKeys: publicKeys,
+        updatedAt: serverTimestamp(),
+      });
+      return ownDeviceWrapped;
+    } finally {
+      raw.fill(0);
     }
-    transaction.update(conversation, {
-      roomKeys: wrapped,
-      participantPublicKeys: publicKeys,
-      updatedAt: serverTimestamp(),
-    });
-    return ownDeviceWrapped;
-    });
-    await setDoc(deviceKeyReference, {
+  });
+  await setDoc(deviceKeyReference, {
     uid: current.uid,
     deviceId: device.deviceId,
     publicKey: device.publicKey,
     wrappedKey: selected,
     updatedAt: serverTimestamp(),
-    });
-    const selectedRaw = await unwrapRoomKeyBytes(current.uid, selected);
-    try {
-      await shareRoomKeyWithParticipants(id, conversationData, selectedRaw);
-      return await crypto.subtle.importKey("raw", selectedRaw.slice().buffer, "AES-GCM", false, ["encrypt", "decrypt"]);
-    } finally {
-      selectedRaw.fill(0);
-    }
+  });
+  const selectedRaw = await unwrapRoomKeyBytes(current.uid, selected);
+  try {
+    await shareRoomKeyWithParticipants(id, conversationData, selectedRaw);
+    return await crypto.subtle.importKey("raw", selectedRaw.slice().buffer, "AES-GCM", false, ["encrypt", "decrypt"]);
   } finally {
-    raw.fill(0);
+    selectedRaw.fill(0);
   }
 }
 

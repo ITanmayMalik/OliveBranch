@@ -232,65 +232,51 @@ class SecureChatRepository(
         val ref = firestore.collection("conversations").document(conversation.id)
         val locallyAvailableKey = existingRoomKey(conversation.id, currentUid)
         // An empty chat can safely replace stale setup keys because there is no ciphertext to lose.
-        val encryptedMessagesExist = !ref.collection("messages").limit(1).get().await().isEmpty
+        val encryptedMessagesExist = !ref.collection("messages").limit(1).get(Source.SERVER).await().isEmpty
         val roomKey = firestore.runTransaction { transaction ->
             val snapshot = transaction.get(ref)
             val savedKeys = snapshot.participantPublicKeys().orEmpty()
             val savedWrapped = snapshot.roomKeys().orEmpty()
-            if (savedKeys.isEmpty() && savedWrapped.isEmpty()) {
-                val generated = EncryptionUtils.generateSymmetricKey()
+            val existingKey = locallyAvailableKey ?: savedWrapped[currentUid]?.let { wrapped ->
+                runCatching { KeyManager.unwrapKey(wrapped) }.getOrNull()
+            }
+            if (existingKey == null) {
+                val hasMessageMetadata = snapshot.getString("lastMessageId").orEmpty().isNotBlank()
+                check(!encryptedMessagesExist && !hasMessageMetadata) {
+                    "An existing authorized device must share this conversation key."
+                }
+                val regenerated = EncryptionUtils.generateSymmetricKey()
                 val wrapped = participantPublicKeys.mapValues { (_, key) ->
-                    KeyManager.wrapKey(generated, key)
+                    KeyManager.wrapKey(regenerated, key)
                 }
                 transaction.update(
                     ref, mapOf(
-                        "roomKeys" to wrapped, "participantPublicKeys" to encodedPublicKeys,
+                        "roomKeys" to wrapped,
+                        "participantPublicKeys" to encodedPublicKeys,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                )
+                regenerated
+            } else if (
+                savedKeys == encodedPublicKeys &&
+                savedWrapped.keys.containsAll(conversation.participantIds)
+            ) {
+                existingKey
+            } else {
+                // Rewrap the same AES key for new participants and changed device keys.
+                val updatedWrapped = participantPublicKeys.mapValues { (uid, publicKey) ->
+                    if (savedKeys[uid] == encodedPublicKeys[uid]) savedWrapped[uid]
+                        ?: KeyManager.wrapKey(existingKey, publicKey)
+                    else KeyManager.wrapKey(existingKey, publicKey)
+                }
+                transaction.update(
+                    ref, mapOf(
+                        "roomKeys" to updatedWrapped,
+                        "participantPublicKeys" to encodedPublicKeys,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 )
-                generated
-            } else {
-                val existingKey = locallyAvailableKey ?: savedWrapped[currentUid]?.let { wrapped ->
-                    runCatching { KeyManager.unwrapKey(wrapped) }.getOrNull()
-                }
-                if (existingKey == null) {
-                    val hasMessageMetadata = snapshot.getString("lastMessageId").orEmpty().isNotBlank()
-                    check(!encryptedMessagesExist && !hasMessageMetadata) {
-                        "An existing authorized device must share this conversation key."
-                    }
-                    val regenerated = EncryptionUtils.generateSymmetricKey()
-                    val wrapped = participantPublicKeys.mapValues { (_, key) ->
-                        KeyManager.wrapKey(regenerated, key)
-                    }
-                    transaction.update(
-                        ref, mapOf(
-                            "roomKeys" to wrapped,
-                            "participantPublicKeys" to encodedPublicKeys,
-                            "updatedAt" to FieldValue.serverTimestamp(),
-                        )
-                    )
-                    regenerated
-                } else if (
-                    savedKeys == encodedPublicKeys &&
-                    savedWrapped.keys.containsAll(conversation.participantIds)
-                ) {
-                    existingKey
-                } else {
-                    // Rewrap the same AES key for new participants and changed device keys.
-                    val updatedWrapped = participantPublicKeys.mapValues { (uid, publicKey) ->
-                        if (savedKeys[uid] == encodedPublicKeys[uid]) savedWrapped[uid]
-                            ?: KeyManager.wrapKey(existingKey, publicKey)
-                        else KeyManager.wrapKey(existingKey, publicKey)
-                    }
-                    transaction.update(
-                        ref, mapOf(
-                            "roomKeys" to updatedWrapped,
-                            "participantPublicKeys" to encodedPublicKeys,
-                            "updatedAt" to FieldValue.serverTimestamp()
-                        )
-                    )
-                    existingKey
-                }
+                existingKey
             }
         }.await()
         shareWithRegisteredDevices(conversation, roomKey)

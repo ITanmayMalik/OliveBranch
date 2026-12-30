@@ -92,9 +92,22 @@ async function saveSupportConversation(plan, safeContactUid = "", reopen = false
   if (!plan?.ownerUid) return;
   const origin = plan.supportOrigin === PLAN_CONSULT ? PLAN_CONSULT : SUPPORT;
   const conversationId = plan.conversationId || supportConversationId(plan.ownerUid, origin);
+  const reference = db.collection("conversations").doc(conversationId);
+  // Keep membership and key cleanup atomic, including callers without an existing transaction.
+  if (!writeContext) return db.runTransaction(async transaction => saveSupportConversation(
+      {...plan, conversationId}, safeContactUid, reopen,
+      {transaction, snapshot: await transaction.get(reference)}));
+  const current = writeContext.snapshot;
+  const previous = current.data() || {};
+  const previousParticipants = previous.participantIds || [];
+  const previousContact = plan.supportSafeContactUid;
+  // Chat Info friends belong to the conversation; a plan refresh must not drop them.
+  const personalParticipants = current.exists ? previousParticipants.filter(uid =>
+    ![previous.ownerUid, previous.staffUid, previous.adminUid, previousContact].includes(uid)) :
+    (Array.isArray(plan.personalParticipantUids) ? plan.personalParticipantUids : []);
   const participantIds = [...new Set([
     plan.ownerUid,
-    ...(Array.isArray(plan.personalParticipantUids) ? plan.personalParticipantUids : []),
+    ...personalParticipants,
     plan.staffUid,
     safeContactUid,
     plan.adminUid,
@@ -103,14 +116,11 @@ async function saveSupportConversation(plan, safeContactUid = "", reopen = false
     throw new HttpsError("failed-precondition", "A support chat needs at least two people.");
   }
   const participantUsernames = await participantNames(participantIds, plan.ownerUid);
-  const reference = db.collection("conversations").doc(conversationId);
-  const current = writeContext ? writeContext.snapshot : await reference.get();
   // Completed tickets stay immutable. A later request must receive a new ID and ticket number.
   if (current.exists && current.get("closedAt")) {
     throw new HttpsError("failed-precondition", "Create a new ticket instead of reopening a completed chat.");
   }
-  const previousParticipants = current.data()?.participantIds || [];
-  const participantRemoved = previousParticipants.some(uid => !participantIds.includes(uid));
+  const removedParticipants = previousParticipants.filter(uid => !participantIds.includes(uid));
   const value = {
     type: "SUPPORT", ownerUid: plan.ownerUid, staffUid: plan.staffUid || "", adminUid: plan.adminUid || "",
     supportOrigin: origin, supportTag: plan.adminUid ? NEEDS_ADMIN : origin,
@@ -129,16 +139,21 @@ async function saveSupportConversation(plan, safeContactUid = "", reopen = false
     value.staffClockedOutAt = FieldValue.delete();
     value.staffHandoverChoice = FieldValue.delete();
   }
-  // Existing active requests may safely retry. Closed records were rejected above.
-  // Adding someone preserves the old room key so prior messages stay readable.
-  // Removing someone clears it so they cannot read messages sent afterward.
-  if (participantRemoved) {
-    value.roomKeys = FieldValue.delete();
-    value.participantPublicKeys = FieldValue.delete();
-    value.accountRoomKeys = FieldValue.delete();
+  // Revoke only departing members' envelopes. Rotating this single history key loses old messages.
+  const departingDevices = [];
+  for (const uid of removedParticipants) {
+    const keys = await writeContext.transaction.get(reference.collection("deviceKeys").where("uid", "==", uid));
+    departingDevices.push(...keys.docs);
   }
-  if (writeContext) writeContext.transaction.set(reference, value, {merge: true});
-  else await reference.set(value, {merge: true});
+  for (const field of ["roomKeys", "participantPublicKeys", "accountRoomKeys"]) {
+    if (removedParticipants.some(uid => Object.hasOwn(previous[field] || {}, uid))) {
+      value[field] = Object.fromEntries(Object.entries(previous[field]).filter(([uid]) => !removedParticipants.includes(uid)));
+    }
+  }
+  // update replaces each whole map; set(merge) would retain the removed member's nested entries.
+  if (current.exists) writeContext.transaction.update(reference, value);
+  else writeContext.transaction.set(reference, value);
+  for (const key of departingDevices) writeContext.transaction.delete(key.ref);
 }
 
 // Archives one support conversation for every participant without deleting its messages.
