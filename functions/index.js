@@ -36,6 +36,7 @@ for (const [name, handler] of Object.entries(emergencies)) {
   if (name !== "canReadEmergencyMedia") exports[name] = handler;
 }
 Object.assign(exports, require("./src/checkIns"));
+Object.assign(exports, require("./src/liveLocationExpiry"));
 Object.assign(exports, require("./src/nutritionFoods"));
 const fitnessAi = require("./src/fitnessAi");
 exports.fitnessAiBilling = fitnessAi.fitnessAiBilling;

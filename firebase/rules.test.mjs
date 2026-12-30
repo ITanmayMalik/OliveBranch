@@ -4,7 +4,7 @@ import {
   doc, setDoc, getDoc, collection, getDocs, query, where,
   serverTimestamp, writeBatch, updateDoc, deleteDoc, deleteField, onSnapshot
 } from 'firebase/firestore';
-import { ref, set, get, remove } from 'firebase/database';
+import { ref, set, get, remove, update } from 'firebase/database';
 
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -890,12 +890,48 @@ test('encrypted live coordinates are overwritten by their owner and readable onl
   await assertFails(set(ref(owner,trailPath+'/bad'),{latitude:53.55,longitude:-113.49,updatedAt:Date.now()}));
   await assertFails(set(ref(owner,path),{...location,latitude:53.55,longitude:-113.49}));
   await assertSucceeds(set(ref(owner,path),{...location,ciphertext:'encrypted-new-location',updatedAt:Date.now()}));
-  await assertSucceeds(set(ref(owner,path),{...location,active:false}));
-  const retained=await assertSucceeds(get(ref(contact,path)));
-  if(retained.val()?.active!==false || retained.val()?.ciphertext!=='encrypted-current-location')
-    throw new Error('The authorized contact could not read the retained last-known location.');
   await assertSucceeds(remove(ref(owner,path)));
   await assertSucceeds(remove(ref(owner,trailPath)));
+  await assertFails(get(ref(contact,path)));
+  await assertFails(get(ref(contact,trailPath)));
+});
+
+test('a contact can read a live location and its trail only until the share ends', async () => {
+  const owner=env.authenticatedContext('expiry-owner').database();
+  const contact=env.authenticatedContext('expiry-contact').database();
+  const stranger=env.authenticatedContext('expiry-stranger').database();
+  const path='liveLocations/expiry-owner', trailPath='liveLocationTrails/expiry-owner';
+  const minute=60_000, hour=60*minute;
+  const share=(extra={})=>({ciphertext:'encrypted-current-location',updatedAt:Date.now(),active:true,
+    authorized:{'expiry-contact':true},...extra});
+  await assertSucceeds(set(ref(owner,trailPath),{'1':{ciphertext:'encrypted-trail',updatedAt:1}}));
+  const visible=async (value,allowed)=>{
+    await assertSucceeds(set(ref(owner,path),value));
+    for(const target of [path,trailPath]) {
+      await (allowed?assertSucceeds:assertFails)(get(ref(contact,target)));
+      await assertFails(get(ref(stranger,target)));
+      await assertSucceeds(get(ref(owner,target)));
+    }
+  };
+  // Running shares, also while the phone is briefly offline and its last place is old.
+  await visible(share({expiresAt:Date.now()+hour}),true);
+  await visible(share({expiresAt:Date.now()+hour,active:false,updatedAt:Date.now()-20*minute}),true);
+  // An ended share stays closed even if the phone never reported that it stopped.
+  await visible(share({expiresAt:Date.now()-1_000}),false);
+  // Older app versions send no end time.
+  await visible(share(),true);
+  await visible(share({updatedAt:Date.now()-6*minute}),false);
+  await visible(share({active:false}),false);
+  // The longest share is 72 hours, with one hour of room for the clock.
+  await assertSucceeds(set(ref(owner,path),share({expiresAt:Date.now()+72*hour})));
+  await assertFails(set(ref(owner,path),share({expiresAt:Date.now()+74*hour})));
+  await assertFails(set(ref(owner,path),share({expiresAt:'tomorrow'})));
+  await assertFails(set(ref(contact,path+'/expiresAt'),Date.now()+hour));
+  await assertSucceeds(update(ref(owner),{[path]:null,[trailPath]:null}));
+  // A disconnect notice that fires after the removal must not bring part of the share back.
+  await assertFails(update(ref(owner,path),{active:false}));
+  await assertFails(get(ref(contact,path)));
+  await assertFails(get(ref(contact,trailPath)));
 });
 
 test('organization locations are written by users and readable only by admins', async () => {

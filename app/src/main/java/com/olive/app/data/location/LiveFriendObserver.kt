@@ -1,0 +1,230 @@
+// Follows the live locations that friends share with this account, and hides each one when its share ends.
+package com.olive.app.data.location
+
+import android.os.Handler
+import android.os.Looper
+import com.google.firebase.database.ChildEventListener
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.Query
+import com.google.firebase.database.ValueEventListener
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import com.olive.app.data.messaging.ChatSubscription
+import com.olive.app.data.messaging.Friend
+import com.olive.app.security.EncryptionUtils
+import com.olive.app.security.KeyManager
+import javax.crypto.SecretKey
+import org.json.JSONObject
+
+/**
+ * Shows live points from friends. All callbacks arrive on the main thread.
+ *
+ * @param onUpdate Called with the visible map points each time one changes, starts or ends.
+ */
+internal class LiveFriendObserver(
+    private val currentUid: String,
+    friends: List<Friend>,
+    private val firestore: FirebaseFirestore,
+    private val database: FirebaseDatabase,
+    private val onUpdate: (List<MapLocationPoint>) -> Unit,
+) : ChatSubscription {
+    private val handler = Handler(Looper.getMainLooper())
+    private val refresh = Runnable(::publish)
+    private var closed = false
+    private val feeds = friends.map(::FriendFeed)
+
+    init {
+        ServerClock.watch(database)
+        feeds.forEach(FriendFeed::open)
+    }
+
+    override fun close() {
+        closed = true
+        handler.removeCallbacks(refresh)
+        feeds.forEach(FriendFeed::close)
+    }
+
+    /** Sends the points that may still be shown, and comes back when the next one ends, even with no new event. */
+    private fun publish() {
+        if (closed) return
+        val now = ServerClock.now()
+        onUpdate(feeds.mapNotNull { it.visiblePoint(now) }.sortedBy { it.name })
+        handler.removeCallbacks(refresh)
+        feeds.mapNotNull { it.nextChange(now) }.minOrNull()?.let { handler.postDelayed(refresh, it - now) }
+    }
+
+    /** One friend's share: its key, its current point and its recent trail. */
+    private inner class FriendFeed(private val friend: Friend) {
+        private var share: ListenerRegistration? = null
+        private var live: LiveSubscription? = null
+        private var key: SecretKey? = null
+        private var point: MapLocationPoint? = null
+        private var expiresAt: Long? = null
+        private val trail = mutableMapOf<String, LocationTrailPoint>()
+        private var denials = 0
+        private val retry = Runnable(::attach)
+
+        fun open() {
+            share = firestore.collection("liveLocationShares").document(friend.uid).collection("recipients")
+                .document(currentUid)
+                .addSnapshotListener { share, _ ->
+                    detach()
+                    denials = 0
+                    key = if (share?.exists() != true) null
+                    else runCatching { KeyManager.unwrapKey(checkNotNull(share.getString("wrappedKey"))) }.getOrNull()
+                    publish()
+                    if (key != null) attach()
+                }
+        }
+
+        fun close() {
+            share?.remove()
+            detach()
+        }
+
+        /** Returns the point as it may be shown now, or null once the share has ended. */
+        fun visiblePoint(now: Long): MapLocationPoint? {
+            val current = point ?: return null
+            val end = expiresAt
+            val fresh = now - current.updatedAt < FRESH_MILLIS
+            val ended = if (end != null) end <= now else !current.live || !fresh
+            if (ended) {
+                // An ended share is also dropped from memory.
+                clear()
+                return null
+            }
+            // A share that still runs while its phone is quiet shows only the last known place.
+            return if (current.live && !fresh) current.copy(live = false, lastKnown = true, trail = sortedTrail())
+            else current.copy(trail = sortedTrail())
+        }
+
+        /** The next moment when [visiblePoint] gives another answer without a new event. */
+        fun nextChange(now: Long): Long? {
+            val current = point ?: return null
+            return listOfNotNull(expiresAt, (current.updatedAt + FRESH_MILLIS).takeIf { current.live })
+                .filter { it > now }.minOrNull()
+        }
+
+        private fun sortedTrail() = trail.values.sortedBy { it.updatedAt }
+
+        private fun clear() {
+            point = null
+            expiresAt = null
+            trail.clear()
+        }
+
+        private fun detach() {
+            handler.removeCallbacks(retry)
+            live?.close()
+            live = null
+            clear()
+        }
+
+        private fun attach() {
+            val key = key ?: return
+            if (closed) return
+            detach()
+            val location = database.reference.child("liveLocations").child(friend.uid)
+            val recent = database.reference.child("liveLocationTrails").child(friend.uid)
+                .orderByChild("updatedAt")
+                .startAt((System.currentTimeMillis() - TRAIL_WINDOW_MILLIS).toDouble())
+            val subscription = LiveSubscription(location, PointListener(key), recent, TrailListener(key))
+            live = subscription
+            subscription.open()
+        }
+
+        /**
+         * Tries again after the server refused a read. It refuses while no share is running, and an attached
+         * listener never recovers by itself, so a share that starts later would otherwise stay invisible.
+         */
+        private fun retryLater() {
+            detach()
+            publish()
+            if (closed || key == null) return
+            handler.postDelayed(retry, RETRY_MILLIS[denials.coerceAtMost(RETRY_MILLIS.lastIndex)])
+            denials++
+        }
+
+        private inner class PointListener(private val key: SecretKey) : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                denials = 0
+                val updated = snapshot.child("updatedAt").getValue(Long::class.java) ?: 0L
+                val active = snapshot.child("active").getValue(Boolean::class.java) == true
+                val decoded = decrypt(snapshot, key)
+                val allowed = snapshot.child("authorized").child(currentUid).getValue(Boolean::class.java) == true
+                expiresAt = snapshot.child("expiresAt").getValue(Long::class.java)
+                point = if (decoded == null || !allowed) null else MapLocationPoint(
+                    friend.uid,
+                    decoded.optString("name", friend.username),
+                    decoded.getDouble("latitude"),
+                    decoded.getDouble("longitude"),
+                    updated,
+                    active,
+                    decoded.optDouble("accuracy").takeIf { !it.isNaN() }?.toFloat(),
+                    !active,
+                )
+                publish()
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                if (live?.locationListener === this) retryLater()
+            }
+        }
+
+        private inner class TrailListener(private val key: SecretKey) : ChildEventListener {
+            override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) = update(snapshot)
+            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) = update(snapshot)
+            override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) = Unit
+
+            override fun onChildRemoved(snapshot: DataSnapshot) {
+                trail.remove(snapshot.key)
+                if (point != null) publish()
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                if (live?.trailListener === this) retryLater()
+            }
+
+            private fun update(snapshot: DataSnapshot) {
+                val updated = snapshot.child("updatedAt").getValue(Long::class.java) ?: return
+                if (updated < System.currentTimeMillis() - TRAIL_WINDOW_MILLIS) return
+                val decoded = decrypt(snapshot, key) ?: return
+                trail[snapshot.key.orEmpty()] =
+                    LocationTrailPoint(decoded.getDouble("latitude"), decoded.getDouble("longitude"), updated)
+                if (point != null) publish()
+            }
+        }
+    }
+
+    private fun decrypt(snapshot: DataSnapshot, key: SecretKey) = runCatching {
+        JSONObject(EncryptionUtils.decryptText(checkNotNull(snapshot.child("ciphertext").getValue(String::class.java)), key))
+    }.getOrNull()
+
+    private class LiveSubscription(
+        private val location: DatabaseReference, val locationListener: ValueEventListener,
+        private val trail: Query, val trailListener: ChildEventListener,
+    ) {
+        fun open() {
+            location.addValueEventListener(locationListener)
+            trail.addChildEventListener(trailListener)
+        }
+
+        fun close() {
+            location.removeEventListener(locationListener)
+            trail.removeEventListener(trailListener)
+        }
+    }
+
+    private companion object {
+        const val TRAIL_WINDOW_MILLIS = 30 * 60_000L
+
+        /** The server uses the same limit for shares that carry no end time. */
+        const val FRESH_MILLIS = 5 * 60_000L
+
+        /** Waits between tries. The last one repeats while the friend's share record exists. */
+        val RETRY_MILLIS = longArrayOf(1_000L, 2_000L, 4_000L, 8_000L, 15_000L, 30_000L)
+    }
+}

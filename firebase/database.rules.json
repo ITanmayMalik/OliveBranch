@@ -29,13 +29,15 @@
       }
     },
     "liveLocations": {
+      ".indexOn": ["expiresAt"],
       "$ownerUid": {
-        ".read": "auth != null && (auth.uid === $ownerUid || data.child('authorized').child(auth.uid).val() === true)",
+        ".read": "auth != null && (auth.uid === $ownerUid || (data.child('authorized').child(auth.uid).val() === true && ((data.child('expiresAt').isNumber() && data.child('expiresAt').val() > now) || (!data.child('expiresAt').exists() && data.child('active').val() === true && data.child('updatedAt').val() > now - 300000))))",
         ".write": "auth != null && auth.uid === $ownerUid",
         ".validate": "!newData.exists() || newData.hasChildren(['ciphertext','updatedAt','active','authorized'])",
         "ciphertext": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4096" },
         "updatedAt": { ".validate": "newData.isNumber()" },
         "active": { ".validate": "newData.isBoolean()" },
+        "expiresAt": { ".validate": "newData.isNumber() && newData.val() <= now + 262800000" },
         "authorized": {
           "$contactUid": { ".validate": "newData.val() === true && $contactUid !== $ownerUid" }
         },
@@ -44,7 +46,7 @@
     },
     "liveLocationTrails": {
       "$ownerUid": {
-        ".read": "auth != null && (auth.uid === $ownerUid || root.child('liveLocations').child($ownerUid).child('authorized').child(auth.uid).val() === true)",
+        ".read": "auth != null && (auth.uid === $ownerUid || (root.child('liveLocations').child($ownerUid).child('authorized').child(auth.uid).val() === true && ((root.child('liveLocations').child($ownerUid).child('expiresAt').isNumber() && root.child('liveLocations').child($ownerUid).child('expiresAt').val() > now) || (!root.child('liveLocations').child($ownerUid).child('expiresAt').exists() && root.child('liveLocations').child($ownerUid).child('active').val() === true && root.child('liveLocations').child($ownerUid).child('updatedAt').val() > now - 300000))))",
         ".write": "auth != null && auth.uid === $ownerUid",
         ".indexOn": ["updatedAt"],
         "$pointId": {

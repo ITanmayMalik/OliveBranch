@@ -22,8 +22,10 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.DatabaseReference
-import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.database.ValueEventListener
 import com.olive.app.R
 import com.olive.app.data.location.DeviceCoordinates
 import com.olive.app.data.location.LocationDatabase
@@ -31,6 +33,7 @@ import com.olive.app.data.location.LocationFilterOutcome
 import com.olive.app.data.location.LocationStabilityFilter
 import com.olive.app.data.location.LocationTrailPoint
 import com.olive.app.data.location.MapLocationPoint
+import com.olive.app.data.location.ServerClock
 import com.olive.app.data.location.toDeviceCoordinates
 import com.olive.app.notification.CoverNotificationIdentity
 import com.olive.app.notification.OliveNotificationManager
@@ -45,15 +48,22 @@ import org.json.JSONObject
 // Foreground tracking adapts network uploads while Android continues sampling for renewed movement.
 class LiveLocationService : Service() {
     private lateinit var fused: FusedLocationProviderClient
-    private var ownerUid = ""
-    private var displayName = ""
-    private var authorized = emptySet<String>()
-    private var expiresAt = 0L
+    private var session: LiveLocationSession? = null
+    private var lastStartId = 0
     private var sessionKey: SecretKey? = null
     private val expiryHandler = Handler(Looper.getMainLooper())
     private val expireSharing = Runnable { stopSharing() }
     private var rootReference: DatabaseReference? = null
     private var liveReference: DatabaseReference? = null
+    private var connectedReference: DatabaseReference? = null
+    private val connection = object : ValueEventListener {
+        /** The server drops the disconnect request each time it is used, so every new connection sends it again. */
+        override fun onDataChange(snapshot: DataSnapshot) {
+            if (snapshot.value == true) liveReference?.onDisconnect()?.updateChildren(mapOf("active" to false))
+        }
+
+        override fun onCancelled(error: DatabaseError) = Unit
+    }
     private var trailReference: DatabaseReference? = null
     private val stabilityFilter = LocationStabilityFilter()
     private var lastUploadAt = 0L
@@ -89,49 +99,44 @@ class LiveLocationService : Service() {
     /**
      * Starts or stops GPS updates from the action sent to the foreground service.
      *
-     * @param intent Command intent carrying the stop or ping action, or the session extras.
+     * @param intent Command intent carrying the stop or ping action. The session itself is read from this phone.
      */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Stop location sharing immediately when the notification action asks for it.
+        lastStartId = startId
+        // A newer share may already be saved when an older stop arrives. Only this service's own share ends here.
         if (intent?.action == STOP) {
-            intent.getStringExtra(OWNER_UID)?.let { ownerUid = it }
             stopSharing()
             return START_NOT_STICKY
         }
-        if (intent?.action == PING) {
+        if (intent?.action == PING && session?.let { LiveLocationController.isCurrent(this, it) } == true) {
             lastMotionAt = System.currentTimeMillis()
             lastUploadAt = 0L
             requestImmediateLocation()
             return START_REDELIVER_INTENT
         }
-        val preferences = getSharedPreferences("olive_location_sharing", MODE_PRIVATE)
-        ownerUid =
-            intent?.getStringExtra(OWNER_UID) ?: preferences.getString("live_owner_uid", null)
-                .orEmpty()
-        displayName =
-            intent?.getStringExtra(DISPLAY_NAME) ?: preferences.getString("live_owner_name", null)
-                .orEmpty()
-        authorized = preferences.getStringSet("live_contacts", emptySet()).orEmpty().toSet()
-        expiresAt = intent?.getLongExtra(EXPIRES_AT, 0L)?.takeIf { it > 0L } ?: preferences.getLong(
-            "live_expires_at",
-            0L
-        )
-        sessionKey =
-            ownerUid.takeIf(String::isNotBlank)?.let { LiveLocationKeyStore(this).load(it) }
-        if (ownerUid.isBlank() || sessionKey == null || expiresAt <= System.currentTimeMillis()) {
+        // The saved session is the only source, so a repeated start command cannot bring a stopped share back.
+        val saved = LiveLocationController.saved(this)
+        val key = saved?.let { LiveLocationKeyStore(this).load(it.ownerUid) }
+        if (saved == null || key == null || !saved.running()) {
             // A stop can win the race with this start. Android still requires the notification before the service ends.
             runCatching { startForeground(NOTIFICATION_ID, notification()) }
-            stopSharing()
+            LiveLocationController.retire(this)
+            halt()
             return START_NOT_STICKY
         }
+        session = saved
+        sessionKey = key
+        LiveLocationCleanup.remember(this, saved.ownerUid, saved.serverExpiresAt)
         expiryHandler.removeCallbacks(expireSharing)
         expiryHandler.postDelayed(
             expireSharing,
-            (expiresAt - System.currentTimeMillis()).coerceAtLeast(1L)
+            (saved.expiresAt - System.currentTimeMillis()).coerceAtLeast(1L)
         )
-        rootReference = runCatching { LocationDatabase.instance().reference }.getOrNull()
-        liveReference = rootReference?.child("liveLocations")?.child(ownerUid)
-        trailReference = rootReference?.child("liveLocationTrails")?.child(ownerUid)
+        rootReference = runCatching {
+            LocationDatabase.instance().also(ServerClock::watch).reference
+        }.getOrNull()
+        liveReference = rootReference?.child("liveLocations")?.child(saved.ownerUid)
+        trailReference = rootReference?.child("liveLocationTrails")?.child(saved.ownerUid)
         if (intent?.getBooleanExtra(RESET_TRAIL, false) == true) {
             trailReference?.removeValue()
             LiveLocationState.update(null)
@@ -140,6 +145,8 @@ class LiveLocationService : Service() {
             lastMotionAt = 0L
         }
         liveReference?.onDisconnect()?.updateChildren(mapOf("active" to false))
+        connectedReference?.removeEventListener(connection)
+        connectedReference = rootReference?.child(".info/connected")?.also { it.addValueEventListener(connection) }
         startForeground(NOTIFICATION_ID, notification())
         activeService = WeakReference(this)
         if (!hasPermission()) {
@@ -169,7 +176,7 @@ class LiveLocationService : Service() {
      */
     private fun handleLocation(location: Location) {
         val now = System.currentTimeMillis()
-        if (expiresAt <= now) {
+        if (session?.running() != true) {
             stopSharing()
             return
         }
@@ -209,11 +216,13 @@ class LiveLocationService : Service() {
      * @param now Current timestamp in epoch milliseconds.
      */
     private fun uploadLocationFix(coords: DeviceCoordinates, appendTrail: Boolean, now: Long) {
+        val session = session ?: return
+        val ownerUid = session.ownerUid
         lastUploadAt = now
         val accuracy = coords.accuracy ?: 0f
         val point = MapLocationPoint(
             ownerUid,
-            displayName,
+            session.name,
             coords.latitude,
             coords.longitude,
             now,
@@ -222,7 +231,7 @@ class LiveLocationService : Service() {
         )
         val key = sessionKey ?: return
         val locationPayload =
-            JSONObject().put("name", displayName).put("latitude", coords.latitude)
+            JSONObject().put("name", session.name).put("latitude", coords.latitude)
                 .put("longitude", coords.longitude).put("accuracy", accuracy.toDouble())
                 .toString()
         val updates = mutableMapOf<String, Any>(
@@ -230,7 +239,8 @@ class LiveLocationService : Service() {
                 "ciphertext" to EncryptionUtils.encryptText(locationPayload, key),
                 "updatedAt" to now,
                 "active" to true,
-                "authorized" to authorized.associateWith { true }
+                "expiresAt" to session.serverExpiresAt,
+                "authorized" to session.contacts.associateWith { true }
             )
         )
         if (appendTrail) {
@@ -242,8 +252,13 @@ class LiveLocationService : Service() {
                 "updatedAt" to now
             )
         }
-        rootReference?.updateChildren(updates)
-            ?.addOnSuccessListener { LiveLocationState.update(point, appendTrail = appendTrail) }
+        // A stop holds the same lock, so nothing can be sent after the removal it sends.
+        val sent = synchronized(LiveLocationController) {
+            if (LiveLocationController.isCurrent(this, session)) rootReference?.updateChildren(updates) else null
+        } ?: return
+        sent.addOnSuccessListener {
+            if (LiveLocationController.isCurrent(this, session)) LiveLocationState.update(point, appendTrail = appendTrail)
+        }
         if (appendTrail) pruneExpiredTrail(now)
     }
 
@@ -263,32 +278,33 @@ class LiveLocationService : Service() {
     }
 
     /**
-     * Stops GPS uploads when live sharing ends or expires.
+     * Ends this service's own share when it is stopped or its time is over, and removes it from the server.
      */
     private fun stopSharing() {
+        synchronized(LiveLocationController) {
+            session?.takeIf { LiveLocationController.isCurrent(this, it) }
+                ?.let { LiveLocationController.retire(this, it.ownerUid) }
+        }
+        halt()
+    }
+
+    /**
+     * Stops GPS and the service, unless a newer start command is still waiting.
+     */
+    private fun halt() {
+        session = null
+        sessionKey = null
         expiryHandler.removeCallbacks(expireSharing)
+        connectedReference?.removeEventListener(connection)
+        connectedReference = null
         stabilityFilter.reset()
         lastUploadAt = 0L
         lastMotionAt = 0L
         if (::fused.isInitialized) fused.removeLocationUpdates(callback)
-        if (ownerUid.isNotBlank()) {
-            val reference = liveReference
-                ?: runCatching {
-                    LocationDatabase.instance().reference.child("liveLocations").child(ownerUid)
-                }.getOrNull()
-            reference?.onDisconnect()?.cancel()
-            reference?.updateChildren(mapOf("active" to false))
-            runCatching { FirebaseFirestore.getInstance().collection("liveLocationSessions").document(ownerUid).delete() }
-            LiveLocationKeyStore(this).remove(ownerUid)
-        }
-        getSharedPreferences("olive_location_sharing", MODE_PRIVATE).edit {
-            putBoolean("live_active", false).remove("live_owner_uid").remove("live_owner_name")
-                .remove("live_contacts").remove("live_expires_at")
-        }
         LiveLocationState.update(null)
         if (activeService?.get() === this) activeService = null
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        stopSelf(lastStartId)
     }
 
     /**
@@ -310,6 +326,7 @@ class LiveLocationService : Service() {
     override fun onDestroy() {
         if (activeService?.get() === this) activeService = null
         expiryHandler.removeCallbacks(expireSharing)
+        connectedReference?.removeEventListener(connection)
         if (::fused.isInitialized) fused.removeLocationUpdates(callback)
         super.onDestroy()
     }
@@ -357,9 +374,6 @@ class LiveLocationService : Service() {
                 // Notification permission was revoked while the service was running.
             }
         }
-        const val OWNER_UID = "owner_uid"
-        const val DISPLAY_NAME = "display_name"
-        const val EXPIRES_AT = "expires_at"
         const val STOP = "stop"
         const val PING = "ping"
         const val RESET_TRAIL = "reset_trail"
@@ -698,6 +712,19 @@ internal object LiveLocationState {
     private const val MAX_TRAIL_POINTS = 1_000
 }
 
+/**
+ * One saved share.
+ *
+ * @param expiresAt When it ends on this phone's clock.
+ * @param serverExpiresAt The same moment on the server's clock. It also names the share.
+ */
+internal data class LiveLocationSession(
+    val ownerUid: String, val name: String, val contacts: Set<String>, val expiresAt: Long, val serverExpiresAt: Long,
+) {
+    /** False once either clock has passed the end, so changing the phone's clock cannot extend a share. */
+    fun running() = expiresAt > System.currentTimeMillis() && serverExpiresAt > ServerClock.now()
+}
+
 /** Persists and controls a live location session independently from the tracking service lifecycle. */
 internal object LiveLocationController {
     private const val PREFS = "olive_location_sharing"
@@ -715,6 +742,24 @@ internal object LiveLocationController {
             false
         ) && expiresAt(context) > System.currentTimeMillis()
     }
+
+    /** Reads the saved share, also when its time is already over. */
+    fun saved(context: Context): LiveLocationSession? {
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val owner = preferences.getString("live_owner_uid", null)?.takeIf(String::isNotBlank)
+        if (owner == null || !preferences.getBoolean("live_active", false)) return null
+        val end = expiresAt(context)
+        // A share started before an app update has no server time yet. It is saved once, because it names the share.
+        val serverEnd = preferences.getLong("live_server_expires_at", 0L).takeIf { it > 0L }
+            ?: (end + ServerClock.offsetMillis).also { preferences.edit { putLong("live_server_expires_at", it) } }
+        return LiveLocationSession(
+            owner, preferences.getString("live_owner_name", null).orEmpty(), selected(context).toSet(), end, serverEnd,
+        )
+    }
+
+    /** True while this exact share is the saved one. */
+    fun isCurrent(context: Context, session: LiveLocationSession): Boolean =
+        saved(context)?.let { it.ownerUid == session.ownerUid && it.serverExpiresAt == session.serverExpiresAt } == true
 
     /**
      * Reads the saved contact IDs that may receive this user's live location.
@@ -739,14 +784,17 @@ internal object LiveLocationController {
      * @param uid Firebase UID of the account sharing its location.
      * @param name Name shared with contacts for this session.
      * @param key Session key used to encrypt location updates.
+     * @param serverExpiresAt End of the share in the server's time, as returned when it was opened there.
      */
+    @Synchronized
     fun start(
         context: Context,
         uid: String,
         name: String,
         contactUids: Set<String>,
         expiresAt: Long,
-        key: SecretKey
+        key: SecretKey,
+        serverExpiresAt: Long = expiresAt + ServerClock.offsetMillis,
     ) {
         require(contactUids.isNotEmpty() && uid !in contactUids)
         require(expiresAt > System.currentTimeMillis())
@@ -755,33 +803,49 @@ internal object LiveLocationController {
             putBoolean("live_active", true).putString("live_owner_uid", uid)
                 .putString("live_owner_name", name)
                 .putStringSet("live_contacts", contactUids).putLong("live_expires_at", expiresAt)
+                .putLong("live_server_expires_at", serverExpiresAt)
         }
-        val intent = Intent(context, LiveLocationService::class.java).putExtra(
-            LiveLocationService.OWNER_UID,
-            uid
-        )
-            .putExtra(LiveLocationService.DISPLAY_NAME, name)
-            .putExtra(LiveLocationService.EXPIRES_AT, expiresAt)
+        LiveLocationCleanup.remember(context, uid, serverExpiresAt)
+        LiveLocationCleanup.started(uid)
+        val intent = Intent(context, LiveLocationService::class.java)
             .putExtra(LiveLocationService.RESET_TRAIL, true)
         ContextCompat.startForegroundService(context, intent)
     }
 
     /**
-     * Stops live sharing and clears its saved expiry time.
+     * Stops live sharing and removes it from the server.
      *
      * @param context Context used to clear the saved state and send the stop command.
+     * @param uid Account whose share stops. It is needed for a share that is still starting and not saved yet.
      */
-    fun stop(context: Context) {
-        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val ownerUid = preferences.getString("live_owner_uid", null)
-        context.startService(
-            Intent(context, LiveLocationService::class.java).setAction(LiveLocationService.STOP)
-                .putExtra(LiveLocationService.OWNER_UID, ownerUid)
-        )
-        preferences.edit {
-            putBoolean("live_active", false).remove("live_owner_uid").remove("live_owner_name")
-                .remove("live_contacts").remove("live_expires_at")
+    fun stop(context: Context, uid: String? = null) {
+        // The share ends here. Android may refuse the command below while the app is in the background.
+        retire(context, uid)
+        runCatching {
+            context.startService(
+                Intent(context, LiveLocationService::class.java).setAction(LiveLocationService.STOP)
+            )
         }
-        ownerUid?.let { LiveLocationKeyStore(context).remove(it) }
+    }
+
+    /**
+     * Forgets the saved share and removes it from the server. Uploads hold the same lock, so none can follow.
+     */
+    @Synchronized
+    fun retire(context: Context, uid: String? = null) {
+        val saved = saved(context)
+        val owner = uid ?: saved?.ownerUid
+        if (saved == null || saved.ownerUid == owner) {
+            // Noted before the saved share is cleared, so a crash in between cannot lose the removal.
+            saved?.let { LiveLocationCleanup.remember(context, it.ownerUid, it.serverExpiresAt) }
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+                putBoolean("live_active", false).remove("live_owner_uid").remove("live_owner_name")
+                    .remove("live_contacts").remove("live_expires_at").remove("live_server_expires_at")
+            }
+            LiveLocationState.update(null)
+        }
+        owner ?: return
+        LiveLocationCleanup.revoke(context, owner)
+        if (saved?.ownerUid == owner) runCatching { LiveLocationKeyStore(context).remove(owner) }
     }
 }

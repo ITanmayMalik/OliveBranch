@@ -7,6 +7,7 @@ import com.olive.app.data.location.LocationSharingDataSource
 import com.olive.app.data.location.MapLocationPoint
 import com.olive.app.data.messaging.ChatSubscription
 import com.olive.app.data.messaging.Friend
+import com.olive.app.location.LiveLocationCleanup
 import com.olive.app.location.LiveLocationController
 import com.olive.app.location.LiveLocationState
 import com.olive.app.security.EncryptionUtils
@@ -47,6 +48,7 @@ class LocationSharingStartStopTest {
     @After
     fun tearDown() {
         controller.clear()
+        context.getSharedPreferences("olive_location_sharing", 0).edit().clear().commit()
         LiveLocationState.update(null)
         scope.cancel()
     }
@@ -65,6 +67,25 @@ class LocationSharingStartStopTest {
         assertFalse(LiveLocationController.active(context))
         assertEquals(emptyList<Friend>(), source.recipientUpdates.last())
         assertFalse(started)
+    }
+
+    @Test
+    fun theEmptyShareIsOnTheServerBeforeAnyContactIsTold() {
+        start()
+        assertEquals(listOf("open:trusted", "recipients:1"), source.calls)
+        assertTrue(source.openedUntil > System.currentTimeMillis())
+        controller.stopSharing()
+        assertTrue(LiveLocationCleanup.needed(context, "owner"))
+    }
+
+    @Test
+    fun aShareThatCannotBeOpenedTellsNobodyAndIsCleanedUp() {
+        source.openFailure = java.io.IOException("offline")
+        start()
+        assertFalse(controller.state.liveActive)
+        assertFalse(controller.state.working)
+        assertTrue(source.recipientUpdates.all { it.isEmpty() })
+        assertTrue(LiveLocationCleanup.needed(context, "owner"))
     }
 
     @Test
@@ -96,7 +117,18 @@ class LocationSharingStartStopTest {
             identity: AccountIdentity, profile: UserProfile, friends: List<Friend>, enabled: Boolean,
         ) = Unit
 
+        val calls = mutableListOf<String>()
+        var openedUntil = 0L
+        var openFailure: Exception? = null
+
+        override suspend fun openLiveShare(ownerUid: String, recipientUids: Set<String>, expiresAt: Long) {
+            calls += "open:${recipientUids.joinToString()}"
+            openedUntil = expiresAt
+            openFailure?.let { throw it }
+        }
+
         override suspend fun setLiveRecipients(ownerUid: String, friends: List<Friend>): SecretKey? {
+            calls += "recipients:${friends.size}"
             recipientUpdates.add(friends.toList())
             return if (friends.isEmpty()) null else key.await()
         }

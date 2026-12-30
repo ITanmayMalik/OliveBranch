@@ -125,7 +125,7 @@ test("deployment keeps the existing callable endpoint names", () => {
     "syncConversationDeviceKeyInvalidation", "syncAccountInvalidation",
     "emailOnFriendInviteClaimed", "emailOnLiveLocationSession", "checkExpiringLocationShares",
     "emailOnConversationUpdated", "emailOnSafetyPlanUpdated", "emailOnAppRelease",
-    "emailOnEmergencyCreated", "recordDeviceSignIn", "checkIn", "checkInSweep",
+    "emailOnEmergencyCreated", "recordDeviceSignIn", "checkIn", "checkInSweep", "liveLocationExpiry",
     "emergencyStart", "emergencyResolve", "emergencyReopen", "emergencyAttachUpload", "emergencyUploadLinked", "emergencyUploadCompleted", "notifyEmergency"];
   assert.deepEqual(Object.keys(endpoints).filter((name) => name !== "_test").sort(), names.sort());
   names.forEach((name) => assert.equal(typeof endpoints[name], "function"));

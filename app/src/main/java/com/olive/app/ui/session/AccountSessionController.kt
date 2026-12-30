@@ -7,6 +7,7 @@ import com.olive.app.R
 import com.olive.app.BuildConfig
 import com.olive.app.data.account.AccountSyncRepository
 import com.olive.app.security.*
+import com.olive.app.location.LiveLocationCleanup
 import com.olive.app.location.LiveLocationController
 import com.olive.app.location.AdminLocationService
 import com.olive.app.notification.LocalNotificationEventHandler
@@ -371,9 +372,8 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                 LocalNotificationEventHandler.cancel(application)
                 com.olive.app.data.fakecall.FakeCallScheduler.cancel(application)
                 com.olive.app.data.checkin.CheckInReminders.forget(application)
-                if (LiveLocationController.active(application)) LiveLocationController.stop(
-                    application
-                )
+                // Also when its time is over, because it may not have been removed from the server yet.
+                if (LiveLocationController.saved(application) != null) LiveLocationController.stop(application)
                 if (AdminLocationService.active(application)) AdminLocationService.stop(application)
                 navigation.quickExit()
                 historySyncJob?.cancel()
@@ -401,6 +401,10 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                             accountKeysets.purge(uid)?.let(AccountRecoveryKeyDeviceProtector()::forget)
                             SafetyAccessIndexStore(application).purge(uid)
                             SyncCheckpointStore(application).purge(uid)
+                        }
+                        // Only a signed-in owner can remove a share, so this comes before signing out.
+                        if (!localMode) runCatching {
+                            withTimeoutOrNull(3_000.milliseconds) { LiveLocationCleanup.run(application, uid) }
                         }
                         // Cloud accounts also remove their Firebase sign in record.
                         if (!localMode) runCatching {
@@ -522,6 +526,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
         accountSyncSubscription = null
         if (localMode) return@with
         prioritySync.start(identity.uid)
+        LiveLocationCleanup.reconcile(application, identity.uid)
         accountSyncSubscription = AccountSyncRepository().observe(
             identity.uid,
             onChange = {

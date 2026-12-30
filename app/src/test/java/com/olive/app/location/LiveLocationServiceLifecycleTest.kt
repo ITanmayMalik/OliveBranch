@@ -75,9 +75,12 @@ class LiveLocationServiceLifecycleTest {
                     service.onCreate()
                     val key = EncryptionUtils.generateSymmetricKey()
                     LiveLocationKeyStore(service).save("owner", key)
-                    service.getSharedPreferences("olive_location_sharing", 0).edit().putStringSet("live_contacts", setOf("friend")).apply()
-                    val command = Intent().putExtra(LiveLocationService.OWNER_UID, "owner").putExtra(LiveLocationService.DISPLAY_NAME, "Synthetic user")
-                        .putExtra(LiveLocationService.EXPIRES_AT, System.currentTimeMillis()+60000).putExtra(LiveLocationService.RESET_TRAIL, true)
+                    val end = System.currentTimeMillis() + 60_000
+                    service.getSharedPreferences("olive_location_sharing", 0).edit().putBoolean("live_active", true)
+                        .putString("live_owner_uid", "owner").putString("live_owner_name", "Synthetic user")
+                        .putStringSet("live_contacts", setOf("friend")).putLong("live_expires_at", end)
+                        .putLong("live_server_expires_at", end + 5).commit()
+                    val command = Intent().putExtra(LiveLocationService.RESET_TRAIL, true)
                     assertEquals(Service.START_REDELIVER_INTENT, service.onStartCommand(command,0,1))
                     assertNull(service.onBind(null))
                     assertEquals(1_000L, capturedRequest?.intervalMillis)
@@ -89,6 +92,7 @@ class LiveLocationServiceLifecycleTest {
                     assertEquals(1, updates.size)
                     val row = updates.single()["liveLocations/owner"] as Map<*, *>
                     assertEquals(mapOf("friend" to true), row["authorized"])
+                    assertEquals(end + 5, row["expiresAt"])
                     val decoded = JSONObject(EncryptionUtils.decryptText(row["ciphertext"] as String,key))
                     assertEquals("Synthetic user", decoded.getString("name"))
                     assertEquals(53.0, decoded.getDouble("latitude"),0.0)
@@ -103,7 +107,17 @@ class LiveLocationServiceLifecycleTest {
                     assertEquals(2, updates.size)
                     assertTrue(updates.last().keys.any { it.startsWith("liveLocationTrails/owner/") })
                     assertEquals(Service.START_REDELIVER_INTENT,service.onStartCommand(Intent().setAction(LiveLocationService.PING),0,2))
-                    assertEquals(Service.START_NOT_STICKY,service.onStartCommand(Intent().setAction(LiveLocationService.STOP),0,3))
+                    LiveLocationCleanup.signedInUid = { "owner" }
+                    try {
+                        assertEquals(Service.START_NOT_STICKY,service.onStartCommand(Intent().setAction(LiveLocationService.STOP),0,3))
+                    } finally {
+                        LiveLocationCleanup.signedInUid = { null }
+                    }
+                    // The point and the trail go in one step, and a late position is never sent after it.
+                    assertEquals(3, updates.size)
+                    assertEquals(mapOf("liveLocations/owner" to null, "liveLocationTrails/owner" to null), updates.last())
+                    callback!!.onLocationResult(LocationResult.create(listOf(Location(first).apply { latitude=53.01; accuracy=5f; speed=1.5f; time=baseTime + 9_000 })))
+                    assertEquals(3, updates.size)
                     assertNull(LiveLocationKeyStore(service).load("owner"))
                     assertNull(LiveLocationState.current.value)
                     service.onDestroy()
@@ -118,6 +132,23 @@ class LiveLocationServiceLifecycleTest {
             val service = Robolectric.buildService(LiveLocationService::class.java).get()
             assertEquals(Service.START_NOT_STICKY,service.onStartCommand(null,0,1))
             assertFalse(service.getSharedPreferences("olive_location_sharing",0).getBoolean("live_active",true))
+            service.onDestroy()
+        }
+    }
+
+    @Test
+    fun aRestoredShareThatIsOverIsRemovedInsteadOfContinued() {
+        TestAndroidKeyStore.install().use {
+            val service = Robolectric.buildService(LiveLocationService::class.java).get()
+            val preferences = service.getSharedPreferences("olive_location_sharing", 0)
+            preferences.edit().putBoolean("live_active", true).putString("live_owner_uid", "owner")
+                .putLong("live_expires_at", 1_000).commit()
+            assertEquals(Service.START_NOT_STICKY, service.onStartCommand(Intent().setAction(LiveLocationService.PING), 0, 1))
+            assertTrue(shadowOf(service).isStoppedBySelf)
+            assertNull(LiveLocationController.saved(service))
+            // Nobody is signed in here, so the removal stays noted for the next start.
+            assertTrue(LiveLocationCleanup.needed(service, "owner"))
+            preferences.edit().clear().commit()
             service.onDestroy()
         }
     }
