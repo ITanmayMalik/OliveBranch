@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Removing and blocking people. Shown only inside the open private app. -->
+<resources>
+    <string name="connection_menu">Quitar o bloquear a %1$s</string>
+    <string name="connection_remove">Quitar</string>
+    <string name="connection_remove_named">Quitar a %1$s</string>
+    <string name="connection_remove_title">¿Quitar a %1$s?</string>
+    <string name="connection_block">Bloquear</string>
+    <string name="connection_block_named">Bloquear a %1$s</string>
+    <string name="connection_block_title">¿Bloquear a %1$s?</string>
+    <string name="connection_ends_intro">Esto termina para ambos:</string>
+    <string name="connection_ends_location">La ubicación en vivo y la última ubicación conocida.</string>
+    <string name="connection_ends_chat">Su chat privado y las llamadas. Los mensajes antiguos siguen siendo legibles para ambos.</string>
+    <string name="connection_ends_plan">El acceso a los planes de seguridad del otro.</string>
+    <string name="connection_ends_files">Las notas, fotos y archivos que compartieron entre sí. Si necesita algo que esta persona compartió, guárdelo primero.</string>
+    <string name="connection_ends_tickets">Las solicitudes de apoyo en las que uno agregó al otro.</string>
+    <string name="connection_ends_checkin">Las alertas del temporizador de control entre ustedes.</string>
+    <string name="connection_ends_invite">Su código de invitación actual también deja de funcionar. Puede crear uno nuevo.</string>
+    <string name="connection_block_effect">Tampoco podrá usar sus códigos de invitación ni ser agregada a sus grupos hasta que la desbloquee.</string>
+    <string name="connection_groups_stay">Los chats de grupo no cambian. Después verá en cuáles siguen estando ambos.</string>
+    <string name="connection_sos">El SOS sigue funcionando y sigue alertando a los administradores.</string>
+    <string name="connection_not_told">La aplicación no se lo dice a esta persona, pero puede notarlo.</string>
+    <string name="connection_safety">Si vive con esta persona o le teme, un cambio repentino puede notarse, así que elija un momento seguro para usted.</string>
+    <string name="connection_working">Terminando todo lo que compartían…</string>
+    <string name="connection_unfinished">Esto no ha terminado, así que quizá algo siga compartido. Revise su conexión a internet e inténtelo de nuevo.</string>
+    <string name="connection_try_again">Intentar de nuevo</string>
+    <string name="connection_removed_done">Se quitó a %1$s</string>
+    <string name="connection_blocked_done">Se bloqueó a %1$s</string>
+    <string name="connection_done_nobody">Su temporizador de control se detuvo porque no queda nadie a quien avisar. Inicie uno nuevo con otra persona si todavía lo necesita.</string>
+    <string name="connection_done_fewer">Su temporizador de control sigue activo, pero no avisará a esta persona.</string>
+    <string name="connection_done_no_groups">Todo entre ustedes ha terminado. No comparten ningún grupo.</string>
+    <string name="connection_done_groups">Ambos siguen en estos grupos:</string>
+    <string name="connection_done_leave">Esa persona todavía puede leer y escribir allí. Para salir de un grupo, ábralo, abra la información del chat y toque Salir del grupo.</string>
+    <string name="connection_blocked_title">Personas bloqueadas</string>
+    <string name="connection_blocked_help">Las personas que bloqueó no pueden conectarse con usted, escribirle ni llamarle en un chat privado. La aplicación no se lo dice.</string>
+    <string name="connection_blocked_loading">Cargando…</string>
+    <string name="connection_blocked_load_failed">No se pudieron cargar las personas bloqueadas. Revise su conexión a internet.</string>
+    <string name="connection_blocked_empty">No ha bloqueado a nadie.</string>
+    <string name="connection_unblock">Desbloquear</string>
+    <string name="connection_unblock_named">Desbloquear a %1$s</string>
+    <string name="connection_unblock_title">¿Desbloquear a %1$s?</string>
+    <string name="connection_unblock_effect">Esto no los vuelve a conectar y no se comparte nada de nuevo. Para conectarse, uno de ustedes necesita un nuevo código de invitación del otro.</string>
+    <string name="connection_unblock_failed">No se desbloqueó. Revise su conexión a internet e inténtelo de nuevo.</string>
+    <string name="connection_invite_blocked">Usted bloqueó a esta persona. Desbloquéela primero en Ajustes y vuelva a usar el código.</string>
+    <string name="connection_checkin_nobody_title">No se avisará a nadie</string>
+    <string name="connection_checkin_nobody_body">Su temporizador se detuvo porque ya no se puede avisar a las personas que eligió. Inicie uno nuevo si todavía lo necesita.</string>
+    <string name="connection_checkin_fewer_people">Ya no se puede avisar a una de las personas que eligió. Si se acaba el tiempo, avisaremos solo a: %1$s</string>
+</resources>

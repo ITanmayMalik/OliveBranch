@@ -72,7 +72,7 @@ internal fun sharedChatItems(messages: List<ChatMessage>): List<SharedChatItem> 
 
 /** A raised row with a shaped icon, used for the actions of the chat details. */
 @Composable
-private fun ChatInfoAction(
+internal fun ChatInfoAction(
     icon: ImageVector,
     label: String,
     tint: OliveTint,
@@ -392,6 +392,14 @@ internal fun ChatInfoDialog(
                                 session.messages.requestStaffForConversation(conversation.id) {
                                     requestedConversationId = it
                                 }
+                            }
+                        }
+                    }
+
+                    connectionOther(conversation, currentUid)?.takeIf { session.runtime.connections.available }?.let { person ->
+                        item("connection_actions") {
+                            ConnectionActions(person, removable = conversation.closedAt == 0L) { block ->
+                                session.runtime.connections.ask(person, block)
                             }
                         }
                     }

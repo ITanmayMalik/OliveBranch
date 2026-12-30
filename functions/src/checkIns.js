@@ -38,6 +38,8 @@ function view(data) {
     id: data.id, state: data.state, dueAt: data.dueAt || 0, sentAt: data.sentAt || 0,
     recipientUids: data.recipientUids || [], sentTo: data.sentTo || [], missed: data.missed || [],
     ...(data.results ? {results: data.results} : {}),
+    // Set when a connection ended while the timer was running.
+    ...(data.removedUids ? {removedUids: data.removedUids} : {}), ...(data.nobodyLeft ? {nobodyLeft: true} : {}),
   };
 }
 
@@ -225,7 +227,9 @@ exports.checkIn = onCall(options, async request => {
 /** Puts the locked messages into each chat and marks the timer as sent, all in one step. */
 async function deliver(tx, reference, saved, now) {
   const rows = await readChats(tx, saved.ownerUid, saved.messages || []);
-  const chats = {}, results = {};
+  const chats = {};
+  // Someone whose connection ended during the timer is named too, so nobody believes they were alerted.
+  const results = Object.fromEntries((saved.removedUids || []).map(uid => [uid, "not_connected"]));
   for (const {person, chat, connected} of rows) {
     results[person.uid] = connected ? "trying" : "not_connected";
     if (!connected) continue;
@@ -243,7 +247,7 @@ async function deliver(tx, reference, saved, now) {
   const value = {
     id: saved.id, ownerUid: saved.ownerUid, state: "SENT", startedAt: saved.startedAt, dueAt: saved.dueAt, sentAt: now,
     // Nobody counts as alerted before a notification or an email was accepted for them.
-    recipientUids: saved.recipientUids, sentTo: [], chats, results, missed: saved.recipientUids.filter(uid => !chats[uid]),
+    recipientUids: saved.recipientUids, sentTo: [], chats, results, missed: Object.keys(results).filter(uid => !chats[uid]),
     // Kept until the notifications are out, so a crash here is picked up by the next run.
     nextAt: now, pushTries: 0, updatedAt: FieldValue.serverTimestamp(),
   };
@@ -332,7 +336,7 @@ async function announce(reference, saved) {
     for (const uid of current.recipientUids || []) results[uid] ||= "not_connected";
     // Older apps read only these two lists. They must not say that somebody was alerted who was not.
     const sentTo = people.filter(uid => ["push", "email", "both"].includes(results[uid]));
-    const missed = (current.recipientUids || []).filter(uid => !sentTo.includes(uid));
+    const missed = Object.keys(results).filter(uid => !sentTo.includes(uid));
     tx.update(reference, {results, sentTo, missed, pushTries, nextAt: final ? FieldValue.delete() : runtime.now() + MINUTE});
   });
 }
@@ -365,6 +369,7 @@ exports.checkInSweep = onSchedule(
   {schedule: "every 1 minutes", secrets: EMAIL_SECRETS, timeoutSeconds: 300, maxInstances: 2}, async () => { await sweep(); },
 );
 
+Object.defineProperty(exports, "push", {value: push, enumerable: false});
 Object.defineProperty(exports, "_test", {
   value: {nextEvent, sweep, setNow: now => { runtime.now = now; }, MINUTE},
   enumerable: false,

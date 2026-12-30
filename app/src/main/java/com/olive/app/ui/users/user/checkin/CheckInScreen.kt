@@ -152,26 +152,32 @@ private fun CheckInContent(session: SessionViewModel) {
         OliveNotice(it, Modifier.testTag("check_in_message"), Icons.Outlined.CheckCircle)
     }
     when {
-        timer != null && timer.state == CheckInState.ACTIVE -> CheckInRunning(
-            dueText = controller.clock(timer.dueAt), dueAt = timer.dueAt,
-            people = controller.names(timer.recipients), confirmed = controller.loaded,
-            ending = saved != null && saved.ending && saved.id == timer.id, busy = controller.busy,
-            onOk = { controller.end(timer, CheckInState.OK) },
-            onExtend = { controller.extend(timer) },
-            onCancel = { controller.end(timer, CheckInState.CANCELLED) },
-        )
+        timer != null && timer.state == CheckInState.ACTIVE -> {
+            if (timer.removed.isNotEmpty()) CheckInFewerPeople(controller.names(timer.recipients))
+            CheckInRunning(
+                dueText = controller.clock(timer.dueAt), dueAt = timer.dueAt,
+                people = controller.names(timer.recipients), confirmed = controller.loaded,
+                ending = saved != null && saved.ending && saved.id == timer.id, busy = controller.busy,
+                onOk = { controller.end(timer, CheckInState.OK) },
+                onExtend = { controller.extend(timer) },
+                onCancel = { controller.end(timer, CheckInState.CANCELLED) },
+            )
+        }
         timer != null && timer.state == CheckInState.SENT && !seen -> CheckInSent(
             outcomes = controller.outcomes(timer), busy = controller.busy,
             onHotlines = { session.navigation.openSafePage(SafePage.Hotlines) }, onTellOk = { controller.tellEveryoneOk(timer) }, onClose = { controller.close(timer) },
         )
-        else -> CheckInSetup(
-            people = checkInPeople(session.messages.friends, session.messages.conversations),
-            liveMapActive = session.locationMap.state.liveActive, busy = controller.busy,
-            clock = controller::clock, onProblem = { controller.problem = it },
-            onContacts = { session.navigation.openSafePage(SafePage.Contacts) },
-            onStart = { controller.start(it, askForLocation) },
-            reach = controller.reach, onChosen = controller::checkReach,
-        )
+        else -> {
+            if (timer != null && timer.nobodyLeft && !seen) CheckInNobodyLeft { controller.close(timer) }
+            CheckInSetup(
+                people = checkInPeople(session.messages.friends, session.messages.conversations),
+                liveMapActive = session.locationMap.state.liveActive, busy = controller.busy,
+                clock = controller::clock, onProblem = { controller.problem = it },
+                onContacts = { session.navigation.openSafePage(SafePage.Contacts) },
+                onStart = { controller.start(it, askForLocation) },
+                reach = controller.reach, onChosen = controller::checkReach,
+            )
+        }
     }
     ReminderNote(context)
 }
@@ -462,3 +468,20 @@ private fun CheckInRing(dueAt: Long, now: Long, late: Boolean) {
         }
     }
 }
+
+/** Said until it is read, because the person may still believe that someone will be alerted. */
+@Composable
+internal fun CheckInNobodyLeft(onClose: () -> Unit) {
+    OliveNotice(
+        stringResource(R.string.connection_checkin_nobody_body), Modifier.testTag("check_in_nobody_left"),
+        Icons.Outlined.WarningAmber, OliveTileColor.Rose, title = stringResource(R.string.connection_checkin_nobody_title),
+    ) {
+        OutlinedButton(onClose, Modifier.heightIn(min = 48.dp).testTag("check_in_nobody_close")) { Text(stringResource(R.string.close)) }
+    }
+}
+
+@Composable
+internal fun CheckInFewerPeople(people: String) = OliveNotice(
+    stringResource(R.string.connection_checkin_fewer_people, people), Modifier.testTag("check_in_fewer_people"),
+    Icons.Outlined.WarningAmber, OliveTileColor.Honey,
+)

@@ -82,6 +82,19 @@ class CheckInRemindersTest {
     }
 
     @Test
+    fun aTimerWithNobodyLeftIsSaidInCoverWordsAndForgotten() {
+        CheckInReminders.settle(app, "owner", CheckIn("timer", CheckInState.ACTIVE, due))
+        val push = mapOf("type" to "check_in_nobody", "checkInId" to "timer")
+        CheckInReminders.onPush(app, "owner", push + ("recipientId" to "someone-else"), now)
+        assertTrue(shown().isEmpty())
+        assertTrue(CheckInReminders.onPush(app, "owner", push + ("recipientId" to "owner"), now))
+        assertEquals(
+            app.getString(R.string.fb_checkin_cover_not_saved), shown().single().extras.getString(Notification.EXTRA_TEXT),
+        )
+        assertNull(CheckInStore.saved(app))
+    }
+
+    @Test
     fun outdatedOrForeignRemindersAreIgnored() {
         CheckInReminders.settle(app, "owner", CheckIn("timer", CheckInState.ACTIVE, due + 60_000L))
         CheckInReminders.onPush(app, "owner", reminder(), now)

@@ -36,7 +36,7 @@
     <string name="fb_checkin_sent_missed">未能提醒（已不再是联系人）：%1$s</string>
     <string name="fb_checkin_tell_ok">告诉他们我没事</string>
     <string name="fb_checkin_ok_sent">您的消息已发送给他们。</string>
-    <string name="fb_checkin_removed_person">已删除的联系人</string>
+    <string name="fb_checkin_removed_person">其他人</string>
     <string name="fb_checkin_sign_out">退出登录后，平安计时仍会继续。如果不需要，请先打开并取消它。</string>
     <string name="fb_checkin_message_alert">我没有按时确认平安。请现在联系我，看看我是否安全。此消息为自动发送。</string>
     <string name="fb_checkin_message_place">我最后的位置（%1$s）：%2$s</string>
@@ -66,7 +66,7 @@
     <string name="fb_checkin_error_nobody">请至少选择一个人。</string>
     <string name="fb_checkin_reason_running">已有另一个计时器在运行。请先结束它。</string>
     <string name="fb_checkin_reason_other">此计时器已被新的取代。请重新打开此页查看。</string>
-    <string name="fb_checkin_reason_not_connected">您与其中一人已不再是联系人。请取消选择后重试。</string>
+    <string name="fb_checkin_reason_not_connected">现在无法提醒其中一人。请取消选择后重试。</string>
     <string name="fb_checkin_reason_no_chat">请先给此人发一条消息</string>
     <string name="fb_checkin_reason_too_long">计时器最多只能延长到 24 小时后。</string>
     <string name="fb_checkin_reason_time">请选择从现在起 15 分钟到 24 小时之间的时间。</string>

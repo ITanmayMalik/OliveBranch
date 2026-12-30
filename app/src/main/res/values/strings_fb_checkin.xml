@@ -36,7 +36,7 @@
     <string name="fb_checkin_sent_missed">Not alerted, because you are no longer connected: %1$s</string>
     <string name="fb_checkin_tell_ok">Tell them I\'m OK</string>
     <string name="fb_checkin_ok_sent">Your message was sent to them.</string>
-    <string name="fb_checkin_removed_person">a removed contact</string>
+    <string name="fb_checkin_removed_person">someone else</string>
     <string name="fb_checkin_sign_out">Your check-in timer keeps running after you sign out. Open Check-in timer and cancel it first if you do not need it.</string>
     <string name="fb_checkin_message_alert">I did not check in on time. Please check on me now. This message was sent automatically.</string>
     <string name="fb_checkin_message_place">My last known place (%1$s): %2$s</string>
@@ -66,7 +66,7 @@
     <string name="fb_checkin_error_nobody">Choose at least one person to alert.</string>
     <string name="fb_checkin_reason_running">Another timer is already running. End it first.</string>
     <string name="fb_checkin_reason_other">A newer timer replaced this one. Open this page again to see it.</string>
-    <string name="fb_checkin_reason_not_connected">You are no longer connected with one of these people. Remove them and try again.</string>
+    <string name="fb_checkin_reason_not_connected">One of these people can\'t be alerted now. Remove them and try again.</string>
     <string name="fb_checkin_reason_no_chat">Send this person a message first</string>
     <string name="fb_checkin_reason_too_long">The timer can end at most 24 hours from now.</string>
     <string name="fb_checkin_reason_time">Choose a time at least 15 minutes and at most 24 hours from now.</string>

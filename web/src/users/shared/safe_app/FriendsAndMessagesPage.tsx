@@ -1,4 +1,5 @@
 // All safe-app roles: shows friends and direct messages in the web safe app.
+import { BlockedPeopleDialog, ConnectionDialog, connectionOther, type ConnectionRequest } from "./Connections";
 import { FriendInviteControls } from "./FriendInviteControls";
 import { ChatAvatar, chatDay, ChatRow, InboxMenu, InboxPeople, MessageBubble, PersonAvatar } from "./InboxParts";
 import { ShapeMark, type Shape, type Tint } from "./ShapeMark";
@@ -238,6 +239,8 @@ function Inbox({ example }: { example: boolean }) {
   const messageEnd = useRef<HTMLDivElement>(null);
   const deviceKeyAvailable = useChatDeviceKey(conversation?.id, identity?.uid);
   const [infoFor, setInfoFor] = useState<string>();
+  const [ending, setEnding] = useState<ConnectionRequest | null>(null);
+  const [showBlocked, setShowBlocked] = useState(false);
   const timeline = useChatTimeline(conversation?.id, identity?.uid, rows);
   const [managingTicket, setManagingTicket] = useState<string>();
   const [removingTicketFriend, setRemovingTicketFriend] = useState(false);
@@ -409,6 +412,12 @@ function Inbox({ example }: { example: boolean }) {
     else if (shared.kind === "safety-plan") session.setPage("SafetyPlan");
     else if (shared.kind === "location") session.setPage("Location");
   };
+  const other = conversation && cloudMode ? connectionOther(conversation, identity) : null;
+  const askToEnd = (block: boolean) => {
+    if (!other) return;
+    setInfoFor(undefined);
+    setEnding({ person: other, block });
+  };
   const formerStaff = messaging.formerStaffUids(timeline);
   const sharedItems = timeline.flatMap((item) => {
     const shared = item.kind === "message" && !item.message.deleted ? sharedMessage(item.message.body) : null;
@@ -432,6 +441,8 @@ function Inbox({ example }: { example: boolean }) {
     { label: `Archived chats (${archivedConversations.length})`, onSelect: () => setView("archived") },
     ...(chatTab === "dms"
       ? [{ label: `Sent requests (${social.outgoing.length})`, onSelect: () => setView("sent") }] : []),
+    ...(chatTab === "dms" && cloudMode && (identity.role === "USER" || identity.role === "SAFE_CONTACT")
+      ? [{ label: "Blocked people", onSelect: () => setShowBlocked(true) }] : []),
   ];
   return (
     <div inert={example} className={`messages-layout ${example || conversation ? "chat-open" : ""}`}>
@@ -737,9 +748,19 @@ function Inbox({ example }: { example: boolean }) {
                 </ul>
               ) : <p>Nothing shared yet.</p>}
             </section>
+            {other && (
+              <section className="modal-actions">
+                {!conversation.closedAt && (
+                  <Button variant="outline" onClick={() => askToEnd(false)}>Remove {other.name}</Button>
+                )}
+                <Button variant="outline" onClick={() => askToEnd(true)}>Block {other.name}</Button>
+              </section>
+            )}
           </div>
         </Modal>
       )}
+      {ending && <ConnectionDialog request={ending} role={identity.role} onClose={() => setEnding(null)} />}
+      {showBlocked && <BlockedPeopleDialog onClose={() => setShowBlocked(false)} />}
       {!wt.stepId && <StaffClockedOutPopup conversations={conversations} identity={identity} />}
       {media.file && (
         <SafeMediaViewer

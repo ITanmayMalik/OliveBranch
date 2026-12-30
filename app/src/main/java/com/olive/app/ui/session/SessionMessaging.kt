@@ -172,7 +172,12 @@ internal class SessionMessaging(private val runtime: SessionRuntime) {
                     }
                     if (showFeedback) message = null
                     observeConversations(device.uid, ::isCurrentListener)
+                    // The screen's own list can be empty or old, so this one is kept apart. An empty list ends all sharing.
+                    var friendsConfirmed = false
+                    var latestFriends = emptyList<com.olive.app.data.messaging.Friend>()
                     socialSubscription = repository.observeSocial(device.uid, { social ->
+                        latestFriends = social.friends
+                        if (isCurrentListener() && friendsConfirmed) connections.friendsChanged(device.uid, social.friends)
                         if (isCurrentListener() && messagingScreenActive()) {
                             friends = social.friends
                             incomingFriendRequests = social.incoming.filter { it.recipientUid == device.uid }
@@ -189,7 +194,9 @@ internal class SessionMessaging(private val runtime: SessionRuntime) {
                             message = application.errorWithReason(R.string.fb_errchat_load_friends, repository.lastListenerError)
                         }
                     }, {
+                        friendsConfirmed = true
                         if (isCurrentListener()) {
+                            connections.friendsChanged(device.uid, latestFriends)
                             waitingForSocial = false
                             updateIndexLoading()
                         }

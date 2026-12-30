@@ -36,7 +36,7 @@
     <string name="fb_checkin_sent_missed">لم يُنبَّهوا لأنك لم تعد متصلاً بهم: %1$s</string>
     <string name="fb_checkin_tell_ok">أخبرهم أنني بخير</string>
     <string name="fb_checkin_ok_sent">أُرسلت رسالتك إليهم.</string>
-    <string name="fb_checkin_removed_person">جهة اتصال محذوفة</string>
+    <string name="fb_checkin_removed_person">شخص آخر</string>
     <string name="fb_checkin_sign_out">يستمر مؤقت الاطمئنان بعد تسجيل الخروج. افتحه وألغِه أولاً إذا لم تعد بحاجة إليه.</string>
     <string name="fb_checkin_message_alert">لم أؤكد في الوقت المحدد أنني بخير. يرجى الاطمئنان عليّ الآن. أُرسلت هذه الرسالة تلقائياً.</string>
     <string name="fb_checkin_message_place">آخر مكان معروف لي (%1$s): %2$s</string>
@@ -66,7 +66,7 @@
     <string name="fb_checkin_error_nobody">اختر شخصاً واحداً على الأقل.</string>
     <string name="fb_checkin_reason_running">هناك مؤقت آخر يعمل بالفعل. أنهِه أولاً.</string>
     <string name="fb_checkin_reason_other">حلّ مؤقت أحدث محل هذا. افتح هذه الصفحة مرة أخرى لرؤيته.</string>
-    <string name="fb_checkin_reason_not_connected">لم تعد متصلاً بأحد هؤلاء الأشخاص. أزله ثم حاول مرة أخرى.</string>
+    <string name="fb_checkin_reason_not_connected">لا يمكن تنبيه أحد هؤلاء الأشخاص الآن. أزله ثم حاول مرة أخرى.</string>
     <string name="fb_checkin_reason_no_chat">أرسل رسالة إلى هذا الشخص أولاً</string>
     <string name="fb_checkin_reason_too_long">يمكن أن ينتهي المؤقت خلال 24 ساعة كحد أقصى.</string>
     <string name="fb_checkin_reason_time">اختر وقتاً بعد 15 دقيقة على الأقل و24 ساعة على الأكثر من الآن.</string>

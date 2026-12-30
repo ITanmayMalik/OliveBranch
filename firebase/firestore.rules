@@ -784,6 +784,13 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
+    // Blocked people. Only the server writes them and only the person who blocked may read them.
+    match /connectionBlocks/{ownerUid}/people/{blockedUid} {
+      allow get, list: if owner(ownerUid);
+      allow write: if false;
+    }
+    match /connectionCleanups/{cleanupId} { allow read, write: if false; }
+
     // Active live-location session markers track bounded owner-managed sharing sessions.
     match /liveLocationSessions/{ownerUid} {
       function liveLocationSessionUser() {
@@ -1028,6 +1035,7 @@ service cloud.firestore {
           get(/databases/$(database)/documents/conversations/$(conversationId)).data);
         allow create, update: if conversationParticipant(
             get(/databases/$(database)/documents/conversations/$(conversationId)).data)
+          && !get(/databases/$(database)/documents/conversations/$(conversationId)).data.keys().hasAny(['closedAt'])
           && readerUid == request.auth.uid
           && request.resource.data.keys().hasOnly(['upTo','updatedAt'])
           && request.resource.data.upTo is int
@@ -1045,6 +1053,7 @@ service cloud.firestore {
         allow create, update: if memberUid == request.auth.uid
           && conversationParticipant(pictureChat())
           && pictureChat().get('type', '') != 'SUPPORT'
+          && !pictureChat().keys().hasAny(['closedAt'])
           && request.resource.data.keys().hasOnly(['ciphertext','updatedAt'])
           && request.resource.data.ciphertext is string
           && request.resource.data.ciphertext.size() > 0
@@ -1070,7 +1079,8 @@ service cloud.firestore {
             // Old keys are deleted by themselves. The margin allows for a phone whose clock is a little off.
             && data.expiresAt is timestamp && data.expiresAt < request.time + duration.value(3, 'd');
         }
-        allow read: if conversationParticipant(callChat()) && callChat().get('type', '') != 'SUPPORT' && sessionNotEnded();
+        allow read: if conversationParticipant(callChat()) && callChat().get('type', '') != 'SUPPORT'
+          && !callChat().keys().hasAny(['closedAt']) && sessionNotEnded();
         allow create: if conversationParticipant(callChat())
           && callChat().get('type', '') != 'SUPPORT'
           && !callChat().keys().hasAny(['closedAt'])
@@ -1096,6 +1106,9 @@ service cloud.firestore {
         }
         allow read: if conversationParticipant(parentConversation()) && sessionNotEnded();
         allow create, update: if conversationParticipant(parentConversation())
+          // In a closed private chat each person keeps their own history only.
+          && (request.resource.data.uid == request.auth.uid || parentConversation().get('type', '') == 'SUPPORT'
+            || !parentConversation().keys().hasAny(['closedAt']))
           && validDeviceRoomKey(request.resource.data)
           && registeredDeviceMatches(request.resource.data);
         allow delete: if false;

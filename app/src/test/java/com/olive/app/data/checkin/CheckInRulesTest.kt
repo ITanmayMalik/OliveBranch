@@ -8,6 +8,7 @@ import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
@@ -51,6 +52,9 @@ class CheckInRulesTest {
             "sentTo" to listOf("x"), "missed" to listOf("y"),
         )
         assertEquals(CheckIn("a", CheckInState.SENT, 5L, listOf("x", "y"), listOf("x"), listOf("y")), checkInFrom(answer))
+        val ended = checkNotNull(checkInFrom(answer + mapOf("state" to "CANCELLED", "removedUids" to listOf("y"), "nobodyLeft" to true)))
+        assertEquals(listOf("y"), ended.removed)
+        assertTrue(ended.nobodyLeft)
         assertNull(checkInFrom(answer + ("state" to "PAUSED")))
         assertNull(checkInFrom(null))
     }

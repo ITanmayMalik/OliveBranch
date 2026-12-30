@@ -41,6 +41,7 @@ const staffLocation = require("./src/staffLocation");
 exports.emergencyLocationAccess = staffLocation.emergencyLocationAccess;
 exports.staffLocationCleanup = staffLocation.staffLocationCleanup;
 Object.assign(exports, require("./src/checkIns"));
+Object.assign(exports, require("./src/connections"));
 Object.assign(exports, require("./src/liveLocationExpiry"));
 Object.assign(exports, require("./src/nutritionFoods"));
 const fitnessAi = require("./src/fitnessAi");

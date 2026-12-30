@@ -212,7 +212,7 @@ test("removing a plan attachment preserves an overlapping independent chat share
   assert.deepEqual(new Set((await file.get()).get("allowed_users")), new Set([owner, contact]));
   assert.deepEqual(new Set(Object.keys((await file.get()).get("account_wrapped_keys"))),new Set([owner,contact]));
 });
-after(async () => { auth.getUser=originalGetUser;auth.listUsers=originalListUsers;bucket.file=originalFile;await env.cleanup();await db.terminate(); });
+after(async () => { auth.getUser=originalGetUser;auth.listUsers=originalListUsers;bucket.file=originalFile;await env.cleanup();await db.terminate();require("./src/firebaseAdminClient").database.goOffline(); });
 const call=(endpoint,uid,data={}) => endpoint.run({auth:{uid},data});
 
 test("chat membership changes record one server-authored event and revoke history access after removal", async () => {

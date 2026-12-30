@@ -36,7 +36,7 @@
     <string name="fb_checkin_sent_missed">Sin avisar, porque ya no están conectados: %1$s</string>
     <string name="fb_checkin_tell_ok">Decirles que estoy bien</string>
     <string name="fb_checkin_ok_sent">Su mensaje se les envió.</string>
-    <string name="fb_checkin_removed_person">un contacto eliminado</string>
+    <string name="fb_checkin_removed_person">otra persona</string>
     <string name="fb_checkin_sign_out">Su aviso de llegada sigue activo al cerrar sesión. Ábralo y cancélelo antes si no lo necesita.</string>
     <string name="fb_checkin_message_alert">No avisé a tiempo de que estoy bien. Por favor, compruebe cómo estoy ahora. Este mensaje se envió automáticamente.</string>
     <string name="fb_checkin_message_place">Mi último lugar conocido (%1$s): %2$s</string>
@@ -66,7 +66,7 @@
     <string name="fb_checkin_error_nobody">Elija al menos una persona.</string>
     <string name="fb_checkin_reason_running">Ya hay otro temporizador en marcha. Termínelo primero.</string>
     <string name="fb_checkin_reason_other">Un temporizador más nuevo reemplazó a este. Vuelva a abrir esta página para verlo.</string>
-    <string name="fb_checkin_reason_not_connected">Ya no está conectado con una de estas personas. Quítela e inténtelo de nuevo.</string>
+    <string name="fb_checkin_reason_not_connected">Ahora no se puede avisar a una de estas personas. Quítela e inténtelo de nuevo.</string>
     <string name="fb_checkin_reason_no_chat">Envíe primero un mensaje a esta persona</string>
     <string name="fb_checkin_reason_too_long">El temporizador puede terminar como máximo en 24 horas.</string>
     <string name="fb_checkin_reason_time">Elija una hora entre 15 minutos y 24 horas a partir de ahora.</string>

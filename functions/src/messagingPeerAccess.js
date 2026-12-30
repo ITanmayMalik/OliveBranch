@@ -19,7 +19,9 @@ exports.messagingAuthorizePeer = onCall({enforceAppCheck: true, invoker: "public
     return {uid};
   }
   const conversations = await db.collection("conversations").where("participantIds", "array-contains", caller.uid).get();
-  const shared = conversations.docs.find(item => item.get("participantIds")?.includes(uid));
+  // A closed private chat is history. It no longer connects the two people.
+  const shared = conversations.docs.find(item => item.get("participantIds")?.includes(uid) &&
+    (item.get("type") === "SUPPORT" || !item.get("closedAt")));
   if (!shared) throw new HttpsError("permission-denied", "This connection is unavailable. Use an invite code to connect.");
   await grant.set({conversationId: shared.id});
   return {uid};

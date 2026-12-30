@@ -34,6 +34,10 @@ internal data class CheckIn(
     val sentTo: List<String> = emptyList(),
     val missed: List<String> = emptyList(),
     val results: Map<String, CheckInResult> = emptyMap(),
+    /** People who can no longer be alerted, because a connection ended while the timer ran. */
+    val removed: List<String> = emptyList(),
+    /** The server ended the timer, because nobody was left to alert. */
+    val nobodyLeft: Boolean = false,
 ) {
     /** One result for each person. Alerts from before the server kept results say only who got a chat message. */
     val outcomes: Map<String, CheckInResult>
@@ -56,6 +60,7 @@ internal fun checkInFrom(values: Map<*, *>?): CheckIn? {
             // A result this app version does not know is never shown as a success.
             (uid as? String)?.let { it to (CheckInResult.entries.firstOrNull { known -> known.name.equals(result as? String, true) } ?: CheckInResult.UNKNOWN) }
         }.toMap(),
+        uids("removedUids"), values["nobodyLeft"] == true,
     )
 }
 

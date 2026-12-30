@@ -10,6 +10,7 @@ const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const { db, FieldValue } = require("./firebaseAdminClient");
 const { requireCurrentSession } = require("./accountSessions");
 const { accessLog } = require("./safetyPlanAccessLog");
+const { endedPeople } = require("./connectionState");
 const crypto = require("node:crypto");
 
 // Secrets are resolved only in the Functions runtime and are never returned to clients.
@@ -383,11 +384,16 @@ exports.mediaCompleteUpload = onCall(options, async (request) => {
   if (!accountWrappedKeys[uid]) {
     throw new HttpsError("invalid-argument", "Invalid accountWrappedKeys");
   }
+  // An upload can take days. Someone who was removed in the meantime must not receive the file.
+  const ended = await endedPeople(uid);
+  const allowedUsers = value.allowedUsers.filter(id => id === uid || !ended.has(id));
+  const stillAllowed = keys => Object.fromEntries(Object.entries(keys || {}).filter(([id]) => allowedUsers.includes(id)));
   const record = {
     owner_id: uid, object_key: value.objectKey, encrypted_metadata: value.encryptedMetadata,
-    wrapped_keys: value.wrappedKeys, device_wrapped_keys: value.deviceWrappedKeys,
-    account_wrapped_keys: accountWrappedKeys,
-    allowed_users: value.allowedUsers, ciphertext_size: value.ciphertextSize,
+    wrapped_keys: stillAllowed(value.wrappedKeys),
+    device_wrapped_keys: retainedDeviceKeys(value.deviceWrappedKeys, allowedUsers),
+    account_wrapped_keys: stillAllowed(accountWrappedKeys),
+    allowed_users: allowedUsers, ciphertext_size: value.ciphertextSize,
     ciphertext_sha256: value.ciphertextSha256, encryption_version: value.encryptionVersion,
     evidence: false, account_recovery_ready: Boolean(accountWrappedKeys[uid]),
     created_at: FieldValue.serverTimestamp(),
@@ -452,6 +458,7 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
   if (forPlan && (grantIndependentRecipients.length || revokeIndependentRecipients.length)) {
     throw new HttpsError("invalid-argument", "Plan access cannot change independent grants.");
   }
+  const ended = await endedPeople(uid);
   await db.runTransaction(async transaction => {
     const snapshot = await transaction.get(reference);
     if (!snapshot.exists) throw new HttpsError("not-found", "Media was not found");
@@ -466,6 +473,9 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
     const planSnapshot = forPlan || revokeIndependentRecipients.length ?
       await transaction.get(db.collection("safetyPlans").doc(ownerUid)) : null;
     const plan = planSnapshot?.data() || null;
+    if (access.allowedUsers.some(id => ended.has(id) && !value.allowed_users?.includes(id))) {
+      throw new HttpsError("permission-denied", "One of these people cannot receive this file.");
+    }
     if (typeof value.object_key !== "string" || typeof value.encrypted_metadata !== "string") {
       throw new HttpsError("failed-precondition", "Only encrypted media supports this access update");
     }

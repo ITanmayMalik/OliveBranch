@@ -112,6 +112,9 @@ exports.safetyPlanShareContacts = onCall({invoker: "public"}, async (request) =>
   return db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(reference);
     if (!snapshot.exists) throw new HttpsError("failed-precondition", "Open the plan before sharing it.");
+    // Asked again here, because someone may be removed while the plan is being shared.
+    const current = await Promise.all(friendships.map(({ref}) => transaction.get(ref)));
+    if (current.some(row => !row.exists)) throw new HttpsError("permission-denied", "Only accepted friends can receive a plan.");
     const plan = snapshot.data();
     const updated = {...plan, safeContactUids: clean.map((contact) => contact.uid),
       safeContactNames: Object.fromEntries(clean.map((contact) => [contact.uid, contact.name])), updatedAt: Date.now()};

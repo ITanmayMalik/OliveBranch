@@ -6,6 +6,7 @@ const {safetyCaller, planReference} = require("./safetyPlanAccess");
 const {roleFromUser} = require("./accountPolicy");
 const {staffEligible, chooseStaff} = require("./safetyPlanPolicy");
 const {reserveSupportTicketNumber} = require("./supportTicketNumbers");
+const {blocksBetween, endedPeople} = require("./connectionState");
 const crypto = require("node:crypto");
 
 const PLAN_CONSULT = "PLAN_CONSULT";
@@ -289,7 +290,15 @@ async function createGroupFromDirect(reference, caller, participantUid, targetNa
     const otherUid = pair.find(uid => uid !== caller.uid);
     const connected = await transaction.get(db.collection("friendLists").doc(caller.uid).collection("friends")
         .where("friendUid", "==", otherUid).limit(1));
-    if (connected.empty) throw new HttpsError("permission-denied", "Only an accepted contact can join.");
+    // The new person's connection may have ended since the first check.
+    const added = await transaction.get(db.collection("friendLists").doc(caller.uid).collection("friends")
+        .where("friendUid", "==", participantUid).limit(1));
+    if (connected.empty || added.empty) throw new HttpsError("permission-denied", "Only an accepted contact can join.");
+    // Nobody is put in a chat with a person who blocked them.
+    const blocks = await Promise.all(pair.map(uid => blocksBetween(uid, participantUid, transaction)));
+    if (blocks.some(block => block.byFirst || block.bySecond)) {
+      throw new HttpsError("failed-precondition", "This conversation cannot add another person.");
+    }
 
     const participantIds = [...pair, participantUid];
     // A second tap finds the group made by the first one. A group whose members changed since is left alone.
@@ -371,6 +380,12 @@ exports.conversationAddParticipant = onCall({invoker: "public"}, async (request)
     }
     if (current.participantIds.includes(participantUid)) return;
     if (current.closedAt) {
+      throw new HttpsError("failed-precondition", "This conversation cannot add another person.");
+    }
+    // The connection may have ended since the first check, and nobody is put in a chat with a person who blocked them.
+    if (!(await transaction.get(friend.docs[0].ref)).exists) throw new HttpsError("permission-denied", "Only an accepted contact can join.");
+    const blocks = await Promise.all(current.participantIds.map(uid => blocksBetween(uid, participantUid, transaction)));
+    if (blocks.some(block => block.byFirst || block.bySecond)) {
       throw new HttpsError("failed-precondition", "This conversation cannot add another person.");
     }
     const updatedNames = {...current.participantUsernames, [participantUid]: targetName || participantUid};
@@ -545,8 +560,15 @@ exports.conversationRequestStaff = onCall({invoker: "public"}, async (request) =
   const staffCandidates = await eligibleStaffCandidates();
   if (!staffCandidates.length) throw new HttpsError("failed-precondition", "No staff member is available.");
   const conversationId = supportConversationId(caller.uid, SUPPORT);
+  const ended = await endedPeople(caller.uid);
   const names = await participantNames([...personalParticipantUids, ...staffCandidates.map(({uid}) => uid)]);
   const selected = await db.runTransaction(async transaction => {
+    // A group can still hold two people who removed or blocked each other. They never share a new ticket.
+    const invited = [];
+    for (const uid of personalParticipantUids) {
+      const block = uid === caller.uid ? {} : await blocksBetween(caller.uid, uid, transaction);
+      if (!block.byFirst && !block.bySecond && !ended.has(uid)) invited.push(uid);
+    }
     const settings = [];
     for (const staff of staffCandidates) {
       const reference = db.collection("safetyStaff").doc(staff.uid);
@@ -555,7 +577,7 @@ exports.conversationRequestStaff = onCall({invoker: "public"}, async (request) =
     const staff = chooseStaff(settings);
     if (!staff) throw new HttpsError("failed-precondition", "No staff member is available.");
     const ticketNumber = await reserveSupportTicketNumber(transaction);
-    const participantIds = [...personalParticipantUids, staff.uid];
+    const participantIds = [...invited, staff.uid];
     transaction.set(staff.reference, {activeCount: (staff.activeCount || 0) + 1}, {merge: true});
     transaction.set(db.collection("conversations").doc(conversationId), {
       type: "SUPPORT",

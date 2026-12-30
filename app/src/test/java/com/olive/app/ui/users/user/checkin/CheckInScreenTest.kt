@@ -143,6 +143,16 @@ class CheckInScreenTest {
     }
 
     @Test
+    fun aTimerWithNobodyLeftSaysThatNobodyWillBeAlerted() {
+        var closed = false
+        show { Column { CheckInNobodyLeft { closed = true }; CheckInFewerPeople("ana") } }
+        compose.onNodeWithText("Nobody will be alerted").assertExists()
+        compose.onNodeWithText("ana", substring = true).assertExists()
+        compose.onNodeWithTag("check_in_nobody_close").performClick()
+        compose.runOnIdle { assertTrue(closed) }
+    }
+
+    @Test
     fun withoutAnOnlineAccountThePageSaysWhy() {
         createUiTestSession(page = SafePage.CheckIn).use { handle ->
             compose.setContent { OliveUiTestHost { CheckInScreen(handle.session) } }

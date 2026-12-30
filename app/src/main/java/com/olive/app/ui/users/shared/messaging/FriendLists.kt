@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
+import com.olive.app.data.messaging.ConnectionPerson
 import com.olive.app.data.messaging.DirectoryUser
 import com.olive.app.data.messaging.Friend
 import com.olive.app.data.messaging.FriendRequest
@@ -365,6 +366,10 @@ private fun LazyItemScope.FriendRow(
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
+        if (session.runtime.connections.available) OliveIconButton(
+            onClick = { session.runtime.connections.choosing = ConnectionPerson(friend.uid, friend.username) },
+            modifier = Modifier.testTag("connection_menu_" + friend.uid),
+        ) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.connection_menu, friend.username)) }
     }
 }
 

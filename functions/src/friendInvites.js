@@ -4,6 +4,8 @@ const {randomInt, createHash} = require("node:crypto");
 const {db, auth, FieldValue} = require("./firebaseAdminClient");
 const {safetyCaller} = require("./safetyPlanAccess");
 const {roleFromUser} = require("./accountPolicy");
+const {finishPending, reopen} = require("./connections");
+const {cleanupRef, pending, blocksBetween} = require("./connectionState");
 
 const LIFETIME = 48 * 60 * 60 * 1000;
 const CODE_MIN = 6;
@@ -135,22 +137,32 @@ async function claimInvite(request) {
   if (!ownerName || !callerName) throw new HttpsError("failed-precondition", "Finish setting up your account first.");
   const participants = [caller.uid, initial.ownerUid].sort();
   const friendshipId = participants.join("--");
+  // An interrupted removal is finished first, so nothing from the old connection comes back with the new one.
+  await finishPending(caller.uid, initial.ownerUid);
   const ownerReference = db.collection("friendInviteOwners").doc(initial.ownerUid);
   const friendship = db.collection("friendships").doc(friendshipId);
   const conversation = db.collection("conversations").doc(friendshipId);
-  return db.runTransaction(async tx => {
-    const [invite, owner, existingFriendship, existingConversation, own, shared] = await Promise.all([
+  const result = await db.runTransaction(async tx => {
+    const [invite, owner, existingFriendship, existingConversation, own, shared, blocks, ending] = await Promise.all([
       tx.get(reference), tx.get(ownerReference), tx.get(friendship), tx.get(conversation),
-      tx.get(attempt), shortCode ? tx.get(shortCodeAttempts()) : null,
+      tx.get(attempt), shortCode ? tx.get(shortCodeAttempts()) : null, blocksBetween(caller.uid, initial.ownerUid, tx),
+      Promise.all([tx.get(cleanupRef(caller.uid, initial.ownerUid)), tx.get(cleanupRef(initial.ownerUid, caller.uid))]),
     ]);
+    // A blocked person gets the same answer as for any code that no longer works.
+    if (blocks.bySecond || ending.some(pending)) throw unavailable();
     const refund = () => refundAttempt(tx, attempt, own.data(), shared?.data());
     const value = invite.data();
     // A network retry by the successful claimant returns its previous result.
     if (value?.claimedBy === caller.uid) {
+      // It must not say "connected" once that connection was removed.
+      if (!existingFriendship.exists) throw unavailable();
       refund();
       return {friendshipId, username: ownerName};
     }
     if (!active(value, Date.now()) || owner.get("codeHash") !== hash(code)) throw unavailable();
+    if (blocks.byFirst) {
+      throw new HttpsError("failed-precondition", "Unblock this person before you connect with them.", {reason: "blocked_by_you"});
+    }
     const names = {[caller.uid]: callerName, [initial.ownerUid]: ownerName};
     if (!existingFriendship.exists) tx.create(friendship, {
       participantIds: participants, participantUsernames: names, acceptedRequestId: `invite-${hash(code)}`,
@@ -167,6 +179,10 @@ async function claimInvite(request) {
       createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
       lastMessage: "", lastMessageId: "", lastSenderUid: "",
     });
+    else if (existingConversation.get("closedAt") && !["GROUP", "SUPPORT"].includes(existingConversation.get("type"))) {
+      tx.update(conversation, {closedAt: FieldValue.delete(), participantIds: participants, participantUsernames: names,
+        updatedAt: FieldValue.serverTimestamp()});
+    }
     tx.delete(db.collection("friendRequests").doc(`${caller.uid}--${initial.ownerUid}`));
     tx.delete(db.collection("friendRequests").doc(`${initial.ownerUid}--${caller.uid}`));
     tx.update(reference, {claimedBy: caller.uid, claimedAt: FieldValue.serverTimestamp()});
@@ -174,6 +190,9 @@ async function claimInvite(request) {
     refund();
     return {friendshipId, username: ownerName};
   });
+  // The friendship trigger does the same and tries again, so a failure here never undoes the new connection.
+  await reopen(caller.uid, initial.ownerUid).catch(() => {});
+  return result;
 }
 
 exports.friendInviteCurrent = onCall(options, request => currentInvite(request, false));

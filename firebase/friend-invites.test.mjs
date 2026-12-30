@@ -26,6 +26,12 @@ test('two simultaneous claims have one winner and refresh races never leave two 
     }},
     './accountPolicy': {roleFromUser: user => user.customClaims.role},
   };
+  imports['./connections'] = {finishPending: async () => {}, reopen: async () => {}};
+  const connectionState = {exports: {}};
+  compileFunction(await readFile(new URL('../functions/src/connectionState.js', import.meta.url), 'utf8'), ['require', 'module'])(
+    name => imports[name], connectionState,
+  );
+  imports['./connectionState'] = connectionState.exports;
   const api = {};
   compileFunction(await readFile(new URL('../functions/src/friendInvites.js', import.meta.url), 'utf8'), ['require', 'exports'])(
     name => imports[name] ?? require(name), api,

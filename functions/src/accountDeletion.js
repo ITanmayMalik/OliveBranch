@@ -162,6 +162,22 @@ async function clearAdminAssignments(uid) {
   });
 }
 
+// Deletes the account's block list, its place in other people's block lists, and unfinished removals.
+// Returns the paths of the location markers between this account and others.
+async function endedConnectionPaths(uid) {
+  const own = db.collection("connectionBlocks").doc(uid);
+  await Promise.all([
+    db.recursiveDelete(own),
+    deleteQuery(db.collection("connectionCleanups").where("actorUid", "==", uid)),
+    deleteQuery(db.collection("connectionCleanups").where("otherUid", "==", uid)),
+  ]);
+  const owners = await db.collection("connectionBlocks").listDocuments();
+  await runInBatches(owners, 25, owner => owner.collection("people").doc(uid).delete());
+  // Markers are always written for both people, so the account's own list names everyone else.
+  const others = Object.keys((await adminClient.database.ref(`endedConnections/${uid}`).get()).val() || {});
+  return [`endedConnections/${uid}`, ...others.map(other => `endedConnections/${other}/${uid}`)];
+}
+
 async function hasOpenEmergency(uid) {
   const reports = await db.collection("emergencyReports").where("ownerUid", "==", uid).get();
   return reports.docs.some((report) => !report.get("resolvedAt"));
@@ -213,7 +229,7 @@ async function deleteCalls(uid) {
 }
 
 // Everything a phone that is still signed in could write again. It is removed twice for that reason.
-async function deletePlacesAndSync(uid, friendUids = []) {
+async function deletePlacesAndSync(uid, friendUids = [], endedPaths = []) {
   await finishAll([
     // A last known place stays until it is removed, and after this nobody else could remove it.
     adminClient.database.ref().update({
@@ -224,6 +240,7 @@ async function deletePlacesAndSync(uid, friendUids = []) {
       ...Object.fromEntries(friendUids.flatMap((id) => [
         [`liveLocationAlways/${id}/${uid}`, null], [`liveLocations/${id}/authorized/${uid}`, null],
       ])),
+      ...Object.fromEntries(endedPaths.map((path) => [path, null])),
     }),
     db.recursiveDelete(db.collection("liveLocationShares").doc(uid)),
     db.recursiveDelete(db.collection("sharedLocations").doc(uid)),
@@ -306,7 +323,8 @@ async function eraseAccount(uid, {target, usernames, role, callerUid}) {
     forgetAccount(uid),
   ]);
   await requireNoOpenEmergency(uid);
-  await deletePlacesAndSync(uid, friendUids);
+  const endedPaths = await endedConnectionPaths(uid);
+  await deletePlacesAndSync(uid, friendUids, endedPaths);
   await requireNoOpenEmergency(uid);
   await auth.deleteUser(uid).catch((error) => {
     if (error?.code !== "auth/user-not-found") throw error;
@@ -314,7 +332,7 @@ async function eraseAccount(uid, {target, usernames, role, callerUid}) {
   // An alert that was sent in the last moment is kept and keeps ringing. Its account row stays until it is resolved.
   await requireNoOpenEmergency(uid);
   await finishAll([
-    deletePlacesAndSync(uid, friendUids),
+    deletePlacesAndSync(uid, friendUids, endedPaths),
     bucket.deleteFiles({prefix: `accounts/${uid}/`}),
     deleteQuery(db.collection("messageDirectory").where("uid", "==", uid)),
     // An interrupted run may have left device keys without their row. The names may be edited ones, so the uid decides.
@@ -382,7 +400,7 @@ async function sweepLateWrites() {
       await deleteEmergencies(row.id);
       if (await hasOpenEmergency(row.id)) return;
       await deleteOwnedMedia(row.id, row.get("chatPeople") || []);
-      await deletePlacesAndSync(row.id);
+      await deletePlacesAndSync(row.id, [], await endedConnectionPaths(row.id));
       await deviceAccount(row.id).delete();
       await row.ref.delete();
     } catch (error) {

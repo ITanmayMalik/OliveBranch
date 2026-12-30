@@ -127,6 +127,8 @@ test("deployment keeps the existing callable endpoint names", () => {
     "emailOnConversationUpdated", "emailOnSafetyPlanUpdated", "emailOnAppRelease",
     "emailOnEmergencyCreated", "recordDeviceSignIn", "accountDevices", "accountDeviceConfirm", "accountDeviceRemove",
     "accountDeviceKeyWritten", "accountMainKeyWritten", "checkIn", "checkInSweep", "liveLocationExpiry",
+    "connectionRemove", "connectionBlock", "connectionUnblock", "connectionBlockedPeople", "connectionCleanupSweep",
+    "connectionReopened", "connectionNoteReaders",
     "emergencyStart", "emergencyResolve", "emergencyReopen", "emergencyAttachUpload", "emergencyUploadLinked", "emergencyUploadCompleted", "notifyEmergency",
     "emergencyTake", "emergencyStillWorking", "emergencyHandBack", "emergencySweep",
     "emergencyLocationAccess", "staffLocationCleanup"];

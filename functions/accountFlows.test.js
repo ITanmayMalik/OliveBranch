@@ -102,7 +102,8 @@ test("organization aliases resolve only for the requested role and reject invali
 test("deleting an ordinary account cleans nested records and incoming references without touching another account", async () => {
   const f = fixture(), api = f.load("accountDeletion");
   const placeRemovals = [];
-  f.services["./firebaseAdminClient"].database = {ref: () => ({update: async change => { placeRemovals.push(change); }, get: async () => ({val: () => null})})};
+  f.services["./firebaseAdminClient"].database = {ref: path => ({update: async change => { placeRemovals.push(change); },
+    get: async () => ({val: () => path === "endedConnections/target" ? {former: {id: "1"}} : null})})};
   f.setCaller({uid: "admin", role: "ADMIN"});
   f.users.set("target", {uid: "target", displayName: "fixture_user", customClaims: {role: "USER"}});
   f.users.set("other", {uid: "other", customClaims: {role: "USER"}});
@@ -118,6 +119,9 @@ test("deleting an ordinary account cleans nested records and incoming references
     ["messageDirectory/fixture_user/devices/key", {uid: "target"}], ["accountLoginDevices/target", {validAfter: 1}],
     ["accountLoginDevices/target/devices/phone", {uid: "target"}], ["accountLoginDevices/target/keys/key", {status: "new"}],
     ["safetyPlans/unrelated", {ownerUid: "unrelated"}],
+    ["connectionBlocks/target/people/former", {username: "former"}], ["connectionBlocks/other/people/target", {username: "t"}],
+    ["connectionBlocks/other/people/former", {username: "former"}],
+    ["connectionCleanups/other--target", {actorUid: "other", otherUid: "target"}],
   ]) f.records.set(key, value);
   await api.adminDeleteAccount({auth: {uid: "admin"}, data: {uid: "target", confirmUsername: "fixture_user"}});
   assert.equal(f.users.has("target"), false);
@@ -127,9 +131,12 @@ test("deleting an ordinary account cleans nested records and incoming references
   assert.deepEqual(placeRemovals[0], {
     "liveLocations/target": null, "liveLocationTrails/target": null, "liveLocationAlways/target": null,
     "adminLiveLocations/target": null, "staffLocationConsent/target": null, "openEmergencies/target": null,
-    "liveLocationAlways/other/target": null, "liveLocations/other/authorized/target": null, "users/target": null,
+    "users/target": null, "liveLocationAlways/other/target": null, "liveLocations/other/authorized/target": null,
+    "endedConnections/target": null, "endedConnections/former/target": null,
   });
-  for (const key of ["liveLocationShares/target/recipients/other", "safetyPlans/target", "safetyPlans/target/accessLog/one", "checkIns/target", "friendLists/other/friends/friendship", "friendRequests/request", "privateEntries/owned", "accountDirectory/fixture_user",
+  assert.equal(f.records.has("connectionBlocks/other/people/former"), true);
+  for (const key of ["connectionBlocks/target/people/former", "connectionBlocks/other/people/target", "connectionCleanups/other--target",
+    "liveLocationShares/target/recipients/other", "safetyPlans/target", "safetyPlans/target/accessLog/one", "checkIns/target", "friendLists/other/friends/friendship", "friendRequests/request", "privateEntries/owned", "accountDirectory/fixture_user",
     "messageDirectory/fixture_user/devices/key", "accountLoginDevices/target/devices/phone", "accountLoginDevices/target/keys/key"]) assert.equal(f.records.has(key), false, key);
   assert.equal(f.records.has("safetyPlans/unrelated"), true);
   // The other person keeps the chat they had with the deleted account.
