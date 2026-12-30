@@ -40,7 +40,7 @@ class LiveLocationCleanupTest {
     private fun snapshot(value: Any?): DataSnapshot = mock(DataSnapshot::class.java).also {
         `when`(it.exists()).thenReturn(value != null)
         `when`(it.value).thenReturn(value)
-        if (value is Map<*, *>) for (name in listOf("expiresAt", "active", "updatedAt")) {
+        if (value is Map<*, *>) for (name in listOf("expiresAt", "active", "updatedAt", "ciphertext")) {
             val child = mock(DataSnapshot::class.java)
             `when`(child.value).thenReturn(value[name])
             `when`(it.child(name)).thenReturn(child)
@@ -62,7 +62,9 @@ class LiveLocationCleanupTest {
     })
 
     /** Runs the clean-up as the signed-in owner. Static stand-ins only work on this thread, so background tries fail. */
-    private fun clean(): Boolean {
+    private fun clean(): Boolean = asOwner { LiveLocationCleanup.run(context, "owner") }
+
+    private fun <T> asOwner(action: suspend () -> T): T {
         val database = mock(FirebaseDatabase::class.java)
         `when`(database.reference).thenReturn(reference)
         return mockStatic(FirebaseDatabase::class.java).use { databases ->
@@ -71,7 +73,7 @@ class LiveLocationCleanupTest {
                 stores.`when`<FirebaseFirestore> { FirebaseFirestore.getInstance() }.thenReturn(transport.db)
                 LiveLocationCleanup.signedInUid = { "owner" }
                 try {
-                    runBlocking { LiveLocationCleanup.run(context, "owner") }
+                    runBlocking { action() }
                 } finally {
                     LiveLocationCleanup.signedInUid = { null }
                 }
@@ -143,15 +145,78 @@ class LiveLocationCleanupTest {
         assertFalse(LiveLocationCleanup.needed(context, "owner"))
     }
 
-    @Test
-    fun aShareWhoseTimeIsOverIsRemovedAtTheNextStart() {
+    private fun lastKnown() = LiveLocationCleanup.lastKnown(context, "owner")
+
+    private fun expired(): Long {
         val end = System.currentTimeMillis() - 1
         save(end)
-        node = mapOf("expiresAt" to end, "active" to false)
+        node = mapOf("expiresAt" to end, "active" to false, "ciphertext" to "locked")
         LiveLocationCleanup.reconcile(context, "owner")
+        return end
+    }
+
+    @Test
+    fun aShareWhoseTimeIsOverKeepsItsLastPlaceAndIsNeverQueuedForRemoval() {
+        expired()
         assertEquals(null, LiveLocationController.saved(context))
+        assertEquals(LastKnownPlace.VISIBLE, lastKnown())
+        assertFalse(LiveLocationCleanup.needed(context, "owner"))
+        assertTrue(clean())
+        assertTrue(removals.isEmpty())
+        // The contacts still need their key to read the last place.
+        assertTrue(transport.records.containsKey(share))
+    }
+
+    @Test
+    fun stopAfterTheEndRemovesTheLastPlaceAlsoWhenItStartsOffline() {
+        expired()
+        offline = true
+        LiveLocationController.stop(context, "owner")
+        assertEquals(LastKnownPlace.REMOVING, lastKnown())
+        assertFalse(clean())
+        assertEquals(LastKnownPlace.REMOVING, lastKnown())
+        offline = false
         assertTrue(clean())
         assertEquals(1, removals.size)
+        assertFalse(transport.records.containsKey(share))
+        assertEquals(LastKnownPlace.NONE, lastKnown())
+    }
+
+    @Test
+    fun anOfflineStopIsStillAStopWhenTheTimeRunsOutBeforeTheRetry() {
+        val end = System.currentTimeMillis() + 200
+        save(end)
+        node = mapOf("expiresAt" to end, "active" to true, "ciphertext" to "locked")
+        LiveLocationController.stop(context)
+        Thread.sleep(250)
+        LiveLocationCleanup.reconcile(context, "owner")
+        assertEquals(LastKnownPlace.REMOVING, lastKnown())
+        assertTrue(clean())
+        assertEquals(1, removals.size)
+    }
+
+    @Test
+    fun theServerTellsANewPhoneThatALastPlaceIsStillVisible() {
+        node = mapOf("expiresAt" to 5_000L, "active" to false, "ciphertext" to "locked")
+        asOwner { LiveLocationCleanup.refresh(context, "owner") }
+        assertEquals(LastKnownPlace.VISIBLE, lastKnown())
+        LiveLocationController.stop(context, "owner")
+        assertTrue(clean())
+        assertEquals(1, removals.size)
+        // A share that never got a first place shows nothing to anyone.
+        node = mapOf("expiresAt" to 5_000L, "active" to false, "ciphertext" to "pending")
+        asOwner { LiveLocationCleanup.refresh(context, "owner") }
+        assertEquals(LastKnownPlace.NONE, lastKnown())
+    }
+
+    @Test
+    fun theNextShareReplacesAKeptLastPlace() = runBlocking {
+        expired()
+        LiveLocationCleanup.open(context, "owner", 60_000) {}
+        LiveLocationCleanup.started("owner")
+        assertEquals(LastKnownPlace.REMOVING, lastKnown())
+        LiveLocationCleanup.revoke(context, "owner")
+        assertTrue(LiveLocationCleanup.needed(context, "owner"))
     }
 
     @Test

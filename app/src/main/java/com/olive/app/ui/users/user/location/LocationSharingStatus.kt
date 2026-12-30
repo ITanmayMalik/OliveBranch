@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
+import com.olive.app.location.LastKnownPlace
 import com.olive.app.ui.shared.LARGE_TEXT_SCALE
 import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveBlock
@@ -47,6 +48,7 @@ import kotlinx.coroutines.delay
  * @property onStop Stops live sharing.
  * @property active Whether live location is currently being shared.
  * @property onShare Opens the sharing choices, offered while not sharing.
+ * @property lastKnown What contacts can still see while not sharing.
  */
 internal class FullScreenSharing(
     val names: List<String>,
@@ -54,6 +56,7 @@ internal class FullScreenSharing(
     val onStop: () -> Unit,
     val active: Boolean = true,
     val onShare: () -> Unit = {},
+    val lastKnown: LastKnownPlace = LastKnownPlace.NONE,
 )
 
 /**
@@ -66,6 +69,8 @@ internal class FullScreenSharing(
 internal fun LocationSharingBar(sharing: FullScreenSharing, modifier: Modifier = Modifier) {
     val stacked = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     val title = when {
+        !sharing.active && sharing.lastKnown == LastKnownPlace.VISIBLE -> stringResource(R.string.location_kept_visible)
+        !sharing.active && sharing.lastKnown == LastKnownPlace.REMOVING -> stringResource(R.string.location_kept_removing)
         !sharing.active -> stringResource(R.string.maps_not_sharing)
         sharing.names.isEmpty() -> stringResource(R.string.maps_sharing_live)
         else -> stringResource(
@@ -139,7 +144,7 @@ internal fun shareTimeLeft(expiresAt: Long, now: Long): Pair<Int, Int> {
     return minutes / 60 to minutes % 60
 }
 
-/** Stops sharing in one tap, or opens the sharing choices. */
+/** Stops sharing or removes the last place in one tap, or opens the sharing choices. */
 @Composable
 private fun SharingButton(sharing: FullScreenSharing, modifier: Modifier = Modifier) {
     if (sharing.active) {
@@ -152,6 +157,16 @@ private fun SharingButton(sharing: FullScreenSharing, modifier: Modifier = Modif
                 contentColor = MaterialTheme.colorScheme.onError,
             ),
         ) { Text(stringResource(R.string.map4_stop), fontWeight = FontWeight.SemiBold) }
+    } else if (sharing.lastKnown == LastKnownPlace.VISIBLE) {
+        val label = stringResource(R.string.location_kept_remove_description)
+        OliveButton(
+            onClick = sharing.onStop,
+            modifier = modifier.heightIn(min = 48.dp).testTag("remove_last_known_place").semantics { contentDescription = label },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError,
+            ),
+        ) { Text(stringResource(R.string.location_kept_remove), fontWeight = FontWeight.SemiBold) }
     } else {
         val label = stringResource(R.string.map4_share_location)
         OliveButton(

@@ -13,7 +13,7 @@
     <string name="fb_checkin_place">Envoyer ma dernière position</string>
     <string name="fb_checkin_place_info">Enregistrée maintenant et à l’ouverture de cette page</string>
     <string name="fb_checkin_live">Partager ma carte en direct maintenant</string>
-    <string name="fb_checkin_live_info">Ils peuvent vous suivre dès maintenant. Cela s’arrête avec Je vais bien.</string>
+    <string name="fb_checkin_live_info">Ils peuvent vous suivre dès maintenant. Cela s’arrête avec Je vais bien. Si le temps s\'écoule avant, ces personnes voient encore votre dernière position.</string>
     <string name="fb_checkin_live_on">Votre carte en direct est déjà active. Ce minuteur n’y change rien.</string>
     <string name="fb_checkin_note">Note privée (facultatif)</string>
     <string name="fb_checkin_start">Démarrer le minuteur</string>

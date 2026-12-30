@@ -88,6 +88,7 @@ async function sendLocationEndingSoonEmail(ownerUid, session) {
     heading: "Live location sharing ending soon",
     paragraphs: [
       "Your active live location sharing session with your safe contacts will end soon.",
+      "After it ends, they can still see your last known place until you remove it in the Location tab.",
       "Open Olive Branch if you would like to extend sharing or stop it early.",
     ],
   });
@@ -165,7 +166,8 @@ async function handleLiveLocationSessionWritten(event) {
       heading: "Live location sharing is active",
       paragraphs: [
         `You started sharing your live location with ${count} safe contact${count === 1 ? "" : "s"}${durationLabel ? ` for ${durationLabel}` : ""}.`,
-        "You remain in control and can stop sharing anytime in the Location tab or notification.",
+        "You remain in control and can stop sharing anytime in the Location tab.",
+        "If the time runs out, they can still see your last known place until you remove it there.",
       ],
     });
     tasks.push(sendEmailOnce(

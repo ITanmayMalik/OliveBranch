@@ -93,6 +93,7 @@ class LiveLocationServiceLifecycleTest {
                     val row = updates.single()["liveLocations/owner"] as Map<*, *>
                     assertEquals(mapOf("friend" to true), row["authorized"])
                     assertEquals(end + 5, row["expiresAt"])
+                    assertEquals(end + 5, row["trailExpiresAt"])
                     val decoded = JSONObject(EncryptionUtils.decryptText(row["ciphertext"] as String,key))
                     assertEquals("Synthetic user", decoded.getString("name"))
                     assertEquals(53.0, decoded.getDouble("latitude"),0.0)
@@ -137,7 +138,7 @@ class LiveLocationServiceLifecycleTest {
     }
 
     @Test
-    fun aRestoredShareThatIsOverIsRemovedInsteadOfContinued() {
+    fun aRestoredShareThatIsOverIsClosedAndKeepsItsLastPlace() {
         TestAndroidKeyStore.install().use {
             val service = Robolectric.buildService(LiveLocationService::class.java).get()
             val preferences = service.getSharedPreferences("olive_location_sharing", 0)
@@ -146,8 +147,8 @@ class LiveLocationServiceLifecycleTest {
             assertEquals(Service.START_NOT_STICKY, service.onStartCommand(Intent().setAction(LiveLocationService.PING), 0, 1))
             assertTrue(shadowOf(service).isStoppedBySelf)
             assertNull(LiveLocationController.saved(service))
-            // Nobody is signed in here, so the removal stays noted for the next start.
-            assertTrue(LiveLocationCleanup.needed(service, "owner"))
+            assertFalse(LiveLocationCleanup.needed(service, "owner"))
+            assertEquals(LastKnownPlace.VISIBLE, LiveLocationCleanup.lastKnown(service, "owner"))
             preferences.edit().clear().commit()
             service.onDestroy()
         }

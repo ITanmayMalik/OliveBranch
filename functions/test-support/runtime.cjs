@@ -75,7 +75,7 @@ module.exports = function fixture(overrides = {}) {
       setCustomUserClaims: async (uid, claims) => {users.get(uid).customClaims = claims;},
       updateUser: async (uid, fields) => Object.assign(users.get(uid), fields),
       deleteUser: async uid => users.delete(uid),
-    }, bucket: {deleteFiles: async () => {}}, FieldValue: {serverTimestamp: () => ({toMillis: () => 1000 + sequence}), delete: () => deleted}},
+    }, bucket: {deleteFiles: async () => {}}, database: {ref: () => ({update: async () => {}})}, FieldValue: {serverTimestamp: () => ({toMillis: () => 1000 + sequence}), delete: () => deleted}},
     "./accountStorage": {
       listEveryUser: async () => [...users.values()], readProfile: async uid => profiles.get(uid),
       writeProfile: async (uid, profile) => profiles.set(uid, profile),

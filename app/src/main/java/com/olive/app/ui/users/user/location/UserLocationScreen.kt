@@ -69,6 +69,7 @@ import com.olive.app.data.safety.HotlineDirectory
 import com.olive.app.data.safety.HotlineResource
 import com.olive.app.data.safety.SavedHotlineStore
 import com.olive.app.data.safety.hotlineDialNumber
+import com.olive.app.location.LastKnownPlace
 import com.olive.app.ui.shared.LocalTopEndReserve
 import com.olive.app.ui.shared.LocalWalkthroughDirective
 import com.olive.app.ui.shared.Muted
@@ -418,6 +419,7 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         onStop = controller::stopSharing,
         active = state.liveActive,
         onShare = ::openSharing,
+        lastKnown = state.lastKnown,
     )
     val guiding = state.navigating && fullScreenMap
 
@@ -522,7 +524,7 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                 topReserve = space.topReserve,
                 bottomClearance = space.bottomClearance,
                 peek = {
-                    if (sharing != null && (state.liveActive || content == MapSheetContent.Home)) LocationSharingBar(sharing)
+                    if (sharing != null && (state.liveActive || state.lastKnown != LastKnownPlace.NONE || content == MapSheetContent.Home)) LocationSharingBar(sharing)
                     MapProblems(state, foregroundDenied) {
                         permissionScope.launch {
                             if (requestMapAccess(retry = true)) controller.open(configuration) { true }

@@ -54,4 +54,9 @@
     <string name="location_compass_heading_up">تدوير بالاتجاه</string>
     <string name="location_compass_toggle_north_desc">الخريطة ثابتة نحو الشمال. اضغط للتدوير حسب اتجاه المشي.</string>
     <string name="location_compass_toggle_heading_desc">الخريطة تدور حسب اتجاه المشي. اضغط للتثبيت نحو الشمال.</string>
+    <string name="location_kept_visible">لا يزال بإمكان جهات اتصالك رؤية آخر موقع معروف لك</string>
+    <string name="location_kept_removing">جارٍ إزالة آخر موقع لك. قد تراه جهات اتصالك إلى أن يتصل هذا الهاتف بالإنترنت.</string>
+    <string name="location_kept_remove">إزالة</string>
+    <string name="location_kept_remove_description">إزالة آخر موقع معروف لك</string>
+    <string name="location_kept_notice">بعد انتهاء الوقت، يمكنهم رؤية آخر موقع لك إلى أن تزيله من هنا.</string>
 </resources>

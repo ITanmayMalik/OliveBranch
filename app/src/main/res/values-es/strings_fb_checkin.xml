@@ -13,7 +13,7 @@
     <string name="fb_checkin_place">Enviar mi último lugar conocido</string>
     <string name="fb_checkin_place_info">Se guarda ahora y al abrir esta página</string>
     <string name="fb_checkin_live">Compartir mi mapa en vivo ahora</string>
-    <string name="fb_checkin_live_info">Pueden seguirle desde ya. Se detiene al tocar Estoy bien.</string>
+    <string name="fb_checkin_live_info">Pueden seguirle desde ya. Se detiene al tocar Estoy bien. Si el tiempo se acaba antes, seguirán viendo su última ubicación.</string>
     <string name="fb_checkin_live_on">Su mapa en vivo ya está activo. Este temporizador no lo cambia.</string>
     <string name="fb_checkin_note">Nota privada (opcional)</string>
     <string name="fb_checkin_start">Iniciar temporizador</string>

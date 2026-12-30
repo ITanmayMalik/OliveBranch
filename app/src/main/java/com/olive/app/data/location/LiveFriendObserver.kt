@@ -1,4 +1,4 @@
-// Follows the live locations that friends share with this account, and hides each one when its share ends.
+// Follows the live locations that friends share with this account. After the end only the last known place stays.
 package com.olive.app.data.location
 
 import android.os.Handler
@@ -65,6 +65,7 @@ internal class LiveFriendObserver(
         private var expiresAt: Long? = null
         private val trail = mutableMapOf<String, LocationTrailPoint>()
         private var denials = 0
+        private var trailDenied = false
         private val retry = Runnable(::attach)
 
         fun open() {
@@ -85,18 +86,22 @@ internal class LiveFriendObserver(
             detach()
         }
 
-        /** Returns the point as it may be shown now, or null once the share has ended. */
+        /** Returns the point as it may be shown now. It is live only while the share runs and its phone is heard. */
         fun visiblePoint(now: Long): MapLocationPoint? {
             val current = point ?: return null
             val end = expiresAt
             val fresh = now - current.updatedAt < FRESH_MILLIS
-            val ended = if (end != null) end <= now else !current.live || !fresh
-            if (ended) {
-                // An ended share is also dropped from memory.
+            if (end == null) {
+                // Older versions send no end time, and their stop looks the same as a silent phone.
+                if (current.live && fresh) return current.copy(trail = sortedTrail())
                 clear()
                 return null
             }
-            // A share that still runs while its phone is quiet shows only the last known place.
+            if (end <= now) {
+                live?.closeTrail()
+                trail.clear()
+                return current.copy(live = false, lastKnown = true, trail = emptyList())
+            }
             return if (current.live && !fresh) current.copy(live = false, lastKnown = true, trail = sortedTrail())
             else current.copy(trail = sortedTrail())
         }
@@ -120,6 +125,7 @@ internal class LiveFriendObserver(
             handler.removeCallbacks(retry)
             live?.close()
             live = null
+            trailDenied = false
             clear()
         }
 
@@ -166,6 +172,10 @@ internal class LiveFriendObserver(
                     decoded.optDouble("accuracy").takeIf { !it.isNaN() }?.toFloat(),
                     !active,
                 )
+                if (trailDenied && (expiresAt ?: Long.MAX_VALUE) > ServerClock.now()) {
+                    trailDenied = false
+                    live?.openTrail()
+                }
                 publish()
             }
 
@@ -184,8 +194,12 @@ internal class LiveFriendObserver(
                 if (point != null) publish()
             }
 
+            /** The trail is refused after the end, while the last place may still be read. */
             override fun onCancelled(error: DatabaseError) {
-                if (live?.trailListener === this) retryLater()
+                if (live?.trailListener !== this) return
+                trailDenied = true
+                trail.clear()
+                if (point != null) publish()
             }
 
             private fun update(snapshot: DataSnapshot) {
@@ -209,12 +223,18 @@ internal class LiveFriendObserver(
     ) {
         fun open() {
             location.addValueEventListener(locationListener)
+            openTrail()
+        }
+
+        fun openTrail() {
             trail.addChildEventListener(trailListener)
         }
 
+        fun closeTrail() = trail.removeEventListener(trailListener)
+
         fun close() {
             location.removeEventListener(locationListener)
-            trail.removeEventListener(trailListener)
+            closeTrail()
         }
     }
 

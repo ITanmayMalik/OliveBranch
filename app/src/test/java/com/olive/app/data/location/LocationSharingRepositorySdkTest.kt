@@ -207,18 +207,22 @@ class LocationSharingRepositorySdkTest {
                 listener.onDataChange(snapshot(timed + ("updatedAt" to now - 6 * 60_000L)))
                 assertTrue(latest.single().lastKnown)
                 assertFalse(latest.single().live)
-                // The end hides the point and its trail with no new event.
+                // At the end only the last place stays, never as live, with no new event.
                 listener.onDataChange(snapshot(live + ("expiresAt" to System.currentTimeMillis() + 400L)))
                 children!!.onChildAdded(point, null)
+                assertTrue(latest.single().live)
                 assertEquals(1, latest.single().trail.size)
                 val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
                 Thread.sleep(500)
                 looper.idleFor(500, java.util.concurrent.TimeUnit.MILLISECONDS)
-                assertTrue(latest.isEmpty())
-                listener.onDataChange(snapshot(live))
+                assertTrue(latest.single().lastKnown)
+                assertFalse(latest.single().live)
                 assertTrue(latest.single().trail.isEmpty())
-                listener.onDataChange(snapshot(live + ("authorized" to emptyMap<String, Boolean>())))
-                assertTrue(latest.isEmpty())
+                // A map opened after the end is refused the trail but still shows the last place.
+                children!!.onCancelled(DatabaseError.fromCode(DatabaseError.PERMISSION_DENIED))
+                assertTrue(latest.single().lastKnown)
+                looper.idleFor(1, java.util.concurrent.TimeUnit.MINUTES)
+                assertSame(listener, values.getValue("/liveLocations/friend"))
                 // A refused listener is replaced after a wait, so a share that starts later is still found.
                 listener.onCancelled(DatabaseError.fromCode(DatabaseError.PERMISSION_DENIED))
                 assertSame(listener, values.getValue("/liveLocations/friend"))

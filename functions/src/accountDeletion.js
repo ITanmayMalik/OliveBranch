@@ -1,6 +1,7 @@
 // All account roles: deletes an account and its stored records on request.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
-const {auth, db, bucket, FieldValue} = require("./firebaseAdminClient");
+const adminClient = require("./firebaseAdminClient");
+const {auth, db, bucket, FieldValue} = adminClient;
 const {text, roleFromUser, protectedAccount} = require("./accountPolicy");
 const {readProfile, deleteOrganizationLogin, requireAdmin, listEveryUser} = require("./accountStorage");
 const {saveSupportConversation, PLAN_CONSULT} = require("./supportGroups");
@@ -149,6 +150,9 @@ exports.adminDeleteAccount = onCall({secrets: [stripeKey], timeoutSeconds: 120},
     // Not optional: a timer left behind would still alert people.
     db.collection("checkIns").doc(uid).delete(),
     db.collection("liveLocationSessions").doc(uid).delete().catch(() => {}),
+    // Not optional: a last known place stays until it is removed, and after this nobody else could remove it.
+    adminClient.database.ref().update({[`liveLocations/${uid}`]: null, [`liveLocationTrails/${uid}`]: null}),
+    db.recursiveDelete(db.collection("liveLocationShares").doc(uid)),
     db.collection("emailCooldowns").doc(`safety-plan--${uid}`).delete().catch(() => {}),
     deleteQuery(db.collection("emailNotificationLogs").where("uid", "==", uid)).catch(() => {}),
     db.collection("users").doc(uid).delete().catch(() => {}),

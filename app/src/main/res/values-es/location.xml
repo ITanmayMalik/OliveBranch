@@ -51,4 +51,9 @@
     <string name="location_compass_heading_up">Según dirección</string>
     <string name="location_compass_toggle_north_desc">Mapa fijo al norte. Toca para rotar según tu dirección al caminar.</string>
     <string name="location_compass_toggle_heading_desc">Mapa rotando con tu dirección. Toca para fijar al norte.</string>
+    <string name="location_kept_visible">Tus contactos todavía pueden ver tu última ubicación conocida</string>
+    <string name="location_kept_removing">Eliminando tu última ubicación. Tus contactos podrían verla hasta que este teléfono tenga conexión.</string>
+    <string name="location_kept_remove">Eliminar</string>
+    <string name="location_kept_remove_description">Eliminar tu última ubicación conocida</string>
+    <string name="location_kept_notice">Cuando se acabe el tiempo, esas personas podrán ver tu última ubicación hasta que la elimines aquí.</string>
 </resources>

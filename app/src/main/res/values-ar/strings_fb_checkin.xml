@@ -13,7 +13,7 @@
     <string name="fb_checkin_place">إرسال آخر مكان معروف لي</string>
     <string name="fb_checkin_place_info">يُحفظ الآن وعند فتح هذه الصفحة</string>
     <string name="fb_checkin_live">شارك خريطتي المباشرة الآن</string>
-    <string name="fb_checkin_live_info">يمكنهم متابعتك فوراً. يتوقف عند الضغط على «أنا بخير».</string>
+    <string name="fb_checkin_live_info">يمكنهم متابعتك فوراً. يتوقف عند الضغط على «أنا بخير». إذا انتهى الوقت قبل ذلك، فسيظل بإمكانهم رؤية آخر موقع لك.</string>
     <string name="fb_checkin_live_on">خريطتك المباشرة تعمل بالفعل. لن يغيّرها هذا المؤقت.</string>
     <string name="fb_checkin_note">ملاحظة خاصة (اختياري)</string>
     <string name="fb_checkin_start">ابدأ المؤقت</string>

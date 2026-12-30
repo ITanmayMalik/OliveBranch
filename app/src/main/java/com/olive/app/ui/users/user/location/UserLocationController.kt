@@ -38,6 +38,7 @@ import com.olive.app.data.location.SavedLocationUnavailableException
 import com.olive.app.data.location.distanceFromRouteMeters
 import com.olive.app.data.messaging.ChatSubscription
 import com.olive.app.data.messaging.Friend
+import com.olive.app.location.LastKnownPlace
 import com.olive.app.location.LiveLocationCleanup
 import com.olive.app.location.LiveLocationController
 import com.olive.app.location.LiveLocationState
@@ -69,6 +70,7 @@ internal data class LocationMapState(
     val selected: Set<String> = emptySet(),
     val liveActive: Boolean = false,
     val expiresAt: Long = 0L,
+    val lastKnown: LastKnownPlace = LastKnownPlace.NONE,
     val staticSharing: Boolean = false,
     val working: Boolean = false,
     val error: String? = null,
@@ -130,6 +132,11 @@ internal class LocationMapController(
                 state = state.copy(livePoint = it)
             }
         }
+        scope.launch {
+            LiveLocationCleanup.changes.collect {
+                state = state.copy(lastKnown = lastKnownOf(state.ownerUid))
+            }
+        }
     }
 
     /**
@@ -154,11 +161,13 @@ internal class LocationMapController(
                 .intersect(friendIds),
             liveActive = starting != null || LiveLocationController.active(applicationContext),
             expiresAt = starting?.expiresAt ?: LiveLocationController.expiresAt(applicationContext),
+            lastKnown = lastKnownOf(uid),
             working = starting != null,
             staticSharing = repository?.staticSharingEnabled(uid) == true,
             privateDestination = queuedDestination,
         )
         if (!configuration.localMode) {
+            if (configuration.profile.role == AccountRole.USER) LiveLocationCleanup.reconcile(applicationContext, uid)
             subscription = if (configuration.profile.role == AccountRole.USER)
                 repository?.observeStaticContacts(
                     uid,
@@ -706,6 +715,9 @@ internal class LocationMapController(
             }
         }
     }
+
+    private fun lastKnownOf(uid: String?) =
+        uid?.let { LiveLocationCleanup.lastKnown(applicationContext, it) } ?: LastKnownPlace.NONE
 
     /** Cancels a share that has not finished starting; the cancelled job removes its own access. */
     private fun cancelPendingStart(): Boolean {

@@ -83,6 +83,8 @@ class LocationActiveNavAndDashboardDeepUiTest {
         }
         compose.onNodeWithTag("location_custom_hours").assertExists()
         compose.onNodeWithTag("location_duration_10_seconds").assertDoesNotExist()
+        // People learn before they share that the last place stays.
+        compose.onNodeWithTag("location_kept_notice").assertExists()
     }
 
     @Test

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import com.olive.app.R
+import com.olive.app.location.LastKnownPlace
 import com.olive.app.support.OliveUiTestHost
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -48,6 +49,22 @@ class LocationSharingBarUiTest {
         compose.onNodeWithTag("stop_location_sharing").assertDoesNotExist()
         compose.onNodeWithTag("open_location_sharing").performClick()
         compose.runOnIdle { assertEquals(0 to 1, stops to shares) }
+    }
+
+    @Test
+    fun aKeptLastPlaceIsShownWithOneTapToRemoveIt() {
+        var current by mutableStateOf(FullScreenSharing(emptyList(), 0L, { stops++ }, false, { shares++ }, LastKnownPlace.VISIBLE))
+        compose.setContent { OliveUiTestHost { LocationSharingBar(current) } }
+        compose.onNodeWithText(text(R.string.location_kept_visible)).assertExists()
+        compose.onNodeWithTag("open_location_sharing").assertDoesNotExist()
+        compose.onNodeWithTag("remove_last_known_place").performClick()
+        compose.runOnIdle {
+            assertEquals(1 to 0, stops to shares)
+            current = FullScreenSharing(emptyList(), 0L, { stops++ }, false, { shares++ }, LastKnownPlace.REMOVING)
+        }
+        // Until the server confirms, the screen must not say that nothing is shared.
+        compose.onNodeWithText(text(R.string.location_kept_removing)).assertExists()
+        compose.onNodeWithText(text(R.string.maps_not_sharing)).assertDoesNotExist()
     }
 
     @Test

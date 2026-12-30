@@ -343,6 +343,8 @@ private class LiveLocationSharingDataSource(
                     "updatedAt" to System.currentTimeMillis(),
                     "active" to true,
                     "expiresAt" to expiresAt,
+                    // The server deletes the trail at this time and then takes this field away.
+                    "trailExpiresAt" to expiresAt,
                     "authorized" to recipientUids.associateWith { true },
                 ),
                 "liveLocationTrails/$ownerUid" to null,

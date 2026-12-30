@@ -101,6 +101,8 @@ test("organization aliases resolve only for the requested role and reject invali
 
 test("deleting an ordinary account cleans nested records and incoming references without touching another account", async () => {
   const f = fixture(), api = f.load("accountDeletion");
+  const placeRemovals = [];
+  f.services["./firebaseAdminClient"].database = {ref: () => ({update: async change => { placeRemovals.push(change); }})};
   f.setCaller({uid: "admin", role: "ADMIN"});
   f.users.set("target", {uid: "target", displayName: "fixture_user", customClaims: {role: "USER"}});
   for (const [key, value] of [
@@ -108,13 +110,16 @@ test("deleting an ordinary account cleans nested records and incoming references
     ["friendLists/other/friends/friendship", {friendUid: "target"}],
     ["friendRequests/request", {senderUid: "target", recipientUid: "other"}],
     ["conversations/personal", {participantIds: ["target", "other"]}], ["checkIns/target", {state: "ACTIVE"}],
+    ["liveLocationShares/target/recipients/other", {ownerUid: "target"}],
     ["privateEntries/owned", {ownerUid: "target", allowedUsers: ["target"]}],
     ["accountDirectory/fixture_user", {uid: "target"}],
     ["safetyPlans/unrelated", {ownerUid: "unrelated"}],
   ]) f.records.set(key, value);
   await api.adminDeleteAccount({auth: {uid: "admin"}, data: {uid: "target"}});
   assert.equal(f.users.has("target"), false);
-  for (const key of ["safetyPlans/target", "checkIns/target", "friendLists/other/friends/friendship", "friendRequests/request", "privateEntries/owned", "accountDirectory/fixture_user"]) assert.equal(f.records.has(key), false, key);
+  // A last known place would otherwise stay readable for ever.
+  assert.deepEqual(placeRemovals, [{"liveLocations/target": null, "liveLocationTrails/target": null}]);
+  for (const key of ["liveLocationShares/target/recipients/other", "safetyPlans/target", "checkIns/target", "friendLists/other/friends/friendship", "friendRequests/request", "privateEntries/owned", "accountDirectory/fixture_user"]) assert.equal(f.records.has(key), false, key);
   assert.equal(f.records.has("safetyPlans/unrelated"), true);
   // The other person keeps the chat they had with the deleted account.
   assert.deepEqual(f.records.get("conversations/personal").participantIds, ["target", "other"]);

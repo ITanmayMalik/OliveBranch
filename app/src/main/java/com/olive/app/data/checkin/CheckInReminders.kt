@@ -57,9 +57,8 @@ internal object CheckInReminders {
                 setAlarm(context)
             }
             CheckInState.OK, CheckInState.CANCELLED -> {
-                if (saved?.sharesLocation == true && LiveLocationController.active(context)) {
-                    runCatching { LiveLocationController.stop(context) }
-                }
+                // Also when the map's time ran out first, because the last place would still be visible.
+                if (saved?.sharesLocation == true) runCatching { LiveLocationController.stop(context, uid) }
                 forget(context, result.id)
             }
             // The live map stays on, because now the people need it.

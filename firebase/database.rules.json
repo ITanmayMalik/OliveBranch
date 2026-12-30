@@ -29,15 +29,16 @@
       }
     },
     "liveLocations": {
-      ".indexOn": ["expiresAt"],
+      ".indexOn": ["expiresAt", "trailExpiresAt"],
       "$ownerUid": {
-        ".read": "auth != null && (auth.uid === $ownerUid || (data.child('authorized').child(auth.uid).val() === true && ((data.child('expiresAt').isNumber() && data.child('expiresAt').val() > now) || (!data.child('expiresAt').exists() && data.child('active').val() === true && data.child('updatedAt').val() > now - 300000))))",
+        ".read": "auth != null && (auth.uid === $ownerUid || (data.child('authorized').child(auth.uid).val() === true && (data.child('expiresAt').isNumber() || (!data.child('expiresAt').exists() && data.child('active').val() === true && data.child('updatedAt').val() > now - 300000))))",
         ".write": "auth != null && auth.uid === $ownerUid",
-        ".validate": "!newData.exists() || newData.hasChildren(['ciphertext','updatedAt','active','authorized'])",
+        ".validate": "!newData.exists() || (newData.hasChildren(['ciphertext','updatedAt','active','authorized']) && (!newData.child('expiresAt').exists() || (newData.child('expiresAt').val() > now && newData.child('trailExpiresAt').val() === newData.child('expiresAt').val()) || (newData.child('active').val() === false && newData.child('expiresAt').val() === data.child('expiresAt').val() && newData.child('ciphertext').val() === data.child('ciphertext').val() && newData.child('updatedAt').val() === data.child('updatedAt').val())))",
         "ciphertext": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4096" },
         "updatedAt": { ".validate": "newData.isNumber()" },
         "active": { ".validate": "newData.isBoolean()" },
         "expiresAt": { ".validate": "newData.isNumber() && newData.val() <= now + 262800000" },
+        "trailExpiresAt": { ".validate": "newData.isNumber() && newData.val() === newData.parent().child('expiresAt').val()" },
         "authorized": {
           "$contactUid": { ".validate": "newData.val() === true && $contactUid !== $ownerUid" }
         },
@@ -50,7 +51,7 @@
         ".write": "auth != null && auth.uid === $ownerUid",
         ".indexOn": ["updatedAt"],
         "$pointId": {
-          ".validate": "newData.hasChildren(['ciphertext','updatedAt'])",
+          ".validate": "newData.hasChildren(['ciphertext','updatedAt']) && (!newData.parent().parent().parent().child('liveLocations').child($ownerUid).child('expiresAt').exists() || newData.parent().parent().parent().child('liveLocations').child($ownerUid).child('expiresAt').val() > now)",
           "ciphertext": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 2048" },
           "updatedAt": { ".validate": "newData.isNumber()" },
           "$other": { ".validate": false }

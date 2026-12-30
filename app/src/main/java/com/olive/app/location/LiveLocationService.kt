@@ -52,7 +52,7 @@ class LiveLocationService : Service() {
     private var lastStartId = 0
     private var sessionKey: SecretKey? = null
     private val expiryHandler = Handler(Looper.getMainLooper())
-    private val expireSharing = Runnable { stopSharing() }
+    private val expireSharing = Runnable { endSharing() }
     private var rootReference: DatabaseReference? = null
     private var liveReference: DatabaseReference? = null
     private var connectedReference: DatabaseReference? = null
@@ -120,6 +120,7 @@ class LiveLocationService : Service() {
         if (saved == null || key == null || !saved.running()) {
             // A stop can win the race with this start. Android still requires the notification before the service ends.
             runCatching { startForeground(NOTIFICATION_ID, notification()) }
+            LiveLocationController.expire(this)
             LiveLocationController.retire(this)
             halt()
             return START_NOT_STICKY
@@ -177,7 +178,7 @@ class LiveLocationService : Service() {
     private fun handleLocation(location: Location) {
         val now = System.currentTimeMillis()
         if (session?.running() != true) {
-            stopSharing()
+            endSharing()
             return
         }
         val outcome = stabilityFilter.evaluate(location.toDeviceCoordinates(now), now)
@@ -240,6 +241,7 @@ class LiveLocationService : Service() {
                 "updatedAt" to now,
                 "active" to true,
                 "expiresAt" to session.serverExpiresAt,
+                "trailExpiresAt" to session.serverExpiresAt,
                 "authorized" to session.contacts.associateWith { true }
             )
         )
@@ -278,7 +280,20 @@ class LiveLocationService : Service() {
     }
 
     /**
-     * Ends this service's own share when it is stopped or its time is over, and removes it from the server.
+     * Ends the share because its time is over. The last place stays for the contacts.
+     */
+    private fun endSharing() {
+        session?.takeIf { it.running() && LiveLocationController.isCurrent(this, it) }?.let {
+            // The timer can be early, because it does not follow changes of the phone's clock.
+            expiryHandler.postDelayed(expireSharing, (it.expiresAt - System.currentTimeMillis()).coerceAtLeast(EARLY_TIMER_MILLIS))
+            return
+        }
+        LiveLocationController.expire(this)
+        halt()
+    }
+
+    /**
+     * Ends this service's own share when it is stopped, and removes it from the server.
      */
     private fun stopSharing() {
         synchronized(LiveLocationController) {
@@ -377,6 +392,9 @@ class LiveLocationService : Service() {
         const val STOP = "stop"
         const val PING = "ping"
         const val RESET_TRAIL = "reset_trail"
+        /** True while this service follows a share. */
+        internal fun isRunning() = activeService?.get() != null
+        private const val EARLY_TIMER_MILLIS = 250L
         private const val NOTIFICATION_ID = 4102
         private const val MOVING_SAMPLE_MILLIS = 1_000L
         private const val MOVING_UPLOAD_MILLIS = 1_000L
@@ -821,11 +839,31 @@ internal object LiveLocationController {
     fun stop(context: Context, uid: String? = null) {
         // The share ends here. Android may refuse the command below while the app is in the background.
         retire(context, uid)
-        runCatching {
+        // A service that is only about to start finds nothing saved and ends by itself.
+        if (LiveLocationService.isRunning()) runCatching {
             context.startService(
                 Intent(context, LiveLocationService::class.java).setAction(LiveLocationService.STOP)
             )
         }
+    }
+
+    /**
+     * Closes a saved share whose time is over. Contacts keep the last place, so nothing is removed from the server.
+     */
+    @Synchronized
+    fun expire(context: Context) {
+        val saved = saved(context)?.takeUnless { it.running() } ?: return
+        LiveLocationCleanup.retain(context, saved.ownerUid, saved.serverExpiresAt)
+        clear(context)
+        runCatching { LiveLocationKeyStore(context).remove(saved.ownerUid) }
+    }
+
+    private fun clear(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putBoolean("live_active", false).remove("live_owner_uid").remove("live_owner_name")
+                .remove("live_contacts").remove("live_expires_at").remove("live_server_expires_at")
+        }
+        LiveLocationState.update(null)
     }
 
     /**
@@ -838,13 +876,11 @@ internal object LiveLocationController {
         if (saved == null || saved.ownerUid == owner) {
             // Noted before the saved share is cleared, so a crash in between cannot lose the removal.
             saved?.let { LiveLocationCleanup.remember(context, it.ownerUid, it.serverExpiresAt) }
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
-                putBoolean("live_active", false).remove("live_owner_uid").remove("live_owner_name")
-                    .remove("live_contacts").remove("live_expires_at").remove("live_server_expires_at")
-            }
-            LiveLocationState.update(null)
+            clear(context)
         }
         owner ?: return
+        // A stop after the time ran out also removes the last place.
+        LiveLocationCleanup.release(context, owner)
         LiveLocationCleanup.revoke(context, owner)
         if (saved?.ownerUid == owner) runCatching { LiveLocationKeyStore(context).remove(owner) }
     }

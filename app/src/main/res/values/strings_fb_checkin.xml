@@ -13,7 +13,7 @@
     <string name="fb_checkin_place">Send my last known place</string>
     <string name="fb_checkin_place_info">Saved now and when you open this page</string>
     <string name="fb_checkin_live">Share my live map now</string>
-    <string name="fb_checkin_live_info">They can follow you right away. It stops when you tap I\'m OK.</string>
+    <string name="fb_checkin_live_info">They can follow you right away. It stops when you tap I\'m OK. If the time runs out first, they still see your last place.</string>
     <string name="fb_checkin_live_on">Your live map is already on. This timer will not change it.</string>
     <string name="fb_checkin_note">Private note (optional)</string>
     <string name="fb_checkin_start">Start timer</string>

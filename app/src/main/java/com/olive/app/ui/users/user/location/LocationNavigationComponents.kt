@@ -516,6 +516,7 @@ internal fun ShareDurationDialog(
             Modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Text(stringResource(R.string.location_kept_notice), Modifier.testTag("location_kept_notice"))
             if (showTestDuration) OliveFilledTonalButton(
                 onClick = { onSelected(ShareDurationPolicy.TEST_DURATION_MILLISECONDS) },
                 border = null,

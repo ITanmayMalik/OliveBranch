@@ -896,7 +896,7 @@ test('encrypted live coordinates are overwritten by their owner and readable onl
   await assertFails(get(ref(contact,trailPath)));
 });
 
-test('a contact can read a live location and its trail only until the share ends', async () => {
+test('after a share ends a contact can read only the last place, and no new one is accepted', async () => {
   const owner=env.authenticatedContext('expiry-owner').database();
   const contact=env.authenticatedContext('expiry-contact').database();
   const stranger=env.authenticatedContext('expiry-stranger').database();
@@ -904,34 +904,65 @@ test('a contact can read a live location and its trail only until the share ends
   const minute=60_000, hour=60*minute;
   const share=(extra={})=>({ciphertext:'encrypted-current-location',updatedAt:Date.now(),active:true,
     authorized:{'expiry-contact':true},...extra});
-  await assertSucceeds(set(ref(owner,trailPath),{'1':{ciphertext:'encrypted-trail',updatedAt:1}}));
-  const visible=async (value,allowed)=>{
-    await assertSucceeds(set(ref(owner,path),value));
+  const timed=(expiresAt,extra={})=>share({expiresAt,trailExpiresAt:expiresAt,...extra});
+  const trailPoint={ciphertext:'encrypted-trail',updatedAt:1};
+  const visible=async (point,trail)=>{
+    await (point?assertSucceeds:assertFails)(get(ref(contact,path)));
+    await (trail?assertSucceeds:assertFails)(get(ref(contact,trailPath)));
     for(const target of [path,trailPath]) {
-      await (allowed?assertSucceeds:assertFails)(get(ref(contact,target)));
       await assertFails(get(ref(stranger,target)));
       await assertSucceeds(get(ref(owner,target)));
     }
   };
+  await assertSucceeds(set(ref(owner,trailPath),{'1':trailPoint}));
   // Running shares, also while the phone is briefly offline and its last place is old.
-  await visible(share({expiresAt:Date.now()+hour}),true);
-  await visible(share({expiresAt:Date.now()+hour,active:false,updatedAt:Date.now()-20*minute}),true);
-  // An ended share stays closed even if the phone never reported that it stopped.
-  await visible(share({expiresAt:Date.now()-1_000}),false);
-  // Older app versions send no end time.
-  await visible(share(),true);
-  await visible(share({updatedAt:Date.now()-6*minute}),false);
-  await visible(share({active:false}),false);
+  await assertSucceeds(set(ref(owner,path),timed(Date.now()+hour)));
+  await visible(true,true);
+  await assertSucceeds(set(ref(owner,path),timed(Date.now()+hour,{active:false,updatedAt:Date.now()-20*minute})));
+  await visible(true,true);
+
+  // The time runs out while the phone is off.
+  const end=Date.now()+1_500, last=timed(end);
+  await assertSucceeds(set(ref(owner,path),last));
+  await new Promise(resolve=>setTimeout(resolve,2_000));
+  await visible(true,false);
+  await assertFails(set(ref(owner,path),{...last,ciphertext:'late'}));
+  await assertFails(set(ref(owner,path),{...last,active:false,ciphertext:'late'}));
+  await assertFails(set(ref(owner,path),{...last,active:false,updatedAt:last.updatedAt+1}));
+  await assertFails(update(ref(owner),{[path]:{...last,ciphertext:'late'},[trailPath+'/2']:trailPoint}));
+  await assertFails(set(ref(owner,trailPath+'/2'),trailPoint));
+  await assertFails(update(ref(owner,path),{expiresAt:end-1,trailExpiresAt:end-1,active:false}));
+  await assertSucceeds(update(ref(owner,path),{active:false}));
+  await assertFails(update(ref(owner,path),{active:true}));
+  await visible(true,false);
+  // The next share replaces the last place, and opens a trail again.
+  await assertSucceeds(update(ref(owner),{[path]:timed(Date.now()+hour),[trailPath]:null}));
+  await assertSucceeds(set(ref(owner,trailPath),{'1':trailPoint}));
+  await visible(true,true);
+  // Every share with an end must carry the marker, or its trail would never be deleted.
+  await assertFails(set(ref(owner,path),share({expiresAt:Date.now()+hour})));
+  await assertFails(set(ref(owner,path),timed(Date.now()+hour,{trailExpiresAt:Date.now()+2*hour})));
+
+  // Older app versions send no end time. Their Stop only sets active to false, so nothing stays readable.
+  await assertSucceeds(set(ref(owner,path),share()));
+  await visible(true,true);
+  await assertSucceeds(set(ref(owner,path),share({updatedAt:Date.now()-6*minute})));
+  await visible(false,false);
+  await assertSucceeds(set(ref(owner,path),share({active:false})));
+  await visible(false,false);
+
   // The longest share is 72 hours, with one hour of room for the clock.
-  await assertSucceeds(set(ref(owner,path),share({expiresAt:Date.now()+72*hour})));
-  await assertFails(set(ref(owner,path),share({expiresAt:Date.now()+74*hour})));
-  await assertFails(set(ref(owner,path),share({expiresAt:'tomorrow'})));
+  await assertSucceeds(set(ref(owner,path),timed(Date.now()+72*hour)));
+  await assertFails(set(ref(owner,path),timed(Date.now()+74*hour)));
+  await assertFails(set(ref(owner,path),timed('tomorrow')));
   await assertFails(set(ref(contact,path+'/expiresAt'),Date.now()+hour));
+
+  // A stop removes everything, also after the end.
   await assertSucceeds(update(ref(owner),{[path]:null,[trailPath]:null}));
   // A disconnect notice that fires after the removal must not bring part of the share back.
   await assertFails(update(ref(owner,path),{active:false}));
-  await assertFails(get(ref(contact,path)));
-  await assertFails(get(ref(contact,trailPath)));
+  await assertFails(set(ref(owner,path),{...last,active:false}));
+  await visible(false,false);
 });
 
 test('organization locations are written by users and readable only by admins', async () => {

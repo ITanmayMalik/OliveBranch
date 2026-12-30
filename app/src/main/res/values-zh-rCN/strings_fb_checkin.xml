@@ -13,7 +13,7 @@
     <string name="fb_checkin_place">发送我最后的位置</string>
     <string name="fb_checkin_place_info">现在保存，并在您打开此页时更新</string>
     <string name="fb_checkin_live">现在共享我的实时地图</string>
-    <string name="fb_checkin_live_info">他们可以立即看到您的位置。点按“我没事”后停止。</string>
+    <string name="fb_checkin_live_info">他们可以立即看到您的位置。点按“我没事”后停止。如果时间先结束，他们仍能看到您最后的位置。</string>
     <string name="fb_checkin_live_on">您的实时地图已开启。此计时器不会更改它。</string>
     <string name="fb_checkin_note">私密备注（可选）</string>
     <string name="fb_checkin_start">开始计时</string>

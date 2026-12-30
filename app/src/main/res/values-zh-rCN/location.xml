@@ -49,4 +49,9 @@
     <string name="location_compass_heading_up">随行进方向旋转</string>
     <string name="location_compass_toggle_north_desc">地图已锁定正北朝上。点击可随步行方向旋转。</string>
     <string name="location_compass_toggle_heading_desc">地图随步行方向旋转。点击可锁定正北朝上。</string>
+    <string name="location_kept_visible">联系人仍能看到你最后已知的位置</string>
+    <string name="location_kept_removing">正在移除你最后的位置。在此手机联网之前，联系人可能仍会看到。</string>
+    <string name="location_kept_remove">移除</string>
+    <string name="location_kept_remove_description">移除你最后已知的位置</string>
+    <string name="location_kept_notice">时间结束后，他们仍能看到你最后的位置，直到你在这里移除。</string>
 </resources>
