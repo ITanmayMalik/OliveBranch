@@ -13,7 +13,6 @@ const {endTimersWith} = require("./connections");
 const {forgetAccount} = require("./emergencyResponse").internal;
 const {ORGANIZATION_ROLES, deviceAccount, endAccountSessions} = require("./accountSessions");
 const {invalidate} = require("./syncInvalidations");
-const {stripeKey, closeFitnessBilling} = require("./fitnessAiBilling");
 
 // A phone that was signed in can keep writing for up to an hour with the ID token it already has.
 const LATE_WRITES = 65 * 60_000;
@@ -316,12 +315,14 @@ async function eraseAccount(uid, {target, usernames, role, callerUid}) {
   // A User keeps their sign-in until the end, because an SOS needs it.
   else if (target && role !== "USER") await auth.updateUser(uid, {disabled: true});
   if (role !== "USER") await closeSessions(uid, role);
-  await closeFitnessBilling(uid);
   const {friendUids, chatPeople} = await startDeletion(uid, {usernames, role, callerUid});
   await deleteEmergencies(uid);
   // Before the chats, because they decide which files other people may keep.
   await finishAll([deleteOwnedMedia(uid, chatPeople), leaveSharedMedia(uid)]);
   await finishAll([
+    // Retired feature records remain subject to complete account deletion; no external billing service is loaded.
+    db.collection("fitnessAiBilling").doc(uid).delete(),
+    db.collection("fitnessAiLimits").doc("user-" + uid).delete(),
     db.recursiveDelete(db.collection("safetyPlans").doc(uid)),
     db.recursiveDelete(db.collection("supportRequests").doc(uid)),
     db.recursiveDelete(db.collection("accountKeysets").doc(uid)),
@@ -386,7 +387,7 @@ async function eraseAccount(uid, {target, usernames, role, callerUid}) {
 
 // Lets an admin remove one non-protected account and all records that identify it.
 exports.adminDeleteAccount = onCall({
-  enforceAppCheck: true, secrets: [stripeKey, ...mediaTickets.objectStore.secrets], timeoutSeconds: 540,
+  enforceAppCheck: true, secrets: [...mediaTickets.objectStore.secrets], timeoutSeconds: 540,
 }, async (request) => {
   const {caller} = await requireAdmin(request);
   const uid = text(request.data?.uid, 128);

@@ -276,3 +276,13 @@ test("a file shared with the deleted account loses every access field of that ac
     allowed_users: ["friend"], wrapped_keys: {friend: "a"}, account_wrapped_keys: {friend: {}},
     device_wrapped_keys: {"friend--p": "a"}});
 });
+
+
+test("retired coaching account records are erased without an external billing client", async () => {
+  const f = setup();
+  f.records.set("fitnessAiBilling/target", {customerId: "retired-fixture"});
+  f.records.set("fitnessAiLimits/user-target", {count: 2});
+  await f.remove();
+  assert.equal(f.records.has("fitnessAiBilling/target"), false);
+  assert.equal(f.records.has("fitnessAiLimits/user-target"), false);
+});

@@ -49,9 +49,6 @@ Object.assign(exports, require("./src/checkIns"));
 Object.assign(exports, require("./src/connections"));
 Object.assign(exports, require("./src/liveLocationExpiry"));
 Object.assign(exports, require("./src/nutritionFoods"));
-const fitnessAi = require("./src/fitnessAi");
-exports.fitnessAiBilling = fitnessAi.fitnessAiBilling;
-exports.fitnessAiCoach = fitnessAi.fitnessAiCoach;
 const syncInvalidations = require("./src/syncInvalidations");
 Object.entries(syncInvalidations).filter(([name]) => name !== "_test" && name !== "invalidate")
     .forEach(([name, value]) => { exports[name] = value; });

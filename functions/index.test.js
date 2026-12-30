@@ -121,7 +121,7 @@ test("deployment keeps the existing callable endpoint names", () => {
     "mediaUpdateAccess", "mediaShareInChat", "mediaUpdateDeviceKeys", "mediaUpdateEvidence", "mediaDelete", "staffSupportRequest",
     "notifyConversationUpdate", "safetySupportContact", "safetySupportAdmin", "conversationAddParticipant",
     "conversationRemoveParticipant", "conversationLeave", "conversationRequestStaff", "staffShift", "conversationStaffChoice", "syncStaffShiftNotices", "assignSupportQueue", "supportQueueSweep", "conversationPrepareKeys", "supportTicketsPrepare", "staffSupportClose", "nutritionFoodSearch",
-    "fitnessAiBilling", "fitnessAiCoach", "syncSafetyPlanInvalidation", "syncMediaInvalidation", "syncConversationInvalidation",
+    "syncSafetyPlanInvalidation", "syncMediaInvalidation", "syncConversationInvalidation",
     "syncConversationDeviceKeyInvalidation", "syncAccountInvalidation",
     "emailOnFriendInviteClaimed", "emailOnLiveLocationSession", "checkExpiringLocationShares",
     "emailOnConversationUpdated", "emailOnSafetyPlanUpdated", "emailOnAppRelease",
@@ -500,4 +500,13 @@ test("release version check blocks accidental downgrades unless reset is explici
     /retry must use the same APK/,
   );
   assert.doesNotThrow(() => assertPublishableVersion(current, resetRelease, { allowVersionReset: true }));
+});
+
+
+test("retired coaching and billing cannot be called and Stripe is not a runtime dependency", () => {
+  const api = require("./index");
+  assert.equal(api.fitnessAiBilling, undefined);
+  assert.equal(api.fitnessAiCoach, undefined);
+  assert.equal(require("./package.json").dependencies.stripe, undefined);
+  assert.equal(require("./package-lock.json").packages["node_modules/stripe"], undefined);
 });
