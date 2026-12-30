@@ -233,6 +233,15 @@ class SessionSecureSharingDeepTest {
             f.await { !f.runtime.state.busy }
             verify(f.secureDocuments).revokeAllRecipients("shared-1", "owner")
 
+            // A failed removal never looks like success, and the person stays listed.
+            f.runtime.state.sharedEntryRecipients = mapOf("shared-1" to listOf("peer1"))
+            org.mockito.Mockito.doAnswer { error("offline") }.`when`(f.secureDocuments).revokeAllRecipients("shared-1", "owner")
+            sharing.shareWithFriends(sharedEntry, emptyList()) { completed++ }
+            f.await { !f.runtime.state.busy }
+            assertEquals(2, completed)
+            assertEquals("share_access_not_removed error_reason_unknown", f.runtime.state.message)
+            assertEquals(listOf("peer1"), f.runtime.state.sharedEntryRecipients["shared-1"])
+
             // syncEditedSharedEntry & syncSharedItemsForConversation & shareLiveLocation
             f.runtime.state.sharedEntryRecipients = mapOf("shared-1" to listOf("peer1"))
             sharing.syncEditedSharedEntry(sharedEntry)

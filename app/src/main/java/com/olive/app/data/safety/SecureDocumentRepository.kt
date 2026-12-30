@@ -104,18 +104,35 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
     }
 
     /**
-     * Revokes a recipient's access to a shared entry.
-     * Deletes their wrapped AES key and removes them from the Firestore security rules array.
+     * Revokes a recipient's access to a shared entry. Removes them from the readers together with every copy of the
+     * key made for them, including the account recovery copy, which the rules only allow for current readers.
      *
      * @param entryId ID of the private entry to remove the recipient from.
      * @param recipientUid Account losing access to the entry.
      */
     suspend fun revokeAccessToEntry(entryId: String, recipientUid: String) {
-        firestore.collection("privateEntries").document(entryId).update(
-            "wrappedKeys.${recipientUid}", FieldValue.delete(),
-            "allowedUsers", FieldValue.arrayRemove(recipientUid),
-            "updatedAt", FieldValue.serverTimestamp()
-        ).await()
+        val documentRef = firestore.collection("privateEntries").document(entryId)
+        try {
+            documentRef.get().await()
+        } catch (error: FirebaseFirestoreException) {
+            // A trashed entry has no cloud record left, so nobody can open it. The rules refuse to read a missing one.
+            if (error.meansNoRecord) return
+            throw error
+        }
+        firestore.runTransaction { transaction ->
+            val snapshot = transaction.get(documentRef)
+            fun keysWithoutRecipient(field: String) = (snapshot.get(field) as? Map<*, *>)?.filterKeys { key ->
+                key != recipientUid && !key.toString().startsWith("$recipientUid--")
+            }
+            val updates = buildMap<String, Any> {
+                for (field in listOf("wrappedKeys", "deviceWrappedKeys", "accountWrappedKeys")) {
+                    keysWithoutRecipient(field)?.let { put(field, it) }
+                }
+                put("allowedUsers", (snapshot.get("allowedUsers") as? List<*>).orEmpty() - recipientUid)
+                put("updatedAt", FieldValue.serverTimestamp())
+            }
+            transaction.update(documentRef, updates)
+        }.await()
     }
 
     /**
@@ -224,17 +241,14 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
      */
     suspend fun revokeAllRecipients(entryId: String, ownerUid: String) {
         val documentRef = firestore.collection("privateEntries").document(entryId)
-        try {
-            val snapshot = documentRef.get().await()
-            if (snapshot.exists() && snapshot.getString("ownerUid") == ownerUid) {
-                documentRef.delete().await()
-            }
+        val snapshot = try {
+            documentRef.get().await()
         } catch (error: FirebaseFirestoreException) {
-            if (error.code !in setOf(
-                    FirebaseFirestoreException.Code.PERMISSION_DENIED,
-                    FirebaseFirestoreException.Code.NOT_FOUND,
-                )) throw error
+            // An entry that was never shared has no cloud record, and the rules refuse to read a missing one.
+            if (error.meansNoRecord) return
+            throw error
         }
+        if (snapshot.exists() && snapshot.getString("ownerUid") == ownerUid) documentRef.delete().await()
     }
 
     /**
@@ -255,10 +269,7 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
         val snapshot = try {
             documentRef.get().await()
         } catch (error: FirebaseFirestoreException) {
-            if (error.code in setOf(
-                    FirebaseFirestoreException.Code.PERMISSION_DENIED,
-                    FirebaseFirestoreException.Code.NOT_FOUND,
-                )) return
+            if (error.meansNoRecord) return
             throw error
         }
         val existingAllowed = (snapshot.get("allowedUsers") as? List<*>)
@@ -990,6 +1001,10 @@ private fun JSONObject.toDocument(viewerUid: String, id: String): SafetyDocument
         chatOnly = optBoolean("chatOnly"),
     )
 }
+
+/** The rules refuse to read a record that does not exist, so both answers mean that there is none. */
+private val FirebaseFirestoreException.meansNoRecord
+    get() = code == FirebaseFirestoreException.Code.PERMISSION_DENIED || code == FirebaseFirestoreException.Code.NOT_FOUND
 
 private const val MAX_ID_LENGTH = 160
 private const val MAX_INDEXED_ALLOWED_USERS = 200

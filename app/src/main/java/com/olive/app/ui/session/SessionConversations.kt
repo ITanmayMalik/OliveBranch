@@ -521,7 +521,12 @@ internal class SessionConversations(
             with(state) {
                 val conversation = activeConversation ?: return
                 if (chat.deliveryStatus != MessageDeliveryStatus.SENT) return
-                messaging.runMessagingAction(runtime.application.getString(R.string.fb_errchat_unsend)) { _, device, _ ->
+                val sharesItem = chat.body.substringBefore(":") in setOf("SHARED_MEDIA", "SHARED_NOTE", "SHARED_INCIDENT")
+                messaging.runMessagingAction(
+                    runtime.application.getString(
+                        if (sharesItem) R.string.share_access_not_removed else R.string.fb_errchat_unsend,
+                    ),
+                ) { _, device, _ ->
                     secureSharing.revokeIfShared(chat, conversation, device.uid)
                     checkNotNull(secureChatRepository) {
                         runtime.application.getString(R.string.secure_messaging_unavailable)

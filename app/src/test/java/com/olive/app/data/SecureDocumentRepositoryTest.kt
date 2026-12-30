@@ -15,6 +15,7 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.*
 import org.robolectric.RobolectricTestRunner
 import java.security.KeyPairGenerator
 
@@ -110,6 +111,42 @@ class SecureDocumentRepositoryTest {
             assertEquals(listOf("owner", "reader", "added"), afterOwner["allowedUsers"])
             assertEquals(setOf("owner", "reader"), (afterOwner["accountWrappedKeys"] as Map<*, *>).keys)
         }
+    }
+
+    @Test
+    fun revokingAReaderRemovesEveryKeyCopyMadeForThem() = runBlocking<Unit> {
+        TestAndroidKeyStore.install().use {
+            val database = FirestoreTestDriver()
+            val people = listOf("owner", "reader", "other")
+            database.records["privateEntries/note"] = mapOf(
+                "id" to "note", "ownerUid" to "owner", "ciphertext" to "encrypted", "createdAt" to 1L,
+                "wrappedKeys" to people.associateWith { "key" }, "allowedUsers" to people,
+                "deviceWrappedKeys" to people.associate { "$it--phone" to "key" },
+                "accountWrappedKeys" to people.associateWith { mapOf("wrappedKey" to "key") },
+            )
+            SecureDocumentRepository(database.db).revokeAccessToEntry("note", "reader")
+            val saved = database.records.getValue("privateEntries/note")
+            val left = setOf("owner", "other")
+            assertEquals(left.toList(), saved["allowedUsers"])
+            assertEquals(left, (saved["wrappedKeys"] as Map<*, *>).keys)
+            assertEquals(left, (saved["accountWrappedKeys"] as Map<*, *>).keys)
+            assertEquals(setOf("owner--phone", "other--phone"), (saved["deviceWrappedKeys"] as Map<*, *>).keys)
+            assertEquals("encrypted", saved["ciphertext"])
+        }
+    }
+
+    @Test
+    fun revokingAnEntryWhoseCloudRecordIsGoneIsAlreadyDone() = runBlocking<Unit> {
+        val firestore = mock(com.google.firebase.firestore.FirebaseFirestore::class.java, RETURNS_DEEP_STUBS)
+        fun answer(code: com.google.firebase.firestore.FirebaseFirestoreException.Code) =
+            `when`(firestore.collection("privateEntries").document("note").get()).thenReturn(
+                com.google.android.gms.tasks.Tasks.forException(com.google.firebase.firestore.FirebaseFirestoreException("no", code)),
+            )
+        answer(com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED)
+        SecureDocumentRepository(firestore).revokeAccessToEntry("note", "reader")
+        // Without an answer nobody knows, so the person is told that it failed.
+        answer(com.google.firebase.firestore.FirebaseFirestoreException.Code.UNAVAILABLE)
+        assertTrue(runCatching { SecureDocumentRepository(firestore).revokeAccessToEntry("note", "reader") }.isFailure)
     }
 
     @Test

@@ -111,6 +111,20 @@ class SessionPrivateNotesTest {
     }
 
     @Test
+    fun trashingASharedNoteSaysWhenAccessWasNotRemoved() = runBlocking<Unit> {
+        SessionRuntimeFixture().use { f ->
+            f.runtime.state.page = SafePage.Notes
+            save(f, "Shared", "Body")
+            f.await { !f.runtime.state.busy }
+            val id = f.runtime.state.privateEntries.single().id
+            org.mockito.Mockito.doAnswer { error("offline") }.`when`(f.secureDocuments).revokeAllRecipients(id, "owner")
+            f.runtime.state.sharedEntryRecipients = mapOf(id to listOf("friend"))
+            f.runtime.notes.trashPrivateEntry(id)
+            f.await { f.runtime.state.message.orEmpty().startsWith("share_access_not_removed") }
+        }
+    }
+
+    @Test
     fun emptyOverlongAndStaleScreenSubmissionsNeverWritePrivateEntries() {
         SessionRuntimeFixture().use { f ->
             f.runtime.state.page = SafePage.Notes

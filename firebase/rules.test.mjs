@@ -1316,6 +1316,16 @@ test('a person a note was shared with can add chat members but never touch exist
   // The owner brings an escalated admin in.
   await assertSucceeds(updateDoc(doc(owner,`privateEntries/${id}`),{...withAdmin,
     accountWrappedKeys:{...entry.accountWrappedKeys,'tamper-staff':wrapper('staff-recovery'),'tamper-admin':wrapper('admin-recovery')}}));
+  // SecureDocumentRepository.revokeAccessToEntry: a reader who has a recovery copy leaves with all their keys. Older
+  // apps leave the recovery copy behind, which is refused.
+  const ownerTarget=doc(owner,`privateEntries/${id}`);
+  await updateDoc(ownerTarget,{deviceWrappedKeys:{...entry.deviceWrappedKeys,'tamper-staff--phone':'staff-phone'}});
+  const withoutStaff={wrappedKeys:{'tamper-owner':'owner-key','tamper-admin':'admin-key'},
+    deviceWrappedKeys:entry.deviceWrappedKeys,allowedUsers:['tamper-owner','tamper-admin'],updatedAt:serverTimestamp()};
+  await assertFails(updateDoc(ownerTarget,withoutStaff));
+  await assertSucceeds(updateDoc(ownerTarget,{...withoutStaff,
+    accountWrappedKeys:{'tamper-owner':wrapper('owner-recovery'),'tamper-admin':wrapper('admin-recovery')}}));
+  await assertFails(getDoc(target));
   // The owner may still replace every key and remove people.
   await assertSucceeds(setDoc(doc(owner,`privateEntries/${id}`),{...entry,ciphertext:'edited',
     wrappedKeys:{'tamper-owner':'new-owner-key'},deviceWrappedKeys:{},accountWrappedKeys:{},allowedUsers:['tamper-owner']}));

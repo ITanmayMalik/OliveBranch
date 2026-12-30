@@ -17,6 +17,8 @@ import com.olive.app.ui.users.user.location.LocationMapController
 import com.olive.app.security.KeyManager
 import com.olive.app.ui.users.shared.navigation.SessionScreen
 import kotlinx.coroutines.CancellationException
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -515,6 +517,8 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                 val documents = secureDocumentRepository ?: return
                 val repository = messagingRepository ?: return
                 val token = epoch
+                val removesReader = (sharedEntryRecipients[entry.id].orEmpty() - selectedFriends.map { it.uid }.toSet())
+                    .any { it != device.uid }
                 busy = true
                 message = null
                 scope.launch {
@@ -565,11 +569,32 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                         throw cancelled
                     } catch (error: Exception) {
                         if (epoch == token) {
-                            message = entryShareFailure(error)
+                            message = if (removesReader || selectedFriends.isEmpty()) {
+                                application.errorWithReason(R.string.share_access_not_removed, error)
+                            } else entryShareFailure(error)
                         }
                     } finally {
                         if (epoch == token) busy = false
                     }
+                }
+            }
+        }
+    }
+
+    /** Removes every reader of a note moved to the trash, and says so when they may still be able to open it. */
+    fun revokeTrashedEntry(entryId: String, uid: String) = with(runtime) {
+        val token = epoch
+        val wasShared = state.sharedEntryRecipients[entryId].orEmpty().any { it != uid }
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { secureDocumentRepository?.revokeAllRecipients(entryId, uid) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                // Wait for the trash result, so its message does not cover this one.
+                while (epoch == token && state.busy) delay(50.milliseconds)
+                if (wasShared && epoch == token) {
+                    state.message = application.errorWithReason(R.string.share_access_not_removed, failure)
                 }
             }
         }

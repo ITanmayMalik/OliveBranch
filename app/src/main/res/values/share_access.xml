@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_access_not_removed">This did not work. People you shared this with may still be able to open it.</string>
+</resources>
