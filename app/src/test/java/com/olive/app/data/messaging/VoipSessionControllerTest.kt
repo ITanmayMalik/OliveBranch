@@ -24,7 +24,8 @@ class VoipSessionControllerTest {
         val call = controller.startAndJoin(
             name = "Support",
             callerId = "caller-1",
-            participantIds = listOf("user-2")
+            participantIds = listOf("user-2"),
+            conversationId = "chat",
         )
 
         assertEquals("call-1", call.callId)
@@ -96,7 +97,7 @@ class VoipSessionControllerTest {
     fun remoteRoomClosureReturnsTheOtherPhoneToIdle() = runBlocking {
         val audio = FakeLiveKitAudioSession()
         val controller = VoipSessionController(apiManager(mutableListOf()), audio, TestCallKeys())
-        controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
 
         audio.disconnectRemotely()
 
@@ -107,7 +108,7 @@ class VoipSessionControllerTest {
     fun remoteParticipantJoinChangesTheCallFromRingingToConnected() = runBlocking {
         val audio = FakeLiveKitAudioSession()
         val controller = VoipSessionController(apiManager(mutableListOf()), audio, TestCallKeys(), elapsedRealtime = { 1000L })
-        controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
 
         audio.remoteParticipantCount(1)
 
@@ -122,7 +123,7 @@ class VoipSessionControllerTest {
         var clock = 1000L
         val audio = FakeLiveKitAudioSession()
         val controller = VoipSessionController(apiManager(mutableListOf()), audio, TestCallKeys(), elapsedRealtime = { clock })
-        controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
         audio.remoteParticipantCount(1)
         clock = 61000L
         controller.setMicrophoneMuted(true)
@@ -140,7 +141,7 @@ class VoipSessionControllerTest {
 
         val failure = assertThrows(IllegalStateException::class.java) {
             runBlocking {
-                controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+                controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
             }
         }
 
@@ -177,11 +178,11 @@ class VoipSessionControllerTest {
     fun cannotStartSecondCallWhileOneIsActive() = runBlocking {
         val requests = mutableListOf<Request>()
         val controller = VoipSessionController(apiManager(requests), FakeLiveKitAudioSession(), TestCallKeys())
-        controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
 
         assertThrows(IllegalStateException::class.java) {
             runBlocking {
-                controller.startAndJoin("Other", "caller-1", listOf("user-3"))
+                controller.startAndJoin("Other", "caller-1", listOf("user-3"), conversationId = "chat")
             }
         }
 
@@ -196,7 +197,7 @@ class VoipSessionControllerTest {
     fun microphoneOrSpeakerFailureIsVisibleAndTheCallCarriesOn() = runBlocking {
         val audio = FakeLiveKitAudioSession(muteFailure = IllegalStateException("Microphone unavailable"))
         val controller = VoipSessionController(apiManager(mutableListOf()), audio, TestCallKeys())
-        val call = controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        val call = controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
 
         val failure = assertThrows(IllegalStateException::class.java) {
             runBlocking { controller.setMicrophoneMuted(true) }
@@ -226,7 +227,7 @@ class VoipSessionControllerTest {
         val requests = mutableListOf<Request>()
         val audio = FakeLiveKitAudioSession(muteFailure = IllegalStateException("Call is no longer active"))
         val controller = VoipSessionController(apiManager(requests), audio, TestCallKeys())
-        controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
         runCatching { controller.setMicrophoneMuted(true) }
 
         controller.dismiss()
@@ -241,7 +242,7 @@ class VoipSessionControllerTest {
     fun disconnectFailureIsVisibleAndCanBeRetried() = runBlocking {
         val audio = FakeLiveKitAudioSession(disconnectFailure = IllegalStateException("Socket close failed"))
         val controller = VoipSessionController(apiManager(mutableListOf()), audio, TestCallKeys())
-        val call = controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        val call = controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
 
         val failure = assertThrows(IllegalStateException::class.java) {
             runBlocking { controller.leaveCall() }
@@ -278,7 +279,7 @@ class VoipSessionControllerTest {
 
         val failure = assertThrows(VoipApiException::class.java) {
             runBlocking {
-                controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+                controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
             }
         }
 
@@ -292,7 +293,7 @@ class VoipSessionControllerTest {
         val requests = mutableListOf<Request>()
         val audio = FakeLiveKitAudioSession()
         val controller = VoipSessionController(apiManager(requests, deleteStatus = 503), audio, TestCallKeys())
-        val call = controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        val call = controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
 
         val failure = assertThrows(VoipApiException::class.java) {
             runBlocking { controller.endCall() }
@@ -308,7 +309,7 @@ class VoipSessionControllerTest {
         val requests = mutableListOf<Request>()
         val audio = FakeLiveKitAudioSession()
         val controller = VoipSessionController(apiManager(requests, deleteStatus = 409), audio, TestCallKeys())
-        controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
 
         controller.endCall()
 

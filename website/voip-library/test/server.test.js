@@ -13,12 +13,20 @@ function createDependencies() {
             callerId: 'alice',
             callerName: 'Alice',
             name: 'Support',
+            conversationId: 'conversation-1',
             callKey: KEY,
             status: 'active',
             participants: {
                 bob: { status: 'accepted' },
                 carol: { status: 'pending' }
             }
+        }]
+    ]);
+    const conversations = new Map([
+        ['conversation-1', {
+            type: 'GROUP',
+            participantIds: ['alice', 'bob', 'carol', 'missing-user'],
+            participantUsernames: { alice: 'alice_real', bob: 'bob_real', carol: 'carol_real' }
         }]
     ]);
     const invitations = [];
@@ -115,6 +123,9 @@ function createDependencies() {
 
     return {
         calls,
+        conversations,
+        loadConversation: async (id) => conversations.get(id) ?? null,
+        loadUsername: async (uid) => `${uid}_account`,
         invitations,
         endedRooms,
         deviceTokens,
@@ -124,6 +135,7 @@ function createDependencies() {
                 'token-alice': { uid: 'alice', email: 'alice@example.test' },
                 'token-bob': { uid: 'bob' },
                 'token-carol': { uid: 'carol' },
+                'token-staff': { uid: 'alice', role: 'STAFF' },
                 'token-outsider': { uid: 'outsider' }
             };
             return identities[token] ?? null;
@@ -223,8 +235,8 @@ test('legacy call-signaling routes persist calls and bind user IDs to Firebase i
         assert.deepEqual(await created.json(), {
             callId: 'new-call',
             callerId: 'alice',
-            name: 'Product help',
-            callerName: 'Alice',
+            name: 'carol_real',
+            callerName: 'alice_real',
             conversationId: 'conversation-1',
             callKey: KEY,
             status: 'active',
@@ -243,7 +255,7 @@ test('legacy call-signaling routes persist calls and bind user IDs to Firebase i
             recipientId: 'carol',
             callId: 'new-call',
             callerId: 'alice',
-            callName: 'Alice'
+            callName: 'alice_real'
         }]);
 
         const invitations = await fetch(
@@ -254,7 +266,7 @@ test('legacy call-signaling routes persist calls and bind user IDs to Firebase i
             invitations: [{
                 callId: 'new-call',
                 callerId: 'alice',
-                name: 'Alice',
+                name: 'alice_real',
                 status: 'pending'
             }]
         });
@@ -602,4 +614,110 @@ test('a call needs a key name, and one started without encryption gives out no r
     const token = await post('/calls/token', { callId: 'call-1' });
     assert.equal(token.status, 409);
     assert.equal((await token.json()).error.code, 'call_not_encrypted');
+});
+
+const NEW_CALL = {
+    name: 'Mom', callerId: 'alice', callerName: 'Mom', conversationId: 'conversation-1',
+    callKey: KEY, encryption: 1, participantIds: ['bob']
+};
+
+async function client(context, dependencies) {
+    const baseUrl = await startTestServer(context, dependencies);
+    return async (path, token, body) => {
+        const response = await fetch(`${baseUrl}${path}`, {
+            method: 'POST',
+            headers: authorized(token, { 'content-type': 'application/json' }),
+            body: JSON.stringify({ encryption: 1, ...body })
+        });
+        const json = await response.json();
+        return { status: response.status, code: json.error?.code, json };
+    };
+}
+
+test('a call starts only between current members of an open personal chat', async (context) => {
+    const dependencies = createDependencies();
+    const post = await client(context, dependencies);
+    const chat = dependencies.conversations.get('conversation-1');
+    const members = { ...chat };
+    const refused = [
+        ['someone else\'s chat', { participantIds: ['bob', 'carol'] }],
+        ['an invitee outside the chat', { participantIds: ['alice', 'carol'] }],
+        ['a closed chat', { closedAt: 1 }],
+        ['a support ticket', { type: 'SUPPORT' }],
+        ['a chat without members', { participantIds: undefined }]
+    ];
+    for (const [label, change] of refused) {
+        dependencies.conversations.set('conversation-1', { ...members, ...change });
+        const result = await post('/api/calls', 'token-alice', NEW_CALL);
+        assert.deepEqual([result.status, result.code], [403, 'not_chat_member'], label);
+    }
+    dependencies.conversations.set('conversation-1', members);
+    for (const conversationId of ['direct', 'missing']) {
+        const result = await post('/api/calls', 'token-alice', { ...NEW_CALL, conversationId });
+        assert.deepEqual([result.status, result.code], [403, 'not_chat_member'], conversationId);
+    }
+    const staff = await post('/api/calls', 'token-staff', NEW_CALL);
+    assert.deepEqual([staff.status, staff.code], [403, 'role_not_allowed']);
+    assert.equal(dependencies.calls.has('new-call'), false);
+    assert.equal(dependencies.invitations.length, 0);
+
+    // The oldest one to one chats have no type.
+    dependencies.conversations.set('conversation-1', { ...members, type: undefined, participantIds: ['alice', 'bob'] });
+    assert.equal((await post('/api/calls', 'token-alice', NEW_CALL)).status, 201);
+});
+
+test('the shown names come from the chat or the account, never from the phone', async (context) => {
+    const dependencies = createDependencies();
+    const post = await client(context, dependencies);
+    const started = await post('/api/calls', 'token-alice', NEW_CALL);
+    assert.deepEqual([started.json.callerName, started.json.name], ['alice_real', 'bob_real']);
+    assert.equal(dependencies.invitations[0].callName, 'alice_real');
+
+    dependencies.conversations.get('conversation-1').participantUsernames = { alice: 'alice', bob: ' ' };
+    const unnamed = await post('/api/calls', 'token-alice', NEW_CALL);
+    assert.deepEqual([unnamed.json.callerName, unnamed.json.name], ['alice_account', 'Private call']);
+    assert.equal(dependencies.invitations[1].callName, 'alice_account');
+});
+
+test('someone removed from the chat cannot answer, rejoin, get a token or be rung again', async (context) => {
+    const dependencies = createDependencies();
+    const post = await client(context, dependencies);
+    const chat = dependencies.conversations.get('conversation-1');
+    const call = dependencies.calls.get('call-1');
+    const status = (result) => [result.status, result.code];
+
+    chat.participantIds = ['alice', 'bob'];
+    assert.deepEqual(status(await post('/api/calls/call-1/accept', 'token-carol', { userId: 'carol' })), [403, 'not_chat_member']);
+    assert.equal(call.participants.carol.status, 'pending');
+    assert.deepEqual(status(await post('/notifications/send', 'token-alice', { callId: 'call-1', recipientId: 'carol' })),
+        [403, 'not_chat_member']);
+    assert.equal(dependencies.invitations.length, 0);
+    call.participants.carol = { status: 'declined' };
+    assert.deepEqual(status(await post('/api/calls/call-1/rejoin', 'token-carol', {})), [403, 'not_chat_member']);
+    call.participants.carol = { status: 'accepted' };
+    assert.deepEqual(status(await post('/calls/token', 'token-carol', { callId: 'call-1' })), [403, 'not_chat_member']);
+
+    // The people still in the chat are not affected, and leaving always works.
+    assert.equal((await post('/calls/token', 'token-bob', { callId: 'call-1' })).status, 200);
+    assert.equal((await post('/api/calls/call-1/leave', 'token-carol', {})).status, 200);
+    assert.equal((await post('/api/calls/call-1/decline', 'token-carol', { userId: 'carol' })).status, 409);
+});
+
+test('when the chat cannot be read nobody starts or enters a call, and leaving still works', async (context) => {
+    const dependencies = createDependencies();
+    dependencies.loadConversation = async () => { throw new Error('Firestore unavailable'); };
+    const post = await client(context, dependencies);
+    for (const [path, token, body] of [
+        ['/api/calls', 'token-alice', NEW_CALL],
+        ['/api/calls/call-1/accept', 'token-carol', { userId: 'carol' }],
+        ['/calls/token', 'token-bob', { callId: 'call-1' }]
+    ]) {
+        const result = await post(path, token, body);
+        assert.deepEqual([result.status, result.code], [503, 'chat_check_failed'], path);
+    }
+    // The invitation is still there, so answering can be tried again.
+    assert.equal(dependencies.calls.get('call-1').participants.carol.status, 'pending');
+    dependencies.calls.get('call-1').participants.carol = { status: 'declined' };
+    assert.equal((await post('/api/calls/call-1/rejoin', 'token-carol', {})).status, 503);
+    assert.equal((await post('/api/calls/call-1/leave', 'token-bob', {})).status, 200);
 });

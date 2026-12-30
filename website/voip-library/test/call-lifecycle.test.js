@@ -40,7 +40,8 @@ test('Firebase adapters verify Firebase ID tokens and map invalid-token errors t
                 return { uid: token };
             }
         },
-        messaging: {}
+        messaging: {},
+        firestore: {}
     });
 
     assert.deepEqual(await adapters.verifyIdToken('alice'), { uid: 'alice' });
@@ -62,7 +63,8 @@ test('Firebase adapters reject missing invitee accounts', async () => {
                 return { uid };
             }
         },
-        messaging: {}
+        messaging: {},
+        firestore: {}
     });
 
     assert.equal(await adapters.verifyUserIds(['bob']), true);
@@ -81,7 +83,8 @@ test('Firebase adapters send call invitations to registered recipient tokens', a
                 sentMessages.push(message);
                 return { successCount: 2, failureCount: 0 };
             }
-        }
+        },
+        firestore: {}
     });
 
     const result = await adapters.sendInvitation({
@@ -108,7 +111,8 @@ test('Firebase adapters report missing notification registrations', async () => 
     const adapters = createFirebaseAdapters({
         database: fakeDatabase({}),
         auth: { async verifyIdToken() { return { uid: 'alice' }; } },
-        messaging: { async sendEachForMulticast() { throw new Error('Must not send'); } }
+        messaging: { async sendEachForMulticast() { throw new Error('Must not send'); } },
+        firestore: {}
     });
 
     await assert.rejects(

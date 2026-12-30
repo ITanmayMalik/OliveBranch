@@ -34,6 +34,8 @@ async function main() {
         callStore: firebase.callStore,
         verifyIdToken: firebase.verifyIdToken,
         verifyUserIds: firebase.verifyUserIds,
+        loadConversation: firebase.loadConversation,
+        loadUsername: firebase.loadUsername,
         liveKit,
         sendInvitation: firebase.sendInvitation
     });

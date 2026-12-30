@@ -6,8 +6,8 @@ const { getParticipantStatus } = require('./calls');
 const MAX_BODY_BYTES = 16 * 1024;
 
 class ApiError extends Error {
-    constructor(status, code, message) {
-        super(message);
+    constructor(status, code, message, options) {
+        super(message, options);
         this.status = status;
         this.code = code;
     }
@@ -116,6 +116,37 @@ function toApiCall(call) {
     };
 }
 
+// Only Users and Safe Contacts have calls in the app. The role claim is set on the server, and as everywhere else an
+// account without one is a personal account.
+function requireCallRole(identity) {
+    if (!['USER', 'SAFE_CONTACT'].includes(identity.role || 'USER')) {
+        throw new ApiError(403, 'role_not_allowed', 'This account cannot use calls');
+    }
+}
+
+// The chat decides who may take part in its calls, never the phone. A chat that is missing, closed or a support ticket
+// gets the same answer as somebody else's chat.
+async function requireChatMembers(loadConversation, conversationId, userIds) {
+    let chat;
+    try {
+        chat = await loadConversation(conversationId);
+    } catch (error) {
+        throw new ApiError(503, 'chat_check_failed', 'The chat could not be checked. Try again', { cause: error });
+    }
+    const members = Array.isArray(chat?.participantIds) ? chat.participantIds : [];
+    const type = chat?.type ?? 'DIRECT';
+    if (!chat || chat.closedAt || !['DIRECT', 'GROUP'].includes(type) || !userIds.every((id) => members.includes(id))) {
+        throw new ApiError(403, 'not_chat_member', 'Everyone in the call must belong to this open chat');
+    }
+    return chat;
+}
+
+function chatName(chat, userId) {
+    const name = chat.participantUsernames?.[userId];
+    // The app's Functions store the account ID when a username is missing. It is not a name to show.
+    return typeof name === 'string' && name.trim() !== userId ? name.trim() : '';
+}
+
 function decodeCallId(encodedCallId) {
     try {
         return decodeURIComponent(encodedCallId);
@@ -128,6 +159,8 @@ function createApiServer({
     callStore,
     verifyIdToken,
     verifyUserIds,
+    loadConversation,
+    loadUsername,
     liveKit,
     sendInvitation,
     logger = console
@@ -135,6 +168,8 @@ function createApiServer({
     if (!callStore) throw new TypeError('callStore is required');
     if (typeof verifyIdToken !== 'function') throw new TypeError('verifyIdToken is required');
     if (typeof verifyUserIds !== 'function') throw new TypeError('verifyUserIds is required');
+    if (typeof loadConversation !== 'function') throw new TypeError('loadConversation is required');
+    if (typeof loadUsername !== 'function') throw new TypeError('loadUsername is required');
     if (!liveKit || typeof liveKit.issueToken !== 'function') {
         throw new TypeError('liveKit.issueToken is required');
     }
@@ -148,6 +183,10 @@ function createApiServer({
             }
 
             const identity = await authenticate(request, verifyIdToken);
+            // Checked again each time somebody enters a room, because they may have left the chat since the call started. If
+            // the chat cannot be read, entering is refused too: the phone needs the same chat for the call's key.
+            const requireStillInChat = (call, userId = identity.uid) =>
+                requireChatMembers(loadConversation, call.conversationId, [userId]);
             const expireCall = async (callId) => {
                 if (typeof callStore.expireCall === 'function') await callStore.expireCall(callId);
             };
@@ -168,8 +207,7 @@ function createApiServer({
                 const body = await readJson(request);
                 requireEncryption(body);
                 const callerId = requireIdentifier(body.callerId, 'callerId');
-                const name = requireIdentifier(body.name, 'name');
-                const callerName = requireIdentifier(body.callerName || body.name, 'callerName');
+                requireIdentifier(body.name, 'name');
                 const conversationId = requireIdentifier(body.conversationId, 'conversationId');
                 const callKey = requireIdentifier(body.callKey, 'callKey');
                 if (!/^[A-Za-z0-9-]{16,64}$/.test(callKey)) {
@@ -178,6 +216,7 @@ function createApiServer({
                 if (callerId !== identity.uid) {
                     throw new ApiError(403, 'identity_mismatch', 'callerId must match the authenticated user');
                 }
+                requireCallRole(identity);
                 if (!Array.isArray(body.participantIds) || body.participantIds.length === 0) {
                     throw new ApiError(400, 'invalid_request', 'At least one participant is required');
                 }
@@ -194,6 +233,9 @@ function createApiServer({
                         'participantIds must be unique and cannot include the caller'
                     );
                 }
+                const chat = await requireChatMembers(
+                    loadConversation, conversationId, [identity.uid, ...participantIds]
+                );
                 if (!await verifyUserIds(participantIds)) {
                     throw new ApiError(
                         400,
@@ -201,6 +243,10 @@ function createApiServer({
                         'Every participant must be an existing Firebase user'
                     );
                 }
+
+                // Names come from the chat, so nobody can ring under another person's name.
+                const callerName = chatName(chat, identity.uid) || await loadUsername(identity.uid) || 'Private call';
+                const name = participantIds.map((id) => chatName(chat, id)).filter(Boolean).join(', ') || 'Private call';
 
                 const call = await callStore.createCall(name, {
                     callerId: identity.uid,
@@ -257,6 +303,12 @@ function createApiServer({
                     await callStore.refuseOutdated(callId, identity.uid);
                     requireEncryption(body);
                 }
+                if (invitationMatch[2] === 'accept') {
+                    const invited = await callStore.getCall(callId);
+                    if (invited && getParticipantStatus(invited, identity.uid) === 'pending') {
+                        await requireStillInChat(invited);
+                    }
+                }
                 const call = await callStore.respondToInvitation(
                     callId,
                     identity.uid,
@@ -305,6 +357,7 @@ function createApiServer({
                 if (!wasMember) {
                     throw new ApiError(403, 'not_call_member', 'Only a previous call member can rejoin');
                 }
+                await requireStillInChat(call);
                 const updated = await callStore.rejoinCall(callId, identity.uid);
                 if (!updated) {
                     throw new ApiError(
@@ -330,6 +383,8 @@ function createApiServer({
                 if (getParticipantStatus(currentCall, identity.uid) !== 'accepted') {
                     throw new ApiError(403, 'not_a_call_member', 'User is not an accepted call participant');
                 }
+
+                await requireStillInChat(currentCall);
 
                 const roomName = `call-${callId}`;
                 return sendJson(response, 200, {
@@ -395,6 +450,8 @@ function createApiServer({
                     throw new ApiError(403, 'invalid_recipient', 'Recipient is not a pending call participant');
                 }
 
+                await requireStillInChat(call);
+                await requireStillInChat(call, recipientId);
                 const delivery = await sendInvitation({
                     recipientId,
                     callId,
@@ -436,6 +493,7 @@ function createApiServer({
             });
         } catch (error) {
             if (error instanceof ApiError) {
+                if (error.cause) logger.error('Chat membership check failed:', error.cause);
                 return sendJson(response, error.status, {
                     error: { code: error.code, message: error.message }
                 });

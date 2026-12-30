@@ -565,7 +565,7 @@ class VoipSessionController(
      *
      * @param name Display name for the new call.
      * @param callerId Firebase UID of the caller initiating the call.
-     * @param conversationId Conversation the call belongs to, or "direct" for a one-to-one call.
+     * @param conversationId Chat the call belongs to. The call server checks that everyone in the call is in it.
      * @param media Voice or video call. Video uses the loudspeaker unless a headset is connected.
      */
     suspend fun startAndJoin(
@@ -573,7 +573,7 @@ class VoipSessionController(
         callerId: String,
         participantIds: List<String>,
         callerName: String = name,
-        conversationId: String = "direct",
+        conversationId: String,
         media: VoipMedia = VoipMedia.AUDIO,
     ): VoipCall = mutex.withLock {
         check(mutableState.value == VoipSessionState.Idle) { "A VoIP session is already in progress" }

@@ -12,8 +12,12 @@ Run package commands from this directory.
 Install dependencies and configure Firebase Application Default Credentials
 (for example, with `GOOGLE_APPLICATION_CREDENTIALS` pointing to a service
 account file outside the repository). The service account needs Firebase
-Authentication token-verification access, Realtime Database access, and
-Firebase Cloud Messaging access.
+Authentication token-verification access, Realtime Database access,
+Firebase Cloud Messaging access, and read access to Cloud Firestore
+(`roles/datastore.viewer`). The default Firebase Admin SDK service account
+already has all of these. The server reads `conversations/{conversationId}` over
+HTTPS to check who belongs to a chat. Without that access nobody can start or
+enter a call.
 
 ### LiveKit Cloud
 
@@ -155,7 +159,10 @@ All routes except `GET /health` require a valid Firebase ID token.
   and creates the call record. `callKey` only names the key that the phones share
   through the encrypted chat. Never send the key itself to this server. `callerId` must match the verified Firebase UID;
   every invitee must be an existing Firebase Auth user, and invitees start with
-  `pending` status. The API sends invitations after creating the call.
+  `pending` status. The caller must be a User or Safe Contact. The caller and
+  every invitee must belong to the open direct or group chat, or the call fails
+  with `403 not_chat_member`. The names shown to others come from the chat, so
+  the supplied `name` and `callerName` are ignored. The API sends invitations after creating the call.
 - `GET /api/calls` lists active calls for the authenticated caller or accepted
   participant.
 - `GET /api/calls/invitations?userId=...` lists pending invitations for the
@@ -178,17 +185,22 @@ All routes except `GET /health` require a valid Firebase ID token.
   this device's registration for the authenticated Firebase UID.
 - `GET /health` is public and reports HTTP process health only.
 
+Accepting, rejoining, getting a token and re-sending an invitation check the chat
+again, so somebody removed from it cannot come back to its calls. If the chat
+cannot be read, these and starting a call fail with `503 chat_check_failed`.
+Declining, leaving and ending never depend on that check.
+
 Errors use JSON in the form `{"error":{"code":"...","message":"..."}}`.
 
 ## Local integration test
 
 The route tests use Firebase and LiveKit fakes. To exercise the API against a
-local Realtime Database and Auth emulator:
+local Realtime Database, Firestore and Auth emulator:
 
 1. Start the emulators from the repository root:
 
    ```bash
-   firebase --config firebase/emulator.json emulators:start --only auth,database
+   firebase --config firebase/emulator.json emulators:start --only auth,database,firestore
    ```
 
 2. In another terminal, configure local Admin credentials (a test-project
@@ -198,6 +210,7 @@ local Realtime Database and Auth emulator:
    export GCLOUD_PROJECT=demo-olive-rules
    export FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
    export FIREBASE_DATABASE_EMULATOR_HOST=127.0.0.1:9100
+   export FIRESTORE_EMULATOR_HOST=127.0.0.1:8180
    export FIREBASE_DATABASE_URL=https://demo-olive-rules-default-rtdb.firebaseio.com
    export GOOGLE_APPLICATION_CREDENTIALS=/path/to/test-service-account.json
    export LIVEKIT_URL=wss://your-test-project.livekit.cloud
@@ -210,7 +223,9 @@ local Realtime Database and Auth emulator:
    using different email/password pairs. Sign each in through
    `accounts:signInWithPassword` and retain the returned `idToken` values.
    Never use production users or credentials for this test.
-4. Create a call using caller A's ID token and caller A's UID:
+4. In the Firestore emulator, create `conversations/CHAT_ID` with `type` `GROUP`
+   and both UIDs in `participantIds`. Then create a call using caller A's ID
+   token and caller A's UID:
 
    ```bash
    curl -X POST http://127.0.0.1:3000/api/calls \
