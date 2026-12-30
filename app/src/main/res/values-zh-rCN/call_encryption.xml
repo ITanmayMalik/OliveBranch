@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_not_protected">此通话无法加密，因此已停止。请打开聊天后重试。</string>
+    <string name="call_update_app">请更新应用后再拨打或接听电话。</string>
+    <string name="call_other_app_outdated">无法接通，因为对方需要更新应用。</string>
+    <string name="call_microphone_lost">连接曾中断，您的麦克风已关闭。请取消静音，对方才能听到您。</string>
+</resources>

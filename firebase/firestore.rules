@@ -1054,6 +1054,33 @@ service cloud.firestore {
         allow delete: if owner(memberUid);
       }
 
+      // Keys that protect calls. Each phone's copy is locked for that phone and again with the chat key, so the
+      // server cannot open one. A key is never changed: a newer one with the next number replaces it.
+      match /callKeys/{keyId} {
+        function callChat() {
+          return get(/databases/$(database)/documents/conversations/$(conversationId)).data;
+        }
+        function validCallKey(data) {
+          return data.keys().hasOnly(['callKey','epoch','createdBy','keys','createdAt','expiresAt'])
+            && data.createdBy == request.auth.uid
+            && data.callKey is string && data.callKey.matches('^[A-Za-z0-9-]{16,64}$')
+            && data.epoch is int && data.epoch >= 0 && data.epoch < 1000
+            && keyId == data.callKey + '_' + string(data.epoch)
+            && data.keys is map && data.keys.size() > 0 && data.keys.size() <= 500
+            && data.createdAt == request.time
+            // Old keys are deleted by themselves. The margin allows for a phone whose clock is a little off.
+            && data.expiresAt is timestamp && data.expiresAt < request.time + duration.value(3, 'd');
+        }
+        allow read: if conversationParticipant(callChat()) && callChat().get('type', '') != 'SUPPORT' && sessionNotEnded();
+        allow create: if conversationParticipant(callChat())
+          && callChat().get('type', '') != 'SUPPORT'
+          && !callChat().keys().hasAny(['closedAt'])
+          && sessionNotEnded()
+          && validCallKey(request.resource.data)
+          && (request.resource.data.epoch == 0 || exists(/databases/$(database)/documents/conversations/$(conversationId)/callKeys/$(request.resource.data.callKey + '_' + string(request.resource.data.epoch - 1))));
+        allow update, delete: if false;
+      }
+
       // Conversation participants may wrap the same room key for another registered device.
       match /deviceKeys/{deviceKeyId} {
         function parentConversation() {

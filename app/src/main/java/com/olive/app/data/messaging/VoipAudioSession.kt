@@ -8,8 +8,6 @@ import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
-import io.livekit.android.LiveKit
-import io.livekit.android.RoomOptions
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.events.collect
 import io.livekit.android.room.Room
@@ -28,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.URI
 
 /** Connection details required by LiveKit Cloud to join a voice call room. */
@@ -66,9 +65,33 @@ interface VoipAudioSession {
      */
     fun setOnParticipantCountChanged(listener: (Int) -> Unit)
     /**
-     * Connects the VoIP audio session.
+     * Connects the VoIP audio session. Nothing is sent or played without encryption.
+     *
+     * @param key Secret that protects the call.
      */
-    suspend fun connect(details: LiveKitConnectionDetails)
+    suspend fun connect(details: LiveKitConnectionDetails, key: String)
+    /**
+     * Changes the secret that protects the connected call.
+     */
+    fun setCallKey(key: String) {}
+    /**
+     * Sets on encryption lost.
+     *
+     * @param listener Callback invoked when the call can no longer be protected and must stop.
+     */
+    fun setOnEncryptionLost(listener: () -> Unit) {}
+    /**
+     * Sets on microphone lost.
+     *
+     * @param listener Callback invoked when the microphone was on and could not be brought back after a lost connection.
+     */
+    fun setOnMicrophoneLost(listener: () -> Unit) {}
+    /**
+     * Sets on participant left.
+     *
+     * @param listener Callback invoked with this phone's account and everyone else who is still in the call.
+     */
+    fun setOnParticipantLeft(listener: (self: String, remaining: Set<String>) -> Unit) {}
     /**
      * Sets microphone muted.
      */
@@ -110,9 +133,9 @@ interface VoipAudioSession {
 /** LiveKit-backed implementation of [VoipAudioSession]. */
 class LiveKitAudioSession internal constructor(
     context: Context,
-    private val roomFactory: (Context) -> Room,
+    private val roomFactory: (Context) -> EncryptedRoom,
 ) : VoipAudioSession {
-    constructor(context: Context) : this(context, { LiveKit.create(it, RoomOptions(dynacast = true)) })
+    constructor(context: Context) : this(context, ::createEncryptedRoom)
 
     private val appContext = context.applicationContext
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -120,8 +143,17 @@ class LiveKitAudioSession internal constructor(
     private val eventScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     @Volatile
     private var room: Room? = null
-    private val video = LiveKitCallVideo(appContext) { room }
+    @Volatile
+    private var changeKey: ((String) -> Boolean)? = null
+    private var currentKey = ""
+    private val keyLock = Any()
+    private var media: ProtectedMedia? = null
+    private val video = LiveKitCallVideo(appContext, { room }, { media })
     private var roomEventJob: Job? = null
+    private var protectionJob: Job? = null
+    private var onEncryptionLost: () -> Unit = {}
+    private var onMicrophoneLost: () -> Unit = {}
+    private var onParticipantLeft: (String, Set<String>) -> Unit = { _, _ -> }
     private var localDisconnect = false
     private var onDisconnected: (String?) -> Unit = {}
     private var onParticipantCountChanged: (Int) -> Unit = {}
@@ -147,10 +179,36 @@ class LiveKitAudioSession internal constructor(
         onParticipantCountChanged = listener
     }
 
+    override fun setOnEncryptionLost(listener: () -> Unit) {
+        onEncryptionLost = listener
+    }
+
+    override fun setOnMicrophoneLost(listener: () -> Unit) {
+        onMicrophoneLost = listener
+    }
+
+    override fun setOnParticipantLeft(listener: (self: String, remaining: Set<String>) -> Unit) {
+        onParticipantLeft = listener
+    }
+
+    override fun setCallKey(key: String) = synchronized(keyLock) {
+        currentKey = key
+        changeKey?.invoke(key)
+        Unit
+    }
+
+    /**
+     * Applies the present key again, which makes LiveKit try once more to open sound it had given up on.
+     */
+    private fun retryKey() = synchronized(keyLock) {
+        changeKey?.invoke(currentKey)
+        Unit
+    }
+
     /**
      * Connects the live kit audio session.
      */
-    override suspend fun connect(details: LiveKitConnectionDetails) = mutex.withLock {
+    override suspend fun connect(details: LiveKitConnectionDetails, key: String) = mutex.withLock {
         check(room == null) { "A LiveKit room is already connected" }
         check(
             appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
@@ -158,17 +216,34 @@ class LiveKitAudioSession internal constructor(
         ) { "Microphone permission is required to join a voice call" }
 
         prepareCallAudio()
-        val newRoom = try {
+        val encrypted = try {
             roomFactory(appContext)
         } catch (failure: Exception) {
             restoreAudioRoute()
             throw failure
         }
+        val newRoom = encrypted.room
         try {
+            if (!encrypted.setKey(key)) throw VoipEncryptionException("The call key was not accepted")
+            synchronized(keyLock) {
+                currentKey = key
+                changeKey = encrypted.setKey
+            }
+            val newMedia = ProtectedMedia(
+                newRoom.localParticipant, eventScope,
+                onMicrophoneLost = { if (room === newRoom) onMicrophoneLost() },
+                onCameraLost = {
+                    video.stopCapture(newRoom)
+                    if (room === newRoom) video.publish(newRoom)
+                },
+            )
+            media = newMedia
+            protectionJob = protect(newRoom, newMedia)
             newRoom.connect(details.serverUrl, details.token)
+            if (newRoom.e2eeManager == null) throw VoipEncryptionException("The room is not encrypted")
             // Someone who left while this was connecting must never have their microphone turned on.
             currentCoroutineContext().ensureActive()
-            check(newRoom.localParticipant.setMicrophoneEnabled(true)) {
+            check(newMedia.setMicrophoneEnabled(true)) {
                 "LiveKit could not publish microphone audio"
             }
             // Calls begin privately through the phone earpiece. The user can turn the speaker on.
@@ -182,9 +257,15 @@ class LiveKitAudioSession internal constructor(
                             event is RoomEvent.ParticipantDisconnected) && room === newRoom) {
                         onParticipantCountChanged(newRoom.remoteParticipants.size)
                     }
+                    if (event is RoomEvent.ParticipantDisconnected && room === newRoom &&
+                        newRoom.state == Room.State.CONNECTED
+                    ) newRoom.localParticipant.identity?.value?.let { self ->
+                        onParticipantLeft(self, newRoom.remoteParticipants.keys.map { it.value }.toSet())
+                    }
                     if (event.changesVideo() && room === newRoom) video.publish(newRoom)
                     if (event is RoomEvent.Disconnected && room === newRoom) {
                         room = null
+                        endProtection()
                         video.clear()
                         roomEventJob?.cancel()
                         roomEventJob = null
@@ -198,6 +279,7 @@ class LiveKitAudioSession internal constructor(
                 }
             }
         } catch (error: Exception) {
+            endProtection()
             try {
                 newRoom.disconnect()
             } catch (disconnectError: Exception) {
@@ -207,6 +289,31 @@ class LiveKitAudioSession internal constructor(
             releaseLater(newRoom)
             throw error
         }
+    }
+
+    /**
+     * Watches the room's encryption from before it connects, so the first problem is not missed.
+     */
+    private fun protect(newRoom: Room, newMedia: ProtectedMedia): Job = eventScope.launch {
+        val watch = EncryptionWatch(this, ::retryKey, onLost = { onEncryptionLost() })
+        newRoom.events.collect { event ->
+            newMedia.onEvent(event)
+            watch.onEvent(event)
+        }
+    }
+
+    /**
+     * Forgets the key and the tracks of a call that is over.
+     */
+    private fun endProtection() {
+        protectionJob?.cancel()
+        protectionJob = null
+        synchronized(keyLock) {
+            changeKey = null
+            currentKey = ""
+        }
+        media?.end()
+        media = null
     }
 
     /**
@@ -250,8 +357,8 @@ class LiveKitAudioSession internal constructor(
      * Sets microphone muted.
      */
     override suspend fun setMicrophoneMuted(muted: Boolean) = mutex.withLock {
-        val connectedRoom = room ?: error("No LiveKit room is connected")
-        check(connectedRoom.localParticipant.setMicrophoneEnabled(!muted)) {
+        val connected = media.takeIf { room != null } ?: error("No LiveKit room is connected")
+        check(connected.setMicrophoneEnabled(!muted)) {
             "LiveKit could not update microphone state"
         }
     }
@@ -314,6 +421,7 @@ class LiveKitAudioSession internal constructor(
             room = null
             releaseLater(connectedRoom)
         } finally {
+            endProtection()
             roomEventJob?.cancel()
             roomEventJob = null
             localDisconnect = false
@@ -381,6 +489,7 @@ sealed interface VoipSessionState {
 class VoipSessionController(
     private val voipManager: VoipManager,
     private val audioSession: VoipAudioSession,
+    private val callKeys: VoipCallKeys,
     private val elapsedRealtime: () -> Long = android.os.SystemClock::elapsedRealtime,
 ) {
     private val mutex = Mutex()
@@ -389,6 +498,14 @@ class VoipSessionController(
     private val mutableState = MutableStateFlow<VoipSessionState>(VoipSessionState.Idle)
     private var remoteParticipantCount = 0
     private var latestVideo = VoipVideoState()
+    @Volatile
+    private var keyring: CallKeyring? = null
+
+    /** True while a new call has no record yet and nobody's phone has rung, so it can simply be dropped. */
+    @Volatile
+    var sharingKey = false
+        private set
+    private val leaving = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val state: StateFlow<VoipSessionState> = mutableState.asStateFlow()
 
@@ -407,7 +524,9 @@ class VoipSessionController(
             latestVideo = video
             updateActive { it.copy(video = video) }
         }
+        audioSession.setOnParticipantLeft { self, remaining -> keyring?.replaceAfterLeaving(self, remaining) }
         audioSession.setOnDisconnected { message ->
+            closeKeys()
             val call = when (val current = mutableState.value) {
                 is VoipSessionState.Connecting -> current.call
                 is VoipSessionState.Active -> current.call
@@ -419,6 +538,8 @@ class VoipSessionController(
     }
 
     companion object {
+        private const val KEY_SHARE_MILLIS = 20_000L
+
         /**
          * Creates the VoIP session controller.
          *
@@ -427,7 +548,7 @@ class VoipSessionController(
         fun create(
             context: Context,
             voipManager: VoipManager = VoipManager()
-        ) = VoipSessionController(voipManager, LiveKitAudioSession(context))
+        ) = VoipSessionController(voipManager, LiveKitAudioSession(context), FirestoreCallKeys())
     }
 
     /**
@@ -456,7 +577,15 @@ class VoipSessionController(
         media: VoipMedia = VoipMedia.AUDIO,
     ): VoipCall = mutex.withLock {
         check(mutableState.value == VoipSessionState.Idle) { "A VoIP session is already in progress" }
-        val call = voipManager.startCall(name, callerId, participantIds, callerName, conversationId, media)
+        // The key is shared first, so nobody's phone rings for a call that cannot be protected.
+        sharingKey = true
+        val callKey = try {
+            withTimeoutOrNull(KEY_SHARE_MILLIS) { callKeys.create(conversationId) }
+                ?: throw VoipEncryptionException("The call key could not be shared in time")
+        } finally {
+            sharingKey = false
+        }
+        val call = voipManager.startCall(name, callerId, participantIds, callerName, conversationId, callKey, media)
         joinAudio(call, speaker = media == VoipMedia.VIDEO)
     }
 
@@ -553,6 +682,7 @@ class VoipSessionController(
             else -> error("No call to leave")
         }
         mutableState.value = VoipSessionState.Leaving(call)
+        closeKeys()
         try {
             audioSession.disconnect()
             mutableState.value = VoipSessionState.Idle
@@ -582,6 +712,7 @@ class VoipSessionController(
             else -> error("No call to end")
         }
         mutableState.value = VoipSessionState.Leaving(call)
+        closeKeys()
         try {
             audioSession.disconnect()
         } catch (error: Exception) {
@@ -608,10 +739,52 @@ class VoipSessionController(
     }
 
     /**
+     * Reports a microphone that went off by itself. The call then already shows it as muted.
+     */
+    fun setOnMicrophoneLost(listener: () -> Unit) = audioSession.setOnMicrophoneLost {
+        if (mutableState.value is VoipSessionState.Active) {
+            updateActive { it.copy(microphoneMuted = true) }
+            listener()
+        }
+    }
+
+    /**
+     * Reports a call that can no longer be protected. The listener must stop it.
+     */
+    fun setOnEncryptionLost(listener: () -> Unit) = audioSession.setOnEncryptionLost(listener)
+
+    /**
+     * Stops a call that can no longer be protected, instead of going on without encryption.
+     *
+     * @return False when the call was already over.
+     */
+    suspend fun stopUnprotectedCall(): Boolean = mutex.withLock {
+        val call = (mutableState.value as? VoipSessionState.Active)?.call ?: return@withLock false
+        runCatching { audioSession.disconnect() }
+        closeKeys()
+        mutableState.value = VoipSessionState.Idle
+        leaveQuietly(call)
+        true
+    }
+
+    /**
+     * Tells the call service this phone is gone, so the others are not left waiting for it.
+     */
+    private fun leaveQuietly(call: VoipCall) {
+        leaving.launch { runCatching { voipManager.leaveCall(call.callId) } }
+    }
+
+    private fun closeKeys() {
+        keyring?.close()
+        keyring = null
+    }
+
+    /**
      * Closes an unrecoverable/stale call screen without making another failing server request.
      */
     suspend fun dismiss() = mutex.withLock {
         runCatching { audioSession.disconnect() }
+        closeKeys()
         mutableState.value = VoipSessionState.Idle
     }
 
@@ -624,9 +797,13 @@ class VoipSessionController(
         mutableState.value = VoipSessionState.Connecting(call)
         remoteParticipantCount = 0
         latestVideo = VoipVideoState()
+        closeKeys()
+        val keys = CallKeyring(callKeys, call, audioSession::setCallKey).also { keyring = it }
         try {
+            val key = keys.open()
             val connection = voipManager.getLiveKitConnectionDetails(call.callId)
-            audioSession.connect(connection)
+            audioSession.connect(connection, key.secret)
+            keys.catchUp(key)
             val speakerEnabled = speaker && startSpeaker()
             mutableState.value = VoipSessionState.Active(
                 call,
@@ -638,10 +815,12 @@ class VoipSessionController(
             )
             return call
         } catch (error: Exception) {
+            closeKeys()
             mutableState.value = VoipSessionState.Error(
                 call,
                 error.message ?: "Could not connect to the LiveKit voice room"
             ).also { it.cause = error }
+            if (error is VoipEncryptionException) leaveQuietly(call)
             throw error
         }
     }

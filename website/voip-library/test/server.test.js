@@ -4,6 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createApiServer } = require('../src/server');
 
+const KEY = 'test-call-key-0001';
+
 function createDependencies() {
     const calls = new Map([
         ['call-1', {
@@ -11,6 +13,7 @@ function createDependencies() {
             callerId: 'alice',
             callerName: 'Alice',
             name: 'Support',
+            callKey: KEY,
             status: 'active',
             participants: {
                 bob: { status: 'accepted' },
@@ -42,13 +45,14 @@ function createDependencies() {
                     status: 'pending'
                 }));
         },
-        async createCall(name, { callerId, callerName, conversationId, participantIds }) {
+        async createCall(name, { callerId, callerName, conversationId, callKey, participantIds }) {
             const call = {
                 callId: 'new-call',
                 name,
                 callerId,
                 callerName,
                 conversationId,
+                callKey,
                 status: 'active',
                 participants: Object.fromEntries(
                     participantIds.map((id) => [id, { status: 'pending' }])
@@ -62,6 +66,9 @@ function createDependencies() {
             if (!call || call.participants[userId]?.status !== 'pending') return null;
             call.participants[userId] = { status: accepted ? 'accepted' : 'declined' };
             return call;
+        },
+        async refuseOutdated(callId, userId) {
+            calls.get(callId).participants[userId] = { status: 'declined' };
         },
         async leaveCall(callId, userId) {
             const call = calls.get(callId);
@@ -206,6 +213,8 @@ test('legacy call-signaling routes persist calls and bind user IDs to Firebase i
                 callerId: 'alice',
                 callerName: 'Alice',
                 conversationId: 'conversation-1',
+                callKey: KEY,
+                encryption: 1,
                 participantIds: ['carol']
             })
         });
@@ -217,6 +226,7 @@ test('legacy call-signaling routes persist calls and bind user IDs to Firebase i
             name: 'Product help',
             callerName: 'Alice',
             conversationId: 'conversation-1',
+            callKey: KEY,
             status: 'active',
             createdAt: 0,
             expiresAt: 0,
@@ -261,6 +271,8 @@ test('legacy call-signaling routes persist calls and bind user IDs to Firebase i
                 name: 'Forged call',
                 callerId: 'alice',
                 conversationId: 'conversation-1',
+                callKey: KEY,
+                encryption: 1,
                 participantIds: ['carol']
             })
         });
@@ -274,7 +286,7 @@ test('legacy invitation routes accept and decline only the authenticated pending
         const response = await fetch(`${baseUrl}/api/calls/call-1/accept`, {
             method: 'POST',
             headers: authorized('token-carol', { 'content-type': 'application/json' }),
-            body: JSON.stringify({ userId: 'carol' })
+            body: JSON.stringify({ userId: 'carol', encryption: 1 })
         });
 
         assert.equal(response.status, 200);
@@ -317,6 +329,8 @@ test('call creation rejects participant IDs without Firebase accounts', async (c
             name: 'Invalid invite',
             callerId: 'alice',
             conversationId: 'conversation-1',
+            callKey: KEY,
+            encryption: 1,
             participantIds: ['missing-user']
         })
     });
@@ -339,6 +353,8 @@ test('call creation keeps the call and reports failed invitation delivery', asyn
             name: 'Delivery check',
             callerId: 'alice',
             conversationId: 'conversation-1',
+            callKey: KEY,
+            encryption: 1,
             participantIds: ['carol']
         })
     });
@@ -361,6 +377,8 @@ test('call creation reports partial delivery to a participant device', async (co
             name: 'Partial delivery',
             callerId: 'alice',
             conversationId: 'conversation-1',
+            callKey: KEY,
+            encryption: 1,
             participantIds: ['carol']
         })
     });
@@ -374,7 +392,7 @@ test('POST /calls/token issues a room-scoped token only to accepted participants
     const response = await fetch(`${baseUrl}/calls/token`, {
         method: 'POST',
         headers: authorized('token-bob', { 'content-type': 'application/json' }),
-        body: JSON.stringify({ callId: 'call-1' })
+        body: JSON.stringify({ callId: 'call-1', encryption: 1 })
     });
 
     assert.equal(response.status, 200);
@@ -388,7 +406,7 @@ test('POST /calls/token issues a room-scoped token only to accepted participants
     const pendingResponse = await fetch(`${baseUrl}/calls/token`, {
         method: 'POST',
         headers: authorized('token-carol', { 'content-type': 'application/json' }),
-        body: JSON.stringify({ callId: 'call-1' })
+        body: JSON.stringify({ callId: 'call-1', encryption: 1 })
     });
     assert.equal(pendingResponse.status, 403);
     assert.equal((await pendingResponse.json()).error.code, 'not_a_call_member');
@@ -401,7 +419,7 @@ test('POST /calls/token rejects inactive calls and unknown call IDs', async (con
     const options = {
         method: 'POST',
         headers: authorized('token-alice', { 'content-type': 'application/json' }),
-        body: JSON.stringify({ callId: 'ended-call' })
+        body: JSON.stringify({ callId: 'ended-call', encryption: 1 })
     };
 
     const inactive = await fetch(`${baseUrl}/calls/token`, options);
@@ -410,7 +428,7 @@ test('POST /calls/token rejects inactive calls and unknown call IDs', async (con
 
     const missing = await fetch(`${baseUrl}/calls/token`, {
         ...options,
-        body: JSON.stringify({ callId: 'missing' })
+        body: JSON.stringify({ callId: 'missing', encryption: 1 })
     });
     assert.equal(missing.status, 404);
     assert.equal((await missing.json()).error.code, 'call_not_found');
@@ -441,7 +459,7 @@ test('a connected group ends when only one member remains', async (context) => {
     const rejoined = await fetch(`${baseUrl}/api/calls/call-1/rejoin`, {
         method: 'POST',
         headers: authorized('token-bob', { 'content-type': 'application/json' }),
-        body: '{}'
+        body: '{"encryption":1}'
     });
     assert.equal(rejoined.status, 200);
     assert.equal(dependencies.calls.get('call-1').participants.bob.status, 'accepted');
@@ -529,4 +547,59 @@ test('malformed JSON requests receive a client error', async (context) => {
 
     assert.equal(response.status, 400);
     assert.equal((await response.json()).error.code, 'invalid_json');
+});
+
+test('an app that cannot encrypt can never start, answer, rejoin or enter a call', async (context) => {
+    const dependencies = createDependencies();
+    const baseUrl = await startTestServer(context, dependencies);
+    const post = (path, token, body) => fetch(`${baseUrl}${path}`, {
+        method: 'POST',
+        headers: authorized(token, { 'content-type': 'application/json' }),
+        body: JSON.stringify(body)
+    });
+    const refused = [
+        await post('/api/calls', 'token-alice', {
+            name: 'Old app', callerId: 'alice', conversationId: 'conversation-1', participantIds: ['bob']
+        }),
+        await post('/api/calls/call-1/accept', 'token-carol', { userId: 'carol' }),
+        await post('/api/calls/call-1/rejoin', 'token-bob', {}),
+        await post('/calls/token', 'token-bob', { callId: 'call-1' }),
+        await post('/calls/token', 'token-bob', { callId: 'call-1', encryption: true })
+    ];
+    for (const response of refused) {
+        assert.equal(response.status, 426);
+        assert.equal((await response.json()).error.code, 'app_update_required');
+    }
+    assert.equal(dependencies.calls.has('new-call'), false);
+    assert.equal(dependencies.invitations.length, 0);
+    assert.equal(dependencies.calls.get('call-1').participants.carol.status, 'declined');
+});
+
+test('declining still works from an app that cannot encrypt', async (context) => {
+    const dependencies = createDependencies();
+    const baseUrl = await startTestServer(context, dependencies);
+    const response = await fetch(`${baseUrl}/api/calls/call-1/decline`, {
+        method: 'POST',
+        headers: authorized('token-carol', { 'content-type': 'application/json' }),
+        body: JSON.stringify({ userId: 'carol' })
+    });
+    assert.equal(response.status, 200);
+});
+
+test('a call needs a key name, and one started without encryption gives out no room tokens', async (context) => {
+    const dependencies = createDependencies();
+    const baseUrl = await startTestServer(context, dependencies);
+    const post = (path, body) => fetch(`${baseUrl}${path}`, {
+        method: 'POST',
+        headers: authorized('token-alice', { 'content-type': 'application/json' }),
+        body: JSON.stringify({ encryption: 1, ...body })
+    });
+    const call = { name: 'Call', callerId: 'alice', conversationId: 'conversation-1', participantIds: ['bob'] };
+    assert.equal((await post('/api/calls', call)).status, 400);
+    assert.equal((await post('/api/calls', { ...call, callKey: 'short' })).status, 400);
+    assert.equal((await post('/api/calls', { ...call, callKey: 'has/a/slash/in/its/name' })).status, 400);
+    delete dependencies.calls.get('call-1').callKey;
+    const token = await post('/calls/token', { callId: 'call-1' });
+    assert.equal(token.status, 409);
+    assert.equal((await token.json()).error.code, 'call_not_encrypted');
 });

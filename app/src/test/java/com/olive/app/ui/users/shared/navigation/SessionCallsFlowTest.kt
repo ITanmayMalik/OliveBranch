@@ -17,13 +17,13 @@ class SessionCallsFlowTest {
     private val manager = mock(VoipManager::class.java)
     private val audio = mock(VoipAudioSession::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-    private val controller = VoipSessionController(manager, audio)
+    private val controller = VoipSessionController(manager, audio, TestCallKeys())
     private val calls = SessionCalls(RuntimeEnvironment.getApplication(), scope, manager, controller, available = true)
     private val room = VoipCall("call", "Synthetic call", "owner", listOf(
         VoipParticipant("owner", VoipParticipantStatus.ACCEPTED),
         VoipParticipant("friend", VoipParticipantStatus.ACCEPTED),
         VoipParticipant("third", VoipParticipantStatus.PENDING),
-    ), conversationId = "group")
+    ), conversationId = "group", callKey = "test-call-key")
     private val details = LiveKitConnectionDetails("wss://voice.example.test", "fixture-token", "fixture-room")
 
     @org.junit.After fun cleanUp() {
@@ -51,7 +51,7 @@ class SessionCallsFlowTest {
     fun outgoingGroupCallTargetsEveryoneElseAndWrongNotificationCannotEndIt() = runBlocking<Unit> {
         val group = ChatConversation("group", "group", listOf("owner", "friend", "third"),
             mapOf("owner" to "Owner", "friend" to "Friend", "third" to "Third"), type = "GROUP")
-        `when`(manager.startCall("Friend, Third", "owner", listOf("friend", "third"), "Owner", "group")).thenReturn(room)
+        `when`(manager.startCall("Friend, Third", "owner", listOf("friend", "third"), "Owner", "group", "test-call-key")).thenReturn(room)
         `when`(manager.getLiveKitConnectionDetails("call")).thenReturn(details)
         calls.start(group.copy(type = "SUPPORT"), "owner", AccountRole.USER)
         assertNotNull(calls.message)
@@ -90,7 +90,7 @@ class SessionCallsFlowTest {
         val neverConnects = CompletableDeferred<Unit>()
         var connectionStopped = false
         val slowAudio = object : VoipAudioSession by audio {
-            override suspend fun connect(details: LiveKitConnectionDetails) {
+            override suspend fun connect(details: LiveKitConnectionDetails, key: String) {
                 try {
                     neverConnects.await()
                 } catch (error: CancellationException) {
@@ -100,7 +100,7 @@ class SessionCallsFlowTest {
             }
         }
         val slowCalls = SessionCalls(
-            RuntimeEnvironment.getApplication(), scope, manager, VoipSessionController(manager, slowAudio), available = true,
+            RuntimeEnvironment.getApplication(), scope, manager, VoipSessionController(manager, slowAudio, TestCallKeys()), available = true,
         )
         `when`(manager.getLiveKitConnectionDetails("call")).thenReturn(details)
         val direct = room.copy(participants = room.participants.take(2))
@@ -173,7 +173,7 @@ class SessionCallsFlowTest {
     @Test
     fun invitationObserverDismissesEndedCallsHandlesPollFailuresAndJoinsAcceptedCall() = runBlocking<Unit> {
         val group = ChatConversation("group", "group", listOf("owner", "friend"), mapOf("owner" to "Owner", "friend" to "Friend"), type = "GROUP")
-        `when`(manager.startCall("Friend", "owner", listOf("friend"), "Owner", "group")).thenReturn(room)
+        `when`(manager.startCall("Friend", "owner", listOf("friend"), "Owner", "group", "test-call-key")).thenReturn(room)
         `when`(manager.getLiveKitConnectionDetails("call")).thenReturn(details)
         assertFalse(calls.canHandleNotification("call"))
 

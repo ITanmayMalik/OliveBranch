@@ -45,7 +45,7 @@
     <string name="walkthrough_topic_chat_title">Amis, messages, voix, médias et appels</string>
     <string name="walkthrough_topic_chat_step_1">Touchez Ajouter une personne pour saisir un code ou partager un code d’invitation unique valable 48 heures.</string>
     <string name="walkthrough_topic_chat_step_2">Les messages sont chiffrés de bout en bout : seules les personnes dans la discussion peuvent les lire. Nos serveurs voient toutefois à qui vous parlez et quand.</string>
-    <string name="walkthrough_topic_chat_step_3">Passez un appel vocal ou vidéo, recherchez dans la discussion, annulez un envoi ou ouvrez Infos de discussion. Les appels ne sont pas encore chiffrés de bout en bout.</string>
+    <string name="walkthrough_topic_chat_step_3">Passez un appel vocal ou vidéo, recherchez dans la discussion, annulez un envoi ou ouvrez Infos de discussion. Les appels sont aussi chiffrés de bout en bout, mais nos serveurs savent qui vous appelez et quand.</string>
 
     <string name="walkthrough_topic_location_title">Position en direct et navigation</string>
     <string name="walkthrough_topic_location_step_1">Ouvrez la carte pour voir votre position actuelle et le répertoire des lieux enregistrés.</string>

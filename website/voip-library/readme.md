@@ -143,11 +143,17 @@ All routes except `GET /health` require a valid Firebase ID token.
 - `POST /auth/verify` returns the verified user's UID and, when available,
   email. Other routes verify the token in the same way, so this route is
   optional for clients.
-- `POST /calls/token` accepts `{"callId":"..."}` and returns `callId`,
+- Calls are end-to-end encrypted between the phones. `POST /api/calls`,
+  `/accept`, `/rejoin` and `/calls/token` must include `"encryption":1`, or they
+  fail with `426 app_update_required`. An app that cannot encrypt therefore never
+  enters a room. If the only remaining invitee uses such an app, the call ends
+  with `endReason` `app_outdated`.
+- `POST /calls/token` accepts `{"callId":"...","encryption":1}` and returns `callId`,
   `serverUrl`, `roomName`, and a LiveKit room token scoped to the verified
   Firebase UID. Only active-call members with accepted status may connect.
-- `POST /api/calls` accepts `{"name":"...","callerId":"...","participantIds":[...]}`
-  and creates the call record. `callerId` must match the verified Firebase UID;
+- `POST /api/calls` accepts `{"name":"...","callerId":"...","conversationId":"...","participantIds":[...],"callKey":"...","encryption":1}`
+  and creates the call record. `callKey` only names the key that the phones share
+  through the encrypted chat. Never send the key itself to this server. `callerId` must match the verified Firebase UID;
   every invitee must be an existing Firebase Auth user, and invitees start with
   `pending` status. The API sends invitations after creating the call.
 - `GET /api/calls` lists active calls for the authenticated caller or accepted
@@ -210,13 +216,13 @@ local Realtime Database and Auth emulator:
    curl -X POST http://127.0.0.1:3000/api/calls \
      -H "Authorization: Bearer $CALLER_ID_TOKEN" \
      -H "Content-Type: application/json" \
-     -d '{"name":"Local test","callerId":"CALLER_UID","participantIds":["RECIPIENT_UID"]}'
+     -d '{"name":"Local test","callerId":"CALLER_UID","conversationId":"CHAT_ID","participantIds":["RECIPIENT_UID"],"callKey":"local-test-key-0001","encryption":1}'
    ```
 
 5. Accept the returned call as caller B by posting to
    `/api/calls/CALL_ID/accept` with caller B's token and
-   `{"userId":"RECIPIENT_UID"}`. Request `/calls/token` with the same token
-   and `{"callId":"CALL_ID"}`. This checks API authorization and token
+   `{"userId":"RECIPIENT_UID","encryption":1}`. Request `/calls/token` with the same token
+   and `{"callId":"CALL_ID","encryption":1}`. This checks API authorization and token
    generation; the Android emulator reaches the local API at
    `http://10.0.2.2:3000` (`VOIP_API_BASE_URL`) and connects to the actual
    LiveKit Cloud test project.

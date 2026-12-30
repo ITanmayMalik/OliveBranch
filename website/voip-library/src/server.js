@@ -60,6 +60,18 @@ function requireIdentifier(value, fieldName) {
     return value.trim();
 }
 
+// Every phone in a call must encrypt it. Apps from before encrypted calls do not send this, so they are kept out of the
+// room instead of being heard, or hearing others, without protection.
+function canEncrypt(body) {
+    return body.encryption === 1;
+}
+
+function requireEncryption(body) {
+    if (!canEncrypt(body)) {
+        throw new ApiError(426, 'app_update_required', 'Update the app to use calls');
+    }
+}
+
 async function authenticate(request, verifyIdToken) {
     const match = (request.headers.authorization || '').match(/^Bearer\s+(\S+)$/i);
     if (!match) {
@@ -87,6 +99,7 @@ function toApiCall(call) {
         name: call.name,
         callerName: call.callerName || call.name,
         conversationId: call.conversationId || '',
+        callKey: call.callKey || '',
         status: call.status,
         createdAt: call.createdAt || 0,
         expiresAt: call.expiresAt || 0,
@@ -153,10 +166,15 @@ function createApiServer({
 
             if (request.method === 'POST' && url.pathname === '/api/calls') {
                 const body = await readJson(request);
+                requireEncryption(body);
                 const callerId = requireIdentifier(body.callerId, 'callerId');
                 const name = requireIdentifier(body.name, 'name');
                 const callerName = requireIdentifier(body.callerName || body.name, 'callerName');
                 const conversationId = requireIdentifier(body.conversationId, 'conversationId');
+                const callKey = requireIdentifier(body.callKey, 'callKey');
+                if (!/^[A-Za-z0-9-]{16,64}$/.test(callKey)) {
+                    throw new ApiError(400, 'invalid_request', 'callKey contains unsupported characters');
+                }
                 if (callerId !== identity.uid) {
                     throw new ApiError(403, 'identity_mismatch', 'callerId must match the authenticated user');
                 }
@@ -188,6 +206,7 @@ function createApiServer({
                     callerId: identity.uid,
                     callerName,
                     conversationId,
+                    callKey,
                     participantIds
                 });
                 const notificationFailures = [];
@@ -234,6 +253,10 @@ function createApiServer({
                 if (userId !== identity.uid) {
                     throw new ApiError(403, 'identity_mismatch', 'userId must match the authenticated user');
                 }
+                if (invitationMatch[2] === 'accept' && !canEncrypt(body)) {
+                    await callStore.refuseOutdated(callId, identity.uid);
+                    requireEncryption(body);
+                }
                 const call = await callStore.respondToInvitation(
                     callId,
                     identity.uid,
@@ -272,6 +295,7 @@ function createApiServer({
 
             const rejoinMatch = url.pathname.match(/^\/api\/calls\/([^/]+)\/rejoin$/);
             if (request.method === 'POST' && rejoinMatch) {
+                requireEncryption(await readJson(request));
                 const callId = decodeCallId(rejoinMatch[1]);
                 await expireCall(callId);
                 const call = await callStore.getCall(callId);
@@ -294,10 +318,14 @@ function createApiServer({
 
             if (request.method === 'POST' && url.pathname === '/calls/token') {
                 const body = await readJson(request);
+                requireEncryption(body);
                 const callId = requireIdentifier(body.callId, 'callId');
                 await expireCall(callId);
                 const currentCall = await callStore.getCall(callId);
                 requireActiveCall(currentCall);
+                if (!currentCall.callKey) {
+                    throw new ApiError(409, 'call_not_encrypted', 'This call was started without encryption');
+                }
 
                 if (getParticipantStatus(currentCall, identity.uid) !== 'accepted') {
                     throw new ApiError(403, 'not_a_call_member', 'User is not an accepted call participant');

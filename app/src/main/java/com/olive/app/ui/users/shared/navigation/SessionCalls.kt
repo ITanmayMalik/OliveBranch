@@ -13,6 +13,7 @@ import com.olive.app.data.messaging.ChatConversation
 import com.olive.app.data.messaging.VoipCall
 import com.olive.app.data.messaging.VoipCallForegroundService
 import com.olive.app.data.messaging.VoipCallStatus
+import com.olive.app.data.messaging.VoipEncryptionException
 import com.olive.app.data.messaging.VoipInvitation
 import com.olive.app.data.messaging.VoipManager
 import com.olive.app.data.messaging.VoipMedia
@@ -123,6 +124,16 @@ internal class SessionCalls(
     val cameraBusy: Boolean get() = uiStateSnapshot.cameraBusy
 
     init {
+        controller.setOnMicrophoneLost { message = application.getString(R.string.call_microphone_lost) }
+        controller.setOnEncryptionLost {
+            scope.launch {
+                runCallAction {
+                    if (controller.stopUnprotectedCall()) {
+                        throw VoipEncryptionException("The call could no longer be encrypted")
+                    }
+                }
+            }
+        }
         // Keeps the microphone session running while the phone is on Home or another app is open.
         scope.launch {
             state.map { callState ->
@@ -201,10 +212,14 @@ internal class SessionCalls(
                         is VoipSessionState.Active -> current.call
                         else -> null
                     }
-                    if (sessionCall != null && calls.firstOrNull {
-                            it.callId == sessionCall.callId
-                        }?.status?.let { it != VoipCallStatus.ACTIVE } == true
-                    ) controller.dismiss()
+                    val ended = calls.firstOrNull { it.callId == sessionCall?.callId }
+                        ?.takeIf { it.status != VoipCallStatus.ACTIVE }
+                    if (ended != null) {
+                        controller.dismiss()
+                        if (ended.endReason == "app_outdated") {
+                            message = application.getString(R.string.call_other_app_outdated)
+                        }
+                    }
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
@@ -485,6 +500,8 @@ internal class SessionCalls(
      */
     private suspend fun stopConnecting(joining: Job, expectedCallId: String?): Boolean = coroutineScope {
         var stopped = false
+        // Nobody has been called yet, so there is nothing to tell the call service.
+        if (expectedCallId == null && controller.sharingKey) joining.cancel()
         // The call has no id until the service answers, so wait for that before stopping it.
         val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
             val connecting = state.first { it != VoipSessionState.Idle } as? VoipSessionState.Connecting ?: return@launch

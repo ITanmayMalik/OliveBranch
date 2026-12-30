@@ -60,7 +60,7 @@ internal fun RoomEvent.changesVideo(): Boolean = this is RoomEvent.TrackSubscrib
     this is RoomEvent.ParticipantConnected || this is RoomEvent.ParticipantDisconnected
 
 /** Controls the cameras of the connected LiveKit room and reports what can be shown. */
-internal class LiveKitCallVideo(private val context: Context, private val currentRoom: () -> Room?) {
+internal class LiveKitCallVideo(private val context: Context, private val currentRoom: () -> Room?, private val media: () -> ProtectedMedia?) {
     var listener: (VoipVideoState) -> Unit = {}
     private var remoteVisible = true
     private var cameraWanted = false
@@ -82,7 +82,7 @@ internal class LiveKitCallVideo(private val context: Context, private val curren
         var changed = false
         try {
             check(!enabled || remoteVisible) { "The call screen is hidden" }
-            check(room.localParticipant.setCameraEnabled(enabled)) { "LiveKit could not change the camera" }
+            check(checkNotNull(media()).setCameraEnabled(enabled)) { "LiveKit could not change the camera" }
             changed = true
         } finally {
             if (!changed) cameraWanted = false

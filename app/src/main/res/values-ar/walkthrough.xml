@@ -48,7 +48,7 @@
     <string name="walkthrough_topic_chat_title">الأصدقاء والرسائل والصوت والوسائط والمكالمات</string>
     <string name="walkthrough_topic_chat_step_1">اضغط إضافة شخص لإدخال رمز دعوة أو إنشاء رمز أو رابط دعوة صالح لمدة 48 ساعة.</string>
     <string name="walkthrough_topic_chat_step_2">الرسائل مشفّرة من طرف إلى طرف، فلا يقرؤها إلا المشاركون في المحادثة. لكن خوادمنا ترى مع من تتحدث ومتى.</string>
-    <string name="walkthrough_topic_chat_step_3">ابدأ مكالمة صوتية أو مرئية، أو ابحث في الرسائل، أو تراجع عن إرسال رسالة، أو افتح معلومات المحادثة. المكالمات ليست مشفّرة من طرف إلى طرف بعد.</string>
+    <string name="walkthrough_topic_chat_step_3">ابدأ مكالمة صوتية أو مرئية، أو ابحث في الرسائل، أو تراجع عن إرسال رسالة، أو افتح معلومات المحادثة. المكالمات أيضًا مشفّرة من طرف إلى طرف، لكن خوادمنا تعرف بمن تتصل ومتى.</string>
 
     <string name="walkthrough_topic_location_title">الموقع المباشر والملاحة</string>
     <string name="walkthrough_topic_location_step_1">افتح خريطة الموقع لرؤية موقعك الحالي ودليل الأماكن المحفوظة.</string>

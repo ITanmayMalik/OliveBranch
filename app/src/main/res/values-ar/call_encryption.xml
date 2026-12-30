@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_not_protected">تعذّر تشفير هذه المكالمة، لذلك أُوقفت. افتح المحادثة وحاول مرة أخرى.</string>
+    <string name="call_update_app">حدِّث التطبيق لإجراء المكالمات أو الرد عليها.</string>
+    <string name="call_other_app_outdated">تعذّر الاتصال لأن الشخص الآخر يحتاج إلى تحديث تطبيقه.</string>
+    <string name="call_microphone_lost">انقطع الاتصال، لذلك أُغلق الميكروفون. ألغِ كتم الصوت ليسمعك الآخرون.</string>
+</resources>

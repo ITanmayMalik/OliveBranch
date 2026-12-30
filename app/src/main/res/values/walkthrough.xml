@@ -44,7 +44,7 @@
     <string name="walkthrough_topic_chat_title">Friends, messages, voice, media &amp; calls</string>
     <string name="walkthrough_topic_chat_step_1">Tap Add someone to enter a friend’s code or share a 48-hour one-time invite code or link.</string>
     <string name="walkthrough_topic_chat_step_2">Messages are end-to-end encrypted, so only the people in the chat can read them. Who you talk to, and when, is not hidden from our servers.</string>
-    <string name="walkthrough_topic_chat_step_3">Start a voice or video call, search messages, unsend your messages, or open Chat Info. Calls are not end-to-end encrypted yet.</string>
+    <string name="walkthrough_topic_chat_step_3">Start a voice or video call, search messages, unsend your messages, or open Chat Info. Calls are end-to-end encrypted too, but who you call, and when, is not hidden from our servers.</string>
 
     <string name="walkthrough_topic_location_title">Live location &amp; navigation</string>
     <string name="walkthrough_topic_location_step_1">Open the Location map to see your current position and saved places directory.</string>

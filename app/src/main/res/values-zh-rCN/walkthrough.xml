@@ -43,7 +43,7 @@
     <string name="walkthrough_topic_chat_title">好友、消息、语音、媒体与通话</string>
     <string name="walkthrough_topic_chat_step_1">点按“添加联系人”输入邀请码，或生成 48 小时有效的一次性邀请码/链接。</string>
     <string name="walkthrough_topic_chat_step_2">消息采用端到端加密，只有聊天中的人才能阅读。但我们的服务器能看到您与谁联系以及何时联系。</string>
-    <string name="walkthrough_topic_chat_step_3">发起语音或视频通话、搜索聊天记录、撤回消息，或打开“聊天信息”。通话目前还没有端到端加密。</string>
+    <string name="walkthrough_topic_chat_step_3">发起语音或视频通话、搜索聊天记录、撤回消息，或打开“聊天信息”。通话同样采用端到端加密，但我们的服务器仍能看到您与谁通话以及通话时间。</string>
 
     <string name="walkthrough_topic_location_title">实时位置与导航</string>
     <string name="walkthrough_topic_location_step_1">打开位置地图查看当前定位及已保存的地点目录。</string>

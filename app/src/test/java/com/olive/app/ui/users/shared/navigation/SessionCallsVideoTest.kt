@@ -19,12 +19,12 @@ class SessionCallsVideoTest {
     private val session = CameraSession()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val calls = SessionCalls(
-        RuntimeEnvironment.getApplication(), scope, manager, VoipSessionController(manager, session), available = true,
+        RuntimeEnvironment.getApplication(), scope, manager, VoipSessionController(manager, session, TestCallKeys()), available = true,
     )
     private val room = VoipCall("call", "Synthetic call", "owner", listOf(
         VoipParticipant("owner", VoipParticipantStatus.ACCEPTED),
         VoipParticipant("friend", VoipParticipantStatus.ACCEPTED),
-    ), media = VoipMedia.VIDEO)
+    ), media = VoipMedia.VIDEO, callKey = "test-call-key")
     private val invitation = VoipInvitation(
         "call", "owner", "Synthetic caller", VoipParticipantStatus.PENDING, media = VoipMedia.VIDEO,
     )
@@ -107,7 +107,7 @@ class SessionCallsVideoTest {
 
         override fun setOnDisconnected(listener: (String?) -> Unit) = Unit
         override fun setOnParticipantCountChanged(listener: (Int) -> Unit) = Unit
-        override suspend fun connect(details: LiveKitConnectionDetails) = Unit
+        override suspend fun connect(details: LiveKitConnectionDetails, key: String) = Unit
         override suspend fun setMicrophoneMuted(muted: Boolean) = Unit
         override suspend fun setSpeakerEnabled(enabled: Boolean) = Unit
         override suspend fun disconnect() = Unit

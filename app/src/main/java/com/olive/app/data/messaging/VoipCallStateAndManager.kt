@@ -93,6 +93,8 @@ data class VoipCall(
     val endedAt: Long = 0L,
     val endReason: String = "",
     val media: VoipMedia = VoipMedia.AUDIO,
+    /** Public name of the key that protects this call, blank when an old app or server started it. */
+    val callKey: String = "",
 )
 
 /**
@@ -216,6 +218,7 @@ class VoipManager(
      * @param name Display name for the new call.
      * @param callerId Firebase UID of the caller initiating the call.
      * @param conversationId Conversation whose participants are invited to the call.
+     * @param callKey Public name of the key already shared with the chat, never the key itself.
      * @param media Whether the caller starts a voice or a video call.
      */
     suspend fun startCall(
@@ -224,6 +227,7 @@ class VoipManager(
         participantIds: List<String>,
         callerName: String = name,
         conversationId: String,
+        callKey: String,
         media: VoipMedia = VoipMedia.AUDIO,
     ): VoipCall {
         // Stops incomplete or conflicting call details from reaching the server.
@@ -243,7 +247,9 @@ class VoipManager(
             .put("callerName", callerName.trim())
             .put("conversationId", conversationId)
             .put("participantIds", JSONArray(participantIds))
+            .put("callKey", callKey)
             .put("media", media.name.lowercase(Locale.ROOT))
+            .encrypted()
         // An older call server does not return media, so the caller keeps what it asked for.
         return parseCall(request("POST", "/api/calls", body), fallbackMedia = media)
     }
@@ -258,7 +264,7 @@ class VoipManager(
         val response = request(
             "POST",
             "/calls/token",
-            JSONObject().put("callId", callId)
+            JSONObject().put("callId", callId).encrypted()
         )
         return LiveKitConnectionDetails(
             serverUrl = response.getString("serverUrl"),
@@ -357,7 +363,7 @@ class VoipManager(
     suspend fun rejoinCall(callId: String): VoipCall {
         require(callId.isNotBlank()) { "Call ID must not be blank" }
         return parseCall(
-            request("POST", "/api/calls/${encodePathSegment(callId)}/rejoin", JSONObject())
+            request("POST", "/api/calls/${encodePathSegment(callId)}/rejoin", JSONObject().encrypted())
         )
     }
 
@@ -399,9 +405,12 @@ class VoipManager(
     ): VoipCall {
         require(callId.isNotBlank()) { "Call ID must not be blank" }
         require(userId.isNotBlank()) { "User ID must not be blank" }
-        val body = JSONObject().put("userId", userId)
+        val body = JSONObject().put("userId", userId).encrypted()
         return parseCall(request("POST", "/api/calls/${encodePathSegment(callId)}/$response", body))
     }
+
+    /** Tells the call server that this app encrypts calls. It keeps apps that cannot out of the room. */
+    private fun JSONObject.encrypted() = put("encryption", 1)
 
     /**
      * Runs one authenticated API request and converts its response into JSON.
@@ -524,6 +533,7 @@ class VoipManager(
             endedAt = json.optLong("endedAt"),
             endReason = json.optString("endReason"),
             media = VoipMedia.parse(json.optString("media"), fallbackMedia),
+            callKey = json.optString("callKey"),
         )
 
     /**

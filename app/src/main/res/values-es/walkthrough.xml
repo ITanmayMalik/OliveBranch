@@ -45,7 +45,7 @@
     <string name="walkthrough_topic_chat_title">Amigos, mensajes, voz, medios y llamadas</string>
     <string name="walkthrough_topic_chat_step_1">Toca Agregar a alguien para ingresar un código o crear un código o enlace de invitación válido por 48 horas.</string>
     <string name="walkthrough_topic_chat_step_2">Los mensajes están cifrados de extremo a extremo: solo pueden leerlos las personas del chat. Nuestros servidores sí ven con quién hablas y cuándo.</string>
-    <string name="walkthrough_topic_chat_step_3">Haz llamadas de voz o video, busca mensajes, anula envíos o abre Información del chat. Las llamadas aún no están cifradas de extremo a extremo.</string>
+    <string name="walkthrough_topic_chat_step_3">Haz llamadas de voz o video, busca mensajes, anula envíos o abre Información del chat. Las llamadas también están cifradas de extremo a extremo, pero nuestros servidores saben a quién llamas y cuándo.</string>
 
     <string name="walkthrough_topic_location_title">Ubicación en vivo y navegación</string>
     <string name="walkthrough_topic_location_step_1">Abre el mapa de Ubicación para ver tu posición actual y el directorio de lugares guardados.</string>
