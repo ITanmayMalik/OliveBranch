@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
+import com.olive.app.data.account.AccountRole
 import com.olive.app.security.IdlePolicy
 import com.olive.app.security.ScreenCapturePreferences
 import com.olive.app.ui.shared.Muted
@@ -43,6 +44,7 @@ import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.walkthroughTarget
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
+import com.olive.app.ui.users.user.dashboard.EmergencyLocationNotice
 import com.olive.app.ui.users.user.dashboard.StaffLocationSetting
 import kotlin.math.roundToInt
 
@@ -65,6 +67,7 @@ internal fun PrivacySettings(session: SessionViewModel) {
             tint = OliveTileColor.Rose,
             title = stringResource(R.string.cover_emergency_help_title),
         )
+        if (session.accountRole == AccountRole.USER && !session.localMode) EmergencyLocationNotice()
     }
     StaffLocationSetting(session)
     Column(Modifier.fillMaxWidth().walkthroughTarget("settings_privacy_idle_group")) { IdleTimeoutSetting(session) }

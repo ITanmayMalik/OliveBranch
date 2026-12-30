@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sos_location_title">紧急警报中的位置</string>
+    <string name="sos_location_not_allowed">应用无权使用位置信息。紧急警报仍会发送，但不包含你的位置。</string>
+    <string name="sos_location_phone_off">此手机的定位功能已关闭。紧急警报仍会发送，但在你开启定位之前不包含你的位置。</string>
+    <string name="sos_location_approximate">此手机只向应用提供大致位置。紧急警报仍会发送，报告中可能显示大致区域，但你的位置不会实时更新。请在应用设置中依次打开权限和位置，然后开启精确位置。</string>
+    <string name="sos_location_in_use">此手机仅允许在使用应用期间获取位置。紧急警报仍会发送，离开应用后你的位置也会继续更新。如果 Android 关闭应用或手机重启，位置会停止更新，直到你再次打开应用。如果始终允许获取位置，Android 关闭应用后仍可继续更新，但重启后不会。</string>
+    <string name="sos_location_status_limited">位置：已开启，但有限制。此手机有网络连接时，Olive Branch 会收到位置。</string>
+    <string name="sos_location_status_approximate">位置：未实时共享。此手机仅允许大致位置。</string>
+</resources>

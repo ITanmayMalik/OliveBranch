@@ -65,6 +65,12 @@ class EmergencyStatusSheetTest {
         val phone = shadowOf(app)
         val manager = shadowOf(app.getSystemService(LocationManager::class.java))
         assertEquals(EmergencyLocationState.NOT_ALLOWED, EmergencyLocationState.of(app))
+        phone.grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        val active = app.getSharedPreferences("olive_admin_location", 0)
+        active.edit().putBoolean("active", true).commit()
+        // The service may run, but it gets no precise position, so "keeps trying" would be a false hope.
+        assertEquals(EmergencyLocationState.APPROXIMATE, EmergencyLocationState.of(app))
+        active.edit().clear().commit()
         phone.grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         assertEquals(EmergencyLocationState.ONLY_IN_USE, EmergencyLocationState.of(app))
         phone.grantPermissions(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
@@ -75,5 +81,9 @@ class EmergencyStatusSheetTest {
         app.getSharedPreferences("olive_admin_location", 0).edit().putBoolean("active", true).commit()
         // The service runs, but the server has not accepted a position yet.
         assertEquals(EmergencyLocationState.TRYING, EmergencyLocationState.of(app))
+        assertEquals(EmergencyLocationState.ON, EmergencyLocationState.of(app, accepted = true))
+        // An alert sent from the open app or a cover does share, but Android can end it.
+        phone.denyPermissions(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        assertEquals(EmergencyLocationState.ON_LIMITED, EmergencyLocationState.of(app, accepted = true))
     }
 }

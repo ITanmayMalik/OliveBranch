@@ -118,7 +118,7 @@ internal fun EmergencyStatusSheet(
     // Read again while the sheet is open, because location can be switched off or allowed at any time.
     val now = rememberFreshnessClock(status)
     val accepted by StaffLocationFeed.accepted.collectAsState()
-    val location = remember(now, status, accepted) { EmergencyLocationState.of(context) }
+    val location = remember(now, status, accepted) { EmergencyLocationState.of(context, accepted) }
     OliveSheet(onDismiss = dismiss, title = stringResource(status.titleRes()), quickExit = LocalQuickExit.current) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
             Text(
@@ -136,6 +136,7 @@ internal fun EmergencyStatusSheet(
             }
             if (status.alert != null) {
                 Text(stringResource(location.text), Modifier.testTag("emergency_location_status"))
+                EmergencyLocationNotice()
                 Text(stringResource(status.reportText()), Modifier.testTag("emergency_pdf_status"))
             }
             Text(stringResource(R.string.emergency_status_no_services), Modifier.testTag("emergency_no_services"))

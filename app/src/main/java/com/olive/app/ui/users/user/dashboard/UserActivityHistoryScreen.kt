@@ -372,7 +372,9 @@ private fun SeeMoreButton(onClick: () -> Unit) {
 private enum class ReadinessIssue(val explanation: Int, val action: Int, val icon: ImageVector) {
     Location(R.string.emergency_readiness_location, R.string.emergency_readiness_allow_location, Icons.Outlined.LocationOn),
     DeviceLocation(R.string.emergency_readiness_device_location, R.string.emergency_readiness_enable_location, Icons.Outlined.MyLocation),
+    Approximate(R.string.sos_location_approximate, R.string.app_permissions_open_android, Icons.Outlined.MyLocation),
     Background(R.string.emergency_readiness_background, R.string.emergency_readiness_allow_background, Icons.Outlined.Explore),
+    EmergencyBackground(R.string.sos_location_in_use, R.string.emergency_readiness_allow_background, Icons.Outlined.Explore),
     AppNotifications(R.string.emergency_readiness_notifications, R.string.emergency_readiness_notification_settings, Icons.Outlined.Notifications),
     TrackingNotifications(R.string.emergency_readiness_notifications, R.string.emergency_readiness_notification_settings, Icons.Outlined.Notifications),
 }
@@ -397,12 +399,13 @@ private fun Context.emergencyReadinessIssues(accountId: String, localMode: Boole
     }
 
     if (!localMode) {
-        // Location at all times is only asked for once the person agreed that staff and admins can see it.
+        if (hasLocation && !granted(Manifest.permission.ACCESS_FINE_LOCATION)) add(ReadinessIssue.Approximate)
         if (hasLocation && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            StaffLocationSharing.state(this@emergencyReadinessIssues, accountId).choice == StaffLocationChoice.ON &&
             !granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         ) {
-            add(ReadinessIssue.Background)
+            // Without that agreement, location at all times only helps after an emergency alert, so only that is said.
+            val agreed = StaffLocationSharing.state(this@emergencyReadinessIssues, accountId).choice == StaffLocationChoice.ON
+            add(if (agreed) ReadinessIssue.Background else ReadinessIssue.EmergencyBackground)
         }
         val channel = getSystemService(NotificationManager::class.java)
             ?.getNotificationChannel(OliveNotificationManager.CHANNEL_LOCATION)
@@ -491,7 +494,7 @@ internal fun EmergencyReadinessCard(accountId: String, localMode: Boolean) {
                     OliveIconBadge(issue.icon, OliveTileColor.Sky, 42.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                         Text(stringResource(issue.explanation), style = MaterialTheme.typography.bodyMedium)
-                        if (issue == ReadinessIssue.Background && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        if (issue in setOf(ReadinessIssue.Background, ReadinessIssue.EmergencyBackground) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                             Text(
                                 stringResource(
                                     R.string.emergency_readiness_location_settings_path,
@@ -506,7 +509,9 @@ internal fun EmergencyReadinessCard(accountId: String, localMode: Boolean) {
                                 settingsError = false
                                 when (issue) {
                                     ReadinessIssue.Location -> requestAccess(requestLocation)
-                                    ReadinessIssue.Background -> requestBackground?.let { requestAccess(it) } ?: check()
+                                    ReadinessIssue.Approximate -> openSettings(appInfoIntent(context))
+                                    ReadinessIssue.Background, ReadinessIssue.EmergencyBackground ->
+                                        requestBackground?.let { requestAccess(it) } ?: check()
                                     ReadinessIssue.DeviceLocation -> openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
                                     ReadinessIssue.AppNotifications -> openSettings(
                                         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)

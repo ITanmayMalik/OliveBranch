@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sos_location_title">Your location in an emergency alert</string>
+    <string name="sos_location_not_allowed">The app is not allowed to use location. An emergency alert is still sent, but without your location.</string>
+    <string name="sos_location_phone_off">Location is turned off on this phone. An emergency alert is still sent, but without your location until you turn it on.</string>
+    <string name="sos_location_approximate">This phone gives the app only an approximate location. An emergency alert is still sent, and its report may show a rough area, but your location is not updated live. In the app settings, open Permissions, then Location, and turn on the precise location.</string>
+    <string name="sos_location_in_use">This phone allows location only while you use the app. An emergency alert is still sent, and your location keeps updating after you leave the app. If Android closes the app or the phone restarts, updates stop until you open the app again. If you allow location all the time, Android can continue after it closes the app, but not after a restart.</string>
+    <string name="sos_location_status_limited">Location: on, with a limit. Olive Branch receives it when this phone has a connection.</string>
+    <string name="sos_location_status_approximate">Location: not shared live. This phone allows only an approximate location.</string>
+</resources>
