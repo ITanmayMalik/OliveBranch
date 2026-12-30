@@ -19,7 +19,7 @@
     <string name="plan4_ask_title">Save your answers?</string>
     <string name="plan4_discard">Discard</string>
     <string name="plan4_documents_hint">Collect only when it is safe.</string>
-    <string name="plan4_share_hint">Only people you select can open this plan.</string>
-    <string name="plan4_consult_hint">Staff can see and edit both plans.</string>
+    <string name="plan4_share_hint">Safe Contacts you approve can open this plan. So can assigned staff, and an administrator in an emergency.</string>
+    <string name="plan4_consult_hint">Staff can see and edit both plans. You can see each time they do.</string>
     <string name="plan4_contact_format">Check the phone number or email.</string>
 </resources>

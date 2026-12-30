@@ -19,7 +19,7 @@
     <string name="plan4_ask_title">¿Guardar sus respuestas?</string>
     <string name="plan4_discard">Descartar</string>
     <string name="plan4_documents_hint">Reúnalos solo cuando sea seguro.</string>
-    <string name="plan4_share_hint">Solo las personas que elija pueden abrir este plan.</string>
-    <string name="plan4_consult_hint">El personal puede ver y editar ambos planes.</string>
+    <string name="plan4_share_hint">Los contactos seguros que apruebe pueden abrir este plan. También el personal asignado y un administrador en una emergencia.</string>
+    <string name="plan4_consult_hint">El personal puede ver y editar ambos planes. Usted puede ver cada vez que lo hace.</string>
     <string name="plan4_contact_format">Revise el teléfono o el correo electrónico.</string>
 </resources>

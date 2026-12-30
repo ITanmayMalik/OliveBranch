@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +87,7 @@ internal fun observeEmergencyAlerts(session: SessionViewModel): Pair<List<Emerge
  * @param onBack Callback invoked when the user navigates back.
  * @param onTrack Called when track is triggered.
  * @param assignments Who is working on each open request.
+ * @param onOpenPlan Opens the safety plan of the person who sent the request.
  */
 @Composable
 internal fun EmergencyResponseScreen(
@@ -95,6 +97,7 @@ internal fun EmergencyResponseScreen(
     onBack: () -> Unit,
     onTrack: (String) -> Unit,
     assignments: EmergencyAssignments = EmergencyAssignments(),
+    onOpenPlan: (EmergencyAlert) -> Unit = {},
 ) {
     var opened by remember { mutableStateOf<Pair<SafetyDocument, File>?>(null) }
     var showResolved by remember { mutableStateOf(false) }
@@ -185,6 +188,7 @@ internal fun EmergencyResponseScreen(
                     resolveError = resolveErrors[alert.id],
                     assignment = { EmergencyAssignmentPanel(session, alert.id, assignments) },
                     onTrack = { onTrack(alert.ownerUid) },
+                    onOpenPlan = { onOpenPlan(alert) },
                     onOpenPdf = {
                         session.coverAccountId?.let { uid ->
                             session.documents.openShared(uid, alert.mediaId) { document, file ->
@@ -343,6 +347,7 @@ private fun EmergencyFilterTab(
  * @param resolveError The error message shown when the status change failed.
  * @param assignment Who is working on an open request, with the actions for it.
  * @param onTrack Runs when the admin opens live tracking for the alert.
+ * @param onOpenPlan Runs when the admin opens the safety plan. Shown only while the request is open.
  * @param onOpenPdf Runs when the admin opens the emergency report PDF.
  * @param onToggleResolved Runs when the admin resolves or reopens the request.
  */
@@ -358,6 +363,7 @@ private fun EmergencyAlertCard(
     resolveError: String?,
     assignment: @Composable () -> Unit,
     onTrack: () -> Unit,
+    onOpenPlan: () -> Unit,
     onOpenPdf: () -> Unit,
     onToggleResolved: () -> Unit,
 ) {
@@ -422,6 +428,14 @@ private fun EmergencyAlertCard(
                     Icon(Icons.Outlined.MyLocation, null, Modifier.size(24.dp))
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(stringResource(R.string.emergency_response_track))
+                }
+                OutlinedButton(
+                    onClick = onOpenPlan,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("emergency_open_plan_${alert.id}"),
+                ) {
+                    Icon(Icons.Outlined.HealthAndSafety, null, Modifier.size(24.dp))
+                    Spacer(Modifier.width(OliveSpace.sm))
+                    Text(stringResource(R.string.plan_access_read_plan))
                 }
             } else {
                 OutlinedButton(onClick = onTrack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

@@ -316,7 +316,7 @@ test('safety plan reads require valid path identity and bounded access fields', 
   const admin=env.authenticatedContext('rules-plan-admin',{role:'ADMIN'}).firestore();
   const stranger=env.authenticatedContext('rules-plan-stranger',{role:'SAFE_CONTACT'}).firestore();
   const valid={ownerUid,ownerName:'Owner',staffUid:'rules-plan-staff',staffName:'Staff',
-    adminUid:'',adminName:'',consultationRequested:true,safeContactUids:['rules-plan-contact'],
+    adminUid:'rules-plan-admin',adminName:'',consultationRequested:true,safeContactUids:['rules-plan-contact'],
     safeContactNames:{'rules-plan-contact':'Contact'},supportSafeContactUid:'',fields:{},updatedAt:1};
   await env.withSecurityRulesDisabled(async context => {
     const firestore=context.firestore();
@@ -329,12 +329,14 @@ test('safety plan reads require valid path identity and bounded access fields', 
 
   await assertSucceeds(getDoc(doc(owner,`safetyPlans/${ownerUid}`)));
   await assertSucceeds(getDoc(doc(contact,`safetyPlans/${ownerUid}`)));
-  await assertSucceeds(getDoc(doc(staff,`safetyPlans/${ownerUid}`)));
-  await assertSucceeds(getDoc(doc(admin,`safetyPlans/${ownerUid}`)));
+  // Staff and administrators must use the callable that records each opening, even when the plan is assigned to them.
+  await assertFails(getDoc(doc(staff,`safetyPlans/${ownerUid}`)));
+  await assertFails(getDoc(doc(admin,`safetyPlans/${ownerUid}`)));
   await assertFails(getDoc(doc(stranger,`safetyPlans/${ownerUid}`)));
-  await assertFails(getDoc(doc(admin,'safetyPlans/path-mismatch')));
-  await assertFails(getDoc(doc(admin,'safetyPlans/bad-contact-type')));
-  await assertFails(getDoc(doc(admin,'safetyPlans/too-many-contacts')));
+  await assertFails(getDoc(doc(owner,'safetyPlans/path-mismatch')));
+  for (const id of ['bad-contact-type','too-many-contacts']) {
+    await assertFails(getDoc(doc(env.authenticatedContext(id,{role:'USER'}).firestore(),`safetyPlans/${id}`)));
+  }
 });
 
 

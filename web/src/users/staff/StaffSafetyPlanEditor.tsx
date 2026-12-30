@@ -1,12 +1,14 @@
 // Staff: lets staff edit a user safety plan during consultation.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../components/SharedComponents";
 import { accounts } from "../../services/AccountService";
-import { completePlans, observePlan, olderSafetySections, readSafetyChecklist, safetyChecklistText, safetySectionLabels, safetySections, saveField, writeSafetyChecklist, type SafetyPlan } from "../../services/SafetyPlanService";
+import { completePlans, observeSafetyAccess, openPlanSection, planAccessEnded, readSafetyChecklist, safetyChecklistText, safetySectionLabels, safetySections, saveField, writeSafetyChecklist, type SafetyPlan } from "../../services/SafetyPlanService";
 import { observeBrowserDocuments, openBrowserDocument, type BrowserDocument } from "../../services/MediaService";
 import { useSession } from "../../session/SessionProvider";
 import { SafeMediaViewer } from "../shared/safe_app/SafeMediaViewer";
 import { SectionBadge, sectionTint } from "../shared/safe_app/SafetyPlanPage";
+
+const connectionLost = "Unable to load this section. Check your connection.";
 
 interface SafetyPlanEditorProps {
   plan: SafetyPlan;
@@ -28,18 +30,63 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
   const [viewer, setViewer] = useState<{ document: BrowserDocument; url: string } | null>(null);
   const [feedback, setFeedback] = useState("");
   const [kind, setKind] = useState<"primary" | "backup">("primary");
+  // One section is open at a time, so the owner's list names exactly what was opened.
+  const [section, setSection] = useState<string>("documents");
+  const openKey = `${kind}_${section}`;
+  const [loadedKey, setLoadedKey] = useState("");
+  const readOnly = Boolean(plan.emergencyUntil);
+  const latest = useRef({ plan, openKey, loadedKey });
+  latest.current = { plan, openKey, loadedKey };
+  useEffect(() => setDrafts({}), [plan.ownerUid]);
+  const request = useRef(0);
+  const refresh = useCallback(async () => {
+    const token = ++request.current;
+    const { plan: { ownerUid }, openKey: key } = latest.current;
+    try {
+      const next = await openPlanSection(ownerUid, key);
+      if (!mounted.current || token !== request.current) return;
+      // Sections opened earlier stay only until their last edit is saved. They are not shown again without an opening.
+      onChange({ ...next, fields: { ...latest.current.plan.fields, ...next.fields } });
+      setLoadedKey(key);
+      setFeedback((current) => current === connectionLost ? "" : current);
+    } catch (error) {
+      if (!mounted.current || token !== request.current) return;
+      if (planAccessEnded(error)) onChange(null);
+      else setFeedback(connectionLost);
+    }
+  }, [onChange]);
   useEffect(() => {
+    setLoadedKey("");
+    void refresh();
+  }, [plan.ownerUid, openKey, refresh]);
+  // The access marker carries no plan content. It only says that something changed.
+  useEffect(() => {
+    if (!identity) return;
     let active = true;
+    let first = true;
     let stop: (() => void) | undefined;
-    setDrafts({});
-    const failed = () => {
-      if (!active) return;
-      onChange(null);
-    };
-    void observePlan(plan.ownerUid, (value) => { if (active) onChange(value); }, failed)
-      .then((cleanup) => { if (active) stop = cleanup; else cleanup(); }).catch(failed);
+    void observeSafetyAccess(identity.uid, () => {
+      if (active && !first) void refresh();
+      first = false;
+    }, () => undefined).then((cleanup) => { if (active) stop = cleanup; else cleanup(); }).catch(() => undefined);
     return () => { active = false; stop?.(); };
-  }, [plan.ownerUid, onChange]);
+  }, [identity?.uid, refresh]);
+  useEffect(() => {
+    if (!plan.emergencyUntil) return;
+    // This computer's clock can be wrong, so the wait stays between one minute and the full 30 minutes.
+    const wait = Math.min(30 * 60_000, Math.max(60_000, plan.emergencyUntil - Date.now()));
+    const timer = window.setTimeout(() => onChange(null), wait);
+    return () => window.clearTimeout(timer);
+  }, [plan.emergencyUntil, onChange]);
+  const saveSection = async (key: string, value: string, revision?: number, baseValue?: string) => {
+    const result = await saveField(plan, key, value, revision, baseValue, true);
+    // A refresh that started before this save would bring back the older text.
+    request.current++;
+    if (!mounted.current) return;
+    onChange({ ...latest.current.plan, ...result.plan, fields: { ...latest.current.plan.fields, ...result.plan.fields } });
+    if (latest.current.openKey !== key || latest.current.loadedKey !== key) void refresh();
+    setFeedback(result.conflicts.length ? "The plan owner will resolve the conflicting edit." : "");
+  };
   useEffect(() => {
     if (!identity) return;
     let active = true;
@@ -59,11 +106,9 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
     const items = readSafetyChecklist(plan.fields[key]?.value ?? "");
     const item = items.find((row) => row.id === itemId);
     if (!item) throw new Error("This step was removed. Review the updated plan.");
-    const result = await saveField(plan, key, writeSafetyChecklist(
+    await saveSection(key, writeSafetyChecklist(
       items.map((current) => current.id === itemId ? { ...current, ...change } : current),
     ), revision, baseValue);
-    onChange(result.plan);
-    setFeedback(result.conflicts.length ? "The plan owner will resolve the conflicting edit." : "");
     setDrafts((current) => {
       const next = { ...current };
       delete next[`${key}:${itemId}`];
@@ -80,37 +125,40 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
     const timer = window.setTimeout(() => {
       lastAttempt.current = { draftKey, text: draft.text };
       void session.perform(() => saveStep(draft.key, draft.itemId, { text: draft.text }, draft.revision, draft.baseValue));
-    }, 75);
+    }, 800); // Each save is one line in the owner's list, so typing is not saved letter by letter.
     return () => window.clearTimeout(timer);
   }, [drafts, plan, session.busy]);
-  const sections = [...safetySections, ...olderSafetySections.filter((section) =>
-    readSafetyChecklist(plan.fields[kind + "_" + section]?.value ?? "").length > 0,
-  )];
+  const sections = [...safetySections, ...(plan.olderSections ?? [])
+    .filter((key) => key.startsWith(kind + "_")).map((key) => key.slice(kind.length + 1))];
   return (
     <section className="panel safety-plan-group consultation-editor">
       <h2>{plan.ticketNumber !== undefined && plan.ticketNumber >= 0 ? "Consult Ticket #" + plan.ticketNumber : "Consult Ticket"}</h2>
+      <p className="help-note">{readOnly
+        ? `Emergency read, read only until ${new Date(plan.emergencyUntil!).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. This person can see your name, your reason and each section you open.`
+        : "This person can see your name and each section you open or change."}</p>
       <div className="safety-workspace">
         <div className="safety-workspace-nav">
           <div className="safety-plan-tabs" aria-label="Safety plans" role="group" data-kind={kind}>
             {(["primary", "backup"] as const).map((planKind) => (
-              <button key={planKind} type="button" aria-pressed={planKind === kind} onClick={() => setKind(planKind)}>
+              <button key={planKind} type="button" aria-pressed={planKind === kind} onClick={() => {
+                setKind(planKind);
+                if (!(safetySections as readonly string[]).includes(section)) setSection("documents");
+              }}>
                 {planKind === "primary" ? "Primary plan" : "Backup plan"}
               </button>
             ))}
           </div>
           <nav className="safety-section-links" aria-label="Jump to a checklist">
-            {sections.map((section) => (
-              <button key={section} type="button" className="chip" onClick={() => {
-                const checklist = document.getElementById("consultation-" + kind + "-" + section);
-                checklist?.focus({ preventScroll: true });
-                checklist?.scrollIntoView({ block: "start" });
-              }}>{safetySectionLabels[section]}</button>
+            {sections.map((name) => (
+              <button key={name} type="button" className="chip" aria-current={name === section ? "true" : undefined}
+                onClick={() => setSection(name)}>{safetySectionLabels[name]}</button>
             ))}
           </nav>
         </div>
         <div className="safety-checklist-stack">
-          {sections.map((section) => {
-            const key = `${kind}_${section}`;
+          {loadedKey !== openKey && <p role="status">Opening section…</p>}
+          {loadedKey === openKey && [section].map((section) => {
+            const key = openKey;
             const field = plan.fields[key];
             const items = readSafetyChecklist(field?.value ?? "");
             return (
@@ -125,7 +173,7 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
                   const draft = drafts[draftKey];
                   return <div key={item.id}>
                     <label className="safety-checklist-row">
-                      <input type="checkbox" checked={item.checked} disabled={session.busy}
+                      <input type="checkbox" checked={item.checked} disabled={session.busy || readOnly}
                         aria-label={`Complete ${item.text}`} onChange={(event) => {
                           const checked = event.currentTarget.checked;
                           void session.perform(() => saveStep(key, item.id, { checked }));
@@ -134,7 +182,7 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
                         <span className={item.checked ? "completed" : ""}>{safetyChecklistText(item)}</span>
                       ) : (
                       <input type="text" className={item.checked ? "completed" : ""} value={draft?.text ?? item.text} maxLength={1000}
-                        aria-label={`${kind} ${section} step`} readOnly={session.busy}
+                        aria-label={`${kind} ${section} step`} readOnly={session.busy || readOnly}
                         onChange={(event) => {
                           lastAttempt.current = null;
                           const text = event.currentTarget.value;
@@ -167,13 +215,10 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
                     })}
                   </div>;
                 })}
-                <Button variant="outline" disabled={session.busy || items.length >= 80} onClick={() => void session.perform(async () => {
-                  const result = await saveField(plan, key, writeSafetyChecklist([
+                {!readOnly && <Button variant="outline" disabled={session.busy || items.length >= 80}
+                  onClick={() => void session.perform(() => saveSection(key, writeSafetyChecklist([
                     ...items, { id: crypto.randomUUID(), text: "", checked: false },
-                  ]));
-                  onChange(result.plan);
-                  setFeedback(result.conflicts.length ? "The plan owner will resolve the conflicting edit." : "");
-                })}>Add step</Button>
+                  ])))}>Add step</Button>}
               </fieldset>
             );
           })}

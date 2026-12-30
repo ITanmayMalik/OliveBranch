@@ -130,7 +130,7 @@ class SafetyPlanOnlineActionsTest {
     }
 
     @Test
-    fun staffConsultationsReplaceTheAccessIndexAndRemoveRevokedCachedPlans() = runBlocking<Unit> {
+    fun staffConsultationsReplaceTheAccessIndexAndRemoveEveryCachedPlan() = runBlocking<Unit> {
         SessionRuntimeFixture(AccountRole.STAFF).use { f ->
             online(f)
             val repository = mock(SafetyPlanRepository::class.java)
@@ -151,8 +151,7 @@ class SafetyPlanOnlineActionsTest {
                 checkNotNull(invalidate).invoke()
                 f.await { !controller.loadingAccess && controller.consultations == listOf(assigned) }
                 assertFalse(controller.available)
-                assertNull(store.read("owner", "revoked"))
-                assertNotNull(store.read("owner", "assigned"))
+                assertTrue(store.all("owner").isEmpty())
                 doAnswer { error("Synthetic consultation outage") }.`when`(repository).consultations()
                 controller.refreshConsultations()
                 assertEquals(listOf(assigned), controller.consultations)
@@ -222,8 +221,9 @@ class SafetyPlanOnlineActionsTest {
     }
 
     @Test
-    fun signaledStaffAccessRevocationRemovesTheSharedPlanAndClosesItsListener() = runBlocking<Unit> {
-        SessionRuntimeFixture(AccountRole.STAFF).use { f ->
+    fun signaledContactAccessRevocationRemovesTheSharedPlanAndClosesItsListener() = runBlocking<Unit> {
+        SessionRuntimeFixture(AccountRole.SAFE_CONTACT).use { f ->
+            f.runtime.state.page = SafePage.SafetyPlan
             online(f)
             val repo = mock(SafetyPlanRepository::class.java)
             val store = SafetyPlanStore(f.application, false)
@@ -463,8 +463,9 @@ class SafetyPlanOnlineActionsTest {
     }
 
     @Test
-    fun staffRefreshPermissionDeniedRemovesCachedSharedPlan() = runBlocking<Unit> {
-        SessionRuntimeFixture(AccountRole.STAFF).use { f ->
+    fun contactRefreshPermissionDeniedRemovesCachedSharedPlan() = runBlocking<Unit> {
+        SessionRuntimeFixture(AccountRole.SAFE_CONTACT).use { f ->
+            f.runtime.state.page = SafePage.SafetyPlan
             online(f)
             val repo = mock(SafetyPlanRepository::class.java)
             val store = SafetyPlanStore(f.application, false)

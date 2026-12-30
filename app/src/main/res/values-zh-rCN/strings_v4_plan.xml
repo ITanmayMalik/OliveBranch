@@ -19,7 +19,7 @@
     <string name="plan4_ask_title">保存您的回答吗？</string>
     <string name="plan4_discard">放弃</string>
     <string name="plan4_documents_hint">仅在安全时收集。</string>
-    <string name="plan4_share_hint">只有您选择的人才能打开此计划。</string>
-    <string name="plan4_consult_hint">工作人员可以查看和编辑两个计划。</string>
+    <string name="plan4_share_hint">您批准的安全联系人可以打开此计划。分配给您的工作人员以及紧急情况下的管理员也可以打开。</string>
+    <string name="plan4_consult_hint">工作人员可以查看和编辑两个计划。您可以看到他们每次的操作。</string>
     <string name="plan4_contact_format">请检查电话号码或电子邮箱。</string>
 </resources>

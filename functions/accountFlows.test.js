@@ -106,7 +106,7 @@ test("deleting an ordinary account cleans nested records and incoming references
   f.setCaller({uid: "admin", role: "ADMIN"});
   f.users.set("target", {uid: "target", displayName: "fixture_user", customClaims: {role: "USER"}});
   for (const [key, value] of [
-    ["safetyPlans/target", {ownerUid: "target"}], ["users/target", {}],
+    ["safetyPlans/target", {ownerUid: "target"}], ["safetyPlans/target/accessLog/one", {byUid: "staff"}], ["users/target", {}],
     ["friendLists/other/friends/friendship", {friendUid: "target"}],
     ["friendRequests/request", {senderUid: "target", recipientUid: "other"}],
     ["conversations/personal", {participantIds: ["target", "other"]}], ["checkIns/target", {state: "ACTIVE"}],
@@ -126,7 +126,7 @@ test("deleting an ordinary account cleans nested records and incoming references
     "adminLiveLocations/target": null, "staffLocationConsent/target": null, "openEmergencies/target": null,
     "liveLocationAlways/other/target": null,
   }]);
-  for (const key of ["liveLocationShares/target/recipients/other", "safetyPlans/target", "checkIns/target", "friendLists/other/friends/friendship", "friendRequests/request", "privateEntries/owned", "accountDirectory/fixture_user",
+  for (const key of ["liveLocationShares/target/recipients/other", "safetyPlans/target", "safetyPlans/target/accessLog/one", "checkIns/target", "friendLists/other/friends/friendship", "friendRequests/request", "privateEntries/owned", "accountDirectory/fixture_user",
     "messageDirectory/fixture_user/devices/key", "accountLoginDevices/target", "accountLoginDevices/target/devices/phone", "accountLoginDevices/target/keys/key"]) assert.equal(f.records.has(key), false, key);
   assert.equal(f.records.has("safetyPlans/unrelated"), true);
   // The other person keeps the chat they had with the deleted account.

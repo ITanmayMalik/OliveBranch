@@ -46,7 +46,7 @@ const mocks = vi.hoisted(() => ({
       { ownerUid: "u1", ownerName: "Alex", updatedAt: 1000, ticketNumber: 7, staffUid: "s1", staffName: "Staff One" },
     ],
   })),
-  loadPlan: vi.fn(async (..._args: unknown[]) => ({
+  openPlanSection: vi.fn(async (..._args: unknown[]) => ({
     ownerUid: "u1",
     ownerName: "Alex",
     fields: {},
@@ -101,7 +101,8 @@ vi.mock("../../services/OrganizationProfileService", () => ({
 
 vi.mock("../../services/SafetyPlanService", () => ({
   staffConsultations: () => mocks.staffConsultations(),
-  loadPlan: (...args: unknown[]) => mocks.loadPlan(...args),
+  openPlanSection: (...args: unknown[]) => mocks.openPlanSection(...args),
+  planReasonRequired: (error: { details?: { reason?: string } }) => error.details?.reason === "REASON_REQUIRED",
 }));
 
 vi.mock("../shared/OrganizationLiveMap", () => ({
@@ -324,7 +325,7 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
 
     fireEvent.click(screen.getByRole("button", { name: "Consultations" }));
     fireEvent.click(screen.getByRole("button", { name: "Consult #7" }));
-    await waitFor(() => expect(mocks.loadPlan).toHaveBeenCalledWith("u1"));
+    await waitFor(() => expect(mocks.openPlanSection).toHaveBeenCalledWith("u1", "primary_documents"));
 
     fireEvent.click(screen.getByRole("button", { name: "Escalation chats" }));
     expect(screen.getByTestId("org-inbox-stub")).toBeTruthy();
@@ -353,6 +354,25 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
     mocks.cloudMode = false;
     renderWithSession(<AdminPortal />, { profile });
     await waitFor(() => expect(screen.getByText("Open tickets")).toBeTruthy());
+  });
+
+  it("asks an administrator who is not assigned for a reason before reading a plan", async () => {
+    mocks.openPlanSection.mockRejectedValueOnce(Object.assign(new Error("Give a reason"), { details: { reason: "REASON_REQUIRED" } }));
+    renderWithSession(<AdminPortal />, { profile: emptyProfile("admin_one", "ADMIN") });
+    fireEvent.click(await screen.findByRole("button", { name: /Open emergency response/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Read safety plan" }));
+    const field = await screen.findByLabelText("Reason (10 to 300 characters)");
+    const submit = screen.getByRole("button", { name: "Read plan" }) as HTMLButtonElement;
+    fireEvent.change(field, { target: { value: "  short  " } });
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(field, { target: { value: "Checking the safe place" } });
+    mocks.openPlanSection.mockRejectedValueOnce(new Error("No open emergency"));
+    fireEvent.click(submit);
+    await screen.findByText("No open emergency");
+    fireEvent.click(submit);
+    await waitFor(() => expect(mocks.openPlanSection).toHaveBeenLastCalledWith("user-1", "primary_documents", "Checking the safe place"));
+    expect(await screen.findByRole("heading", { name: "Consultation queue" })).toBeTruthy();
+    expect(screen.queryByLabelText("Reason (10 to 300 characters)")).toBeNull();
   });
 
   it("marks active emergencies in the navigation and closes the small-screen menu after a choice", async () => {

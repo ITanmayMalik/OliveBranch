@@ -25,6 +25,13 @@ const plan: SafetyPlan = {
 const summary = { ownerUid: "u-maya", ownerName: "Maya Rivers", updatedAt: NOW - HOUR, ticketNumber: 500, staffUid: "u-staff", staffName: "Jordan Lee" };
 
 export async function loadPlan() { return structuredClone(plan); }
+export async function openPlanSection(_uid: string, key: string) {
+  return { ...structuredClone(plan), fields: { [key]: structuredClone(fields[key]) } };
+}
+export async function loadPlanAccess() {
+  return [{ id: "one", name: "jordan_lee", role: "STAFF", action: "READ", sections: ["primary_documents"], reason: "", at: NOW - HOUR }];
+}
+export async function observeEmergencyRead() { return () => {}; }
 export async function observePlan(_uid: string, update: (value: SafetyPlan) => void) { update(structuredClone(plan)); return () => {}; }
 export async function observeSafetyAccess() { return () => {}; }
 export async function saveField() { return { plan: structuredClone(plan), conflicts: [] }; }

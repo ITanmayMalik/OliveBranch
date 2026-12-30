@@ -2,7 +2,7 @@ import {before, after, test} from "node:test";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {initializeTestEnvironment, assertFails} from "@firebase/rules-unit-testing";
-import {collection, doc, getDoc, getDocFromServer, getDocsFromServer, onSnapshot, query, setDoc, updateDoc, serverTimestamp, where} from "firebase/firestore";
+import {collection, doc, getDoc, getDocFromServer, getDocsFromServer, limit, onSnapshot, orderBy, query, setDoc, updateDoc, serverTimestamp, where} from "firebase/firestore";
 import {readFile} from "node:fs/promises";
 const require = createRequire(new URL("../functions/package.json", import.meta.url));
 process.env.FIREBASE_CONFIG = JSON.stringify({projectId:"demo-olive-rules",storageBucket:"demo-olive-rules.appspot.com"});
@@ -11,6 +11,7 @@ const {auth, db, bucket} = require("./src/firebaseAdminClient");
 const {safetyPlanSync, safetyPlanConsultations, safetyPlanAvailability, safetyPlanShareContacts,
   safetyPlansSharedWithMe} = require("./src/safetyPlans");
 const {safetyPlanConsult} = require("./src/safetyConsultations");
+const {safetyPlanOpen} = require("./src/safetyPlanAccessLog");
 const {safetySupportAdmin, staffSupportClose, conversationAddParticipant, conversationRemoveParticipant} = require("./src/supportGroups");
 const {conversationPrepareKeys, supportTicketsPrepare, repairPlanTicket, repairConversation} = require("./src/supportTicketRepair");
 const {staffSupportRequest} = require("./src/supportTickets");
@@ -44,7 +45,7 @@ before(async () => {
   bucket.file=() => ({download:async () => [Buffer.from(JSON.stringify({role:"STAFF",fullName:"Verified staff",email:"staff@example.ca",dob:"2000-01-01"}))]});
 });
 
-test("open user, safe contact and staff listeners receive edits and a completed consultation revokes plan grants", {timeout: 25000}, async (t) => {
+test("open user and safe contact listeners receive edits, staff use the logged callable, and a completed consultation revokes plan grants", {timeout: 25000}, async (t) => {
   const owner = "plan-live-owner", contact = "plan-live-contact";
   const fileId = "plan-live-attachment";
   const documents = JSON.stringify({oliveSafetyChecklist: 1, items: [
@@ -63,8 +64,10 @@ test("open user, safe contact and staff listeners receive edits and a completed 
   assert.equal(plan.staffName, "");
   const ticket = db.collection("conversations").doc(plan.consultationConversationId);
   assert.equal((await ticket.get()).get("staffUid"), staff);
+  const staffClient = env.authenticatedContext(staff, {role: "STAFF"}).firestore();
+  await assertFails(getDoc(doc(staffClient, "safetyPlans", owner)));
   const listeners = [
-    [owner, "USER"], [contact, "SAFE_CONTACT"], [staff, "STAFF"],
+    [owner, "USER"], [contact, "SAFE_CONTACT"],
   ].map(([uid, role]) => {
     const client = env.authenticatedContext(uid, {role}).firestore();
     const seen = new Set();
@@ -86,6 +89,8 @@ test("open user, safe contact and staff listeners receive edits and a completed 
   await waitFor(() => listeners.every(({seen}) => seen.has("Owner edit")));
   await update(staff, "Staff edit", 2, "staff-live");
   await waitFor(() => listeners.every(({seen}) => seen.has("Staff edit")));
+  const opened = await call(safetyPlanOpen, staff, {ownerUid: owner, section: "primary_destination"});
+  assert.equal(opened.plan.fields.primary_destination.value, "Staff edit");
   const stale = await update(staff, "Staff proposal", 2, "staff-stale");
   assert.deepEqual(stale.conflicts, ["primary_destination"]);
   assert.equal(stale.plan.pendingConflicts.primary_destination.value, "Staff proposal");
@@ -117,7 +122,7 @@ test("open user, safe contact and staff listeners receive edits and a completed 
     wrappedKeys: {[owner]: "owner-key", [uid]: "reader-key"}, deviceWrappedKeys: {
       [`${uid}--test-device-id-1234`]: "device-key",
     }, accountWrappedKeys: accountWrappedKeys(owner,uid)})));
-  for (const {client} of listeners) {
+  for (const client of [...listeners.map(listener => listener.client), staffClient]) {
     assert.equal((await getDocFromServer(doc(client, "files", fileId))).exists(), true);
   }
   const before = (await ticket.get()).data();
@@ -130,7 +135,7 @@ test("open user, safe contact and staff listeners receive edits and a completed 
   await reconcilePlanMediaGrants(owner);
   assert.deepEqual(new Set((await file.get()).get("allowed_users")), new Set([owner, contact]));
   assert.deepEqual(new Set(Object.keys((await file.get()).get("account_wrapped_keys"))),new Set([owner,contact]));
-  await waitFor(() => listeners[2].seen.has("permission-denied"));
+  await assert.rejects(call(safetyPlanOpen, staff, {ownerUid: owner, section: "primary_destination"}), {code: "permission-denied"});
   const completed = (await call(safetyPlanSync, owner, {ownerUid: owner})).plan;
   assert.equal(completed.staffUid, "");
   assert.ok(completed.plansCompletedAt > 0);
@@ -482,7 +487,11 @@ test("full consultation workflow enforces owner consent, assigned-staff edits, c
   assert.equal(response.plan.fields.primary_destination.value,"Staff edit");
   response=await call(safetyPlanSync,owner,{ownerUid:owner,changes:[{key:"primary_destination",value:"Resolved owner edit",revision:2,mutationId:"owner-2"}]});
   assert.equal(response.plan.fields.primary_destination.value,"Resolved owner edit");
-  response=await call(safetyPlanSync,"plan-admin",{ownerUid:owner,changes:[{key:"primary_destination",value:"Admin edit",revision:3,mutationId:"admin-1"}]});
+  const adminEdit={ownerUid:owner,changes:[{key:"primary_destination",value:"Admin edit",revision:3,mutationId:"admin-1"}]};
+  await assert.rejects(call(safetyPlanSync,"plan-admin",adminEdit),{code:"permission-denied"});
+  await assert.rejects(call(safetyPlanOpen,"plan-admin",{ownerUid:owner,section:"primary_destination"}),{code:"failed-precondition"});
+  await call(safetySupportAdmin,staff,{conversationId:secondConsultationId});
+  response=await call(safetyPlanSync,"plan-admin",adminEdit);
   assert.equal(response.plan.fields.primary_destination.value,"Admin edit");
   assert.ok((await call(safetyPlanConsultations,"plan-admin")).plans.some((plan) => plan.ownerUid===owner));
   await call(safetyPlanConsult,owner,{action:"stop"});
@@ -493,6 +502,30 @@ test("full consultation workflow enforces owner consent, assigned-staff edits, c
   const client=env.authenticatedContext(owner).firestore();
   await assertFails(getDoc(doc(client,"safetyPlans",owner)));
   await assertFails(setDoc(doc(client,"safetyPlans",owner),{staffUid:staff}));
+});
+test("an unassigned admin reads in an open emergency, and only the owner can see the log", async () => {
+  const owner="plan-emergency-owner", section="primary_destination";
+  const reference=db.collection("safetyPlans").doc(owner);
+  await reference.set({ownerUid:owner,ownerName:"Owner",staffUid:"",adminUid:"",consultationRequested:false,safeContactUids:[],
+    fields:{[section]:{value:"Shelter",revision:1,mutationId:"initial"}}});
+  const report=db.collection("emergencyReports").doc("plan-emergency-report");
+  await report.set({ownerUid:owner,createdAt:new Date(),status:"awaiting_report"});
+  await assert.rejects(call(safetyPlanOpen,"plan-admin",{ownerUid:owner,section}),error=>error.details?.reason==="REASON_REQUIRED");
+  // Two openings at the same time leave one entry.
+  const reason="Checking where this person planned to go.";
+  const opened=await call(safetyPlanOpen,"plan-admin",{ownerUid:owner,section,reason});
+  assert.equal(opened.plan.fields[section].value,"Shelter");
+  await Promise.all([1,2].map(()=>call(safetyPlanOpen,"plan-admin",{ownerUid:owner,section})));
+  const entries=await reference.collection("accessLog").get();
+  assert.deepEqual(entries.docs.map(row=>[row.get("byUid"),row.get("action"),row.get("reason"),row.get("sections")]),
+    [["plan-admin","EMERGENCY_READ",reason,[section]]]);
+  assert.ok(entries.docs[0].get("at").toMillis()>0);
+  const log=(uid,role)=>collection(env.authenticatedContext(uid,{role}).firestore(),"safetyPlans",owner,"accessLog");
+  assert.equal((await getDocsFromServer(query(log(owner,"USER"),orderBy("at","desc"),limit(50)))).size,1);
+  assert.equal((await getDocsFromServer(query(log(owner,"USER"),where("action","==","EMERGENCY_READ")))).size,1);
+  await assertFails(getDocsFromServer(log("plan-admin","ADMIN")));
+  await report.update({resolvedAt:new Date()});
+  await assert.rejects(call(safetyPlanOpen,"plan-admin",{ownerUid:owner,section}),error=>error.details?.reason==="NO_OPEN_EMERGENCY");
 });
 test("no available staff leaves a durable waiting request and repeated requests do not double-assign", async () => {
   await call(safetyPlanAvailability,"plan-staff",{available:false});

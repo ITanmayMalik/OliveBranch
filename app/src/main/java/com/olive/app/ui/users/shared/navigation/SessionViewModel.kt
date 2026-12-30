@@ -61,6 +61,7 @@ internal class SessionViewModel @JvmOverloads constructor(
             application,viewModelScope,it,offlineCache=runtime.offlineMediaCache,
             accountKeysetProvider=runtime.settings::ensureAccountKeysetForMedia,
             accountKeysetUnlocker=runtime.settings::unlockAccountKeysetForMedia,
+            organizationViewer={ runtime.state.accountRole in setOf(AccountRole.STAFF, AccountRole.ADMIN) },
         )
     }
     internal val documents =

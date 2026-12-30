@@ -9,7 +9,7 @@
     <string name="safe_contact_shared_user">Utilisateur connecté</string>
     <string name="safe_contact_view_shared_plan">Voir le plan partagé</string>
     <string name="safety_share_safe_contacts">Partager avec des contacts de confiance</string>
-    <string name="safety_share_safe_contacts_help">Seuls les amis acceptés sélectionnés peuvent ouvrir ce plan. Vous pouvez retirer l’accès en tout temps.</string>
+    <string name="safety_share_safe_contacts_help">Vous pouvez retirer un contact sûr en tout temps. Le personnel et les administrateurs affectés peuvent aussi ouvrir le plan. Un autre administrateur peut le lire pendant une urgence en donnant une raison. Chaque ouverture par le personnel ou un administrateur figure dans « Voir qui a ouvert ce plan ».</string>
     <string name="safety_save_sharing">Enregistrer les accès</string>
     <string name="documents_storage_help">Conservez ensemble photos, vidéos et documents importants.</string>
     <string name="documents_add">Téléverser un fichier</string>

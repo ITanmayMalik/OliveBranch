@@ -12,7 +12,7 @@
     <string name="docs_v4_share_stopped">This file is no longer shared.</string>
     <string name="docs_v4_stop_sharing">Stop sharing</string>
     <string name="docs_v4_share_failed">This file could not be shared. Check your connection and try again.</string>
-    <string name="docs_v4_share_help">Only the people you choose can open it.</string>
+    <string name="docs_v4_share_help">The friends you choose can open it. If it is in your safety plan, Safe Contacts and assigned staff who see the plan can open it too.</string>
     <string name="docs_v4_share_need_contact">You need a contact before you can share this file. Add someone in Messages and wait for them to accept.</string>
     <string name="docs_v4_add_contact">Add a contact</string>
     <string name="docs_v4_contacts_loading">Loading your contacts</string>

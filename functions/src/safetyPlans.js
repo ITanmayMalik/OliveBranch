@@ -6,6 +6,7 @@ const {roleFromUser, text} = require("./accountPolicy");
 const {mergeFields} = require("./safetyPlanPolicy");
 const {mergeChecklist} = require("./safetyChecklistMerge");
 const {safetyCaller, planReference, canEdit, canRead} = require("./safetyPlanAccess");
+const {accessLog} = require("./safetyPlanAccessLog");
 const {repairPlanTicket} = require("./supportTicketRepair");
 const {setStaffAvailability} = require("./staffShifts");
 exports.safetyPlanSync = onCall({invoker: "public"}, async (request) => {
@@ -14,12 +15,18 @@ exports.safetyPlanSync = onCall({invoker: "public"}, async (request) => {
   const reference = planReference(ownerUid);
   const defaults = request.data?.defaults || {};
   const changes = request.data?.changes || [];
+  const organization = accessLog.ORGANIZATION_ROLES.includes(caller.role);
+  // Current staff and admin apps receive only the sections they edited. Older ones still receive the whole plan.
+  const changedOnly = organization && request.data?.changedOnly === true;
+  if (changedOnly && !changes.length) throw new HttpsError("invalid-argument", "Invalid plan change.");
   return db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(reference);
     const old = snapshot.data();
     if (!canRead(caller, old, ownerUid)) throw new HttpsError("permission-denied", "Plan is no longer shared with this account.");
     if (changes.length && !canEdit(caller, old, ownerUid)) throw new HttpsError("permission-denied", "This shared plan is read only.");
     const {fields, conflicts, conflictValues} = mergeFields(old?.fields || {}, caller.uid === ownerUid ? defaults : {}, changes, caller.uid);
+    const sections = changedOnly ? changes.map(({key}) => key).sort() : [accessLog.WHOLE_PLAN];
+    const recordRead = organization ? await accessLog.prepareRead(transaction, reference, caller, sections) : null;
     const pendingConflicts = {...old?.pendingConflicts};
     const resolvedConflicts = {...old?.resolvedConflicts};
     if (caller.role === "STAFF" || caller.role === "ADMIN") {
@@ -70,7 +77,13 @@ exports.safetyPlanSync = onCall({invoker: "public"}, async (request) => {
       lastStaffEditRevision: (old?.lastStaffEditRevision || 0) + 1,
     } : {})} : old;
     if (changed) transaction.set(reference, plan);
-    return {plan, conflicts, conflictValues};
+    if (organization) {
+      const edited = changes.map(({key}) => key).filter((key) => fields[key] !== old.fields?.[key] ||
+        JSON.stringify(pendingConflicts[key]) !== JSON.stringify(old.pendingConflicts?.[key]));
+      if (edited.length) accessLog.recordEdit(transaction, reference, caller, edited.sort());
+      if (!changedOnly || edited.length < changes.length) recordRead();
+    }
+    return {plan: changedOnly ? accessLog.planSections(plan, sections) : plan, conflicts, conflictValues};
   });
 });
 exports.safetyPlanShareContacts = onCall({invoker: "public"}, async (request) => {

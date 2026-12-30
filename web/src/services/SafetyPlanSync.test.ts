@@ -13,7 +13,8 @@ vi.mock("firebase/firestore", () => ({
 }));
 
 import {
-  completePlans, consultation, loadPlan, observePlan, observeSafetyAccess, planMediaRecipients,
+  completePlans, consultation, loadPlan, observePlan, observeSafetyAccess, openPlanSection, planAccessEnded,
+  planMediaRecipients, planReasonRequired,
   readSafetyChecklist, resolvePlanConflict, saveField, setStaffAvailability, sharedPlans,
   sharePlanWithContacts, staffConsultations,
 } from "./SafetyPlanService";
@@ -141,6 +142,21 @@ it("requests contact sharing, consultation changes, and document access using se
     ["safetyPlanAvailability", { available: false }],
     ["staffSupportClose", { conversationId: "consult", planCompleted: true }],
   ]);
+});
+
+it("opens one section through the server and tells a refusal from a lost connection", async () => {
+  mocks.call.mockResolvedValueOnce({ data: { plan, olderSections: ["primary_essentials"], emergency: false } });
+  expect(await openPlanSection("owner", "primary_travel")).toEqual({ ...plan, olderSections: ["primary_essentials"] });
+  mocks.call.mockResolvedValueOnce({ data: { plan, olderSections: [], emergency: true, expiresAt: 99 } });
+  expect((await openPlanSection("owner", "primary_travel", "A typed reason")).emergencyUntil).toBe(99);
+  expect(mocks.call.mock.calls).toEqual([
+    ["safetyPlanOpen", { ownerUid: "owner", section: "primary_travel" }],
+    ["safetyPlanOpen", { ownerUid: "owner", section: "primary_travel", reason: "A typed reason" }],
+  ]);
+  expect(planReasonRequired({ details: { reason: "REASON_REQUIRED" } })).toBe(true);
+  expect(planReasonRequired(new Error("x"))).toBe(false);
+  expect(["permission-denied", "failed-precondition", "not-found", "unavailable", "internal"].map(code =>
+    planAccessEnded({ code: `functions/${code}` }))).toEqual([true, true, true, false, false]);
 });
 
 it("uses different server operations to escalate a ticket or close it", async () => {

@@ -14,6 +14,7 @@ Object.assign(exports, require("./src/accountDeletion"));
 Object.assign(exports, require("./src/opaqueRecovery"));
 Object.assign(exports, require("./src/safetyPlans"));
 Object.assign(exports, require("./src/safetyConsultations"));
+exports.safetyPlanOpen = require("./src/safetyPlanAccessLog").safetyPlanOpen;
 Object.assign(exports, require("./src/supportTickets"));
 const supportGroups = require("./src/supportGroups");
 exports.safetySupportContact = supportGroups.safetySupportContact;

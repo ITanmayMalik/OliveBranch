@@ -79,7 +79,8 @@ service cloud.firestore {
         && safetyContactUidAt(data.safeContactUids, 9);
     }
 
-    // Safety-plan listeners may read only the same owner, shared-contact, or assigned support plan as the callable API.
+    // Only the owner and approved safe contacts read a plan here. Staff and administrators open it through a callable
+    // that records the opening, so a direct read that skips the log is refused.
     match /safetyPlans/{ownerUid} {
       allow get: if signedIn() && request.auth.uid == ownerUid
         && request.auth.token.role == 'USER' && resource == null;
@@ -88,14 +89,16 @@ service cloud.firestore {
         || (request.auth.token.role == 'SAFE_CONTACT'
           && resource.data.safeContactUids is list
           && request.auth.uid in resource.data.safeContactUids)
-        || (request.auth.token.role == 'STAFF'
-          && resource.data.staffUid == request.auth.uid
-          && resource.data.consultationRequested == true)
-        || request.auth.token.role == 'ADMIN'
       );
       allow list: if false;
       // All plan edits still pass through the callable that validates field revisions and role access.
       allow create, update, delete: if false;
+
+      // Who opened or edited the plan. Trusted Functions write it, and no client can change or delete it.
+      match /accessLog/{entryId} {
+        allow read: if owner(ownerUid) && request.auth.token.role == 'USER';
+        allow write: if false;
+      }
     }
 
     // Account sync markers contain no profile or note text; they only tell signed-in clients to reload Storage data.

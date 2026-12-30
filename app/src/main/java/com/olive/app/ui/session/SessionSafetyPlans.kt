@@ -21,7 +21,7 @@ import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.messaging.Friend
 import com.olive.app.data.network.hasValidatedInternetConnection
-import com.olive.app.data.safety.SAFETY_CHECKLIST_SECTIONS
+import com.olive.app.data.safety.PlanAccessLogRepository
 import com.olive.app.data.safety.SAFETY_FIELD_KEYS
 import com.olive.app.data.safety.SafetyAccessIndexStore
 import com.olive.app.data.safety.SafetyConsultation
@@ -35,6 +35,7 @@ import com.olive.app.data.safety.SharedSafetyPlan
 import com.olive.app.data.safety.edit
 import com.olive.app.data.safety.mergeVisibleSafetyPlan
 import com.olive.app.data.safety.readSafetyChecklist
+import com.olive.app.data.safety.removeOrganizationPlanCopies
 import com.olive.app.data.safety.safetyChecklistWithPublishedDocuments
 import com.olive.app.data.safety.safetyPlanSyncDelayMillis
 import com.olive.app.data.safety.syncSafetyPlan
@@ -47,26 +48,10 @@ import java.util.UUID
 import android.os.SystemClock
 
 
-internal data class SafetyPlansUiState(
-    val plan: SafetyPlan? = null,
-    /** Ticked and total steps of the user's own primary plan. Home keeps it while the plan itself is closed. */
-    val ownProgress: Pair<Int, Int>? = null,
-    val error: Int? = null,
-    val sharingError: String? = null,
-    val errorReason: Int? = null,
-    val sharingSaved: Boolean = false,
-    val saving: Int = 0,
-    val syncing: Boolean = false,
-    val loadingPlan: Boolean = true,
-    val loadingAccess: Boolean = true,
-    val consultations: List<SafetyConsultation> = emptyList(),
-    val sharedPlans: List<SharedSafetyPlan> = emptyList(),
-    val available: Boolean = true,
-)
-
 // Private presentation state is cleared on exit. Captured local writes finish without reopening a private screen.
 internal class SessionSafetyPlans(
     private val runtime: SessionRuntime,
+    accessLogFactory: () -> PlanAccessLogRepository = { PlanAccessLogRepository() },
     repositoryFactory: () -> SafetyPlanRepository = { SafetyPlanRepository() },
 ) {
     private val safetyWriterId = UUID.randomUUID().toString()
@@ -91,6 +76,10 @@ internal class SessionSafetyPlans(
     private var accessRevision = 0
     private var availabilityRevision = 0
     private var availabilityWrite by mutableStateOf<Pair<String, Long>?>(null)
+    private val organization = SessionOrganizationPlan(
+        runtime, { repository }, { uiStateSnapshot }, { change -> updateUiState(change) }, ::authorized,
+    )
+    val accessLog = SessionPlanAccessLog(runtime, accessLogFactory)
     val savingAvailability get() = availabilityWrite?.second == runtime.epoch
 
     private val uiStateFlow = MutableStateFlow(SafetyPlansUiState())
@@ -159,7 +148,10 @@ internal class SessionSafetyPlans(
         accessListener = repository.observeAccess(actor) {
             if (runtime.coverAccountId == actor && authorized()) {
                 if (runtime.state.accountRole == AccountRole.SAFE_CONTACT) refreshSharedPlans()
-                else runtime.scope.launch { refreshConsultations() }
+                else {
+                    organization.refresh()
+                    runtime.scope.launch { refreshConsultations() }
+                }
             }
         }
     }
@@ -212,16 +204,15 @@ internal class SessionSafetyPlans(
         immediateSyncRequested = false
         syncing = false
         planListener = null
-        lease =
-            null
+        lease = null
+        organization.leave()
         generation++
         activeOwner = null
         plan = null
         loadingPlan = true
         error = null
         updateUiState { it.copy(sharingError = null, sharingSaved = false) }
-        saving =
-            0
+        saving = 0
         if (screenLease == null && !(preserveAdminIndex && runtime.state.accountRole == AccountRole.ADMIN &&
                 runtime.state.screen == SessionScreen.Portal)) {
             accessRevision++
@@ -253,6 +244,8 @@ internal class SessionSafetyPlans(
         watchOnly: Boolean = false,
     ) {
         if (!authorized() || (runtime.state.accountRole == AccountRole.USER && ownerUid != runtime.coverAccountId)) return
+        // Staff and administrators open plans with showSection, which keeps nothing on the phone.
+        if (organization.handles()) return
         val actor = runtime.coverAccountId ?: return
         lease = screenLease
         planListener?.remove()
@@ -332,6 +325,26 @@ internal class SessionSafetyPlans(
     }
 
     /**
+     * Staff and administrators: opens one section of a plan. The server records it for the plan owner first.
+     *
+     * @param key Plan field to open.
+     * @param reason Reason an administrator who is not assigned gives during an emergency.
+     */
+    suspend fun showSection(ownerUid: String, key: String, screenLease: Any, reason: String? = null) {
+        if (!authorized() || !organization.handles() || key !in SAFETY_FIELD_KEYS) return
+        if (lease !== screenLease) {
+            organization.leave()
+            lease = screenLease
+            generation++
+            plan = null
+            loadingPlan = true
+            observeAccess()
+        }
+        activeOwner = ownerUid
+        organization.show(ownerUid, key, reason)
+    }
+
+    /**
      * Applies an allowed field change locally and saves it for background sync.
      *
      * @param key Plan field name to update.
@@ -340,10 +353,11 @@ internal class SessionSafetyPlans(
         val old = plan ?: return
         if (!authorized() || runtime.state.accountRole == AccountRole.SAFE_CONTACT || key !in SAFETY_FIELD_KEYS || value.length > 4000) return
         val field = old.fields[key] ?: return
-        if (field.value == value) return
+        if (field.value == value || uiStateSnapshot.organization.emergencyUntil > 0L) return
         val edited = field.edit(value, safetyWriterId, runtime.coverAccountId.orEmpty())
         plan = old.copy(fields = old.fields + (key to edited))
-        persist { saved -> saved.copy(fields = saved.fields + (key to edited)) }
+        if (organization.handles()) organization.send()
+        else persist { saved -> saved.copy(fields = saved.fields + (key to edited)) }
     }
 
     /**
@@ -742,6 +756,7 @@ internal class SessionSafetyPlans(
      */
     fun flushEdits() {
         if (runtime.localMode) return
+        if (organization.handles()) return organization.send(immediate = true)
         val actor = runtime.coverAccountId ?: return
         val owner = activeOwner ?: return
         requestForegroundSync(actor, owner, generation, immediate = true)
@@ -751,6 +766,7 @@ internal class SessionSafetyPlans(
      * Saves the current draft again after a local storage failure.
      */
     fun retrySave() {
+        if (organization.handles()) return organization.refresh()
         val draft = plan ?: return
         persist { saved -> saved.copy(fields = draft.fields, shareAction = draft.shareAction) }
     }
@@ -763,6 +779,7 @@ internal class SessionSafetyPlans(
     suspend fun flushConsultation(conversationId: String) {
         val actor = runtime.coverAccountId ?: return
         val draft = plan?.takeIf { it.consultationConversationId == conversationId } ?: return
+        if (organization.handles()) return organization.flush()
         sync.withLock {
             withContext(Dispatchers.IO) {
                 writes.withLock {
@@ -778,7 +795,7 @@ internal class SessionSafetyPlans(
      * Syncs queued changes, reloads the saved plan, and removes a shared copy when access is revoked.
      */
     suspend fun refresh() {
-        if (error == R.string.safety_storage_error) return
+        if (error == R.string.safety_storage_error || organization.handles()) return
         if (!authorized() || saving > 0 || !sync.tryLock()) return
         val actor = runtime.coverAccountId ?: run {
             sync.unlock()
@@ -843,9 +860,7 @@ internal class SessionSafetyPlans(
             if (!hasValidatedInternetConnection(runtime.application)) return@withLock
             val result = repository.consultations()
             withContext(Dispatchers.IO) {
-                val cached = store.all(actor)
-                cached.filter { old -> result.second.none { it.ownerUid == old.ownerUid } }
-                    .forEach { store.remove(actor, it.ownerUid) }
+                removeOrganizationPlanCopies(store, repository, actor)
                 accessIndex.replaceConsultations(actor, result.first, result.second)
             }
             if (authorized() && actor == runtime.coverAccountId && runtime.epoch == session.second && accessRevision == revision) {
@@ -902,11 +917,4 @@ internal class SessionSafetyPlans(
             }
         }
     }
-}
-
-/** Ticked and total steps of the primary plan. Contacts are people, not steps. */
-private fun SafetyPlan.primaryProgress(): Pair<Int, Int> {
-    val steps = SAFETY_CHECKLIST_SECTIONS.filterNot { it == "contacts" }
-        .flatMap { section -> fields["primary_$section"]?.let { readSafetyChecklist(it.value) }.orEmpty() }
-    return steps.count { it.checked } to steps.size
 }

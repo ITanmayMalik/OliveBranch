@@ -221,3 +221,23 @@ test("initial uploads support multi-recipient device and optional non-owner acco
     {code: "invalid-argument"},
   );
 });
+test("a plan document opened by assigned staff is recorded before the file is handed out", async t => {
+  t.mock.timers.enable({apis: ["Date"], now: Date.UTC(2026, 0, 5, 12)});
+  const f = prepared();
+  Object.assign(f.records.get("safetyPlans/owner"), {staffUid: "staff", consultationRequested: true});
+  await f.api.mediaUpdateAccess(request("owner", {forPlan: true,
+    wrappedKeys: {owner: "owner-key", friend: "friend-key", staff: "staff-key"}, accountWrappedKeys: wrappers("owner", "friend", "staff")}));
+  const log = () => [...f.records].filter(([key]) => key.startsWith("safetyPlans/owner/accessLog/")).map(([, value]) => value);
+  const staff = {auth: {uid: "staff", token: {role: "STAFF", name: "sam_staff"}}, data: {mediaId: "file"}};
+  await f.api.mediaDownloadTicket(request("friend", {}));
+  assert.equal(log().length, 0);
+  await f.api.mediaDownloadTicket(staff);
+  await f.api.mediaDownloadTicket(staff);
+  assert.equal(log().length, 1);
+  assert.deepEqual([log()[0].byName, log()[0].action, log()[0].sections], ["sam_staff", "DOCUMENT", ["primary_documents"]]);
+  t.mock.timers.tick(11 * 60 * 1000);
+  const signed = f.calls.length;
+  f.db.runTransaction = async () => { throw new Error("log unavailable"); };
+  await assert.rejects(f.api.mediaDownloadTicket(staff), /log unavailable/);
+  assert.equal(f.calls.length, signed);
+});

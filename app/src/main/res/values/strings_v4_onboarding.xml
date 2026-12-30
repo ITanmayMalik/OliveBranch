@@ -16,7 +16,7 @@
     <string name="wt4_plan_section_jumps">Tap a chip to jump to a section.</string>
     <string name="wt4_plan_backup_tab">A second plan if the first is not possible.</string>
     <string name="wt4_plan_consultation">Ask staff to review your plan.</string>
-    <string name="wt4_plan_share_contacts">Choose who can see your plan. Change it anytime.</string>
+    <string name="wt4_plan_share_contacts">Choose which Safe Contacts can see your plan. Change it anytime.</string>
     <string name="wt4_plan_tailor_questionnaire">Update your answers to add fitting steps.</string>
     <string name="wt4_notes_search_filter_sort">Search, filter, sort and pin your entries.</string>
     <string name="wt4_notes_editor_incident">Record the date, time, place and evidence.</string>

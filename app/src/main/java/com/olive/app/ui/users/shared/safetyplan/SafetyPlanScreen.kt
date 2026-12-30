@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -111,13 +112,19 @@ internal fun SafetyPlanScreen(
         }
     }
     var questionnaireOpen by rememberSaveable(ownerUid) { mutableStateOf(false) }
+    var accessLogOpen by rememberSaveable(ownerUid) { mutableStateOf(false) }
     // Stop this screen's plan listener when it leaves composition.
     DisposableEffect(lease) { onDispose { controller.close(lease) } }
     // Open once. Its Firestore listener and durable reconciliation worker deliver later changes.
-    LaunchedEffect(lease) {
-        controller.open(ownerUid, ownerName, defaults, lease)
-    }
     val organizationEditor = session.accountRole in setOf(AccountRole.STAFF, AccountRole.ADMIN)
+    // Staff and administrators open one section at a time, so the owner's list names what was opened.
+    val oneSection = organizationEditor && !session.localMode
+    var openKey by rememberSaveable(ownerUid) { mutableStateOf("primary_" + SAFETY_CHECKLIST_SECTIONS.first()) }
+    val organization = controller.uiState.collectAsState().value.organization
+    LaunchedEffect(lease, if (oneSection) openKey else "") {
+        if (oneSection) controller.showSection(ownerUid, openKey, lease)
+        else controller.open(ownerUid, ownerName, defaults, lease)
+    }
     val viewerUid = session.coverAccountId.orEmpty()
     LaunchedEffect(ownerUid, viewerUid, session.coverUsername, session.localMode, organizationEditor) {
         if (viewerUid.isNotBlank()) {
@@ -125,7 +132,9 @@ internal fun SafetyPlanScreen(
         }
     }
     var backup by rememberSaveable(ownerUid) { mutableStateOf(false) }
-    val plan = controller.plan?.takeIf { !controller.loadingPlan && it.ownerUid == ownerUid }
+    val plan = controller.plan?.takeIf {
+        !controller.loadingPlan && it.ownerUid == ownerUid && (!oneSection || organization.section == openKey)
+    }
     val safeContact = session.accountRole == AccountRole.SAFE_CONTACT
     val attachedDocumentIds = remember(plan?.fields) {
         plan?.fields.orEmpty().values.filter { it.mutationId == null }.flatMapTo(linkedSetOf()) { field ->
@@ -203,7 +212,8 @@ internal fun SafetyPlanScreen(
     val completionByPlan = sectionsByPlan.mapValues { (_, sections) ->
         ChecklistCompletion(sections.values.sumOf { it.prepared }, sections.values.sumOf { it.total })
     }
-    val selectedCompletion = completionByPlan.getValue(prefix)
+    val selectedCompletion = if (oneSection) sectionsByPlan.getValue(prefix)[openKey.substringAfter('_')] ?: ChecklistCompletion(0, 0)
+        else completionByPlan.getValue(prefix)
     val completeLabel = stringResource(R.string.safety_conflict_complete)
     if (session.accountRole == AccountRole.USER && plan != null) {
         val conflict = plan.fields.entries.firstOrNull {
@@ -219,7 +229,7 @@ internal fun SafetyPlanScreen(
     }
     var olderOpen by rememberSaveable(ownerUid, backup) { mutableStateOf(false) }
     val older = plan?.fields.orEmpty().filter { (key, field) ->
-        key.startsWith("${prefix}_") && key.substringAfter('_') !in SAFETY_CHECKLIST_SECTIONS &&
+        !oneSection && key.startsWith("${prefix}_") && key.substringAfter('_') !in SAFETY_CHECKLIST_SECTIONS &&
                 (readSafetyChecklist(field.value).isNotEmpty() || field.conflictRevision != null)
     }
     // Return to the top when switching between primary and backup plans.
@@ -244,6 +254,10 @@ internal fun SafetyPlanScreen(
             file.delete()
             openedDocument = null
         }
+        return
+    }
+    if (accessLogOpen) {
+        PlanAccessLogPage(session) { accessLogOpen = false }
         return
     }
     // The questionnaire is a page of its own in this window, so the standard Quick Exit stays on it.
@@ -313,33 +327,38 @@ internal fun SafetyPlanScreen(
                 ) {
                     SafetyPlanSegmentedTabs(
                         backup = backup,
-                        primaryComplete = completionByPlan.getValue("primary").complete,
-                        backupComplete = completionByPlan.getValue("backup").complete,
+                        primaryComplete = !oneSection && completionByPlan.getValue("primary").complete,
+                        backupComplete = !oneSection && completionByPlan.getValue("backup").complete,
                         onSelect = { next ->
                             leaveEditor()
                             backup = next
+                            val section = openKey.substringAfter('_').takeIf { it in SAFETY_CHECKLIST_SECTIONS }
+                            openKey = (if (next) "backup_" else "primary_") + (section ?: SAFETY_CHECKLIST_SECTIONS.first())
                         },
                         modifier = Modifier.walkthroughTarget("safety_plan_tabs").testTag("safety_plan_tabs"),
                     )
                     SafetySectionTabs(
-                        selected = tappedSection ?: visibleSection,
-                        enabled = plan != null,
+                        selected = if (oneSection) SAFETY_CHECKLIST_SECTIONS.indexOf(openKey.substringAfter('_'))
+                            else tappedSection ?: visibleSection,
+                        enabled = plan != null || (oneSection && !organization.reasonNeeded),
                         complete = { sectionsByPlan.getValue(prefix)[it]?.complete == true },
                         onSelect = { index ->
                             leaveEditor()
                             tappedSection = index
-                            scope.launch { state.scrollToItem(index + 1) }
+                            openKey = "${prefix}_${SAFETY_CHECKLIST_SECTIONS[index]}"
+                            scope.launch { state.scrollToItem(if (oneSection) 0 else index + 1) }
                         },
                         modifier = Modifier.walkthroughTarget("safety_section_jumps"),
                     )
                 }
-                if (controller.loadingPlan) Box(Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm)) {
+                val opening = oneSection && plan == null && controller.error == null && !organization.reasonNeeded
+                if (controller.loadingPlan || opening) Box(Modifier.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm)) {
                     LoadingSkeleton(SkeletonLayout.Checklist)
                 }
                 // At large text the card scrolls with the list so the checklist keeps enough height.
                 val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
                 val progressCard: @Composable () -> Unit = {
-                    if (plan != null) {
+                    if (plan != null && (!oneSection || selectedCompletion.total > 0)) {
                         val ratio = if (selectedCompletion.total > 0) {
                             selectedCompletion.prepared.toFloat() / selectedCompletion.total.toFloat()
                         } else 0f
@@ -425,6 +444,9 @@ internal fun SafetyPlanScreen(
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                             if (largeText) progressCard()
+                            if (oneSection) OrganizationPlanNotice(organization, plan != null) { reason ->
+                                scope.launch { controller.showSection(ownerUid, openKey, lease, reason) }
+                            }
                             controller.error?.let { error ->
                                 OliveNotice(
                                     text = safetyErrorText(error, controller.errorReason),
@@ -434,10 +456,11 @@ internal fun SafetyPlanScreen(
                                         .oliveEaseIn()
                                         .testTag("safety_error")
                                         .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                                    actions = if (error == R.string.safety_storage_error) {
+                                    actions = if (error == R.string.safety_storage_error ||
+                                        (oneSection && error == R.string.safety_sync_error)) {
                                         {
                                             Button(onClick = controller::retrySave) {
-                                                Text(stringResource(R.string.safety_retry_save))
+                                                Text(stringResource(if (oneSection) R.string.plan_access_retry else R.string.safety_retry_save))
                                             }
                                         }
                                     } else null,
@@ -446,7 +469,8 @@ internal fun SafetyPlanScreen(
                         }
                     }
                     if (plan != null) {
-                        SAFETY_CHECKLIST_SECTIONS.forEach { section ->
+                        val shownSections = if (oneSection) listOf(openKey.substringAfter('_')) else SAFETY_CHECKLIST_SECTIONS
+                        shownSections.forEach { section ->
                             item(key = "${prefix}_$section") {
                                 SafetyChecklistSection(
                                     plan, "${prefix}_$section",
@@ -460,7 +484,7 @@ internal fun SafetyPlanScreen(
                                     contacts = if (!organizationEditor && !safeContact && section == "contacts") session.profile?.contacts.orEmpty() else emptyList(),
                                     contactsEditable = !organizationEditor && !safeContact && section == "contacts",
                                     onContactsChange = if (!organizationEditor && !safeContact && section == "contacts") session::saveContacts else null,
-                                    editable = !safeContact,
+                                    editable = !safeContact && organization.emergencyUntil == 0L,
                                     attachmentsEditable = !organizationEditor && !safeContact,
                                     documents = documentController.state.files.filter { it.ownerUid == ownerUid },
                                     onOpenDocument = { document ->
@@ -483,6 +507,18 @@ internal fun SafetyPlanScreen(
                                     } else null,
                                     suggestions = suggestionsBySection[section].orEmpty(),
                                 )
+                            }
+                        }
+                        // Older notes are sections of their own, so they are opened one at a time too.
+                        organization.olderSections.filter { oneSection && it.startsWith("${prefix}_") && it != openKey }.forEach { key ->
+                            item(key = "older_$key") {
+                                TextButton(
+                                    onClick = { leaveEditor(); openKey = key },
+                                    modifier = Modifier.testTag("safety_older_$key"),
+                                ) {
+                                    Text(stringResource(R.string.safety_previous_notes) + ": " +
+                                        stringResource(safetySectionLabel(key.substringAfter('_'))))
+                                }
                             }
                         }
                         if (older.isNotEmpty()) item {
@@ -548,6 +584,14 @@ internal fun SafetyPlanScreen(
                                     divider = questionnaire,
                                     modifier = Modifier.testTag("safety_documents"),
                                     onClick = { session.navigation.openSafePage(SafePage.Documents) },
+                                )
+                                if (questionnaire) OliveRow(
+                                    title = stringResource(R.string.plan_access_open),
+                                    icon = Icons.Outlined.Visibility,
+                                    iconTint = OliveTileColor.Sky,
+                                    enabled = !session.localMode,
+                                    modifier = Modifier.testTag("safety_access_log"),
+                                    onClick = { leaveEditor(); accessLogOpen = true },
                                 )
                                 if (questionnaire) OliveRow(
                                     title = stringResource(R.string.safety_intake_update_plan),

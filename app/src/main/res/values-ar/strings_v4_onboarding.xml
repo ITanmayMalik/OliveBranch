@@ -16,7 +16,7 @@
     <string name="wt4_plan_section_jumps">اضغط على شريحة للانتقال إلى قسم.</string>
     <string name="wt4_plan_backup_tab">خطة ثانية إذا تعذرت الأولى.</string>
     <string name="wt4_plan_consultation">اطلب من الموظفين مراجعة خطتك.</string>
-    <string name="wt4_plan_share_contacts">اختر من يرى خطتك. يمكنك التغيير في أي وقت.</string>
+    <string name="wt4_plan_share_contacts">اختر جهات الاتصال الآمنة التي ترى خطتك. يمكنك التغيير في أي وقت.</string>
     <string name="wt4_plan_tailor_questionnaire">حدّث إجاباتك لإضافة خطوات مناسبة.</string>
     <string name="wt4_notes_search_filter_sort">ابحث وصفّ ورتّب وثبّت مدخلاتك.</string>
     <string name="wt4_notes_editor_incident">سجّل التاريخ والوقت والمكان والأدلة.</string>

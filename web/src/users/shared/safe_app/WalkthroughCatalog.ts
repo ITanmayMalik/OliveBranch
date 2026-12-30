@@ -75,7 +75,7 @@ const ALL_TOPICS: WebWalkthroughTopic[] = [
     summary: "Your steps, backup and sharing.",
     steps: [
       "Fill in your plan and checklists.",
-      "Choose who can see it.",
+      "Choose which safe contacts can see it.",
       "Ask staff to review it.",
     ],
     targetPage: "SafetyPlan",
@@ -267,7 +267,7 @@ const ALL_TOUR_STEPS: WebWalkthroughTourStep[] = [
     id: "plan_share_contacts",
     topicId: "safety_plan",
     title: "Share your plan",
-    body: "Choose who can see it. Stop anytime.",
+    body: "Choose which safe contacts can see it. Stop anytime. You can also see each time staff open it.",
     tourPage: "SafetyPlan",
     targetSelector: "[data-walkthrough-id='safety-share-contacts'], .safety-plan-summary, .safety-plan-empty",
     userOnly: true,

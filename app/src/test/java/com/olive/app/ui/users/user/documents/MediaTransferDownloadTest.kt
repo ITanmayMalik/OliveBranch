@@ -116,6 +116,31 @@ class MediaTransferDownloadTest {
     }
 
     @Test
+    fun staffOpenAnotherPersonsDocumentThroughTheServerEachTimeAndKeepNoCopy() = runBlocking<Unit> {
+        Fixture().use { f ->
+            f.ticket()
+            val shared = f.document.copy(ownerUid = "person")
+            `when`(f.cache.verifiedCiphertext("owner", shared)).thenReturn(f.encrypted)
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+                    .body(f.bytes.toResponseBody()).build()
+            }.build()
+            val controller = MediaTransferController(f.app, f.scope, f.repository, f.store, f.cache, client,
+                organizationViewer = { true })
+            repeat(2) { controller.downloadFile(shared, "owner").file.delete() }
+            verify(f.repository, times(2)).downloadTicket("doc")
+            controller.makeAvailableOffline(shared, "owner")
+            assertNull(controller.downloadPreviewFile(shared, "owner"))
+            controller.prefetchRecentCiphertext(listOf(shared), "owner")
+            verify(f.repository, times(2)).downloadTicket("doc")
+            controller.onDocumentSnapshot("owner", listOf(shared), true)
+            withTimeout(5_000) { while (controller.offlineCopies.isEmpty()) delay(10) }
+            verify(f.cache).remove("owner", "doc")
+            verify(f.cache, never()).retainRecentDownloaded(eq("owner") ?: "", any<SafetyDocument>() ?: shared, any<File>() ?: f.encrypted)
+        }
+    }
+
+    @Test
     fun freshDeviceOpensMediaUsingOnlyItsRecoveredAccountWrapper() = runBlocking<Unit> {
         Fixture().use { f ->
             val recoveryKey = AccountRecoveryKey.generate()

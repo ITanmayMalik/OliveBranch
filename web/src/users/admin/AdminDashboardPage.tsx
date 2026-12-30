@@ -53,12 +53,14 @@ import {
 } from "../../services/EmergencyResponseService";
 import { emergencyPopupKey, type EmergencyAssignments } from "../../domain/EmergencyAssignment";
 import { AdminEmergencyAlertModal } from "./AdminEmergencyAlertModal";
+import { PlanReasonDialog } from "./PlanReasonDialog";
 import { AdminEmergencyResponsePanel } from "./AdminEmergencyResponsePanel";
 import { OrganizationLiveMap } from "../shared/OrganizationLiveMap";
 import { OrganizationSettingsPanel } from "../shared/OrganizationSettingsPanel";
 import OrganizationSupportInbox from "../shared/OrganizationSupportInbox";
 import {
-  loadPlan,
+  openPlanSection,
+  planReasonRequired,
   staffConsultations,
   type SafetyPlan,
 } from "../../services/SafetyPlanService";
@@ -238,6 +240,7 @@ export default function AdminPortal() {
     }[]
   >([]);
   const [selectedPlan, setSelectedPlan] = useState<SafetyPlan | null>(null);
+  const [reasonFor, setReasonFor] = useState("");
   const [emergencies, setEmergencies] = useState<EmergencyReport[]>([]);
   const [emergenciesLoading, setEmergenciesLoading] = useState(cloudMode);
   const [emergenciesError, setEmergenciesError] = useState("");
@@ -412,6 +415,20 @@ export default function AdminPortal() {
     setView(next);
   };
 
+  const showPlan = (plan: SafetyPlan) => {
+    navigate("plans");
+    setSelectedPlan(plan);
+  };
+  // An administrator who is not assigned gives a reason first, and the server allows it only in an open emergency.
+  const openPlan = (ownerUid: string) => void session.perform(async () => {
+    try {
+      showPlan(await openPlanSection(ownerUid, "primary_documents"));
+    } catch (error) {
+      if (!planReasonRequired(error)) throw error;
+      setReasonFor(ownerUid);
+    }
+  });
+
   const overviewCounts = {
     USER: summary?.counts.USER ?? accounts.filter((account) => account.role === "USER").length,
     SAFE_CONTACT:
@@ -487,6 +504,7 @@ export default function AdminPortal() {
             setMapFollowUid(ownerUid);
             setView("map");
           }}
+          onOpenPlan={openPlan}
         />
       )}
 
@@ -751,9 +769,7 @@ export default function AdminPortal() {
             plan={selectedPlan}
             busy={session.busy}
             onChange={setSelectedPlan}
-            onOpen={(ownerUid) =>
-              void session.perform(async () => setSelectedPlan(await loadPlan(ownerUid)))
-            }
+            onOpen={openPlan}
           />
         </>
       )}
@@ -974,6 +990,16 @@ export default function AdminPortal() {
           onOpenResponse={() => {
             acknowledgePopup();
             setView("emergencies");
+          }}
+        />
+      )}
+      {reasonFor && (
+        <PlanReasonDialog
+          busy={session.busy}
+          onClose={() => setReasonFor("")}
+          onSubmit={async (reason) => {
+            showPlan(await openPlanSection(reasonFor, "primary_documents", reason));
+            setReasonFor("");
           }}
         />
       )}

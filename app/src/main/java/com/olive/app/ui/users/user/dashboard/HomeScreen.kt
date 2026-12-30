@@ -36,6 +36,7 @@ import com.olive.app.data.account.UserProfile
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.users.shared.messaging.newestStaffTicket
 import com.olive.app.ui.users.shared.navigation.*
+import com.olive.app.ui.users.shared.safetyplan.EmergencyReadNotice
 import com.olive.app.ui.users.shared.safetyplan.safetyDefaults
 import java.time.LocalTime
 
@@ -106,6 +107,7 @@ internal fun SafeHomeScreen(session: SessionViewModel, profile: UserProfile) {
             color = MaterialTheme.colorScheme.onBackground,
         )
         SafeAppUpdateError()
+        EmergencyReadNotice(session)
         HomePlanCard(plan.ownProgress, Modifier.oliveAppear(0).testTag("safe_safety_plan")) { open(SafePage.SafetyPlan) }
         // Only shown while a staff request is open.
         if (requested) HomeCard(Modifier.testTag("home_priority")) {

@@ -16,7 +16,7 @@ import {
   type AdminLiveLocation,
 } from "../../services/EmergencyResponseService";
 import {
-  loadPlan,
+  openPlanSection,
   observeSafetyAccess,
   setStaffAvailability,
   staffConsultations,
@@ -206,7 +206,7 @@ export default function StaffPortal() {
             busy={session.busy}
             onChange={setPlan}
             onOpen={(ownerUid) =>
-              void session.perform(async () => setPlan(await loadPlan(ownerUid)))
+              void session.perform(async () => setPlan(await openPlanSection(ownerUid, "primary_documents")))
             }
             onCompleted={() =>
               setConsultations((current) =>

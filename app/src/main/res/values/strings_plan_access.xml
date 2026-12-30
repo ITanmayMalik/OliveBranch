@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plan_access_open">See who opened this plan</string>
+    <string name="plan_access_title">Who opened this plan</string>
+    <string name="plan_access_who">Only Safe Contacts you approve can open this plan. Staff and administrators assigned to your consultation can open and change it. Another administrator can read it during an emergency by giving a reason.</string>
+    <string name="plan_access_intro">Each time staff or an administrator opened or changed your plan. Safe Contacts are not listed. Nobody can change this list.</string>
+    <string name="plan_access_empty">No staff member or administrator is listed as opening this plan.</string>
+    <string name="plan_access_load_error">Unable to load the list. Check your connection.</string>
+    <string name="plan_access_older">Show older</string>
+    <string name="plan_access_retry">Try again</string>
+    <string name="plan_access_staff">Staff member</string>
+    <string name="plan_access_admin">Administrator</string>
+    <string name="plan_access_read">Opened: %1$s</string>
+    <string name="plan_access_edit">Changed: %1$s</string>
+    <string name="plan_access_edit_times">Changed: %1$s (times: %2$d)</string>
+    <string name="plan_access_emergency">Read during an emergency: %1$s</string>
+    <string name="plan_access_document">Opened a document in: %1$s</string>
+    <string name="plan_access_whole">Whole plan</string>
+    <string name="plan_access_section">%1$s (%2$s)</string>
+    <string name="plan_access_reason">Reason: %1$s</string>
+    <string name="plan_access_notice">An administrator (%1$s) read your safety plan during an emergency on %2$s. Reason: %3$s</string>
+    <string name="plan_access_dismiss">Dismiss</string>
+    <string name="plan_access_read_plan">Read safety plan</string>
+    <string name="plan_access_reason_title">Read this safety plan</string>
+    <string name="plan_access_reason_text">You are not assigned to this plan. You can read it for 30 minutes during the open emergency, and you cannot change it. This person will see your name, your reason and each section you open.</string>
+    <string name="plan_access_reason_label">Reason (10 to 300 characters)</string>
+    <string name="plan_access_reason_submit">Read plan</string>
+    <string name="plan_access_viewer">This person can see your name and each section you open or change.</string>
+    <string name="plan_access_viewer_emergency">Emergency read, read only until %1$s. This person can see your name, your reason and each section you open.</string>
+    <string name="plan_access_no_emergency">You are not assigned to this plan. You can read it only while this person has an open emergency.</string>
+    <string name="plan_access_no_plan">This person has not saved a safety plan yet.</string>
+</resources>

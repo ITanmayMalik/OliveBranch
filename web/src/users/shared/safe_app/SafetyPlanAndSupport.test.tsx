@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyProfile } from "../../../domain/DomainModels";
 import type { BrowserDocument } from "../../../services/MediaService";
 import type { Friend } from "../../../services/MessagingService";
-import { writeSafetyChecklist, type SafetyPlan as Plan } from "../../../services/SafetyPlanService";
+import { writeSafetyChecklist, type PlanAccessEntry, type SafetyPlan as Plan } from "../../../services/SafetyPlanService";
 import { installDomMocks, renderWithSession } from "../../../test-utils/domTestHarness";
 
 const mocks = vi.hoisted(() => ({
@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   cloudMode: true,
   loadPlan: vi.fn(async (..._args: unknown[]): Promise<Plan> => makePlan()),
   observePlan: vi.fn(async (..._args: unknown[]) => () => {}),
+  openPlanSection: vi.fn(async (..._args: unknown[]): Promise<Plan> => makePlan()),
+  loadPlanAccess: vi.fn(async (..._args: unknown[]): Promise<PlanAccessEntry[]> => []),
   observeSafetyAccess: vi.fn(async (..._args: unknown[]) => () => {}),
   saveField: vi.fn(async (..._args: unknown[]): Promise<{ plan: Plan; conflicts: string[]; conflictValues?: Record<string, string> }> => ({ plan: makePlan(), conflicts: [] })),
   consultation: vi.fn(async (..._args: unknown[]): Promise<Plan> => makePlan()),
@@ -63,6 +65,8 @@ vi.mock("../../../services/SafetyPlanService", async () => {
     ...actual,
     loadPlan: (...args: unknown[]) => mocks.loadPlan(...args),
     observePlan: (...args: unknown[]) => mocks.observePlan(...args),
+    openPlanSection: (...args: unknown[]) => mocks.openPlanSection(...args),
+    loadPlanAccess: (...args: unknown[]) => mocks.loadPlanAccess(...args),
     observeSafetyAccess: (...args: unknown[]) => mocks.observeSafetyAccess(...args),
     saveField: (...args: unknown[]) => mocks.saveField(...args),
     consultation: (...args: unknown[]) => mocks.consultation(...args),
@@ -538,6 +542,27 @@ describe("SafetyPlanPage, StaffHelpPage, LocationPage, and DocumentsPage", () =>
     press("Use incoming change");
     await waitFor(() => expect(screen.queryByText("Conflicts")).toBeNull());
     expect(answer()).toBe("My own wording");
+  });
+
+  it("lists who opened the plan with the section, the time and the reason", async () => {
+    livePlan(makePlan());
+    const entry = (id: string, change: Partial<PlanAccessEntry>): PlanAccessEntry => ({
+      id, name: "sam_staff", role: "STAFF", action: "READ", sections: ["primary_travel"], reason: "", at: 1000, ...change,
+    });
+    mocks.loadPlanAccess.mockResolvedValueOnce([
+      entry("4", { name: "ada_admin", role: "ADMIN", action: "EMERGENCY_READ", reason: "Checking the safe place" }),
+      entry("3", { action: "EDIT" }), entry("2", { action: "EDIT" }), entry("1", { sections: ["all"] }),
+    ]);
+    renderWithSession(<SafetyPlan />);
+    fireEvent.click(await screen.findByRole("button", { name: "See who opened this plan" }));
+    await screen.findByText("ada_admin");
+    expect(screen.getByText("Reason: Checking the safe place")).toBeTruthy();
+    expect(screen.getByText("Changed: Transportation (primary plan) (2 times)")).toBeTruthy();
+    expect(screen.getByText("Opened: Whole plan")).toBeTruthy();
+    mocks.loadPlanAccess.mockRejectedValueOnce(new Error("offline"));
+    press("Close dialog");
+    press("See who opened this plan");
+    expect(await screen.findByText("Unable to load the list. Check your connection.")).toBeTruthy();
   });
 
   it.each([

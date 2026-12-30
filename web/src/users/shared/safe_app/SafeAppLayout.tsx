@@ -28,7 +28,7 @@ import { ThemePullChain } from "../../../components/AppearanceSettings";
 import { friendlyError, newEvent, type Page } from "../../../domain/DomainModels";
 import { accounts } from "../../../services/AccountService";
 import { ProfileAvatar } from "../auth/ProfilePhoto";
-import { observePlan } from "../../../services/SafetyPlanService";
+import { observeEmergencyRead, observePlan, type PlanAccessEntry } from "../../../services/SafetyPlanService";
 import { register } from "../../../services/MessagingService";
 import {
   attachEmergencyMaterial,
@@ -119,6 +119,7 @@ export default function SafeApp() {
   const [activeTourStepId, setActiveTourStepId] = useState<string | null>(null);
   const [completedAt, setCompletedAt] = useState(0);
   const [dismissedAt, setDismissedAt] = useState(0);
+  const [emergencyRead, setEmergencyRead] = useState<PlanAccessEntry | null>(null);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [emergencyBusy, setEmergencyBusy] = useState(false);
   const [sos, setSos] = useState<SosStatus | null>(null);
@@ -178,6 +179,27 @@ export default function SafeApp() {
     }).catch(() => undefined);
     return () => { active = false; stop?.(); };
   }, [uid, p.role, s.cloudMode]);
+  // Shown until the person dismisses it, also after signing in again.
+  const emergencyReadKey = `olive-notice-seen:${uid}`;
+  useEffect(() => {
+    setEmergencyRead(null);
+    if (!uid || p.role !== "USER" || !s.cloudMode) return;
+    let active = true;
+    let stop: (() => void) | undefined;
+    void observeEmergencyRead(uid, (entry) => {
+      let seen = 0;
+      try { seen = Number(window.localStorage.getItem(emergencyReadKey)) || 0; } catch { /* Show it again. */ }
+      if (active && entry.at > seen) setEmergencyRead(entry);
+    }).then((cleanup) => {
+      if (active) stop = cleanup;
+      else cleanup();
+    }).catch(() => undefined);
+    return () => { active = false; stop?.(); };
+  }, [uid, p.role, s.cloudMode]);
+  const dismissEmergencyRead = () => {
+    try { window.localStorage.setItem(emergencyReadKey, String(emergencyRead?.at ?? 0)); } catch { /* Shown next time. */ }
+    setEmergencyRead(null);
+  };
   const isSafeContact = p.role === "SAFE_CONTACT";
   const groups = isSafeContact ? contactNavigation : navigation;
   const CurrentPage = pages[s.page];
@@ -381,6 +403,16 @@ export default function SafeApp() {
             <div className="status-banner" role="status">
               Your safety plan and backup plan are complete.
               <button className="text-link" onClick={() => setDismissedAt(completedAt)}>Dismiss</button>
+            </div>
+          )}
+          {emergencyRead && (
+            <div className="status-banner" role="status">
+              An administrator{emergencyRead.name ? ` (${emergencyRead.name})` : ""} read your safety plan during an
+              emergency on {new Date(emergencyRead.at).toLocaleString()}. Reason: {emergencyRead.reason}{" "}
+              {s.page !== "SafetyPlan" && (
+                <button className="text-link" onClick={() => navigate("SafetyPlan")}>Open safety plan</button>
+              )}{" "}
+              <button className="text-link" onClick={dismissEmergencyRead}>Dismiss</button>
             </div>
           )}
           {sos && !showResult && !emergencyBusy && hiddenSos !== sosKey && (

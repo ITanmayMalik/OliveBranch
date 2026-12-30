@@ -43,6 +43,7 @@ import com.olive.app.ui.users.safecontact.SharedEntryViewer
 import com.olive.app.ui.users.shared.messaging.MessagesScreen
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.organization.*
+import com.olive.app.ui.users.shared.safetyplan.SafetyPlanScreen
 import com.olive.app.ui.users.staff.SafetyConsultations
 
 private enum class AdminPage { Dashboard, Accounts, StaffManagement, Settings, Map, SafetyPlans, Messages, Emergencies }
@@ -79,6 +80,8 @@ internal fun AdminPortal(session: SessionViewModel) {
         alertPreferences.edit().putStringSet(acknowledgementKey, acknowledged).apply()
     }
     var trackingUid by remember { mutableStateOf<String?>(null) }
+    // The safety plan opened from an open emergency. Leaving it returns to the emergencies.
+    var emergencyPlan by remember { mutableStateOf<EmergencyAlert?>(null) }
     val alert = popup?.first
     val showDashboard = {
         // A chat left open behind the hub would keep marking new messages as read.
@@ -88,7 +91,9 @@ internal fun AdminPortal(session: SessionViewModel) {
         // Totals change as accounts and tickets do, so coming back to the dashboard reloads them.
         session.refreshAdminSummary()
     }
-    val back = rememberOliveBack(enabled = page != AdminPage.Dashboard, onBack = showDashboard)
+    val back = rememberOliveBack(enabled = page != AdminPage.Dashboard) {
+        if (emergencyPlan != null) emergencyPlan = null else showDashboard()
+    }
     val inActiveChat = page == AdminPage.Messages && session.messages.activeConversation != null
     // The hub already shows everything, and settings and the map use the whole page.
     val showQuickMenu = page in setOf(
@@ -138,11 +143,14 @@ internal fun AdminPortal(session: SessionViewModel) {
                                 OrganizationMap(session, onBack = showDashboard, initialFollowUid = trackingUid)
                             }
                             AdminPage.Emergencies -> Box(Modifier.fillMaxSize().roleSectionInsets()) {
-                                EmergencyResponseScreen(
+                                emergencyPlan?.let { open ->
+                                    SafetyPlanScreen(session, open.ownerUid, open.ownerName, onBack = { emergencyPlan = null })
+                                } ?: EmergencyResponseScreen(
                                     session, emergencies, emergencyError,
                                     onBack = showDashboard,
                                     onTrack = { trackingUid = it; page = AdminPage.Map },
                                     assignments = assignments,
+                                    onOpenPlan = { emergencyPlan = it },
                                 )
                             }
                             AdminPage.SafetyPlans -> Box(Modifier.fillMaxSize().roleSectionInsets()) {

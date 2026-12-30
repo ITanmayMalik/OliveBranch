@@ -19,7 +19,7 @@
     <string name="plan4_ask_title">Enregistrer vos réponses ?</string>
     <string name="plan4_discard">Ne pas enregistrer</string>
     <string name="plan4_documents_hint">À rassembler seulement si c’est sans danger.</string>
-    <string name="plan4_share_hint">Seules les personnes choisies peuvent ouvrir ce plan.</string>
-    <string name="plan4_consult_hint">Le personnel peut voir et modifier les deux plans.</string>
+    <string name="plan4_share_hint">Les contacts sûrs que vous approuvez peuvent ouvrir ce plan, ainsi que le personnel affecté et un administrateur en cas d’urgence.</string>
+    <string name="plan4_consult_hint">Le personnel peut voir et modifier les deux plans. Vous pouvez voir chaque fois qu’il le fait.</string>
     <string name="plan4_contact_format">Vérifiez le numéro de téléphone ou l’adresse e-mail.</string>
 </resources>

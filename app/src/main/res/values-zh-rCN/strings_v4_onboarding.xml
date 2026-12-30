@@ -16,7 +16,7 @@
     <string name="wt4_plan_section_jumps">点标签跳到对应部分。</string>
     <string name="wt4_plan_backup_tab">首选方案行不通时的备用计划。</string>
     <string name="wt4_plan_consultation">可请工作人员审阅您的计划。</string>
-    <string name="wt4_plan_share_contacts">选择谁能查看计划，随时可改。</string>
+    <string name="wt4_plan_share_contacts">选择哪些安全联系人能查看计划，随时可改。</string>
     <string name="wt4_plan_tailor_questionnaire">更新回答即可添加适合您的步骤。</string>
     <string name="wt4_notes_search_filter_sort">搜索、筛选、排序和置顶记录。</string>
     <string name="wt4_notes_editor_incident">记录日期、时间、地点和证据。</string>

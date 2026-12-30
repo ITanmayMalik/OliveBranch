@@ -9,6 +9,7 @@ const {
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const { db, FieldValue } = require("./firebaseAdminClient");
 const { requireCurrentSession } = require("./accountSessions");
+const { accessLog } = require("./safetyPlanAccessLog");
 const crypto = require("node:crypto");
 
 // Secrets are resolved only in the Functions runtime and are never returned to clients.
@@ -426,7 +427,7 @@ exports.mediaDownloadTicket = onCall(options, async (request) => {
   if ((!Array.isArray(value.allowed_users) || !value.allowed_users.includes(uid)) && !emergencyAccess) {
     throw new HttpsError("permission-denied", "Media access was denied");
   }
-  if (!emergencyAccess) await requireActivePlanGrant(value.owner_id, mediaId, uid);
+  if (!emergencyAccess) await requireActivePlanGrant(value.owner_id, mediaId, request.auth);
   const url = await getSignedUrl(
     client(),
     new GetObjectCommand({ Bucket: bucketName.value(), Key: value.object_key }),
@@ -647,7 +648,7 @@ function planMediaGrantRef(ownerUid, mediaId) {
   return db.collection("safetyPlanMediaGrants").doc(ownerUid).collection("files").doc(mediaId);
 }
 
-async function requireActivePlanGrant(ownerUid, mediaId, readerUid) {
+async function requireActivePlanGrant(ownerUid, mediaId, {uid: readerUid, token}) {
   if (ownerUid === readerUid) return;
   const grant = await planMediaGrantRef(ownerUid, mediaId).get();
   if (!grant.get("readers")?.includes(readerUid)) return;
@@ -656,6 +657,10 @@ async function requireActivePlanGrant(ownerUid, mediaId, readerUid) {
       !grant.get("independentReaders")?.includes(readerUid)) {
     throw new HttpsError("permission-denied", "Plan attachment access was removed.");
   }
+  // The plan owner can see each time staff or an administrator opened a document from the plan.
+  const role = plan.get("staffUid") === readerUid ? "STAFF" : plan.get("adminUid") === readerUid ? "ADMIN" : token?.role;
+  await accessLog.recordDocumentOpen(ownerUid, {uid: readerUid, role, name: token?.name || ""},
+      planSectionsWithMedia(plan.data(), mediaId), mediaId);
 }
 
 function recipientList(value, allowedUsers, ownerUid, field) {
@@ -673,8 +678,8 @@ function retainedDeviceKeys(keys, allowedUsers) {
     allowedUsers.some(id => key.startsWith(id + "--"))));
 }
 
-function planMediaReaders(plan, mediaId) {
-  const attached = ["primary_documents", "backup_documents"].some(key => {
+function planSectionsWithMedia(plan, mediaId) {
+  return ["primary_documents", "backup_documents"].filter(key => {
     try {
       const checklist = JSON.parse(plan?.fields?.[key]?.value || "");
       return checklist?.oliveSafetyChecklist === 1 && Array.isArray(checklist.items) &&
@@ -684,7 +689,10 @@ function planMediaReaders(plan, mediaId) {
       return false;
     }
   });
-  return new Set(attached ? [
+}
+
+function planMediaReaders(plan, mediaId) {
+  return new Set(planSectionsWithMedia(plan, mediaId).length ? [
     ...(plan.safeContactUids || []),
     ...(plan.consultationRequested ? [plan.staffUid, plan.adminUid] : []),
   ].filter(Boolean) : []);

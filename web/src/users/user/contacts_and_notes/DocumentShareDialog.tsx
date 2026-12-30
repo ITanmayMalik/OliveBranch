@@ -95,7 +95,7 @@ export function DocumentShareDialog({
             <p>
               {others
                 ? `Choose which friends can open it. ${others} other ${others === 1 ? "person" : "people"} can open it too.`
-                : "Only the people you choose can open it."}
+                : "The friends you choose can open it. If you add it to your safety plan, safe contacts who see the plan and staff assigned to it can open it too."}
             </p>
             <div className="file-share-list">
               {friends.map(({ friendUid, friendUsername }) => {

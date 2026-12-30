@@ -16,7 +16,7 @@
     <string name="wt4_plan_section_jumps">Toque una etiqueta para ir a una sección.</string>
     <string name="wt4_plan_backup_tab">Un segundo plan por si falla el primero.</string>
     <string name="wt4_plan_consultation">Pida al personal que revise su plan.</string>
-    <string name="wt4_plan_share_contacts">Elija quién ve su plan. Cámbielo cuando quiera.</string>
+    <string name="wt4_plan_share_contacts">Elija qué contactos seguros ven su plan. Cámbielo cuando quiera.</string>
     <string name="wt4_plan_tailor_questionnaire">Actualice sus respuestas para añadir pasos adecuados.</string>
     <string name="wt4_notes_search_filter_sort">Busque, filtre, ordene y fije sus entradas.</string>
     <string name="wt4_notes_editor_incident">Anote fecha, hora, lugar y pruebas.</string>

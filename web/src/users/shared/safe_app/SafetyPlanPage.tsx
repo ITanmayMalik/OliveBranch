@@ -37,6 +37,7 @@ import {
 import { SafeMediaViewer } from "./SafeMediaViewer";
 import { ShapeMark, type Shape, type Tint } from "./ShapeMark";
 import { GoldCard } from "./GoldCard";
+import { PlanAccessPanel } from "./PlanAccessPanel";
 import { subscribeSocial, type Friend } from "../../../services/MessagingService";
 import { useWalkthroughAction } from "./WalkthroughCoachmark";
 
@@ -611,6 +612,7 @@ export default function SafetyPlan() {
           })}>Save sharing</Button>
         </section>
       )}
+      <PlanAccessPanel ownerUid={plan.ownerUid} />
       </div>}
       {documentError && <p className="error" role="status">{documentError}</p>}
       {edit && editable && (

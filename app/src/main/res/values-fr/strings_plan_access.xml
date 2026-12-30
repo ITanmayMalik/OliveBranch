@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plan_access_open">Voir qui a ouvert ce plan</string>
+    <string name="plan_access_title">Qui a ouvert ce plan</string>
+    <string name="plan_access_who">Seuls les contacts sûrs que vous approuvez peuvent ouvrir ce plan. Le personnel et les administrateurs affectés à votre consultation peuvent l’ouvrir et le modifier. Un autre administrateur peut le lire pendant une urgence en donnant une raison.</string>
+    <string name="plan_access_intro">Chaque fois que le personnel ou un administrateur a ouvert ou modifié votre plan. Les contacts sûrs ne sont pas indiqués. Personne ne peut modifier cette liste.</string>
+    <string name="plan_access_empty">Aucun membre du personnel ni administrateur n’est indiqué comme ayant ouvert ce plan.</string>
+    <string name="plan_access_load_error">Impossible de charger la liste. Vérifiez votre connexion.</string>
+    <string name="plan_access_older">Afficher les plus anciens</string>
+    <string name="plan_access_retry">Réessayer</string>
+    <string name="plan_access_staff">Membre du personnel</string>
+    <string name="plan_access_admin">Administrateur</string>
+    <string name="plan_access_read">Ouvert : %1$s</string>
+    <string name="plan_access_edit">Modifié : %1$s</string>
+    <string name="plan_access_edit_times">Modifié : %1$s (nombre de fois : %2$d)</string>
+    <string name="plan_access_emergency">Lu pendant une urgence : %1$s</string>
+    <string name="plan_access_document">Document ouvert dans : %1$s</string>
+    <string name="plan_access_whole">Plan complet</string>
+    <string name="plan_access_section">%1$s (%2$s)</string>
+    <string name="plan_access_reason">Raison : %1$s</string>
+    <string name="plan_access_notice">Un administrateur (%1$s) a lu votre plan de sécurité pendant une urgence le %2$s. Raison : %3$s</string>
+    <string name="plan_access_dismiss">Fermer</string>
+    <string name="plan_access_read_plan">Lire le plan de sécurité</string>
+    <string name="plan_access_reason_title">Lire ce plan de sécurité</string>
+    <string name="plan_access_reason_text">Vous n’êtes pas affecté à ce plan. Vous pouvez le lire pendant 30 minutes durant l’urgence en cours, sans le modifier. Cette personne verra votre nom, votre raison et chaque section que vous ouvrez.</string>
+    <string name="plan_access_reason_label">Raison (10 à 300 caractères)</string>
+    <string name="plan_access_reason_submit">Lire le plan</string>
+    <string name="plan_access_viewer">Cette personne peut voir votre nom et chaque section que vous ouvrez ou modifiez.</string>
+    <string name="plan_access_viewer_emergency">Lecture d’urgence, sans modification, jusqu’à %1$s. Cette personne peut voir votre nom, votre raison et chaque section que vous ouvrez.</string>
+    <string name="plan_access_no_emergency">Vous n’êtes pas affecté à ce plan. Vous pouvez le lire seulement tant que cette personne a une urgence en cours.</string>
+    <string name="plan_access_no_plan">Cette personne n’a pas encore enregistré de plan de sécurité.</string>
+</resources>

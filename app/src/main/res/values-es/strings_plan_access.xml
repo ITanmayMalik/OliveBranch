@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plan_access_open">Ver quién abrió este plan</string>
+    <string name="plan_access_title">Quién abrió este plan</string>
+    <string name="plan_access_who">Solo los contactos seguros que apruebe pueden abrir este plan. El personal y los administradores asignados a su consulta pueden abrirlo y cambiarlo. Otro administrador puede leerlo durante una emergencia si da un motivo.</string>
+    <string name="plan_access_intro">Cada vez que el personal o un administrador abrió o cambió su plan. Los contactos seguros no aparecen. Nadie puede cambiar esta lista.</string>
+    <string name="plan_access_empty">No consta que ningún miembro del personal ni administrador haya abierto este plan.</string>
+    <string name="plan_access_load_error">No se pudo cargar la lista. Compruebe su conexión.</string>
+    <string name="plan_access_older">Mostrar anteriores</string>
+    <string name="plan_access_retry">Reintentar</string>
+    <string name="plan_access_staff">Miembro del personal</string>
+    <string name="plan_access_admin">Administrador</string>
+    <string name="plan_access_read">Abrió: %1$s</string>
+    <string name="plan_access_edit">Cambió: %1$s</string>
+    <string name="plan_access_edit_times">Cambió: %1$s (veces: %2$d)</string>
+    <string name="plan_access_emergency">Leyó durante una emergencia: %1$s</string>
+    <string name="plan_access_document">Abrió un documento en: %1$s</string>
+    <string name="plan_access_whole">Todo el plan</string>
+    <string name="plan_access_section">%1$s (%2$s)</string>
+    <string name="plan_access_reason">Motivo: %1$s</string>
+    <string name="plan_access_notice">Un administrador (%1$s) leyó su plan de seguridad durante una emergencia el %2$s. Motivo: %3$s</string>
+    <string name="plan_access_dismiss">Cerrar</string>
+    <string name="plan_access_read_plan">Leer el plan de seguridad</string>
+    <string name="plan_access_reason_title">Leer este plan de seguridad</string>
+    <string name="plan_access_reason_text">No está asignado a este plan. Puede leerlo durante 30 minutos mientras la emergencia está abierta, pero no cambiarlo. Esta persona verá su nombre, su motivo y cada sección que abra.</string>
+    <string name="plan_access_reason_label">Motivo (de 10 a 300 caracteres)</string>
+    <string name="plan_access_reason_submit">Leer el plan</string>
+    <string name="plan_access_viewer">Esta persona puede ver su nombre y cada sección que abra o cambie.</string>
+    <string name="plan_access_viewer_emergency">Lectura de emergencia, sin cambios, hasta las %1$s. Esta persona puede ver su nombre, su motivo y cada sección que abra.</string>
+    <string name="plan_access_no_emergency">No está asignado a este plan. Solo puede leerlo mientras esta persona tenga una emergencia abierta.</string>
+    <string name="plan_access_no_plan">Esta persona aún no ha guardado un plan de seguridad.</string>
+</resources>

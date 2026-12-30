@@ -20,11 +20,11 @@ function planReference(ownerUid) {
   return db.collection("safetyPlans").doc(ownerUid);
 }
 
-// Allows owners, assigned consulting staff, and admins to edit a safety plan.
+// Allows owners and the staff member or admin assigned to the open consultation to edit a safety plan.
 function canEdit(caller, plan, ownerUid) {
   return (caller.role === "USER" && caller.uid === ownerUid) ||
     (caller.role === "STAFF" && plan?.staffUid === caller.uid && plan?.consultationRequested === true) ||
-    caller.role === "ADMIN";
+    (caller.role === "ADMIN" && plan?.adminUid === caller.uid && plan?.consultationRequested === true);
 }
 
 // Adds approved safe contacts to the roles that may read a safety plan.

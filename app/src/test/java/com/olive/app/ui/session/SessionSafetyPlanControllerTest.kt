@@ -6,6 +6,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.functions.FirebaseFunctionsException
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.safety.*
@@ -49,8 +50,8 @@ class SessionSafetyPlanControllerTest {
             assertFalse(controller.loadingAccess)
             assertFalse(controller.available)
             assertEquals(listOf(next), controller.consultations)
-            assertNotNull(store.read("owner", "current"))
-            assertNull(store.read("owner", "revoked"))
+            // Staff and administrators open plans through the server, so no copy stays on the phone.
+            assertTrue(store.all("owner").isEmpty())
 
             controller.refreshConsultations(force = false)
             verify(repository).consultations()
@@ -100,6 +101,116 @@ class SessionSafetyPlanControllerTest {
             controller.close(lease)
             assertNull(controller.plan)
             verify(listener).remove()
+        }
+    }
+
+    private fun section(key: String, text: String, revision: Long = 1, until: Long = 0L) = OpenedPlanSection(
+        SafetyPlan("person", "Person", mapOf(key to SafetyField(text, revision, mutationId = "server"))), emptyList(), until,
+    )
+
+    private fun refusal(code: FirebaseFunctionsException.Code, reason: String? = null) =
+        mock(FirebaseFunctionsException::class.java).also {
+            `when`(it.code).thenReturn(code)
+            `when`(it.details).thenReturn(reason?.let { value -> mapOf("reason" to value) })
+        }
+
+    @Test
+    fun staffOpenOneSectionAtATimeAndKeepNothingOnThePhone() = runBlocking<Unit> {
+        SessionRuntimeFixture(AccountRole.STAFF).use { fixture ->
+            val repository = mock(SafetyPlanRepository::class.java)
+            `when`(repository.openSection("person", "primary_travel", null)).thenReturn(section("primary_travel", "Bus"))
+            `when`(repository.openSection("person", "primary_grab", null)).thenReturn(section("primary_grab", "Bag"))
+            var signal: (() -> Unit)? = null
+            doAnswer { signal = it.getArgument(1); mock(ListenerRegistration::class.java) }
+                .`when`(repository).observeAccess(eq("owner") ?: "", any<() -> Unit>() ?: {})
+            val controller = SessionSafetyPlans(fixture.runtime) { repository }
+            val lease = Any()
+            controller.showSection("person", "primary_travel", lease)
+            assertEquals("primary_travel", controller.uiState.value.organization.section)
+            assertEquals(setOf("primary_travel"), controller.plan?.fields?.keys)
+            assertFalse(controller.plan!!.pending)
+
+            controller.showSection("person", "primary_grab", lease)
+            assertEquals(setOf("primary_grab"), controller.plan?.fields?.keys)
+            verify(repository, never()).observe(any() ?: "", any<(SafetyPlan) -> Unit>() ?: {}, any<(Exception) -> Unit>() ?: {})
+
+            // The access signal loads the open section again.
+            `when`(repository.openSection("person", "primary_grab", null)).thenReturn(section("primary_grab", "New bag", 2))
+            signal?.invoke()
+            fixture.await { controller.plan?.fields?.get("primary_grab")?.value == "New bag" }
+
+            // A lost connection keeps the section but reports it.
+            `when`(repository.openSection("person", "primary_grab", null)).thenAnswer { throw IllegalStateException("Offline") }
+            signal?.invoke()
+            fixture.await { controller.error == R.string.safety_sync_error }
+            assertEquals("New bag", controller.plan?.fields?.get("primary_grab")?.value)
+
+            val denied = refusal(FirebaseFunctionsException.Code.PERMISSION_DENIED)
+            doAnswer { throw denied }.`when`(repository).openSection("person", "primary_grab", null)
+            signal?.invoke()
+            fixture.await { controller.plan == null }
+            assertEquals(R.string.safety_access_revoked, controller.error)
+            assertTrue(SafetyPlanStore(fixture.application, false).all("owner").isEmpty())
+            controller.close()
+        }
+    }
+
+    @Test
+    fun staffEditsAreSentAloneAndOnceMoreWhenThePlanIsClosed() = runBlocking<Unit> {
+        SessionRuntimeFixture(AccountRole.STAFF).use { fixture ->
+            val repository = mock(SafetyPlanRepository::class.java)
+            `when`(repository.openSection("person", "primary_travel", null)).thenReturn(section("primary_travel", "Bus"))
+            val sent = mutableListOf<SafetyPlan>()
+            doAnswer { call ->
+                val plan = call.getArgument<SafetyPlan>(0)
+                sent += plan
+                plan.copy(fields = plan.fields.mapValues { it.value.copy(revision = it.value.revision + 1, baseValue = null) })
+            }.`when`(repository).syncChanges(any<SafetyPlan>() ?: plan())
+            val controller = SessionSafetyPlans(fixture.runtime) { repository }
+            controller.showSection("person", "primary_travel", Any())
+            controller.edit("primary_travel", "Train")
+            assertTrue(controller.plan!!.pending)
+            controller.flushEdits()
+            fixture.await { controller.plan?.pending == false && !controller.syncing }
+            assertEquals("Train", sent.single().fields.getValue("primary_travel").value)
+            assertEquals(2L, controller.plan?.fields?.get("primary_travel")?.revision)
+
+            controller.edit("primary_travel", "Taxi")
+            controller.close()
+            fixture.await { sent.size == 2 }
+            assertEquals("Taxi", sent.last().fields.getValue("primary_travel").value)
+            assertNull(controller.plan)
+        }
+    }
+
+    @Test
+    fun anUnassignedAdministratorGivesAReasonAndCanOnlyRead() = runBlocking<Unit> {
+        SessionRuntimeFixture(AccountRole.ADMIN).use { fixture ->
+            val repository = mock(SafetyPlanRepository::class.java)
+            val reasonNeeded = refusal(FirebaseFunctionsException.Code.FAILED_PRECONDITION, "REASON_REQUIRED")
+            val noEmergency = refusal(FirebaseFunctionsException.Code.FAILED_PRECONDITION, "NO_OPEN_EMERGENCY")
+            doAnswer { throw reasonNeeded }.`when`(repository).openSection("person", "primary_travel", null)
+            val until = System.currentTimeMillis() + 60_000
+            `when`(repository.openSection("person", "primary_travel", "Checking the safe place"))
+                .thenReturn(section("primary_travel", "Bus", until = until))
+            val controller = SessionSafetyPlans(fixture.runtime) { repository }
+            val lease = Any()
+            controller.showSection("person", "primary_travel", lease)
+            assertTrue(controller.uiState.value.organization.reasonNeeded)
+            assertNull(controller.error)
+            assertNull(controller.plan)
+
+            controller.showSection("person", "primary_travel", lease, "Checking the safe place")
+            assertEquals(until, controller.uiState.value.organization.emergencyUntil)
+            controller.edit("primary_travel", "Changed")
+            assertEquals("Bus", controller.plan?.fields?.get("primary_travel")?.value)
+            assertFalse(controller.plan!!.pending)
+
+            doAnswer { throw noEmergency }.`when`(repository).openSection("person", "primary_grab", null)
+            controller.showSection("person", "primary_grab", lease)
+            assertNull(controller.plan)
+            assertEquals(R.string.plan_access_no_emergency, controller.error)
+            controller.close()
         }
     }
 

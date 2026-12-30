@@ -19,7 +19,7 @@
     <string name="plan4_ask_title">هل تريد حفظ إجاباتك؟</string>
     <string name="plan4_discard">تجاهل</string>
     <string name="plan4_documents_hint">اجمعها فقط عندما يكون ذلك آمنًا.</string>
-    <string name="plan4_share_hint">يمكن فقط لمن تختارهم فتح هذه الخطة.</string>
-    <string name="plan4_consult_hint">يمكن للموظفين رؤية الخطتين وتعديلهما.</string>
+    <string name="plan4_share_hint">يمكن لجهات الاتصال الآمنة التي توافق عليها فتح هذه الخطة، وكذلك للموظفين المعيّنين ولمسؤول في حالة طارئة.</string>
+    <string name="plan4_consult_hint">يمكن للموظفين رؤية الخطتين وتعديلهما. ويمكنك رؤية كل مرة يفعلون ذلك.</string>
     <string name="plan4_contact_format">تحقق من رقم الهاتف أو البريد الإلكتروني.</string>
 </resources>

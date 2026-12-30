@@ -41,6 +41,7 @@ import com.olive.app.data.safety.SafetyAccessIndexStore
 import com.olive.app.data.safety.SafetyDocumentRepository
 import com.olive.app.data.safety.SafetyPlanRepository
 import com.olive.app.data.safety.SafetyPlanStore
+import com.olive.app.data.safety.removeOrganizationPlanCopies
 import com.olive.app.security.DeviceStore
 import com.olive.app.security.EncryptedVault
 import com.olive.app.security.JsonVault
@@ -472,9 +473,13 @@ internal class SafetyPlanReconciler(
             AccountRole.SAFE_CONTACT -> repository.sharedWithMe().also {
                 accessIndex.replaceShared(uid, it)
             }.map { it.ownerUid }
-            AccountRole.STAFF, AccountRole.ADMIN -> repository.consultations().also { result ->
+            // The server records each time staff open a plan, so nothing is loaded in the background.
+            AccountRole.STAFF, AccountRole.ADMIN -> {
+                val result = repository.consultations()
                 accessIndex.replaceConsultations(uid, result.first, result.second)
-            }.second.map { it.ownerUid }
+                removeOrganizationPlanCopies(store, repository, uid)
+                return
+            }
         }.distinct()
         check(auth.currentUser?.uid == uid) { "Signed-in account changed" }
         store.all(uid).filterNot { it.ownerUid in owners }.forEach { store.remove(uid, it.ownerUid) }

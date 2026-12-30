@@ -77,10 +77,34 @@ class PriorityAccessReconciliationTest {
                 store.write("different-account", "unchanged", plan("unchanged", "Separate account"))
 
                 reconciler.reconcile("viewer")
-                assertEquals(listOf(owner), store.all("viewer").map { it.ownerUid })
-                assertEquals("Latest plan", store.read("viewer", owner)?.fields?.get("primary_documents")?.value)
+                if (role in setOf(AccountRole.STAFF, AccountRole.ADMIN)) {
+                    // Staff plans are opened through the server only, so no copy stays on the phone.
+                    assertTrue(store.all("viewer").isEmpty())
+                    clearInvocations(repository)
+                    reconciler.reconcile("viewer")
+                    verify(repository, never()).get(owner)
+                } else {
+                    assertEquals(listOf(owner), store.all("viewer").map { it.ownerUid })
+                    assertEquals("Latest plan", store.read("viewer", owner)?.fields?.get("primary_documents")?.value)
+                }
                 assertNotNull(store.read("different-account", "unchanged"))
             }
+        }
+    }
+
+    @Test
+    fun oldStaffCopiesSendWaitingEditsBeforeTheyAreRemoved() = runBlocking<Unit> {
+        TestAndroidKeyStore.install().use {
+            val store = SafetyPlanStore(app, false)
+            val waiting = SafetyPlan("waiting", "", mapOf("primary_grab" to SafetyField("Bag", 1, mutationId = "m1")))
+            store.write("viewer", "waiting", waiting)
+            store.write("viewer", "read", plan("read", "Old copy"))
+            `when`(repository.syncChanges(waiting)).thenAnswer { throw IllegalStateException("Offline") }
+            removeOrganizationPlanCopies(store, repository, "viewer")
+            assertEquals(listOf("waiting"), store.all("viewer").map { it.ownerUid })
+            doReturn(waiting).`when`(repository).syncChanges(waiting)
+            removeOrganizationPlanCopies(store, repository, "viewer")
+            assertTrue(store.all("viewer").isEmpty())
         }
     }
 

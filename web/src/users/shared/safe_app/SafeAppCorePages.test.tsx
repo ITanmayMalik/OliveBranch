@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   changePin: vi.fn(async (_cur: string, _next: string, _p: unknown) => {}),
   triggerHash: vi.fn(async (phrase: string) => `hash:${phrase}`),
   observePlan: vi.fn(async (..._args: unknown[]) => () => {}),
+  observeEmergencyRead: vi.fn(async (..._args: unknown[]) => () => {}),
   register: vi.fn(async (..._args: unknown[]) => {}),
   sharedEntryLink: vi.fn(async (..._args: unknown[]): Promise<string | null> => "https://yourolivebranch.ca/#savedtoken12345"),
   issueEntryLink: vi.fn(async (..._args: unknown[]) => "https://yourolivebranch.ca/#rotatedtoken12345"),
@@ -68,6 +69,7 @@ vi.mock("../auth/profilePhotoStore", () => ({
 
 vi.mock("../../../services/SafetyPlanService", () => ({
   observePlan: (...args: unknown[]) => mocks.observePlan(...args),
+  observeEmergencyRead: (...args: unknown[]) => mocks.observeEmergencyRead(...args),
 }));
 
 vi.mock("../../../services/MessagingService", () => ({
@@ -132,6 +134,7 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
       configurable: true,
       value: { writeText: vi.fn(async () => {}) },
     });
+    mocks.observeEmergencyRead.mockImplementation(async () => () => {});
     mocks.observePlan.mockImplementation(async (_uid, cb) => {
       (cb as (p: { consultationRequested: boolean; plansCompletedAt: number }) => void)({
         consultationRequested: false,
@@ -155,6 +158,24 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     expect(screen.queryByLabelText("Personal entry link")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
     expect(screen.getByRole("button", { name: "Create a replacement link" })).toBeTruthy();
+  });
+
+  it("tells the owner that an administrator read the plan in an emergency until it is dismissed", async () => {
+    window.localStorage.setItem("olive-walkthrough-seen:uid-1", "1");
+    mocks.observeEmergencyRead.mockImplementation(async (_uid, update) => {
+      (update as (entry: object) => void)({ name: "ada_admin", reason: "Checking the safe place", at: 5000 });
+      return () => {};
+    });
+    const page = { profile: emptyProfile("user_one", "USER"), page: "Home" as const };
+    const view = renderWithSession(<SafeApp />, page);
+    expect(await screen.findByText(/An administrator \(ada_admin\) read your safety plan during an emergency/)).toBeTruthy();
+    const banner = screen.getByText(/Reason: Checking the safe place/);
+    fireEvent.click(within(banner as HTMLElement).getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText(/Checking the safe place/)).toBeNull();
+    view.unmount();
+    renderWithSession(<SafeApp />, page);
+    await waitFor(() => expect(mocks.observeEmergencyRead).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/Checking the safe place/)).toBeNull();
   });
 
   it("renders SafeAppLayout, auto-launches walkthrough, navigates pages, and handles idle warning", async () => {

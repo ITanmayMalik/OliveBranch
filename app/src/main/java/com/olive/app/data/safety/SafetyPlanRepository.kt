@@ -93,30 +93,65 @@ internal class SafetyPlanRepository(
      * @param resolution Key value mapping of resolution entries.
      */
     suspend fun sync(plan: SafetyPlan, resolution: Map<String, Any>? = null): SafetyPlan {
-        val changes =
-            plan.fields.filterValues { it.mutationId != null && it.conflictRevision == null }
-                .map { (key, field) ->
-                    mapOf(
-                        "key" to key,
-                        "value" to field.value,
-                        "revision" to field.revision,
-                        "mutationId" to checkNotNull(field.mutationId)
-                    ) + (field.baseValue?.let { mapOf("baseValue" to it) } ?: emptyMap()) +
-                        if (field.writerId != null && field.clientSequence > 0) mapOf(
-                        "writerId" to field.writerId,
-                        "clientSequence" to field.clientSequence,
-                    ) else emptyMap()
-                }
         val result = functions.callJsonObject(
             "safetyPlanSync",
             mapOf(
                 "ownerUid" to plan.ownerUid,
                 "defaults" to plan.fields.mapValues { it.value.value },
-                "changes" to changes
+                "changes" to pendingChanges(plan)
             ) + (resolution?.let { mapOf("resolution" to it) } ?: emptyMap())
         )
         return SafetyPlan.fromJson(result.getJSONObject("plan"))
     }
+
+    /**
+     * Staff and administrators: sends only the changed fields and gets back only those fields.
+     *
+     * @param plan Open plan whose pending field changes are sent.
+     */
+    suspend fun syncChanges(plan: SafetyPlan): SafetyPlan = SafetyPlan.fromJson(
+        functions.callJsonObject(
+            "safetyPlanSync",
+            mapOf("ownerUid" to plan.ownerUid, "changes" to pendingChanges(plan), "changedOnly" to true),
+        ).getJSONObject("plan")
+    )
+
+    /**
+     * Staff and administrators: opens one section. The server records the opening before it returns the section.
+     *
+     * @param ownerUid Account that owns the plan.
+     * @param section Plan field to open.
+     * @param reason Reason an administrator who is not assigned gives during an emergency.
+     */
+    suspend fun openSection(ownerUid: String, section: String, reason: String? = null): OpenedPlanSection {
+        val result = functions.callJsonObject(
+            "safetyPlanOpen",
+            mapOf("ownerUid" to ownerUid, "section" to section) +
+                (reason?.let { mapOf("reason" to it) } ?: emptyMap()),
+        )
+        val older = result.optJSONArray("olderSections")
+        return OpenedPlanSection(
+            SafetyPlan.fromJson(result.getJSONObject("plan")),
+            (0 until (older?.length() ?: 0)).map { checkNotNull(older).getString(it) },
+            result.optLong("expiresAt"),
+        )
+    }
+
+    /** Changes that still have to reach the server, with the text each one started from. */
+    private fun pendingChanges(plan: SafetyPlan) =
+        plan.fields.filterValues { it.mutationId != null && it.conflictRevision == null }
+            .map { (key, field) ->
+                mapOf(
+                    "key" to key,
+                    "value" to field.value,
+                    "revision" to field.revision,
+                    "mutationId" to checkNotNull(field.mutationId)
+                ) + (field.baseValue?.let { mapOf("baseValue" to it) } ?: emptyMap()) +
+                    if (field.writerId != null && field.clientSequence > 0) mapOf(
+                        "writerId" to field.writerId,
+                        "clientSequence" to field.clientSequence,
+                    ) else emptyMap()
+            }
 
     /**
      * Opens a new plan consult ticket and shares the current safety plan with it.

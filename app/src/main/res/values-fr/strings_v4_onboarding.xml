@@ -16,7 +16,7 @@
     <string name="wt4_plan_section_jumps">Touchez une pastille pour aller à une section.</string>
     <string name="wt4_plan_backup_tab">Un second plan si le premier est impossible.</string>
     <string name="wt4_plan_consultation">Demandez à un intervenant de relire votre plan.</string>
-    <string name="wt4_plan_share_contacts">Choisissez qui voit votre plan. Modifiable à tout moment.</string>
+    <string name="wt4_plan_share_contacts">Choisissez quels contacts sûrs voient votre plan. Modifiable à tout moment.</string>
     <string name="wt4_plan_tailor_questionnaire">Mettez à jour vos réponses pour ajouter des étapes adaptées.</string>
     <string name="wt4_notes_search_filter_sort">Recherchez, filtrez, triez et épinglez.</string>
     <string name="wt4_notes_editor_incident">Notez la date, l\'heure, le lieu et les preuves.</string>

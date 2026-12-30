@@ -1,6 +1,6 @@
 // Admins: lists active and resolved emergency alerts, opens encrypted report PDFs, and displays live locations.
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock, ExternalLink, FileText, MapPin, RotateCcw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, ExternalLink, FileText, MapPin, RotateCcw, ShieldCheck } from "lucide-react";
 import { Button, Empty } from "../../components/SharedComponents";
 import {
   openEmergencyReportPdf,
@@ -24,6 +24,7 @@ export function AdminEmergencyResponsePanel({
   onTrackOnMap,
   assignments = null,
   assignmentsFailed = false,
+  onOpenPlan,
 }: {
   alerts: EmergencyReport[];
   locations: Record<string, AdminLiveLocation>;
@@ -32,6 +33,7 @@ export function AdminEmergencyResponsePanel({
   onTrackOnMap?: (ownerUid: string) => void;
   assignments?: EmergencyAssignments;
   assignmentsFailed?: boolean;
+  onOpenPlan?: (ownerUid: string) => void;
 }) {
   const session = useSession();
   const [tab, setTab] = useState<"active" | "resolved">("active");
@@ -229,6 +231,12 @@ export function AdminEmergencyResponsePanel({
                     </Button>
                   ) : (
                     <p className="admin-waiting">Waiting for report PDF upload…</p>
+                  )}
+
+                  {!isResolved && onOpenPlan && (
+                    <Button variant="outline" disabled={session.busy} onClick={() => onOpenPlan(alert.ownerUid)}>
+                      <ShieldCheck size={16} aria-hidden="true" /> Read safety plan
+                    </Button>
                   )}
 
                   <Button
