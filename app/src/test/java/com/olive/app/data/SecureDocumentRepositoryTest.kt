@@ -81,6 +81,38 @@ class SecureDocumentRepositoryTest {
     }
 
     @Test
+    fun onlyTheOwnerBringsNewChatMembersIntoASharedEntry() = runBlocking<Unit> {
+        TestAndroidKeyStore.install().use {
+            val database = FirestoreTestDriver()
+            val repository = SecureDocumentRepository(database.db)
+            val key = KeyManager.getOrCreatePublicKey()
+            repository.saveMultiRecipientEntry(
+                PrivateEntry(id = "note", title = "Title", body = "Body"), "owner", mapOf("owner" to key, "reader" to key),
+            )
+            val original = database.records.getValue("privateEntries/note")
+            for (uid in listOf("owner", "reader")) {
+                val keyset = AccountKeysetEnvelope.create(uid, AccountRecoveryKey.generate())
+                database.records["accountKeyDirectories/$uid"] = mapOf(
+                    "ownerUid" to uid, "keyId" to keyset.keyId, "epoch" to keyset.epoch,
+                    "algorithm" to "RSA-OAEP-256", "publicKey" to keyset.publicKeyBase64,
+                )
+            }
+
+            // A reader's phone saves its own recovery copy and nothing for anybody else.
+            repository.ensureRecipientsHaveAccess("note", "reader", mapOf("owner" to key, "added" to key))
+            val afterReader = database.records.getValue("privateEntries/note")
+            assertEquals(original["allowedUsers"], afterReader["allowedUsers"])
+            assertEquals(original["wrappedKeys"], afterReader["wrappedKeys"])
+            assertEquals(setOf("reader"), (afterReader["accountWrappedKeys"] as Map<*, *>).keys)
+
+            repository.ensureRecipientsHaveAccess("note", "owner", mapOf("reader" to key, "added" to key))
+            val afterOwner = database.records.getValue("privateEntries/note")
+            assertEquals(listOf("owner", "reader", "added"), afterOwner["allowedUsers"])
+            assertEquals(setOf("owner", "reader"), (afterOwner["accountWrappedKeys"] as Map<*, *>).keys)
+        }
+    }
+
+    @Test
     fun loadAndDecryptEntryRecoversViaAccountKeysetAcrossDevices() = runBlocking<Unit> {
         TestAndroidKeyStore.install().use {
             val database = FirestoreTestDriver()

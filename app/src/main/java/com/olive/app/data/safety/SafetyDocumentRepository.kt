@@ -538,10 +538,11 @@ class SafetyDocumentRepository(
     }
 
     /**
-     * Ensures every target chat recipient has decryption access and wrapped keys for [documentId].
+     * Lets the owner give every target chat recipient decryption access and wrapped keys for [documentId]. It does
+     * nothing for anyone else, because a recipient may never pass the file on.
      *
      * @param documentId The ID of the document.
-     * @param callerUid Signed in account making the request. It must be an allowed user of the document.
+     * @param callerUid Signed in account making the request.
      * @param recipients The accounts receiving access to the shared content.
      */
     override suspend fun ensureChatMediaAccess(
@@ -550,9 +551,9 @@ class SafetyDocumentRepository(
         recipients: Map<String, String>,
     ) {
         var current = runCatching { getFor(callerUid, documentId) }.getOrNull() ?: return
-        if (callerUid !in current.allowedUsers) return
+        if (callerUid != current.ownerUid) return
         for ((uid, username) in recipients) {
-            if (uid == callerUid || uid == current.ownerUid || username.isBlank()) continue
+            if (uid == callerUid || username.isBlank()) continue
             if (uid !in current.allowedUsers || (current.objectKey.isNotBlank() && uid !in current.wrappedKeys)) {
                 runCatching {
                     grantAccess(current, callerUid, uid, username, forPlan = false)

@@ -1293,15 +1293,26 @@ test('a person a note was shared with can add chat members but never touch exist
   await assertFails(updateDoc(target,{accountWrappedKeys:deleteField()}));
   await assertFails(updateDoc(target,{deviceWrappedKeys:{'tamper-owner--phone':'garbage'}}));
   await assertFails(updateDoc(target,{deviceWrappedKeys:{}}));
-  // SecureDocumentRepository.ensureRecipientsHaveAccess: staff bring an escalated admin in.
-  await assertSucceeds(updateDoc(target,{
+  // Only the owner decides who can read the entry. This is what older apps try when an admin joins a ticket.
+  const withAdmin={
     wrappedKeys:{...entry.wrappedKeys,'tamper-admin':'admin-key'},
     allowedUsers:['tamper-owner','tamper-staff','tamper-admin'],
-    accountWrappedKeys:{...entry.accountWrappedKeys,'tamper-staff':wrapper('staff-recovery'),'tamper-admin':wrapper('admin-recovery')},
-    updatedAt:serverTimestamp()}));
+    updatedAt:serverTimestamp()};
+  await assertFails(updateDoc(target,withAdmin));
+  await assertFails(updateDoc(target,{allowedUsers:['tamper-owner','tamper-staff','tamper-admin']}));
+  await assertFails(updateDoc(target,{accountWrappedKeys:{...entry.accountWrappedKeys,'tamper-admin':wrapper('admin-recovery')}}));
+  await assertFails(updateDoc(target,{wrappedKeys:{...entry.wrappedKeys,'tamper-staff':'changed-own-key'}}));
+  await assertFails(updateDoc(target,{ownerUid:'tamper-staff'}));
+  await assertFails(updateDoc(target,{accountWrappedKeys:{'tamper-owner':wrapper('owner-recovery'),'tamper-staff':wrapper('x')},ciphertext:'x'}));
+  // SecureDocumentRepository.ensureRecipientsHaveAccess: a reader saves their own recovery copy.
+  await assertSucceeds(updateDoc(target,{wrappedKeys:entry.wrappedKeys,allowedUsers:['tamper-staff','tamper-owner'],
+    accountWrappedKeys:{...entry.accountWrappedKeys,'tamper-staff':wrapper('staff-recovery')},updatedAt:serverTimestamp()}));
   // SecureDocumentRepository.unwrapEntryKey: a recovered reader saves a copy for their new phone.
   await assertSucceeds(updateDoc(target,{
     deviceWrappedKeys:{...entry.deviceWrappedKeys,'tamper-staff--new-phone':'staff-phone'},updatedAt:serverTimestamp()}));
+  // The owner brings an escalated admin in.
+  await assertSucceeds(updateDoc(doc(owner,`privateEntries/${id}`),{...withAdmin,
+    accountWrappedKeys:{...entry.accountWrappedKeys,'tamper-staff':wrapper('staff-recovery'),'tamper-admin':wrapper('admin-recovery')}}));
   // The owner may still replace every key and remove people.
   await assertSucceeds(setDoc(doc(owner,`privateEntries/${id}`),{...entry,ciphertext:'edited',
     wrappedKeys:{'tamper-owner':'new-owner-key'},deviceWrappedKeys:{},accountWrappedKeys:{},allowedUsers:['tamper-owner']}));

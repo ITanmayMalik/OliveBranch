@@ -68,6 +68,17 @@ class SafetyDocumentGrantSdkTest {
         }
     }
     @Test
+    fun onlyTheOwnerBringsNewChatMembersIntoASharedFile()=runBlocking<Unit> {
+        Fixture().use { f ->
+            f.db.records["files/doc"]=f.db.records.getValue("files/doc")+mapOf("allowed_users" to listOf("owner","reader"))
+            f.repo.ensureChatMediaAccess("doc","reader",mapOf("friend" to "friend_fixture"))
+            verifyNoInteractions(f.media)
+            f.repo.ensureChatMediaAccess("doc","owner",mapOf("friend" to "friend_fixture"))
+            val update=mockingDetails(f.media).invocations.single { it.method.name=="updateAccess" }
+            assertEquals(listOf("friend"),update.arguments[4])
+        }
+    }
+    @Test
     fun chatDeliveryKeepsItsOutboxIdentityAndRejectsARecipientWithNoRegisteredDevices()=runBlocking<Unit> {
         Fixture().use { f ->
             val outgoing=prepareOutgoingMessage("chat",AccountIdentity("owner","fixture_owner"),"SHARED_MEDIA:doc:Synthetic.pdf",f.key)

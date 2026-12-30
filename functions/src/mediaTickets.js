@@ -457,12 +457,8 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
     if (!snapshot.exists) throw new HttpsError("not-found", "Media was not found");
     const value = snapshot.data();
     const ownerUid = value.owner_id;
-    const isOwner = ownerUid === uid;
-    const isAuthorizedGrantOnly = !isOwner && !forPlan && !revokeIndependentRecipients.length &&
-      Array.isArray(value.allowed_users) && value.allowed_users.includes(uid) &&
-      access.allowedUsers.includes(ownerUid) &&
-      value.allowed_users.every(existing => access.allowedUsers.includes(existing));
-    if (!isOwner && !isAuthorizedGrantOnly) {
+    // Somebody a file was shared with can never pass it on. Their own new devices use mediaUpdateDeviceKeys.
+    if (ownerUid !== uid) {
       throw new HttpsError("permission-denied", "Only the owner can change media access");
     }
     const grant = planMediaGrantRef(ownerUid, mediaId);

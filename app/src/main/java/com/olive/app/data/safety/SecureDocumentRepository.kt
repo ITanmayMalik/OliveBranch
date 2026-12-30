@@ -238,8 +238,9 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
     }
 
     /**
-     * Grants access to any current conversation participants (such as an escalated Admin or newly added friend)
-     * who were not yet wrapped on a previously shared private entry.
+     * Lets the owner grant access to any current conversation participants (such as an escalated Admin or newly added
+     * friend) who were not yet wrapped on a previously shared private entry. Anyone else the entry was shared with can
+     * only save their own missing account recovery copy, because a recipient may never pass the entry on.
      *
      * @param entryId The ID of the private entry.
      * @param callerUid Signed in account making the request.
@@ -265,10 +266,12 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
         if (!snapshot.exists() || callerUid !in existingAllowed) return
         val existingWrapped = snapshot.get("wrappedKeys").cloudStringMap().orEmpty()
         val existingAccounts = parseAccountWrappedKeys(snapshot.get("accountWrappedKeys"))
-        val missing = recipientPublicKeys.filterKeys { uid ->
+        val isOwner = snapshot.getString("ownerUid") == callerUid
+        val missing = if (!isOwner) emptyMap() else recipientPublicKeys.filterKeys { uid ->
             uid != callerUid && (uid !in existingWrapped || uid !in existingAllowed)
         }
-        val missingAccountUids = (existingAllowed + missing.keys).filter { it !in existingAccounts }
+        val accountUids = if (isOwner) existingAllowed + missing.keys else existingAccounts.keys + callerUid
+        val missingAccountUids = accountUids.filter { it !in existingAccounts }
         if (missing.isEmpty() && missingAccountUids.isEmpty()) return
         val callerWrappedKey = existingWrapped[callerUid] ?: return
         val documentKey = runCatching { KeyManager.unwrapKey(callerWrappedKey) }.getOrNull() ?: return
@@ -276,7 +279,8 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
         for ((uid, publicKey) in missing) {
             updatedWrapped[uid] = KeyManager.wrapKey(documentKey, publicKey)
         }
-        val updatedAccountWrapped = buildAccountWrappedKeys(documentKey, updatedWrapped.keys, existingAccounts)
+        val updatedAccountWrapped = buildAccountWrappedKeys(documentKey, accountUids, existingAccounts)
+        if (missing.isEmpty() && updatedAccountWrapped.keys == existingAccounts.keys) return
         val updates = buildMap<String, Any> {
             put("wrappedKeys", updatedWrapped)
             put("allowedUsers", updatedWrapped.keys.toList())

@@ -543,10 +543,17 @@ service cloud.firestore {
           && (!('deviceWrappedKeys' in data) || (data.deviceWrappedKeys is map && data.deviceWrappedKeys.size() <= 250))
           && (!('accountWrappedKeys' in data) || (data.accountWrappedKeys is map && data.accountWrappedKeys.keys().hasOnly(data.allowedUsers)));
       }
-      // Someone the entry was shared with may add key copies, but never change or remove one.
-      function onlyAddsKeys(field) {
-        let changes = request.resource.data.get(field, {}).diff(resource.data.get(field, {}));
-        return changes.changedKeys().size() == 0 && changes.removedKeys().size() == 0;
+      // Someone the entry was shared with may save more copies of the key they already have, for a new phone or for
+      // their own account recovery. Only the owner decides who can read it, so wrappedKeys stays as it is, and
+      // validPrivateEntry then keeps allowedUsers to the same people.
+      function readerOnlyAddsOwnCopies() {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        let devices = request.resource.data.get('deviceWrappedKeys', {}).diff(resource.data.get('deviceWrappedKeys', {}));
+        let accounts = request.resource.data.get('accountWrappedKeys', {}).diff(resource.data.get('accountWrappedKeys', {}));
+        return changed.hasOnly(['allowedUsers','deviceWrappedKeys','accountWrappedKeys','updatedAt'])
+          && devices.changedKeys().size() == 0 && devices.removedKeys().size() == 0
+          && accounts.affectedKeys().hasOnly([request.auth.uid])
+          && accounts.changedKeys().size() == 0 && accounts.removedKeys().size() == 0;
       }
       allow read: if signedIn() && request.auth.uid in resource.data.allowedUsers;
       allow create: if signedIn() && request.auth.uid == request.resource.data.ownerUid
@@ -555,13 +562,7 @@ service cloud.firestore {
         && request.resource.data.ownerUid == resource.data.ownerUid
         && validPrivateEntry(request.resource.data)
         && (request.auth.uid == resource.data.ownerUid ||
-          (request.auth.uid in resource.data.allowedUsers
-            && request.resource.data.ciphertext == resource.data.ciphertext
-            && request.resource.data.createdAt == resource.data.createdAt
-            && onlyAddsKeys('wrappedKeys')
-            && onlyAddsKeys('deviceWrappedKeys')
-            && onlyAddsKeys('accountWrappedKeys')
-            && request.resource.data.allowedUsers.hasAll(resource.data.allowedUsers)));
+          (request.auth.uid in resource.data.allowedUsers && readerOnlyAddsOwnCopies()));
       allow delete: if signedIn() && request.auth.uid == resource.data.ownerUid;
     }
 
