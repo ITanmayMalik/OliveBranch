@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Check-in timer: who can be notified, and what was really sent to each person. -->
+<resources>
+    <string name="checkin_reach_some">We cannot notify %1$s right now. They would only see your message if they open the app themselves. Choose someone else too.</string>
+    <string name="checkin_reach_nobody">We cannot notify anyone you chose right now. They would only see your message if they open the app themselves. Choose someone else too.</string>
+    <string name="checkin_reach_unchecked">We could not check whether %1$s can be notified. Do not rely only on them.</string>
+    <string name="checkin_result_title">Your time ran out</string>
+    <string name="checkin_result_both">A notification and an email were sent to: %1$s</string>
+    <string name="checkin_result_push">A notification was sent to: %1$s</string>
+    <string name="checkin_result_email">An email was sent to: %1$s</string>
+    <string name="checkin_result_trying">Not sent yet, we are still trying: %1$s</string>
+    <string name="checkin_result_unknown">Your message is in your chat with %1$s. We do not know if they were notified.</string>
+    <string name="checkin_result_not_seen">Sent does not mean seen. We cannot tell if anyone has read it. If you are safe, tell them now.</string>
+    <string name="checkin_result_failed">Could not be notified: %1$s. Your message is in your chat, but they may not see it soon.</string>
+    <string name="checkin_result_nobody_title">Nobody could be notified</string>
+    <string name="checkin_result_nobody">Your time ran out, but we could not notify anyone. If you need help, contact someone yourself, send an SOS or call a hotline.</string>
+</resources>

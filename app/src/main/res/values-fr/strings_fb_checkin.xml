@@ -23,7 +23,7 @@
     <string name="fb_checkin_notifications_off">Les notifications sont désactivées, vous n’aurez aucun rappel. En cas d’oubli, vos proches seront alertés.</string>
     <string name="fb_checkin_notifications_button">Activer</string>
     <string name="fb_checkin_running_title">Minuteur en cours</string>
-    <string name="fb_checkin_running_body">Touchez Je vais bien avant %1$s. Sinon, nous alertons %2$s.</string>
+    <string name="fb_checkin_running_body">Touchez Je vais bien avant %1$s. Sinon, nous envoyons votre message à %2$s.</string>
     <string name="fb_checkin_running_body_offline">Touchez Je vais bien avant %1$s. Sinon, vos proches seront alertés.</string>
     <string name="fb_checkin_running_late">Le temps est écoulé. L’alerte part maintenant ou est déjà envoyée. Vous pouvez encore essayer Je vais bien.</string>
     <string name="fb_checkin_ending">Pas encore enregistré, car le serveur est injoignable. Nous réessayons. D’ici là, vos proches peuvent encore être alertés.</string>
@@ -33,12 +33,9 @@
     <string name="fb_checkin_cancel">Annuler le minuteur</string>
     <string name="fb_checkin_done_ok">C’est noté. Personne n’a été alerté.</string>
     <string name="fb_checkin_done_cancelled">Minuteur annulé. Personne n’a été alerté.</string>
-    <string name="fb_checkin_sent_title">L’alerte a été envoyée</string>
-    <string name="fb_checkin_sent_body">Nous avons alerté %1$s. Si tout va bien, dites-le maintenant.</string>
-    <string name="fb_checkin_sent_nobody">Le temps est écoulé, mais personne n’a pu être prévenu, car vous n’êtes plus en contact.</string>
     <string name="fb_checkin_sent_missed">Non prévenus, car vous n’êtes plus en contact : %1$s</string>
     <string name="fb_checkin_tell_ok">Leur dire que je vais bien</string>
-    <string name="fb_checkin_ok_sent">Ils savent que vous allez bien.</string>
+    <string name="fb_checkin_ok_sent">Votre message leur a été envoyé.</string>
     <string name="fb_checkin_removed_person">un contact supprimé</string>
     <string name="fb_checkin_sign_out">Votre minuteur de sécurité continue après la déconnexion. Ouvrez-le et annulez-le d’abord si vous n’en avez pas besoin.</string>
     <string name="fb_checkin_message_alert">Je n’ai pas confirmé à temps que j’allais bien. Merci de prendre de mes nouvelles maintenant. Ce message a été envoyé automatiquement.</string>

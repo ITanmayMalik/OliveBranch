@@ -3,7 +3,7 @@
 // The server never sees the words or the place. It holds only ciphertext, who to tell, and when.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onSchedule} = require("firebase-functions/v2/scheduler");
-const {db, messaging, FieldValue} = require("./firebaseAdminClient");
+const {auth, db, messaging, FieldValue} = require("./firebaseAdminClient");
 const {safetyCaller} = require("./safetyPlanAccess");
 const {EMAIL_SECRETS, buildEmail, sendEmailOnce, resolveEmailRecipient} = require("./emailService");
 
@@ -37,6 +37,7 @@ function view(data) {
   return {
     id: data.id, state: data.state, dueAt: data.dueAt || 0, sentAt: data.sentAt || 0,
     recipientUids: data.recipientUids || [], sentTo: data.sentTo || [], missed: data.missed || [],
+    ...(data.results ? {results: data.results} : {}),
   };
 }
 
@@ -172,7 +173,45 @@ async function updatePlace(caller, data) {
   });
 }
 
-const ACTIONS = {start, end, extend, place: updatePlace};
+/** False when the account is gone or disabled, so nobody could open a message sent to it. */
+async function accountWorks(uid) {
+  try {
+    return !(await auth.getUser(uid)).disabled;
+  } catch (error) {
+    if (error?.code === "auth/user-not-found") return false;
+    throw error;
+  }
+}
+
+async function deviceTokens(uid) {
+  const devices = await db.collection("notificationTokens").doc(uid).collection("devices").get();
+  return devices.docs.map(row => row.get("token")).filter(token => typeof token === "string" && token);
+}
+
+const emailRecipient = uid => resolveEmailRecipient(uid, ["SAFE_CONTACT", "USER"], {essential: true});
+
+/**
+ * Says for each connected person whether a notification or an email could be sent to them now. The answer is only yes
+ * or no: the reason (no phone, no email, a disabled account) is private to that person.
+ */
+async function reach(caller, data) {
+  const uids = data.people;
+  if (!Array.isArray(uids) || !uids.length || uids.length > MAX_PEOPLE ||
+    uids.some(uid => typeof uid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(uid) || uid === caller.uid)) {
+    throw refuse("invalid-argument", "people", `Choose 1 to ${MAX_PEOPLE} people.`);
+  }
+  const plain = {get: reference => reference.get()};
+  const answers = await Promise.all([...new Set(uids)].map(async uid => {
+    const pairs = [`${caller.uid}--${uid}`, `${uid}--${caller.uid}`].map(conversationId => ({uid, conversationId}));
+    if (!(await readChats(plain, caller.uid, pairs)).some(row => row.connected)) {
+      throw refuse("failed-precondition", "not_connected", "One of these people is no longer connected.", {uid});
+    }
+    return [uid, await accountWorks(uid) && ((await deviceTokens(uid)).length > 0 || Boolean(await emailRecipient(uid)))];
+  }));
+  return {reach: Object.fromEntries(answers)};
+}
+
+const ACTIONS = {start, end, extend, place: updatePlace, reach};
 
 exports.checkIn = onCall(options, async request => {
   const caller = await safetyCaller(request);
@@ -186,8 +225,9 @@ exports.checkIn = onCall(options, async request => {
 /** Puts the locked messages into each chat and marks the timer as sent, all in one step. */
 async function deliver(tx, reference, saved, now) {
   const rows = await readChats(tx, saved.ownerUid, saved.messages || []);
-  const sentTo = [], chats = {};
+  const chats = {}, results = {};
   for (const {person, chat, connected} of rows) {
+    results[person.uid] = connected ? "trying" : "not_connected";
     if (!connected) continue;
     const parts = [person.alert, person.place].filter(Boolean);
     parts.forEach((ciphertext, index) => tx.create(chat.ref.collection("messages").doc(`${saved.id}-${index + 1}`), {
@@ -198,12 +238,12 @@ async function deliver(tx, reference, saved, now) {
       lastMessage: "Secure message", lastMessageId: `${saved.id}-${parts.length}`,
       lastSenderUid: saved.ownerUid, updatedAt: FieldValue.serverTimestamp(),
     });
-    sentTo.push(person.uid);
     chats[person.uid] = person.conversationId;
   }
   const value = {
     id: saved.id, ownerUid: saved.ownerUid, state: "SENT", startedAt: saved.startedAt, dueAt: saved.dueAt, sentAt: now,
-    recipientUids: saved.recipientUids, sentTo, chats, missed: saved.recipientUids.filter(uid => !sentTo.includes(uid)),
+    // Nobody counts as alerted before a notification or an email was accepted for them.
+    recipientUids: saved.recipientUids, sentTo: [], chats, results, missed: saved.recipientUids.filter(uid => !chats[uid]),
     // Kept until the notifications are out, so a crash here is picked up by the next run.
     nextAt: now, pushTries: 0, updatedAt: FieldValue.serverTimestamp(),
   };
@@ -225,21 +265,24 @@ async function claim(reference) {
   });
 }
 
-/** Wakes every phone of one account. Returns false when delivery should be tried again. */
+/**
+ * Wakes every phone of one account. "sent" means the push service accepted it for at least one phone, not that anybody
+ * saw it. "again" is true when delivery should be tried again.
+ */
 async function push(uid, data) {
-  const devices = await db.collection("notificationTokens").doc(uid).collection("devices").get();
-  const tokens = devices.docs.map(row => row.get("token")).filter(token => typeof token === "string" && token);
-  if (!tokens.length) return true;
-  const result = await messaging.sendEachForMulticast({
+  const tokens = await deviceTokens(uid);
+  if (!tokens.length) return {result: "none", again: false};
+  const {responses} = await messaging.sendEachForMulticast({
     tokens: tokens.slice(0, 500), data: {...data, recipientId: uid}, android: {priority: "high"},
   });
-  return result.responses.every(response => response.success || DEAD_TOKENS.includes(response.error?.code));
+  const again = !responses.every(response => response.success || DEAD_TOKENS.includes(response.error?.code));
+  return {result: responses.some(response => response.success) ? "sent" : again ? "failed" : "none", again};
 }
 
 /** Reaches people who use the website and so have no phone notification. Users get their cover's neutral email. */
 async function email(uid, saved) {
-  const recipient = await resolveEmailRecipient(uid, ["SAFE_CONTACT", "USER"], {essential: true});
-  if (!recipient) return;
+  const recipient = await emailRecipient(uid);
+  if (!recipient) return "none";
   const mail = buildEmail({
     subject: "Olive Branch: Someone missed a check-in",
     heading: "Someone who chose you missed a check-in",
@@ -248,24 +291,49 @@ async function email(uid, saved) {
       "Open Olive Branch and read their message now.",
     ],
   });
-  await sendEmailOnce(`check-in:${saved.id}:${uid}`, {uid, eventType: "check_in_missed"}, {to: recipient.email, ...mail});
+  const answer = await sendEmailOnce(`check-in:${saved.id}:${uid}`, {uid, eventType: "check_in_missed"}, {to: recipient.email, ...mail});
+  return answer?.sent ? "sent" : "failed";
+}
+
+/** What really happened for one person. Something that was sent in an earlier try stays sent. */
+function outcome(before, pushed, mailed, works, final) {
+  if (!works) return "none";
+  const byPush = pushed === "sent" || before === "push" || before === "both";
+  const byEmail = mailed === "sent" || before === "email" || before === "both";
+  if (byPush && byEmail) return "both";
+  if (byPush || byEmail) return byPush ? "push" : "email";
+  if (pushed === "none" && mailed === "none") return "none";
+  return final ? "failed" : "trying";
 }
 
 async function announce(reference, saved) {
-  const results = await Promise.allSettled([
-    ...saved.sentTo.map(uid => push(uid, {
+  // Records from before the results were stored have the same list of chats.
+  const people = Object.keys(saved.chats || {});
+  const [pushes, [owner], mails, works] = await Promise.all([
+    Promise.allSettled(people.map(uid => push(uid, {
       type: "check_in_alert", conversationId: saved.chats[uid], senderUid: saved.ownerUid,
-    })),
-    push(saved.ownerUid, {type: "check_in_sent", checkInId: saved.id}),
+    }))),
+    Promise.allSettled([push(saved.ownerUid, {type: "check_in_sent", checkInId: saved.id})]),
+    Promise.allSettled(people.map(uid => email(uid, saved))),
+    Promise.allSettled(people.map(accountWorks)),
   ]);
-  const mails = await Promise.allSettled(saved.sentTo.map(uid => email(uid, saved)));
-  const done = [...results, ...mails].every(result => result.status === "fulfilled" && result.value !== false);
+  const done = [...pushes, owner].every(row => row.status === "fulfilled" && !row.value.again) &&
+    mails.every(row => row.status === "fulfilled");
   await db.runTransaction(async tx => {
     const current = (await tx.get(reference)).data();
     if (current?.id !== saved.id || current.state !== "SENT") return;
     const pushTries = (current.pushTries || 0) + 1;
-    tx.update(reference, done || pushTries >= MAX_PUSH_TRIES
-      ? {nextAt: FieldValue.delete(), pushTries} : {nextAt: runtime.now() + MINUTE, pushTries});
+    const final = done || pushTries >= MAX_PUSH_TRIES;
+    const results = {...current.results};
+    people.forEach((uid, index) => {
+      results[uid] = outcome(current.results?.[uid], pushes[index].value?.result, mails[index].value,
+        works[index].value !== false, final);
+    });
+    for (const uid of current.recipientUids || []) results[uid] ||= "not_connected";
+    // Older apps read only these two lists. They must not say that somebody was alerted who was not.
+    const sentTo = people.filter(uid => ["push", "email", "both"].includes(results[uid]));
+    const missed = (current.recipientUids || []).filter(uid => !sentTo.includes(uid));
+    tx.update(reference, {results, sentTo, missed, pushTries, nextAt: final ? FieldValue.delete() : runtime.now() + MINUTE});
   });
 }
 

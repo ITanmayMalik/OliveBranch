@@ -22,6 +22,9 @@ private val REMINDERS_BEFORE = listOf(10 * MINUTE, 3 * MINUTE)
 
 internal enum class CheckInState { ACTIVE, OK, CANCELLED, SENT }
 
+/** What really happened for one person after the time ran out. "Sent" never means that they saw it. */
+internal enum class CheckInResult { PUSH, EMAIL, BOTH, TRYING, NONE, FAILED, NOT_CONNECTED, UNKNOWN }
+
 /** What the server says about a timer. Times are epoch milliseconds. */
 internal data class CheckIn(
     val id: String,
@@ -30,7 +33,17 @@ internal data class CheckIn(
     val recipients: List<String> = emptyList(),
     val sentTo: List<String> = emptyList(),
     val missed: List<String> = emptyList(),
-)
+    val results: Map<String, CheckInResult> = emptyMap(),
+) {
+    /** One result for each person. Alerts from before the server kept results say only who got a chat message. */
+    val outcomes: Map<String, CheckInResult>
+        get() = (recipients + sentTo + missed).distinct().associateWith {
+            results[it] ?: if (it in missed && it !in sentTo) CheckInResult.NOT_CONNECTED else CheckInResult.UNKNOWN
+        }
+
+    /** People whose chat holds the message, whether or not they were notified. */
+    val inChat: List<String> get() = outcomes.filterValues { it != CheckInResult.NOT_CONNECTED }.keys.toList()
+}
 
 /** Reads a server answer or record. Returns null when it is not a timer this app version understands. */
 internal fun checkInFrom(values: Map<*, *>?): CheckIn? {
@@ -39,6 +52,10 @@ internal fun checkInFrom(values: Map<*, *>?): CheckIn? {
     fun uids(key: String) = (values[key] as? List<*>).orEmpty().filterIsInstance<String>()
     return CheckIn(
         id, state, (values["dueAt"] as? Number)?.toLong() ?: 0L, uids("recipientUids"), uids("sentTo"), uids("missed"),
+        (values["results"] as? Map<*, *>).orEmpty().entries.mapNotNull { (uid, result) ->
+            // A result this app version does not know is never shown as a success.
+            (uid as? String)?.let { it to (CheckInResult.entries.firstOrNull { known -> known.name.equals(result as? String, true) } ?: CheckInResult.UNKNOWN) }
+        }.toMap(),
     )
 }
 

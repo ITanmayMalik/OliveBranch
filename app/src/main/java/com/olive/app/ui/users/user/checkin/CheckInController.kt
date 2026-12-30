@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.text.format.DateUtils
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.olive.app.R
@@ -15,6 +16,7 @@ import com.olive.app.data.checkin.CheckIn
 import com.olive.app.data.checkin.CheckInGateway
 import com.olive.app.data.checkin.CheckInRecipient
 import com.olive.app.data.checkin.CheckInReminders
+import com.olive.app.data.checkin.CheckInResult
 import com.olive.app.data.checkin.CheckInState
 import com.olive.app.data.checkin.CheckInStore
 import com.olive.app.data.checkin.CheckInWorker
@@ -70,6 +72,10 @@ internal class CheckInController(
     var message by mutableStateOf<String?>(null)
         private set
 
+    /** Whether each checked person can be notified. A null value means that it could not be checked. */
+    private val reachable = mutableStateMapOf<String, Boolean?>()
+    val reach: Map<String, Boolean?> get() = reachable
+
     private val runtime get() = session.runtime
     private val uid get() = runtime.enrollment?.uid
     private var listener: AutoCloseable? = null
@@ -92,6 +98,20 @@ internal class CheckInController(
     fun stopObserving() {
         listener?.close()
         listener = null
+    }
+
+    /** Asks at the moment someone is chosen, because this can change at any time. */
+    fun checkReach(person: String) {
+        reachable.remove(person)
+        runtime.scope.launch {
+            reachable[person] = try {
+                gateway.canReach(listOf(person))[person]
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
     fun start(request: CheckInRequest, askForLocation: suspend () -> Boolean) = launchOnce { owner ->
@@ -164,7 +184,7 @@ internal class CheckInController(
     fun tellEveryoneOk(timer: CheckIn) = launchOnce { owner ->
         val chat = runtime.secureChatRepository ?: return@launchOnce
         val text = context.getString(R.string.fb_checkin_message_ok)
-        val failed = timer.sentTo.filter { person ->
+        val failed = timer.inChat.filter { person ->
             try {
                 val conversation = checkNotNull(chatWith(person)) { "Chat unavailable" }
                 chat.send(conversation.id, AccountIdentity(owner, session.coverUsername), text, runtime.secureSharing.roomKey(conversation))
@@ -187,6 +207,10 @@ internal class CheckInController(
         session.messages.friends.firstOrNull { it.uid == person }?.username
             ?: context.getString(R.string.fb_checkin_removed_person)
     }
+
+    /** The names of the people behind each result. */
+    fun outcomes(timer: CheckIn): Map<CheckInResult, String> =
+        timer.outcomes.entries.groupBy({ it.value }, { it.key }).mapValues { names(it.value) }
 
     /** Clock time, with the weekday when it is not today. */
     fun clock(time: Long): String = DateUtils.formatDateTime(

@@ -82,6 +82,17 @@ class CheckInRepositoryTest {
     }
 
     @Test
+    fun reachNeedsAClearAnswerForEveryPerson() = runBlocking<Unit> {
+        reply(mapOf("reach" to mapOf("ana" to true, "ben" to false)))
+        assertEquals(mapOf("ana" to true, "ben" to false), repository.canReach(listOf("ana", "ben")))
+        for (answer in listOf("ok", active, mapOf("reach" to mapOf("ana" to true)))) {
+            reply(answer)
+            val failure = runCatching { repository.canReach(listOf("ana", "ben")) }.exceptionOrNull()
+            assertTrue("Accepted $answer", failure is IllegalStateException)
+        }
+    }
+
+    @Test
     fun observingTellsCachedAndServerCopiesApartAndStopsWhenClosed() {
         val rows = mock(CollectionReference::class.java)
         val row = mock(DocumentReference::class.java)

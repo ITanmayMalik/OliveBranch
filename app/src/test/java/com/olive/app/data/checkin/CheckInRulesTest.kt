@@ -56,6 +56,26 @@ class CheckInRulesTest {
     }
 
     @Test
+    fun eachPersonKeepsTheirOwnResultAndOldAlertsAreNeverCalledReached() {
+        val old = checkNotNull(checkInFrom(mapOf(
+            "id" to "a", "state" to "SENT", "recipientUids" to listOf("x", "y"), "sentTo" to listOf("x"), "missed" to listOf("y"),
+        )))
+        assertEquals(mapOf("x" to CheckInResult.UNKNOWN, "y" to CheckInResult.NOT_CONNECTED), old.outcomes)
+        assertEquals(listOf("x"), old.inChat)
+
+        val new = checkNotNull(checkInFrom(mapOf(
+            "id" to "a", "state" to "SENT", "recipientUids" to listOf("x", "y", "z", "w"), "sentTo" to listOf("x"),
+            "missed" to listOf("y", "z", "w"),
+            "results" to mapOf("x" to "push", "y" to "none", "z" to "not_connected", "w" to "something_new"),
+        )))
+        assertEquals(
+            mapOf("x" to CheckInResult.PUSH, "y" to CheckInResult.NONE, "z" to CheckInResult.NOT_CONNECTED, "w" to CheckInResult.UNKNOWN),
+            new.outcomes,
+        )
+        assertEquals(listOf("x", "y", "w"), new.inChat)
+    }
+
+    @Test
     fun everyServerReasonHasItsOwnSentence() {
         val reasons = listOf("running", "other_timer", "not_connected", "no_chat", "too_long", "time", "people", "request", "role")
         val texts = reasons.map { checkNotNull(checkInReasonText(it)) }

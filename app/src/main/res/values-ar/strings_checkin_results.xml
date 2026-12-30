@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Check-in timer: who can be notified, and what was really sent to each person. -->
+<resources>
+    <string name="checkin_reach_some">لا يمكننا إشعار %1$s الآن. لن تظهر رسالتك إلا عند فتح التطبيق. اختر شخصًا آخر أيضًا.</string>
+    <string name="checkin_reach_nobody">لا يمكننا إشعار أي شخص اخترته الآن. لن تظهر رسالتك إلا عند فتحهم التطبيق. اختر شخصًا آخر أيضًا.</string>
+    <string name="checkin_reach_unchecked">تعذّر علينا التحقق من إمكانية إشعار %1$s. لا تعتمد على هذا الشخص وحده.</string>
+    <string name="checkin_result_title">انتهى الوقت</string>
+    <string name="checkin_result_both">أُرسل إشعار وبريد إلكتروني إلى: %1$s</string>
+    <string name="checkin_result_push">أُرسل إشعار إلى: %1$s</string>
+    <string name="checkin_result_email">أُرسل بريد إلكتروني إلى: %1$s</string>
+    <string name="checkin_result_trying">لم يُرسل بعد، وما زلنا نحاول: %1$s</string>
+    <string name="checkin_result_unknown">رسالتك موجودة في محادثتك مع %1$s. لا نعرف هل وصل إشعار.</string>
+    <string name="checkin_result_not_seen">الإرسال لا يعني المشاهدة. لا يمكننا معرفة هل قرأها أحد. إذا كنت بأمان، فأخبرهم الآن.</string>
+    <string name="checkin_result_failed">تعذّر إشعار: %1$s. رسالتك موجودة في المحادثة، لكن قد لا تُقرأ قريبًا.</string>
+    <string name="checkin_result_nobody_title">تعذّر إشعار أي شخص</string>
+    <string name="checkin_result_nobody">انتهى الوقت، لكن تعذّر علينا إشعار أي شخص. إذا كنت بحاجة إلى مساعدة، فتواصل بنفسك مع شخص ما، أو أرسل نداء SOS، أو اتصل بخط مساعدة.</string>
+</resources>

@@ -23,7 +23,7 @@
     <string name="fb_checkin_notifications_off">Notifications are off, so you will get no reminder. If you forget, your people are alerted.</string>
     <string name="fb_checkin_notifications_button">Turn on</string>
     <string name="fb_checkin_running_title">Timer is running</string>
-    <string name="fb_checkin_running_body">Tap I\'m OK before %1$s. If not, we alert %2$s.</string>
+    <string name="fb_checkin_running_body">Tap I\'m OK before %1$s. If not, we send your message to %2$s.</string>
     <string name="fb_checkin_running_body_offline">Tap I\'m OK before %1$s. If not, your people are alerted.</string>
     <string name="fb_checkin_running_late">Time is up. The alert is going out now or was already sent. You can still try I\'m OK.</string>
     <string name="fb_checkin_ending">Not saved yet, because we could not reach the server. We keep trying. Until it is saved, your people can still be alerted.</string>
@@ -33,12 +33,9 @@
     <string name="fb_checkin_cancel">Cancel timer</string>
     <string name="fb_checkin_done_ok">You checked in. Nobody was alerted.</string>
     <string name="fb_checkin_done_cancelled">Timer cancelled. Nobody was alerted.</string>
-    <string name="fb_checkin_sent_title">The alert was sent</string>
-    <string name="fb_checkin_sent_body">We alerted %1$s. If you are safe, tell them now.</string>
-    <string name="fb_checkin_sent_nobody">Time ran out, but nobody could be reached, because you are no longer connected with them.</string>
     <string name="fb_checkin_sent_missed">Not alerted, because you are no longer connected: %1$s</string>
     <string name="fb_checkin_tell_ok">Tell them I\'m OK</string>
-    <string name="fb_checkin_ok_sent">They were told you are OK.</string>
+    <string name="fb_checkin_ok_sent">Your message was sent to them.</string>
     <string name="fb_checkin_removed_person">a removed contact</string>
     <string name="fb_checkin_sign_out">Your check-in timer keeps running after you sign out. Open Check-in timer and cancel it first if you do not need it.</string>
     <string name="fb_checkin_message_alert">I did not check in on time. Please check on me now. This message was sent automatically.</string>

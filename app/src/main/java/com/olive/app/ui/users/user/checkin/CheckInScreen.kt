@@ -161,8 +161,8 @@ private fun CheckInContent(session: SessionViewModel) {
             onCancel = { controller.end(timer, CheckInState.CANCELLED) },
         )
         timer != null && timer.state == CheckInState.SENT && !seen -> CheckInSent(
-            sentTo = controller.names(timer.sentTo), missed = controller.names(timer.missed), busy = controller.busy,
-            onTellOk = { controller.tellEveryoneOk(timer) }, onClose = { controller.close(timer) },
+            outcomes = controller.outcomes(timer), busy = controller.busy,
+            onHotlines = { session.navigation.openSafePage(SafePage.Hotlines) }, onTellOk = { controller.tellEveryoneOk(timer) }, onClose = { controller.close(timer) },
         )
         else -> CheckInSetup(
             people = checkInPeople(session.messages.friends, session.messages.conversations),
@@ -170,6 +170,7 @@ private fun CheckInContent(session: SessionViewModel) {
             clock = controller::clock, onProblem = { controller.problem = it },
             onContacts = { session.navigation.openSafePage(SafePage.Contacts) },
             onStart = { controller.start(it, askForLocation) },
+            reach = controller.reach, onChosen = controller::checkReach,
         )
     }
     ReminderNote(context)
@@ -213,6 +214,8 @@ internal fun CheckInSetup(
     onProblem: (String?) -> Unit,
     onContacts: () -> Unit,
     onStart: (CheckInRequest) -> Unit,
+    reach: Map<String, Boolean?> = emptyMap(),
+    onChosen: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     var minutes by remember { mutableStateOf<Int?>(CHECK_IN_DURATIONS[1]) }
@@ -254,6 +257,7 @@ internal fun CheckInSetup(
                 title = person.friend.username,
                 modifier = Modifier.toggleable(selected, enabled = person.ready, role = Role.Checkbox) { add ->
                     chosen = if (add) chosen + person.friend.uid else chosen - person.friend.uid
+                    if (add) onChosen(person.friend.uid)
                 }.testTag("check_in_person_${person.friend.uid}"),
                 subtitle = if (person.ready) null else stringResource(R.string.fb_checkin_reason_no_chat),
                 icon = Icons.Outlined.Person, iconTint = OliveTileColor.Honey, enabled = person.ready,
@@ -261,6 +265,7 @@ internal fun CheckInSetup(
                 trailing = { Checkbox(checked = selected, onCheckedChange = null, enabled = person.ready) },
             )
         }
+        CheckInReachWarning(people.filter { it.friend.uid in chosen }.map { it.friend }, reach)
     }
     OliveSection(Modifier.oliveAppear(2), title = stringResource(R.string.fb_checkin_what), footer = stringResource(R.string.fb_checkin_private)) {
         SettingsSwitchRow(
@@ -455,24 +460,5 @@ private fun CheckInRing(dueAt: Long, now: Long, late: Boolean) {
                 textAlign = TextAlign.Center,
             )
         }
-    }
-}
-
-@Composable
-internal fun CheckInSent(sentTo: String, missed: String, busy: Boolean, onTellOk: () -> Unit, onClose: () -> Unit) {
-    OliveNotice(
-        if (sentTo.isBlank()) stringResource(R.string.fb_checkin_sent_nobody) else stringResource(R.string.fb_checkin_sent_body, sentTo),
-        Modifier.oliveAppear(0).testTag("check_in_sent"), Icons.Outlined.WarningAmber, OliveTileColor.Rose,
-        title = stringResource(R.string.fb_checkin_sent_title),
-    )
-    if (missed.isNotBlank()) OliveNotice(
-        stringResource(R.string.fb_checkin_sent_missed, missed), Modifier.oliveAppear(1).testTag("check_in_missed"),
-        Icons.Outlined.Info, OliveTileColor.Honey,
-    )
-    if (sentTo.isNotBlank()) Button(
-        onTellOk, Modifier.fillMaxWidth().heightIn(min = 56.dp).oliveAppear(2).testTag("check_in_tell_ok"), enabled = !busy,
-    ) { Text(stringResource(R.string.fb_checkin_tell_ok), fontWeight = FontWeight.SemiBold) }
-    OutlinedButton(onClose, Modifier.fillMaxWidth().heightIn(min = 48.dp).oliveAppear(2).testTag("check_in_close"), enabled = !busy) {
-        Text(stringResource(R.string.close))
     }
 }

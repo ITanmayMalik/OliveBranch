@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Check-in timer: who can be notified, and what was really sent to each person. -->
+<resources>
+    <string name="checkin_reach_some">Nous ne pouvons pas prévenir %1$s en ce moment. Votre message ne serait vu qu’à l’ouverture de l’application. Choisissez aussi quelqu’un d’autre.</string>
+    <string name="checkin_reach_nobody">Nous ne pouvons prévenir aucune des personnes choisies en ce moment. Votre message ne serait vu qu’à l’ouverture de l’application. Choisissez aussi quelqu’un d’autre.</string>
+    <string name="checkin_reach_unchecked">Nous n’avons pas pu vérifier si %1$s peut être prévenu. Ne comptez pas uniquement sur cette personne.</string>
+    <string name="checkin_result_title">Le temps est écoulé</string>
+    <string name="checkin_result_both">Une notification et un e-mail ont été envoyés à : %1$s</string>
+    <string name="checkin_result_push">Une notification a été envoyée à : %1$s</string>
+    <string name="checkin_result_email">Un e-mail a été envoyé à : %1$s</string>
+    <string name="checkin_result_trying">Pas encore envoyé, nous réessayons : %1$s</string>
+    <string name="checkin_result_unknown">Votre message est dans votre discussion avec %1$s. Nous ne savons pas si une notification est arrivée.</string>
+    <string name="checkin_result_not_seen">Envoyé ne veut pas dire vu. Nous ne pouvons pas savoir si quelqu’un l’a lu. Si tout va bien, dites-le maintenant.</string>
+    <string name="checkin_result_failed">Impossible de prévenir : %1$s. Votre message est dans votre discussion, mais il pourrait ne pas être vu rapidement.</string>
+    <string name="checkin_result_nobody_title">Personne n’a pu être prévenu</string>
+    <string name="checkin_result_nobody">Le temps est écoulé, mais nous n’avons pu prévenir personne. Si vous avez besoin d’aide, contactez vous-même quelqu’un, envoyez un SOS ou appelez une ligne d’aide.</string>
+</resources>
