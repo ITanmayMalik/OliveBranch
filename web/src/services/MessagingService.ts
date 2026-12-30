@@ -450,8 +450,9 @@ export function conversationName(conversation: Conversation, current: Identity) 
         ? "Consult Ticket" : "Support Ticket";
     return conversation.ticketNumber === undefined ? label : `${label} #${conversation.ticketNumber}`;
   }
+  // Every other member is named, so a group is never mistaken for the one to one chat with its first member.
   return Object.entries(conversation.participantUsernames)
-    .find(([uid]) => uid !== current.uid)?.[1] ?? "Conversation";
+    .filter(([uid]) => uid !== current.uid).map(([, name]) => name).join(", ") || "Conversation";
 }
 // Gets the secure key for a chat. It reuses this browser's key or creates one key for every approved participant.
 export async function roomKey(id: string, current: Identity, conversationData: Conversation) {

@@ -56,7 +56,7 @@ class SupportAndInviteRepositoryTest {
 
         assertEquals("new-ticket", support.requestStaffForConversation("group"))
         support.requestAdmin("new-ticket")
-        support.addParticipant("new-ticket", "friend")
+        assertEquals("new-ticket", support.addParticipant("new-ticket", "friend"))
         support.removeParticipant("new-ticket", "friend")
         support.close("new-ticket", planCompleted = true)
 
@@ -92,7 +92,8 @@ class SupportAndInviteRepositoryTest {
         }
         val repository = SupportRepository(functions) { user }
 
-        repository.addParticipant("chat", "friend")
+        // The answer names the chat to open, which is a new group when a one to one chat was extended.
+        assertEquals("ticket", repository.addParticipant("chat", "friend"))
         assertEquals("ticket", repository.requestStaffForConversation("chat"))
 
         verify(user, times(2)).getIdToken(true)

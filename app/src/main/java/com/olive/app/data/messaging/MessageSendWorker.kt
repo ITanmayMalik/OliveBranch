@@ -663,16 +663,17 @@ internal class SupportRepository(
     }
 
     /**
-     * Adds one accepted contact while the server keeps the existing conversation ID and history.
+     * Adds one accepted contact. A group or ticket keeps its ID and history. For a one to one chat the server starts a
+     * new group and leaves the old chat as it is.
      *
-     * @param conversationId Conversation that receives the new participant.
+     * @param conversationId Conversation that the contact is added from.
+     * @return The conversation the contact is now in.
      */
-    suspend fun addParticipant(conversationId: String, participantUid: String) {
+    suspend fun addParticipant(conversationId: String, participantUid: String): String =
         callChatAction(
             "conversationAddParticipant",
             mapOf("conversationId" to conversationId, "participantUid" to participantUid),
-        )
-    }
+        ).optString("conversationId").ifBlank { conversationId }
 
     /**
      * Opens a separate staff ticket containing everyone from the selected personal chat.

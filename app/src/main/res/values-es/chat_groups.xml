@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_add_starts_group">Se creará un nuevo chat de grupo contigo, %1$s y la persona que agregues. Los mensajes de este chat quedan entre tú y %1$s.</string>
+    <string name="chat_add_shows_history">Cualquier persona que agregues podrá leer los mensajes anteriores de este chat.</string>
+</resources>

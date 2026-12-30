@@ -458,9 +458,10 @@ internal class StaffSupportController(
      * Adds an accepted personal contact to the open chat after the server checks both accounts.
      *
      * @param conversationId Identifier of the open chat that receives the contact.
-     * @param onAdded Runs after the server confirms the addition for the same account.
+     * @param onAdded Runs after the server confirms, with the chat the contact is now in. Adding someone to a one to one
+     * chat starts a new group, so this can be a different chat.
      */
-    fun addParticipant(conversationId: String, participantUid: String, onAdded: () -> Unit = {}) {
+    fun addParticipant(conversationId: String, participantUid: String, onAdded: (String) -> Unit = {}) {
         if (conversationId.isBlank() || participantUid.isBlank() || saving > 0) return
         val actor = runtime.coverAccountId
         if (runtime.localMode || actor == null) {
@@ -471,8 +472,8 @@ internal class StaffSupportController(
         addParticipantError = null
         runtime.scope.launch {
             try {
-                withContext(Dispatchers.IO) { repository.addParticipant(conversationId, participantUid) }
-                if (runtime.coverAccountId == actor) onAdded()
+                val chatId = withContext(Dispatchers.IO) { repository.addParticipant(conversationId, participantUid) }
+                if (runtime.coverAccountId == actor) onAdded(chatId)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (exception: Exception) { // Keep the members unchanged and explain the server's actual reason.

@@ -38,8 +38,61 @@ test("tickets reject removing organization members and friends added by someone 
   await assert.rejects(f.api.conversationRemoveParticipant({data: {conversationId: "chat", participantUid: "friend"}}), {code: "permission-denied"});
   assert.ok(f.records.get("conversations/chat").participantIds.includes("friend"));
 });
-test("direct chats become owned groups, retries are idempotent, and closed or untrusted additions fail", async () => {
+function preparedDirect() {
   const f = prepared("DIRECT");
+  f.users.set("pal", {uid: "pal", customClaims: {role: "USER"}}); f.profiles.set("pal", {username: "pal_name"});
+  f.records.set("friendLists/owner/friends/pair", {friendUid: "pal", friendUsername: "pal_name"});
+  f.records.set("conversations/chat", {friendshipId: "chat", participantIds: ["owner", "pal"],
+    participantUsernames: {owner: "owner_name", pal: "pal_name"}, lastMessageId: "m1",
+    roomKeys: {owner: "owner-key", pal: "pal-key"}, participantPublicKeys: {owner: "a", pal: "b"}});
+  f.records.set("conversations/chat/messages/m1", {ciphertext: "private words"});
+  const add = (participantUid = "friend") => f.api.conversationAddParticipant({data: {conversationId: "chat", participantUid}});
+  return {...f, add};
+}
+test("adding someone to a one to one chat starts a new empty group and never touches the old chat", async () => {
+  for (const type of [undefined, "DIRECT"]) {
+    const f = preparedDirect();
+    if (type) f.records.get("conversations/chat").type = type;
+    const before = structuredClone(f.records.get("conversations/chat"));
+    // Two taps at the same moment, and one later, all open the same group.
+    const [first, second] = await Promise.all([f.add(), f.add()]);
+    assert.notEqual(first.conversationId, "chat");
+    assert.equal(second.conversationId, first.conversationId);
+    assert.deepEqual(await f.add(), first);
+    assert.deepEqual(f.records.get("conversations/chat"), before);
+    const group = f.records.get(`conversations/${first.conversationId}`);
+    assert.equal(group.type, "GROUP"); assert.equal(group.ownerUid, "owner");
+    assert.equal(group.friendshipId, first.conversationId);
+    assert.deepEqual(group.participantIds, ["owner", "pal", "friend"]);
+    assert.deepEqual(group.participantUsernames, {owner: "owner_name", pal: "pal_name", friend: "friend_name"});
+    assert.equal(group.lastMessageId, "");
+    for (const field of ["roomKeys", "participantPublicKeys", "accountRoomKeys"]) assert.equal(Object.hasOwn(group, field), false);
+    const inside = [...f.records].filter(([key]) => key.startsWith(`conversations/${first.conversationId}/`));
+    assert.deepEqual(inside.map(([, event]) => [event.action, event.actorUid, event.participantUid]),
+        [["ADDED", "owner", "pal"], ["ADDED", "owner", "friend"]]);
+    assert.equal([...f.records.keys()].some(key => key.startsWith("conversations/chat/membershipEvents/")), false);
+  }
+});
+test("a group whose members changed is not reopened by adding the same person again", async () => {
+  const f = preparedDirect();
+  const first = await f.add();
+  await f.api.conversationRemoveParticipant({data: {conversationId: first.conversationId, participantUid: "friend"}});
+  const second = await f.add();
+  assert.notEqual(second.conversationId, first.conversationId);
+  assert.deepEqual(f.records.get(`conversations/${first.conversationId}`).participantIds, ["owner", "pal"]);
+  assert.deepEqual(await f.add(), second);
+});
+test("a one to one chat cannot be used to pull in someone who is no longer connected", async () => {
+  const f = preparedDirect();
+  f.records.delete("friendLists/owner/friends/pair");
+  await assert.rejects(f.add(), {code: "permission-denied"});
+  f.setCaller({uid: "friend", role: "USER"});
+  await assert.rejects(f.add("owner"), {code: "permission-denied"});
+  assert.equal([...f.records.keys()].filter(key => /^conversations\/[^/]+$/.test(key)).length, 1);
+});
+test("groups keep their chat when someone is added, and closed or untrusted additions fail", async () => {
+  const f = prepared("GROUP");
+  f.records.get("conversations/chat").ownerUid = "";
   await f.api.conversationAddParticipant({data: {conversationId: "chat", participantUid: "friend"}});
   await f.api.conversationAddParticipant({data: {conversationId: "chat", participantUid: "friend"}});
   const chat = f.records.get("conversations/chat");

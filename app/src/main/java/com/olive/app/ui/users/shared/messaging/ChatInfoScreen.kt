@@ -161,7 +161,7 @@ internal fun ChatInfoDialog(
     )
     val chatInfoScroll = rememberLazyListState()
 
-    // Opens the new support chat after the live conversation listener receives it from Firebase.
+    // Opens the new support or group chat after the live conversation listener receives it from Firebase.
     LaunchedEffect(requestedConversationId, session.messages.conversations) {
         val created = session.messages.conversations.firstOrNull { it.id == requestedConversationId }
             ?: session.messages.findRequestedConversation(requestedConversationId)
@@ -230,6 +230,17 @@ internal fun ChatInfoDialog(
                         contentPadding = contentPadding,
                         verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                     ) {
+                        if (candidates.isNotEmpty()) item {
+                            Text(
+                                if (conversation.type == "DIRECT") stringResource(
+                                    R.string.chat_add_starts_group,
+                                    conversation.displayName(currentUid, session.accountRole),
+                                ) else stringResource(R.string.chat_add_shows_history),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = Muted,
+                                modifier = Modifier.padding(bottom = OliveSpace.sm).testTag("chat_add_people_note"),
+                            )
+                        }
                         if (candidates.isEmpty()) item {
                             Text(
                                 stringResource(R.string.chat_no_contacts_to_add),
@@ -245,8 +256,9 @@ internal fun ChatInfoDialog(
                                 enabled = session.staffSupport.saving == 0,
                                 modifier = Modifier.testTag("chat_add_${friend.uid}"),
                             ) {
-                                session.messages.addConversationParticipant(conversation.id, friend.uid) {
+                                session.messages.addConversationParticipant(conversation.id, friend.uid) { chatId ->
                                     showAddPeople = false
+                                    if (chatId != conversation.id) requestedConversationId = chatId
                                 }
                             }
                         }

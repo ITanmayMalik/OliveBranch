@@ -548,7 +548,8 @@ function Inbox({ example }: { example: boolean }) {
           <>
             <ChatHeading avatar={<ChatAvatar conversation={conversation} identity={identity} />}
               name={messaging.conversationName(conversation, identity)}
-              subtitle={conversation.type === "SUPPORT" ? "Support conversation" : "Direct message"}
+              subtitle={conversation.type === "SUPPORT" ? "Support conversation"
+                : conversation.participantIds.length > 2 ? "Group chat" : "Direct message"}
               onBack={() => setConversation(null)} onInfo={() => setInfoFor(conversation.id)}>
               {ownsOpenTicket && (
                 <Button type="button" variant="outline"

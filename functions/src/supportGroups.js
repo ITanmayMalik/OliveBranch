@@ -263,7 +263,63 @@ function recordMembershipEvent(transaction, reference, action, actorUid, partici
   });
 }
 
-/** Adds one accepted trusted contact without replacing the conversation or its encrypted history. */
+// One person's repeated request to add the same contact to a one to one chat always tries the same IDs in order.
+function groupFromDirectId(directId, callerUid, participantUid, attempt) {
+  const request = JSON.stringify([directId, callerUid, participantUid, attempt]);
+  return `group-${crypto.createHash("sha256").update(request).digest("hex").slice(0, 40)}`;
+}
+
+/**
+ * Starts a new group with both people of a one to one chat and one more contact.
+ * The old chat is only read, so its messages and its key stay with the two people who wrote it. The members' own
+ * devices make a new key when the group is first opened.
+ */
+async function createGroupFromDirect(reference, caller, participantUid, targetName) {
+  return db.runTransaction(async transaction => {
+    const direct = (await transaction.get(reference)).data();
+    const pair = Array.isArray(direct?.participantIds) ? direct.participantIds : [];
+    if (!pair.includes(caller.uid)) {
+      throw new HttpsError("permission-denied", "Only a conversation member can add someone.");
+    }
+    if (direct.closedAt || pair.length !== 2 || pair.includes(participantUid) ||
+        !["DIRECT", undefined].includes(direct.type)) {
+      throw new HttpsError("failed-precondition", "This conversation cannot add another person.");
+    }
+    // Nobody can be pulled into a group by a person they are no longer connected to.
+    const otherUid = pair.find(uid => uid !== caller.uid);
+    const connected = await transaction.get(db.collection("friendLists").doc(caller.uid).collection("friends")
+        .where("friendUid", "==", otherUid).limit(1));
+    if (connected.empty) throw new HttpsError("permission-denied", "Only an accepted contact can join.");
+
+    const participantIds = [...pair, participantUid];
+    // A second tap finds the group made by the first one. A group whose members changed since is left alone.
+    let group, saved, attempt = 0;
+    do {
+      group = db.collection("conversations").doc(groupFromDirectId(reference.id, caller.uid, participantUid, attempt++));
+      saved = await transaction.get(group);
+      if (saved.exists && !saved.get("closedAt") && saved.get("participantIds").length === participantIds.length &&
+          participantIds.every(uid => saved.get("participantIds").includes(uid))) return group.id;
+    } while (saved.exists);
+
+    const participantUsernames = Object.fromEntries(participantIds.map(uid => [
+      uid, uid === participantUid ? targetName || uid : direct.participantUsernames?.[uid] || uid,
+    ]));
+    transaction.create(group, {
+      type: "GROUP", ownerUid: caller.uid, friendshipId: group.id, participantIds, participantUsernames,
+      createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+      lastMessage: "", lastMessageId: "", lastSenderUid: "",
+    });
+    for (const uid of [otherUid, participantUid]) {
+      recordMembershipEvent(transaction, group, "ADDED", caller.uid, uid, participantUsernames);
+    }
+    return group.id;
+  });
+}
+
+/**
+ * Adds one accepted trusted contact. A group or ticket keeps its ID and history. A one to one chat is never opened to
+ * a third person: a new group is started instead, and its ID is returned.
+ */
 exports.conversationAddParticipant = onCall({invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   const conversationId = typeof request.data?.conversationId === "string" ? request.data.conversationId : "";
@@ -305,6 +361,9 @@ exports.conversationAddParticipant = onCall({invoker: "public"}, async (request)
   }
 
   const targetName = String(targetProfile?.username || friend.docs[0].get("friendUsername") || "").trim().toLowerCase();
+  if (!["SUPPORT", "GROUP"].includes(conversation.type)) {
+    return {conversationId: await createGroupFromDirect(reference, caller, participantUid, targetName), participantUid};
+  }
   await db.runTransaction(async transaction => {
     const current = (await transaction.get(reference)).data();
     if (!Array.isArray(current?.participantIds) || !current.participantIds.includes(caller.uid)) {
@@ -320,11 +379,8 @@ exports.conversationAddParticipant = onCall({invoker: "public"}, async (request)
       participantUsernames: updatedNames,
       updatedAt: FieldValue.serverTimestamp(),
     };
-    // The person who first expands a direct chat becomes the permanent group owner.
-    if (current.type !== "SUPPORT") {
-      update.type = "GROUP";
-      if (current.type !== "GROUP" || !current.ownerUid) update.ownerUid = caller.uid;
-    }
+    // Some of the oldest groups were saved without an owner.
+    if (current.type === "GROUP" && !current.ownerUid) update.ownerUid = caller.uid;
     transaction.update(reference, update);
     recordMembershipEvent(transaction, reference, "ADDED", caller.uid, participantUid, updatedNames);
   });

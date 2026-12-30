@@ -686,12 +686,12 @@ internal class SessionMessages(private val runtime: SessionRuntime) {
      */
     fun requestAdminHelp(conversationId: String) = runtime.staffSupport.requestAdmin(conversationId)
     /**
-     * Adds an accepted contact to this encrypted conversation without starting a new chat.
+     * Adds an accepted contact to this group or ticket. From a one to one chat it starts a new group instead.
      *
      * @param conversationId Unique identifier of the conversation or support ticket.
-     * @param onAdded Runs once the contact has been added.
+     * @param onAdded Runs once the contact has been added, with the chat they are now in.
      */
-    fun addConversationParticipant(conversationId: String, participantUid: String, onAdded: () -> Unit = {}) =
+    fun addConversationParticipant(conversationId: String, participantUid: String, onAdded: (String) -> Unit = {}) =
         runtime.staffSupport.addParticipant(conversationId, participantUid, onAdded)
     /**
      * Removes another member when the signed in account owns this group chat.

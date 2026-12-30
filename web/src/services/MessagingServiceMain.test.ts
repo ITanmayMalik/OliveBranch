@@ -67,6 +67,8 @@ it("anonymizes ticket senders and membership logs for staff without hiding names
 it("resolves matching conversation and ticket titles", () => {
   expect(chat.conversationName(conversation(), current)).toBe("buddy");
   expect(chat.conversationName(conversation({participantUsernames: {owner: "me"}}), current)).toBe("Conversation");
+  expect(chat.conversationName(conversation({participantUsernames: {owner: "me", friend: "buddy", third: "robin"}}), current))
+    .toBe("buddy, robin");
   for (const [changes, title] of [
     [{}, "Support Ticket"], [{supportOrigin: "PLAN_CONSULT"}, "Consult Ticket"], [{supportTag: "PLAN_CONSULT"}, "Consult Ticket"], [{supportTag: "NEEDS_ADMIN"}, "Admin Ticket"],
   ] as const) expect(chat.conversationName(conversation({type: "SUPPORT", ...changes, ticketNumber: 524}), current)).toBe(`${title} #524`);

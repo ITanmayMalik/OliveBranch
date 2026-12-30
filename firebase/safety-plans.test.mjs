@@ -220,7 +220,7 @@ test("chat membership changes record one server-authored event and revoke histor
   const id = "membership-history-test";
   const reference = db.collection("conversations").doc(id);
   await reference.set({
-    friendshipId: id,
+    type: "GROUP", ownerUid: owner, friendshipId: id,
     participantIds: [owner, friend],
     participantUsernames: {[owner]: "owner", [friend]: "other"},
   });
