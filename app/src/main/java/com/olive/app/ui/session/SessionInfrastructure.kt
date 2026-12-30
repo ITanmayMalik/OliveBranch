@@ -167,10 +167,26 @@ internal class SessionAccess(private val runtime: SessionRuntime) {
         val known = withContext(Dispatchers.Default) { InputPolicy.recognisesTrigger(value, device.triggerHash) }
         val match = known ||
             withContext(Dispatchers.Default) { InputPolicy.matchesTrigger(value, device.triggerHash) }
+        if (match && ':' !in device.triggerHash) return openTrigger(replaceOldTrigger(device, value), true)
         if (match && !known) runtime.scope.launch(Dispatchers.Default) {
             InputPolicy.rememberTrigger(value, device.triggerHash)
         }
         return openTrigger(device, match)
+    }
+
+    /**
+     * Replaces a check value from an early version, which could be guessed quickly, now that the word is known.
+     * It happens once, before the PIN screen opens, so an entry that has started never sees the enrollment change.
+     *
+     * @return The enrollment to open, unchanged when the new check value could not be saved.
+     */
+    private suspend fun replaceOldTrigger(device: DeviceEnrollment, value: String): DeviceEnrollment {
+        val fresh = withContext(Dispatchers.Default) { InputPolicy.triggerHash(value) }
+        val saved = withContext(Dispatchers.IO) {
+            runCatching { runtime.store.replaceTrigger(device.uid, device.triggerHash, fresh) }.getOrDefault(false)
+        }
+        if (!saved || runtime.enrollment != device) return device
+        return device.copy(triggerHash = fresh).also { runtime.enrollment = it }
     }
 
     /**

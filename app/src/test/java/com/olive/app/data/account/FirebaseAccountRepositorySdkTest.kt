@@ -115,6 +115,24 @@ class FirebaseAccountRepositorySdkTest {
     }
 
     @Test
+    fun theSecretWordIsNeverUploadedAndAnOldCopyInTheAccountIsDeleted()=runBlocking<Unit> {
+        Fixture().use { f ->
+            val path="/accounts/owner/profile.json"
+            for(old in listOf("a".repeat(64),"600000:c2FsdA==:aGFzaA==")) {
+                f.rows[path]=profile.copy(triggerHash=old,fullName="Kept").toJson().toString().toByteArray()
+                f.uploads.clear()
+                assertEquals(profile.copy(fullName="Kept"),f.repository.profile(identity))
+                val cleaned=String(f.uploads.single { it.first==path }.second)
+                assertFalse(old in cleaned)
+                assertEquals("Kept",org.json.JSONObject(cleaned).getString("fullName"))
+                f.uploads.clear()
+                f.repository.saveProfile(identity,profile.copy(triggerHash=old))
+                assertFalse(old in String(f.uploads.single { it.first==path }.second))
+            }
+        }
+    }
+
+    @Test
     fun profileReadAndWriteUseTheAuthenticatedAccountAndEraseTemporaryReadBytes()=runBlocking<Unit> {
         Fixture().use { f ->
             val bytes=profile.toJson().toString().toByteArray()

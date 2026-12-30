@@ -413,6 +413,31 @@ class DeviceStore internal constructor(
     }
 
     /**
+     * Returns the check value of the secret word chosen on this phone, or nothing on a phone that never had one.
+     *
+     * @param uid Account whose saved word is read.
+     */
+    internal fun savedTrigger(uid: String): String =
+        vault.read().optJSONObject("enrollments")?.optJSONObject(uid)?.optString("triggerHash").orEmpty()
+
+    /**
+     * Replaces the check value of the same secret word with a stronger one.
+     *
+     * @return False when the word was changed in the meantime. Nothing is saved then.
+     */
+    internal fun replaceTrigger(uid: String, old: String, fresh: String): Boolean {
+        var saved = false
+        vault.update { root ->
+            val entry = root.optJSONObject("enrollments")?.optJSONObject(uid) ?: return@update
+            if (entry.optString("triggerHash") != old) return@update
+            entry.put("triggerHash", fresh)
+            root.optJSONObject("profiles")?.optJSONObject(uid)?.put("triggerHash", fresh)
+            saved = true
+        }
+        return saved
+    }
+
+    /**
      * Reports whether this profile still needs to be uploaded.
      *
      * @param uid Account whose sync state is checked.
@@ -843,8 +868,12 @@ object InputPolicy {
     fun matchesTrigger(value: String, stored: String): Boolean {
         if (!validTrigger(value) || stored.isBlank()) return false
         return if (':' in stored) SecretVerifier.matches(normalizeTrigger(value), stored)
-        else unsaltedTriggerHash(value) == stored || legacyTriggerHash(value) == stored
+        else sameDigest(unsaltedTriggerHash(value), stored) or sameDigest(legacyTriggerHash(value), stored)
     }
+
+    /** Takes the same time wherever the first difference is. */
+    private fun sameDigest(first: String, second: String) =
+        MessageDigest.isEqual(first.toByteArray(Charsets.UTF_8), second.toByteArray(Charsets.UTF_8))
 
     /**
      * Normalizes trigger.

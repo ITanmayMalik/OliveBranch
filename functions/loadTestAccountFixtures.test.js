@@ -6,7 +6,6 @@ const {
   communities,
   COUNTS,
   TOTAL_ACCOUNTS,
-  triggerHash,
 } = require("./scripts/load-test-account-fixtures");
 
 test("load-test fixtures contain the requested unique Alberta and British Columbia profiles", () => {
@@ -25,7 +24,6 @@ test("load-test fixtures contain the requested unique Alberta and British Columb
       TOTAL_ACCOUNTS);
   assert.ok(accounts.every(account => account.latitude >= 48 && account.latitude <= 58));
   assert.ok(accounts.every(account => account.longitude >= -126 && account.longitude <= -109.9));
-  assert.match(triggerHash, /^[a-f0-9]{64}$/);
 });
 
 test("staff fixtures have complete organization profiles and unique login aliases", () => {

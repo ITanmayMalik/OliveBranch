@@ -645,7 +645,10 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
     private suspend fun loadProfile(identity: AccountIdentity): UserProfile? {
         val remote = runtime.accounts.profile(identity)
         return withContext(Dispatchers.IO) {
-            if (runtime.store.pendingSync(identity.uid)) runtime.store.profile(identity.uid) else remote
+            if (runtime.store.pendingSync(identity.uid)) runtime.store.profile(identity.uid)
+            // The account never holds the secret word, so signing in again uses the one chosen on this phone.
+            else remote?.takeIf { it.role == AccountRole.USER && it.triggerHash.isBlank() }
+                ?.copy(triggerHash = runtime.store.savedTrigger(identity.uid)) ?: remote
         }
     }
 

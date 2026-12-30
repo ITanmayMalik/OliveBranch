@@ -45,6 +45,7 @@ import com.olive.app.security.InputPolicy
 import com.olive.app.ui.shared.AddressFields
 import com.olive.app.ui.shared.AppVersionFooter
 import com.olive.app.ui.shared.BirthdayPicker
+import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OlivePrivateLayout
 import com.olive.app.ui.shared.OliveRow
@@ -466,6 +467,12 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                                         else -> null
                                     }
                                     val triggerShakeTrigger = triggerShake + sessionErrorVersion
+                                    Text(
+                                        stringResource(R.string.trigger_word_phone_only),
+                                        modifier = Modifier.testTag("settings_trigger_phone_only"),
+                                        color = Muted,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
                                     Text(stringResource(if (session.account.usesDeviceLock) R.string.entry_verify_trigger else R.string.enter_your_current_device_pin_to_change_the_trigger_word_incorrect_attempts_count_toward_the_five_attempt_limit))
                                     Field(
                                         uiText(R.string.new_trigger_word_or_phrase),

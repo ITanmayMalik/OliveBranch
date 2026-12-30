@@ -31,7 +31,7 @@ try {
 
  reference=doc(db[0],'users',user.uid);
 
- await setDoc(reference,{username,fullName:'Temporary setup check',affectedNames:'',dob:'2000-01-01',language:'English',situation:'',region:'',triggerHash:'a'.repeat(64),contacts:[],address:{line1:'123 Test Street',line2:'',city:'Edmonton',province:'Alberta',postalCode:'T5J 0N3',country:'Canada'}});
+ await setDoc(reference,{username,fullName:'Temporary setup check',affectedNames:'',dob:'2000-01-01',language:'English',situation:'',region:'',triggerHash:'',contacts:[],address:{line1:'123 Test Street',line2:'',city:'Edmonton',province:'Alberta',postalCode:'T5J 0N3',country:'Canada'}});
 
   console.log('PASS: registration with an eight-character password and profile write');
 

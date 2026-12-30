@@ -204,7 +204,7 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
       triggerHash: "trig-hash",
     };
     const savedProfile = await svc.saveProfile(profile);
-    expect(savedProfile.fullName).toBe("Alex Rivera");
+    expect(savedProfile).toMatchObject({ fullName: "Alex Rivera", triggerHash: "" });
     expect(mocks.setDoc).toHaveBeenCalled();
 
     // A Zen cover picked on the phone survives a later save and reload on the website.
@@ -216,6 +216,16 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
     expect((await svc.saveProfile(profile)).coverType).toBe("ZEN");
     expect(JSON.parse(new TextDecoder().decode(mocks.storageObjects.get(profilePath))).coverType).toBe("ZEN");
     expect((await svc.load()).profile?.coverType).toBe("ZEN");
+
+    // The phone's secret word is never uploaded, and an old check value in the account is reported for deletion.
+    const cleanUps = () => mocks.httpsCallable.mock.calls.filter(([, name]) => name === "syncAccountSummary").length;
+    const before = cleanUps();
+    expect(JSON.parse(new TextDecoder().decode(mocks.storageObjects.get(profilePath))).triggerHash).toBe("");
+    await svc.load();
+    expect(cleanUps()).toBe(before);
+    mocks.storageObjects.set(profilePath, new TextEncoder().encode(JSON.stringify(profile)));
+    expect((await svc.load()).profile?.triggerHash).toBe("");
+    await vi.waitFor(() => expect(cleanUps()).toBe(before + 1));
 
     await svc.saveRecord("settings", { id: "ev-1", timestamp: 100, action: "Updated" });
     await svc.saveRecord("private_entries", {
@@ -252,8 +262,8 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
     expect(mocks.updatePassword).toHaveBeenCalled();
     const prepared = await mocks.prepareRecovery.mock.results[0].value;
     expect(prepared.commit).toHaveBeenCalledOnce();
-    await expect(svc.changePin("999999", "654321", profile)).rejects.toThrow(/incorrect/i);
-    await svc.changePin("123456", "654321", profile);
+    await expect(svc.changePin("999999", "654321")).rejects.toThrow(/incorrect/i);
+    await svc.changePin("123456", "654321");
 
     await svc.signOut();
     expect(mocks.signOut).toHaveBeenCalled();

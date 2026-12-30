@@ -189,7 +189,7 @@ const ALL_TOPICS: WebWalkthroughTopic[] = [
     summary: "Lock, link, passwords and PIN.",
     steps: [
       "Set the auto-lock time.",
-      "Change your trigger or PIN.",
+      "Change your PIN.",
       "Turn on recovery before changing browsers.",
     ],
     targetPage: "Settings",
@@ -496,7 +496,7 @@ const ALL_TOUR_STEPS: WebWalkthroughTourStep[] = [
     id: "settings_android_trigger",
     topicId: "cover_entry",
     title: "Trigger phrase",
-    body: "Opens the app from the Android cover.",
+    body: "Opens the app from the Android cover. Change it on your phone.",
     tourPage: "Settings",
     targetSelector: "[data-walkthrough-id='settings-android-trigger']",
     userOnly: true,

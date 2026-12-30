@@ -16,7 +16,6 @@ const mocks = vi.hoisted(() => ({
   cloudMode: true,
   changePassword: vi.fn(async (_cur: string, _next: string) => {}),
   changePin: vi.fn(async (_cur: string, _next: string, _p: unknown) => {}),
-  triggerHash: vi.fn(async (phrase: string) => `hash:${phrase}`),
   observePlan: vi.fn(async (..._args: unknown[]) => () => {}),
   observeEmergencyRead: vi.fn(async (..._args: unknown[]) => () => {}),
   register: vi.fn(async (..._args: unknown[]) => {}),
@@ -53,7 +52,6 @@ vi.mock("../../../services/AccountService", () => ({
     changePassword: (...args: [string, string]) => mocks.changePassword(...args),
     changePin: (...args: [string, string, unknown]) => mocks.changePin(...args),
   },
-  triggerHash: (...args: [string]) => mocks.triggerHash(...args),
 }));
 
 vi.mock("../auth/profilePhotoStore", () => ({
@@ -364,13 +362,9 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     fireEvent.submit(pinForm);
     await waitFor(() => expect(mocks.changePin).toHaveBeenCalled());
 
-    // Change Android trigger.
-    const trigForm = screen.getByRole("button", { name: "Save trigger" }).closest("form")!;
-    fireEvent.change(screen.getByLabelText("New trigger phrase"), { target: { value: "ab" } });
-    fireEvent.submit(trigForm);
-    fireEvent.change(screen.getByLabelText("New trigger phrase"), { target: { value: "newphrase" } });
-    fireEvent.submit(trigForm);
-    await waitFor(() => expect(mocks.triggerHash).toHaveBeenCalledWith("newphrase"));
+    // The Android secret word is explained here, and changed only on the phone.
+    expect(screen.getByText(/kept only on the phone where you chose it/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save trigger" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Refresh account/i }));
     expect(refresh).toHaveBeenCalled();

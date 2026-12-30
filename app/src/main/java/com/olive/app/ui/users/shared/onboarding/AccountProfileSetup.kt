@@ -413,6 +413,12 @@ internal fun ProfileSetup(session: SessionViewModel) {
                             InputPolicy.validTrigger(trigger),
                             trigger.isNotEmpty()
                         )
+                        Text(
+                            stringResource(R.string.trigger_word_phone_only),
+                            modifier = Modifier.testTag("trigger_setup_phone_only"),
+                            color = Muted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                     CoverPicker(coverType, !session.account.busy) { coverType = it }
                     Text(

@@ -77,8 +77,9 @@ describe("local account lifecycle with real encryption", () => {
     await a.saveProfile(p);
     const enrollment = await (await database).get("device", "current");
     expect(enrollment.webCover).toBe("GAME");
-    expect(enrollment.triggerHash).toBe("new-trigger");
-    expect((await a.load()).profile?.coverType).toBe("FITNESS");
+    // The word that opens the phone app is never kept here, not even its check value.
+    expect(enrollment).not.toHaveProperty("triggerHash");
+    expect((await a.load()).profile).toMatchObject({ coverType: "FITNESS", triggerHash: "" });
   });
   it("isolates roles and accounts and rejects duplicate names and wrong credentials", async () => {
     const a = await enrolled();
@@ -132,12 +133,13 @@ describe("local account lifecycle with real encryption", () => {
     const db = await database;
     const appLock = `app-lock:${a.identity!.uid}`;
     const old = async (pin: string) => encryption.wrapKey(pin, await encryption.unwrapKey(pin, (await db.get("device", pin === "4826" ? appLock : "current")).pinKey));
-    await db.put("device", { ...await db.get("device", "current"), pinKey: await old("246810"), failures: 3, pinLockouts: 2 }, "current");
+    await db.put("device", { ...await db.get("device", "current"), pinKey: await old("246810"), failures: 3, pinLockouts: 2, triggerHash: "old" }, "current");
     await db.put("device", { ...await db.get("device", appLock), pinKey: await old("4826") }, appLock);
     await db.put("device", "other", "signin-device-id");
     await protectBrowserStorage();
     const saved = await db.get("device", "current");
     expect(saved).toMatchObject({ failures: 3, pinLockouts: 2 });
+    expect(saved).not.toHaveProperty("triggerHash");
     expect(saved.pinKey.guard.extractable).toBe(false);
     expect((await db.get("device", appLock)).pinKey.guard.extractable).toBe(false);
     expect(await db.get("device", "signin-device-id")).toBe("other");
@@ -166,7 +168,7 @@ describe("local account lifecycle with real encryption", () => {
     delete saved.lockedUntil;
     delete saved.pinLockouts;
     await db.put("device", saved, "current");
-    await expect(a.changePin("000000", "135790", profile())).rejects.toThrow("Current PIN");
+    await expect(a.changePin("000000", "135790")).rejects.toThrow("Current PIN");
     expect((await db.get("device", "current")).failures).toBe(1);
     await a.unlock("246810");
     expect(await db.get("device", "current")).toMatchObject({
@@ -209,7 +211,7 @@ describe("local account lifecycle with real encryption", () => {
     ]);
     expect(results.every((result) => result.status === "rejected")).toBe(true);
     expect(check).toHaveBeenCalledTimes(5);
-    await expect(a.changePin("246810", "135790", profile())).rejects.toThrow("Try again in 30 seconds.");
+    await expect(a.changePin("246810", "135790")).rejects.toThrow("Try again in 30 seconds.");
     expect(check).toHaveBeenCalledTimes(5);
     await a.authenticate("tester", password, "USER");
     await a.enroll(profile(), "135790");
@@ -219,8 +221,8 @@ describe("local account lifecycle with real encryption", () => {
   it("rotates PIN and password without losing records or accepting old credentials", async () => {
     const a = await enrolled();
     await a.saveRecord("private_entries", entry("one"));
-    await expect(a.changePin("bad", "135790", profile())).rejects.toThrow("Current PIN");
-    await a.changePin("246810", "135790", profile());
+    await expect(a.changePin("bad", "135790")).rejects.toThrow("Current PIN");
+    await a.changePin("246810", "135790");
     await a.changePassword(password, "New-password2!");
     a.lock();
     await expect(a.unlock("246810")).rejects.toThrow("Incorrect PIN");
@@ -246,7 +248,7 @@ describe("local account lifecycle with real encryption", () => {
     const a = new Accounts();
     await expect(a.unlock("246810")).rejects.toThrow("Incorrect PIN");
     await a.authenticate("tester", password, "USER", true);
-    await expect(a.changePin("246810", "135790", profile())).rejects.toThrow("Enroll this browser");
+    await expect(a.changePin("246810", "135790")).rejects.toThrow("Enroll this browser");
     await a.enroll(profile(), "246810");
     a.lock();
     await expect(a.unlock("246810")).rejects.toThrow("finish setup");

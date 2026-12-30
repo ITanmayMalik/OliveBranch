@@ -7,7 +7,7 @@ import {
   database,
   changeLocalPassword,
 } from "./LocalDataStore";
-import { guardKey, unwrapKey, wrapKey, triggerHash } from "./EncryptionService";
+import { guardKey, unwrapKey, wrapKey } from "./EncryptionService";
 import { changePasswordWithRecovery } from "./PasswordChangeCoordinator";
 import { readStoredObject } from "./StoredAccountJson";
 import type { UnlockedAccountKeyset } from "./AccountKeysetCrypto";
@@ -57,6 +57,15 @@ export async function firebase() {
   cloud ??= await import("./FirebaseClient");
   await cloud.authReady;
   return cloud;
+}
+// Older versions stored a check value of the phone's secret word in the account. The server deletes it.
+async function removeStoredTrigger(): Promise<void> {
+  try {
+    const { functions } = await firebase();
+    await (await import("firebase/functions")).httpsCallable(functions, "syncAccountSummary")();
+  } catch {
+    // It is tried again each time the account is read.
+  }
 }
 async function recordWebSignIn(uid: string, registerOnly: boolean): Promise<void> {
   if (!cloudMode) return;
@@ -161,11 +170,14 @@ export async function protectBrowserStorage() {
   if (cloudMode) await db.clear("vaults");
   for (const key of await db.getAllKeys("device")) {
     if (typeof key !== "string" || (key !== "current" && !key.startsWith(appLockKey("")))) continue;
-    const old = (await db.get("device", key) as Enrollment | undefined)?.pinKey;
-    if (!old || old.guard) continue;
-    const guarded = await guardKey(old);
-    await updatePinState((saved) => {
-      if (saved && !saved.pinKey.guard && saved.pinKey.salt === old.salt) saved.pinKey = guarded;
+    const old = await db.get("device", key) as (Enrollment & { triggerHash?: string }) | undefined;
+    if (!old?.pinKey || (old.pinKey.guard && !old.triggerHash)) continue;
+    const guarded = await guardKey(old.pinKey);
+    await updatePinState((saved?: Enrollment & { triggerHash?: string }) => {
+      if (!saved) return;
+      if (!saved.pinKey.guard && saved.pinKey.salt === guarded.salt) saved.pinKey = guarded;
+      // The secret word belongs to the phone, and nothing here ever used it.
+      delete saved.triggerHash;
     }, key);
   }
 }
@@ -386,7 +398,9 @@ export class Accounts {
         ...emptyProfile(identity.username, identity.role),
         ...saved,
         coverType: normalizeCover(saved.coverType),
+        triggerHash: "",
       };
+      if (saved.triggerHash) void removeStoredTrigger();
       if (
         profile!.username !== identity.username ||
         profile!.role !== identity.role
@@ -436,7 +450,6 @@ export class Accounts {
       username: identity.username,
       webCover: "GAME",
       role: profile.role,
-      triggerHash: profile.triggerHash,
       pinKey: await guardKey(await wrapKey(pin, raw)),
       pinLength: validPin(pin) ? pin.length : undefined,
       failures: 0,
@@ -503,7 +516,6 @@ export class Accounts {
       username: identity.username,
       webCover: "GAME",
       role: identity.role,
-      triggerHash: "",
       pinKey: await guardKey(await wrapKey(pin, crypto.getRandomValues(new Uint8Array(32)))),
       pinLength: pin.length,
       failures: 0,
@@ -549,7 +561,8 @@ export class Accounts {
     return this.serialize(async () => {
       const { identity, raw } = this.active();
       const lastRead = this.lastReadProfile;
-      let savedProfile = profile;
+      // Saving also clears a check value that an older version stored in the account.
+      let savedProfile = { ...profile, triggerHash: "" };
       // Preserve preferences that can only be changed on the phone.
       if (cloudMode) {
         const { storage } = await firebase();
@@ -559,7 +572,7 @@ export class Accounts {
           const current = readStoredObject(await getBytes(profileRef, 65536));
           if (!current) throw new Error("The existing profile could not be read.");
           savedProfile = {
-            ...profile,
+            ...savedProfile,
             coverType: normalizeCover(current.coverType),
             language: typeof current.language === "string" ? current.language : profile.language,
             ...mergeEmailChoice(profile, lastRead, current),
@@ -592,7 +605,6 @@ export class Accounts {
           {
             ...enrollment,
             webCover: "GAME",
-            triggerHash: profile.triggerHash,
           },
           "current",
         );
@@ -675,7 +687,7 @@ export class Accounts {
       },
     });
   }
-  async changePin(current: string, next: string, profile: Profile) {
+  async changePin(current: string, next: string) {
     const identity = this.identity;
     if (!identity) throw new Error("Unlock your account first.");
     const { raw: candidate, enrollment } = await verifyPin(current, identity.uid);
@@ -699,7 +711,6 @@ export class Accounts {
         saved.pinKey.salt !== enrollment.pinKey.salt) return false;
       saved.pinKey = pinKey;
       saved.pinLength = validPin(next) ? next.length : undefined;
-      saved.triggerHash = profile.triggerHash;
       saved.failures = 0;
       saved.pinLockouts = 0;
       saved.lockedUntil = 0;
@@ -720,4 +731,3 @@ export class Accounts {
   }
 }
 export const accounts = new Accounts();
-export { triggerHash };

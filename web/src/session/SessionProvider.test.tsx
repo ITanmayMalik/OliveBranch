@@ -113,7 +113,6 @@ const enrollmentFixture: Enrollment = {
   username: "user_one",
   webCover: "GAME",
   role: "USER",
-  triggerHash: "hash",
   pinKey: { salt: "s", box: { iv: "i", data: "d" } },
   pinLength: 6,
   failures: 0,
@@ -124,7 +123,6 @@ const completeUserProfile: Profile = {
   fullName: "Alex Example",
   address: { ...emptyProfile("user_one", "USER").address, city: "Calgary" },
   dob: "2000-01-01",
-  triggerHash: "pin-hash",
 };
 
 describe("SessionProvider, SessionContext, and useSessionSecurity", () => {

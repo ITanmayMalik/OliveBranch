@@ -26,7 +26,7 @@ export const profile: Profile = {
   emailCommunicationConsent: true,
   phone: "555-0142",
   region: "Edmonton",
-  triggerHash: "gallery",
+  triggerHash: "",
   situation: "Made-up sample note for screenshots.",
   affectedNames: "Kit (7)",
   contacts: [

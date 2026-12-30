@@ -13,7 +13,6 @@ const mocks = vi.hoisted(() => ({
   },
   pinLockRemainingMs: vi.fn(async () => 0),
   cloudMode: true,
-  triggerHash: vi.fn(async (phrase: string) => `hash:${phrase}`),
   claimFriendInvite: vi.fn(async (_code: string) => ({ username: "friend_one" })),
 }));
 
@@ -27,7 +26,6 @@ vi.mock("../../../services/AccountService", () => ({
       return mocks.identity;
     },
   },
-  triggerHash: (...args: [string]) => mocks.triggerHash(...args),
 }));
 
 vi.mock("../../../services/FriendInviteService", () => ({
@@ -276,11 +274,9 @@ describe("Auth, Setup, BrowserPinGate, and PasswordRecoveryCard", () => {
     };
     await advance("Location");
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Edmonton" } });
-    await advance("Safe entry");
-    fireEvent.change(screen.getByLabelText("Trigger word or phrase"), { target: { value: "ab" } });
-    fireEvent.submit(step1Form());
-    expect(screen.getByText("Safe entry")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Trigger word or phrase"), { target: { value: "mysecret" } });
+    await advance("People you trust");
+    // The phone's secret word is chosen on the phone only.
+    expect(screen.queryByLabelText(/trigger/i)).toBeNull();
     await advance("Invite code");
     await advance("Safety plan questionnaire");
     expect(screen.getAllByText("Choose any that apply.")).toHaveLength(3);
@@ -304,7 +300,7 @@ describe("Auth, Setup, BrowserPinGate, and PasswordRecoveryCard", () => {
     await waitFor(() => expect(completeSetup).toHaveBeenCalledTimes(2));
 
     expect(completeSetup).toHaveBeenLastCalledWith(expect.objectContaining({
-      affectedNames: "Pat (10)\nLee (7)", triggerHash: "hash:mysecret",
+      affectedNames: "Pat (10)\nLee (7)", triggerHash: "",
       safetyIntake: expect.objectContaining({ dependants: ["CHILDREN"] }),
     }), "1234");
 
@@ -327,7 +323,7 @@ describe("Auth, Setup, BrowserPinGate, and PasswordRecoveryCard", () => {
     const profile = emptyProfile("back_again", "USER");
     mocks.identity = { uid: "uid-9", username: "back_again", role: "USER" };
     renderWithSession(<Setup />, {
-      onboardingProfile: { ...profile, fullName: "Back Again", dob: "1990-01-01", triggerHash: "hash", address: { ...profile.address, city: "Calgary" } },
+      onboardingProfile: { ...profile, fullName: "Back Again", dob: "1990-01-01", address: { ...profile.address, city: "Calgary" } },
       completeSetup,
     });
     const press = (digits: string) => { for (const name of digits) fireEvent.click(screen.getByRole("button", { name })); };

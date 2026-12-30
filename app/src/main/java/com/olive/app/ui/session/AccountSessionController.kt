@@ -561,15 +561,16 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                                 if (saved && coverChangeVersion == settings.coverChangeVersion) state.coverType = updatedProfile.coverType
                             }
                         }
-                        state.profile = updatedProfile.copy(coverType = state.coverType)
+                        // The secret word is not in the account. The one chosen on this phone stays.
+                        state.profile = updatedProfile.copy(
+                            coverType = state.coverType,
+                            triggerHash = enrollment?.triggerHash.orEmpty(),
+                        )
                         state.deliveryAddress = updatedProfile.address
                         state.language = updatedProfile.language
                         state.coverDob = updatedProfile.dob
                         state.coverFullName = updatedProfile.fullName
-                        enrollment = enrollment?.copy(
-                            triggerHash = updatedProfile.triggerHash,
-                            role = updatedProfile.role,
-                        )
+                        enrollment = enrollment?.copy(role = updatedProfile.role)
                         history.refreshHistory(identity.uid)
                     } catch (failure: CancellationException) {
                         throw failure

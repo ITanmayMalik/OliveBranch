@@ -38,6 +38,7 @@ export interface Profile {
   language: string;
   situation: string;
   region: string;
+  /** Always empty here. The word that opens the Android app from a cover stays on the phone where it was chosen. */
   triggerHash: string;
   contacts: Contact[];
   address: Address;
@@ -119,7 +120,6 @@ export interface Enrollment {
   username: string;
   webCover: "GAME";
   role: Role;
-  triggerHash: string;
   pinKey: WrappedKey;
   pinLength?: number;
   failures: number;

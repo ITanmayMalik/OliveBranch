@@ -463,7 +463,8 @@ class FirebaseAccountRepository(
             // Turn an unexpected profile failure into a readable message.
             try {
                 val current = String(bytes, Charsets.UTF_8)
-                val profile = UserProfile.fromJson(JSONObject(current))
+                // The secret word belongs to one phone. This also deletes a check value that an older version uploaded.
+                val profile = UserProfile.fromJson(JSONObject(current)).copy(triggerHash = "")
                 val readable = profile.toJson().toString(2)
                 runCatching {
                     rewriteIfNeeded(
@@ -492,7 +493,8 @@ class FirebaseAccountRepository(
         check(auth.currentUser?.uid == identity.uid) { "Sign in again before syncing" }
         check(profile.username == identity.username) { "Profile account mismatch" }
         // Pretty JSON stays structured for the app while remaining easy to inspect in Firebase Storage.
-        val bytes = profile.toJson().toString(2).toByteArray(Charsets.UTF_8)
+        // The check value of the secret word never leaves this phone.
+        val bytes = profile.copy(triggerHash = "").toJson().toString(2).toByteArray(Charsets.UTF_8)
         check(bytes.size <= MAX_PROFILE_BYTES) { "Profile is too large" }
         try {
             profileObject(identity.uid).putBytes(bytes, jsonMetadata()).await()

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trigger_word_phone_only">Esta palabra se guarda solo en este teléfono. En un teléfono nuevo, tendrá que elegirla otra vez. Tocar dos veces la aceituna en la portada también funciona.</string>
+</resources>

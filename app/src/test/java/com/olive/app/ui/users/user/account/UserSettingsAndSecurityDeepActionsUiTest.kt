@@ -83,6 +83,7 @@ class UserSettingsAndSecurityDeepActionsUiTest {
             compose.onNodeWithTag("change_password").performScrollTo().performClick()
             compose.waitForIdle()
 
+            compose.onNodeWithTag("settings_trigger_phone_only").performScrollTo().assertExists()
             compose.onNodeWithTag("settings_trigger").performScrollTo().performTextReplacement("ab")
             compose.onNodeWithTag("change_trigger").performScrollTo().performClick()
             compose.waitForIdle()

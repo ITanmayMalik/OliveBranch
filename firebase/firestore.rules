@@ -381,10 +381,8 @@ service cloud.firestore {
 
         && p.region is string && p.region.size() <= 200
 
-        && p.triggerHash is string
-        && (p.triggerHash.matches('[a-f0-9]{64}')
-          || p.triggerHash.matches('600000:[A-Za-z0-9+/]{22}==:[A-Za-z0-9+/]{43}=')
-          || (('role' in p) && p.role in ['SAFE_CONTACT','STAFF','ADMIN'] && p.triggerHash == ''))
+        // The secret word that opens the app from a cover is checked on the phone only.
+        && p.triggerHash == ''
 
         && (!('role' in p) || p.role in ['USER','SAFE_CONTACT']
           || (p.role in ['STAFF','ADMIN'] && p.role == request.auth.token.role))

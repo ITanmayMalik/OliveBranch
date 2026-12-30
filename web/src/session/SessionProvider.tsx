@@ -375,7 +375,7 @@ export function SessionProvider({
       }
       entryOwner.current = uid;
     }
-    if (!p || !p.fullName || !p.dob || (!p.triggerHash && role === "USER")) {
+    if (!p || !p.fullName || !p.dob) {
       setOnboardingProfile(p);
       setPhase("setup");
       return;
@@ -395,7 +395,7 @@ export function SessionProvider({
     if (token !== epoch.current) return;
     // "Forgot your PIN?" ends here too: the password was just checked, so a new PIN can be chosen.
     if (path !== "/account/link" && current && current.uid === accounts.identity?.uid) {
-      setEnrollment({ ...current, webCover: webCover.id, triggerHash: p.triggerHash });
+      setEnrollment({ ...current, webCover: webCover.id });
       accounts.lock();
       const saved = await ensureBrowserEntry(current.uid);
       if (token !== epoch.current) return;
@@ -535,8 +535,6 @@ export function SessionProvider({
     const saved = await accounts.saveProfile(p);
     if (token !== epoch.current) return;
     setProfile(saved);
-    if (enrollment)
-      setEnrollment({ ...enrollment, webCover: webCover.id, triggerHash: p.triggerHash });
     await record("settings", newEvent(action));
     setMessage("Changes saved.");
   }

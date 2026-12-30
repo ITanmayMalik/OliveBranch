@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trigger_word_phone_only">Ce mot est conservé uniquement sur ce téléphone. Sur un nouveau téléphone, vous le choisissez de nouveau. Toucher deux fois l’olive sur la couverture fonctionne aussi.</string>
+</resources>

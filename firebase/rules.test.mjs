@@ -15,7 +15,7 @@ import { before, after, test } from 'node:test';
 
 let env;
 
-const profile = { username:'alice_user', fullName:'Test Person', affectedNames:'', dob:'2000-01-01', language:'English', situation:'', region:'', triggerHash:'a'.repeat(64), contacts:[] };
+const profile = { username:'alice_user', fullName:'Test Person', affectedNames:'', dob:'2000-01-01', language:'English', situation:'', region:'', triggerHash:'', contacts:[] };
 
 before(async () => {
 
@@ -394,8 +394,11 @@ test('required profile fields and address whitelist are enforced', async () => {
   const address={line1:'123 Test Street',line2:'',city:'Edmonton',province:'Alberta',postalCode:'T5J 0N3',country:'Canada'};
   await assertSucceeds(setDoc(target,{...profile,address}));
   const triggerVerifier = `600000:${"A".repeat(22)}==:${"A".repeat(43)}=`;
-  await assertSucceeds(setDoc(target,{...profile,address,triggerHash:triggerVerifier}));
-  await assertFails(setDoc(target,{...profile,address,triggerHash:triggerVerifier.replace("600000", "1")}));
+  // The secret word stays on the phone, so no form of its check value is accepted for any role.
+  for (const triggerHash of [triggerVerifier,'a'.repeat(64),'word',null]) {
+    await assertFails(setDoc(target,{...profile,address,triggerHash}));
+    await assertFails(setDoc(target,{...profile,role:'SAFE_CONTACT',triggerHash}));
+  }
   await assertFails(setDoc(target,{...profile,address:{...address,cardNumber:'4242424242424242'}}));
   await assertFails(setDoc(target,{...profile,cardNumber:'4242424242424242'}));
   await assertSucceeds(setDoc(target,{...profile,role:'SAFE_CONTACT',triggerHash:''}));

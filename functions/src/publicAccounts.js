@@ -2,7 +2,7 @@
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {auth, db, FieldValue} = require("./firebaseAdminClient");
 const {text, normalizedUsername, normalizedRole, validPassword, signInEmail, roleFromUser, profileComplete} = require("./accountPolicy");
-const {usernameExistsGlobally, readProfile} = require("./accountStorage");
+const {usernameExistsGlobally, readProfile, removeStoredTrigger} = require("./accountStorage");
 
 exports.createPublicAccount = onCall(async (request) => {
   const input = request.data || {};
@@ -59,7 +59,10 @@ exports.syncAccountSummary = onCall(async (request) => {
   const username = text(user.displayName, 24).toLowerCase();
   if ((role !== "USER" && role !== "SAFE_CONTACT") || !username) return {updated: false};
   const directory = db.collection("accountDirectory").doc(username);
+  const cleaned = removeStoredTrigger(user.uid).catch(() => {});
   const [row, profile] = await Promise.all([directory.get(), readProfile(user.uid)]);
+  // A failed clean-up is tried again at the next call, and never stops the summary.
+  await cleaned;
   if (!profile || row.data()?.uid !== user.uid) return {updated: false};
   await directory.set({
     fullName: text(profile.fullName, 120),

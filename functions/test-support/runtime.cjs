@@ -98,6 +98,7 @@ module.exports = function fixture(overrides = {}) {
     "./accountStorage": {
       listEveryUser: async () => [...users.values()], readProfile: async uid => profiles.get(uid),
       writeProfile: async (uid, profile) => profiles.set(uid, profile),
+      removeStoredTrigger: async uid => profiles.has(uid) && profiles.set(uid, {...profiles.get(uid), triggerHash: ""}),
       saveOrganizationLogin: async () => {}, deleteOrganizationLogin: async () => {},
       lockedOrganizationAlias: async (_uid, username, role) => `${username}@${role.toLowerCase()}.olive.invalid`,
       usernameExistsGlobally: async username => records.has(`accountDirectory/${username}`),

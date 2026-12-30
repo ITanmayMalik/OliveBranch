@@ -3,7 +3,6 @@ const {createHash} = require("node:crypto");
 
 const COUNTS = Object.freeze({USER: 250, SAFE_CONTACT: 100, STAFF: 10});
 const TOTAL_ACCOUNTS = Object.values(COUNTS).reduce((total, count) => total + count, 0);
-const TEST_TRIGGER = "help";
 
 // Community centres are used only as starting points. Each account is moved to a repeatable
 // off-centre point inside the community so the map does not stack every marker downtown.
@@ -140,8 +139,4 @@ if (accounts.length !== TOTAL_ACCOUNTS ||
   throw new Error(`The load-test fixture must contain ${TOTAL_ACCOUNTS} unique accounts, names, and locations.`);
 }
 
-const triggerHash = createHash("sha256")
-    .update(TEST_TRIGGER.replaceAll(/\s/g, "").toLowerCase())
-    .digest("hex");
-
-module.exports = {accounts, communities, COUNTS, TOTAL_ACCOUNTS, triggerHash, TEST_TRIGGER};
+module.exports = {accounts, communities, COUNTS, TOTAL_ACCOUNTS};

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trigger_word_phone_only">This word is kept only on this phone. On a new phone, you choose it again. Double-tapping the olive on the cover also works.</string>
+</resources>

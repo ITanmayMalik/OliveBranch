@@ -151,7 +151,6 @@ export function createMockSession(overrides: Partial<SessionValue> = {}): Sessio
       username: "user_one",
       webCover: "GAME",
       role: "USER",
-      triggerHash: "",
       pinKey: { salt: "s", box: { iv: "i", data: "d" } },
       pinLength: 6,
       failures: 0,
