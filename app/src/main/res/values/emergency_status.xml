@@ -31,4 +31,25 @@
     <string name="emergency_status_send_now">Send now</string>
     <string name="emergency_status_discard">Discard</string>
     <string name="emergency_status_sign_out">An emergency alert from this phone was never confirmed. Signing out deletes it, and this phone stops trying.</string>
+    <string name="emergency_status_location_on">Location: on. Olive Branch receives it when this phone has a connection.</string>
+    <string name="emergency_status_location_not_running">Location: not being shared right now.</string>
+    <string name="emergency_status_location_phone_off">Location: not shared. Location is turned off on this phone.</string>
+    <string name="emergency_status_location_only_in_use">Location: not shared. This phone allows it only while you are using the app.</string>
+    <string name="emergency_status_location_not_allowed">Location: not shared. The app is not allowed to use location.</string>
+    <string name="emergency_position_age_time">%1$s · %2$s · %3$s</string>
+    <string name="emergency_position_time">%1$s · %2$s</string>
+    <string name="emergency_position_age_now">less than a minute ago</string>
+    <plurals name="emergency_position_age_minutes">
+        <item quantity="one">%1$d minute ago</item>
+        <item quantity="other">%1$d minutes ago</item>
+    </plurals>
+    <plurals name="emergency_position_age_hours">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <plurals name="emergency_position_age_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <string name="emergency_channel_name">Priority updates</string>
 </resources>

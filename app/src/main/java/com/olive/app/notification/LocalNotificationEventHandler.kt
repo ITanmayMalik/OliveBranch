@@ -249,7 +249,7 @@ object LocalNotificationEventHandler {
         if (com.olive.app.data.checkin.CheckInReminders.onPush(context, uid, data)) return
         if (data["type"] == "emergency") {
             if (data["recipientId"] == uid && !data["emergencyId"].isNullOrBlank()) {
-                OliveNotificationManager.showSafeUpdate(context, R.string.emergency_admin_notification, "emergency:$uid:${data["emergencyId"]}")
+                OliveNotificationManager.showPriorityUpdate(context, "emergency:$uid:${data["emergencyId"]}")
             }
             return
         }
@@ -400,6 +400,7 @@ object OliveNotificationManager {
     internal const val CHANNEL_CALL_INVITES = "olive_calls_channel"
     internal const val CHANNEL_ACTIVE_CALLS = "olive_voice_call"
     internal const val CHANNEL_SAFE_UPDATES = "olive_safe_app_updates"
+    internal const val CHANNEL_PRIORITY_UPDATES = "olive_priority_updates_v1"
     internal const val CHANNEL_LOCATION = "olive_admin_location_v1"
     internal const val CHANNEL_APP_UPDATES = "app-updates"
     private val legacyChannels = setOf(
@@ -426,10 +427,62 @@ object OliveNotificationManager {
                 NotificationChannel(CHANNEL_APP_UPDATES, context.getString(R.string.notification_new_app_update), NotificationManager.IMPORTANCE_DEFAULT),
             )
         )
+        // Only administrators receive these, so nobody else sees the channel in the phone's settings.
+        when (CoverNotificationIdentity.role(context)) {
+            null -> Unit
+            AccountRole.ADMIN.name -> createPriorityChannel(context, manager)
+            else -> manager.deleteNotificationChannel(CHANNEL_PRIORITY_UPDATES)
+        }
         manager.notificationChannels.filter { it.id in legacyChannels }.forEach {
             // Android prevents deletion while an upgraded location service is using this channel.
             runCatching { manager.deleteNotificationChannel(it.id) }
         }
+    }
+
+    // A neutral name, because the phone lists channel names outside the app.
+    private fun createPriorityChannel(context: Context, manager: NotificationManager) = manager.createNotificationChannel(
+        NotificationChannel(
+            CHANNEL_PRIORITY_UPDATES, context.getString(R.string.emergency_channel_name), NotificationManager.IMPORTANCE_HIGH,
+        ).apply { enableVibration(true) },
+    )
+
+    /**
+     * Rings for a new emergency alert on an administrator's phone. It carries no name, place or detail.
+     *
+     * @param context Context used to build and post the notification.
+     * @param tag Unique for each alert, so a new one rings while another is still showing.
+     */
+    fun showPriorityUpdate(context: Context, tag: String) {
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                context, Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) return
+        createNotificationChannels(context)
+        createPriorityChannel(context, context.getSystemService(NotificationManager::class.java))
+        val intent = Intent(context, OliveActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val disguised = CoverNotificationIdentity.isDisguised(context)
+        val builder = NotificationCompat.Builder(context, CHANNEL_PRIORITY_UPDATES)
+            .setSmallIcon(CoverNotificationIdentity.smallIcon(context))
+            .setContentTitle(if (disguised) CoverNotificationIdentity.title(context) else context.getString(R.string.notification_account_updates))
+            .setContentText(context.getString(R.string.notification_neutral_update))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setAutoCancel(true)
+        // The lock screen shows this copy, which is built before the real text is set.
+        val public = builder.build()
+        if (!disguised) builder.setContentTitle(context.getString(R.string.notification_safe_app_updates))
+            .setContentText(context.getString(R.string.emergency_admin_notification))
+        val notification = builder
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(public)
+            .setContentIntent(
+                PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
+            )
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(tag, 0, notification) }
     }
 
     /**
@@ -589,6 +642,10 @@ internal object CoverNotificationIdentity {
      */
     fun isDisguised(context: Context): Boolean = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         .getString(KEY_ROLE, AccountRole.USER.name) == AccountRole.USER.name
+
+    /** The saved role of the account on this phone, or null before the first sign-in. */
+    fun role(context: Context): String? =
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(KEY_ROLE, null)
 
     /**
      * Reads the persisted cover identifier name used to pick disguised notification strings.

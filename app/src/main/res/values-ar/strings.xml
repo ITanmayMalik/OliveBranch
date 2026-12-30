@@ -302,7 +302,7 @@
     <string name="take_again">خذ مرة أخرى</string>
     <string name="support_chat_contact">جهة الاتصال الآمنة في محادثة الدعم</string>
     <string name="support_chat_contact_help">اختر جهة اتصال آمنة لديها إذن مسبق للوصول إلى خطة الأمان.</string>
-    <string name="organization_live_map">خريطة الموقع المباشر</string>
+    <string name="organization_live_map">خريطة المواقع</string>
     <string name="organization_location_feed_empty">لم يتم الإبلاغ عن أي موقع مستخدم حتى الآن.</string>
     <string name="support_conversations">محادثات الدعم</string>
     <string name="assigned_users_count">المستخدمون المعيّنون: %1$d</string>

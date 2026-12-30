@@ -21,6 +21,7 @@ import com.olive.app.BuildConfig
 import com.olive.app.data.location.LocationRoute
 import com.olive.app.data.location.MapLocationPoint
 import com.olive.app.data.location.NearbySupportService
+import com.olive.app.ui.shared.localizedDateTime
 import kotlin.math.abs
 import org.json.JSONArray
 import org.json.JSONObject
@@ -223,7 +224,9 @@ internal fun WebView.updateMapPoints(
                 put("name", point.name)
                 put("latitude", point.latitude)
                 put("longitude", point.longitude)
-                put("label", if (point.lastKnown) "${point.name} · $lastKnownLabel" else point.name)
+                // The time and not the age, because the marker is only redrawn when a point changes.
+                val seen = if (point.updatedAt > 0) " · ${localizedDateTime(context, point.updatedAt)}" else ""
+                put("label", if (point.lastKnown) "${point.name} · $lastKnownLabel$seen" else point.name)
                 put("live", point.live)
                 put("lastKnown", point.lastKnown)
                 put("own", point.uid == ownPointUid)

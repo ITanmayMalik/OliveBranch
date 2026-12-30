@@ -29,4 +29,22 @@
     <string name="emergency_status_send_now">立即发送</string>
     <string name="emergency_status_discard">放弃</string>
     <string name="emergency_status_sign_out">此手机上有一条紧急警报从未确认送达。退出登录会将其删除，此手机也会停止尝试。</string>
+    <string name="emergency_status_location_on">位置：已开启。此手机有网络连接时，Olive Branch 会收到位置。</string>
+    <string name="emergency_status_location_not_running">位置：目前未共享。</string>
+    <string name="emergency_status_location_phone_off">位置：未共享。此手机的定位功能已关闭。</string>
+    <string name="emergency_status_location_only_in_use">位置：未共享。此手机仅允许在使用应用期间获取位置。</string>
+    <string name="emergency_status_location_not_allowed">位置：未共享。应用没有使用位置的权限。</string>
+    <string name="emergency_position_age_time">%1$s · %2$s · %3$s</string>
+    <string name="emergency_position_time">%1$s · %2$s</string>
+    <string name="emergency_position_age_now">不到 1 分钟前</string>
+    <plurals name="emergency_position_age_minutes">
+        <item quantity="other">%1$d 分钟前</item>
+    </plurals>
+    <plurals name="emergency_position_age_hours">
+        <item quantity="other">%1$d 小时前</item>
+    </plurals>
+    <plurals name="emergency_position_age_days">
+        <item quantity="other">%1$d 天前</item>
+    </plurals>
+    <string name="emergency_channel_name">优先更新</string>
 </resources>

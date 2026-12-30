@@ -137,7 +137,7 @@ const alertsFixture: EmergencyReport[] = [
 ];
 
 const locationsFixture: Record<string, AdminLiveLocation> = {
-  "user-1": { uid: "user-1", name: "Alex Rivera", latitude: 53.54, longitude: -113.49, accuracy: 12, active: true, updatedAt: 1700000000000 },
+  "user-1": { uid: "user-1", name: "Alex Rivera", latitude: 53.54, longitude: -113.49, accuracy: 12, active: true, updatedAt: Date.now() },
 };
 
 describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsPanel, and OrganizationWorkspace", () => {

@@ -368,7 +368,7 @@
     <string name="take_again">Take Again</string>
     <string name="support_chat_contact">Safe contact in support chat</string>
     <string name="support_chat_contact_help">Choose one safe contact who already has access to this safety plan.</string>
-    <string name="organization_live_map">Live location map</string>
+    <string name="organization_live_map">Location map</string>
     <string name="safety_mark_consultation_complete">Mark complete</string>
     <string name="safety_plans_completed">Your safety plan and backup plan are complete.</string>
     <string name="safety_staff_assigned">A support staff member is working with you.</string>

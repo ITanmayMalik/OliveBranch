@@ -60,7 +60,8 @@ class LocationSharingRepositorySdkTest {
         `when`(snapshot.children).thenReturn(rows)
         val updates = mutableListOf<List<MapLocationPoint>>()
         val errors = mutableListOf<Throwable>()
-        val subscription = AdminLocationRepository { database }.observe({ updates += it }, { errors += it })
+        var now = 100L
+        val subscription = AdminLocationRepository({ database }, { now }).observe({ updates += it }, { errors += it })
         val ignored = mock(ValueEventListener::class.java)
         verify(feed).addValueEventListener(listener.capture() ?: ignored)
         listener.value.onDataChange(snapshot)
@@ -69,6 +70,11 @@ class LocationSharingRepositorySdkTest {
         assertTrue(updates.single().first().live)
         assertTrue(updates.single().last().lastKnown)
         assertEquals(4.5f, updates.single().first().accuracy)
+        // The phone still says it is sharing, but its position is too old to be called live.
+        now += LIVE_POSITION_MILLIS + 1
+        listener.value.onDataChange(snapshot)
+        assertTrue(updates.last().first().lastKnown)
+        assertFalse(updates.last().first().live)
         val cancelled = DatabaseError.fromCode(DatabaseError.PERMISSION_DENIED)
         listener.value.onCancelled(cancelled)
         assertEquals(listOf(cancelled.message), errors.map { it.message })

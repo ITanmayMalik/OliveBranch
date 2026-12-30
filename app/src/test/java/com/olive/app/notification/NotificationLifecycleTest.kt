@@ -142,5 +142,10 @@ class NotificationLifecycleTest {
         LocalNotificationEventHandler.onFcmMessageReceived(f.application,mapOf("type" to "emergency","recipientId" to "other","emergencyId" to "foreign"))
         assertEquals(2,notifications.allNotifications.size)
         assertTrue(manager.notificationChannels.any { it.id==OliveNotificationManager.CHANNEL_SAFE_UPDATES })
+        LocalNotificationEventHandler.onFcmMessageReceived(f.application,mapOf("type" to "emergency","recipientId" to "owner","emergencyId" to "second"))
+        assertEquals(3,notifications.allNotifications.size)
+        val alerts=notifications.allNotifications.filter { it.channelId==OliveNotificationManager.CHANNEL_PRIORITY_UPDATES }
+        assertEquals(2,alerts.size)
+        assertEquals(2,manager.activeNotifications.map { it.tag }.filter { it.startsWith("emergency:owner:") }.distinct().size)
     }
 }

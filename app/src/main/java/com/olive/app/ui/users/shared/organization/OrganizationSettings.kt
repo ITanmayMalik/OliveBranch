@@ -369,9 +369,11 @@ internal fun OrganizationMap(session: SessionViewModel, onBack: () -> Unit, init
         onDispose(session.adminLocationMap::close)
     }
     val state = session.adminLocationMap.state
+    val now = rememberFreshnessClock(state.points)
+    val points = rememberFreshPoints(state.points, now)
     Box(Modifier.fillMaxSize().testTag("organization_location_map")) {
         InteractiveLocationMap(
-            points = state.points,
+            points = points,
             ownPointUid = null,
             detailsOnlyForSelectedPoint = true,
             userSearchEnabled = true,
@@ -404,6 +406,24 @@ internal fun OrganizationMap(session: SessionViewModel, onBack: () -> Unit, init
             }
         }
         val context = LocalContext.current
+        // The person this map was opened for, named because the map can follow someone else later.
+        points.firstOrNull { it.uid == initialFollowUid && !it.live }?.let { point ->
+            Surface(
+                modifier = Modifier.align(Alignment.TopStart)
+                    .padding(start = OliveSpace.lg, end = OliveSpace.lg, top = OliveSpace.lg + 48.dp + OliveSpace.sm)
+                    .oliveLayer(OliveLevel.Card, OlivePill)
+                    .testTag("organization_map_last_known"),
+                shape = OlivePill,
+                color = RaisedPaper,
+                contentColor = Ink,
+            ) {
+                Text(
+                    "${point.name} · ${lastKnownText(context, point.updatedAt, now)}",
+                    Modifier.padding(horizontal = OliveSpace.md, vertical = OliveSpace.xs),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
         val status = state.error?.let { context.errorWithReason(R.string.err_map_load, it) } ?: if (!state.loading && state.points.isEmpty())
             stringResource(R.string.organization_location_feed_empty) else null
         status?.let {

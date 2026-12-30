@@ -338,3 +338,21 @@ test("a repeated start of a resolved alert says it is closed instead of confirmi
   assert.equal(repeated.closed, true);
   assert.equal(repeated.adminCount, undefined);
 });
+
+test("resolving removes the last SOS position, but not one a phone is still updating", async () => {
+  const other = "33333333-3333-4333-8333-333333333333";
+  const f = fixture();
+  await f.api.emergencyStart({data: {id}});
+  await f.api.emergencyStart({data: {id: other}});
+  f.setCaller({uid: "admin", role: "ADMIN"});
+  f.positions.set("adminLiveLocations/owner", {active: false});
+  await f.api.emergencyResolve({data: {id}});
+  assert.equal(f.positions.size, 1, "another emergency is still open");
+  await f.api.emergencyResolve({data: {id: other}});
+  assert.equal(f.positions.size, 0);
+
+  await f.api.emergencyReopen({data: {id}});
+  f.positions.set("adminLiveLocations/owner", {active: true});
+  await f.api.emergencyResolve({data: {id}});
+  assert.equal(f.positions.size, 1);
+});

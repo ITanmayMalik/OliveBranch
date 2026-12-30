@@ -169,7 +169,7 @@ it("submits emergency alerts in cloud and local modes with location and PDF uplo
       name: "Alice Rivera",
       latitude: 53.5461,
       longitude: -113.4938,
-      active: true,
+      active: false,
     }),
   );
   expect(mocks.uploadEmergencyReportPdf).toHaveBeenCalled();
@@ -282,4 +282,24 @@ it.each(["prompt", "denied", "granted"])("after Quick exit uses only existing pe
   expect(mocks.rtdbSet).toHaveBeenCalledTimes(state === "granted" ? 1 : 0);
   expect(result.locationShared).toBe(state === "granted");
   expect(result.pdfAttached).toBe(true);
+});
+
+it("writes a one-time position that the rules accept and never calls it live", async () => {
+  mocks.locate.mockImplementationOnce((success) => success({ coords: { latitude: 1, longitude: 2 }, timestamp: 1 }));
+  await submitEmergencyAlert({ ...request, profile: { ...request.profile, fullName: "x".repeat(200) } });
+  expect(mocks.rtdbSet).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+    name: "x".repeat(120), accuracy: 0, active: false,
+  }));
+  expect(parseAdminLiveLocation("one", { latitude: 1, longitude: 2, accuracy: 0, updatedAt: 1 })?.accuracy).toBeNull();
+});
+
+it("reports a failed location write and the administrator count", async () => {
+  mocks.callable.mockResolvedValue({ data: { recipients: [], adminCount: 0 } });
+  mocks.locate.mockImplementationOnce((success) => success(position));
+  mocks.rtdbSet.mockRejectedValueOnce(new Error("PERMISSION_DENIED"));
+  const onProgress = vi.fn(async () => {});
+  await submitEmergencyAlert({ ...request, onProgress });
+  await vi.waitFor(() => expect(onProgress).toHaveBeenCalledWith({ location: "failed" }));
+  expect(onProgress).toHaveBeenCalledWith({ alert: "sent", adminCount: 0 });
+  expect(onProgress).not.toHaveBeenCalledWith({ location: "sent" });
 });

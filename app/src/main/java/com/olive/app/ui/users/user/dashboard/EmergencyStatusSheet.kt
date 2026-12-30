@@ -1,7 +1,6 @@
 // Tells the person, inside the private area only, what really happened to their emergency alert.
 package com.olive.app.ui.users.user.dashboard
 
-import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.emergency.EMERGENCY_RETRY_LIMIT_MINUTES
+import com.olive.app.data.emergency.EmergencyLocationState
 import com.olive.app.ui.session.EmergencyReportState
 import com.olive.app.ui.session.EmergencyStatus
 import com.olive.app.ui.shared.*
@@ -100,7 +101,7 @@ internal fun EmergencyStatusStrip(status: EmergencyStatus?, onOpen: () -> Unit) 
 }
 
 /**
- * Shows the alert and its report as separate results, because one can work without the other.
+ * Shows the alert, the position and the report as separate results, because each can work without the others.
  *
  * @param sending True while an attempt is running.
  * @param onSend Tries again now. A waiting alert keeps its id.
@@ -111,6 +112,9 @@ internal fun EmergencyStatusSheet(
 ) {
     val context = LocalContext.current
     val confirmed = status.alert?.confirmed == true
+    // Read again while the sheet is open, because location can be switched off or allowed at any time.
+    val now = rememberFreshnessClock(status)
+    val location = remember(now, status) { EmergencyLocationState.of(context) }
     OliveSheet(onDismiss = dismiss, title = stringResource(status.titleRes()), quickExit = LocalQuickExit.current) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
             Text(
@@ -121,15 +125,15 @@ internal fun EmergencyStatusSheet(
                 Text(
                     stringResource(
                         R.string.emergency_status_requested,
-                        DateUtils.formatDateTime(
-                            context, it.requestedAt,
-                            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
-                        ),
+                        localizedDateTime(context, it.requestedAt),
                     ),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            if (status.alert != null) Text(stringResource(status.reportText()), Modifier.testTag("emergency_pdf_status"))
+            if (status.alert != null) {
+                Text(stringResource(location.text), Modifier.testTag("emergency_location_status"))
+                Text(stringResource(status.reportText()), Modifier.testTag("emergency_pdf_status"))
+            }
             Text(stringResource(R.string.emergency_status_no_services), Modifier.testTag("emergency_no_services"))
             if (!confirmed) {
                 OliveButton(

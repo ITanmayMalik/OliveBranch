@@ -7,8 +7,8 @@
     <string name="admin_checking_emergencies">正在检查警报…</string>
     <string name="admin_review_now">立即查看</string>
     <string name="admin_all_roles">所有角色</string>
-    <string name="admin_next_step">下一步：查看对方的实时位置，然后打开报告。</string>
-    <string name="admin_next_step_location">下一步：查看对方的实时位置。</string>
+    <string name="admin_next_step">下一步：查看对方的最新位置，然后打开报告。</string>
+    <string name="admin_next_step_location">下一步：查看对方的最新位置。</string>
     <plurals name="admin_open_emergencies">
         <item quantity="other">%d 个待处理的紧急情况</item>
     </plurals>

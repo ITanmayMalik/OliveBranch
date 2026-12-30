@@ -302,7 +302,7 @@
     <string name="take_again">Tomar de nuevo</string>
     <string name="support_chat_contact">Contacto seguro en el chat de apoyo</string>
     <string name="support_chat_contact_help">Elige un contacto seguro que ya tenga acceso a este plan de seguridad.</string>
-    <string name="organization_live_map">Mapa de ubicación en vivo</string>
+    <string name="organization_live_map">Mapa de ubicaciones</string>
     <string name="organization_location_feed_empty">Todavía no se ha informado ninguna ubicación de usuario.</string>
     <string name="support_conversations">Conversaciones de apoyo</string>
     <string name="assigned_users_count">Usuarios asignados: %1$d</string>

@@ -39,4 +39,37 @@
     <string name="emergency_status_send_now">أرسل الآن</string>
     <string name="emergency_status_discard">تجاهل</string>
     <string name="emergency_status_sign_out">لم يتأكد وصول تنبيه طوارئ من هذا الهاتف. يؤدي تسجيل الخروج إلى حذفه ويتوقف هذا الهاتف عن المحاولة.</string>
+    <string name="emergency_status_location_on">الموقع: مفعّل. يستلمه Olive Branch عندما يتوفر اتصال لهذا الهاتف.</string>
+    <string name="emergency_status_location_not_running">الموقع: لا تتم مشاركته الآن.</string>
+    <string name="emergency_status_location_phone_off">الموقع: لا تتم مشاركته. خدمة الموقع متوقفة على هذا الهاتف.</string>
+    <string name="emergency_status_location_only_in_use">الموقع: لا تتم مشاركته. يسمح به هذا الهاتف أثناء استخدام التطبيق فقط.</string>
+    <string name="emergency_status_location_not_allowed">الموقع: لا تتم مشاركته. لا يُسمح للتطبيق باستخدام الموقع.</string>
+    <string name="emergency_position_age_time">%1$s · %2$s · %3$s</string>
+    <string name="emergency_position_time">%1$s · %2$s</string>
+    <string name="emergency_position_age_now">منذ أقل من دقيقة</string>
+    <plurals name="emergency_position_age_minutes">
+        <item quantity="zero">منذ %1$d دقيقة</item>
+        <item quantity="one">منذ دقيقة واحدة (%1$d)</item>
+        <item quantity="two">منذ دقيقتين (%1$d)</item>
+        <item quantity="few">منذ %1$d دقائق</item>
+        <item quantity="many">منذ %1$d دقيقة</item>
+        <item quantity="other">منذ %1$d دقيقة</item>
+    </plurals>
+    <plurals name="emergency_position_age_hours">
+        <item quantity="zero">منذ %1$d ساعة</item>
+        <item quantity="one">منذ ساعة واحدة (%1$d)</item>
+        <item quantity="two">منذ ساعتين (%1$d)</item>
+        <item quantity="few">منذ %1$d ساعات</item>
+        <item quantity="many">منذ %1$d ساعة</item>
+        <item quantity="other">منذ %1$d ساعة</item>
+    </plurals>
+    <plurals name="emergency_position_age_days">
+        <item quantity="zero">منذ %1$d يوماً</item>
+        <item quantity="one">منذ يوم واحد (%1$d)</item>
+        <item quantity="two">منذ يومين (%1$d)</item>
+        <item quantity="few">منذ %1$d أيام</item>
+        <item quantity="many">منذ %1$d يوماً</item>
+        <item quantity="other">منذ %1$d يوماً</item>
+    </plurals>
+    <string name="emergency_channel_name">تحديثات ذات أولوية</string>
 </resources>

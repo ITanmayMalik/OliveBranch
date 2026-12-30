@@ -59,7 +59,7 @@
     <string name="walkthrough_topic_emergency_title">Emergency alert &amp; PDF report</string>
     <string name="walkthrough_topic_emergency_step_1">Use Emergency on Home or in the support menu to create an encrypted report and alert administrators when online.</string>
     <string name="walkthrough_topic_emergency_step_2">Olive Branch compiles your profile details, incident records, and current coordinates into an encrypted PDF in Documents.</string>
-    <string name="walkthrough_topic_emergency_step_3">When online, organization administrators receive an emergency alert with your report and live map tracking.</string>
+    <string name="walkthrough_topic_emergency_step_3">When online, organization administrators receive an emergency alert with your report. They see your location only if this phone can share it.</string>
 
     <string name="walkthrough_topic_hotlines_title">Hotlines &amp; trusted contacts</string>
     <string name="walkthrough_topic_hotlines_step_1">Open Hotline resources to filter 24/7 crisis lines, shelters, legal aid, and counseling across Canadian provinces and cities.</string>

@@ -8,6 +8,7 @@ import {
   type AdminLiveLocation,
   type EmergencyReport,
 } from "../../services/EmergencyResponseService";
+import { isLiveLocation, locationAge, useNow } from "../../domain/LiveLocation";
 import type { BrowserDocument } from "../../services/MediaService";
 import { accounts } from "../../services/AccountService";
 import { SafeMediaViewer } from "../shared/safe_app/SafeMediaViewer";
@@ -51,8 +52,9 @@ export function AdminEmergencyResponsePanel({
   const activeAlerts = alerts.filter((item) => item.resolvedAt <= 0);
   const resolvedAlerts = alerts.filter((item) => item.resolvedAt > 0);
   const visible = tab === "active" ? activeAlerts : resolvedAlerts;
+  const now = useNow();
   const activeLiveLocations = Object.values(locations)
-    .filter((point) => point.active)
+    .filter((point) => isLiveLocation(point, now))
     .sort((a, b) => b.updatedAt - a.updatedAt);
 
   async function openPdf(alert: EmergencyReport) {
@@ -245,7 +247,8 @@ export function AdminEmergencyResponsePanel({
                     {livePoint ? (
                       <>
                         <p>
-                          <strong>{livePoint.active ? "Live sharing active" : "Last known location"}</strong>
+                          <strong>{isLiveLocation(livePoint, now) ? "Live sharing active" : "Last known location"}</strong>
+                          {!isLiveLocation(livePoint, now) && ` · ${locationAge(livePoint.updatedAt, now)}`}
                           {" · "}
                           Updated {new Date(livePoint.updatedAt).toLocaleString()}
                         </p>

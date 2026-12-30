@@ -1,5 +1,6 @@
 // Staff and admins: sorts and filters tracked user locations for the organization map.
 import type { AdminLiveLocation } from "../../services/EmergencyResponseService";
+import { isLiveLocation } from "../../domain/LiveLocation";
 
 export type LocationStatusFilter = "all" | "live" | "last-known";
 
@@ -7,16 +8,17 @@ export function filterAndSortLocations(
   locations: Record<string, AdminLiveLocation>,
   search: string,
   filter: LocationStatusFilter = "all",
+  now = Date.now(),
 ): AdminLiveLocation[] {
   const query = search.trim().toLowerCase();
   return Object.values(locations)
     .filter((point) => {
-      if (filter === "live" && !point.active) return false;
-      if (filter === "last-known" && point.active) return false;
+      if (filter === "live" && !isLiveLocation(point, now)) return false;
+      if (filter === "last-known" && isLiveLocation(point, now)) return false;
       if (!query) return true;
       return point.name.toLowerCase().includes(query) || point.uid.toLowerCase().includes(query);
     })
-    .sort((a, b) => Number(b.active) - Number(a.active) || b.updatedAt - a.updatedAt || a.name.localeCompare(b.name));
+    .sort((a, b) => Number(isLiveLocation(b, now)) - Number(isLiveLocation(a, now)) || b.updatedAt - a.updatedAt || a.name.localeCompare(b.name));
 }
 
 export type LocationFeatureProperties = {
@@ -44,6 +46,7 @@ export type LocationFeatureCollection = {
 export function toLocationFeatureCollection(
   points: AdminLiveLocation[],
   selectedUid: string | null,
+  now = Date.now(),
 ): LocationFeatureCollection {
   return {
     type: "FeatureCollection",
@@ -58,7 +61,7 @@ export function toLocationFeatureCollection(
         properties: {
           uid: point.uid,
           name: point.name,
-          active: point.active,
+          active: isLiveLocation(point, now),
           selected: point.uid === selectedUid,
           updatedAt: point.updatedAt,
         },

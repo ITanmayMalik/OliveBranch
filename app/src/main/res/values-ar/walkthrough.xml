@@ -63,7 +63,7 @@
     <string name="walkthrough_topic_emergency_title">تنبيه وتقرير الطوارئ PDF</string>
     <string name="walkthrough_topic_emergency_step_1">استخدم الطوارئ في الرئيسية أو في قائمة الدعم لإنشاء تقرير مشفر وتنبيه المسؤولين عند الاتصال.</string>
     <string name="walkthrough_topic_emergency_step_2">يجمع Olive Branch بيانات ملفك وسجلات الوقائع وإحداثياتك الحالية في ملف PDF مشفّر داخل المستندات.</string>
-    <string name="walkthrough_topic_emergency_step_3">عند الاتصال بالإنترنت، يتلقى مسؤولو المنظمة تنبيه طوارئ مع تقريرك وتتبع موقعك المباشر.</string>
+    <string name="walkthrough_topic_emergency_step_3">عند الاتصال بالإنترنت، يتلقى مسؤولو المنظمة تنبيه طوارئ مع تقريرك. ولا يرون موقعك إلا إذا كان هذا الهاتف قادراً على مشاركته.</string>
 
     <string name="walkthrough_topic_hotlines_title">الخطوط الساخنة وجهات الاتصال الموثوقة</string>
     <string name="walkthrough_topic_hotlines_step_1">افتح موارد الخطوط الساخنة لتصفية خطوط الأزمات 24/7 والملاجئ والمساعدة القانونية والاستشارات حسب المقاطعة والمدينة.</string>

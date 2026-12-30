@@ -2,6 +2,7 @@
 import { AlertTriangle, Clock, ExternalLink, FileText, MapPin } from "lucide-react";
 import { Button, Modal } from "../../components/SharedComponents";
 import type { AdminLiveLocation, EmergencyReport } from "../../services/EmergencyResponseService";
+import { isLiveLocation, locationAge, useNow } from "../../domain/LiveLocation";
 import { openStreetMapUrl } from "../shared/OrganizationLiveMapModel";
 
 export function AdminEmergencyAlertModal({
@@ -19,6 +20,7 @@ export function AdminEmergencyAlertModal({
   onTrack: () => void;
   onOpenResponse: () => void;
 }) {
+  const now = useNow();
   return (
     <Modal title="Emergency response alert" onClose={onDismiss}>
       <div className="emergency-alert-modal" data-testid="admin-emergency-alert-modal">
@@ -42,10 +44,11 @@ export function AdminEmergencyAlertModal({
             <>
               <p className="admin-alert-meta">
                 <span
-                  className={`org-map-dot ${livePoint.active ? "live" : "last-known"}`}
+                  className={`org-map-dot ${isLiveLocation(livePoint, now) ? "live" : "last-known"}`}
                   aria-hidden="true"
                 />
-                <strong>{livePoint.active ? "Live sharing active" : "Last known location"}</strong>
+                <strong>{isLiveLocation(livePoint, now) ? "Live sharing active" : "Last known location"}</strong>
+                {!isLiveLocation(livePoint, now) && <span>· {locationAge(livePoint.updatedAt, now)}</span>}
                 <span>· Updated {new Date(livePoint.updatedAt).toLocaleString()}</span>
               </p>
               <p>

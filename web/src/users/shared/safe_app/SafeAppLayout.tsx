@@ -261,23 +261,33 @@ export default function SafeApp() {
   };
   const closeResult = () => setResultOpen(false);
   const unsent = sos && sos.alert !== "sent";
+  const noAdmins = sos?.alert === "sent" && sos.adminCount === 0;
   const sosTitle = !sos ? "Emergency alert not sent"
-    : sos.alert === "sent" ? (sos.pdf === "sent" ? "Emergency PDF saved" : "Emergency PDF not saved")
+    : sos.alert === "sent" ? (noAdmins ? "Emergency alert saved" : "Emergency alert sent")
       : sos.unconfirmed ? "Emergency alert not confirmed"
         : sos.alert === "waiting" ? "Emergency alert not sent yet" : "Emergency alert not sent";
   const sosMessage = !sos ? notice
-    : sos.alert === "sent" ? (sos.pdf === "sent"
-      ? "Administrators were alerted. The PDF is in Documents."
-      : "Administrators were alerted, but the PDF was not saved.")
+    : sos.alert === "sent" ? (noAdmins
+      ? "Your alert was saved, but there is no administrator to receive it. Contact emergency services or someone you trust."
+      : sos.adminCount === undefined ? "Alert sent to Olive Branch."
+        : "Alert sent to administrators. This doesn't mean anyone has seen it yet.")
       : sos.alert === "refused" ? "Not sent. Olive Branch refused this alert."
         : sos.alert === "waiting" ? (sos.unconfirmed ? "Not confirmed yet. Trying again." : "Not sent yet. Trying again.")
           : sos.unconfirmed ? "Not confirmed. It has been more than 30 minutes, so it will not be sent again automatically."
             : "Not sent. It has been more than 30 minutes, so it will not be sent automatically.";
-  const sosActions = sos && unsent && (
+  const sosSteps = sos && (
     <>
-      <p>This does not call 911.</p>
+      <p>{sos.location === "sent" ? "Location sent once. It will not update."
+        : sos.location === "pending" ? "Location not sent yet." : "Location not sent."}</p>
+      <p>{sos.pdf === "sent" ? "PDF saved in Documents."
+        : sos.pdf === "pending" ? "PDF not saved yet." : "PDF not saved."}</p>
+      <p>This does not call 911 or emergency services.</p>
+    </>
+  );
+  const sosActions = sos && (unsent || noAdmins) && (
+    <>
       <a className="button outline" href="tel:911"><PhoneCall size={16} aria-hidden="true" /> Call 911</a>
-      {sos.alert !== "refused" && (
+      {unsent && sos.alert !== "refused" && (
         <Button onClick={() => void retryEmergency(sosOwner)}>{sos.alert === "expired" ? "Send now" : "Try again"}</Button>
       )}
       {(sos.alert === "expired" || sos.alert === "refused") && (
@@ -285,7 +295,7 @@ export default function SafeApp() {
       )}
     </>
   );
-  const sosKey = sos ? `${sos.id}:${sos.alert}:${sos.pdf}` : "";
+  const sosKey = sos ? `${sos.id}:${sos.alert}:${sos.location}:${sos.pdf}` : "";
 
   return (
     <WalkthroughActionContext.Provider
@@ -375,8 +385,11 @@ export default function SafeApp() {
           )}
           {sos && !showResult && !emergencyBusy && hiddenSos !== sosKey && (
             <div className="status-banner status-error" role="status">
-              {sosMessage}
-              {sosActions}
+              <div className="emergency-result">
+                <p>{sosMessage}</p>
+                {sosSteps}
+                {sosActions}
+              </div>
               {!unsent && <button className="text-link" onClick={() => setHiddenSos(sosKey)}>Dismiss</button>}
             </div>
           )}
@@ -440,7 +453,10 @@ export default function SafeApp() {
       {showResult && (
         <Modal title={sosTitle} onClose={closeResult}>
           <div className="emergency-result" ref={resultPanel}>
-            <p role="status">{sosMessage}</p>
+            <div className="emergency-result" role="status">
+              <p>{sosMessage}</p>
+              {sosSteps}
+            </div>
             {sos?.alert === "sent" && sos.pdf === "sent" && (
               <Button onClick={() => {
                 openDocuments.current = true;
@@ -461,8 +477,8 @@ export default function SafeApp() {
         <Modal title="Send emergency alert?" onClose={() => setEmergencyOpen(false)}>
           <div className="emergency-confirm-modal" data-testid="user-emergency-confirm-modal">
             <p>
-              Alert Olive Branch administrators and save a private PDF in Documents.
-              Your location is shared if you allow it. This does not call 911.
+              Send an alert to Olive Branch and save a private PDF in Documents.
+              Your location is sent once if you allow it. This does not call 911 or emergency services.
             </p>
             <div className="emergency-confirm-actions">
               <Button variant="emergency" onClick={() => void handleConfirmEmergency()}>

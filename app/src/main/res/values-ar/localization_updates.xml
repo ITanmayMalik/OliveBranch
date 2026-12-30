@@ -3,7 +3,7 @@
     <string name="account_history_load_failed">تعذّرت قراءة البيانات المحفوظة على هذا الهاتف. أغلق هذه الصفحة وافتحها مجدداً. إذا تكرر ذلك، فأعد تشغيل الهاتف.</string>
     <string name="chat_attachment_sender">من %s</string>
     <string name="dob_spoken_range">السنوات من %1$s إلى %2$s</string>
-    <string name="emergency_admin_notification">تنبيه طارئ. افتح الاستجابة للطوارئ لعرض التقرير والخريطة المباشرة.</string>
+    <string name="emergency_admin_notification">تنبيه طارئ. افتح الاستجابة للطوارئ لعرض التقرير والخريطة.</string>
     <string name="emergency_alerts_load_failed">تعذر تحديث طلبات الطوارئ. تحقق من اتصالك.</string>
     <string name="emergency_report_device_verification_failed">فشل التحقق من التطبيق. أعد فتحه وحاول مجدداً. يجب تسجيل إصدارات التصحيح في Firebase App Check.</string>
     <string name="emergency_response_active">نشطة</string>
@@ -15,7 +15,7 @@
     <string name="emergency_response_resolve">وضع علامة تم الحل</string>
     <string name="emergency_response_resolved">تم حلها</string>
     <string name="emergency_response_title">الاستجابة للطوارئ</string>
-    <string name="emergency_response_track">تتبع الموقع المباشر</string>
+    <string name="emergency_response_track">عرض الموقع على الخريطة</string>
     <string name="emergency_response_waiting_pdf">تحميل التقرير قيد الانتظار</string>
     <string name="hotline_available_247">متاح 24 ساعة يومياً طوال الأسبوع</string>
     <string name="hotline_filter_247">المتاحة دائماً فقط</string>

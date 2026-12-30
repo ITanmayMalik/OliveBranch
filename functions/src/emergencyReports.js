@@ -1,8 +1,9 @@
 // Emergency reports are created by their owner and readable by authenticated administrators.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onDocumentWritten, onDocumentCreated} = require("firebase-functions/v2/firestore");
+const adminClient = require("./firebaseAdminClient");
 const {safetyCaller} = require("./safetyPlanAccess");
-const {db, auth, messaging, FieldValue} = require("./firebaseAdminClient");
+const {db, auth, messaging, FieldValue} = adminClient;
 const options = {enforceAppCheck: true, invoker: "public"};
 const validId = value => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
@@ -127,20 +128,41 @@ exports.emergencyStart = onCall(options, async request => {
   }
 });
 
+/**
+ * Removes the last SOS position once the person has no open emergency. The website sends one position and cannot
+ * check or remove it itself. A phone that is still tracking keeps its position.
+ */
+async function clearFinishedLocation(ownerUid) {
+  const reports = await db.collection("emergencyReports").where("ownerUid", "==", ownerUid).get();
+  if (reports.docs.some(report => !report.get("resolvedAt"))) return;
+  // Undefined leaves the position alone. Null is also the answer for a value that is not loaded yet.
+  await adminClient.database.ref("adminLiveLocations").child(ownerUid)
+    .transaction(position => position?.active === true ? undefined : null);
+}
+
 async function setEmergencyResolution(request, resolved) {
   const caller = await safetyCaller(request);
   if (caller.role !== "ADMIN") throw new HttpsError("permission-denied", "Administrator access required.");
   const id = request.data?.id;
   if (!validId(id)) throw new HttpsError("invalid-argument", "Invalid emergency id.");
   const reference = db.collection("emergencyReports").doc(id);
-  await db.runTransaction(async tx => {
+  const ownerUid = await db.runTransaction(async tx => {
     const report = await tx.get(reference);
     if (!report.exists) throw new HttpsError("not-found", "Emergency request not found.");
-    if (Boolean(report.get("resolvedAt")) === resolved) return;
+    if (Boolean(report.get("resolvedAt")) === resolved) return report.get("ownerUid");
     tx.update(reference, resolved
       ? {resolvedAt: FieldValue.serverTimestamp(), resolvedBy: caller.uid}
       : {resolvedAt: null, reopenedAt: FieldValue.serverTimestamp(), reopenedBy: caller.uid});
+    return report.get("ownerUid");
   });
+  if (resolved) {
+    try {
+      await clearFinishedLocation(ownerUid);
+    } catch (error) {
+      // The emergency is resolved either way. The position stays marked as last known.
+      console.error(JSON.stringify({event: "emergency_location_clear_failed", code: error?.code || error?.name || "unknown"}));
+    }
+  }
   return {resolved};
 }
 exports.emergencyResolve = onCall(options, request => setEmergencyResolution(request, true));

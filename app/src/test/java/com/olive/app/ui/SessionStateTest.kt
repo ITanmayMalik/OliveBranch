@@ -142,6 +142,9 @@ class SessionStateTest {
         val failure = IllegalStateException("Synthetic error")
         onError?.invoke(failure)
         assertSame(failure, controller.state.error)
+        // The feed has stopped, so its last point is no longer live.
+        assertTrue(controller.state.points.single().lastKnown)
+        assertFalse(controller.state.points.single().live)
 
         controller.close()
         assertTrue(closed)

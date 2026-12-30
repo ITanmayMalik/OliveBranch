@@ -60,7 +60,7 @@
     <string name="walkthrough_topic_emergency_title">Alerta e informe PDF de emergencia</string>
     <string name="walkthrough_topic_emergency_step_1">Usa Emergencia en Inicio o en el menú de apoyo para crear un informe cifrado y avisar a los administradores cuando tengas conexión.</string>
     <string name="walkthrough_topic_emergency_step_2">Olive Branch reúne tu perfil, incidentes y coordenadas actuales en un PDF cifrado dentro de Documentos.</string>
-    <string name="walkthrough_topic_emergency_step_3">Con conexión, los administradores reciben una alerta de emergencia con tu informe y seguimiento en el mapa.</string>
+    <string name="walkthrough_topic_emergency_step_3">Con conexión, los administradores reciben una alerta de emergencia con tu informe. Solo ven tu ubicación si este teléfono puede compartirla.</string>
 
     <string name="walkthrough_topic_hotlines_title">Líneas de ayuda y contactos de confianza</string>
     <string name="walkthrough_topic_hotlines_step_1">Abre Recursos de líneas de ayuda para filtrar líneas 24/7, refugios, asistencia legal y orientación por provincia y ciudad.</string>

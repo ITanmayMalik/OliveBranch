@@ -26,6 +26,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.olive.app.R
 import com.olive.app.data.location.MapLocationPoint
+import com.olive.app.data.location.asLastKnown
 import com.olive.app.ui.session.EmergencyAlert
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
@@ -171,10 +172,17 @@ internal fun EmergencyLocationPreview(session: SessionViewModel, ownerUid: Strin
                 error = null
                 loading = false
             },
-            onError = { error = context.errorWithReason(R.string.err_location_load, it); loading = false },
+            onError = {
+                // Nothing new arrives after an error, so no old point may stay live.
+                points = points.map(MapLocationPoint::asLastKnown)
+                error = context.errorWithReason(R.string.err_location_load, it)
+                loading = false
+            },
         )
         onDispose { subscription?.close() }
     }
+    val now = rememberFreshnessClock(points)
+    val shown = rememberFreshPoints(points, now)
     val shape = MaterialTheme.shapes.large
     if (!loading && points.isEmpty()) {
         OliveNotice(
@@ -190,14 +198,14 @@ internal fun EmergencyLocationPreview(session: SessionViewModel, ownerUid: Strin
                 .oliveLayer(OliveLevel.Group, shape),
         ) {
             InteractiveLocationMap(
-                points = points,
+                points = shown,
                 ownPointUid = null,
                 initialFollowUid = ownerUid,
                 compassEnabled = false,
                 showControls = false,
                 modifier = Modifier.fillMaxSize(),
             )
-            points.firstOrNull()?.let { point ->
+            shown.firstOrNull()?.let { point ->
                 Surface(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -217,12 +225,14 @@ internal fun EmergencyLocationPreview(session: SessionViewModel, ownerUid: Strin
                                 .clip(CircleShape)
                                 .background(
                                     // The label beside the dot says which it is; the colour only reinforces it.
-                                    if (point.live && !point.lastKnown) MaterialTheme.colorScheme.error
+                                    if (point.live) MaterialTheme.colorScheme.error
                                     else Muted,
                                 ),
                         )
                         Text(
-                            stringResource(if (point.live && !point.lastKnown) R.string.organization_map_live else R.string.location_last_known),
+                            if (point.live) stringResource(R.string.organization_map_live)
+                            else lastKnownText(context, point.updatedAt, now),
+                            modifier = Modifier.testTag("emergency_position_status"),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = Ink,
@@ -230,6 +240,9 @@ internal fun EmergencyLocationPreview(session: SessionViewModel, ownerUid: Strin
                     }
                 }
             }
+        }
+        if (points.isNotEmpty()) error?.let {
+            OliveNotice(text = it, icon = Icons.Outlined.LocationSearching, tint = OliveTileColor.Rose)
         }
     }
 }

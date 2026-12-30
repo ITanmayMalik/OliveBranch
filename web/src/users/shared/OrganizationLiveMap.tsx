@@ -5,6 +5,7 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import { Crosshair, ExternalLink, MapPin, Scan } from "lucide-react";
 import { Button, Empty } from "../../components/SharedComponents";
 import type { AdminLiveLocation } from "../../services/EmergencyResponseService";
+import { isLiveLocation, locationAge, useNow } from "../../domain/LiveLocation";
 import {
   filterAndSortLocations,
   openStreetMapUrl,
@@ -60,12 +61,13 @@ export function OrganizationLiveMap({
   const [mapStatus, setMapStatus] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
 
-  const allPoints = useMemo(() => filterAndSortLocations(locations, "", "all"), [locations]);
+  const now = useNow();
+  const allPoints = useMemo(() => filterAndSortLocations(locations, "", "all", now), [locations, now]);
   const visiblePoints = useMemo(
-    () => filterAndSortLocations(locations, search, filter),
-    [locations, search, filter],
+    () => filterAndSortLocations(locations, search, filter, now),
+    [locations, search, filter, now],
   );
-  const liveCount = useMemo(() => allPoints.filter((p) => p.active).length, [allPoints]);
+  const liveCount = useMemo(() => allPoints.filter((p) => isLiveLocation(p, now)).length, [allPoints, now]);
   const lastKnownCount = allPoints.length - liveCount;
   const selectedPoint = selectedUid ? locations[selectedUid] ?? null : null;
 
@@ -502,11 +504,14 @@ export function OrganizationLiveMap({
               <article className="map-place" aria-label="Selected user location details">
                 <div className="map-place-head">
                   <h3>{selectedPoint.name}</h3>
-                  <span className={`map-tag${selectedPoint.active ? " live" : ""}`}>
-                    {selectedPoint.active ? "Live" : "Last known"}
+                  <span className={`map-tag${isLiveLocation(selectedPoint, now) ? " live" : ""}`}>
+                    {isLiveLocation(selectedPoint, now) ? "Live" : "Last known location"}
                   </span>
                 </div>
-                <p>Updated {new Date(selectedPoint.updatedAt).toLocaleString()}</p>
+                <p>
+                  Updated {new Date(selectedPoint.updatedAt).toLocaleString()}
+                  {!isLiveLocation(selectedPoint, now) && ` (${locationAge(selectedPoint.updatedAt, now)})`}
+                </p>
                 <p>
                   {selectedPoint.latitude.toFixed(5)}, {selectedPoint.longitude.toFixed(5)}
                   {selectedPoint.accuracy !== null ? ` (±${Math.round(selectedPoint.accuracy)} m)` : ""}
@@ -547,11 +552,11 @@ export function OrganizationLiveMap({
                 {visiblePoints.map((point) => (
                   <li key={point.uid}>
                     <button type="button" aria-pressed={point.uid === selectedUid} onClick={() => selectUser(point)}>
-                      <span className={`map-dot${point.active ? " live" : ""}`} aria-hidden="true" />
+                      <span className={`map-dot${isLiveLocation(point, now) ? " live" : ""}`} aria-hidden="true" />
                       <span>
                         <strong>{point.name}</strong>
                         <small>
-                          {point.active ? "Live" : "Last known"} · {new Date(point.updatedAt).toLocaleString()}
+                          {isLiveLocation(point, now) ? "Live" : `Last known · ${locationAge(point.updatedAt, now)}`} · {new Date(point.updatedAt).toLocaleString()}
                         </small>
                       </span>
                     </button>

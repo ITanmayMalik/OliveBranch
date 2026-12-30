@@ -84,8 +84,9 @@ export function parseAdminLiveLocation(
   if (!updatedAt) return null;
   const name =
     typeof value.name === "string" && value.name.trim() ? value.name.trim() : uid;
+  // Zero means the accuracy is unknown, so no "within 0 m" is shown.
   const accuracy =
-    typeof value.accuracy === "number" && Number.isFinite(value.accuracy)
+    typeof value.accuracy === "number" && Number.isFinite(value.accuracy) && value.accuracy > 0
       ? value.accuracy
       : null;
   return {
@@ -255,12 +256,14 @@ export async function submitEmergencyAlert({
   });
   async function shareLocation(coords: EmergencyLocationSnapshot) {
     await set(ref(rtdb, "adminLiveLocations/" + identity.uid), {
-      name: profile?.fullName.trim() || profile?.username || identity.username,
+      name: (profile?.fullName.trim() || profile?.username || identity.username).slice(0, 120),
       latitude: coords.latitude,
       longitude: coords.longitude,
-      accuracy: coords.accuracy,
+      // The rules require a number up to 100000. Zero is read as unknown.
+      accuracy: Math.min(coords.accuracy ?? 0, 100000),
       updatedAt: Date.now(),
-      active: true,
+      // The web sends one position and does not track, so it is never presented as live.
+      active: false,
     });
   }
   const coords = await location;

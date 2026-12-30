@@ -7,8 +7,8 @@
     <string name="admin_checking_emergencies">Recherche d’alertes…</string>
     <string name="admin_review_now">Voir maintenant</string>
     <string name="admin_all_roles">Tous les rôles</string>
-    <string name="admin_next_step">Ensuite : vérifiez sa position en direct, puis ouvrez le rapport.</string>
-    <string name="admin_next_step_location">Ensuite : vérifiez sa position en direct.</string>
+    <string name="admin_next_step">Ensuite : vérifiez sa dernière position, puis ouvrez le rapport.</string>
+    <string name="admin_next_step_location">Ensuite : vérifiez sa dernière position.</string>
     <plurals name="admin_open_emergencies">
         <item quantity="one">%d urgence en cours</item>
         <item quantity="many">%d d’urgences en cours</item>
