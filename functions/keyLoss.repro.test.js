@@ -19,6 +19,7 @@ for (const [name, next] of [["removing", ""], ["switching", "other"]]) test(`${n
   await f.api.safetySupportContact({data: {safeContactUid: next}});
   for (const field of ["roomKeys", "participantPublicKeys", "accountRoomKeys"]) assert.deepEqual(f.chat()[field], {owner: "k1", staff: "k2"});
   assert.equal(f.chat().lastMessageId, "m1");
+  assert.equal(f.chat().keyGeneration, 1);
   assert.equal(f.records.has("conversations/chat/deviceKeys/friend--phone"), false);
   assert.ok(f.records.has("conversations/chat/deviceKeys/owner--phone"));
 });
@@ -73,6 +74,7 @@ test("removal deletes every departing device and a retry never resurrects them",
   await f.api.safetySupportContact({data: {safeContactUid: ""}});
   await f.api.safetySupportContact({data: {safeContactUid: ""}});
   assert.deepEqual(f.chat().participantIds, ["owner", "staff"]);
+  assert.equal(f.chat().keyGeneration, 1, "a retry is not another departure");
   assert.equal([...f.records.keys()].some(path => path.includes("/deviceKeys/friend--")), false);
   assert.ok(f.records.has("conversations/chat/deviceKeys/staff--phone"));
 });

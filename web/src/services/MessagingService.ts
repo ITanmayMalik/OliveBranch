@@ -19,6 +19,7 @@ import {
 } from "firebase/firestore";
 import { accountKeysetSession, firebase } from "./AccountService";
 import { database } from "./LocalDataStore";
+import { changeChatKey, restoreChatKey, decryptChatMessage, chatKeyGeneration } from "./ChatKeyHistory";
 import { authorizeMessagingPeer } from "./FriendInviteService";
 import { accountKeysetWrappers } from "./AccountKeysetCrypto";
 import type { Identity } from "../domain/DomainModels";
@@ -41,6 +42,7 @@ export interface Message {
   senderUsername: string;
   body: string;
   ciphertext?: string;
+  keyGeneration?: number;
   deleted: boolean;
   clientSentAt: number;
 }
@@ -59,6 +61,9 @@ export interface ChatMembershipEvent {
   createdAt: number;
 }
 export interface Conversation {
+  keyGeneration?: number;
+  roomKeyGeneration?: number;
+  keyHistory?: string;
   id: string;
   friendshipId: string;
   participantIds: string[];
@@ -417,13 +422,7 @@ export async function subscribeMessages(
           if (!value.deleted && value.ciphertext) {
             // A bad or missing key should not crash the chat, so show a clear message when decryption fails.
             try {
-              const combined = base64ToBytes(value.ciphertext);
-              const plain = await crypto.subtle.decrypt(
-                { name: "AES-GCM", iv: combined.slice(0, 12) },
-                roomKey,
-                combined.slice(12),
-              );
-              body = new TextDecoder().decode(plain);
+              body = await decryptChatMessage(value.ciphertext, roomKey, value.keyGeneration ?? 0);
             } catch {
               body = "Unable to decrypt this message on this device.";
             }
@@ -469,6 +468,9 @@ export async function subscribeConversations(
           lastSenderUid: String(data.lastSenderUid ?? ""),
           staffClockedOutAt: Number(data.staffClockedOutAt) || 0,
           staffHandoverChoice: data.staffHandoverChoice === "WAIT" ? "WAIT" : "",
+          keyGeneration: Number(data.keyGeneration) || 0,
+          roomKeyGeneration: Number(data.roomKeyGeneration) || 0,
+          keyHistory: String(data.keyHistory ?? ""),
           ticketNumber: Number.isSafeInteger(data.ticketNumber) && data.ticketNumber >= 0 ? data.ticketNumber : undefined,
         } as Conversation;
       }).sort((a, b) => b.updatedAt - a.updatedAt));
@@ -523,113 +525,100 @@ export async function roomKey(id: string, current: Identity, conversationData: C
         : conversationData.participantIds;
     conversationData = { ...conversationData, participantIds: nextIds, participantUsernames: nextNames };
   }
+  const {httpsCallable} = await import("firebase/functions");
+  await httpsCallable(functions, "conversationPrepareKeyChange")({conversationId: id});
   const device = await messageDevice(current.uid);
   const conversation = doc(db, "conversations", id);
-  const deviceKeyReference = doc(
-    db,
-    "conversations",
-    id,
-    "deviceKeys",
-    `${current.uid}--${device.deviceId}`,
-  );
-  const savedDeviceKey = await getDoc(deviceKeyReference);
-  if (savedDeviceKey.exists()) {
-    const raw = await unwrapRoomKeyBytes(current.uid, String(savedDeviceKey.data().wrappedKey)).catch(() => null);
-    if (raw) {
-      try {
-        const key = await crypto.subtle.importKey("raw", raw.slice().buffer, "AES-GCM", false, ["encrypt", "decrypt"]);
-        const sharingKey = raw.slice();
-        void shareRoomKeyWithParticipants(id, conversationData, sharingKey)
-          .catch(() => { /* Another device can retry approval on its next open. */ })
-          .finally(() => sharingKey.fill(0));
-        return key;
-      } finally {
-        raw.fill(0);
-      }
-    }
-  }
-  const recoverySnapshot = await getDoc(conversation);
-  if (!recoverySnapshot.exists()) throw new Error("This conversation is no longer available.");
-  const recoveryData = recoverySnapshot.data();
-  const participants = Array.isArray(recoveryData.participantIds)
-    ? recoveryData.participantIds.filter((uid): uid is string => typeof uid === "string")
-    : [];
+  const snapshot = await getDoc(conversation);
+  if (!snapshot.exists()) throw new Error("This conversation is no longer available.");
+  const data = snapshot.data();
+  const participants: string[] = Array.isArray(data.participantIds) ? data.participantIds : [];
   if (!participants.includes(current.uid)) throw new Error("This conversation is no longer available.");
-  const recovered = await accountKeysetWrappers.unwrap(
-    current.uid,
-    recoveryData.accountRoomKeys?.[current.uid],
-    accountKeysetSession.current(current.uid),
-  );
-  if (recovered) {
-    try {
-      await shareRoomKeyWithParticipants(id, conversationData, recovered).catch(() => undefined);
-      return await crypto.subtle.importKey(
-        "raw", recovered.slice().buffer, "AES-GCM", false, ["encrypt", "decrypt"],
-      );
-    } finally {
-      recovered.fill(0);
-    }
-  }
-  const directory = await Promise.all(conversationData.participantIds.map(async (uid) => {
-    const username = conversationData.participantUsernames[uid];
-    if (!username) return [uid, ""] as const;
-    await authorizeMessagingPeer(username);
-    const row = await getDoc(doc(db, "messageDirectory", username.toLowerCase()));
-    return [uid, row.get("uid") === uid ? String(row.data()?.publicKey ?? "") : ""] as const;
-  }));
-  const publicKeys: Record<string, string> = Object.fromEntries(directory);
-  if (Object.values(publicKeys).some((key) => !key))
-    throw new Error(
-      "Every person in this chat must open the updated app before secure messages can be sent.",
-    );
-  const messages = await getDocsFromServer(query(collection(conversation, "messages"), limit(1)));
-  const selected = await runTransaction(db, async (transaction) => {
-    const snapshot = await transaction.get(conversation);
-    if (!snapshot.exists())
-      throw new Error("This conversation is no longer available.");
-    const savedKeys = snapshot.data().participantPublicKeys as Record<string, string> | undefined;
-    const roomKeys = snapshot.data().roomKeys as Record<string, string> | undefined;
-    // Existing room keys may be used only when this browser's public key was already approved.
-    if (savedKeys?.[current.uid] === device.publicKey && roomKeys?.[current.uid])
-      return roomKeys[current.uid];
-    if (!messages.empty || snapshot.get("lastMessageId")) throw new Error(
-      "Open this chat on an existing authorized device to approve this browser.",
-    );
-    // Generate only after confirming that no existing ciphertext needs its original key.
-    const raw = crypto.getRandomValues(new Uint8Array(32));
-    try {
-      const wrapped = Object.fromEntries(await Promise.all(
-        Object.entries(publicKeys).map(async ([uid, key]) => [uid, await wrapRoomKey(raw, key)]),
-      ));
-      const ownDeviceWrapped = await wrapRoomKey(raw, device.publicKey);
-      transaction.update(conversation, {
-        roomKeys: wrapped,
-        participantPublicKeys: publicKeys,
-        updatedAt: serverTimestamp(),
-      });
-      return ownDeviceWrapped;
-    } finally {
-      raw.fill(0);
-    }
-  });
-  await setDoc(deviceKeyReference, {
-    uid: current.uid,
-    deviceId: device.deviceId,
-    publicKey: device.publicKey,
-    wrappedKey: selected,
-    updatedAt: serverTimestamp(),
-  });
-  const selectedRaw = await unwrapRoomKeyBytes(current.uid, selected);
+  conversationData = {...conversationData, participantIds: participants};
+  const active = Number(data.roomKeyGeneration ?? 0);
+  const required = Number(data.keyGeneration ?? 0);
+  if (!Number.isSafeInteger(active) || !Number.isSafeInteger(required) || active < 0 || required < active) throw new Error("Invalid chat key generation");
+  const history = String(data.keyHistory ?? "");
+  const deviceReference = doc(db, "conversations", id, "deviceKeys", `${current.uid}--${device.deviceId}`);
+  const saved = await getDoc(deviceReference);
+  let oldRaw: Uint8Array | null = null;
+  let selectedRaw: Uint8Array | null = null;
   try {
-    await shareRoomKeyWithParticipants(id, conversationData, selectedRaw);
-    return await crypto.subtle.importKey("raw", selectedRaw.slice().buffer, "AES-GCM", false, ["encrypt", "decrypt"]);
+    if (saved.exists() && Number(saved.data().keyGeneration ?? 0) === active) {
+      oldRaw = await unwrapRoomKeyBytes(current.uid, String(saved.data().wrappedKey)).catch(() => null);
+    }
+    if (!oldRaw && Number(data.accountRoomKeyGeneration ?? 0) === active) oldRaw = await accountKeysetWrappers.unwrap(current.uid, data.accountRoomKeys?.[current.uid], accountKeysetSession.current(current.uid));
+    if (!oldRaw && data.participantPublicKeys?.[current.uid] === device.publicKey && data.roomKeys?.[current.uid]) {
+      oldRaw = await unwrapRoomKeyBytes(current.uid, data.roomKeys[current.uid]).catch(() => null);
+    }
+    if (oldRaw && active === required) {
+      const key = await restoreChatKey(oldRaw, active, history);
+      await shareRoomKeyWithParticipants(id, conversationData, oldRaw, active).catch(() => undefined);
+      return key;
+    }
+    const directory = await Promise.all(participants.map(async uid => {
+      const username = conversationData.participantUsernames[uid];
+      if (!username) return [uid, ""] as const;
+      await authorizeMessagingPeer(username);
+      const row = await getDoc(doc(db, "messageDirectory", username.toLowerCase()));
+      return [uid, row.get("uid") === uid ? String(row.data()?.publicKey ?? "") : ""] as const;
+    }));
+    const publicKeys: Record<string, string> = Object.fromEntries(directory);
+    if (Object.values(publicKeys).some(key => !key)) throw new Error("Every person in this chat must open the updated app before secure messages can be sent.");
+    const messages = oldRaw ? null : await getDocsFromServer(query(collection(conversation, "messages"), limit(1)));
+    const result = await runTransaction(db, async transaction => {
+      const currentSnapshot = await transaction.get(conversation);
+      const value = currentSnapshot.data();
+      if (!currentSnapshot.exists() || !value || value.participantIds.length !== participants.length ||
+          value.participantIds.some((uid: string) => !participants.includes(uid)) ||
+          Number(value.keyGeneration ?? 0) !== required || Number(value.roomKeyGeneration ?? 0) !== active) {
+        throw new Error("Conversation changed. Reopen this chat to refresh its key.");
+      }
+      if (!oldRaw && (!messages?.empty || value.lastMessageId || value.keyHistory)) throw new Error(
+        "Open this chat on an existing authorized device to approve this browser.",
+      );
+      selectedRaw?.fill(0);
+      let encryptedHistory = "";
+      if (oldRaw) {
+        const changed = await changeChatKey(oldRaw, active, required, history);
+        selectedRaw = changed.raw;
+        encryptedHistory = changed.encryptedHistory;
+      } else selectedRaw = crypto.getRandomValues(new Uint8Array(32));
+      const raw = selectedRaw;
+      const wrapped = Object.fromEntries(await Promise.all(Object.entries(publicKeys).map(async ([uid, key]) => [uid, await wrapRoomKey(raw, key)])));
+      const own = await wrapRoomKey(raw, device.publicKey);
+      const recovery: Record<string, unknown> = {};
+      if (required > active) {
+        const entries = await Promise.all(participants.map(async uid => {
+          const directory = await transaction.get(doc(db, "accountKeyDirectories", uid));
+          if (!directory.exists()) {
+            if (value.accountRoomKeys?.[uid]) throw new Error("Account recovery directory unavailable");
+            return null;
+          }
+          return [uid, await accountKeysetWrappers.wrap(uid, raw, directory.data())] as const;
+        }));
+        recovery.accountRoomKeys = Object.fromEntries(entries.filter(entry => entry !== null));
+        recovery.accountRoomKeyGeneration = required;
+      }
+      transaction.update(conversation, {roomKeys: wrapped, participantPublicKeys: publicKeys,
+        roomKeyGeneration: required, keyHistory: encryptedHistory, ...recovery, updatedAt: serverTimestamp()});
+      return {own, encryptedHistory};
+    });
+    await setDoc(deviceReference, {uid: current.uid, deviceId: device.deviceId, publicKey: device.publicKey,
+      wrappedKey: result.own, keyGeneration: required, updatedAt: serverTimestamp()});
+    const raw = selectedRaw as Uint8Array | null;
+    if (!raw) throw new Error("Conversation key unavailable");
+    const key = await restoreChatKey(raw, required, result.encryptedHistory);
+    await shareRoomKeyWithParticipants(id, conversationData, raw, required);
+    return key;
   } finally {
-    selectedRaw.fill(0);
+    oldRaw?.fill(0);
+    (selectedRaw as Uint8Array | null)?.fill(0);
   }
 }
 
 // Publishes device and account envelopes without ever sending the plaintext room key.
-async function shareRoomKeyWithParticipants(id: string, conversation: Conversation, raw: Uint8Array) {
+async function shareRoomKeyWithParticipants(id: string, conversation: Conversation, raw: Uint8Array, generation: number) {
   const { db } = await firebase();
   for (const uid of conversation.participantIds) {
     const username = conversation.participantUsernames[uid]?.trim().toLowerCase();
@@ -642,7 +631,7 @@ async function shareRoomKeyWithParticipants(id: string, conversation: Conversati
       const value = device.data();
       if (value.uid !== uid || typeof value.publicKey !== "string" || typeof value.deviceId !== "string") continue;
       batch.set(doc(db, "conversations", id, "deviceKeys", `${uid}--${value.deviceId}`), {
-        uid, deviceId: value.deviceId, publicKey: value.publicKey,
+        uid, deviceId: value.deviceId, publicKey: value.publicKey, keyGeneration: generation,
         wrappedKey: await wrapRoomKey(raw, value.publicKey, value.mgf1Digest === "SHA-256" ? "SHA-256" : "SHA-1"),
         updatedAt: serverTimestamp(),
       });
@@ -675,12 +664,14 @@ async function shareRoomKeyWithParticipants(id: string, conversation: Conversati
           currentParticipants.some((uid: string) => !conversation.participantIds.includes(uid))) {
         throw new Error("Conversation membership changed during key distribution.");
       }
+      if (Number(snapshot.data().keyGeneration ?? 0) !== generation || Number(snapshot.data().roomKeyGeneration ?? 0) !== generation) throw new Error("Conversation key changed");
       const saved = snapshot.data().accountRoomKeys;
-      const retained = saved && typeof saved === "object" && !Array.isArray(saved)
+      const retained = Number(snapshot.data().accountRoomKeyGeneration ?? 0) === generation && saved && typeof saved === "object" && !Array.isArray(saved)
         ? Object.fromEntries(Object.entries(saved).filter(([uid]) => currentParticipants.includes(uid)))
         : {};
       transaction.update(reference, {
         accountRoomKeys: { ...retained, ...wrappers },
+        accountRoomKeyGeneration: generation,
         updatedAt: serverTimestamp(),
       });
     });
@@ -708,6 +699,7 @@ export async function sendMessage(
     senderUid: current.uid,
     senderUsername: chat?.participantUsernames[current.uid] || current.username.toLowerCase(),
     ciphertext,
+    keyGeneration: chatKeyGeneration(key),
     deleted: false,
     sentAt: serverTimestamp(),
     clientSentAt: Date.now(),

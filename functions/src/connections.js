@@ -1,3 +1,4 @@
+const {chatKeyChange} = require("./chatKeyGeneration");
 // Users and safe contacts: removes or blocks a person. The other person is never told by the app.
 // Everything here can run again after an interruption. Location ends first, and an answer of "done" is only given
 // once every step has finished.
@@ -264,6 +265,7 @@ async function endTickets(actor, other) {
       for (const field of ["participantUsernames", "roomKeys", "participantPublicKeys", "accountRoomKeys"]) {
         if (value[field]) change[field] = without(value[field], uid => uid !== leaving);
       }
+      Object.assign(change, chatKeyChange(value, change.participantIds));
       tx.update(chat.ref, change);
       for (const key of keys.docs) tx.delete(key.ref);
       recordMembershipEvent(tx, chat.ref, "REMOVED", actor, leaving, value.participantUsernames || {});

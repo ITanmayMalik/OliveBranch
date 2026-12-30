@@ -66,6 +66,8 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                 }
                 conversation.copy(participantIds = updatedIds, participantUsernames = names)
             } else conversation
+            // Enrollment also replaces keys retained by members removed before this release.
+            repository.prepareChatKeyChange(prepared.id)
             // Use the fallback when room key is unavailable.
             try {
                 val peers = coroutineScope {

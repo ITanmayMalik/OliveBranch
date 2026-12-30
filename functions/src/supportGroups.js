@@ -1,3 +1,4 @@
+const {chatKeyChange} = require("./chatKeyGeneration");
 // Users, safe contacts, and staff: creates their private support conversation.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {auth, db, FieldValue} = require("./firebaseAdminClient");
@@ -124,7 +125,7 @@ async function saveSupportConversation(plan, safeContactUid = "", reopen = false
   const value = {
     type: "SUPPORT", ownerUid: plan.ownerUid, staffUid: plan.staffUid || "", adminUid: plan.adminUid || "",
     supportOrigin: origin, supportTag: plan.adminUid ? NEEDS_ADMIN : origin,
-    friendshipId: conversationId, participantIds, participantUsernames,
+    friendshipId: conversationId, participantIds, participantUsernames, ...chatKeyChange(previous, participantIds),
     updatedAt: FieldValue.serverTimestamp(), lastMessage: current.data()?.lastMessage || "",
     lastMessageId: current.data()?.lastMessageId || "", lastSenderUid: current.data()?.lastSenderUid || "",
   };
@@ -470,7 +471,7 @@ exports.conversationRemoveParticipant = onCall({invoker: "public"}, async (reque
       conversation.participantUsernames?.[uid] || uid,
     ]));
     const update = {
-      participantIds: updatedIds,
+      participantIds: updatedIds, ...chatKeyChange(conversation, updatedIds),
       participantUsernames: updatedNames,
       updatedAt: FieldValue.serverTimestamp(),
     };
@@ -503,7 +504,7 @@ function groupLeaveUpdate(conversation, caller) {
   const participantIds = conversation.participantIds.filter(uid => uid !== caller.uid);
   const participantUsernames = Object.fromEntries(participantIds.map(uid => [uid, conversation.participantUsernames?.[uid] || uid]));
   const update = {
-    participantIds, participantUsernames,
+    participantIds, participantUsernames, ...chatKeyChange(conversation, participantIds),
     ownerUid: participantIds.includes(conversation.ownerUid) ? conversation.ownerUid : (participantIds[0] || ""),
   };
   for (const field of ["roomKeys", "participantPublicKeys", "accountRoomKeys"]) {

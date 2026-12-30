@@ -843,10 +843,14 @@ service cloud.firestore {
     }
 
     function validConversation(data, conversationId) {
-      return data.keys().hasOnly(['type','ownerUid','staffUid','adminUid','supportOrigin','supportTag','ticketNumber','ticketStatus','closedAt','completedAt','friendshipId','participantIds','participantUsernames','createdAt','updatedAt','lastMessage','lastMessageId','lastSenderUid','roomKeys','participantPublicKeys','accountRoomKeys','requestSource','sourceConversationId','supportConversationId','staffClockedOutAt','staffHandoverChoice','plansCompleted'])
+      return data.keys().hasOnly(['type','ownerUid','staffUid','adminUid','supportOrigin','supportTag','ticketNumber','ticketStatus','closedAt','completedAt','friendshipId','participantIds','participantUsernames','createdAt','updatedAt','lastMessage','lastMessageId','lastSenderUid','roomKeys','participantPublicKeys','accountRoomKeys','requestSource','sourceConversationId','supportConversationId','staffClockedOutAt','staffHandoverChoice','plansCompleted','keyGeneration','roomKeyGeneration','keyHistory','accountRoomKeyGeneration'])
         // Set by the server when a plan consultation ends. Without it here, later updates to that chat fail.
         && (!data.keys().hasAny(['plansCompleted']) || data.plansCompleted is bool)
         && validStaffShiftFields(data)
+        && data.get('keyGeneration', 0) is int && data.get('keyGeneration', 0) >= 0
+        && data.get('roomKeyGeneration', 0) is int && data.get('roomKeyGeneration', 0) >= 0
+        && data.get('roomKeyGeneration', 0) <= data.get('keyGeneration', 0)
+        && data.get('keyHistory', '') is string && data.get('keyHistory', '').size() <= 250000
         && data.friendshipId == conversationId
         && (!data.keys().hasAny(['requestSource']) || data.requestSource in ['GROUP_CHAT', 'SUPPORT_BUTTON'])
         && (!data.keys().hasAny(['sourceConversationId']) || data.sourceConversationId is string)
@@ -947,6 +951,22 @@ service cloud.firestore {
         && (data.participantIds.size() < 2 || validAccountRoomKey(data, data.participantIds[1]));
     }
 
+    function currentChatKey(data, generation) {
+      return generation is int && generation >= 0
+        && generation == data.get('keyGeneration', 0)
+        && generation == data.get('roomKeyGeneration', 0);
+    }
+    function keptChatKeyState(after, before) {
+      return after.get('roomKeyGeneration', 0) == before.get('roomKeyGeneration', 0)
+        && after.get('keyHistory', '') == before.get('keyHistory', '');
+    }
+    // Only a server membership removal can authorize a new generation. History is re-encrypted by the new key.
+    function completedChatKeyChange(after, before) {
+      return before.get('keyGeneration', 0) > before.get('roomKeyGeneration', 0)
+        && after.get('roomKeyGeneration', 0) == before.keyGeneration
+        && (after.get('keyHistory', '').size() > 0 || before.get('lastMessageId', '') == '');
+    }
+
     match /conversations/{conversationId} {
       // Collection listeners must constrain participantIds to the authenticated UID.
       // Firestore rejects unfiltered and other-user queries because it cannot prove this predicate.
@@ -958,34 +978,44 @@ service cloud.firestore {
       allow list: if signedIn()
         && request.auth.uid in resource.data.participantIds;
       allow create: if conversationParticipant(request.resource.data)
-        && !request.resource.data.keys().hasAny(['type','accountRoomKeys','staffClockedOutAt','staffHandoverChoice'])
+        && !request.resource.data.keys().hasAny(['type','accountRoomKeys','staffClockedOutAt','staffHandoverChoice','keyGeneration','roomKeyGeneration','keyHistory','accountRoomKeyGeneration'])
         && validConversation(request.resource.data,conversationId);
       allow update: if conversationParticipant(resource.data)
         && validConversation(request.resource.data,conversationId)
+        && request.resource.data.get('keyGeneration', 0) == resource.data.get('keyGeneration', 0)
+        && (keptChatKeyState(request.resource.data, resource.data) || completedChatKeyChange(request.resource.data, resource.data))
         && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage','lastMessageId','lastSenderUid','updatedAt'])
             // An emptied id would make a chat with history look new and allow its keys to be reset.
             && (request.resource.data.lastMessageId != '' || resource.data.get('lastMessageId', '') == ''))
           || (!resource.data.keys().hasAny(['roomKeys','participantPublicKeys'])
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','updatedAt'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','roomKeyGeneration','keyHistory','updatedAt'])
             && validConversationKeys(request.resource.data)
             && changedKeysArePublished(request.resource.data, resource.data))
           || (resource.data.keys().hasAll(['roomKeys','participantPublicKeys'])
             && resource.data.participantPublicKeys != request.resource.data.participantPublicKeys
             && otherRoomKeysKept(request.resource.data, resource.data)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','updatedAt'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','roomKeyGeneration','keyHistory','updatedAt'])
             && validConversationKeys(request.resource.data)
             && changedKeysArePublished(request.resource.data, resource.data))
           || (resource.data.keys().hasAll(['roomKeys','participantPublicKeys'])
             && (!resource.data.keys().hasAny(['lastMessageId']) || resource.data.lastMessageId == '')
             && (!request.resource.data.keys().hasAny(['lastMessageId']) || request.resource.data.lastMessageId == '')
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','updatedAt'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','roomKeyGeneration','keyHistory','updatedAt'])
             && validConversationKeys(request.resource.data)
             && changedKeysArePublished(request.resource.data, resource.data))
-          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountRoomKeys','updatedAt'])
+          || (completedChatKeyChange(request.resource.data, resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','roomKeyGeneration','keyHistory','accountRoomKeys','accountRoomKeyGeneration','updatedAt'])
+            && validConversationKeys(request.resource.data)
+            && changedKeysArePublished(request.resource.data, resource.data)
+            && currentChatKey(request.resource.data, request.resource.data.get('accountRoomKeyGeneration', 0))
+            && validAccountRoomKeys(request.resource.data))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountRoomKeys','accountRoomKeyGeneration','updatedAt'])
             // Apps refresh every copy when a chat opens, so replacing is allowed but removing a member's is not.
-            && !request.resource.data.accountRoomKeys.diff(resource.data.get('accountRoomKeys', {}))
-              .removedKeys().hasAny(request.resource.data.participantIds)
+            && currentChatKey(request.resource.data, request.resource.data.get('accountRoomKeyGeneration', 0))
+            && (resource.data.get('accountRoomKeyGeneration', 0) != resource.data.get('roomKeyGeneration', 0)
+              || !request.resource.data.accountRoomKeys.diff(resource.data.get('accountRoomKeys', {}))
+                .removedKeys().hasAny(request.resource.data.participantIds))
             && validAccountRoomKeys(request.resource.data))
         );
       allow delete: if false;
@@ -1003,7 +1033,8 @@ service cloud.firestore {
         allow read: if conversationParticipant(parentConversation()) && sessionNotEnded();
         allow create: if conversationParticipant(parentConversation())
           && !parentConversation().keys().hasAny(['closedAt'])
-          && request.resource.data.keys().hasOnly(['senderUid','senderUsername','body','ciphertext','deleted','sentAt','clientSentAt'])
+          && request.resource.data.keys().hasOnly(['senderUid','senderUsername','body','ciphertext','deleted','sentAt','clientSentAt','keyGeneration'])
+          && currentChatKey(parentConversation(), request.resource.data.get('keyGeneration', 0))
           && request.resource.data.senderUid == request.auth.uid
           && request.resource.data.senderUsername is string
           // In a ticket the owner has a number for a name. Older apps still send the username, and the server replaces it.
@@ -1036,7 +1067,9 @@ service cloud.firestore {
             .hasOnly([request.auth.uid])
           && (!(request.auth.uid in request.resource.data.reactions)
             || (request.resource.data.reactions[request.auth.uid] is string
-              && request.resource.data.reactions[request.auth.uid].size() <= 200));
+              && request.resource.data.reactions[request.auth.uid].size() <= 200
+              && currentChatKey(parentConversation(), parentConversation().get('keyGeneration', 0))
+              && (parentConversation().get('keyGeneration', 0) == 0 || request.resource.data.reactions[request.auth.uid].matches('^' + string(parentConversation().keyGeneration) + ':[A-Za-z0-9+/=]+$'))));
         allow delete: if false;
       }
 
@@ -1065,10 +1098,11 @@ service cloud.firestore {
           && conversationParticipant(pictureChat())
           && pictureChat().get('type', '') != 'SUPPORT'
           && !pictureChat().keys().hasAny(['closedAt'])
-          && request.resource.data.keys().hasOnly(['ciphertext','updatedAt'])
+          && request.resource.data.keys().hasOnly(['ciphertext','updatedAt','keyGeneration'])
           && request.resource.data.ciphertext is string
           && request.resource.data.ciphertext.size() > 0
           && request.resource.data.ciphertext.size() <= 60000
+          && currentChatKey(pictureChat(), request.resource.data.get('keyGeneration', 0))
           && request.resource.data.updatedAt == request.time;
         allow delete: if owner(memberUid);
       }
@@ -1080,7 +1114,8 @@ service cloud.firestore {
           return get(/databases/$(database)/documents/conversations/$(conversationId)).data;
         }
         function validCallKey(data) {
-          return data.keys().hasOnly(['callKey','epoch','createdBy','keys','createdAt','expiresAt'])
+          return data.keys().hasOnly(['callKey','epoch','createdBy','keys','createdAt','expiresAt','keyGeneration'])
+            && currentChatKey(callChat(), data.get('keyGeneration', 0))
             && data.createdBy == request.auth.uid
             && data.callKey is string && data.callKey.matches('^[A-Za-z0-9-]{16,64}$')
             && data.epoch is int && data.epoch >= 0 && data.epoch < 1000
@@ -1107,7 +1142,10 @@ service cloud.firestore {
           return get(/databases/$(database)/documents/conversations/$(conversationId)).data;
         }
         function validDeviceRoomKey(data) {
-          return data.keys().hasOnly(['uid','deviceId','publicKey','wrappedKey','updatedAt'])
+          return data.keys().hasOnly(['uid','deviceId','publicKey','wrappedKey','updatedAt','keyGeneration'])
+            // A recovering device may copy the old active key while a change is pending, but never after activation.
+            && data.get('keyGeneration', 0) is int && data.get('keyGeneration', 0) >= 0
+            && data.get('keyGeneration', 0) == parentConversation().get('roomKeyGeneration', 0)
             && data.uid in parentConversation().participantIds
             && deviceKeyId == data.uid + '--' + data.deviceId
             && data.wrappedKey is string && data.wrappedKey.size() > 0 && data.wrappedKey.size() <= 1000;

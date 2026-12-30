@@ -231,7 +231,7 @@ function Inbox({ example }: { example: boolean }) {
   const returning = useRef(openChat);
   const identity = touring ? exampleIdentity : accounts.identity;
   const roomScope = conversation ? JSON.stringify([
-    identity?.uid, conversation.id, conversation.participantIds,
+    identity?.uid, conversation.id, conversation.participantIds, conversation.keyGeneration, conversation.roomKeyGeneration,
   ]) : "";
   const [room, setRoom] = useState<{ scope: string; key: CryptoKey } | null>(null);
   const roomKey = room?.scope === roomScope ? room.key : null;

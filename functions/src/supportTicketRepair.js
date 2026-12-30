@@ -1,3 +1,4 @@
+const {chatKeyChange} = require("./chatKeyGeneration");
 // Repairs server-owned ticket metadata created before numbered consultation chats.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {auth, db, FieldValue} = require("./firebaseAdminClient");
@@ -198,6 +199,7 @@ async function repairConversation(id) {
       friendshipId: id,
       staffUid,
       participantIds,
+      ...chatKeyChange(snapshot.data(), participantIds),
       participantUsernames,
       lastMessage: snapshot.get("lastMessage") || "",
       lastMessageId: snapshot.get("lastMessageId") || "",

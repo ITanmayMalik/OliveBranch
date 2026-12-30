@@ -97,17 +97,23 @@ class SecureChatRepository(
         val snapshot = firestore.collection("conversations").document(conversation.id).get(Source.SERVER).await()
         val participants = (snapshot.get("participantIds") as? List<*>)?.toSet() ?: return null
         if (uid !in participants || participants != conversation.participantIds.toSet()) return null
+        val generation = snapshot.getLong("roomKeyGeneration") ?: 0L
+        if (generation != (snapshot.getLong("keyGeneration") ?: 0L)) return null
         val roomKeys = snapshot.roomKeys().orEmpty()
         if (roomKeys.keys != participants || snapshot.participantPublicKeys()?.keys != participants) return null
         val accountEnvelope = roomKeys[uid] ?: return null
         val accountKey = withContext(Dispatchers.Default) {
             runCatching { KeyManager.unwrapFirstWithEnvelope(listOf(accountEnvelope)) }.getOrNull()
         }
-        if (accountKey != null) return accountKey
-        val deviceEnvelope = snapshot.reference.collection("deviceKeys")
-            .document("$uid--${KeyManager.deviceId()}").get(Source.SERVER).await().getString("wrappedKey") ?: return null
+        if (accountKey != null) return accountKey.copy(secretKey = restoreChatKey(accountKey.secretKey, generation, snapshot.getString("keyHistory").orEmpty()))
+        val device = snapshot.reference.collection("deviceKeys")
+            .document("$uid--${KeyManager.deviceId()}").get(Source.SERVER).await()
+        if ((device.getLong("keyGeneration") ?: 0L) != generation) return null
+        val deviceEnvelope = device.getString("wrappedKey") ?: return null
         return withContext(Dispatchers.Default) {
-            runCatching { KeyManager.unwrapFirstWithEnvelope(listOf(deviceEnvelope)) }.getOrNull()
+            runCatching { KeyManager.unwrapFirstWithEnvelope(listOf(deviceEnvelope)) }.getOrNull()?.let {
+                it.copy(secretKey = restoreChatKey(it.secretKey, generation, snapshot.getString("keyHistory").orEmpty()))
+            }
         }
     }
 
@@ -145,7 +151,8 @@ class SecureChatRepository(
                 return false
             }
         val participants = (snapshot.get("participantIds") as? List<*>).orEmpty()
-        return currentUid in participants && snapshot.accountRoomKeys()[currentUid] != null
+        return currentUid in participants && snapshot.accountRoomKeys()[currentUid] != null &&
+            (snapshot.getLong("accountRoomKeyGeneration") ?: 0L) == (snapshot.getLong("roomKeyGeneration") ?: 0L)
     }
 
     /**
@@ -172,7 +179,7 @@ class SecureChatRepository(
         val digest = if (device.getString("mgf1Digest") == "SHA-256") MGF1ParameterSpec.SHA256 else MGF1ParameterSpec.SHA1
         val wrapped = withContext(Dispatchers.Default) { KeyManager.wrapKey(roomKey, localKey, digest) }
         firestore.collection("conversations").document(conversation.id).collection("deviceKeys").document("$currentUid--$deviceId")
-            .set(mapOf("uid" to currentUid, "deviceId" to deviceId, "publicKey" to encoded, "wrappedKey" to wrapped, "updatedAt" to FieldValue.serverTimestamp()))
+            .set(mapOf("uid" to currentUid, "deviceId" to deviceId, "publicKey" to encoded, "wrappedKey" to wrapped, "keyGeneration" to roomKey.chatGeneration, "updatedAt" to FieldValue.serverTimestamp()))
             .await()
         return wrapped
     }
@@ -202,17 +209,18 @@ class SecureChatRepository(
         val snapshot = firestore.collection("conversations").document(conversationId).get(source).await()
         if (currentUid !in (snapshot.get("participantIds") as? List<*>).orEmpty()) return null
         val deviceId = KeyManager.deviceId()
-        val deviceKey = snapshot.reference.collection("deviceKeys")
-            .document("$currentUid--$deviceId").get(source).await().getString("wrappedKey")
+        val generation = snapshot.getLong("roomKeyGeneration") ?: 0L
+        val device = snapshot.reference.collection("deviceKeys").document("$currentUid--$deviceId").get(source).await()
+        val deviceKey = device.getString("wrappedKey").takeIf { (device.getLong("keyGeneration") ?: 0L) == generation }
         val candidates = listOfNotNull(deviceKey, snapshot.roomKeys().orEmpty()[currentUid])
         val local = runCatching { KeyManager.unwrapFirstWithEnvelope(candidates) }.getOrNull()
-        if (local != null) return local
-        val recovered = accountKeyset?.let { keyset ->
+        if (local != null) return local.copy(secretKey = restoreChatKey(local.secretKey, generation, snapshot.getString("keyHistory").orEmpty()))
+        val recovered = accountKeyset?.takeIf { (snapshot.getLong("accountRoomKeyGeneration") ?: 0L) == generation }?.let { keyset ->
             snapshot.accountRoomKeys()[currentUid]?.let { wrapper ->
                 runCatching { wrapper.unwrap(keyset) }.getOrNull()
             }
         } ?: return null
-        return KeyManager.UnwrappedKeyEnvelope("", recovered)
+        return KeyManager.UnwrappedKeyEnvelope("", restoreChatKey(recovered, generation, snapshot.getString("keyHistory").orEmpty()))
     }
 
     /**
@@ -235,49 +243,59 @@ class SecureChatRepository(
         val encryptedMessagesExist = !ref.collection("messages").limit(1).get(Source.SERVER).await().isEmpty
         val roomKey = firestore.runTransaction { transaction ->
             val snapshot = transaction.get(ref)
+            val participants = (snapshot.get("participantIds") as? List<*>).orEmpty().filterIsInstance<String>().toSet()
+            check(currentUid in participants && participants == conversation.participantIds.toSet()) { "Conversation membership changed" }
+            val active = snapshot.getLong("roomKeyGeneration") ?: 0L
+            val required = snapshot.getLong("keyGeneration") ?: 0L
+            check(required >= active)
             val savedKeys = snapshot.participantPublicKeys().orEmpty()
             val savedWrapped = snapshot.roomKeys().orEmpty()
-            val existingKey = locallyAvailableKey ?: savedWrapped[currentUid]?.let { wrapped ->
-                runCatching { KeyManager.unwrapKey(wrapped) }.getOrNull()
+            val existing = locallyAvailableKey?.takeIf { it.chatGeneration == active }
+                ?: savedWrapped[currentUid]?.let { wrapped -> runCatching {
+                    restoreChatKey(KeyManager.unwrapKey(wrapped), active, snapshot.getString("keyHistory").orEmpty())
+                }.getOrNull() }
+            val selected = when {
+                existing != null && required > active -> changeChatKey(existing, required)
+                existing != null -> existing
+                else -> {
+                    check(!encryptedMessagesExist && snapshot.getString("lastMessageId").orEmpty().isBlank()) {
+                        "An existing authorized device must share this conversation key."
+                    }
+                    restoreChatKey(EncryptionUtils.generateSymmetricKey(), required, "")
+                }
             }
-            if (existingKey == null) {
-                val hasMessageMetadata = snapshot.getString("lastMessageId").orEmpty().isNotBlank()
-                check(!encryptedMessagesExist && !hasMessageMetadata) {
-                    "An existing authorized device must share this conversation key."
+            if (required > active || existing == null || savedKeys != encodedPublicKeys || !savedWrapped.keys.containsAll(participants)) {
+                val wrapped = participantPublicKeys.mapValues { (uid, key) ->
+                    if (required == active && existing != null && savedKeys[uid] == encodedPublicKeys[uid])
+                        savedWrapped[uid] ?: KeyManager.wrapKey(selected, key)
+                    else KeyManager.wrapKey(selected, key)
                 }
-                val regenerated = EncryptionUtils.generateSymmetricKey()
-                val wrapped = participantPublicKeys.mapValues { (_, key) ->
-                    KeyManager.wrapKey(regenerated, key)
-                }
-                transaction.update(
-                    ref, mapOf(
-                        "roomKeys" to wrapped,
-                        "participantPublicKeys" to encodedPublicKeys,
-                        "updatedAt" to FieldValue.serverTimestamp(),
-                    )
+                val updates = mutableMapOf<String, Any>(
+                    "roomKeys" to wrapped, "participantPublicKeys" to encodedPublicKeys,
+                    "roomKeyGeneration" to required,
+                    "keyHistory" to (selected as? HistoryRoomKey)?.encryptedHistory.orEmpty(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
                 )
-                regenerated
-            } else if (
-                savedKeys == encodedPublicKeys &&
-                savedWrapped.keys.containsAll(conversation.participantIds)
-            ) {
-                existingKey
-            } else {
-                // Rewrap the same AES key for new participants and changed device keys.
-                val updatedWrapped = participantPublicKeys.mapValues { (uid, publicKey) ->
-                    if (savedKeys[uid] == encodedPublicKeys[uid]) savedWrapped[uid]
-                        ?: KeyManager.wrapKey(existingKey, publicKey)
-                    else KeyManager.wrapKey(existingKey, publicKey)
+                if (required > active) {
+                    val recovery = participants.mapNotNull { uid ->
+                        val directory = transaction.get(firestore.collection("accountKeyDirectories").document(uid))
+                        if (!directory.exists()) {
+                            check(snapshot.accountRoomKeys()[uid] == null) { "Account recovery directory unavailable" }
+                            return@mapNotNull null
+                        }
+                        check(directory.getString("ownerUid") == uid)
+                        uid to AccountKeysetWrappedKey(
+                            directory.getString("keyId").orEmpty(), directory.getLong("epoch") ?: 0L,
+                            directory.getString("algorithm").orEmpty(),
+                            KeyManager.wrapForAccountKeyset(selected, KeyManager.decodePublicKey(directory.getString("publicKey").orEmpty())),
+                        ).toMap()
+                    }.toMap()
+                    updates["accountRoomKeys"] = recovery
+                    updates["accountRoomKeyGeneration"] = required
                 }
-                transaction.update(
-                    ref, mapOf(
-                        "roomKeys" to updatedWrapped,
-                        "participantPublicKeys" to encodedPublicKeys,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
-                existingKey
+                transaction.update(ref, updates)
             }
+            selected
         }.await()
         shareWithRegisteredDevices(conversation, roomKey)
         return roomKey
@@ -318,6 +336,7 @@ class SecureChatRepository(
                         mapOf(
                             "uid" to uid,
                             "deviceId" to deviceId,
+                            "keyGeneration" to roomKey.chatGeneration,
                             "publicKey" to encoded,
                             "wrappedKey" to KeyManager.wrapKey(roomKey, publicKey, digest),
                             "updatedAt" to FieldValue.serverTimestamp(),
@@ -378,12 +397,16 @@ class SecureChatRepository(
             check(participants == conversation.participantIds.toSet()) {
                 "Conversation membership changed during key distribution."
             }
-            val retained = snapshot.accountRoomKeys().filterKeys { it in participants }.toMutableMap()
+            check((snapshot.getLong("keyGeneration") ?: 0L) == roomKey.chatGeneration &&
+                (snapshot.getLong("roomKeyGeneration") ?: 0L) == roomKey.chatGeneration) { "Conversation key changed" }
+            val retained = (if ((snapshot.getLong("accountRoomKeyGeneration") ?: 0L) == roomKey.chatGeneration)
+                snapshot.accountRoomKeys() else emptyMap()).filterKeys { it in participants }.toMutableMap()
             retained.putAll(wrappers)
             transaction.update(
                 reference,
                 mapOf(
                     "accountRoomKeys" to retained.mapValues { it.value.toMap() },
+                    "accountRoomKeyGeneration" to roomKey.chatGeneration,
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
             )
@@ -403,6 +426,31 @@ class SecureChatRepository(
         roomKey: SecretKey
     ) {
         deliver(prepareOutgoingMessage(conversationId, sender, text, roomKey))
+    }
+
+    /** Re-encrypts an unsent record only after the server confirms its old attempt was never accepted. */
+    internal suspend fun refreshOutgoing(outgoing: OutgoingMessage): OutgoingMessage {
+        val reference = firestore.collection("conversations").document(outgoing.conversationId)
+        val snapshot = reference.get(Source.SERVER).await()
+        if (outgoing.ownerUid !in (snapshot.get("participantIds") as? List<*>).orEmpty()) {
+            throw MessageDeliveryRejected("PERMISSION_DENIED")
+        }
+        val required = snapshot.getLong("keyGeneration") ?: 0L
+        val active = snapshot.getLong("roomKeyGeneration") ?: 0L
+        if (required == outgoing.keyGeneration && active == required) return outgoing
+        val saved = reference.collection("messages").document(outgoing.id).get(Source.SERVER).await()
+        if (saved.exists()) {
+            if (!existingMessageMatches(saved.getString("senderUid"), saved.getString("ciphertext"), saved.getLong("clientSentAt"), outgoing)) {
+                throw MessageDeliveryRejected("IDEMPOTENCY_CONFLICT")
+            }
+            return outgoing
+        }
+        check(required == active) { "Conversation key change pending" }
+        val key = roomKeyAccess(outgoing.conversationId, outgoing.ownerUid, Source.SERVER)?.secretKey
+            ?: error("Conversation key unavailable")
+        check(key.chatGeneration == required) { "Conversation key changed" }
+        val body = EncryptionUtils.decryptText(outgoing.ciphertext, key.atGeneration(outgoing.keyGeneration))
+        return outgoing.copy(ciphertext = EncryptionUtils.encryptText(body, key), keyGeneration = key.chatGeneration)
     }
 
     /**
@@ -433,6 +481,7 @@ class SecureChatRepository(
                 "senderUid" to outgoing.ownerUid,
                 "senderUsername" to (ticketName ?: outgoing.senderUsername),
                 "ciphertext" to outgoing.ciphertext,
+                "keyGeneration" to outgoing.keyGeneration,
                 "deleted" to false,
                 "sentAt" to FieldValue.serverTimestamp(),
                 "clientSentAt" to outgoing.clientSentAt,
@@ -482,6 +531,7 @@ class SecureChatRepository(
                             ?: row.getLong("clientSentAt") ?: 0L,
                         deleted = row.getBoolean("deleted") ?: false,
                         reactions = row.get("reactions").cloudStringMap().orEmpty(),
+                        keyGeneration = row.getLong("keyGeneration") ?: 0L,
                     )
                 }
                 delivery = deliveryScope.launch {
@@ -517,7 +567,7 @@ class SecureChatRepository(
         val result = messages.map { message ->
             val body = if (message.deleted) "" else runCatching {
                 require(message.ciphertext.isNotBlank()) { "Missing encrypted message body" }
-                EncryptionUtils.decryptText(message.ciphertext, roomKey)
+                EncryptionUtils.decryptText(message.ciphertext, roomKey.atGeneration(message.keyGeneration))
             }.onSuccess { opened = true }.getOrElse {
                 failure = it
                 ""
@@ -531,7 +581,7 @@ class SecureChatRepository(
                 unsent = message.deleted,
                 // A reaction that cannot be opened is dropped rather than hiding the chat.
                 reactions = if (message.deleted) emptyMap() else message.reactions.mapNotNull { (uid, value) ->
-                    runCatching { uid to EncryptionUtils.decryptText(value, roomKey) }.getOrNull()
+                    runCatching { uid to decryptChatReaction(value, roomKey, message.keyGeneration) }.getOrNull()
                 }.toMap(),
             )
         }
@@ -550,7 +600,7 @@ class SecureChatRepository(
         firestore.collection("conversations").document(conversationId).collection("messages").document(messageId)
             .update(
                 "reactions.$currentUid",
-                reaction?.let { EncryptionUtils.encryptText(it, roomKey) } ?: FieldValue.delete(),
+                reaction?.let { "${roomKey.chatGeneration}:" + EncryptionUtils.encryptText(it, roomKey) } ?: FieldValue.delete(),
             ).await()
     }
 

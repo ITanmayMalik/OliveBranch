@@ -1,3 +1,4 @@
+import { chatKeyGeneration } from "./ChatKeyHistory";
 // Web safe-app users: lists and decrypts documents authorized for the signed-in account.
 import {
   collection,
@@ -479,6 +480,7 @@ export async function prepareVoiceMessage(
     conversationId: conversation.id,
     messageId: crypto.randomUUID(),
     ciphertext: await encryptChatMessage(`SHARED_VOICE:${mediaId}`, roomKey),
+    keyGeneration: chatKeyGeneration(roomKey),
     clientSentAt: Date.now(),
   };
 }

@@ -562,6 +562,8 @@ exports.mediaShareInChat = onCall(options, async (request) => {
   const messageId = string(data?.messageId, "messageId", 128);
   const ciphertext = string(data?.ciphertext, "ciphertext", 12000);
   const clientSentAt = data?.clientSentAt;
+  const keyGeneration = data?.keyGeneration ?? 0;
+  if (!Number.isSafeInteger(keyGeneration) || keyGeneration < 0) throw new HttpsError("invalid-argument", "Invalid chat key generation");
   const recipients = recipientList(data?.recipientUids, null, uid, "recipientUids");
   if (!recipients.length || !Number.isSafeInteger(clientSentAt) || clientSentAt < 0 ||
       [mediaId, conversationId, messageId].some(id => !/^[A-Za-z0-9_-]+$/.test(id))) {
@@ -588,6 +590,9 @@ exports.mediaShareInChat = onCall(options, async (request) => {
         throw new HttpsError("already-exists", "This message ID is already in use.");
       }
       return;
+    }
+    if (keyGeneration !== (conversation.get("keyGeneration") ?? 0) || keyGeneration !== (conversation.get("roomKeyGeneration") ?? 0)) {
+      throw new HttpsError("failed-precondition", "Conversation key changed. Reopen this chat before sending.");
     }
     if (conversation.get("closedAt") || recipients.length !== participants.length - 1 ||
         recipients.some(id => !participants.includes(id))) {
@@ -638,6 +643,7 @@ exports.mediaShareInChat = onCall(options, async (request) => {
       senderUid: uid,
       senderUsername,
       ciphertext,
+      keyGeneration,
       clientSentAt,
       deleted: false,
       sentAt: FieldValue.serverTimestamp(),

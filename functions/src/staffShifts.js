@@ -1,3 +1,4 @@
+const {chatKeyChange} = require("./chatKeyGeneration");
 // Support staff and ticket owners: runs shifts, clock-outs, and handing an open chat to another staff member.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onDocumentWritten} = require("firebase-functions/v2/firestore");
@@ -234,7 +235,7 @@ async function requestNewStaff(reference, caller) {
     const participantUsernames = {...chat.participantUsernames, [selected.uid]: selected.username};
     delete participantUsernames[previousUid];
     const update = {
-      staffUid: selected.uid, participantIds, participantUsernames,
+      staffUid: selected.uid, participantIds, participantUsernames, ...chatKeyChange(chat, participantIds),
       ...clearedFlags(), updatedAt: FieldValue.serverTimestamp(),
     };
     for (const field of KEY_FIELDS) {

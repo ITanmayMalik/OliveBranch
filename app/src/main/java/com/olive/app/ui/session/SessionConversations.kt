@@ -26,6 +26,11 @@ import com.olive.app.data.messaging.MessageSendWorker
 import com.olive.app.data.messaging.OutgoingMessage
 import com.olive.app.data.messaging.canDiscardFailedMessage
 import com.olive.app.data.messaging.canManuallyRetryMessage
+import com.olive.app.data.messaging.atGeneration
+import com.olive.app.data.messaging.withRoomKey
+import com.olive.app.data.messaging.HistoryRoomKey
+import com.olive.app.data.messaging.chatGeneration
+import com.olive.app.data.messaging.restoreChatKey
 import com.olive.app.security.KeyManager
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -217,7 +222,7 @@ internal class SessionConversations(
                     val secure = checkNotNull(secureChatRepository)
                     val cached = withContext(Dispatchers.IO) { runCatching { readCachedAccess(uid, conversation.id) }.getOrNull() }
                     if (cached != null && isCurrentConversation(conversation.id, token)) {
-                        val cachedKey = runCatching { KeyManager.unwrapKey(cached.wrappedRoomKey) }.getOrNull()
+                        val cachedKey = runCatching { restoreChatKey(KeyManager.unwrapKey(cached.wrappedRoomKey), cached.conversation.roomKeyGeneration, cached.conversation.keyHistory) }.getOrNull()
                         if (cachedKey != null) {
                             val messages = withContext(Dispatchers.Default) { secure.decryptMessages(cached.messages, cachedKey) }
                             if (isCurrentConversation(conversation.id, token)) {
@@ -289,7 +294,7 @@ internal class SessionConversations(
                 val onlineKey = secureSharing.roomKey(conversation)
                 val wrapped = secure.wrappedRoomKey(conversation.id, uid)
                     ?: error("Wrapped room key unavailable")
-                saveCachedAccess(uid, conversation, wrapped)
+                saveCachedAccess(uid, conversation, wrapped, onlineKey)
                 onlineKey
             } ?: run {
                 // The short cached-open limit can cut off sharing the key with a new member, so finish it separately.
@@ -304,7 +309,7 @@ internal class SessionConversations(
             }
             try {
                 val cached = withContext(Dispatchers.IO) { readCachedAccess(uid, conversation.id) }
-                val offlineKey = KeyManager.unwrapKey(cached.wrappedRoomKey)
+                val offlineKey = restoreChatKey(KeyManager.unwrapKey(cached.wrappedRoomKey), cached.conversation.roomKeyGeneration, cached.conversation.keyHistory)
                 val messages = withContext(Dispatchers.Default) { secure.decryptMessages(cached.messages, offlineKey) }
                 if (isCurrentConversation(conversation.id, token)) remoteChatMessages = messages
                 offlineKey
@@ -314,7 +319,7 @@ internal class SessionConversations(
                 val wrapped = runCatching { secure.wrappedRoomKey(conversation.id, uid) }
                     .onFailure { if (it is CancellationException) throw it }
                     .getOrNull()
-                wrapped?.let { saveCachedAccess(uid, conversation, it) }
+                wrapped?.let { saveCachedAccess(uid, conversation, it, recoveredKey) }
                 recoveredKey
             }
         }
@@ -406,9 +411,12 @@ internal class SessionConversations(
      * @param conversation The chat metadata to cache.
      * @param wrapped The room key wrapped for this device.
      */
-    private suspend fun saveCachedAccess(uid: String, conversation: ChatConversation, wrapped: String) {
+    private suspend fun saveCachedAccess(uid: String, conversation: ChatConversation, wrapped: String, key: SecretKey? = null) {
         withContext(Dispatchers.IO) {
-            runtime.chatCache.saveAccess(uid, conversation, wrapped, KeyManager.deviceId(), System.currentTimeMillis())
+            runtime.chatCache.saveAccess(uid, if (key == null) conversation else conversation.copy(
+                keyGeneration = key.chatGeneration, roomKeyGeneration = key.chatGeneration,
+                keyHistory = (key as? HistoryRoomKey)?.encryptedHistory.orEmpty(),
+            ), wrapped, KeyManager.deviceId(), System.currentTimeMillis())
         }
     }
 
@@ -573,7 +581,7 @@ internal class SessionConversations(
                         id = pending.id,
                         senderUid = pending.ownerUid,
                         senderUsername = pending.senderUsername,
-                        body = EncryptionUtils.decryptText(pending.ciphertext, roomKey),
+                        body = EncryptionUtils.decryptText(pending.ciphertext, roomKey.atGeneration(pending.keyGeneration)),
                         sentAt = pending.clientSentAt,
                         deliveryStatus = pending.status,
                         deliveryFailureCode = pending.failureCode,
@@ -645,12 +653,13 @@ internal class SessionConversations(
                         try {
                             val wrapped = secure.wrappedRoomKey(conversation.id, ownerUid)
                                 ?: throw ChatCacheException("Wrapped room key unavailable")
-                            val confirmedKey = KeyManager.unwrapKey(wrapped)
+                            val confirmedKey = secure.existingRoomKey(conversation.id, ownerUid) ?: error("Conversation key unavailable")
+                            check(KeyManager.unwrapKey(wrapped).encoded.contentEquals(confirmedKey.encoded))
                             withContext(Dispatchers.IO) {
                                 chatCache.saveAccess(
                                     ownerUid,
-                                    state.activeConversation?.takeIf { it.id == conversation.id }
-                                        ?: conversation,
+                                    (state.activeConversation?.takeIf { it.id == conversation.id }
+                                        ?: conversation).withRoomKey(confirmedKey),
                                     wrapped,
                                     KeyManager.deviceId(),
                                     System.currentTimeMillis(),

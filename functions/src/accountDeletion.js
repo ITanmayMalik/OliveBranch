@@ -1,3 +1,4 @@
+const {chatKeyChange} = require("./chatKeyGeneration");
 // All account roles: deletes an account and its stored records on request.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onSchedule} = require("firebase-functions/v2/scheduler");
@@ -113,7 +114,7 @@ async function releaseConversations(uid, {workOnly = false, leaveClosed = false}
         transaction.update(chat.ref, {participantIds: others});
         return;
       }
-      const update = {participantIds: others, updatedAt: FieldValue.serverTimestamp()};
+      const update = {participantIds: others, ...chatKeyChange(data, others), updatedAt: FieldValue.serverTimestamp()};
       for (const field of ["participantUsernames", "roomKeys", "participantPublicKeys", "accountRoomKeys"]) {
         if (Object.hasOwn(data[field] || {}, uid)) {
           update[field] = {...data[field]};

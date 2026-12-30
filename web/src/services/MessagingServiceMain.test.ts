@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import * as chat from "./MessagingService";
+import {decryptChatMessage, chatKeyGeneration} from "./ChatKeyHistory";
 import type { Identity } from "../domain/DomainModels";
 
 const f = vi.hoisted(() => ({
@@ -21,7 +22,7 @@ vi.mock("firebase/firestore", () => {
   const snapshot = (ref: any) => ({exists: () => f.records.has(ref.path), data: () => f.records.get(ref.path), get: (key: string) => f.records.get(ref.path)?.[key]});
   const batch = () => ({
     set: (ref: any, value: any) => f.writes.push(["set", ref.path, value]),
-    update: (ref: any, value: any) => f.writes.push(["update", ref.path, value]),
+    update: (ref: any, value: any) => {f.writes.push(["update", ref.path, value]); f.records.set(ref.path, {...f.records.get(ref.path), ...value});},
     delete: (ref: any) => f.writes.push(["delete", ref.path]),
     commit: async () => {if (f.failCommit) throw new Error("offline");},
   });
@@ -236,4 +237,44 @@ it("uses the surviving browser envelope after all conversation key maps are clea
   const plain = await crypto.subtle.decrypt({name: "AES-GCM", iv}, recovered, encrypted);
   expect(new TextDecoder().decode(plain)).toBe("Earlier words");
   expect(f.writes.filter(([method, path]) => method === "update" && path === "conversations/chat")).toEqual([]);
+});
+
+it("changes the key once for a departure, keeps both histories readable and excludes the earlier key", async () => {
+  const peer = await chat.messageDevice("friend");
+  f.records.set("messageDirectory/buddy", {uid: "friend", publicKey: peer.publicKey});
+  f.records.set("conversations/chat", {participantIds: ["owner", "friend"]});
+  const old = await chat.roomKey("chat", current, conversation());
+  const earlier = await chat.encryptChatMessage("Earlier words", old);
+  f.records.set("conversations/chat", {...f.records.get("conversations/chat"), keyGeneration: 1, lastMessageId: "m1"});
+  f.hasMessages = true;
+  const fresh = await chat.roomKey("chat", current, conversation());
+  expect(chatKeyGeneration(fresh)).toBe(1);
+  const later = await chat.encryptChatMessage("After removal", fresh);
+  expect(await decryptChatMessage(earlier, fresh, 0)).toBe("Earlier words");
+  await expect(decryptChatMessage(later, old, 1)).rejects.toThrow();
+  const reopened = await chat.roomKey("chat", current, conversation());
+  expect(await decryptChatMessage(earlier, reopened, 0)).toBe("Earlier words");
+  expect(await decryptChatMessage(later, reopened, 1)).toBe("After removal");
+  expect(f.records.get("conversations/chat").roomKeyGeneration).toBe(1);
+});
+
+it("atomically publishes a fresh account recovery envelope with the new history key", async () => {
+  const peer = await chat.messageDevice("friend");
+  f.records.set("messageDirectory/buddy", {uid: "friend", publicKey: peer.publicKey});
+  const pair = await crypto.subtle.generateKey({name: "RSA-OAEP", modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: "SHA-256"}, true, ["encrypt", "decrypt"]);
+  const publicKey = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey("spki", pair.publicKey))));
+  f.records.set("accountKeyDirectories/owner", {ownerUid: "owner", keyId: "123e4567-e89b-12d3-a456-426614174000", epoch: 1, algorithm: "RSA-OAEP-256", publicKey});
+  f.records.set("conversations/chat", {participantIds: ["owner", "friend"]});
+  const old = await chat.roomKey("chat", current, conversation());
+  const earlier = await chat.encryptChatMessage("Recover earlier", old);
+  f.records.set("conversations/chat", {...f.records.get("conversations/chat"), keyGeneration: 1, lastMessageId: "m1"});
+  await chat.roomKey("chat", current, conversation());
+  const value = f.records.get("conversations/chat");
+  expect(value.accountRoomKeyGeneration).toBe(1);
+  const wrapped = Uint8Array.from(atob(value.accountRoomKeys.owner.wrappedKey), c => c.charCodeAt(0));
+  const raw = new Uint8Array(await crypto.subtle.decrypt("RSA-OAEP", pair.privateKey, wrapped));
+  const {restoreChatKey} = await import("./ChatKeyHistory");
+  const recovered = await restoreChatKey(raw, 1, value.keyHistory);
+  expect(await decryptChatMessage(earlier, recovered, 0)).toBe("Recover earlier");
+  raw.fill(0);
 });

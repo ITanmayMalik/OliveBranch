@@ -1,6 +1,6 @@
 # Safety behavior and limits
 
-This is a source-code record, not a claim that a production deployment or real phone has been verified. The repository and its deployment may differ. Checked against the safety-fix commits through Item 26 (`87979ee7`).
+This is a source-code record, not a claim that a production deployment or real phone has been verified. The repository and its deployment may differ. Checked against the safety-fix commits through Item 26 and its history-preserving key-change follow-up.
 
 ## Entry, roles and platforms
 
@@ -44,7 +44,7 @@ OPAQUE protects the recovery exchange and wrapped recovery key, while Firebase A
 
 Live calls are Android only; web supports encrypted voice notes. Android calls are encrypted end to end using a key distributed through the encrypted chat. Servers still see who called, when and for how long. The call server verifies chat membership and supplies caller names; it blocks clients without call encryption. The server needs Firestore read access. Active removal from an already-running call and the one-hour token lifetime remain a separate unresolved gap. See `CallEncryption.kt`, `website/voip-library/src/server.js` and `src/livekit.js`.
 
-Owners alone can add readers to shared notes/files. Revoking removes each current reader's envelopes, but cannot erase plaintext or keys already copied to a device. Web unsend currently leaves the underlying note/file grant, and Android unsend can miss recipients who already left; do not promise that unsend recalls every copy. Item 26 preserves the established chat key during consultation changes and removes the leaver's server envelopes. Recovery requires a surviving original key. A separate approved key-change implementation is required for cryptographic exclusion from future ciphertext.
+Owners alone can add readers to shared notes/files. Revoking removes each current reader's envelopes, but cannot erase plaintext or keys already copied to a device. Web unsend currently leaves the underlying note/file grant, and Android unsend can miss recipients who already left; do not promise that unsend recalls every copy. Item 26 preserves the established chat key during consultation changes and removes the leaver's server envelopes. Recovery requires a surviving original key. The follow-up changes the send key after membership removal, keeps earlier keys in an encrypted history bundle, and blocks stale sends until activation. Opening an existing chat in a current client enrolls it once so keys known by members removed before this release are replaced too. This cannot erase old plaintext/keys or disconnect an existing call. See `docs/CHAT-KEY-CHANGES.md`.
 
 ## Changes checked in commits and code
 

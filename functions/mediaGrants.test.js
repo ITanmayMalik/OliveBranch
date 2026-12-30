@@ -244,3 +244,16 @@ test("a plan document opened by assigned staff is recorded before the file is ha
   await assert.rejects(f.api.mediaDownloadTicket(staff), /log unavailable/);
   assert.equal(f.calls.length, signed);
 });
+
+
+test("attachment publishing refuses a stale key before granting access and accepts the current generation", async () => {
+ const f = prepared(); direct(f);
+ Object.assign(f.records.get("conversations/chat"), {keyGeneration: 1, roomKeyGeneration: 0});
+ await assert.rejects(f.api.mediaShareInChat(request("owner", share)), {code: "failed-precondition"});
+ await assert.rejects(f.api.mediaShareInChat(request("owner", {...share, keyGeneration: 1})), {code: "failed-precondition"});
+ assert.equal(f.records.has("conversations/chat/messages/message"), false);
+ Object.assign(f.records.get("conversations/chat"), {roomKeyGeneration: 1});
+ await assert.rejects(f.api.mediaShareInChat(request("owner", share)), {code: "failed-precondition"});
+ await f.api.mediaShareInChat(request("owner", {...share, keyGeneration: 1}));
+ assert.equal(f.records.get("conversations/chat/messages/message").keyGeneration, 1);
+});

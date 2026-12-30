@@ -30,7 +30,7 @@ internal class ChatAvatarRepository(
         }
         val sealed = EncryptionUtils.encryptText(Base64.getEncoder().encodeToString(picture), roomKey)
         require(sealed.length <= MAX_AVATAR_CIPHERTEXT) { "Picture is too large" }
-        document.set(mapOf("ciphertext" to sealed, "updatedAt" to FieldValue.serverTimestamp())).await()
+        document.set(mapOf("ciphertext" to sealed, "keyGeneration" to roomKey.chatGeneration, "updatedAt" to FieldValue.serverTimestamp())).await()
     }
 
     /** Reads the pictures of one chat by member uid. A picture that cannot be opened is left out. */
@@ -38,7 +38,7 @@ internal class ChatAvatarRepository(
         avatars(conversationId).get().await().documents.mapNotNull { row ->
             val sealed = row.getString("ciphertext") ?: return@mapNotNull null
             runCatching {
-                row.id to Base64.getDecoder().decode(EncryptionUtils.decryptText(sealed, roomKey))
+                row.id to Base64.getDecoder().decode(EncryptionUtils.decryptText(sealed, roomKey.atGeneration(row.getLong("keyGeneration") ?: 0L)))
             }.getOrNull()
         }.toMap()
 }

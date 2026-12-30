@@ -143,6 +143,7 @@ class FirestoreCallKeys(
                 row,
                 mapOf(
                     "callKey" to callKey, "epoch" to epoch, "createdBy" to uid, "keys" to copies,
+                    "keyGeneration" to lock.chatGeneration,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "expiresAt" to Timestamp(Date(System.currentTimeMillis() + KEY_LIFETIME_MILLIS)),
                 ),
@@ -199,7 +200,7 @@ internal fun openCallKey(
     unwrap: (String) -> SecretKey = { KeyManager.unwrapKey(it) },
 ): VoipCallKey? = runCatching {
     val epoch = checkNotNull(row.getLong("epoch")).toInt()
-    val body = JSONObject(EncryptionUtils.decryptText(row.get("keys").cloudStringMap().orEmpty().getValue(device), chatKey))
+    val body = JSONObject(EncryptionUtils.decryptText(row.get("keys").cloudStringMap().orEmpty().getValue(device), chatKey.atGeneration(row.getLong("keyGeneration") ?: 0L)))
     check(body.getString("callKey") == callKey && body.getInt("epoch") == epoch && body.getString("device") == device)
     VoipCallKey(epoch, Base64.getEncoder().encodeToString(unwrap(body.getString("wrapped")).encoded))
 }.getOrNull()

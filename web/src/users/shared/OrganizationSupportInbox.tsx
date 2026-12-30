@@ -71,7 +71,7 @@ export default function OrganizationSupportInbox() {
   const [selected, setSelected] = useState<Conversation | null>(null);
   const [history, setHistory] = useState<{ ticketId: string; messages: Message[] } | null>(null);
   const messages = history && history.ticketId === selected?.id ? history.messages : noMessages;
-  const roomScope = selected ? JSON.stringify([identity?.uid, selected.id, selected.participantIds]) : "";
+  const roomScope = selected ? JSON.stringify([identity?.uid, selected.id, selected.participantIds, selected.keyGeneration, selected.roomKeyGeneration]) : "";
   const [room, setRoom] = useState<{ scope: string; key: CryptoKey } | null>(null);
   const roomKey = room?.scope === roomScope ? room.key : null;
   const [drafts, setDrafts] = useKeptWhileLocked<Record<string, string>>("ticket-drafts", {});

@@ -418,6 +418,11 @@ class MessagingRepository(
         return Friend(friendshipId, friendUid, friendUsername)
     }
 
+    /** Enrolls old chats in history-preserving key changes before a current client sends. */
+    suspend fun prepareChatKeyChange(conversationId: String) {
+        FirebaseFunctions.getInstance("northamerica-northeast1").getHttpsCallable("conversationPrepareKeyChange").call(mapOf("conversationId" to conversationId)).await()
+    }
+
     /**
      * Converts a Firestore chat record into the app conversation model.
      */
@@ -450,6 +455,9 @@ class MessagingRepository(
             (row.get("staffClockedOutAt") as? Number)?.toLong() ?: 0L,
             row.getString("staffHandoverChoice").orEmpty(),
             row.getTimestamp("createdAt")?.toDate()?.time ?: 0L,
+            row.getLong("keyGeneration") ?: 0L,
+            row.getLong("roomKeyGeneration") ?: 0L,
+            row.getString("keyHistory").orEmpty(),
         )
     }
 
@@ -960,12 +968,16 @@ internal class ChatAccountAccessRecovery(
                         check(currentUid in participants && participants == conversation.participantIds.toSet()) {
                             "Conversation membership changed"
                         }
-                        val currentDevice = reference.collection("deviceKeys")
-                            .document("$currentUid--$deviceId")
-                        currentDevice.get(Source.SERVER).await().getString("wrappedKey")
-                            ?.takeIf(::opens)?.let { existing ->
-                                return@runCatching RecoveredChatAccess(conversation, existing)
-                            }
+                        val active = snapshot.getLong("roomKeyGeneration") ?: 0L
+                        val recoveredConversation = conversation.copy(
+                            keyGeneration = snapshot.getLong("keyGeneration") ?: 0L,
+                            roomKeyGeneration = active, keyHistory = snapshot.getString("keyHistory").orEmpty(),
+                        )
+                        val currentDevice = reference.collection("deviceKeys").document("$currentUid--$deviceId")
+                        val current = currentDevice.get(Source.SERVER).await()
+                        current.getString("wrappedKey")?.takeIf { (current.getLong("keyGeneration") ?: 0L) == active }
+                            ?.takeIf(::opens)?.let { existing -> return@runCatching RecoveredChatAccess(recoveredConversation, existing) }
+                        check((snapshot.getLong("accountRoomKeyGeneration") ?: 0L) == active) { "Current account recovery key unavailable" }
                         val roomKey = checkNotNull(snapshot.accountRecoveryKeys()[currentUid]).unwrap(keyset)
                         val username = checkNotNull(conversation.participantUsernames[currentUid])
                             .trim().lowercase()
@@ -987,10 +999,11 @@ internal class ChatAccountAccessRecovery(
                                 "deviceId" to deviceId,
                                 "publicKey" to encodedLocalKey,
                                 "wrappedKey" to wrapped,
+                                "keyGeneration" to (snapshot.getLong("roomKeyGeneration") ?: 0L),
                                 "updatedAt" to FieldValue.serverTimestamp(),
                             ),
                         ).await()
-                        RecoveredChatAccess(conversation, wrapped)
+                        RecoveredChatAccess(recoveredConversation, wrapped)
                     }
                 }
             }

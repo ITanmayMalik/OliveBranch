@@ -899,6 +899,7 @@ class MediaRepository(
                 "conversationId" to outgoing.conversationId,
                 "messageId" to outgoing.id,
                 "ciphertext" to outgoing.ciphertext,
+                "keyGeneration" to outgoing.keyGeneration,
                 "clientSentAt" to outgoing.clientSentAt,
                 "recipientUids" to recipientUids,
                 "wrappedKeys" to wrappedKeys,

@@ -42,6 +42,7 @@ class SecureChatRepositorySdkTest {
             val extra = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair().public
             val expanded = conversation.copy(participantIds = conversation.participantIds + "new",
                 participantUsernames = conversation.participantUsernames + ("new" to "new_fixture"))
+            transport.records["conversations/chat"] = transport.records.getValue("conversations/chat") + ("participantIds" to expanded.participantIds)
             val updated = repository.ensureRoomKey(expanded, "owner", mapOf("owner" to own, "friend" to peer, "new" to extra))
             assertArrayEquals(key.encoded, updated.encoded)
             assertEquals(setOf("owner", "friend", "new"), (transport.records.getValue("conversations/chat")["roomKeys"] as Map<*, *>).keys)

@@ -49,6 +49,7 @@ Object.assign(exports, require("./src/checkIns"));
 Object.assign(exports, require("./src/connections"));
 Object.assign(exports, require("./src/liveLocationExpiry"));
 Object.assign(exports, require("./src/nutritionFoods"));
+exports.conversationPrepareKeyChange = require("./src/conversationKeyPreparation").conversationPrepareKeyChange;
 const syncInvalidations = require("./src/syncInvalidations");
 Object.entries(syncInvalidations).filter(([name]) => name !== "_test" && name !== "invalidate")
     .forEach(([name, value]) => { exports[name] = value; });

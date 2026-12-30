@@ -3,11 +3,11 @@
   "title": "Backend and VoIP API Classes and Functions",
   "intro": "Reference documentation covering deployed Firebase Cloud Functions (`functions/index.js`), helper modules (`functions/src/`), admin/maintenance scripts (`functions/scripts/`), and the VoIP Signaling API (`website/voip-library/src/`).",
   "stats": {
-    "files": 45,
+    "files": 46,
     "groups": 4,
     "types": 24,
-    "functions": 313,
-    "deployedExports": 68
+    "functions": 314,
+    "deployedExports": 69
   },
   "groups": [
     {
@@ -2116,6 +2116,44 @@
               ],
               "returnType": "Promise<void>",
               "returns": ""
+            }
+          ]
+        },
+        {
+          "fileName": "conversationKeyPreparation.js",
+          "path": "functions/src/conversationKeyPreparation.js",
+          "packageName": "functions/src",
+          "summary": "Enrolls existing open chats in history-preserving send-key generations.",
+          "types": [],
+          "functions": [
+            {
+              "entryKind": "function",
+              "name": "conversationPrepareKeyChange",
+              "qualifiedName": "conversationPrepareKeyChange",
+              "enclosingType": "",
+              "badges": [
+                "HTTPS Callable",
+                "App Check"
+              ],
+              "isDeployed": true,
+              "description": "A current member enrolls an open chat once. The server requires a fresh key while preserving old envelopes for client-side history recovery; clients cannot advance the generation directly.",
+              "syntax": "exports.conversationPrepareKeyChange = onCall(...)",
+              "params": [
+                {
+                  "name": "request.auth",
+                  "type": "AuthData (Firebase)",
+                  "defaultValue": "",
+                  "description": "Current authenticated chat member."
+                },
+                {
+                  "name": "data.conversationId",
+                  "type": "string",
+                  "defaultValue": "",
+                  "description": "Existing chat to prepare."
+                }
+              ],
+              "returnType": "Promise<object>",
+              "returns": "Required keyGeneration; the client completes the key change before sending."
             }
           ]
         }
