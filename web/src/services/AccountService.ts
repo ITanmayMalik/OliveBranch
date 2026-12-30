@@ -58,30 +58,10 @@ export async function firebase() {
   await cloud.authReady;
   return cloud;
 }
-async function signinDeviceId(): Promise<string> {
-  const db = await database;
-  const existing = await db.get("device", "signin-device-id");
-  if (typeof existing === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(existing)) {
-    return existing;
-  }
-  const bytes = crypto.getRandomValues(new Uint8Array(18));
-  let binary = "";
-  bytes.forEach((b) => (binary += String.fromCharCode(b)));
-  const created = btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-  await db.put("device", created, "signin-device-id");
-  return created;
-}
-async function recordWebSignIn(registerOnly: boolean): Promise<void> {
+async function recordWebSignIn(uid: string, registerOnly: boolean): Promise<void> {
   if (!cloudMode) return;
   try {
-    const { functions } = await firebase();
-    const { httpsCallable } = await import("firebase/functions");
-    const deviceId = await signinDeviceId();
-    await httpsCallable(functions, "recordDeviceSignIn")({
-      deviceId,
-      platform: "WEB",
-      registerOnly,
-    });
+    await (await import("./AccountDevicesService")).recordThisBrowser(uid, registerOnly);
   } catch {
     // Sign-in notifications are best-effort and must not block account access.
   }
@@ -330,7 +310,7 @@ export class Accounts {
         username: user.displayName || user.email!.split("@")[0],
         role,
       };
-      void recordWebSignIn(create);
+      void recordWebSignIn(user.uid, create);
       const db = await database;
       const saved = await db.get("accounts", `CLOUD:${user.uid}`);
       // A missing history file means this account has no saved activity yet.
@@ -460,7 +440,7 @@ export class Accounts {
       const value = await readLocal(enrollment.uid, raw);
       if (!value.profile) throw new Error("Sign in again to finish setup.");
       if (cloudMode) {
-        void recordWebSignIn(true);
+        void recordWebSignIn(enrollment.uid, true);
         return await this.load();
       }
       return {

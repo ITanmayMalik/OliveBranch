@@ -16,10 +16,10 @@ import com.olive.app.security.*
 import com.olive.app.notification.LocalNotificationEventHandler
 import com.olive.app.data.messaging.ChatConversation
 import com.olive.app.data.network.hasValidatedInternetConnection
-import com.olive.app.data.network.persistentInstallationId
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -433,6 +433,9 @@ internal class SessionMessaging(private val runtime: SessionRuntime) {
             if (verifiedMessagingIdentityMarker == marker &&
                 !shouldRegisterMessagingIdentity(savedMarker, identity, publicKey.encoded)
             ) return
+            // First, so the server knows that this chat key and this phone are one device.
+            if (!localMode) runCatching { withTimeoutOrNull(5_000) { accountDevices.report(registerOnly = true) } }
+                .onFailure { if (it is CancellationException) throw it }
             messagingRepository?.registerUser(identity, publicKey)
             cloudState.edit { putString("registered_identity", marker) }
             verifiedMessagingIdentityMarker = marker
@@ -491,10 +494,8 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
             if (creatingIdentity) runtime.pendingIdentity = identity
 
             if (!runtime.localMode) {
-                val signInDeviceId = persistentInstallationId(runtime.application, "olive_device_signin", "signin_device_id")
-                runtime.scope.launch {
-                    runCatching { runtime.accounts.recordDeviceSignIn(signInDeviceId, registerOnly = create) }
-                }
+                com.olive.app.data.account.ThisDevice.setReconnectNeeded(runtime.application, null)
+                runtime.scope.launch { runCatching { runtime.accountDevices.report(registerOnly = create) } }
             }
 
             // A new account has no profile to download yet.

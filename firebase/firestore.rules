@@ -44,6 +44,14 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
 
+    // Removing a device ends every session at once, but an ID token still works for up to an hour.
+    // This refuses it sooner for chat keys, messages and push addresses. Never use it for SOS or location.
+    function sessionNotEnded() {
+      let account = /databases/$(database)/documents/accountLoginDevices/$(request.auth.uid);
+      return !exists(account)
+        || request.auth.token.get('auth_time', 0) >= get(account).data.get('validAfter', 0);
+    }
+
     match /friendInviteOwners/{uid} {
       allow get: if owner(uid);
       allow list, write: if false;
@@ -271,7 +279,7 @@ service cloud.firestore {
           && data.token is string && data.token.size() > 0 && data.token.size() <= 512;
       }
       allow get, list: if owner(uid);
-      allow create, update: if owner(uid) && validNotificationToken(request.resource.data);
+      allow create, update: if owner(uid) && validNotificationToken(request.resource.data) && sessionNotEnded();
       allow delete: if owner(uid);
     }
 
@@ -584,10 +592,10 @@ service cloud.firestore {
         || (resource != null && messagingPeerAllowed(resource.data.uid, username)));
       allow list: if false;
       allow create: if owner(request.resource.data.uid) && validDirectoryEntry()
-        && ownsMessagingUsername(username);
+        && ownsMessagingUsername(username) && sessionNotEnded();
       allow update: if owner(resource.data.uid)
         && request.resource.data.uid == resource.data.uid
-        && validDirectoryEntry();
+        && validDirectoryEntry() && sessionNotEnded();
       allow delete: if owner(resource.data.uid);
 
       // Each phone or browser keeps its own private key and publishes only its wrapping key.
@@ -603,11 +611,13 @@ service cloud.firestore {
         }
         allow get, list: if signedIn() && messagingPeerAllowed(
           get(/databases/$(database)/documents/messageDirectory/$(username)).data.uid, username);
-        allow create: if owner(request.resource.data.uid) && validMessagingDevice(request.resource.data);
+        allow create: if owner(request.resource.data.uid) && validMessagingDevice(request.resource.data) && sessionNotEnded();
         allow update: if owner(resource.data.uid)
           && request.resource.data.uid == resource.data.uid
           && request.resource.data.deviceId == resource.data.deviceId
-          && validMessagingDevice(request.resource.data);
+          // The ID is made from the key, so a different key is a different device.
+          && request.resource.data.publicKey == resource.data.publicKey
+          && validMessagingDevice(request.resource.data) && sessionNotEnded();
         allow delete: if owner(resource.data.uid);
       }
     }
@@ -974,7 +984,7 @@ service cloud.firestore {
         function parentConversation() {
           return get(/databases/$(database)/documents/conversations/$(conversationId)).data;
         }
-        allow read: if conversationParticipant(parentConversation());
+        allow read: if conversationParticipant(parentConversation()) && sessionNotEnded();
         allow create: if conversationParticipant(parentConversation())
           && !parentConversation().keys().hasAny(['closedAt'])
           && request.resource.data.keys().hasOnly(['senderUid','senderUsername','body','ciphertext','deleted','sentAt','clientSentAt'])
@@ -1055,7 +1065,7 @@ service cloud.firestore {
         function registeredDeviceMatches(data) {
           return data.publicKey == get(/databases/$(database)/documents/messageDirectory/$(parentConversation().participantUsernames[data.uid])/devices/$(data.deviceId)).data.publicKey;
         }
-        allow read: if conversationParticipant(parentConversation());
+        allow read: if conversationParticipant(parentConversation()) && sessionNotEnded();
         allow create, update: if conversationParticipant(parentConversation())
           && validDeviceRoomKey(request.resource.data)
           && registeredDeviceMatches(request.resource.data);

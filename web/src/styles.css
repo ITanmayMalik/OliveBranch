@@ -639,6 +639,40 @@ tbody tr:hover {
   border-left-color: var(--tone-b43c2e, #b43c2e);
   color: var(--tone-7c3127, #7c3127);
 }
+.device-warning {
+  flex-wrap: wrap;
+  margin: 1rem;
+}
+.device-warning p {
+  margin: 0.25rem 0 0;
+}
+.device-warning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.account-devices ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.account-devices li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding-block: 0.8rem;
+  border-top: 1px solid var(--line);
+}
+.account-devices li > div {
+  flex: 1 1 14rem;
+  overflow-wrap: anywhere;
+}
+.account-devices small {
+  display: block;
+  margin-top: 0.2rem;
+}
 .preserve-lines {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

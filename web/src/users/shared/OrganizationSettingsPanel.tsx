@@ -1,6 +1,6 @@
 // Staff and admins: lets organization accounts update their contact profile and change their password.
 import { useState } from "react";
-import { Check, LockKeyhole, UserRound } from "lucide-react";
+import { Check, LockKeyhole, Smartphone, UserRound } from "lucide-react";
 import { BirthdayField } from "../../components/BirthdayField";
 import {
   Button,
@@ -13,6 +13,7 @@ import { passwordExcludesUsername, validEmail, validPassword } from "../../domai
 import { accounts, cloudMode } from "../../services/AccountService";
 import { saveOrganizationProfile } from "../../services/OrganizationProfileService";
 import { useSession } from "../../session/SessionProvider";
+import { AccountDevicesPanel } from "./AccountDevices";
 import { PasswordRecoveryCard } from "./PasswordRecoveryCard";
 import { ShapeMark } from "./safe_app/ShapeMark";
 
@@ -183,6 +184,15 @@ export function OrganizationSettingsPanel() {
       </section>
 
       <PasswordRecoveryCard onNotice={setNotice} />
+      {cloudMode && (
+        <section className="panel">
+          <h2>
+            <ShapeMark shape="circle" tint="teal" solid><Smartphone size={20} /></ShapeMark>
+            <span>Your devices</span>
+          </h2>
+          <AccountDevicesPanel onNotice={setNotice} />
+        </section>
+      )}
     </div>
   );
 }

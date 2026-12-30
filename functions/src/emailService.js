@@ -101,6 +101,10 @@ function buildEmail({ subject, heading, paragraphs = [], footerNote = "", brand 
 // Fitness is the default cover, so it also brands missing or unknown cover types.
 const DEFAULT_COVER_BRAND = "Olive Fitness";
 const COVER_BRAND_BY_TYPE = new Map([["NEWS", "Daily Digest"], ["FITNESS", DEFAULT_COVER_BRAND], ["ZEN", "Zen"], ["PUZZLE", "Park Out"], ["GAMES", "Morning Puzzles"]]);
+const SIGN_IN_NOTICE = [
+  "Your account was used to sign in on another device.",
+  "If this was not you, open the app when it is safe and change your password in Settings.",
+];
 const COVER_BRANDS = new Set(COVER_BRAND_BY_TYPE.values());
 
 async function sendEmail({ to, subject, text: textBody, html, coverBrand }) {
@@ -190,7 +194,7 @@ async function sendEmailOnce(dedupKey, meta, mail) {
     const user = meta?.uid ? await auth.getUser(meta.uid) : null;
     if (user && roleFromUser(user) === "USER") {
       const profile = await readProfile(meta.uid);
-      mail = {...mail, ...buildCoverEmail(profile?.coverType, eventType, mail.text)};
+      mail = {...mail, ...buildCoverEmail(profile?.coverType, eventType)};
     }
     const result = await sendEmail(mail);
     if (!result.sent) {
@@ -207,16 +211,13 @@ async function sendEmailOnce(dedupKey, meta, mail) {
   }
 }
 
-function buildCoverEmail(coverType, eventType, originalText = "") {
+function buildCoverEmail(coverType, eventType) {
   const brand = COVER_BRAND_BY_TYPE.get(coverType) || DEFAULT_COVER_BRAND;
   const security = eventType === "cross_device_signin";
   const update = eventType === "app_update";
-  const deviceType = /Device type: (App \(Android\)|Web)/.exec(originalText)?.[1];
-  const timestamp = /Time: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC)/.exec(originalText)?.[1];
-  const heading = security ? "New device signed in" : update ? "App update available" : "You have an update";
+  const heading = security ? "Sign-in notice" : update ? "App update available" : "You have an update";
   const paragraphs = security
-    ? [`A new device signed in to your ${brand} account.`, ...(deviceType ? [`Device type: ${deviceType}`] : []),
-      ...(timestamp ? [`Time: ${timestamp}`] : []), "If this was not you, open the app and change your password in Settings."]
+    ? SIGN_IN_NOTICE
     : update ? ["A new app version is available. Open the app to check for updates."]
       : ["Open the app to view your latest updates."];
   return {...buildEmail({subject: `${brand}: ${heading}`, heading, paragraphs, brand,
@@ -241,6 +242,7 @@ async function claimCooldown(cooldownKey, windowMs, now = Date.now()) {
 
 module.exports = {
   EMAIL_SECRETS,
+  SIGN_IN_NOTICE,
   buildEmail,
   sendEmail,
   sendEmailOnce,

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The devices on an account. Shown only inside the open private app. -->
+<resources>
+    <string name="devices_title">Your devices</string>
+    <string name="devices_help">Phones and browsers that signed in to your account.</string>
+    <string name="devices_loading">Loading your devices…</string>
+    <string name="devices_load_failed">Your devices could not be loaded. Check your connection.</string>
+    <string name="devices_this">This device</string>
+    <string name="devices_new">New</string>
+    <string name="devices_phone">Phone app</string>
+    <string name="devices_web">Web browser</string>
+    <string name="devices_unknown">Unknown device</string>
+    <string name="devices_seen">First used: %1$s\nLast used: %2$s</string>
+    <string name="devices_key_only">Can open your chats, but its sign-in was not recorded. It may be an older app. Added: %1$s</string>
+    <string name="devices_time_unknown">not known</string>
+    <string name="devices_remove">Remove</string>
+    <string name="devices_remove_named">Remove %1$s</string>
+    <string name="devices_question_title">A new device joined your account</string>
+    <string name="devices_question">%1$s\nFirst used: %2$s\n\nWas this you?</string>
+    <string name="devices_yes">Yes, this was me</string>
+    <string name="devices_no_remove">No, remove it</string>
+    <string name="devices_later">Ask me later</string>
+    <string name="devices_remove_title">Remove %1$s?</string>
+    <string name="devices_remove_effect">It loses access to your account and gets no new messages.\n\nAll your other phones and browsers must sign in again too. Only this one stays signed in.</string>
+    <string name="devices_remove_sos">Another phone cannot send an SOS from the app until you sign in on it again. Anything it has not sent yet, including an SOS, is lost.</string>
+    <string name="devices_remove_limits">The removed device may keep messages, files and chat keys it already has. A few parts of the account can stay open on it for up to an hour. If it is not yours, also change your password: anyone who knows it can sign in again.</string>
+    <string name="devices_removed">Device removed. If it was not yours, change your password now.</string>
+    <string name="devices_wrong_password">That password is not correct. Nothing was changed.</string>
+    <string name="devices_unfinished">The removal did not finish. If the device is still in the list, remove it again.</string>
+    <string name="devices_signed_out_title">Sign in again on this phone</string>
+    <string name="devices_signed_out">Your sign-in on this phone has ended. This happens when a device is removed from your account.</string>
+    <string name="devices_signed_out_removed">The device was removed, but this phone could not sign in again.</string>
+    <string name="devices_signed_out_unsure">The removal may not have finished, and this phone could not sign in again.</string>
+    <string name="devices_signed_out_effect">Until you sign in, the app may not send messages or an SOS from this phone.</string>
+    <string name="devices_sign_in">Sign in</string>
+</resources>

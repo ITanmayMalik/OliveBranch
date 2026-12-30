@@ -292,7 +292,7 @@ object LocalNotificationEventHandler {
      *
      * @param context Context used to read or store the installation ID.
      */
-    private fun deviceId(context: Context): String =
+    internal fun deviceId(context: Context): String =
         persistentInstallationId(context, LocalSafeUpdateCheckWorker.STATE_FILE, KEY_DEVICE_ID)
 
     /**

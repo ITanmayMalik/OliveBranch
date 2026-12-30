@@ -34,7 +34,6 @@ import com.olive.app.data.account.DeliveryAddress
 import com.olive.app.data.account.SettingsEvent
 import com.olive.app.data.account.UserProfile
 import com.olive.app.data.messaging.MessageSendWorker
-import com.olive.app.data.network.persistentInstallationId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -107,8 +106,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                             MessageSendWorker.enqueuePending(runtime.application, enrollment.uid)
                         }
                         if (runtime.accounts.authenticatedUid() == enrollment.uid) {
-                            val signInDeviceId = persistentInstallationId(runtime.application, "olive_device_signin", "signin_device_id")
-                            runtime.scope.launch { runCatching { runtime.accounts.recordDeviceSignIn(signInDeviceId, registerOnly = true) } }
+                            runtime.scope.launch { runCatching { runtime.accountDevices.report(registerOnly = true) } }
                         }
                     }
                     watchAccountChanges(
@@ -371,6 +369,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                 accountSyncSubscription = null
                 prioritySync.stop()
                 PriorityReconciliationWorker.cancel(application, uid)
+                com.olive.app.data.account.ThisDevice.setReconnectNeeded(application, null)
                 LocalNotificationEventHandler.cancel(application)
                 com.olive.app.data.fakecall.FakeCallScheduler.cancel(application)
                 com.olive.app.data.checkin.CheckInReminders.forget(application)
@@ -534,6 +533,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
         accountSyncSubscription = AccountSyncRepository().observe(
             identity.uid,
             onChange = {
+                accountDevices.changedElsewhere()
                 scope.launch {
                     if (enrollment?.uid != identity.uid) return@launch
                     val refreshVersion = ++accountRefreshVersion

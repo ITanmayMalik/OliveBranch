@@ -119,6 +119,8 @@ class PriorityReconciliationWorker(
         auth: FirebaseAuth,
     ): Result {
         if (auth.currentUser?.uid?.let { it != uid } == true) return Result.success()
+        // This phone ended the sessions itself by removing a device. It keeps its data and asks for the password.
+        if (com.olive.app.data.account.ThisDevice.reconnectNeeded(applicationContext, uid)) return Result.retry()
         purgeRevokedAccount(uid, checkpoints)
         if (auth.currentUser?.uid == uid) auth.signOut()
         AccountRevocationEvents.publish(uid)

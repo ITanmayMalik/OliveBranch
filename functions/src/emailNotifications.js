@@ -5,8 +5,11 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { auth, db, FieldValue } = require("./firebaseAdminClient");
 const { roleFromUser, text } = require("./accountPolicy");
 const { listEveryUser, readProfile } = require("./accountStorage");
+const { requireCurrentSession } = require("./accountSessions");
+const { _test: { deviceDetails, recordLogin } } = require("./accountDevices");
 const {
   EMAIL_SECRETS,
+  SIGN_IN_NOTICE,
   buildEmail,
   sendEmailOnce,
   resolveEmailRecipient,
@@ -463,7 +466,7 @@ async function handleRecordDeviceSignIn(request) {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Sign in first.");
   }
-  const uid = request.auth.uid;
+  const uid = await requireCurrentSession(request);
   const deviceId = typeof request.data?.deviceId === "string" ? request.data.deviceId.trim() : "";
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(deviceId)) {
     throw new HttpsError("invalid-argument", "Invalid device identifier.");
@@ -479,22 +482,7 @@ async function handleRecordDeviceSignIn(request) {
     throw new HttpsError("permission-denied", "Account disabled.");
   }
   const role = roleFromUser(user);
-  const devicesCollection = db.collection("accountLoginDevices").doc(uid).collection("devices");
-
-  const { knownDevice, priorDeviceCount } = await db.runTransaction(async (transaction) => {
-    const existingDevices = await transaction.get(devicesCollection);
-    const known = existingDevices.docs.some((doc) => doc.id === deviceId);
-    const otherCount = existingDevices.docs.filter((doc) => doc.id !== deviceId).length;
-    const deviceRef = devicesCollection.doc(deviceId);
-    transaction.set(deviceRef, {
-      uid,
-      deviceId,
-      platform: rawPlatform,
-      lastSeenAt: FieldValue.serverTimestamp(),
-      ...(known ? {} : { firstSeenAt: FieldValue.serverTimestamp() }),
-    }, { merge: true });
-    return { knownDevice: known, priorDeviceCount: otherCount };
-  });
+  const {knownDevice, priorDeviceCount} = await recordLogin(uid, deviceId, rawPlatform, deviceDetails(request.data));
 
   let hadPriorDevices = priorDeviceCount > 0;
   if (!hadPriorDevices && !knownDevice && !registerOnly) {
@@ -517,17 +505,11 @@ async function handleRecordDeviceSignIn(request) {
   if (!registerOnly && role === "USER" && !knownDevice && hadPriorDevices) {
     const recipient = await resolveEmailRecipient(uid, ["USER"], { essential: true });
     if (recipient) {
-      const deviceTypeLabel = rawPlatform === "APP" ? "App (Android)" : "Web";
-      const timestampUtc = new Date(runtime.now()).toISOString().replace("T", " ").slice(0, 19) + " UTC";
+      // The email never says which device or when: another person may read the inbox. The open app shows that.
       const mail = buildEmail({
-        subject: "Olive Branch: New device signed in to your account",
-        heading: "New cross-device sign-in",
-        paragraphs: [
-          `A new ${deviceTypeLabel} device just signed in to your Olive Branch account.`,
-          `Device type: ${deviceTypeLabel}`,
-          `Time: ${timestampUtc}`,
-          "If this was not you, sign in to Olive Branch right away and change your password in Settings.",
-        ],
+        subject: "Olive Branch: Sign-in notice",
+        heading: "Sign-in notice",
+        paragraphs: SIGN_IN_NOTICE,
       });
       const delivery = await sendEmailOnce(
         `new-device-signin:${uid}:${deviceId}`,

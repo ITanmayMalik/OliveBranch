@@ -226,6 +226,13 @@ export async function unwrapRoomKeyBytes(uid: string, value: string) {
     base64ToBytes(value),
   ));
 }
+let namedKey = "";
+// Tells the server that this chat key and this browser's sign-in are one device, so the key is not reported as another one.
+async function nameThisBrowser(uid: string, deviceId: string) {
+  if (namedKey === deviceId) return;
+  namedKey = deviceId;
+  await import("./AccountDevicesService").then((devices) => devices.recordThisBrowser(uid, true)).catch(() => undefined);
+}
 // Registers this account and browser for secure chat. It saves only the public key in Firebase.
 export async function register(identity: Identity) {
   const { db } = await firebase();
@@ -241,6 +248,7 @@ export async function register(identity: Identity) {
         publicKey,
         updatedAt: serverTimestamp(),
       });
+  await nameThisBrowser(identity.uid, deviceId);
   await setDoc(doc(reference, "devices", deviceId), {
     uid: identity.uid,
     deviceId,

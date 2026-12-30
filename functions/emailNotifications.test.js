@@ -339,7 +339,7 @@ test("staff safety plan edits notify User with cooldown rate limiting and zero p
   assert.equal(f.sent.length, 2);
 });
 
-test("cross-device sign-in alerts User showing App vs Web and password warning", async () => {
+test("cross-device sign-in sends the User a neutral notice with password advice", async () => {
   const f = createEmailFixture();
   seedAccount(f, "u1", "USER", { username: "olive_user_1", email: "u1@example.com", consent: true });
   f.setCaller({ uid: "u1", role: "USER" });
@@ -359,7 +359,9 @@ test("cross-device sign-in alerts User showing App vs Web and password warning",
   });
   assert.equal(second.alerted, true);
   assert.equal(f.sent.length, 1);
-  assert.match(f.sent[0].mail.text, /Device type: Web/);
+  // Another person may read the inbox: no app name, device or time.
+  assert.doesNotMatch(f.sent[0].mail.subject + f.sent[0].mail.text + f.sent[0].mail.html,
+    /Olive Branch|Device type|Web|Android|\d{4}-\d{2}-\d{2}/);
   assert.match(f.sent[0].mail.text, /change your password/i);
 
   // 3. Re-signing into same Web browser does NOT re-alert
@@ -377,7 +379,7 @@ test("cross-device sign-in alerts User showing App vs Web and password warning",
   });
   assert.equal(secondPhone.alerted, true);
   assert.equal(f.sent.length, 2);
-  assert.match(f.sent[1].mail.text, /App \(Android\)/);
+  assert.doesNotMatch(f.sent[1].mail.text, /Android/);
 });
 
 test("turning email notifications off stops optional emails but not the new-device alert", async () => {

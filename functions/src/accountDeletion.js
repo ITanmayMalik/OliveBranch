@@ -173,7 +173,7 @@ exports.adminDeleteAccount = onCall({secrets: [stripeKey], timeoutSeconds: 120},
   // Frees the global username only after its conversations and private records are cleaned up.
   await Promise.all([
     ...(username ? [
-      db.collection("messageDirectory").doc(username).delete().catch(() => {}),
+      db.recursiveDelete(db.collection("messageDirectory").doc(username)).catch(() => {}),
       db.collection("accountDirectory").doc(username).delete().catch(() => {}),
     ] : []),
     deleteOrganizationLogin(profile?.email),

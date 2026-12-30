@@ -4,6 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 class HttpsError extends Error { constructor(code, message, details) { super(message); this.code = code; if (details !== undefined) this.details = details; } }
 module.exports = function fixture(overrides = {}) {
+  const databaseValues = new Map(), databaseWrites = [], revoked = [];
   const records = new Map(), users = new Map(), profiles = new Map();
   let caller = {uid: "owner", role: "USER", name: "Owner"}, sequence = 0;
   const deleted = Symbol("delete");
@@ -89,7 +90,11 @@ module.exports = function fixture(overrides = {}) {
       setCustomUserClaims: async (uid, claims) => {users.get(uid).customClaims = claims;},
       updateUser: async (uid, fields) => Object.assign(users.get(uid), fields),
       deleteUser: async uid => users.delete(uid),
-    }, bucket: {deleteFiles: async () => {}}, database: {ref: () => ({update: async () => {}})}, FieldValue: {serverTimestamp: () => ({toMillis: () => 1000 + sequence}), delete: () => deleted}},
+      revokeRefreshTokens: async uid => { revoked.push(uid); },
+    }, bucket: {deleteFiles: async () => {}}, database: {ref: location => ({
+      update: async value => { if (location) databaseWrites.push([location, value]); },
+      get: async () => ({val: () => databaseValues.get(location) ?? null}),
+    })}, FieldValue: {serverTimestamp: () => ({toMillis: () => 1000 + sequence}), delete: () => deleted}},
     "./accountStorage": {
       listEveryUser: async () => [...users.values()], readProfile: async uid => profiles.get(uid),
       writeProfile: async (uid, profile) => profiles.set(uid, profile),
@@ -120,5 +125,5 @@ module.exports = function fixture(overrides = {}) {
     );
     cache.set(name, result.exports); return result.exports;
   }
-  return {records, users, profiles, db, load, params, services: imports, setCaller: value => {caller = value;}};
+  return {databaseValues, databaseWrites, revoked, records, users, profiles, db, load, params, services: imports, setCaller: value => {caller = value;}};
 };

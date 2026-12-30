@@ -1,6 +1,10 @@
 // Defines private account activity records.
 package com.olive.app.data.account
 
+import com.google.firebase.functions.FirebaseFunctionsException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import android.util.Log
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
@@ -599,10 +603,66 @@ class FirebaseAccountRepository(
      * @param deviceId The ID of the device participating in the operation.
      * @param registerOnly Whether the request should only register this device.
      */
-    override suspend fun recordDeviceSignIn(deviceId: String, registerOnly: Boolean) {
+    override suspend fun recordDeviceSignIn(deviceId: String, registerOnly: Boolean, details: Map<String, String>) {
         functions.getHttpsCallable("recordDeviceSignIn")
-            .call(mapOf("deviceId" to deviceId, "platform" to "APP", "registerOnly" to registerOnly))
+            .call(details + mapOf("deviceId" to deviceId, "platform" to "APP", "registerOnly" to registerOnly))
             .await()
+    }
+
+    override suspend fun accountDevices(thisDeviceId: String): List<AccountDevice> = parseAccountDevices(
+        functions.getHttpsCallable("accountDevices").call(mapOf("deviceId" to thisDeviceId)).await().data,
+    )
+
+    override suspend fun confirmDevice(thisDeviceId: String, id: String) {
+        functions.getHttpsCallable("accountDeviceConfirm").call(mapOf("deviceId" to thisDeviceId, "id" to id)).await()
+    }
+
+    override suspend fun removeDevice(thisDeviceId: String, id: String, password: String) {
+        val user = auth.currentUser ?: error("Sign in again before removing a device")
+        val email = user.email ?: error("This account has no sign-in email")
+        user.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
+        user.getIdToken(true).await()
+        // From here every session may already be ended, so signing in again must always be tried.
+        withContext(NonCancellable) {
+            val failure = runCatching {
+                functions.getHttpsCallable("accountDeviceRemove")
+                    .call(mapOf("deviceId" to thisDeviceId, "id" to id)).await()
+            }.exceptionOrNull()
+            // These answers come before the server changes anything.
+            if ((failure as? FirebaseFunctionsException)?.code in setOf(
+                    FirebaseFunctionsException.Code.FAILED_PRECONDITION, FirebaseFunctionsException.Code.NOT_FOUND,
+                )
+            ) throw failure!!
+            try {
+                openSession(thisDeviceId) { auth.signInWithEmailAndPassword(email, password).await() }
+            } catch (lost: Exception) {
+                throw DeviceSignedOutException(removed = failure == null, lost)
+            }
+            if (failure != null) throw DeviceRemovalUnfinishedException(failure)
+        }
+    }
+
+    override suspend fun reconnect(
+        thisDeviceId: String, identity: AccountIdentity, password: String, role: AccountRole,
+    ) = openSession(thisDeviceId) {
+        val email = auth.currentUser?.takeIf { it.uid == identity.uid }?.email
+        if (email != null) auth.signInWithEmailAndPassword(email, password).await()
+        else authenticate(identity.username, password, role)
+        if (auth.currentUser?.uid != identity.uid) {
+            auth.signOut()
+            error("Another account was signed in")
+        }
+    }
+
+    /** Signs in and checks that the server accepts the new session. */
+    private suspend fun openSession(thisDeviceId: String, signIn: suspend () -> Unit) {
+        signIn()
+        val refused = runCatching { accountDevices(thisDeviceId) }.exceptionOrNull()
+        if (refused?.sessionEnded() != true) return
+        // Two server clocks can differ by a moment.
+        delay(2_000)
+        signIn()
+        accountDevices(thisDeviceId)
     }
 
     /**
@@ -722,8 +782,26 @@ interface AccountRepository {
      *
      * @param deviceId The ID of the device participating in the operation.
      * @param registerOnly Whether the request should only register this device.
+     * @param details Device name and the IDs that link its chat key and push registrations.
      */
-    suspend fun recordDeviceSignIn(deviceId: String, registerOnly: Boolean = false) = Unit
+    suspend fun recordDeviceSignIn(deviceId: String, registerOnly: Boolean, details: Map<String, String>) = Unit
+
+    /** Lists the phones and browsers on this account. */
+    suspend fun accountDevices(thisDeviceId: String): List<AccountDevice> = emptyList()
+
+    /** Answers the warning about a new device with "yes, this was me". */
+    suspend fun confirmDevice(thisDeviceId: String, id: String) = Unit
+
+    /**
+     * Removes a device, which ends every session, and signs this phone in again.
+     *
+     * @throws DeviceSignedOutException When this phone could not sign in again.
+     * @throws DeviceRemovalUnfinishedException When this phone is signed in but the removal may be incomplete.
+     */
+    suspend fun removeDevice(thisDeviceId: String, id: String, password: String) = Unit
+
+    /** Signs this phone in again after its session was ended. */
+    suspend fun reconnect(thisDeviceId: String, identity: AccountIdentity, password: String, role: AccountRole) = Unit
     /**
      * Signs out the current account and clears its repository session.
      */

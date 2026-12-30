@@ -857,7 +857,7 @@ object VoipPushTokenRegistration {
      *
      * @param context Context used to read the persistent installation ID.
      */
-    private fun deviceId(context: Context): String =
+    internal fun deviceId(context: Context): String =
         persistentInstallationId(context, PREFERENCES, DEVICE_ID_KEY)
 
     /**

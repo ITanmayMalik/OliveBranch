@@ -9,6 +9,7 @@ import { Button, Field, Form, Modal, shakeNamedFields } from "../../../component
 import { newEvent, passwordExcludesUsername, validPassword, validPin } from "../../../domain/DomainModels";
 import { accounts, triggerHash } from "../../../services/AccountService";
 import { issueEntryLink, sharedEntryLink } from "../../../services/PrivateEntryLinks";
+import { AccountDevicesPanel } from "../AccountDevices";
 import { PasswordRecoveryCard } from "../PasswordRecoveryCard";
 import { ProfilePhotoPicker } from "../auth/ProfilePhoto";
 import { setAppearance, useAppearance } from "../../../components/AppearanceSettings";
@@ -370,6 +371,11 @@ export default function Settings() {
           {s.cloudMode && (
             <FoldRow title="Password recovery" icon={ShieldCheck} tone="sky">
               <PasswordRecoveryCard onNotice={setNotice} />
+            </FoldRow>
+          )}
+          {s.cloudMode && (
+            <FoldRow title="Your devices" note="See and remove phones and browsers." icon={Smartphone} tone="teal">
+              <AccountDevicesPanel onNotice={setNotice} />
             </FoldRow>
           )}
         </div>

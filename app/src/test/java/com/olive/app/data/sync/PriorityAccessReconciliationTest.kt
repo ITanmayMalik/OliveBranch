@@ -177,7 +177,7 @@ class PriorityAccessReconciliationTest {
                                                 runBlocking {
                                                     when (count) {
                                                         1 -> `when`(runner.reconcile("viewer", SyncRevisions())).thenReturn(ReconciliationOutcome.COMPLETE)
-                                                        2 -> `when`(runner.reconcile("viewer", SyncRevisions())).thenAnswer { throw FirebaseAuthInvalidUserException("USER_NOT_FOUND", "Revoked") }
+                                                        2, 7 -> `when`(runner.reconcile("viewer", SyncRevisions())).thenAnswer { throw FirebaseAuthInvalidUserException("USER_NOT_FOUND", "Revoked") }
                                                         3 -> `when`(runner.reconcile("viewer", SyncRevisions())).thenAnswer { throw FirebaseFirestoreException("Denied", FirebaseFirestoreException.Code.PERMISSION_DENIED) }
                                                         4 -> `when`(runner.reconcile("viewer", SyncRevisions())).thenAnswer { throw FirebaseFirestoreException("Offline", FirebaseFirestoreException.Code.UNAVAILABLE) }
                                                         5 -> `when`(runner.reconcile("viewer", SyncRevisions())).thenAnswer { throw FirebaseNetworkException("Timeout") }
@@ -198,6 +198,14 @@ class PriorityAccessReconciliationTest {
                                                 assertEquals(WorkResult.retry(), worker.doWork())
                                                 assertEquals(WorkResult.retry(), worker.doWork())
                                                 assertEquals(WorkResult.retry(), worker.doWork())
+
+                                                // A phone that is removing a device keeps its data while it signs in again.
+                                                com.olive.app.data.account.ThisDevice.setReconnectNeeded(app, "viewer")
+                                                assertEquals(WorkResult.retry(), worker.doWork())
+                                                com.olive.app.data.account.ThisDevice.setReconnectNeeded(app, null)
+                                                verify(auth).signOut()
+                                                yield()
+                                                assertEquals(listOf("viewer"), revocationEvents)
                                             }
                                         }
                                     }

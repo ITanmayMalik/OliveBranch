@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The devices on an account. Shown only inside the open private app. -->
+<resources>
+    <string name="devices_title">Vos appareils</string>
+    <string name="devices_help">Téléphones et navigateurs qui se sont connectés à votre compte.</string>
+    <string name="devices_loading">Chargement de vos appareils…</string>
+    <string name="devices_load_failed">Impossible de charger vos appareils. Vérifiez votre connexion.</string>
+    <string name="devices_this">Cet appareil</string>
+    <string name="devices_new">Nouveau</string>
+    <string name="devices_phone">Application du téléphone</string>
+    <string name="devices_web">Navigateur web</string>
+    <string name="devices_unknown">Appareil inconnu</string>
+    <string name="devices_seen">Première utilisation : %1$s\nDernière utilisation : %2$s</string>
+    <string name="devices_key_only">Peut ouvrir vos discussions, mais sa connexion n’a pas été enregistrée. Il s’agit peut-être d’une ancienne application. Ajout : %1$s</string>
+    <string name="devices_time_unknown">inconnue</string>
+    <string name="devices_remove">Retirer</string>
+    <string name="devices_remove_named">Retirer %1$s</string>
+    <string name="devices_question_title">Un nouvel appareil a rejoint votre compte</string>
+    <string name="devices_question">%1$s\nPremière utilisation : %2$s\n\nÉtait-ce vous ?</string>
+    <string name="devices_yes">Oui, c’était moi</string>
+    <string name="devices_no_remove">Non, le retirer</string>
+    <string name="devices_later">Me demander plus tard</string>
+    <string name="devices_remove_title">Retirer %1$s ?</string>
+    <string name="devices_remove_effect">Il perd l’accès à votre compte et ne reçoit plus de nouveaux messages.\n\nTous vos autres téléphones et navigateurs devront aussi se reconnecter. Seul celui-ci reste connecté.</string>
+    <string name="devices_remove_sos">Un autre téléphone ne peut pas envoyer de SOS depuis l’application tant que vous ne vous y êtes pas reconnecté. Tout ce qu’il n’a pas encore envoyé, y compris un SOS, est perdu.</string>
+    <string name="devices_remove_limits">L’appareil retiré peut garder les messages, fichiers et clés de discussion qu’il a déjà. Quelques parties du compte peuvent y rester ouvertes jusqu’à une heure. S’il n’est pas à vous, changez aussi votre mot de passe : toute personne qui le connaît peut se reconnecter.</string>
+    <string name="devices_removed">Appareil retiré. S’il n’était pas à vous, changez votre mot de passe maintenant.</string>
+    <string name="devices_wrong_password">Ce mot de passe est incorrect. Rien n’a été modifié.</string>
+    <string name="devices_unfinished">Le retrait n’est pas terminé. Si l’appareil est encore dans la liste, retirez-le de nouveau.</string>
+    <string name="devices_signed_out_title">Reconnectez-vous sur ce téléphone</string>
+    <string name="devices_signed_out">Votre connexion sur ce téléphone a pris fin. Cela arrive quand un appareil est retiré de votre compte.</string>
+    <string name="devices_signed_out_removed">L’appareil a été retiré, mais ce téléphone n’a pas pu se reconnecter.</string>
+    <string name="devices_signed_out_unsure">Le retrait n’est peut-être pas terminé, et ce téléphone n’a pas pu se reconnecter.</string>
+    <string name="devices_signed_out_effect">Tant que vous n’êtes pas reconnecté, l’application pourrait ne pas envoyer de messages ni de SOS depuis ce téléphone.</string>
+    <string name="devices_sign_in">Se connecter</string>
+</resources>

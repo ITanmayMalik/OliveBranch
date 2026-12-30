@@ -8,6 +8,7 @@ const {
 } = require("@aws-sdk/client-s3");
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const { db, FieldValue } = require("./firebaseAdminClient");
+const { requireCurrentSession } = require("./accountSessions");
 const crypto = require("node:crypto");
 
 // Secrets are resolved only in the Functions runtime and are never returned to clients.
@@ -416,7 +417,7 @@ exports.mediaAbortUpload = onCall(options, async (request) => {
 
 // Issues a short-lived direct GET capability only when the caller appears in allowed_users.
 exports.mediaDownloadTicket = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await requireCurrentSession(request);
   const mediaId = string(request.data?.mediaId, "mediaId", 64);
   const snapshot = await mediaRef(mediaId).get();
   if (!snapshot.exists) throw new HttpsError("not-found", "Media was not found");

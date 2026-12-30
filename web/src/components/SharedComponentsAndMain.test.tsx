@@ -44,6 +44,7 @@ vi.mock("../users/shared/auth/AccountEntryPage", () => ({
 }));
 vi.mock("../users/shared/auth/BrowserPinGate", () => ({ default: () => <div>PinGateMock</div> }));
 vi.mock("../users/shared/safe_app/SafeAppLayout", () => ({ default: () => <div>SafeAppMock</div> }));
+vi.mock("../users/shared/AccountDevices", () => ({ NewDeviceWarning: () => null }));
 vi.mock("../users/admin/AdminDashboardPage", () => ({ default: () => <div>AdminPortalMock</div> }));
 vi.mock("../users/staff/StaffDashboardPage", () => ({ default: () => <div>StaffPortalMock</div> }));
 

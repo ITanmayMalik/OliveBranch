@@ -450,6 +450,7 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                                 }
                                 PasswordRecoverySyncSection(session)
                             }
+                            if (!session.localMode) SettingsSection(uiText(R.string.devices_title)) { AccountDevicesSection(session) }
                             if (userRole) {
                                 Column(Modifier.bringIntoViewRequester(pinSetupPlace)) {
                                     SettingsSection(uiText(R.string.entry_pin_setup), targetId = "settings_card_entry_pin") {

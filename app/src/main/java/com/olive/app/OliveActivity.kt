@@ -39,6 +39,7 @@ import com.olive.app.security.trustedSystemHandoffActive
 import com.olive.app.ui.covers.CoverLauncher
 import com.olive.app.ui.users.shared.navigation.OliveRoot
 import com.olive.app.ui.shared.OliveTheme
+import com.olive.app.ui.users.user.account.AccountDeviceDialogs
 import com.olive.app.ui.users.user.account.PasswordRecoveryUnlockDialog
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.navigation.SessionScreen
@@ -271,6 +272,7 @@ class OliveActivity : FragmentActivity() {
                     }
                     OliveRoot(session, locationPermissionVersion, closeApp = ::closeAfterQuickExit)
                     PasswordRecoveryUnlockDialog(session)
+                    AccountDeviceDialogs(session)
                 }
             }
         }

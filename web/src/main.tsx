@@ -22,6 +22,13 @@ const Download = lazy(() => import("./public/AppDownloadInstructions"));
 const SafeApp = lazy(() => import("./users/shared/safe_app/SafeAppLayout"));
 const AdminPortal = lazy(() => import("./users/admin/AdminDashboardPage"));
 const StaffPortal = lazy(() => import("./users/staff/StaffDashboardPage"));
+// Loaded with the private pages, so a cover never contains or fetches it.
+const NewDeviceWarning = lazy(() =>
+  import("./users/shared/AccountDevices").then(
+    (module) => ({ default: module.NewDeviceWarning }),
+    // The app must open even when this part cannot be loaded.
+    () => ({ default: () => null }),
+  ));
 // Little Grove is the browser cover for every account.
 function Cover() {
   const s = useSession();
@@ -127,6 +134,9 @@ function Routes({ mode }: { mode: SiteMode }) {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
+      {s.cloudMode && (s.phase === "safe" || s.phase === "portal") && (
+        <Suspense fallback={null}><NewDeviceWarning /></Suspense>
+      )}
       <Suspense
         fallback={
           <div className="app-loading" role="status">

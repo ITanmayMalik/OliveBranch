@@ -490,7 +490,7 @@ internal class SessionRuntime(
     var enrollment: DeviceEnrollment?
         get() = activeEnrollment
         set(value) {
-            if (activeEnrollment?.uid != value?.uid) { clearHelper?.invoke(); messaging.stopMessaging(); adminPreloader.clear(); staffShift.clear() }
+            if (activeEnrollment?.uid != value?.uid) { clearHelper?.invoke(); messaging.stopMessaging(); adminPreloader.clear(); staffShift.clear(); accountDevices.clear() }
             activeEnrollment = value
         }
     var pendingIdentity: AccountIdentity? = null
@@ -525,6 +525,7 @@ internal class SessionRuntime(
 
     val accountSignIn = SessionAccountSignIn(this)
     val accountSession = AccountSessionController(this)
+    val accountDevices = SessionAccountDevices(this)
     val access = SessionAccess(this)
     val entrySettings = SessionEntrySettings(this)
     val deviceAccess = SessionDeviceAccess(this)

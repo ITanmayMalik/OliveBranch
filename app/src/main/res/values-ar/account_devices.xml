@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The devices on an account. Shown only inside the open private app. -->
+<resources>
+    <string name="devices_title">أجهزتك</string>
+    <string name="devices_help">الهواتف والمتصفحات التي سجّلت الدخول إلى حسابك.</string>
+    <string name="devices_loading">جارٍ تحميل أجهزتك…</string>
+    <string name="devices_load_failed">تعذّر تحميل أجهزتك. تحقّق من اتصالك.</string>
+    <string name="devices_this">هذا الجهاز</string>
+    <string name="devices_new">جديد</string>
+    <string name="devices_phone">تطبيق الهاتف</string>
+    <string name="devices_web">متصفح ويب</string>
+    <string name="devices_unknown">جهاز غير معروف</string>
+    <string name="devices_seen">أول استخدام: %1$s\nآخر استخدام: %2$s</string>
+    <string name="devices_key_only">يمكنه فتح محادثاتك، لكن تسجيل دخوله لم يُسجَّل. قد يكون تطبيقًا قديمًا. أُضيف: %1$s</string>
+    <string name="devices_time_unknown">غير معروف</string>
+    <string name="devices_remove">إزالة</string>
+    <string name="devices_remove_named">إزالة %1$s</string>
+    <string name="devices_question_title">انضم جهاز جديد إلى حسابك</string>
+    <string name="devices_question">%1$s\nأول استخدام: %2$s\n\nهل كان هذا أنت؟</string>
+    <string name="devices_yes">نعم، كان أنا</string>
+    <string name="devices_no_remove">لا، أزِله</string>
+    <string name="devices_later">اسألني لاحقًا</string>
+    <string name="devices_remove_title">هل تريد إزالة %1$s؟</string>
+    <string name="devices_remove_effect">يفقد الوصول إلى حسابك ولا يتلقى رسائل جديدة.\n\nيجب أيضًا تسجيل الدخول من جديد على كل هواتفك ومتصفحاتك الأخرى. يبقى هذا الجهاز وحده مسجّل الدخول.</string>
+    <string name="devices_remove_sos">لا يمكن لهاتف آخر إرسال نداء استغاثة من التطبيق حتى تسجّل الدخول عليه من جديد. وسيُفقد كل ما لم يرسله بعد، بما في ذلك نداء الاستغاثة.</string>
+    <string name="devices_remove_limits">قد يحتفظ الجهاز المُزال بالرسائل والملفات ومفاتيح المحادثات الموجودة لديه. وقد تبقى بعض أجزاء الحساب مفتوحة عليه لمدة تصل إلى ساعة. إذا لم يكن لك، فغيّر كلمة المرور أيضًا: يمكن لأي شخص يعرفها تسجيل الدخول من جديد.</string>
+    <string name="devices_removed">أُزيل الجهاز. إذا لم يكن لك، فغيّر كلمة المرور الآن.</string>
+    <string name="devices_wrong_password">كلمة المرور غير صحيحة. لم يتغيّر شيء.</string>
+    <string name="devices_unfinished">لم تكتمل الإزالة. إذا كان الجهاز لا يزال في القائمة، فأزِله مرة أخرى.</string>
+    <string name="devices_signed_out_title">سجّل الدخول من جديد على هذا الهاتف</string>
+    <string name="devices_signed_out">انتهى تسجيل دخولك على هذا الهاتف. يحدث هذا عند إزالة جهاز من حسابك.</string>
+    <string name="devices_signed_out_removed">أُزيل الجهاز، لكن تعذّر على هذا الهاتف تسجيل الدخول من جديد.</string>
+    <string name="devices_signed_out_unsure">ربما لم تكتمل الإزالة، وتعذّر على هذا الهاتف تسجيل الدخول من جديد.</string>
+    <string name="devices_signed_out_effect">إلى أن تسجّل الدخول، قد لا يرسل التطبيق رسائل أو نداء استغاثة من هذا الهاتف.</string>
+    <string name="devices_sign_in">تسجيل الدخول</string>
+</resources>

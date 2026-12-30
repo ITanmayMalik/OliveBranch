@@ -31,6 +31,7 @@ import com.olive.app.ui.users.user.account.SettingsCategory
 import com.olive.app.ui.users.user.account.SettingsHeading
 import com.olive.app.ui.users.user.account.SettingsTabs
 import com.olive.app.ui.users.user.account.UpdateAppSection
+import com.olive.app.ui.users.user.account.AccountDevicesSection
 import com.olive.app.ui.users.user.account.accountSettingsTabs
 
 
@@ -229,6 +230,8 @@ internal fun OrganizationSettings(
                             enabled = !session.account.busy,
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text(stringResource(R.string.change_password)) }
+                    }.also {
+                        if (!session.localMode) SettingsGroup(uiText(R.string.devices_title)) { AccountDevicesSection(session) }
                     }
                 }
                     }

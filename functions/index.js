@@ -43,7 +43,10 @@ const fitnessAi = require("./src/fitnessAi");
 exports.fitnessAiBilling = fitnessAi.fitnessAiBilling;
 exports.fitnessAiCoach = fitnessAi.fitnessAiCoach;
 const syncInvalidations = require("./src/syncInvalidations");
-Object.entries(syncInvalidations).filter(([name]) => name !== "_test")
+Object.entries(syncInvalidations).filter(([name]) => name !== "_test" && name !== "invalidate")
+    .forEach(([name, value]) => { exports[name] = value; });
+const accountDevices = require("./src/accountDevices");
+Object.entries(accountDevices).filter(([name]) => name !== "_test")
     .forEach(([name, value]) => { exports[name] = value; });
 const emailNotifications = require("./src/emailNotifications");
 Object.entries(emailNotifications).filter(([name]) => name !== "_test")
