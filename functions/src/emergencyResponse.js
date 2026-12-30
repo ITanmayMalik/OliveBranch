@@ -432,7 +432,12 @@ async function forgetAccount(uid) {
   ]);
   const named = new Map([...assigned.docs, ...readable.docs].map(row => [row.id, row.ref]));
   await Promise.all([
-    ...owned.docs.flatMap(row => [db.recursiveDelete(row.ref), db.collection("emergencyPushes").doc(row.id).delete()]),
+    ...owned.docs.map(async row => {
+      // An alert that started a moment ago must keep its timer. The deletion stops for it.
+      const report = await reportRef(row.id).get();
+      if (report.exists && !report.get("resolvedAt")) return;
+      await Promise.all([db.recursiveDelete(row.ref), db.collection("emergencyPushes").doc(row.id).delete()]);
+    }),
     ...[...named].map(([id, reference]) => db.runTransaction(async tx => {
       let saved = (await tx.get(reference)).data();
       if (!saved) return;

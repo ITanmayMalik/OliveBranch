@@ -208,7 +208,8 @@ describe("Web services coverage", () => {
     expect((await loadAdminSummary()).tickets.open).toBe(2);
     expect((await listStaffWorkloads()).length).toBe(1);
     await createAccount({ username: "new_staff" });
-    await deleteAccount("u1");
+    await deleteAccount("u1", "user_one");
+    expect(fnStub).toHaveBeenLastCalledWith({ uid: "u1", confirmUsername: "user_one" });
 
     mockCloudMode = false;
     await expect(saveOrganizationProfile({ fullName: "S", dob: "1990-01-01", email: "a@b.ca", phone: "1" })).rejects.toThrow();

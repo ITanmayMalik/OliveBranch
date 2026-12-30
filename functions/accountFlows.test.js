@@ -102,9 +102,10 @@ test("organization aliases resolve only for the requested role and reject invali
 test("deleting an ordinary account cleans nested records and incoming references without touching another account", async () => {
   const f = fixture(), api = f.load("accountDeletion");
   const placeRemovals = [];
-  f.services["./firebaseAdminClient"].database = {ref: () => ({update: async change => { placeRemovals.push(change); }})};
+  f.services["./firebaseAdminClient"].database = {ref: () => ({update: async change => { placeRemovals.push(change); }, get: async () => ({val: () => null})})};
   f.setCaller({uid: "admin", role: "ADMIN"});
   f.users.set("target", {uid: "target", displayName: "fixture_user", customClaims: {role: "USER"}});
+  f.users.set("other", {uid: "other", customClaims: {role: "USER"}});
   for (const [key, value] of [
     ["safetyPlans/target", {ownerUid: "target"}], ["safetyPlans/target/accessLog/one", {byUid: "staff"}], ["users/target", {}],
     ["friendLists/other/friends/friendship", {friendUid: "target"}],
@@ -118,16 +119,18 @@ test("deleting an ordinary account cleans nested records and incoming references
     ["accountLoginDevices/target/devices/phone", {uid: "target"}], ["accountLoginDevices/target/keys/key", {status: "new"}],
     ["safetyPlans/unrelated", {ownerUid: "unrelated"}],
   ]) f.records.set(key, value);
-  await api.adminDeleteAccount({auth: {uid: "admin"}, data: {uid: "target"}});
+  await api.adminDeleteAccount({auth: {uid: "admin"}, data: {uid: "target", confirmUsername: "fixture_user"}});
   assert.equal(f.users.has("target"), false);
   // A last known place would otherwise stay readable for ever.
-  assert.deepEqual(placeRemovals, [{
+  assert.equal(placeRemovals.length, 2);
+  assert.deepEqual(placeRemovals[1], placeRemovals[0]);
+  assert.deepEqual(placeRemovals[0], {
     "liveLocations/target": null, "liveLocationTrails/target": null, "liveLocationAlways/target": null,
     "adminLiveLocations/target": null, "staffLocationConsent/target": null, "openEmergencies/target": null,
-    "liveLocationAlways/other/target": null,
-  }]);
+    "liveLocationAlways/other/target": null, "liveLocations/other/authorized/target": null, "users/target": null,
+  });
   for (const key of ["liveLocationShares/target/recipients/other", "safetyPlans/target", "safetyPlans/target/accessLog/one", "checkIns/target", "friendLists/other/friends/friendship", "friendRequests/request", "privateEntries/owned", "accountDirectory/fixture_user",
-    "messageDirectory/fixture_user/devices/key", "accountLoginDevices/target", "accountLoginDevices/target/devices/phone", "accountLoginDevices/target/keys/key"]) assert.equal(f.records.has(key), false, key);
+    "messageDirectory/fixture_user/devices/key", "accountLoginDevices/target/devices/phone", "accountLoginDevices/target/keys/key"]) assert.equal(f.records.has(key), false, key);
   assert.equal(f.records.has("safetyPlans/unrelated"), true);
   // The other person keeps the chat they had with the deleted account.
   assert.deepEqual(f.records.get("conversations/personal").participantIds, ["target", "other"]);
@@ -136,6 +139,7 @@ test("deleting an account keeps other people's groups and tickets", async () => 
   const f = fixture(), api = f.load("accountDeletion");
   f.setCaller({uid: "admin", role: "ADMIN"});
   f.users.set("target", {uid: "target", displayName: "fixture_user", customClaims: {role: "STAFF"}});
+  f.users.set("owner", {uid: "owner", customClaims: {role: "USER"}});
   const keys = {target: "a", owner: "b"};
   for (const [key, value] of [
     ["conversations/group", {type: "GROUP", ownerUid: "target", participantIds: ["target", "owner", "friend"],
@@ -150,7 +154,7 @@ test("deleting an account keeps other people's groups and tickets", async () => 
     ["conversations/alone", {type: "GROUP", ownerUid: "target", participantIds: ["target"]}],
     ["supportRequests/owner", {ownerUid: "owner", staffUid: "target"}],
   ]) f.records.set(key, value);
-  await api.adminDeleteAccount({auth: {uid: "admin"}, data: {uid: "target"}});
+  await api.adminDeleteAccount({auth: {uid: "admin"}, data: {uid: "target", confirmUsername: "fixture_user"}});
   const group = f.records.get("conversations/group");
   assert.deepEqual(group.participantIds, ["owner", "friend"]);
   assert.equal(group.ownerUid, "owner");
@@ -184,7 +188,7 @@ test("removing an admin keeps the consultation and restores its staff conversati
   });
   const api = f.load("accountDeletion");
   f.setCaller({uid: "acting-admin", role: "ADMIN"});
-  const request = {auth: {uid: "acting-admin"}, data: {uid: "departing-admin"}};
+  const request = {auth: {uid: "acting-admin"}, data: {uid: "departing-admin", confirmUsername: "departing_admin"}};
   f.users.set("departing-admin", {
     uid: "departing-admin", displayName: "departing_admin", customClaims: {role: "ADMIN"},
   });
@@ -248,7 +252,7 @@ test("deleting an account queries many friend lists in parallel batches instead 
   };
 
   const api = f.load("accountDeletion");
-  await api.adminDeleteAccount({auth: {uid: "admin"}, data: {uid: "target"}});
+  await api.adminDeleteAccount({auth: {uid: "admin"}, data: {uid: "target", confirmUsername: "fixture_user"}});
 
   assert.equal(f.users.has("target"), false);
   for (let i = 0; i < 40; i++) {

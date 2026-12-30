@@ -53,6 +53,7 @@ import {
 } from "../../services/EmergencyResponseService";
 import { emergencyPopupKey, type EmergencyAssignments } from "../../domain/EmergencyAssignment";
 import { AdminEmergencyAlertModal } from "./AdminEmergencyAlertModal";
+import { DeleteAccountDialog } from "./DeleteAccountDialog";
 import { PlanReasonDialog } from "./PlanReasonDialog";
 import { AdminEmergencyResponsePanel } from "./AdminEmergencyResponsePanel";
 import { OrganizationLiveMap } from "../shared/OrganizationLiveMap";
@@ -674,6 +675,7 @@ export default function AdminPortal() {
                                           disabled={account.protected || session.busy}
                                           onClick={() => {
                                             setMenuUid(null);
+                                            session.clearMessage();
                                             setRemoving(account);
                                           }}
                                         >
@@ -918,63 +920,26 @@ export default function AdminPortal() {
       )}
 
       {removing && (
-        <Modal
-          title="Delete this account?"
-          onClose={() => {
-            if (!deleting) setRemoving(null);
-          }}
-        >
-          <ShapeMark shape="clover" tint="rose" solid><Trash2 size={24} /></ShapeMark>
-          <p>
-            This permanently deletes @{removing.username} and their cloud
-            records. This cannot be undone.
-          </p>
-          {deleting && (
-            <div className="modal-loading" role="status" aria-live="polite">
-              <div
-                className="modal-loading-bar"
-                role="progressbar"
-                aria-label={`Deleting @${removing.username}`}
-              >
-                <span className="modal-loading-bar-fill" />
-              </div>
-              <p className="modal-loading-text">
-                Deleting @{removing.username} and cloud records…
-              </p>
-            </div>
-          )}
-          {session.message && (
-            <p role="alert" className="form-error">{session.message}</p>
-          )}
-            <div className="modal-actions">
-              <Button
-                variant="danger"
-                disabled={deleting || session.busy}
-                onClick={() =>
-                  void session.perform(async () => {
-                    setDeleting(true);
-                    try {
-                      await deleteAccount(removing.uid);
-                      setRemoving(null);
-                      await refresh();
-                    } finally {
-                      setDeleting(false);
-                    }
-                  })
-                }
-              >
-                {deleting ? `Deleting @${removing.username}…` : `Delete @${removing.username}`}
-              </Button>
-              <Button
-                variant="quiet"
-                disabled={deleting}
-                onClick={() => setRemoving(null)}
-              >
-                Cancel
-              </Button>
-            </div>
-          </Modal>
-        )}
+        <DeleteAccountDialog
+          account={removing}
+          busy={deleting || session.busy}
+          deleting={deleting}
+          message={session.message}
+          onClose={() => setRemoving(null)}
+          onDelete={(typed) =>
+            void session.perform(async () => {
+              setDeleting(true);
+              try {
+                await deleteAccount(removing.uid, typed);
+                setRemoving(null);
+                await refresh();
+              } finally {
+                setDeleting(false);
+              }
+            })
+          }
+        />
+      )}
 
       {popupAlert && (
         <AdminEmergencyAlertModal

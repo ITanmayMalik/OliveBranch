@@ -316,8 +316,17 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
     fireEvent.click(screen.getByRole("button", { name: "Actions for @user_one" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.getByText("Delete this account?")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: /Delete @staff_one|Delete @user_one/i }));
-    await waitFor(() => expect(mocks.deleteAccount).toHaveBeenCalled());
+    const deleteButton = screen.getByRole("button", { name: "Delete @user_one" }) as HTMLButtonElement;
+    expect(deleteButton.disabled).toBe(true);
+    const typed = screen.getByLabelText("Type user_one to confirm");
+    fireEvent.change(typed, { target: { value: "user_two" } });
+    expect(deleteButton.disabled).toBe(true);
+    fireEvent.submit(typed.closest("form")!);
+    expect(mocks.deleteAccount).not.toHaveBeenCalled();
+    fireEvent.change(typed, { target: { value: "@User_One" } });
+    expect(deleteButton.disabled).toBe(false);
+    fireEvent.submit(typed.closest("form")!);
+    await waitFor(() => expect(mocks.deleteAccount).toHaveBeenCalledWith("user-1", "@User_One"));
 
     // Staff workloads view, Consultations view, Escalation inbox view, Settings view, Sign out.
     fireEvent.click(screen.getByRole("button", { name: "Staff management" }));

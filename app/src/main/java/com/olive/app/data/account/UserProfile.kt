@@ -425,11 +425,12 @@ class AdminRepository(private val functions: FirebaseFunctions = FirebaseFunctio
      * Calls the protected backend to delete an allowed staff or admin account.
      *
      * @param uid UID of the staff or admin account to delete.
+     * @param confirmUsername Username the admin typed, which the server compares with the account.
      */
-    suspend fun delete(uid: String) {
+    suspend fun delete(uid: String, confirmUsername: String) {
         functions.getHttpsCallable("adminDeleteAccount")
-            .apply { setTimeout(120, java.util.concurrent.TimeUnit.SECONDS) }
-            .call(mapOf("uid" to uid)).await()
+            .apply { setTimeout(560, java.util.concurrent.TimeUnit.SECONDS) }
+            .call(mapOf("uid" to uid, "confirmUsername" to confirmUsername)).await()
     }
 
     /**

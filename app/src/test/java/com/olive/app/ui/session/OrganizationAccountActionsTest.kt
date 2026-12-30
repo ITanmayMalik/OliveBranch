@@ -65,11 +65,14 @@ class OrganizationAccountActionsTest {
     @Test
     fun protectedAccountsCannotBeDeletedAndDeletionRefreshesTheDirectory() = runBlocking<Unit> {
         fixture().use { f ->
-            f.runtime.organization.deleteManagedAccount(staff.copy(protected = true))
-            verify(f.admin, never()).delete("staff")
-            f.runtime.organization.deleteManagedAccount(staff)
+            f.runtime.organization.deleteManagedAccount(staff.copy(protected = true), "staff_fixture")
+            f.runtime.organization.deleteManagedAccount(staff, "another_name")
+            f.runtime.organization.deleteManagedAccount(staff, "")
+            assertFalse(f.runtime.state.busy)
+            verifyNoInteractions(f.admin)
+            f.runtime.organization.deleteManagedAccount(staff, "staff_fixture")
             f.await { !f.runtime.state.busy }
-            verify(f.admin).delete("staff")
+            verify(f.admin).delete("staff", "staff_fixture")
             assertEquals(listOf(staff), f.runtime.state.adminAccounts)
             assertEquals(totals, f.runtime.state.adminCounts)
         }
@@ -78,7 +81,7 @@ class OrganizationAccountActionsTest {
     @Test
     fun deleteManagedAccountTimeoutUsesGenericTimeoutMessageInsteadOfAccountExists() = runBlocking<Unit> {
         fixture().use { f ->
-            f.runtime.organization.deleteManagedAccount(staff)
+            f.runtime.organization.deleteManagedAccount(staff, "staff_fixture")
             f.await { !f.runtime.state.busy }
             verify(f.admin).accounts()
             verify(f.admin).summary()

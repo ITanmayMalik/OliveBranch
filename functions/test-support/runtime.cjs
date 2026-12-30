@@ -91,7 +91,7 @@ module.exports = function fixture(overrides = {}) {
       updateUser: async (uid, fields) => Object.assign(users.get(uid), fields),
       deleteUser: async uid => users.delete(uid),
       revokeRefreshTokens: async uid => { revoked.push(uid); },
-    }, bucket: {deleteFiles: async () => {}}, database: {ref: location => ({
+    }, bucket: {deleteFiles: async () => {}, getFiles: async () => [[]], file: () => ({delete: async () => {}})}, database: {ref: location => ({
       update: async value => { if (location) databaseWrites.push([location, value]); },
       get: async () => ({val: () => databaseValues.get(location) ?? null}),
     })}, FieldValue: {serverTimestamp: () => ({toMillis: () => 1000 + sequence}), delete: () => deleted}},

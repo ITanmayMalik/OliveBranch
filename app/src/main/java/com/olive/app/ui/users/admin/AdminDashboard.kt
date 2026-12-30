@@ -198,31 +198,10 @@ internal fun AdminPortal(session: SessionViewModel) {
     // Open the protected-account form and close it when the admin dismisses it.
     if (createOpen) CreateAccountDialog(session, onDismiss = { createOpen = false })
     deleteTarget?.let { account ->
-        AlertDialog(
-            onDismissRequest = { deleteTarget = null },
-            containerColor = RaisedPaper,
-            shape = oliveBlockShape(),
-            icon = { OliveShapeIcon(Icons.Outlined.DeleteForever, OliveTint.Clay) },
-            title = { Text(uiText(R.string.ui_delete_value, account.username)) },
-            text = { Text(uiText(R.string.delete_managed_account_warning, account.role.localizedTitle(uiText))) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        session.deleteManagedAccount(account)
-                        deleteTarget = null
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                ) { Text(stringResource(R.string.delete_account)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
+        DeleteAccountDialog(account, onDismiss = { deleteTarget = null }) { typed ->
+            session.deleteManagedAccount(account, typed)
+            deleteTarget = null
+        }
     }
 }
 

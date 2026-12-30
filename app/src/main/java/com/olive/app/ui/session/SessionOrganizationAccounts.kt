@@ -241,18 +241,22 @@ internal class OrganizationAccounts(private val runtime: SessionRuntime) {
 
     /**
      * Deletes managed account.
+     *
+     * @param typedUsername What the admin typed to confirm. The server checks it too.
      */
-    fun deleteManagedAccount(value: AdminAccountSummary) {
+    fun deleteManagedAccount(value: AdminAccountSummary, typedUsername: String) {
         with(runtime) {
             with(state) {
                 val repository = adminRepository ?: return
-                if (accountRole != AccountRole.ADMIN || busy || value.protected) return
+                if (accountRole != AccountRole.ADMIN || busy || value.protected || !confirmsUsername(typedUsername, value.username)) return
                 operations.runOperation(
                     runtime.application.getString(R.string.err_account_delete),
-                    failureFor = { runtime.application.errorWithReason(R.string.err_account_delete, it) },
-                    timeoutMillis = 120_000,
+                    failureFor = { accountDeletionError(runtime.application, it) },
+                    // The server may work for nine minutes when the account has many files.
+                    timeoutMillis = 545_000,
+                    timeoutMessage = runtime.application.getString(R.string.account_delete_still_running),
                 ) { token ->
-                    repository.delete(value.uid)
+                    repository.delete(value.uid, typedUsername)
                     showAccountChange(
                         repository, token,
                         runtime.application.getString(R.string.ui_value_was_deleted, value.username),

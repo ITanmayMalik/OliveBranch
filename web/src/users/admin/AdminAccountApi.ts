@@ -32,13 +32,13 @@ export interface AdminDashboardSummary {
 }
 
 // Sends a signed-in admin request to the protected Cloud Function.
-async function callAdmin(name: string, input: unknown = {}) {
+async function callAdmin(name: string, input: unknown = {}, timeout?: number) {
   if (!cloudMode) {
     throw new Error("Organization management requires a Firebase-connected account.");
   }
   const { functions } = await firebase();
   const { httpsCallable } = await import("firebase/functions");
-  return (await httpsCallable(functions, name)(input)).data;
+  return (await httpsCallable(functions, name, timeout ? { timeout } : undefined)(input)).data;
 }
 
 // Lists accounts for web admin.
@@ -68,7 +68,7 @@ export async function createAccount(input: Record<string, FormDataEntryValue>) {
   await callAdmin("adminCreateAccount", input);
 }
 
-// Deletes account.
-export async function deleteAccount(uid: string) {
-  await callAdmin("adminDeleteAccount", { uid });
+// Deletes account. The server compares the typed username again. Many files take longer than the usual limit.
+export async function deleteAccount(uid: string, confirmUsername: string) {
+  await callAdmin("adminDeleteAccount", { uid, confirmUsername }, 540_000);
 }

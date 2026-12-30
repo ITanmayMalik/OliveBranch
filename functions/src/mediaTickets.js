@@ -792,6 +792,22 @@ exports.mediaDelete = onCall(options, async (request) => {
   return { deleted: true };
 });
 
+// Account deletion removes stored bytes through the same client. Not a deployed endpoint.
+Object.defineProperty(exports, "objectStore", {
+  value: {
+    secrets,
+    remove: async (key) => { await client().send(new DeleteObjectCommand({ Bucket: bucketName.value(), Key: key })); },
+    abort: async (key, uploadId) => {
+      try {
+        await client().send(new AbortMultipartUploadCommand({ Bucket: bucketName.value(), Key: key, UploadId: uploadId }));
+      } catch (error) {
+        if (error?.name !== "NoSuchUpload") throw error;
+      }
+    },
+  },
+  enumerable: false,
+});
+
 // Keep validation helpers available to Node tests without exporting another deployed endpoint.
 Object.defineProperty(exports, "_test", {
   value: {

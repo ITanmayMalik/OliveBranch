@@ -386,6 +386,7 @@ class SessionStateTest {
                     vm.createManagedAccount(AdminAccountDraft("staff1", "Secret!123", AccountRole.STAFF))
                     vm.deleteManagedAccount(
                         AdminAccountSummary("u2", "staff1", AccountRole.STAFF, "Name", "a@b.ca", "", true, false),
+                        "staff1",
                     )
                     vm.saveSettings("Name", "", "", "2000-01-01", "", DeliveryAddress(city = "Edmonton"))
                     vm.saveCoverSettings("Cover Name")

@@ -519,6 +519,10 @@ test("deleting an account removes its emergency data, and frees what a deleted a
   assert.deepEqual(f.sent().rang, ["ben", "cat"]);
   f.records.set(`emergencyPushes/${id}`, {delivered: []});
   await f.response.internal.forgetAccount("owner");
+  // An open alert keeps its timer. The account cannot be deleted before it is resolved.
+  assert.equal(f.state().open, true);
+  f.records.delete(`emergencyReports/${id}`);
+  await f.response.internal.forgetAccount("owner");
   f.users.delete("owner");
   assert.deepEqual([...f.records.keys()].filter(key => /^emergency(Responses|Pushes)/.test(key)), []);
   await f.minutes(10);

@@ -1,12 +1,26 @@
 // All account roles: deletes an account and its stored records on request.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
+const {onSchedule} = require("firebase-functions/v2/scheduler");
 const adminClient = require("./firebaseAdminClient");
 const {auth, db, bucket, FieldValue} = adminClient;
-const {text, roleFromUser, protectedAccount} = require("./accountPolicy");
-const {readProfile, deleteOrganizationLogin, requireAdmin, listEveryUser} = require("./accountStorage");
+const {text, roleFromUser, protectedAccount, isTemporaryEmail} = require("./accountPolicy");
+const {requireAdmin} = require("./accountStorage");
+const {retireAdmin, findUser} = require("./adminRemoval");
+const {deleteOwnedMedia, leaveSharedMedia} = require("./accountMediaCleanup");
+const mediaTickets = require("./mediaTickets");
+const {allowEmergencyLocation} = require("./staffLocation");
+const {deviceAccount} = require("./accountSessions");
 const {saveSupportConversation, PLAN_CONSULT} = require("./supportGroups");
 const {forgetAccount} = require("./emergencyResponse").internal;
 const {stripeKey, closeFitnessBilling} = require("./fitnessAiBilling");
+
+// A phone that was signed in can keep writing for up to an hour with the ID token it already has.
+const LATE_WRITES = 65 * 60_000;
+const runtime = {now: () => Date.now()};
+// Names what an unfinished deletion still needs to know. After it, it stays only until late writes are removed.
+const deletionRef = (uid) => db.collection("accountDeletions").doc(uid);
+const logFailure = (event, error) =>
+  console.error(JSON.stringify({event, code: error?.code || error?.name || "unknown"}));
 
 // Runs async work in bounded batches so Firestore cleanup finishes well within callable timeouts.
 async function runInBatches(items, batchSize, worker) {
@@ -19,6 +33,13 @@ async function runInBatches(items, batchSize, worker) {
 async function deleteQuery(query) {
   const snapshot = await query.get();
   await runInBatches(snapshot.docs, 10, (document) => db.recursiveDelete(document.ref));
+}
+
+// Lets every step finish, then fails if one of them failed. A deletion with leftovers must never look complete.
+async function finishAll(tasks) {
+  const failed = (await Promise.allSettled(tasks)).filter((result) => result.status === "rejected");
+  failed.forEach((result) => logFailure("account_deletion_step_failed", result.reason));
+  if (failed.length) throw failed[0].reason;
 }
 
 // Removes the deleted account from friend subcollections owned by other users.
@@ -40,13 +61,27 @@ async function deletePrivateEntryReferences(uid) {
   await runInBatches(privateEntries.docs, 10, (entry) => (
     entry.get("ownerUid") === uid
       ? entry.ref.delete()
-      : entry.ref.update({
-        [`wrappedKeys.${uid}`]: FieldValue.delete(),
-        allowedUsers: FieldValue.arrayRemove(uid),
-        updatedAt: FieldValue.serverTimestamp(),
+      : db.runTransaction(async (transaction) => {
+        const data = (await transaction.get(entry.ref)).data();
+        if (!data) return;
+        // The rules accept only key copies of people who may read the entry, so all three maps change together.
+        const change = {allowedUsers: data.allowedUsers.filter((id) => id !== uid), updatedAt: FieldValue.serverTimestamp()};
+        for (const field of ["wrappedKeys", "accountWrappedKeys", "deviceWrappedKeys"]) {
+          if (!data[field]) continue;
+          change[field] = Object.fromEntries(Object.entries(data[field])
+            .filter(([key]) => key !== uid && !key.startsWith(`${uid}--`)));
+        }
+        transaction.update(entry.ref, change);
       })
   ));
 }
+
+async function noneLeft(uids) {
+  for (const id of uids) if (await findUser(id)) return false;
+  return true;
+}
+
+const isOwnTicket = (data, uid) => data.type === "SUPPORT" && data.ownerUid === uid;
 
 // Takes the deleted account out of chats that other people are still in. Their messages stay readable.
 // Only the account's own support tickets, and chats nobody else is in, are deleted.
@@ -55,12 +90,15 @@ async function releaseConversations(uid) {
   await runInBatches(chats.docs, 10, async (chat) => {
     const data = chat.data();
     const others = data.participantIds.filter((id) => id !== uid);
-    if (!others.length || (data.type === "SUPPORT" && data.ownerUid === uid)) {
+    if (isOwnTicket(data, uid) || await noneLeft(others)) {
       await db.recursiveDelete(chat.ref);
       return;
     }
     const deviceKeys = await chat.ref.collection("deviceKeys").where("uid", "==", uid).get();
-    await Promise.all(deviceKeys.docs.map((key) => key.ref.delete()));
+    await Promise.all([
+      ...deviceKeys.docs.map((key) => key.ref.delete()),
+      chat.ref.collection("avatars").doc(uid).delete(), chat.ref.collection("readState").doc(uid).delete(),
+    ]);
     // A one to one chat is the other person's history too, and a finished ticket is a record: both stay as they are.
     if ((data.type !== "GROUP" && data.type !== "SUPPORT") || data.closedAt) return;
     const update = {participantIds: others, updatedAt: FieldValue.serverTimestamp()};
@@ -91,6 +129,24 @@ async function clearStaffAssignments(uid) {
   await runInBatches(sharedPlans.docs, 10, (plan) => plan.ref.update({staffUid: "", staffName: ""}));
 }
 
+// Takes a deleted safe contact out of the plans that were shared with them.
+async function leaveSharedPlans(uid) {
+  const plans = db.collection("safetyPlans");
+  const [shared, supported] = await Promise.all([
+    plans.where("safeContactUids", "array-contains", uid).get(), plans.where("supportSafeContactUid", "==", uid).get(),
+  ]);
+  const references = new Map([...shared.docs, ...supported.docs].map((plan) => [plan.id, plan.ref]));
+  await runInBatches([...references.values()], 10, (reference) => db.runTransaction(async (transaction) => {
+    const plan = (await transaction.get(reference)).data();
+    if (!plan) return;
+    transaction.update(reference, {
+      safeContactUids: (plan.safeContactUids || []).filter((id) => id !== uid),
+      safeContactNames: Object.fromEntries(Object.entries(plan.safeContactNames || {}).filter(([id]) => id !== uid)),
+      ...(plan.supportSafeContactUid === uid ? {supportSafeContactUid: ""} : {}),
+    });
+  }));
+}
+
 // Returns escalated plans to their staff conversation when an admin is deleted.
 async function clearAdminAssignments(uid) {
   const escalatedPlans = await db.collection("safetyPlans").where("adminUid", "==", uid).get();
@@ -106,29 +162,115 @@ async function clearAdminAssignments(uid) {
   });
 }
 
-// Lets an admin remove one non-protected account and all records that identify it.
-exports.adminDeleteAccount = onCall({secrets: [stripeKey], timeoutSeconds: 120}, async (request) => {
-  const {caller} = await requireAdmin(request);
-  const uid = text(request.data?.uid, 128);
-  if (!uid || uid === caller.uid) throw new HttpsError("failed-precondition", "You cannot delete the account you are using.");
-  const target = await auth.getUser(uid);
-  const profile = await readProfile(uid);
-  const role = roleFromUser(target, profile);
-  const username = text(profile?.username || target.displayName || target.email?.split("@")[0], 24).toLowerCase();
-  if (protectedAccount(target, username)) throw new HttpsError("permission-denied", "This protected account cannot be deleted.");
-  // Keeps at least one administrator available to manage organization accounts.
-  if (role === "ADMIN") {
-    const users = await listEveryUser();
-    let adminCount = 0;
-    // Counts trusted role claims instead of editable profile labels.
-    for (const user of users) if (roleFromUser(user, await readProfile(user.uid)) === "ADMIN") adminCount++;
-    if (adminCount <= 1) throw new HttpsError("failed-precondition", "The last Admin account cannot be deleted.");
-  }
+async function hasOpenEmergency(uid) {
+  const reports = await db.collection("emergencyReports").where("ownerUid", "==", uid).get();
+  return reports.docs.some((report) => !report.get("resolvedAt"));
+}
+
+// Asked before anything is removed and again before each step that an alert depends on.
+async function requireNoOpenEmergency(uid) {
+  if (!await hasOpenEmergency(uid)) return;
+  // An alert that starts during the deletion may need the mark that was just removed.
+  await allowEmergencyLocation(uid);
+  throw new HttpsError("failed-precondition",
+    "This account has an open emergency, so the deletion did not finish. Resolve the emergency, then delete the account again.",
+    {reason: "open_emergency"});
+}
+
+// Deletes resolved emergencies. One that is open or was just reopened stays, with everything that repeats its alarm.
+async function deleteEmergencies(uid) {
+  const reports = await db.collection("emergencyReports").where("ownerUid", "==", uid).get();
+  await runInBatches(reports.docs, 10, async (report) => {
+    const removed = await db.runTransaction(async (transaction) => {
+      const current = await transaction.get(report.ref);
+      if (current.exists && !current.get("resolvedAt")) return false;
+      transaction.delete(report.ref);
+      return true;
+    });
+    if (!removed) return;
+    await db.recursiveDelete(db.collection("emergencyResponses").doc(report.id));
+    await db.collection("emergencyPushes").doc(report.id).delete();
+  });
+  const uploads = await db.collection("emergencyUploads").where("ownerUid", "==", uid).get();
+  await runInBatches(uploads.docs, 10, async (upload) => {
+    if (!(await db.collection("emergencyReports").doc(upload.get("emergencyId")).get()).exists) await upload.ref.delete();
+  });
+}
+
+// Removes calls from this account's list. The call itself is also the other person's history, so it goes with the last one.
+async function deleteCalls(uid) {
+  const {database} = adminClient;
+  const ids = Object.keys((await database.ref(`callIdsByUser/${uid}`).get()).val() || {});
+  await runInBatches(ids, 10, async (id) => {
+    const call = (await database.ref(`calls/${id}`).get()).val();
+    const others = [call?.callerId, ...Object.keys(call?.participants || {})].filter((other) => other && other !== uid);
+    const listed = await Promise.all(others.map(async (other) =>
+      (await database.ref(`callIdsByUser/${other}/${id}`).get()).val() !== null));
+    await database.ref().update({
+      [`callIdsByUser/${uid}/${id}`]: null, ...(listed.includes(true) ? {} : {[`calls/${id}`]: null}),
+    });
+  });
+}
+
+// Everything a phone that is still signed in could write again. It is removed twice for that reason.
+async function deletePlacesAndSync(uid, friendUids = []) {
+  await finishAll([
+    // A last known place stays until it is removed, and after this nobody else could remove it.
+    adminClient.database.ref().update({
+      [`liveLocations/${uid}`]: null, [`liveLocationTrails/${uid}`]: null, [`liveLocationAlways/${uid}`]: null,
+      [`adminLiveLocations/${uid}`]: null, [`staffLocationConsent/${uid}`]: null, [`openEmergencies/${uid}`]: null,
+      // The push addresses of the call server.
+      [`users/${uid}`]: null,
+      ...Object.fromEntries(friendUids.flatMap((id) => [
+        [`liveLocationAlways/${id}/${uid}`, null], [`liveLocations/${id}/authorized/${uid}`, null],
+      ])),
+    }),
+    db.recursiveDelete(db.collection("liveLocationShares").doc(uid)),
+    db.recursiveDelete(db.collection("sharedLocations").doc(uid)),
+    db.collection("liveLocationSessions").doc(uid).delete(),
+    // A timer left behind would still alert people.
+    db.collection("checkIns").doc(uid).delete(),
+    db.recursiveDelete(db.collection("notificationTokens").doc(uid)),
+    db.collection("accountSync").doc(uid).delete(),
+    db.collection("syncInvalidations").doc(uid).delete(),
+    db.collection("webEntryLinks").doc(uid).delete(),
+    db.recursiveDelete(db.collection("users").doc(uid)),
+  ]);
+}
+
+// Friends and chat members cannot be found any more once a first run removed them, so they are saved before that.
+async function startDeletion(uid, {usernames, role, callerUid}) {
+  const saved = (await deletionRef(uid).get()).data() || {};
+  const [friendships, chats] = await Promise.all([
+    db.collection("friendships").where("participantIds", "array-contains", uid).get(),
+    db.collection("conversations").where("participantIds", "array-contains", uid).get(),
+  ]);
+  const others = (rows, before = []) => [...new Set([...before,
+    ...rows.flatMap((row) => row.data().participantIds)])].filter((id) => id !== uid);
+  const record = {
+    usernames, role, startedBy: callerUid, startedAt: FieldValue.serverTimestamp(),
+    friendUids: others(friendships.docs, saved.friendUids),
+    chatPeople: others(chats.docs.filter((chat) => !isOwnTicket(chat.data(), uid)), saved.chatPeople),
+  };
+  await deletionRef(uid).set(record);
+  return record;
+}
+
+/**
+ * Every step can run again after a failure. The username row goes last: until then the account stays in the admin
+ * list, so an unfinished deletion is visible and can be repeated.
+ */
+async function eraseAccount(uid, {target, usernames, role, callerUid}) {
+  await requireNoOpenEmergency(uid);
+  if (target && role === "ADMIN") await retireAdmin(callerUid, uid);
+  // A User keeps their sign-in until the end, because an SOS needs it.
+  else if (target && role !== "USER") await auth.updateUser(uid, {disabled: true});
   await closeFitnessBilling(uid);
-  // Read before the friendships are deleted: friends may share their location with this account without an end.
-  const friendships = await db.collection("friendships").where("participantIds", "array-contains", uid).get();
-  const friendUids = friendships.docs.flatMap(row => row.data().participantIds).filter(id => id !== uid);
-  await Promise.all([
+  const {friendUids, chatPeople} = await startDeletion(uid, {usernames, role, callerUid});
+  await deleteEmergencies(uid);
+  // Before the chats, because they decide which files other people may keep.
+  await finishAll([deleteOwnedMedia(uid, chatPeople), leaveSharedMedia(uid)]);
+  await finishAll([
     db.recursiveDelete(db.collection("safetyPlans").doc(uid)),
     db.recursiveDelete(db.collection("supportRequests").doc(uid)),
     db.recursiveDelete(db.collection("accountKeysets").doc(uid)),
@@ -136,50 +278,124 @@ exports.adminDeleteAccount = onCall({secrets: [stripeKey], timeoutSeconds: 120},
     db.recursiveDelete(db.collection("accountRecoveryPasskeys").doc(uid)),
     db.recursiveDelete(db.collection("accountRecoveryOpaqueRecords").doc(uid)),
     db.recursiveDelete(db.collection("accountRecoveryOpaqueThrottle").doc(uid)),
+    deleteQuery(db.collection("accountRecoveryOpaqueSessions").where("ownerUid", "==", uid)),
     deleteQuery(db.collection("supportRequests").where("ownerUid", "==", uid)),
     db.collection("safetyStaff").doc(uid).delete(),
     deleteQuery(db.collection("friendInvites").where("ownerUid", "==", uid)),
     db.collection("friendInviteOwners").doc(uid).delete(),
     db.collection("friendInviteAttempts").doc(uid).delete(),
-    db.recursiveDelete(db.collection("messagingPeerAccess").doc(uid)).catch(() => {}),
+    db.recursiveDelete(db.collection("messagingPeerAccess").doc(uid)),
     deleteQuery(db.collection("friendRequests").where("senderUid", "==", uid)),
     deleteQuery(db.collection("friendRequests").where("recipientUid", "==", uid)),
     deleteQuery(db.collection("friendships").where("participantIds", "array-contains", uid)),
     releaseConversations(uid),
     deletePrivateEntryReferences(uid),
     deleteFriendListReferences(uid),
-    db.recursiveDelete(db.collection("friendLists").doc(uid)).catch(() => {}),
-    db.recursiveDelete(db.collection("notificationTokens").doc(uid)).catch(() => {}),
-    db.recursiveDelete(db.collection("accountLoginDevices").doc(uid)).catch(() => {}),
-    // Not optional: a timer left behind would still alert people.
-    db.collection("checkIns").doc(uid).delete(),
-    db.collection("liveLocationSessions").doc(uid).delete().catch(() => {}),
-    // Not optional: a last known place stays until it is removed, and after this nobody else could remove it.
-    adminClient.database.ref().update({
-      [`liveLocations/${uid}`]: null, [`liveLocationTrails/${uid}`]: null, [`liveLocationAlways/${uid}`]: null,
-      [`adminLiveLocations/${uid}`]: null, [`staffLocationConsent/${uid}`]: null, [`openEmergencies/${uid}`]: null,
-      ...Object.fromEntries(friendUids.map(id => [`liveLocationAlways/${id}/${uid}`, null])),
-    }),
-    db.recursiveDelete(db.collection("liveLocationShares").doc(uid)),
-    db.collection("emailCooldowns").doc(`safety-plan--${uid}`).delete().catch(() => {}),
-    deleteQuery(db.collection("emailNotificationLogs").where("uid", "==", uid)).catch(() => {}),
-    db.collection("users").doc(uid).delete().catch(() => {}),
+    db.recursiveDelete(db.collection("friendLists").doc(uid)),
+    ...friendUids.flatMap((id) => ["liveLocationShares", "sharedLocations"].map((name) =>
+      db.collection(name).doc(id).collection("recipients").doc(uid).delete())),
+    db.collection("emailCooldowns").doc(`safety-plan--${uid}`).delete(),
+    deleteQuery(db.collection("emailNotificationLogs").where("uid", "==", uid)),
+    deleteCalls(uid),
+    leaveSharedPlans(uid),
   ]);
-  await Promise.all([
+  await finishAll([
     releaseSupportRequests(uid),
     clearStaffAssignments(uid),
     clearAdminAssignments(uid),
     forgetAccount(uid),
   ]);
-  // Frees the global username only after its conversations and private records are cleaned up.
-  await Promise.all([
-    ...(username ? [
-      db.recursiveDelete(db.collection("messageDirectory").doc(username)).catch(() => {}),
-      db.collection("accountDirectory").doc(username).delete().catch(() => {}),
-    ] : []),
-    deleteOrganizationLogin(profile?.email),
+  await requireNoOpenEmergency(uid);
+  await deletePlacesAndSync(uid, friendUids);
+  await requireNoOpenEmergency(uid);
+  await auth.deleteUser(uid).catch((error) => {
+    if (error?.code !== "auth/user-not-found") throw error;
+  });
+  // An alert that was sent in the last moment is kept and keeps ringing. Its account row stays until it is resolved.
+  await requireNoOpenEmergency(uid);
+  await finishAll([
+    deletePlacesAndSync(uid, friendUids),
     bucket.deleteFiles({prefix: `accounts/${uid}/`}),
+    deleteQuery(db.collection("messageDirectory").where("uid", "==", uid)),
+    // An interrupted run may have left device keys without their row. The names may be edited ones, so the uid decides.
+    ...usernames.map((username) => deleteQuery(
+      db.collection("messageDirectory").doc(username).collection("devices").where("uid", "==", uid))),
+    deleteQuery(db.collection("organizationLoginAliases").where("uid", "==", uid)),
+    db.recursiveDelete(db.collection("accountLoginDevices").doc(uid)),
   ]);
-  await auth.deleteUser(uid);
+  // The rules refuse chats and push addresses to a session that is older than this mark.
+  await deviceAccount(uid).set({validAfter: Math.floor(runtime.now() / 1000)});
+  // Frees the username only after everything else is gone.
+  await deleteQuery(db.collection("accountDirectory").where("uid", "==", uid));
+  await deletionRef(uid).set({chatPeople, purgeAt: runtime.now() + LATE_WRITES});
+}
+
+// Lets an admin remove one non-protected account and all records that identify it.
+exports.adminDeleteAccount = onCall({
+  secrets: [stripeKey, ...mediaTickets.objectStore.secrets], timeoutSeconds: 540,
+}, async (request) => {
+  const {caller} = await requireAdmin(request);
+  const uid = text(request.data?.uid, 128);
+  if (!uid || uid === caller.uid) throw new HttpsError("failed-precondition", "You cannot delete the account you are using.");
+  const [target, rows, started] = await Promise.all([
+    findUser(uid), db.collection("accountDirectory").where("uid", "==", uid).get(), deletionRef(uid).get(),
+  ]);
+  const saved = started.data()?.usernames ? started.data() : null;
+  if (!target && !rows.docs.length && !saved) {
+    throw new HttpsError("not-found", "This account no longer exists.", {reason: "gone"});
+  }
+  // Only the server writes these rows. People can edit their profile and display name, so neither decides anything
+  // here. The sign-in name is used for an old account without a row, and only to confirm.
+  const usernames = [...new Set([...rows.docs.map((row) => row.id), ...(saved?.usernames || [])])];
+  if (!usernames.length) {
+    usernames.push(text(isTemporaryEmail(target.email) ? target.email.split("@")[0] : target.displayName, 24).toLowerCase());
+  }
+  if (usernames.some((username) => protectedAccount(target, username)) || rows.docs.some((row) => row.get("protected") === true)) {
+    throw new HttpsError("permission-denied", "This protected account cannot be deleted.", {reason: "protected"});
+  }
+  const typed = text(request.data?.confirmUsername, 40).toLowerCase().replace(/^@/, "");
+  if (request.data?.confirmUsername === undefined) {
+    throw new HttpsError("failed-precondition",
+      "This version is too old to delete accounts. Update it, then type the username to confirm.", {reason: "update_required"});
+  }
+  if (!typed || !usernames.includes(typed)) {
+    throw new HttpsError("invalid-argument", "The username you typed does not match this account.", {reason: "username_mismatch"});
+  }
+  const role = target ? roleFromUser(target) : rows.docs[0]?.get("role") || saved?.role || "USER";
+  try {
+    await eraseAccount(uid, {target, usernames, role, callerUid: caller.uid});
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    logFailure("account_deletion_incomplete", error);
+    throw new HttpsError("unavailable",
+      "The account was not completely deleted. Delete it again to finish.", {reason: "incomplete"});
+  }
   return {deleted: true, uid};
+});
+
+// Removes what a signed-in phone wrote after its account was deleted, such as a place that would stay for ever.
+async function sweepLateWrites() {
+  const due = await db.collection("accountDeletions").where("purgeAt", "<=", runtime.now()).limit(100).get();
+  await runInBatches(due.docs, 10, async (row) => {
+    try {
+      // An alert from the last moment keeps ringing until an admin resolves it. Then it is removed too.
+      await deleteEmergencies(row.id);
+      if (await hasOpenEmergency(row.id)) return;
+      await deleteOwnedMedia(row.id, row.get("chatPeople") || []);
+      await deletePlacesAndSync(row.id);
+      await deviceAccount(row.id).delete();
+      await row.ref.delete();
+    } catch (error) {
+      // The next run tries again.
+      logFailure("account_deletion_sweep_failed", error);
+    }
+  });
+}
+
+exports.accountDeletionSweep = onSchedule({
+  schedule: "every 15 minutes", timeoutSeconds: 300, secrets: mediaTickets.objectStore.secrets,
+}, sweepLateWrites);
+
+Object.defineProperty(exports, "_test", {
+  value: {setNow: (now) => { runtime.now = now; }, LATE_WRITES}, enumerable: false,
 });

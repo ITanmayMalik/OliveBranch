@@ -763,7 +763,8 @@ internal interface SessionAccountManagementActions {
     /**
      * Deletes a staff or admin account selected in the admin portal.
      */
-    fun deleteManagedAccount(value: AdminAccountSummary) = runtime.organization.deleteManagedAccount(value)
+    fun deleteManagedAccount(value: AdminAccountSummary, typedUsername: String) =
+        runtime.organization.deleteManagedAccount(value, typedUsername)
 
     /**
      * Saves the user profile and situation details from Safe App settings.

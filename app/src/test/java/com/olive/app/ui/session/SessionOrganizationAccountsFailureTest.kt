@@ -73,10 +73,30 @@ class SessionOrganizationAccountsFailureTest {
     }
 
     @Test
+    fun aRefusedDeletionSaysWhyAndNeverReportsSuccess() = runBlocking<Unit> {
+        SessionRuntimeFixture(AccountRole.ADMIN).use { fixture ->
+            val refusal = mock(FirebaseFunctionsException::class.java)
+            `when`(refusal.code).thenReturn(FirebaseFunctionsException.Code.FAILED_PRECONDITION)
+            for ((reason, expected) in mapOf(
+                "open_emergency" to "account_delete_open_emergency",
+                "incomplete" to "account_delete_incomplete",
+                "last_admin" to "account_delete_last_admin",
+                "new_reason" to "err_account_delete error_reason_changed",
+            )) {
+                `when`(refusal.details).thenReturn(mapOf("reason" to reason))
+                doAnswer { throw refusal }.`when`(fixture.admin).delete(staff.uid, staff.username)
+                fixture.runtime.organization.deleteManagedAccount(staff, staff.username)
+                fixture.await { !fixture.runtime.state.busy }
+                assertEquals(expected, fixture.runtime.state.message)
+            }
+        }
+    }
+
+    @Test
     fun staffCannotCreateOrDeleteAccounts() {
         SessionRuntimeFixture(AccountRole.STAFF).use { fixture ->
             fixture.runtime.organization.createManagedAccount(draft) { error("Staff created an account") }
-            fixture.runtime.organization.deleteManagedAccount(staff)
+            fixture.runtime.organization.deleteManagedAccount(staff, staff.username)
             assertFalse(fixture.runtime.state.busy)
             verifyNoInteractions(fixture.admin)
         }

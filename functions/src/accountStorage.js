@@ -69,7 +69,7 @@ async function requireAdmin(request) {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
   const caller = await auth.getUser(request.auth.uid);
   const profile = await readProfile(caller.uid);
-  if (roleFromUser(caller, profile) !== "ADMIN") throw new HttpsError("permission-denied", "Admin access is required.");
+  if (caller.disabled || roleFromUser(caller, profile) !== "ADMIN") throw new HttpsError("permission-denied", "Admin access is required.");
   return {caller, profile};
 }
 

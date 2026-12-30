@@ -49,7 +49,7 @@ async function deleteAccount(idToken, account) {
   const response = await fetch(
       `https://northamerica-northeast1-${projectId}.cloudfunctions.net/adminDeleteAccount`,
       {method: "POST", headers: {Authorization: `Bearer ${idToken}`, "Content-Type": "application/json"},
-        body: JSON.stringify({data: {uid: user.uid}})},
+        body: JSON.stringify({data: {uid: user.uid, confirmUsername: account.username}})},
   );
   const body = await response.json();
   if (!response.ok || body.error) throw new Error(`Delete ${account.username} failed: ${JSON.stringify(body)}`);
