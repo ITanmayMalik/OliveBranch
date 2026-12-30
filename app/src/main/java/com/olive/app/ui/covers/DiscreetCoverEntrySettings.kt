@@ -372,7 +372,7 @@ internal fun SessionViewModel.sendCoverEmergency(onSaved: () -> Unit) {
     emergencies.send(
         onSaved = {
             onSaved()
-            runCatching { AdminLocationService.start(runtime.application, uid, coverFullName) }
+            runCatching { AdminLocationService.start(runtime.application, uid, coverFullName, emergency = true) }
         },
         // The report is never mentioned here. Its status waits in the private area.
         onAlert = emergencies::followOnCover,

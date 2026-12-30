@@ -1,6 +1,8 @@
 // Lists their private account activity.
 package com.olive.app.ui.users.user.dashboard
 
+import com.olive.app.location.StaffLocationChoice
+import com.olive.app.location.StaffLocationSharing
 import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.*
@@ -380,7 +382,7 @@ private enum class ReadinessIssue(val explanation: Int, val action: Int, val ico
  *
  * @receiver The Android context used to read permission and system settings.
  */
-private fun Context.emergencyReadinessIssues(localMode: Boolean): List<ReadinessIssue> = buildList {
+private fun Context.emergencyReadinessIssues(accountId: String, localMode: Boolean): List<ReadinessIssue> = buildList {
     /**
      * Computes granted.
      */
@@ -395,7 +397,9 @@ private fun Context.emergencyReadinessIssues(localMode: Boolean): List<Readiness
     }
 
     if (!localMode) {
+        // Location at all times is only asked for once the person agreed that staff and admins can see it.
         if (hasLocation && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            StaffLocationSharing.state(this@emergencyReadinessIssues, accountId).choice == StaffLocationChoice.ON &&
             !granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         ) {
             add(ReadinessIssue.Background)
@@ -434,7 +438,7 @@ internal fun EmergencyReadinessCard(accountId: String, localMode: Boolean) {
      */
     fun check() {
         issues = if (System.currentTimeMillis() < remindAt) emptyList()
-        else context.emergencyReadinessIssues(localMode)
+        else context.emergencyReadinessIssues(accountId, localMode)
     }
     LaunchedEffect(context, lifecycle, accountId, localMode) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {

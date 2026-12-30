@@ -55,6 +55,7 @@ async function deleteAccount(idToken, account) {
   if (!response.ok || body.error) throw new Error(`Delete ${account.username} failed: ${JSON.stringify(body)}`);
   await Promise.all([
     database.ref(`adminLiveLocations/${user.uid}`).remove(),
+    database.ref(`staffLocationConsent/${user.uid}`).remove(),
     database.ref(`liveLocations/${user.uid}`).remove(),
     database.ref(`liveLocationTrails/${user.uid}`).remove(),
     database.ref(`users/${user.uid}`).remove(),

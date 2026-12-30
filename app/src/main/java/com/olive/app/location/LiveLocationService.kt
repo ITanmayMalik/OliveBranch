@@ -531,15 +531,18 @@ class LiveLocationService : Service() {
     }
 }
 
-// Publishes a live location feed that Firebase allows administrator accounts to read.
+// Publishes a live location feed that Firebase allows staff and administrator accounts to read.
 
-/** Runs the user location feed even when the cover app is not on screen. */
+/**
+ * Runs the user location feed even when the cover app is not on screen. It runs only with the person's consent or
+ * during an SOS, and checks that itself, because Android can restart it without any screen.
+ */
 class AdminLocationService : Service() {
     private val fusedDelegate = lazy { LocationServices.getFusedLocationProviderClient(this) }
     private val fused by fusedDelegate
     private var ownerUid = ""
     private var displayName = ""
-    private var reference: DatabaseReference? = null
+    private var feed: StaffLocationFeed? = null
     private val stabilityFilter = LocationStabilityFilter()
     private var lastUploadAt = 0L
     private val callback = object : LocationCallback() {
@@ -579,25 +582,32 @@ class AdminLocationService : Service() {
             return START_NOT_STICKY
         }
         val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+        val previousUid = ownerUid
         ownerUid = intent?.getStringExtra(EXTRA_UID)
             ?: preferences.getString(KEY_UID, null).orEmpty()
+        if (ownerUid != previousUid) closeFeed()
         displayName = intent?.getStringExtra(EXTRA_NAME)
             ?: preferences.getString(KEY_NAME, null).orEmpty()
         if (ownerUid.isBlank() || !hasLocationPermission()) {
             stopTracking()
             return START_NOT_STICKY
         }
-        startForeground(NOTIFICATION_ID, notification())
+        feed = feed ?: runCatching {
+            StaffLocationFeed(this, ownerUid, LocationDatabase.instance().reference.child(ADMIN_LOCATION_PATH).child(ownerUid))
+        }.getOrNull()
+        // Android refuses this when only use while the app is open is allowed and the app is not on screen.
+        val promoted = runCatching { startForeground(NOTIFICATION_ID, notification()) }.isSuccess
+        if (!promoted || !StaffLocationSharing.state(this, ownerUid).mayTrack) {
+            stopTracking()
+            return START_NOT_STICKY
+        }
         activeService = WeakReference(this)
         preferences.edit {
             putBoolean(KEY_ACTIVE, true)
             putString(KEY_UID, ownerUid)
             putString(KEY_NAME, displayName)
         }
-        reference = runCatching {
-            LocationDatabase.instance().reference.child(ADMIN_LOCATION_PATH).child(ownerUid)
-        }.getOrNull()
-        reference?.onDisconnect()?.updateChildren(mapOf("active" to false))
+        feed?.reference?.onDisconnect()?.updateChildren(mapOf("active" to false))
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, SAMPLE_MILLIS)
             .setMinUpdateIntervalMillis(MIN_SAMPLE_MILLIS)
             .setMaxUpdateDelayMillis(MAX_DELAY_MILLIS)
@@ -612,6 +622,7 @@ class AdminLocationService : Service() {
             stopTracking()
             return START_NOT_STICKY
         }
+        feed?.follow(onNotAllowed = ::stopTracking)
         return START_STICKY
     }
 
@@ -638,27 +649,25 @@ class AdminLocationService : Service() {
             }
         }
         lastUploadAt = now
-        reference?.setValue(
-            mapOf(
-                "name" to displayName.ifBlank { ownerUid },
-                "latitude" to coords.latitude,
-                "longitude" to coords.longitude,
-                "accuracy" to (coords.accuracy ?: location.accuracy).toDouble(),
-                "updatedAt" to now,
-                "active" to true,
-            )
-        )
+        feed?.publish(displayName, coords.copy(accuracy = coords.accuracy ?: location.accuracy), now)
+    }
+
+    private fun closeFeed() {
+        feed?.close()
+        feed = null
     }
 
     /**
-     * Marks the last point offline, removes GPS callbacks, and clears the saved session.
+     * Marks the last point offline, or deletes it when nobody may see it any more, removes GPS callbacks, and clears
+     * the saved session.
      */
     private fun stopTracking() {
         stabilityFilter.reset()
         lastUploadAt = 0L
         if (fusedDelegate.isInitialized()) fused.removeLocationUpdates(callback)
-        reference?.onDisconnect()?.cancel()
-        reference?.updateChildren(mapOf("active" to false, "updatedAt" to System.currentTimeMillis()))
+        feed?.reference?.onDisconnect()?.cancel()
+        feed?.takeOffline()
+        closeFeed()
         getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit {
             putBoolean(KEY_ACTIVE, false)
             remove(KEY_UID)
@@ -675,6 +684,7 @@ class AdminLocationService : Service() {
     override fun onDestroy() {
         if (activeService?.get() === this) activeService = null
         if (fusedDelegate.isInitialized()) fused.removeLocationUpdates(callback)
+        closeFeed()
         super.onDestroy()
     }
 
@@ -739,12 +749,16 @@ class AdminLocationService : Service() {
          *
          * @param context Context used to read preferences and start the service.
          * @param uid Firebase UID of the account whose location is tracked.
-         * @param name Name shared with contacts for this location feed.
+         * @param name Name shown to staff and admins for this location feed.
+         * @param emergency True when the person has just asked for help, which needs no consent.
          */
-        fun start(context: Context, uid: String, name: String) {
+        fun start(context: Context, uid: String, name: String, emergency: Boolean = false) {
+            if (emergency && uid.isNotBlank()) StaffLocationSharing.emergencyPressed(context, uid)
             // Reject before requesting a foreground service. Stopping an unpromoted request can
             // cause ForegroundServiceDidNotStartInTimeException on newer Android versions.
-            if (uid.isBlank() || !canStart(context)) return
+            if (uid.isBlank()) return
+            val state = StaffLocationSharing.state(context, uid)
+            if (!state.mayTrack || !canStart(context, state.emergency)) return
             context.getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit {
                 putString(KEY_UID, uid)
                 putString(KEY_NAME, name)
@@ -761,15 +775,25 @@ class AdminLocationService : Service() {
          * Checks whether the caller can start.
          *
          * @param context Context used to check location permissions.
+         * @param emergency During an SOS location while the app is in use is enough, because it starts from an open app.
          * @return True when can start.
          */
-        internal fun canStart(context: Context): Boolean {
+        internal fun canStart(context: Context, emergency: Boolean = false): Boolean {
             val foreground = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
                 .any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
             val background = Build.VERSION.SDK_INT < 29 || ContextCompat.checkSelfPermission(
                 context, Manifest.permission.ACCESS_BACKGROUND_LOCATION,
             ) == PackageManager.PERMISSION_GRANTED
-            return foreground && background
+            return foreground && (background || emergency)
+        }
+
+        /** Continues a feed that was running, if the person's choice and Android still allow it. */
+        internal fun resume(context: Context) {
+            if (!active(context)) return
+            val uid = context.getSharedPreferences(PREFERENCES, MODE_PRIVATE).getString(KEY_UID, null) ?: return
+            val state = StaffLocationSharing.state(context, uid)
+            if (!state.mayTrack || !canStart(context, state.emergency)) return
+            ContextCompat.startForegroundService(context, Intent(context, AdminLocationService::class.java))
         }
 
         /**

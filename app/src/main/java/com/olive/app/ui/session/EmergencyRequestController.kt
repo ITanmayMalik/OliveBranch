@@ -178,6 +178,7 @@ internal class EmergencyRequestController(
         close(alert) {
             runCatching { androidx.work.WorkManager.getInstance(application).cancelUniqueWork(EmergencyAlertWorker.WORK_NAME) }
             store.remove(alert.id)
+            com.olive.app.location.StaffLocationSharing.emergencyDiscarded(application, alert.ownerUid)
         }
     }
 

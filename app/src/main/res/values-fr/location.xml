@@ -26,7 +26,6 @@
     <string name="location_saved_address_unavailable">L’emplacement enregistré n’a pas pu être placé sur la carte. Sélectionnez une suggestion d’adresse dans les paramètres du compte et réessayez.</string>
 <string name="location_notification_channel">Services de localisation</string>
     <string name="location_notification_title">Localisation active</string>
-    <string name="location_notification_text">Votre position est partagée avec les administrateurs en arrière-plan.</string>
     <string name="location_choose_duration">Pendant combien de temps souhaitez-vous partager votre position ?</string>
     <string name="location_one_hour">1 heure</string>
     <plurals name="location_hours">

@@ -43,6 +43,7 @@ import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.rememberResourceText
 import com.olive.app.ui.shared.walkthroughTarget
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
+import com.olive.app.ui.users.user.dashboard.StaffLocationSetting
 import kotlin.math.roundToInt
 
 /**
@@ -65,6 +66,7 @@ internal fun PrivacySettings(session: SessionViewModel) {
             title = stringResource(R.string.cover_emergency_help_title),
         )
     }
+    StaffLocationSetting(session)
     Column(Modifier.fillMaxWidth().walkthroughTarget("settings_privacy_idle_group")) { IdleTimeoutSetting(session) }
     Column(Modifier.fillMaxWidth().walkthroughTarget("settings_privacy_cache_group")) {
         OliveSection {

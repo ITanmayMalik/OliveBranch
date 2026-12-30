@@ -8,6 +8,7 @@ import com.olive.app.BuildConfig
 import com.olive.app.data.account.AccountSyncRepository
 import com.olive.app.security.*
 import com.olive.app.location.LiveLocationCleanup
+import com.olive.app.location.StaffLocationSharing
 import com.olive.app.location.LiveLocationController
 import com.olive.app.location.AdminLocationService
 import com.olive.app.location.AlwaysLocationSharing
@@ -409,6 +410,10 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                         if (!localMode) runCatching {
                             withTimeoutOrNull(3_000.milliseconds) { LiveLocationCleanup.run(application, uid) }
                         }
+                        if (!localMode) runCatching {
+                            StaffLocationSharing.emergencyDiscarded(application, uid)
+                            withTimeoutOrNull(3_000.milliseconds) { StaffLocationSharing.run(application, uid) }
+                        }
                         // Cloud accounts also remove their Firebase sign in record.
                         if (!localMode) runCatching {
                             withTimeoutOrNull(2_000.milliseconds) {
@@ -530,6 +535,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
         if (localMode) return@with
         prioritySync.start(identity.uid)
         LiveLocationCleanup.reconcile(application, identity.uid)
+        StaffLocationSharing.reconcile(application, identity.uid)
         accountSyncSubscription = AccountSyncRepository().observe(
             identity.uid,
             onChange = {

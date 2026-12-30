@@ -26,10 +26,12 @@ import com.olive.app.location.LiveLocationController
 import com.olive.app.location.LiveLocationService
 import com.olive.app.location.AdminLocationService
 import com.olive.app.location.AlwaysLocationSharing
+import com.olive.app.location.StaffLocationSharing
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.fragment.app.FragmentActivity
 import com.olive.app.data.account.CoverType
 import com.olive.app.data.account.AccountRole
@@ -238,17 +240,24 @@ class OliveActivity : FragmentActivity() {
                 if (notificationAccountId != null) permissions.afterOnboarding()
                 session.syncLocalNotificationHandler()
             }
-            // User accounts keep the admin only location feed running after Android grants location access.
+            // User accounts keep the location feed for staff and admins running only after they agreed, or during an SOS.
             LaunchedEffect(
                 notificationAccountId,
                 locationAccountName,
                 selectedRole,
                 locationPermissionVersion,
             ) {
-                if (!session.localMode && notificationAccountId != null && selectedRole == AccountRole.USER &&
-                    permissions.hasLocation() && permissions.hasBackgroundLocation()
-                ) {
-                    AdminLocationService.start(this@OliveActivity, notificationAccountId, locationAccountName)
+                if (!session.localMode && notificationAccountId != null && selectedRole == AccountRole.USER) {
+                    // In the background the service follows the same state itself.
+                    lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        StaffLocationSharing.follow(this@OliveActivity, notificationAccountId).collect { state ->
+                            if (state.mayTrack && AdminLocationService.canStart(this@OliveActivity, state.emergency)) {
+                                AdminLocationService.start(this@OliveActivity, notificationAccountId, locationAccountName)
+                            } else if (AdminLocationService.active(this@OliveActivity)) {
+                                AdminLocationService.stop(this@OliveActivity)
+                            }
+                        }
+                    }
                 } else if (AdminLocationService.active(this@OliveActivity)) {
                     AdminLocationService.stop(this@OliveActivity)
                 }
@@ -359,11 +368,7 @@ class OliveActivity : FragmentActivity() {
             )
         }
         if (!session.localMode) AlwaysLocationSharing.resume(this, inBackground = false)
-        if (!session.localMode && permissions.hasLocation() && permissions.hasBackgroundLocation() &&
-            AdminLocationService.active(this)
-        ) {
-            ContextCompat.startForegroundService(this, Intent(this, AdminLocationService::class.java))
-        }
+        if (!session.localMode) AdminLocationService.resume(this)
     }
 
     /**

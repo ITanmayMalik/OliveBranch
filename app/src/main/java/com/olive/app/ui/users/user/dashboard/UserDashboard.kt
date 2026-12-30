@@ -84,7 +84,8 @@ internal fun SafeArea(
         saved.SaveableStateProvider("$uid:${session.coverReset}:$targetPage") {
         com.olive.app.ui.shared.StartAtTop {
         when (targetPage) {
-            SafePage.Home, SafePage.Safety, SafePage.Vault, SafePage.More -> SafeHomeScreen(session, profile)
+            SafePage.Home, SafePage.Safety, SafePage.Vault, SafePage.More ->
+                StaffLocationQuestion(session) { SafeHomeScreen(session, profile) }
             SafePage.Profile -> SafeProfileScreen(session, profile)
             SafePage.Notes -> PrivateNotes(session)
             SafePage.Messages -> MessagesScreen(session, exit)
@@ -214,7 +215,7 @@ internal fun EmergencyActions(
         fun stillOpen() = scope.isActive && session.screen == SessionScreen.Safe && session.coverAccountId == ownerUid
         fun startLocation() {
             if (!session.localMode) runCatching {
-                com.olive.app.location.AdminLocationService.start(context, ownerUid, profile.fullName)
+                com.olive.app.location.AdminLocationService.start(context, ownerUid, profile.fullName, emergency = true)
             }
         }
         busy = true

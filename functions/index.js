@@ -36,6 +36,9 @@ for (const [name, handler] of Object.entries(emergencies)) {
   if (name !== "canReadEmergencyMedia") exports[name] = handler;
 }
 Object.assign(exports, require("./src/emergencyResponse"));
+const staffLocation = require("./src/staffLocation");
+exports.emergencyLocationAccess = staffLocation.emergencyLocationAccess;
+exports.staffLocationCleanup = staffLocation.staffLocationCleanup;
 Object.assign(exports, require("./src/checkIns"));
 Object.assign(exports, require("./src/liveLocationExpiry"));
 Object.assign(exports, require("./src/nutritionFoods"));

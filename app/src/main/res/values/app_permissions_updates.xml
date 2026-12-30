@@ -17,7 +17,7 @@
     <string name="app_permissions_location">Approximate and precise location</string>
     <string name="app_permissions_location_why">To find nearby help and locate you in an emergency.</string>
     <string name="app_permissions_background_location">Background location</string>
-    <string name="app_permissions_background_location_why">To keep emergency location updates running when your screen locks.</string>
+    <string name="app_permissions_background_location_why">To keep the location sharing you turned on, and an emergency alert, up to date when the app is closed.</string>
     <string name="app_permissions_notifications">Notifications</string>
     <string name="app_permissions_notifications_why">To let you know when someone replies or needs you.</string>
     <string name="app_permissions_incoming_calls">Full-screen call alerts</string>

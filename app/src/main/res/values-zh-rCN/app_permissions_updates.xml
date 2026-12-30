@@ -17,7 +17,7 @@
     <string name="app_permissions_location">大致位置和精确位置</string>
     <string name="app_permissions_location_why">查找附近帮助，并在紧急情况下定位您。</string>
     <string name="app_permissions_background_location">后台位置</string>
-    <string name="app_permissions_background_location_why">锁屏后仍持续更新紧急位置。</string>
+    <string name="app_permissions_background_location_why">在应用关闭时，持续更新您开启的位置共享和紧急警报的位置。</string>
     <string name="app_permissions_notifications">通知</string>
     <string name="app_permissions_notifications_why">有人回复或需要您时及时提醒。</string>
     <string name="app_permissions_incoming_calls">全屏来电提醒</string>

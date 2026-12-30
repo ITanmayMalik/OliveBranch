@@ -3,6 +3,7 @@ const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onDocumentWritten, onDocumentCreated} = require("firebase-functions/v2/firestore");
 const adminClient = require("./firebaseAdminClient");
 const {safetyCaller} = require("./safetyPlanAccess");
+const {allowEmergencyLocation, finishEmergencyLocation} = require("./staffLocation");
 const {EMAIL_SECRETS} = require("./emailService");
 const {responseRef, newResponse, settleResponse, pushToEveryAdmin, runNow, adminName, leastBusyFirst, openCounts,
   savedReaderUids, keepReaders, confirmReaders, logFailure} = require("./emergencyResponse").internal;
@@ -162,25 +163,13 @@ exports.emergencyStart = onCall(options, async request => {
   // The alert is already saved here. A failed lookup must not make the phone say it was not sent, so the count is
   // left out and the app then makes no claim about administrators.
   try {
-    const {recipients, adminCount} = await collectEmergencyAdminRecipients(id);
+    const [{recipients, adminCount}] = await Promise.all([collectEmergencyAdminRecipients(id), allowEmergencyLocation(caller.uid)]);
     return {id, recipients, adminCount};
   } catch (error) {
     console.error(JSON.stringify({event: "emergency_recipients_failed", code: error?.code || error?.name || "unknown"}));
     return {id, recipients: []};
   }
 });
-
-/**
- * Removes the last SOS position once the person has no open emergency. The website sends one position and cannot
- * check or remove it itself. A phone that is still tracking keeps its position.
- */
-async function clearFinishedLocation(ownerUid) {
-  const reports = await db.collection("emergencyReports").where("ownerUid", "==", ownerUid).get();
-  if (reports.docs.some(report => !report.get("resolvedAt"))) return;
-  // Undefined leaves the position alone. Null is also the answer for a value that is not loaded yet.
-  await adminClient.database.ref("adminLiveLocations").child(ownerUid)
-    .transaction(position => position?.active === true ? undefined : null);
-}
 
 async function setEmergencyResolution(request, resolved) {
   const caller = await safetyCaller(request);
@@ -200,13 +189,14 @@ async function setEmergencyResolution(request, resolved) {
   });
   if (resolved) {
     try {
-      await clearFinishedLocation(ownerUid);
+      await finishEmergencyLocation(ownerUid);
     } catch (error) {
       // The emergency is resolved either way. The position stays marked as last known.
       console.error(JSON.stringify({event: "emergency_location_clear_failed", code: error?.code || error?.name || "unknown"}));
     }
   }
-  if (!resolved) await runNow(id);
+  // Neither waits for the other, and a failed location mark never holds back the alert.
+  if (!resolved) await Promise.all([runNow(id), allowEmergencyLocation(ownerUid)]);
   return {resolved};
 }
 exports.emergencyResolve = onCall(options, request => setEmergencyResolution(request, true));

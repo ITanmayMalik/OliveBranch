@@ -17,7 +17,7 @@
     "adminLiveLocations": {
       ".read": "auth != null && (auth.token.role === 'ADMIN' || auth.token.role === 'STAFF')",
       "$ownerUid": {
-        ".write": "auth != null && auth.uid === $ownerUid && (auth.token.role === 'USER' || (auth.token.role === null && auth.token.email !== null && auth.token.email.matches(/.*@users\\.olive\\.invalid$/)))",
+        ".write": "auth != null && auth.uid === $ownerUid && (auth.token.role === 'USER' || (auth.token.role === null && auth.token.email !== null && auth.token.email.matches(/.*@users\\.olive\\.invalid$/))) && (!newData.exists() || newData.parent().parent().child('staffLocationConsent').child($ownerUid).exists() || newData.parent().parent().child('openEmergencies').child($ownerUid).exists() || (data.exists() && newData.child('active').val() === false && newData.child('name').val() === data.child('name').val() && newData.child('latitude').val() === data.child('latitude').val() && newData.child('longitude').val() === data.child('longitude').val() && newData.child('accuracy').val() === data.child('accuracy').val()))",
         ".validate": "newData.hasChildren(['name','latitude','longitude','accuracy','updatedAt','active'])",
         "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120" },
         "latitude": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
@@ -26,6 +26,22 @@
         "updatedAt": { ".validate": "newData.isNumber()" },
         "active": { ".validate": "newData.isBoolean()" },
         "$other": { ".validate": false }
+      }
+    },
+    "staffLocationConsent": {
+      "$ownerUid": {
+        ".read": "auth != null && auth.uid === $ownerUid",
+        ".write": "auth != null && auth.uid === $ownerUid && (!newData.exists() || (auth.token.role === 'USER' || (auth.token.role === null && auth.token.email !== null && auth.token.email.matches(/.*@users\\.olive\\.invalid$/))))",
+        ".validate": "newData.hasChildren(['version','agreedAt'])",
+        "version": { ".validate": "newData.isNumber() && newData.val() >= 1" },
+        "agreedAt": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+    "openEmergencies": {
+      "$ownerUid": {
+        ".read": "auth != null && auth.uid === $ownerUid",
+        ".write": false
       }
     },
     "liveLocations": {

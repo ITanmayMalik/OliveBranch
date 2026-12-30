@@ -58,7 +58,7 @@
     <string name="walkthrough_topic_emergency_title">紧急警报与报告 PDF</string>
     <string name="walkthrough_topic_emergency_step_1">在主页或支持菜单中使用紧急按钮，联网时通知管理员并保存报告。</string>
     <string name="walkthrough_topic_emergency_step_2">Olive Branch 会将您的资料、事件记录与当前坐标打包为加密 PDF 并存入“文档”。</string>
-    <string name="walkthrough_topic_emergency_step_3">联网状态下，机构管理员会收到紧急警报和您的报告。只有当此手机可以共享位置时，他们才能看到您的位置。</string>
+    <string name="walkthrough_topic_emergency_step_3">联网状态下，机构管理员会收到紧急警报和您的报告。只有当此手机可以共享位置时，管理员和工作人员才能看到您的位置。</string>
 
     <string name="walkthrough_topic_hotlines_title">援助热线与信任联系人</string>
     <string name="walkthrough_topic_hotlines_step_1">打开“热线资源”，按省份和城市筛选 24/7 危机热线、庇护所、法律援助与心理咨询。</string>

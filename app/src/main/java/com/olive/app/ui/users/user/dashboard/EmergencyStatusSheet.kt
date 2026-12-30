@@ -11,6 +11,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.emergency.EMERGENCY_RETRY_LIMIT_MINUTES
 import com.olive.app.data.emergency.EmergencyLocationState
+import com.olive.app.location.StaffLocationFeed
 import com.olive.app.ui.session.EmergencyReportState
 import com.olive.app.ui.session.EmergencyStatus
 import com.olive.app.ui.shared.*
@@ -114,7 +117,8 @@ internal fun EmergencyStatusSheet(
     val confirmed = status.alert?.confirmed == true
     // Read again while the sheet is open, because location can be switched off or allowed at any time.
     val now = rememberFreshnessClock(status)
-    val location = remember(now, status) { EmergencyLocationState.of(context) }
+    val accepted by StaffLocationFeed.accepted.collectAsState()
+    val location = remember(now, status, accepted) { EmergencyLocationState.of(context) }
     OliveSheet(onDismiss = dismiss, title = stringResource(status.titleRes()), quickExit = LocalQuickExit.current) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
             Text(

@@ -66,6 +66,10 @@ async function movingUsers() {
     }
   };
 
+  // Without consent the server removes a point within a minute.
+  await database.ref("staffLocationConsent").update(Object.fromEntries(
+      users.map(user => [user.uid, {version: 1, agreedAt: startedAt}]),
+  ));
   await writeFrame();
   const timer = setInterval(() => void writeFrame().catch(error => console.error("\nMovement update failed:", error)),
       updateIntervalMilliseconds);

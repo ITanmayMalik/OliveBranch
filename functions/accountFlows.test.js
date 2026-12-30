@@ -123,6 +123,7 @@ test("deleting an ordinary account cleans nested records and incoming references
   // A last known place would otherwise stay readable for ever.
   assert.deepEqual(placeRemovals, [{
     "liveLocations/target": null, "liveLocationTrails/target": null, "liveLocationAlways/target": null,
+    "adminLiveLocations/target": null, "staffLocationConsent/target": null, "openEmergencies/target": null,
     "liveLocationAlways/other/target": null,
   }]);
   for (const key of ["liveLocationShares/target/recipients/other", "safetyPlans/target", "checkIns/target", "friendLists/other/friends/friendship", "friendRequests/request", "privateEntries/owned", "accountDirectory/fixture_user",

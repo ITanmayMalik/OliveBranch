@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="staff_location_title">هل يمكن للموظفين والمسؤولين رؤية موقعك؟</string>
+    <string name="staff_location_who">سيتمكن جميع موظفي Olive Branch ومسؤوليها من رؤية مكانك.</string>
+    <string name="staff_location_when">سيتمكنون من رؤيته في كل الأوقات، حتى إذا لم ترسل تنبيه طوارئ.</string>
+    <string name="staff_location_emergency">يرسل تنبيه الطوارئ موقعك دائماً مهما كان اختيارك هنا، إذا كان هذا الهاتف يسمح بذلك. يمكن للمسؤولين والموظفين رؤيته حتى تتم معالجة التنبيه.</string>
+    <string name="staff_location_nothing">باستثناء تنبيه الطوارئ، لا يرون موقعك إلا إذا وافقت.</string>
+    <string name="staff_location_off_how">يمكنك تغيير هذا في أي وقت من الإعدادات ضمن الخصوصية. إيقافه يحذف آخر موقع لك.</string>
+    <string name="staff_location_agree">أوافق</string>
+    <string name="staff_location_not_now">ليس الآن</string>
+    <string name="staff_location_saving">جارٍ حفظ إجابتك…</string>
+    <string name="staff_location_not_saved">لم يتم حفظ إجابتك، لذلك لا يصل موقعك إلى الموظفين والمسؤولين. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.</string>
+    <string name="staff_location_setting">يمكن للموظفين والمسؤولين رؤية موقعي</string>
+    <string name="staff_location_setting_on">مفعّل. يمكن لجميع الموظفين والمسؤولين رؤية مكانك في كل الأوقات.</string>
+    <string name="staff_location_setting_on_blocked">مفعّل، لكن هذا الهاتف لا يرسل شيئاً لأنه لا يسمح بالموقع طوال الوقت.</string>
+    <string name="staff_location_setting_off">متوقف. لا يزال تنبيه الطوارئ يرسل موقعك.</string>
+    <string name="staff_location_setting_removing">توقفت المشاركة على هذا الهاتف. لم يتم تأكيد الحذف بعد، لذلك قد يرى الموظفون والمسؤولون آخر موقع لك. يواصل هذا الهاتف المحاولة.</string>
+    <string name="staff_location_setting_emergency">متوقف، لكن تنبيه الطوارئ لا يزال مفتوحاً. يتم إرسال موقعك حتى تتم معالجته.</string>
+    <string name="staff_location_setting_unknown">تعذر التحقق من هذا بعد. اتصل بالإنترنت لتغييره.</string>
+    <string name="staff_location_status_trying">الموقع: لم يصل بعد. يواصل هذا الهاتف المحاولة.</string>
+</resources>

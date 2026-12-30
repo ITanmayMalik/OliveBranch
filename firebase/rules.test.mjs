@@ -4,7 +4,7 @@ import {
   doc, setDoc, getDoc, collection, getDocs, query, where,
   serverTimestamp, writeBatch, updateDoc, deleteDoc, deleteField, onSnapshot
 } from 'firebase/firestore';
-import { ref, set, get, remove, update } from 'firebase/database';
+import { ref, set, get, remove, update, serverTimestamp as databaseTime } from 'firebase/database';
 
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -1057,6 +1057,8 @@ test('organization locations are written by users and readable only by admins', 
   const path='adminLiveLocations/map-user';
   const point={name:'Map User',latitude:53.5461,longitude:-113.4938,accuracy:8,
     updatedAt:Date.now(),active:true};
+  const consent={version:1,agreedAt:databaseTime()};
+  await assertSucceeds(set(ref(user,'staffLocationConsent/map-user'),consent));
   await assertSucceeds(set(ref(user,path),point));
   await assertSucceeds(get(ref(admin,'adminLiveLocations')));
   await assertSucceeds(get(ref(staff,'adminLiveLocations')));
@@ -1066,8 +1068,75 @@ test('organization locations are written by users and readable only by admins', 
   await assertFails(set(ref(user,path),{...point,extra:'not allowed'}));
   const legacyUser=env.authenticatedContext('legacy-map-user',{email:'legacy_user@users.olive.invalid'}).database();
   const legacySafe=env.authenticatedContext('legacy-map-safe',{email:'legacy_safe@safe.olive.invalid'}).database();
+  await assertSucceeds(set(ref(legacyUser,'staffLocationConsent/legacy-map-user'),consent));
   await assertSucceeds(set(ref(legacyUser,'adminLiveLocations/legacy-map-user'),point));
+  await assertFails(set(ref(legacySafe,'staffLocationConsent/legacy-map-safe'),consent));
   await assertFails(set(ref(legacySafe,'adminLiveLocations/legacy-map-safe'),point));
+});
+
+const staffPoint=(extra={})=>({name:'Consent User',latitude:53.5461,longitude:-113.4938,accuracy:8,
+  updatedAt:Date.now(),active:true,...extra});
+const asServer=action=>env.withSecurityRulesDisabled(context=>action(context.database()));
+
+test('a location for staff needs consent, and turning it off removes the consent and the point together', async () => {
+  const uid='consent-user', path=`adminLiveLocations/${uid}`, consentPath=`staffLocationConsent/${uid}`;
+  const user=env.authenticatedContext(uid,{role:'USER'}).database();
+  const staff=env.authenticatedContext('consent-staff',{role:'STAFF'}).database();
+  // Older app versions write like this, without asking.
+  await assertFails(set(ref(user,path),staffPoint()));
+  await assertFails(set(ref(user,consentPath),true));
+  await assertFails(set(ref(user,consentPath),{version:1}));
+  await assertFails(set(ref(user,consentPath),{version:1,agreedAt:Date.now()-60_000}));
+  await assertFails(set(ref(user,consentPath),{version:1,agreedAt:databaseTime(),extra:true}));
+  await assertSucceeds(set(ref(user,consentPath),{version:1,agreedAt:databaseTime()}));
+  await assertSucceeds(set(ref(user,path),staffPoint()));
+  await assertSucceeds(update(ref(user,path),{active:false,updatedAt:Date.now()}));
+  await assertSucceeds(set(ref(user,path),staffPoint({latitude:54})));
+  assert.equal((await assertSucceeds(get(ref(staff,path)))).val().latitude,54);
+  // A point cannot be slipped in while the consent leaves.
+  await assertFails(update(ref(user),{[consentPath]:null,[path]:staffPoint({latitude:55})}));
+  await assertSucceeds(update(ref(user),{[consentPath]:null,[path]:null}));
+  assert.equal((await assertSucceeds(get(ref(staff,path)))).exists(),false);
+  await assertFails(set(ref(user,path),staffPoint()));
+});
+
+test('an open emergency lets a location through without consent, and only the server can mark one', async () => {
+  const uid='sos-user', path=`adminLiveLocations/${uid}`, mark=`openEmergencies/${uid}`;
+  const user=env.authenticatedContext(uid,{role:'USER'}).database();
+  const other=env.authenticatedContext('sos-other',{role:'USER'}).database();
+  await assertFails(set(ref(user,mark),true));
+  await assertFails(set(ref(user,path),staffPoint()));
+  await asServer(database=>set(ref(database,mark),true));
+  await assertSucceeds(set(ref(user,path),staffPoint()));
+  await assertFails(set(ref(other,path),staffPoint()));
+  await assertSucceeds(get(ref(user,mark)));
+  await assertFails(get(ref(other,mark)));
+  await assertFails(get(ref(user,'openEmergencies')));
+  await assertFails(remove(ref(user,mark)));
+  await asServer(database=>remove(ref(database,mark)));
+  await assertFails(set(ref(user,path),staffPoint({latitude:54})));
+  // The phone may still take the point off the live map or delete it, but not move it.
+  await assertFails(update(ref(user,path),{active:false,latitude:54}));
+  await assertFails(update(ref(user,path),{updatedAt:Date.now()}));
+  await assertSucceeds(update(ref(user,path),{active:false,updatedAt:Date.now()}));
+  await assertFails(update(ref(user,path),{active:true}));
+  await assertSucceeds(remove(ref(user,path)));
+});
+
+test('nobody but the owner can read, give or take away consent', async () => {
+  const uid='owner-user', path=`staffLocationConsent/${uid}`;
+  const owner=env.authenticatedContext(uid,{role:'USER'}).database();
+  await assertSucceeds(set(ref(owner,path),{version:1,agreedAt:databaseTime()}));
+  await assertSucceeds(get(ref(owner,path)));
+  for (const [id,role] of [['other-user','USER'],['other-safe','SAFE_CONTACT'],['other-staff','STAFF'],['other-admin','ADMIN']]) {
+    const other=env.authenticatedContext(id,{role}).database();
+    await assertFails(get(ref(other,path)));
+    await assertFails(get(ref(other,'staffLocationConsent')));
+    await assertFails(set(ref(other,path),{version:1,agreedAt:databaseTime()}));
+    await assertFails(remove(ref(other,path)));
+    if (role!=='USER') await assertFails(set(ref(other,`staffLocationConsent/${id}`),{version:1,agreedAt:databaseTime()}));
+  }
+  await assertFails(get(ref(env.unauthenticatedContext().database(),path)));
 });
 
 test('encrypted private entries are restricted to wrapped-key recipients', async () => {

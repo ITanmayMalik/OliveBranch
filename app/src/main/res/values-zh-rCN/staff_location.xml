@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="staff_location_title">工作人员和管理员可以查看您的位置吗？</string>
+    <string name="staff_location_who">Olive Branch 的所有工作人员和管理员都将能看到您在哪里。</string>
+    <string name="staff_location_when">他们随时都能看到，即使您没有发送紧急警报。</string>
+    <string name="staff_location_emergency">无论您在这里如何选择，只要此手机允许，紧急警报仍会发送您的位置。在警报处理完毕之前，管理员和工作人员都可以看到。</string>
+    <string name="staff_location_nothing">除紧急警报外，未经您同意，他们看不到您的位置。</string>
+    <string name="staff_location_off_how">您可以随时在“设置”的“隐私”中更改。关闭后会删除您的最后位置。</string>
+    <string name="staff_location_agree">我同意</string>
+    <string name="staff_location_not_now">暂不</string>
+    <string name="staff_location_saving">正在保存您的回答…</string>
+    <string name="staff_location_not_saved">您的回答未保存，因此工作人员和管理员不会收到您的位置。请检查网络连接后重试。</string>
+    <string name="staff_location_setting">工作人员和管理员可以查看我的位置</string>
+    <string name="staff_location_setting_on">已开启。所有工作人员和管理员随时都能看到您在哪里。</string>
+    <string name="staff_location_setting_on_blocked">已开启，但此手机未允许始终访问位置，因此不会发送任何位置。</string>
+    <string name="staff_location_setting_off">已关闭。紧急警报仍会发送您的位置。</string>
+    <string name="staff_location_setting_removing">此手机已停止共享。删除尚未得到确认，工作人员和管理员可能仍能看到您的最后位置。此手机会继续尝试。</string>
+    <string name="staff_location_setting_emergency">已关闭，但您的紧急警报仍未处理完毕。在此之前会继续发送您的位置。</string>
+    <string name="staff_location_setting_unknown">目前无法确认此设置。请连接网络后再更改。</string>
+    <string name="staff_location_status_trying">位置：尚未收到。此手机会继续尝试。</string>
+</resources>

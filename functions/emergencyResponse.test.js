@@ -17,7 +17,7 @@ function setup(admins = ["ana", "ben", "cat"]) {
       return {responses: message.tokens.map(token => failing.has(token) ?
         {success: false, error: {code: "messaging/internal-error"}} : {success: true})};
     }},
-    database: {ref: () => ({child: () => ({transaction: async () => {}})})},
+    database: {ref: () => ({child: () => ({get: async () => ({exists: () => false}), set: async () => {}, transaction: async () => {}})})},
   });
   f.load("emailService")._test._setTransportFactory(() => ({sendMail: async mail => {
     if (failingMail.has(mail.to)) throw new Error("SMTP unavailable");

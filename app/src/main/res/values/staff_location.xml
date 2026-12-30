@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="staff_location_title">Can staff and admins see your location?</string>
+    <string name="staff_location_who">All Olive Branch staff and admins could see where you are.</string>
+    <string name="staff_location_when">They could see it at all times, even when you have not sent an emergency alert.</string>
+    <string name="staff_location_emergency">An emergency alert still sends your location, whatever you choose here, if this phone allows it. Admins and staff can see it until the alert is resolved.</string>
+    <string name="staff_location_nothing">Apart from an emergency alert, they do not see your location unless you agree.</string>
+    <string name="staff_location_off_how">You can change this at any time in Settings, under Privacy. Turning it off deletes your last location.</string>
+    <string name="staff_location_agree">I agree</string>
+    <string name="staff_location_not_now">Not now</string>
+    <string name="staff_location_saving">Saving your answer…</string>
+    <string name="staff_location_not_saved">Your answer was not saved, so staff and admins do not get your location. Check your internet connection and try again.</string>
+    <string name="staff_location_setting">Staff and admins can see my location</string>
+    <string name="staff_location_setting_on">On. All staff and admins can see where you are at all times.</string>
+    <string name="staff_location_setting_on_blocked">On, but this phone sends nothing, because it does not allow location all the time.</string>
+    <string name="staff_location_setting_off">Off. An emergency alert still sends your location.</string>
+    <string name="staff_location_setting_removing">Sharing stopped on this phone. The removal is not confirmed yet, so staff and admins may still see your last location. This phone keeps trying.</string>
+    <string name="staff_location_setting_emergency">Off, but your emergency alert is still open. Your location is sent until it is resolved.</string>
+    <string name="staff_location_setting_unknown">This could not be checked yet. Connect to the internet to change it.</string>
+    <string name="staff_location_status_trying">Location: not received yet. This phone keeps trying.</string>
+</resources>

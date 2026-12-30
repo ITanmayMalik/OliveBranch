@@ -10,6 +10,7 @@ function fixture() {
   const deliveries = [];
   const failures = new Map();
   const positions = new Map();
+  const marks = new Map();
   let caller = {uid: "owner", role: "USER", name: "Test user"};
   const users = new Map([
     ["admin", {uid: "admin", customClaims: {role: "ADMIN"}}],
@@ -56,7 +57,10 @@ function fixture() {
     "./safetyPlanAccess": {safetyCaller: async () => caller},
     "./firebaseAdminClient": {
       db, FieldValue: {serverTimestamp: () => 100},
-      database: {ref: root => ({child: uid => ({transaction: async change => {
+      database: {ref: root => ({child: uid => ({
+        get: async () => ({exists: () => marks.has(`${root}/${uid}`)}),
+        set: async value => { if (value === null) marks.delete(`${root}/${uid}`); else marks.set(`${root}/${uid}`, value); },
+        transaction: async change => {
         const path = `${root}/${uid}`;
         change(null);
         const next = change(positions.get(path) ?? null);
@@ -85,8 +89,9 @@ function fixture() {
     return api;
   }
   imports["./emergencyResponse"] = load("emergencyResponse");
+  imports["./staffLocation"] = load("staffLocation");
   const api = load("emergencyReports");
-  return {api, records, deliveries, failures, positions, users, setCaller: value => { caller = value; }};
+  return {api, records, deliveries, failures, positions, marks, users, setCaller: value => { caller = value; }};
 }
 
 test("emergency start is owner-idempotent and rejects other users and organization callers", async () => {
@@ -347,7 +352,7 @@ test("a repeated start of a resolved alert says it is closed instead of confirmi
   assert.equal(repeated.adminCount, undefined);
 });
 
-test("resolving removes the last SOS position, but not one a phone is still updating", async () => {
+test("resolving removes the last SOS position, but not one a phone may keep updating", async () => {
   const other = "33333333-3333-4333-8333-333333333333";
   const f = fixture();
   await f.api.emergencyStart({data: {id}});
@@ -361,6 +366,7 @@ test("resolving removes the last SOS position, but not one a phone is still upda
 
   await f.api.emergencyReopen({data: {id}});
   f.positions.set("adminLiveLocations/owner", {active: true});
+  f.marks.set("staffLocationConsent/owner", {version: 1});
   await f.api.emergencyResolve({data: {id}});
   assert.equal(f.positions.size, 1);
 });

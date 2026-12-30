@@ -17,7 +17,7 @@
     <string name="app_permissions_location">الموقع التقريبي والدقيق</string>
     <string name="app_permissions_location_why">للعثور على مساعدة قريبة وتحديد موقعك في الطوارئ.</string>
     <string name="app_permissions_background_location">الموقع في الخلفية</string>
-    <string name="app_permissions_background_location_why">لمواصلة تحديث موقع الطوارئ عند قفل الشاشة.</string>
+    <string name="app_permissions_background_location_why">لمواصلة تحديث مشاركة الموقع التي فعّلتها وتنبيه الطوارئ عند إغلاق التطبيق.</string>
     <string name="app_permissions_notifications">الإشعارات</string>
     <string name="app_permissions_notifications_why">لإعلامك عندما يرد شخص أو يحتاج إليك.</string>
     <string name="app_permissions_incoming_calls">تنبيهات المكالمات بملء الشاشة</string>

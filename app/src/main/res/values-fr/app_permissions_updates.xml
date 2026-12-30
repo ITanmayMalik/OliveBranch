@@ -17,7 +17,7 @@
     <string name="app_permissions_location">Position approximative et précise</string>
     <string name="app_permissions_location_why">Pour trouver de l’aide proche et vous localiser en urgence.</string>
     <string name="app_permissions_background_location">Position en arrière-plan</string>
-    <string name="app_permissions_background_location_why">Pour actualiser votre position d’urgence même écran verrouillé.</string>
+    <string name="app_permissions_background_location_why">Pour actualiser le partage de position que vous avez activé, et une alerte d’urgence, lorsque l’application est fermée.</string>
     <string name="app_permissions_notifications">Notifications</string>
     <string name="app_permissions_notifications_why">Pour savoir quand une personne répond ou a besoin de vous.</string>
     <string name="app_permissions_incoming_calls">Alertes d’appel en plein écran</string>

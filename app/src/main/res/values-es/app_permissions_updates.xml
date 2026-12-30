@@ -17,7 +17,7 @@
     <string name="app_permissions_location">Ubicación aproximada y precisa</string>
     <string name="app_permissions_location_why">Para encontrar ayuda cercana y localizarte en una emergencia.</string>
     <string name="app_permissions_background_location">Ubicación en segundo plano</string>
-    <string name="app_permissions_background_location_why">Para actualizar tu ubicación de emergencia con la pantalla bloqueada.</string>
+    <string name="app_permissions_background_location_why">Para actualizar la ubicación que decidiste compartir, y una alerta de emergencia, con la aplicación cerrada.</string>
     <string name="app_permissions_notifications">Notificaciones</string>
     <string name="app_permissions_notifications_why">Para avisarte cuando alguien responde o te necesita.</string>
     <string name="app_permissions_incoming_calls">Avisos de llamadas a pantalla completa</string>

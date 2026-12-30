@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="staff_location_title">¿Pueden el personal y los administradores ver tu ubicación?</string>
+    <string name="staff_location_who">Todo el personal y todos los administradores de Olive Branch podrían ver dónde estás.</string>
+    <string name="staff_location_when">Podrían verla en todo momento, aunque no hayas enviado una alerta de emergencia.</string>
+    <string name="staff_location_emergency">Una alerta de emergencia siempre envía tu ubicación, elijas lo que elijas aquí, si este teléfono lo permite. Los administradores y el personal pueden verla hasta que se resuelva la alerta.</string>
+    <string name="staff_location_nothing">Aparte de una alerta de emergencia, no ven tu ubicación si no aceptas.</string>
+    <string name="staff_location_off_how">Puedes cambiarlo en cualquier momento en Ajustes, en Privacidad. Al desactivarlo se borra tu última ubicación.</string>
+    <string name="staff_location_agree">Acepto</string>
+    <string name="staff_location_not_now">Ahora no</string>
+    <string name="staff_location_saving">Guardando tu respuesta…</string>
+    <string name="staff_location_not_saved">Tu respuesta no se guardó, así que el personal y los administradores no reciben tu ubicación. Comprueba tu conexión a Internet e inténtalo de nuevo.</string>
+    <string name="staff_location_setting">El personal y los administradores pueden ver mi ubicación</string>
+    <string name="staff_location_setting_on">Activado. Todo el personal y todos los administradores pueden ver dónde estás en todo momento.</string>
+    <string name="staff_location_setting_on_blocked">Activado, pero este teléfono no envía nada porque no permite la ubicación todo el tiempo.</string>
+    <string name="staff_location_setting_off">Desactivado. Una alerta de emergencia sigue enviando tu ubicación.</string>
+    <string name="staff_location_setting_removing">Este teléfono dejó de compartir. La eliminación aún no está confirmada, así que el personal y los administradores quizá vean todavía tu última ubicación. Este teléfono sigue intentándolo.</string>
+    <string name="staff_location_setting_emergency">Desactivado, pero tu alerta de emergencia sigue abierta. Tu ubicación se envía hasta que se resuelva.</string>
+    <string name="staff_location_setting_unknown">Aún no se pudo comprobar. Conéctate a Internet para cambiarlo.</string>
+    <string name="staff_location_status_trying">Ubicación: aún no recibida. Este teléfono sigue intentándolo.</string>
+</resources>

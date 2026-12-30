@@ -73,6 +73,7 @@ class EmergencyStatusSheetTest {
         manager.setLocationEnabled(true)
         assertEquals(EmergencyLocationState.NOT_RUNNING, EmergencyLocationState.of(app))
         app.getSharedPreferences("olive_admin_location", 0).edit().putBoolean("active", true).commit()
-        assertEquals(EmergencyLocationState.ON, EmergencyLocationState.of(app))
+        // The service runs, but the server has not accepted a position yet.
+        assertEquals(EmergencyLocationState.TRYING, EmergencyLocationState.of(app))
     }
 }

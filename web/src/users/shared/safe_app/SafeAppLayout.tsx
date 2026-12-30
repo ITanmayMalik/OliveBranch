@@ -478,7 +478,7 @@ export default function SafeApp() {
           <div className="emergency-confirm-modal" data-testid="user-emergency-confirm-modal">
             <p>
               Send an alert to Olive Branch and save a private PDF in Documents.
-              Your location is sent once if you allow it. This does not call 911 or emergency services.
+              Your location is sent once if you allow it. Admins and staff can see it. This does not call 911 or emergency services.
             </p>
             <div className="emergency-confirm-actions">
               <Button variant="emergency" onClick={() => void handleConfirmEmergency()}>

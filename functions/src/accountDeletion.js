@@ -157,6 +157,7 @@ exports.adminDeleteAccount = onCall({secrets: [stripeKey], timeoutSeconds: 120},
     // Not optional: a last known place stays until it is removed, and after this nobody else could remove it.
     adminClient.database.ref().update({
       [`liveLocations/${uid}`]: null, [`liveLocationTrails/${uid}`]: null, [`liveLocationAlways/${uid}`]: null,
+      [`adminLiveLocations/${uid}`]: null, [`staffLocationConsent/${uid}`]: null, [`openEmergencies/${uid}`]: null,
       ...Object.fromEntries(friendUids.map(id => [`liveLocationAlways/${id}/${uid}`, null])),
     }),
     db.recursiveDelete(db.collection("liveLocationShares").doc(uid)),
