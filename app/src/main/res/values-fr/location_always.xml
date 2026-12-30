@@ -9,7 +9,7 @@
     <string name="location_always_paused">Aucun partage en ce moment avec %1$s</string>
     <string name="location_always_elsewhere">%1$s voit encore une position envoyée par un autre téléphone ou une ancienne installation</string>
     <string name="location_always_removing">Désactivation pour %1$s</string>
-    <string name="location_always_paused_help">Toujours est activé, mais ce téléphone ne suit pas votre position. Vérifiez que la localisation est autorisée, puis rouvrez cette page.</string>
+    <string name="location_always_paused_help">Le partage est activé, mais ce téléphone ne suit pas votre position. Vérifiez que la localisation est autorisée, puis rouvrez cette page.</string>
     <string name="location_always_removing_help">Votre dernière position peut rester visible jusqu\'à ce que ce téléphone soit en ligne.</string>
     <string name="location_always_nothing_sent">Aucune position n\'a encore été envoyée.</string>
     <string name="location_always_sent">Dernier envoi : %1$s</string>

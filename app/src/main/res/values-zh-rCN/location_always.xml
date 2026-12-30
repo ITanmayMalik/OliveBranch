@@ -9,7 +9,7 @@
     <string name="location_always_paused">目前未与%1$s共享</string>
     <string name="location_always_elsewhere">%1$s仍能看到来自另一部手机或之前安装的位置</string>
     <string name="location_always_removing">正在为%1$s关闭</string>
-    <string name="location_always_paused_help">“始终”已打开，但此手机目前没有跟踪你的位置。请确认已允许使用位置信息，然后重新打开此页面。</string>
+    <string name="location_always_paused_help">共享已打开，但此手机目前没有跟踪你的位置。请确认已允许使用位置信息，然后重新打开此页面。</string>
     <string name="location_always_removing_help">在此手机联网之前，对方可能仍会看到你最后的位置。</string>
     <string name="location_always_nothing_sent">尚未发送任何位置。</string>
     <string name="location_always_sent">上次发送：%1$s</string>

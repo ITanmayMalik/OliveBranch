@@ -102,11 +102,11 @@ class AlwaysLocationSharingTest {
 
     private fun clean() = asOwner { runBlocking { LiveLocationCleanup.run(context, "owner") } }
 
-    private fun turnOn(contact: String) = runBlocking {
+    private fun turnOn(contact: String, end: Long = 0L, replace: Boolean = true) = runBlocking {
         val key = EncryptionUtils.generateSymmetricKey()
-        AlwaysLocationSharing.start(context, "owner", "Synthetic user", contact) { id ->
+        AlwaysLocationSharing.start(context, "owner", "Synthetic user", contact, replace) { id ->
             nodes["liveLocationAlways/owner/$contact"] = mapOf("shareId" to id)
-            key
+            OpenedShare(key, end)
         }
         key
     }
@@ -166,7 +166,7 @@ class AlwaysLocationSharingTest {
             runBlocking { AlwaysLocationSharing.start(context, "owner", "", "b") { id ->
                 nodes["liveLocationAlways/owner/b"] = mapOf("shareId" to id)
                 AlwaysLocationSharing.stopAll(context, "owner")
-                EncryptionUtils.generateSymmetricKey()
+                OpenedShare(EncryptionUtils.generateSymmetricKey())
             } }
         }
         assertTrue(AlwaysLocationSharing.on(context, "owner").isEmpty())
@@ -219,6 +219,46 @@ class AlwaysLocationSharingTest {
     }
 
     @Test
+    fun aTimeForOneContactEndsAloneAndStaysVisibleUntilItIsRemoved() {
+        val now = System.currentTimeMillis()
+        turnOn("a", now + 400)
+        turnOn("b")
+        val a = AlwaysLocationSharing.on(context, "owner").getValue("a")
+        assertEquals(setOf("a", "b"), AlwaysLocationSharing.grants(context).keys)
+        assertEquals(now + 400, AlwaysLocationSharing.nextEnd(context, "owner"))
+        Thread.sleep(500)
+        assertEquals(setOf("b"), AlwaysLocationSharing.grants(context).keys)
+        assertFalse(AlwaysLocationSharing.maySend(context, "owner", "a", a))
+        assertEquals(0L, AlwaysLocationSharing.nextEnd(context, "owner"))
+        // The last place is still on the server, so signing out still has to warn and remove it.
+        assertTrue(LiveLocationCleanup.anythingShared(context, "owner"))
+        val shares = AlwaysLocationSharing.describe(
+            AlwaysLocationSharing.on(context, "owner"), emptySet(), listOf(AlwaysShareRow("a", a, now, now + 400)),
+            true, now + 500, AlwaysLocationSharing.ends(context, "owner"),
+        ).associateBy { it.contactUid }
+        assertEquals(AlwaysStatus.ENDED, shares.getValue("a").status)
+        assertEquals(AlwaysStatus.SILENT, shares.getValue("b").status)
+        turnOff("a")
+        assertTrue(clean())
+        assertEquals(setOf("liveLocationAlways/owner/b"), nodes.keys)
+        assertTrue(AlwaysLocationSharing.ends(context, "owner").isEmpty())
+    }
+
+    @Test
+    fun aTimeNeverShortensAShareThatIsAlreadyRunning() {
+        turnOn("a")
+        val always = AlwaysLocationSharing.on(context, "owner")
+        turnOn("a", System.currentTimeMillis() + 60_000, replace = false)
+        assertEquals(always, AlwaysLocationSharing.on(context, "owner"))
+        assertTrue(AlwaysLocationSharing.ends(context, "owner").isEmpty())
+        // Always may follow a time, and then there is no end any more.
+        turnOn("b", System.currentTimeMillis() + 60_000)
+        turnOn("b")
+        assertEquals(0L, AlwaysLocationSharing.nextEnd(context, "owner"))
+        assertTrue(AlwaysLocationSharing.ends(context, "owner").isEmpty())
+    }
+
+    @Test
     fun aRestartNeedsTheBackgroundLocationPermission() {
         turnOn("a")
         while (shadowOf(context).nextStartedService != null) Unit
@@ -244,6 +284,8 @@ class AlwaysLocationSharingTest {
     fun whenATimedShareEndsOnlyTheContactWhoIsAlwaysOnGetsNewPlaces() {
         val key = turnOn("a")
         turnOn("c")
+        // Asked for in a chat, so this contact has an own end.
+        turnOn("d", System.currentTimeMillis() + 1_500)
         saveTimed(setOf("b"), System.currentTimeMillis() + 1_500)
         val fused = mock(FusedLocationProviderClient::class.java)
         var callback: LocationCallback? = null
@@ -280,7 +322,7 @@ class AlwaysLocationSharingTest {
                 assertTrue(targets().none { it.startsWith("liveLocationAlways") })
                 updates.clear()
                 connection!!.onDataChange(snapshot(true))
-                assertEquals(listOf("liveLocationAlways/owner/a", "liveLocationAlways/owner/c"), targets().sorted())
+                assertEquals(listOf("a", "c", "d").map { "liveLocationAlways/owner/$it" }, targets().sorted())
                 val sent = updates.first { it.first.endsWith("/a") }.second
                 assertEquals(setOf("shareId", "ciphertext", "updatedAt", "active"), sent.keys)
                 val place = JSONObject(EncryptionUtils.decryptText(sent["ciphertext"] as String, key))
@@ -296,6 +338,10 @@ class AlwaysLocationSharingTest {
                 assertEquals(LastKnownPlace.VISIBLE, LiveLocationCleanup.lastKnown(context, "owner"))
                 assertFalse(shadowOf(service).isStoppedBySelf)
 
+                // The last place of the contact with an end is still there.
+                assertTrue("liveLocationAlways/owner/d" in nodes)
+                turnOff("d")
+
                 turnOff("a")
                 move()
                 assertEquals(listOf("liveLocationAlways/owner/c"), targets())
@@ -307,6 +353,33 @@ class AlwaysLocationSharingTest {
                 assertEquals(listOf("liveLocationAlways/owner/c" to mapOf("active" to false)), updates)
                 assertFalse(LiveLocationService.running.value)
                 assertEquals(setOf("c"), AlwaysLocationSharing.on(context, "owner").keys)
+                service.onDestroy()
+            }
+        }
+    }
+
+    @Test
+    fun followingStopsWhenTheOnlyContactReachesTheEnd() {
+        turnOn("a", System.currentTimeMillis() + 1_000)
+        val fused = mock(FusedLocationProviderClient::class.java)
+        `when`(
+            fused.requestLocationUpdates(
+                any<LocationRequest>() ?: LocationRequest.Builder(1000).build(),
+                any<LocationCallback>() ?: object : LocationCallback() {}, any<Looper>() ?: Looper.getMainLooper(),
+            )
+        ).thenReturn(Tasks.forResult(null))
+        asOwner {
+            mockStatic(LocationServices::class.java).use { services ->
+                services.`when`<FusedLocationProviderClient> {
+                    LocationServices.getFusedLocationProviderClient(any<Context>())
+                }.thenReturn(fused)
+                val service = Robolectric.buildService(LiveLocationService::class.java).create().get()
+                service.onStartCommand(Intent(), 0, 1)
+                assertTrue(LiveLocationService.running.value)
+                Thread.sleep(1_100)
+                shadowOf(Looper.getMainLooper()).idleFor(3, java.util.concurrent.TimeUnit.SECONDS)
+                assertFalse(LiveLocationService.running.value)
+                assertTrue("liveLocationAlways/owner/a" in nodes)
                 service.onDestroy()
             }
         }

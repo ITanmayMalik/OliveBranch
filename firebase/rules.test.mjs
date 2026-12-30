@@ -1001,6 +1001,36 @@ test('sharing without an end gives each contact an own place that only they can 
   await assertSucceeds(get(ref(second,other)));
 });
 
+test('a share with one contact can have an end, and then only the last place stays', async () => {
+  const owner=env.authenticatedContext('end-owner').database();
+  const contact=env.authenticatedContext('end-contact').database();
+  const path='liveLocationAlways/end-owner/end-contact';
+  const share=(id,expiresAt)=>({shareId:'share-'+id,wrappedKey:'key-'+id,ciphertext:'pending',updatedAt:Date.now(),active:false,
+    ...(expiresAt===undefined?{}:{expiresAt})});
+  const place=(id,extra={})=>({shareId:'share-'+id,ciphertext:'place-'+id,updatedAt:Date.now(),active:true,...extra});
+  for(const end of [Date.now()-1_000,Date.now()+74*3_600_000,'soon']) await assertFails(set(ref(owner,path),share('bad',end)));
+  // A running share can be neither shortened nor extended nor lose its end. That needs a new share.
+  await assertSucceeds(set(ref(owner,path),share('long',Date.now()+3_600_000)));
+  for(const end of [Date.now()+7_200_000,Date.now()+60_000,null]) await assertFails(update(ref(owner,path),{expiresAt:end}));
+  await assertSucceeds(set(ref(owner,path),share('open')));
+  await assertFails(update(ref(owner,path),{expiresAt:Date.now()+60_000}));
+  await assertSucceeds(set(ref(owner,path),share('short',Date.now()+1_500)));
+  await assertSucceeds(update(ref(owner,path),place('short')));
+  await new Promise(resolve=>setTimeout(resolve,2_000));
+  // No newer place after the end, also not together with a longer time.
+  await assertFails(update(ref(owner,path),place('short')));
+  await assertFails(update(ref(owner,path),{updatedAt:Date.now()}));
+  await assertFails(update(ref(owner,path),{ciphertext:'later',active:false}));
+  await assertFails(update(ref(owner,path),place('short',{expiresAt:Date.now()+60_000})));
+  await assertSucceeds(update(ref(owner,path),{active:false}));
+  await assertFails(update(ref(owner,path),{active:true}));
+  assert.equal((await get(ref(contact,path+'/ciphertext'))).val(),'place-short');
+  await assertFails(remove(ref(contact,path)));
+  await assertSucceeds(remove(ref(owner,path)));
+  assert.equal((await get(ref(contact,path))).exists(),false);
+  await assertSucceeds(set(ref(owner,path),share('again',Date.now()+60_000)));
+});
+
 test('one contact can be taken out of a timed share, also after it ended', async () => {
   const owner=env.authenticatedContext('leave-owner').database();
   const gone=env.authenticatedContext('leave-gone').database();

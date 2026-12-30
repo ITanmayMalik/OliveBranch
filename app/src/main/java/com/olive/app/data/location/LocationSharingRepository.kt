@@ -16,6 +16,7 @@ import com.olive.app.data.messaging.Friend
 import com.olive.app.location.AlwaysLocationSharing
 import com.olive.app.location.AlwaysShareRow
 import com.olive.app.location.LiveLocationCleanup
+import com.olive.app.location.OpenedShare
 import com.olive.app.security.EncryptionUtils
 import com.olive.app.security.KeyManager
 import java.io.IOException
@@ -356,26 +357,30 @@ private class LiveLocationSharingDataSource(
     }
 
     /**
-     * Writes an empty share without an end for one contact. It replaces what this contact had before.
+     * Writes an empty share for one contact. It replaces what this contact had before.
      *
-     * @return The key that only this contact can also open.
+     * @param durationMillis How long new places may follow, or zero for no end.
      */
-    suspend fun openAlwaysShare(ownerUid: String, friend: Friend, shareId: String): SecretKey {
+    suspend fun openAlwaysShare(ownerUid: String, friend: Friend, shareId: String, durationMillis: Long): OpenedShare {
         require(friend.uid != ownerUid)
         val key = EncryptionUtils.generateSymmetricKey()
         val wrapped = KeyManager.wrapKey(key, friendPublicKey(firestore, friend))
         val database = databaseProvider()
         ServerClock.watch(database)
-        database.reference.child(AlwaysLocationSharing.PATH).child(ownerUid).child(friend.uid).setValue(
-            mapOf(
+        val share = database.reference.child(AlwaysLocationSharing.PATH).child(ownerUid).child(friend.uid)
+        // An answer from the server also means that the difference between the two clocks is known.
+        val expiresAt = if (durationMillis <= 0L) 0L else share.get().await().let { ServerClock.now() + durationMillis }
+        share.setValue(
+            mapOf<String, Any?>(
                 "shareId" to shareId,
                 "wrappedKey" to wrapped,
                 "ciphertext" to LiveLocationCleanup.NO_PLACE,
                 "updatedAt" to ServerValue.TIMESTAMP,
                 "active" to false,
+                "expiresAt" to expiresAt.takeIf { it > 0L },
             )
         ).await()
-        return key
+        return OpenedShare(key, expiresAt)
     }
 
     /** Follows the owner's own always-on shares, including any that were started on another phone. */
@@ -391,6 +396,7 @@ private class LiveLocationSharingDataSource(
                         row.key ?: return@mapNotNull null,
                         row.child("shareId").value as? String ?: return@mapNotNull null,
                         (row.child("updatedAt").value as? Number)?.toLong()?.takeIf { started } ?: 0L,
+                        (row.child("expiresAt").value as? Number)?.toLong() ?: 0L,
                     )
                 }
             )
@@ -442,14 +448,15 @@ internal interface LocationSharingDataSource {
     suspend fun openLiveShare(ownerUid: String, recipientUids: Set<String>, expiresAt: Long) = Unit
 
     /**
-     * Puts an empty share without an end on the server for one contact.
+     * Puts an empty share on the server for one contact.
      *
      * @param shareId Names the share.
-     * @return The key for the places of this contact.
+     * @param durationMillis How long new places may follow, or zero for no end.
      */
-    suspend fun openAlwaysShare(ownerUid: String, friend: Friend, shareId: String): SecretKey = throw UnsupportedOperationException()
+    suspend fun openAlwaysShare(ownerUid: String, friend: Friend, shareId: String, durationMillis: Long): OpenedShare =
+        throw UnsupportedOperationException()
 
-    /** Follows the owner's shares without an end. */
+    /** Follows the owner's shares with single contacts. */
     fun observeAlwaysShares(ownerUid: String, onUpdate: (List<AlwaysShareRow>) -> Unit): ChatSubscription = ChatSubscription { }
 
     /**
@@ -543,8 +550,8 @@ internal class LocationSharingRepository private constructor(
     override suspend fun openLiveShare(ownerUid: String, recipientUids: Set<String>, expiresAt: Long) =
         liveLocations.openShare(ownerUid, recipientUids, expiresAt)
 
-    override suspend fun openAlwaysShare(ownerUid: String, friend: Friend, shareId: String) =
-        liveLocations.openAlwaysShare(ownerUid, friend, shareId)
+    override suspend fun openAlwaysShare(ownerUid: String, friend: Friend, shareId: String, durationMillis: Long) =
+        liveLocations.openAlwaysShare(ownerUid, friend, shareId, durationMillis)
 
     override fun observeAlwaysShares(ownerUid: String, onUpdate: (List<AlwaysShareRow>) -> Unit) =
         liveLocations.observeAlwaysShares(ownerUid, onUpdate)

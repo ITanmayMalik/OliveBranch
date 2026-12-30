@@ -9,7 +9,7 @@
     <string name="location_always_paused">Not sharing now with %1$s</string>
     <string name="location_always_elsewhere">%1$s can still see a place from another phone or an earlier install</string>
     <string name="location_always_removing">Turning off for %1$s</string>
-    <string name="location_always_paused_help">Always is on, but this phone is not following your location. Check that location is allowed, then open this page again.</string>
+    <string name="location_always_paused_help">Sharing is on, but this phone is not following your location. Check that location is allowed, then open this page again.</string>
     <string name="location_always_removing_help">They may see your last place until this phone is online.</string>
     <string name="location_always_nothing_sent">No place has been sent yet.</string>
     <string name="location_always_sent">Last sent: %1$s</string>

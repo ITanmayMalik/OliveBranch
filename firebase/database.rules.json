@@ -51,12 +51,13 @@
         ".write": "auth != null && auth.uid === $ownerUid",
         "$contactUid": {
           ".read": "auth != null && auth.uid === $contactUid",
-          ".validate": "$contactUid !== $ownerUid && newData.hasChildren(['shareId','wrappedKey','ciphertext','updatedAt','active']) && ((newData.child('shareId').val() === data.child('shareId').val() && newData.child('wrappedKey').val() === data.child('wrappedKey').val()) || (newData.child('shareId').val() !== data.child('shareId').val() && newData.child('wrappedKey').val() !== data.child('wrappedKey').val()))",
+          ".validate": "$contactUid !== $ownerUid && newData.hasChildren(['shareId','wrappedKey','ciphertext','updatedAt','active']) && ((newData.child('shareId').val() === data.child('shareId').val() && newData.child('wrappedKey').val() === data.child('wrappedKey').val() && newData.child('expiresAt').val() === data.child('expiresAt').val() && (!newData.child('expiresAt').exists() || newData.child('expiresAt').val() > now || (newData.child('active').val() === false && newData.child('ciphertext').val() === data.child('ciphertext').val() && newData.child('updatedAt').val() === data.child('updatedAt').val()))) || (newData.child('shareId').val() !== data.child('shareId').val() && newData.child('wrappedKey').val() !== data.child('wrappedKey').val() && (!newData.child('expiresAt').exists() || newData.child('expiresAt').val() > now)))",
           "shareId": { ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 64" },
           "wrappedKey": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1000" },
           "ciphertext": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4096" },
           "updatedAt": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
           "active": { ".validate": "newData.isBoolean()" },
+          "expiresAt": { ".validate": "newData.isNumber() && newData.val() <= now + 262800000" },
           "$other": { ".validate": false }
         }
       }

@@ -26,6 +26,7 @@ import com.olive.app.data.media.MediaKind
 import com.olive.app.data.media.OfflineMediaAvailability
 import com.olive.app.data.media.pickerMediaKind
 import com.olive.app.data.messaging.ChatMessage
+import com.olive.app.data.messaging.isLocationRequest
 import com.olive.app.data.safety.SafetyDocument
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
@@ -53,6 +54,10 @@ internal fun ChatMessageBody(
     sender: String,
     onOpenMedia: (SafetyDocument, File) -> Unit,
 ) {
+    if (!chat.unsent && isLocationRequest(chat.body)) {
+        LocationRequestMessage(chat, session, mine)
+        return
+    }
     val parts = chat.body.split(":", limit = 3)
     if (!chat.unsent && parts.firstOrNull() == "SHARED_VOICE" &&
         parts.getOrNull(1)?.matches(Regex("[A-Za-z0-9_-]{1,64}")) == true

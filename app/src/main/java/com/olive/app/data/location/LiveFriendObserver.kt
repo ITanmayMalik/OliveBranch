@@ -120,7 +120,7 @@ internal class LiveFriendObserver(
             return listOfNotNull(
                 expiresAt.takeIf { current != null },
                 current?.takeIf { it.live }?.let { it.updatedAt + FRESH_MILLIS },
-                always.point?.takeIf { it.live }?.let { it.updatedAt + FRESH_MILLIS },
+                always.point?.takeIf { it.live }?.let { minOf(it.updatedAt + FRESH_MILLIS, always.expiresAt) },
             ).filter { it > now }.minOrNull()
         }
 
@@ -225,7 +225,7 @@ internal class LiveFriendObserver(
     }
 
     /**
-     * One friend's share without an end. The server keeps a single position and no trail, so the trail here holds
+     * One friend's share with this contact alone. The server keeps a single position and no trail, so the trail here holds
      * only what arrived while this screen was open.
      */
     private inner class AlwaysFeed(private val friend: Friend) : ValueEventListener {
@@ -236,6 +236,10 @@ internal class LiveFriendObserver(
         private var key: SecretKey? = null
         private val trail = ArrayDeque<LocationTrailPoint>()
         var point: MapLocationPoint? = null
+            private set
+
+        /** Far away for a share without an end. */
+        var expiresAt = Long.MAX_VALUE
             private set
 
         fun attach() {
@@ -249,7 +253,7 @@ internal class LiveFriendObserver(
 
         fun visiblePoint(now: Long): MapLocationPoint? {
             val current = point ?: return null
-            if (current.live && now - current.updatedAt < FRESH_MILLIS) return current.copy(trail = trail.toList())
+            if (current.live && now < expiresAt && now - current.updatedAt < FRESH_MILLIS) return current.copy(trail = trail.toList())
             trail.clear()
             return current.copy(live = false, lastKnown = true)
         }
@@ -262,6 +266,7 @@ internal class LiveFriendObserver(
                 key = envelope?.let { runCatching { KeyManager.unwrapKey(it) }.getOrNull() }
                 trail.clear()
             }
+            expiresAt = snapshot.child("expiresAt").getValue(Long::class.java) ?: Long.MAX_VALUE
             val decoded = key?.let { decrypt(snapshot, it) }
             val updated = snapshot.child("updatedAt").getValue(Long::class.java) ?: 0L
             point = decoded?.let {

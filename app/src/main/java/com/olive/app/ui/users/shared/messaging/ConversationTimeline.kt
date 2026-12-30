@@ -363,7 +363,7 @@ private fun MessageBubbleRow(
         interaction = { shape ->
             if (actionable) Modifier.heightIn(min = 48.dp).clip(shape)
                 .oliveHold(uiText(R.string.a11y_message_actions)) { menuOpen = true }
-                .semantics(mergeDescendants = !chat.body.startsWith("SHARED_")) { stateDescription = senderDescription } else Modifier
+                .semantics(mergeDescendants = !chat.body.startsWith("SHARED_") && !isLocationRequest(chat.body)) { stateDescription = senderDescription } else Modifier
         },
         picture = {
             // Pictures that have loaded show beside the name. Staff and admins never load any.

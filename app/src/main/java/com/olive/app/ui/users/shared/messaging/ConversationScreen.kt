@@ -140,6 +140,7 @@ internal fun ChatPane(
         val incoming = latestIncoming ?: return@LaunchedEffect
         if (seen) session.messages.markSeen(active.id, incoming.sentAt)
     }
+    FollowSharingForRequests(session, currentUid)
     var permissionAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val microphonePermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()

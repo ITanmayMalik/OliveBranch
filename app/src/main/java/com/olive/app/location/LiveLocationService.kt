@@ -56,6 +56,10 @@ class LiveLocationService : Service() {
     private var alwaysOwner = ""
     private var connected = false
 
+    /** When the next contact stops getting places, on the server's clock. Zero if nobody does. */
+    private var nextContactEnd = 0L
+    private val endContact = Runnable { followContactEnds() }
+
     /** The newest trusted position and when it was measured, for contacts who are always on. */
     private var newest: Pair<DeviceCoordinates, Long>? = null
     private var lastStartId = 0
@@ -138,6 +142,7 @@ class LiveLocationService : Service() {
         val timed = saved?.takeIf { key != null && it.running() }
         always = AlwaysLocationSharing.grants(this)
         alwaysOwner = AlwaysLocationSharing.owner().orEmpty()
+        watchContactEnd()
         if (timed == null) {
             LiveLocationController.expire(this)
             LiveLocationController.retire(this)
@@ -215,6 +220,8 @@ class LiveLocationService : Service() {
      */
     private fun handleLocation(location: Location) {
         val now = System.currentTimeMillis()
+        // The timer can be late while the phone sleeps.
+        if (nextContactEnd in 1..ServerClock.now()) followContactEnds()
         if (session?.running() != true) {
             if (session != null || always.isEmpty()) endSharing()
             if (always.isEmpty()) return
@@ -256,6 +263,20 @@ class LiveLocationService : Service() {
         sendAlways()
     }
 
+    private fun watchContactEnd() {
+        expiryHandler.removeCallbacks(endContact)
+        nextContactEnd = AlwaysLocationSharing.nextEnd(this, alwaysOwner)
+        if (nextContactEnd > 0L) expiryHandler.postDelayed(
+            endContact, (nextContactEnd - ServerClock.now()).coerceAtLeast(0L) + EARLY_TIMER_MILLIS,
+        )
+    }
+
+    /** Leaves out each contact whose time is over. Their last place stays, and everyone else goes on. */
+    private fun followContactEnds() {
+        always = AlwaysLocationSharing.grants(this)
+        if (session == null && always.isEmpty()) halt() else watchContactEnd()
+    }
+
     private fun alwaysReference(contact: String) =
         rootReference?.child(AlwaysLocationSharing.PATH)?.child(alwaysOwner)?.child(contact)
 
@@ -277,7 +298,7 @@ class LiveLocationService : Service() {
             )
             // Turning a contact off holds the same lock, so nothing can be sent to them after it.
             val sent = synchronized(LiveLocationController) {
-                if (AlwaysLocationSharing.isOn(this, owner, contact, id)) alwaysReference(contact)?.updateChildren(update) else null
+                if (AlwaysLocationSharing.maySend(this, owner, contact, id)) alwaysReference(contact)?.updateChildren(update) else null
             }
             sent?.addOnFailureListener { AlwaysLocationSharing.refused(this, owner, contact, id) }
         }
@@ -399,6 +420,8 @@ class LiveLocationService : Service() {
         always = emptyMap()
         newest = null
         connected = false
+        nextContactEnd = 0L
+        expiryHandler.removeCallbacks(endContact)
         expiryHandler.removeCallbacks(expireSharing)
         connectedReference?.removeEventListener(connection)
         connectedReference = null
@@ -436,6 +459,7 @@ class LiveLocationService : Service() {
      */
     override fun onDestroy() {
         clearActive()
+        expiryHandler.removeCallbacks(endContact)
         expiryHandler.removeCallbacks(expireSharing)
         connectedReference?.removeEventListener(connection)
         if (::fused.isInitialized) fused.removeLocationUpdates(callback)

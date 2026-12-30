@@ -76,6 +76,29 @@ class LocationSharingBarUiTest {
         AlwaysLine(listOf("Alex"), status, updatedAt) { stops++ }
 
     @Test
+    fun aTimeForOneContactIsNeverCalledAlways() {
+        val end = System.currentTimeMillis() + 60 * 60_000L
+        var line by mutableStateOf(AlwaysLine(listOf("Alex"), AlwaysStatus.ON, System.currentTimeMillis(), end) { stops++ })
+        var short = ""
+        var time = ""
+        compose.setContent {
+            OliveUiTestHost {
+                short = shortSharingText(AlwaysShare("alex", AlwaysStatus.ON, 1L, "id", end))
+                time = formatShareTime(end)
+                LocationSharingBar(FullScreenSharing(emptyList(), 0L, {}, false, { shares++ }, always = listOf(line)))
+            }
+        }
+        compose.onNodeWithText(text(R.string.location_always_on, "Alex")).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(text(R.string.location_short_until, time), short) }
+        compose.onNodeWithText(text(R.string.location_until_on, "Alex", time)).assertExists()
+        // After the end the kept place is named, with one tap to remove it.
+        compose.runOnIdle { line = AlwaysLine(listOf("Alex"), AlwaysStatus.ENDED, 1L, end) { stops++ } }
+        compose.onNodeWithText(text(R.string.location_ended, "Alex")).assertExists()
+        compose.onNodeWithText(text(R.string.location_kept_remove)).performClick()
+        compose.runOnIdle { assertEquals(1, stops) }
+    }
+
+    @Test
     fun alwaysOnIsVisibleNeverCalledNotSharingAndEndsWithOneTap() {
         var current by mutableStateOf(always(AlwaysStatus.ON))
         compose.setContent {

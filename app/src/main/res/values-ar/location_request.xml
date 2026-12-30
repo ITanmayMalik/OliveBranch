@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_until_on">المشاركة مع %1$s حتى %2$s</string>
+    <string name="location_until_silent">المشاركة مع %1$s مفعّلة حتى %2$s، لكن لم يُرسل شيء مؤخرًا</string>
+    <string name="location_ended">لا يزال بإمكان %1$s رؤية آخر موقع معروف لك</string>
+    <string name="location_short_ended">يظهر آخر موقع لك</string>
+    <string name="location_request_message">هل يمكنك مشاركة موقعك معي؟ القرار لك. لا يُشارك أي شيء إلا إذا اخترت ذلك في تطبيق Android.</string>
+    <string name="location_request_choice">طلب الموقع</string>
+    <string name="location_request_ask">هل تريد طلب الموقع من %1$s؟</string>
+    <string name="location_request_ask_body">القرار لهذا الشخص: هل يشارك وإلى متى. إذا شارك موقعه، فسيظهر على خريطتك. وحتى ذلك الحين سترى «تم الطلب» فقط.</string>
+    <string name="location_request_already_asked">سبق أن طلبت ذلك خلال آخر 24 ساعة. إذا تمت المشاركة، فسيظهر الموقع على خريطتك.</string>
+    <string name="location_request_send">طلب</string>
+    <string name="location_request_sent">تم الطلب</string>
+    <string name="location_request_sent_body">إذا تمت مشاركة الموقع، فسيظهر على خريطتك.</string>
+    <string name="location_request_title">طلب %1$s موقعك</string>
+    <string name="location_request_body">لا يُشارك أي شيء إلا إذا اخترت ذلك. خيار «ليس الآن» لا يرسل شيئًا، ولا يتذكره إلا هذا الهاتف.</string>
+    <string name="location_request_timed">المشاركة لمدة محددة</string>
+    <string name="location_request_not_now">ليس الآن</string>
+    <string name="location_request_starting">جارٍ بدء المشاركة…</string>
+    <string name="location_request_already">المشاركة مع %1$s مفعّلة بالفعل. يمكنك تغييرها من صفحة الموقع.</string>
+    <string name="location_request_answered">لقد أجبت عن هذا الطلب. إجابتك محفوظة على هذا الهاتف فقط.</string>
+    <string name="location_request_closed">لم يعد هذا الطلب مفتوحًا. لا يزال بإمكانك المشاركة من صفحة الموقع.</string>
+    <string name="location_short_until">مشاركة حتى %1$s</string>
+</resources>

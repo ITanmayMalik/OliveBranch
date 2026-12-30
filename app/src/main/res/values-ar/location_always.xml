@@ -9,7 +9,7 @@
     <string name="location_always_paused">لا توجد مشاركة الآن مع %1$s</string>
     <string name="location_always_elsewhere">لا يزال بإمكان %1$s رؤية موقع من هاتف آخر أو من تثبيت سابق</string>
     <string name="location_always_removing">جارٍ إيقاف المشاركة مع %1$s</string>
-    <string name="location_always_paused_help">المشاركة الدائمة مفعّلة، لكن هذا الهاتف لا يتتبع موقعك. تأكد من السماح بالموقع، ثم افتح هذه الصفحة مرة أخرى.</string>
+    <string name="location_always_paused_help">المشاركة مفعّلة، لكن هذا الهاتف لا يتتبع موقعك. تأكد من السماح بالموقع، ثم افتح هذه الصفحة مرة أخرى.</string>
     <string name="location_always_removing_help">قد يبقى آخر موقع لك ظاهرًا إلى أن يتصل هذا الهاتف بالإنترنت.</string>
     <string name="location_always_nothing_sent">لم يُرسل أي موقع بعد.</string>
     <string name="location_always_sent">آخر إرسال: %1$s</string>

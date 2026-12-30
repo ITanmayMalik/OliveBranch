@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_until_on">Partage avec %1$s jusqu\'à %2$s</string>
+    <string name="location_until_silent">Le partage avec %1$s est actif jusqu\'à %2$s, mais rien n\'a été envoyé récemment</string>
+    <string name="location_ended">%1$s voit encore votre dernière position connue</string>
+    <string name="location_short_ended">Voit votre dernière position</string>
+    <string name="location_request_message">Pouvez-vous partager votre position avec moi ? C\'est vous qui décidez. Rien n\'est partagé sans votre choix dans l\'appli Android.</string>
+    <string name="location_request_choice">Demander la position</string>
+    <string name="location_request_ask">Demander sa position à %1$s ?</string>
+    <string name="location_request_ask_body">Cette personne décide si elle partage et pendant combien de temps. Si elle partage, sa position s\'affiche sur votre carte. D\'ici là, vous voyez seulement Demande envoyée.</string>
+    <string name="location_request_already_asked">Vous avez déjà fait une demande au cours des dernières 24 heures. Si la personne partage, sa position s\'affiche sur votre carte.</string>
+    <string name="location_request_send">Demander</string>
+    <string name="location_request_sent">Demande envoyée</string>
+    <string name="location_request_sent_body">Si la personne partage sa position, elle s\'affiche sur votre carte.</string>
+    <string name="location_request_title">%1$s a demandé votre position</string>
+    <string name="location_request_body">Rien n\'est partagé sans votre choix. « Pas maintenant » n\'envoie rien, et seul ce téléphone s\'en souvient.</string>
+    <string name="location_request_timed">Partager pour une durée choisie</string>
+    <string name="location_request_not_now">Pas maintenant</string>
+    <string name="location_request_starting">Démarrage du partage…</string>
+    <string name="location_request_already">Le partage avec %1$s est déjà actif. Vous pouvez le modifier sur la page de localisation.</string>
+    <string name="location_request_answered">Vous avez répondu à cette demande. Votre réponse est enregistrée uniquement sur ce téléphone.</string>
+    <string name="location_request_closed">Cette demande n\'est plus ouverte. Vous pouvez toujours partager depuis la page de localisation.</string>
+    <string name="location_short_until">Partage jusqu\'à %1$s</string>
+</resources>

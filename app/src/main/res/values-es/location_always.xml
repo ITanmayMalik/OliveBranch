@@ -9,7 +9,7 @@
     <string name="location_always_paused">Ahora no se comparte con %1$s</string>
     <string name="location_always_elsewhere">%1$s todavía puede ver una ubicación de otro teléfono o de una instalación anterior</string>
     <string name="location_always_removing">Desactivando para %1$s</string>
-    <string name="location_always_paused_help">Siempre está activado, pero este teléfono no está siguiendo tu ubicación. Comprueba que la ubicación esté permitida y vuelve a abrir esta página.</string>
+    <string name="location_always_paused_help">Compartir está activado, pero este teléfono no está siguiendo tu ubicación. Comprueba que la ubicación esté permitida y vuelve a abrir esta página.</string>
     <string name="location_always_removing_help">Podría ver tu última ubicación hasta que este teléfono tenga conexión.</string>
     <string name="location_always_nothing_sent">Todavía no se ha enviado ninguna ubicación.</string>
     <string name="location_always_sent">Último envío: %1$s</string>

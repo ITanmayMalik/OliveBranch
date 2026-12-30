@@ -154,11 +154,12 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         AccountIdentity(uid, profile.username), profile, session.messages.friends,
         session.localMode, youLabel, savedLocationLabel,
     )
+    val alwaysViewer = remember { Any() }
     LaunchedEffect(controller, uid, profile, session.messages.friends, youLabel, savedLocationLabel, session.localMode, touring) {
         controller.open(configuration) { requestMapAccess() }
-        controller.always.open(configuration)
+        controller.always.open(alwaysViewer, configuration)
     }
-    DisposableEffect(controller) { onDispose { controller.closeMap(); controller.always.close() } }
+    DisposableEffect(controller) { onDispose { controller.closeMap(); controller.always.close(alwaysViewer) } }
 
     val state = controller.state
     val sheetState = rememberMapSheetState()
@@ -739,7 +740,7 @@ internal fun LocationShareFriendPicker(
                 Column(Modifier.weight(1f)) {
                     Text(contactName ?: friend.username, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (share != null) Text(
-                        stringResource(share.status.shortLabel), style = MaterialTheme.typography.bodySmall,
+                        shortSharingText(share), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     ) else if (contactName != null) Text(
                         "@${friend.username}",
