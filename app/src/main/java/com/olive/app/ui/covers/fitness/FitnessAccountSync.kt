@@ -409,12 +409,19 @@ internal class FitnessUploadWorker(context: Context, parameters: WorkerParameter
 
 private const val SAVED_FOOD_PREFIX = "saved_food_"
 internal val savedFoodKeyPattern = Regex("${SAVED_FOOD_PREFIX}[0-9a-f]{64}")
-private const val RECENT_SEARCHES = "recent_food_searches"
+private const val RECENT_SEARCHES = "recent_food_searches_v2"
+
+/** Searches saved before the private phrase was checked. They may contain it, so they are deleted, not moved. */
+private const val UNCHECKED_SEARCHES = "recent_food_searches"
 
 internal data class SavedFood(val id: String, val food: NutritionFood?, val savedAt: Long)
 internal data class RecentFoodSearch(val query: String, val barcode: Boolean)
 
 internal class FitnessFoodLibrary(private val preferences: SharedPreferences) {
+    init {
+        if (preferences.contains(UNCHECKED_SEARCHES)) preferences.edit { remove(UNCHECKED_SEARCHES) }
+    }
+
     /**
      * Starts observing saved foods.
      *
@@ -504,12 +511,6 @@ internal interface FoodNutritionDataSource {
      */
     suspend fun search(query: String, page: Int): FoodSearchResult
     /**
-     * Computes suggestions.
-     *
-     * @param query Partial search text to complete.
-     */
-    suspend fun suggestions(query: String): List<String>
-    /**
      * Looks up barcode.
      */
     suspend fun lookupBarcode(barcode: String): FoodSearchResult
@@ -585,18 +586,6 @@ internal class FoodNutritionRepository(
                     com.google.firebase.functions.FirebaseFunctionsException.Code.FAILED_PRECONDITION
             },
         )
-    }
-
-    /**
-     * Computes suggestions.
-     *
-     * @param query Partial search text to complete.
-     */
-    override suspend fun suggestions(query: String): List<String> {
-        val response = remoteFunctions.getHttpsCallable("nutritionFoodSearch")
-            .call(mapOf("query" to query.trim().take(80), "action" to "suggest")).await()
-            .data as? Map<*, *> ?: return emptyList()
-        return (response["suggestions"] as? List<*>).orEmpty().filterIsInstance<String>().take(4)
     }
 
     /**

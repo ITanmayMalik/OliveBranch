@@ -67,10 +67,7 @@ class FoodNutritionRepositorySdkTest {
         assertEquals(2,repo.search("beans").providerFailures)
     }
     @Test
-    fun autocompleteLimitsSuggestionsAndBarcodeFailureDoesNotProduceFakeFood()=runBlocking<Unit> {
-        result=mapOf("suggestions" to listOf("Rice","Rice flour","Rice milk","Rice cakes","Rice pudding",null,4))
-        assertEquals(4,repo.suggestions(" rice ").size)
-        assertEquals("suggest",requests.single()["action"])
+    fun barcodeFailureDoesNotProduceFakeFood()=runBlocking<Unit> {
         failure=IOException("Barcode not available")
         val found=repo.lookupBarcode("123456")
         assertTrue(found.foods.isEmpty())

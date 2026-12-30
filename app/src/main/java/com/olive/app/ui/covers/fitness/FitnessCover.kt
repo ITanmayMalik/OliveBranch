@@ -8,6 +8,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -76,6 +77,14 @@ private val innerPages = setOf(FitnessPage.HISTORY, FitnessPage.GOALS, FitnessPa
  */
 @Composable
 internal fun FitnessCover(session: SessionViewModel, interactive: Boolean = true) {
+    CompositionLocalProvider(LocalCoverTextCheck provides { text -> session.account.interceptSearchAsync(text) }) {
+        FitnessCoverPages(session, interactive)
+    }
+}
+
+/** The fitness pages, inside the check that every submitted text goes through. */
+@Composable
+private fun FitnessCoverPages(session: SessionViewModel, interactive: Boolean) {
     val context = LocalContext.current
     val accountId = session.coverAccountId ?: "guest"
     val store = remember(context, accountId) { FitnessStore(context, accountId) }

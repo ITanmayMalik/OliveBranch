@@ -65,7 +65,6 @@ class AccessibilityReviewUiTest {
     fun foodLibraryStartsOnAVisibleSearchControl() {
         val store = FitnessStore(context, "a11y-food-${java.util.UUID.randomUUID()}")
         val source = object : FoodNutritionDataSource {
-            override suspend fun suggestions(query: String) = emptyList<String>()
             override suspend fun search(query: String, page: Int) = FoodSearchResult()
             override suspend fun lookupBarcode(barcode: String) = FoodSearchResult()
         }

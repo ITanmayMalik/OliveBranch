@@ -12,6 +12,8 @@ import com.olive.app.ui.shared.SkeletonLayout
 import com.olive.app.ui.shared.oliveScrollbar
 import com.olive.app.ui.shared.oliveTextFieldColors
 import com.olive.app.ui.shared.rememberEntryFocus
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
@@ -54,7 +56,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -86,7 +87,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Searches nutrition providers and lets the user add a food result.
@@ -110,7 +110,10 @@ internal fun FoodSearchPage(
 ) {
     val repository = remember(foodSource) { foodSource ?: FoodNutritionRepository() }
     val scope = rememberCoroutineScope()
-    var query by rememberSaveable { mutableStateOf("") }
+    // Kept in memory only, like every other cover, because the text may be the private phrase.
+    var query by remember { mutableStateOf("") }
+    val checkCoverText = LocalCoverTextCheck.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var loading by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf(FoodSearchResult()) }
     var searched by remember { mutableStateOf(false) }
@@ -119,7 +122,6 @@ internal fun FoodSearchPage(
     var section by rememberSaveable(initialSection) { mutableStateOf(initialSection) }
     val savedFoods = preloadedSavedFoods ?: rememberSavedFoods(library)
     var searches by remember(library) { mutableStateOf(library?.searches().orEmpty()) }
-    var suggestions by remember { mutableStateOf(emptyList<String>()) }
     var manualEntry by rememberSaveable { mutableStateOf(false) }
     var barcodeMode by rememberSaveable { mutableStateOf(startWithBarcode) }
     var scanning by remember { mutableStateOf(false) }
@@ -149,22 +151,34 @@ internal fun FoodSearchPage(
         val known = recentFoods.map(FoodLogEntry::food) + savedFoods.mapNotNull(SavedFood::food)
         mergeFoodResults(query, barcodeMode, result, known, commonFoods)
     }
+    // Unfinished text never leaves the phone: part of the private phrase looks like any other half-typed word.
+    val suggestions = if (section != FoodLibrarySection.Search || !enabled || barcodeMode || loading || searched) emptyList()
+        else remember(query, recentFoods, savedFoods, commonFoods) {
+            localFoodSuggestions(query, recentFoods.map(FoodLogEntry::food) + savedFoods.mapNotNull(SavedFood::food), commonFoods)
+        }
     /**
-     * Runs a food search, or loads the next page of results when more is true.
+     * Runs a food search, or loads the next page of results when more is true. The text is checked for the private
+     * phrase first, so the phrase opens private entry and is never sent or saved.
      */
     fun search(more: Boolean = false) {
         if (loading) return
         loading = true
-        suggestions = emptyList()
-        searched = true
+        keyboard?.hide()
         val nextPage = if (more) page + 1 else 0
         val request = RecentFoodSearch(query, barcodeMode)
-        if (!more && library != null) {
-            library.recordSearch(request)
-            searches = library.searches()
-        }
         scope.launch {
             try {
+                if (!more && checkCoverText(request.query)) {
+                    query = ""
+                    searched = false
+                    result = FoodSearchResult()
+                    return@launch
+                }
+                searched = true
+                if (!more && library != null) {
+                    library.recordSearch(request)
+                    searches = library.searches()
+                }
                 val incoming = if (request.barcode) repository.lookupBarcode(request.query)
                     else repository.search(request.query, nextPage)
                 result = if (more) incoming.copy(
@@ -176,21 +190,6 @@ internal fun FoodSearchPage(
             } finally {
                 loading = false
             }
-        }
-    }
-    LaunchedEffect(query, barcodeMode, loading, searched, enabled, section) {
-        suggestions = emptyList()
-        if (section != FoodLibrarySection.Search || !enabled || barcodeMode || loading || searched ||
-            query.trim().length < 2) return@LaunchedEffect
-        kotlinx.coroutines.delay(450.milliseconds)
-        suggestions = try {
-            repository.suggestions(query)
-        } catch (error: kotlinx.coroutines.CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            emptyList<String>()
-        }.ifEmpty {
-            commonFoods.filter { matchesFoodQuery(query, it.searchText) }.map { it.food.name }.take(4)
         }
     }
     val headingFocus = rememberEntryFocus(Unit)
@@ -346,6 +345,20 @@ internal fun FoodSearchPage(
             onToggleSaved = library?.let { { saved: Boolean -> it.setSaved(food, saved) } },
         )
     }
+}
+
+/**
+ * Checks submitted cover text for the private phrase. True means private entry opened, so the text must be dropped.
+ * [FitnessCover] provides the real check. Previews without a session have no phrase to protect.
+ */
+internal val LocalCoverTextCheck = staticCompositionLocalOf<suspend (String) -> Boolean> { { false } }
+
+/** Completes a food name from foods already on the phone: the person's own first, then the built-in list. */
+internal fun localFoodSuggestions(query: String, known: List<NutritionFood>, commonFoods: List<CommonFood>): List<String> {
+    if (query.trim().length < 2) return emptyList()
+    val own = known.filter { matchesFoodQuery(query, "${it.name} ${it.brand}") }.map(NutritionFood::name)
+    val builtIn = commonFoods.filter { matchesFoodQuery(query, it.searchText) }.map { it.food.name }
+    return (own + builtIn).distinct().take(4)
 }
 
 /**
