@@ -389,6 +389,125 @@ test("a late first alert is silent once a later round rang", async () => {
   assert.deepEqual(f.sent(), nobody);
 });
 
+const withKey = (f, ...uids) => uids.forEach(uid => f.records.set(`accountKeyDirectories/${uid}`,
+  {ownerUid: uid, keyId: "key", epoch: 1, algorithm: "RSA-OAEP-256", publicKey: `key-${uid}`}));
+
+test("the admin with the fewest open emergencies is suggested, among those who can open the report", async () => {
+  const f = setup();
+  withKey(f, "ana", "ben");
+  await f.start(other);
+  const busy = f.state(other).suggestedUid, free = busy === "ana" ? "ben" : "ana";
+  await f.as(busy, f.response.emergencyTake, other);
+  await f.start();
+  // cat has no emergency either, but has no key yet and so could not open the report.
+  assert.equal(f.state().suggestedUid, free);
+  assert.deepEqual([...f.state().readerUids].sort(), ["ana", "ben"]);
+  assert.equal(f.state().readersKnown, true);
+  // A resolved emergency no longer counts.
+  await f.as(busy, f.reports.emergencyResolve, other);
+  assert.equal((await f.response.internal.openCounts()).size, 0);
+});
+
+test("ties are decided at random", () => {
+  const {leastBusyFirst} = setup().response.internal;
+  const counts = new Map([["c", 1]]);
+  const draws = values => () => values.shift();
+  assert.deepEqual([...leastBusyFirst(["a", "b", "c"], counts, draws([0.9, 0.1, 0]))], ["b", "a", "c"]);
+  assert.deepEqual([...leastBusyFirst(["a", "b", "c"], counts, draws([0.1, 0.9, 0]))], ["a", "b", "c"]);
+});
+
+test("a suggestion is not a response: every admin is still alerted again after 5 minutes", async () => {
+  const f = setup();
+  withKey(f, "ana");
+  await f.start();
+  assert.equal(f.state().suggestedName, "ana");
+  assert.equal(f.state().assignedUid, "");
+  await f.minutes(5);
+  assert.deepEqual(f.sent(), all);
+  // Anybody may take it, also without being able to open the report.
+  assert.equal((await f.as("cat", f.response.emergencyTake)).assignedUid, "cat");
+});
+
+test("the 24 readers include the suggested admin, prefer the least busy, and stay the same for a repeated request", async () => {
+  const names = Array.from({length: 40}, (_, index) => `admin${index}`);
+  const f = setup(names);
+  withKey(f, ...names);
+  // The first 20 are busy, so all of the other 20 must be chosen.
+  names.slice(0, 20).forEach((uid, index) => f.records.set(`emergencyResponses/busy${index}`, {open: true, held: true, assignedUid: uid}));
+  const first = await f.start();
+  const chosen = first.recipients.map(row => row.uid).sort();
+  assert.equal(chosen.length, 24);
+  assert.equal(first.adminCount, 40);
+  assert.ok(names.slice(20).every(uid => chosen.includes(uid)));
+  assert.ok(chosen.includes(f.state().suggestedUid) && !names.slice(0, 20).includes(f.state().suggestedUid));
+  const suggested = f.state().suggestedUid;
+  for (const [key] of f.records) if (key.startsWith("emergencyResponses/busy")) f.records.delete(key);
+  const again = await f.start();
+  assert.deepEqual(again.recipients.map(row => row.uid).sort(), chosen);
+  assert.equal(f.state().suggestedUid, suggested);
+});
+
+test("two requests with the same id at once get the same readers", async () => {
+  const names = Array.from({length: 40}, (_, index) => `admin${index}`);
+  const f = setup(names);
+  withKey(f, ...names);
+  const [first, second] = await Promise.all([f.start(), f.start()]);
+  assert.deepEqual(first.recipients.map(row => row.uid), second.recipients.map(row => row.uid));
+  assert.deepEqual(first.recipients.map(row => row.uid).sort(), [...f.state().readerUids].sort());
+});
+
+test("a failed count or note never keeps the keys from the phone", async () => {
+  const f = setup();
+  withKey(f, "ana", "ben");
+  const run = f.db.runTransaction, collection = f.db.collection;
+  let calls = 0;
+  f.db.runTransaction = action => ++calls > 1 ? Promise.reject(new Error("Unavailable")) : run(action);
+  f.db.collection = name => name === "emergencyResponses" ?
+    {...collection(name), where: () => { throw new Error("Unavailable"); }} : collection(name);
+  const started = await f.start();
+  assert.equal(started.recipients.length, 2);
+  assert.equal(started.adminCount, 3);
+});
+
+test("nobody is suggested when nobody could open the report", async () => {
+  const f = setup();
+  assert.equal((await f.start()).recipients.length, 0);
+  assert.equal(f.state().suggestedUid, "");
+  assert.equal(f.state().readersKnown, true);
+});
+
+test("after the report is attached, the people it was encrypted for are the truth", async () => {
+  const f = setup();
+  withKey(f, "ana", "ben");
+  await f.start();
+  f.records.set("emergencyUploads/job", {emergencyId: id, ownerUid: "owner"});
+  f.records.set("mediaUploads/job", {ownerUid: "owner", mediaId: "pdf", status: "complete"});
+  // An unknown reader, a former admin and the owner are not admins who can open it.
+  f.addAdmin("old");
+  f.users.get("old").disabled = true;
+  f.records.set("files/pdf", {owner_id: "owner", allowed_users: ["owner", "cat", "old", "stranger"]});
+  await f.reports.emergencyUploadCompleted({params: {jobId: "job"}});
+  await f.reports.emergencyUploadLinked({params: {jobId: "job"}});
+  assert.deepEqual(f.state().readers.map(row => row.name), ["cat"]);
+  assert.equal(f.state().suggestedUid, "cat");
+  // A late retry of the alert does not replace what is known now.
+  await f.start();
+  assert.deepEqual([...f.state().readerUids], ["cat"]);
+});
+
+test("somebody who handed it back is not suggested again, and a deleted admin is not named any more", async () => {
+  const f = setup();
+  withKey(f, "ana", "ben");
+  await f.start();
+  const {suggestedUid} = f.state();
+  await f.as(suggestedUid, f.response.emergencyTake);
+  await f.as(suggestedUid, f.response.emergencyHandBack);
+  assert.equal(f.state().suggestedUid, "");
+  await f.response.internal.forgetAccount("ana");
+  assert.deepEqual([...f.state().readerUids], ["ben"]);
+  assert.doesNotMatch(JSON.stringify(f.state()), /ana/);
+});
+
 test("deleting an account removes its emergency data, and frees what a deleted admin was working on", async () => {
   const f = setup();
   await f.start();

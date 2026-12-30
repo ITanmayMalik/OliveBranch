@@ -20,4 +20,10 @@
     <string name="emergency_assign_released">Ya no lo tiene asignado.</string>
     <string name="emergency_assign_resolved">Esta emergencia ya está resuelta.</string>
     <string name="emergency_assign_notification">¿Sigue ocupándose de esto? Abra Respuesta de emergencia para responder.</string>
+    <string name="emergency_assign_suggested">Sugerencia: %1$s. Esto no es una respuesta.</string>
+    <string name="emergency_assign_suggested_you">Sugerencia: usted. Esto no es una respuesta.</string>
+    <string name="emergency_assign_cannot_open">No puede abrir el informe de esta alerta. Estos administradores sí pueden: %1$s</string>
+    <string name="emergency_assign_nobody_opens">Ningún administrador puede abrir el informe de esta alerta.</string>
+    <string name="emergency_assign_warning">Será responsable de esta alerta sin poder abrir su informe. ¿Asumirla de todos modos?</string>
+    <string name="emergency_assign_take_anyway">Asumirla de todos modos</string>
 </resources>

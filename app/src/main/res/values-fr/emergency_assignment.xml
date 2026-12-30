@@ -20,4 +20,10 @@
     <string name="emergency_assign_released">Cette demande ne vous est plus attribuée.</string>
     <string name="emergency_assign_resolved">Cette urgence est déjà résolue.</string>
     <string name="emergency_assign_notification">Vous en occupez-vous toujours ? Ouvrez Intervention d’urgence pour répondre.</string>
+    <string name="emergency_assign_suggested">Suggestion : %1$s. Ce n’est pas une prise en charge.</string>
+    <string name="emergency_assign_suggested_you">Suggestion : vous. Ce n’est pas une prise en charge.</string>
+    <string name="emergency_assign_cannot_open">Vous ne pouvez pas ouvrir le rapport de cette alerte. Ces administrateurs le peuvent : %1$s</string>
+    <string name="emergency_assign_nobody_opens">Aucun administrateur ne peut ouvrir le rapport de cette alerte.</string>
+    <string name="emergency_assign_warning">Vous serez responsable de cette alerte sans pouvoir ouvrir son rapport. La prendre quand même ?</string>
+    <string name="emergency_assign_take_anyway">La prendre quand même</string>
 </resources>

@@ -4,11 +4,14 @@ const {onDocumentWritten, onDocumentCreated} = require("firebase-functions/v2/fi
 const adminClient = require("./firebaseAdminClient");
 const {safetyCaller} = require("./safetyPlanAccess");
 const {EMAIL_SECRETS} = require("./emailService");
-const {responseRef, newResponse, settleResponse, pushToEveryAdmin, runNow} = require("./emergencyResponse").internal;
+const {responseRef, newResponse, settleResponse, pushToEveryAdmin, runNow, adminName, leastBusyFirst, openCounts,
+  savedReaderUids, keepReaders, confirmReaders, logFailure} = require("./emergencyResponse").internal;
 const {db, auth, FieldValue} = adminClient;
 const options = {enforceAppCheck: true, invoker: "public"};
 const validId = value => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
+// An encrypted file has at most 25 readers, and the owner is one of them.
+const MAX_READERS = 24;
 const VALID_USERNAME = /^[a-z0-9_]{4,24}$/;
 
 async function resolveAdminUsername(user) {
@@ -28,73 +31,108 @@ async function resolveAdminUsername(user) {
   return VALID_USERNAME.test(emailPrefix) ? emailPrefix : "";
 }
 
-async function collectEmergencyAdminRecipients() {
+/** The public keys of one admin, or null when they have none yet and so could not open a report. */
+async function emergencyRecipient(user) {
+  let accountKeyset = null;
+  try {
+    const keysetDoc = await db.collection("accountKeyDirectories").doc(user.uid).get();
+    if (keysetDoc.exists && keysetDoc.get("ownerUid") === user.uid) {
+      const keyId = keysetDoc.get("keyId");
+      const epoch = keysetDoc.get("epoch");
+      const algorithm = keysetDoc.get("algorithm");
+      const publicKey = keysetDoc.get("publicKey");
+      if (
+        typeof keyId === "string" && keyId &&
+        Number.isInteger(epoch) && epoch >= 1 &&
+        algorithm === "RSA-OAEP-256" &&
+        typeof publicKey === "string" && publicKey
+      ) {
+        accountKeyset = {keyId, epoch, algorithm, publicKey};
+      }
+    }
+  } catch {
+    accountKeyset = null;
+  }
+  let publicKey = "";
+  let devices = [];
+  try {
+    const username = await resolveAdminUsername(user);
+    if (username) {
+      const dirRef = db.collection("messageDirectory").doc(username);
+      const dirDoc = await dirRef.get();
+      if (dirDoc.exists && dirDoc.get("uid") === user.uid) {
+        const rawPrimary = dirDoc.get("publicKey");
+        if (typeof rawPrimary === "string" && rawPrimary) publicKey = rawPrimary;
+        const devicesSnap = await dirRef.collection("devices").get();
+        devices = (devicesSnap?.docs || []).map(doc => {
+          if (doc.get("uid") !== user.uid) return null;
+          const deviceId = doc.get("deviceId");
+          const deviceKey = doc.get("publicKey");
+          if (typeof deviceId !== "string" || !deviceId || typeof deviceKey !== "string" || !deviceKey) {
+            return null;
+          }
+          return {
+            deviceId,
+            publicKey: deviceKey,
+            mgf1Digest: doc.get("mgf1Digest") === "SHA-256" ? "SHA-256" : "SHA-1",
+          };
+        }).filter(Boolean).slice(0, 8);
+      }
+    }
+  } catch {
+    publicKey = "";
+    devices = [];
+  }
+  return accountKeyset || publicKey || devices.length > 0 ? {uid: user.uid, accountKeyset, publicKey, devices} : null;
+}
+
+/** Looks up admins in the given order until enough of them can open the report. */
+async function usableRecipients(users) {
   const recipients = [];
-  let adminCount = 0;
+  for (const user of users) {
+    if (recipients.length >= MAX_READERS) break;
+    const recipient = await emergencyRecipient(user);
+    if (recipient) recipients.push(recipient);
+  }
+  return recipients;
+}
+
+/**
+ * Chooses who the report is encrypted for: the admins with the fewest open emergencies, the suggested one first.
+ * A repeated request with the same id gets the same admins, because the phone may already have encrypted for them.
+ */
+async function collectEmergencyAdminRecipients(id) {
+  const admins = new Map();
   let pageToken;
   do {
     const page = await auth.listUsers(1000, pageToken);
     for (const user of page.users) {
-      if (user.disabled || user.customClaims?.role !== "ADMIN") continue;
-      adminCount++;
-      if (recipients.length >= 24) continue;
-      let accountKeyset = null;
-      try {
-        const keysetDoc = await db.collection("accountKeyDirectories").doc(user.uid).get();
-        if (keysetDoc.exists && keysetDoc.get("ownerUid") === user.uid) {
-          const keyId = keysetDoc.get("keyId");
-          const epoch = keysetDoc.get("epoch");
-          const algorithm = keysetDoc.get("algorithm");
-          const publicKey = keysetDoc.get("publicKey");
-          if (
-            typeof keyId === "string" && keyId &&
-            Number.isInteger(epoch) && epoch >= 1 &&
-            algorithm === "RSA-OAEP-256" &&
-            typeof publicKey === "string" && publicKey
-          ) {
-            accountKeyset = {keyId, epoch, algorithm, publicKey};
-          }
-        }
-      } catch {
-        accountKeyset = null;
-      }
-      let publicKey = "";
-      let devices = [];
-      try {
-        const username = await resolveAdminUsername(user);
-        if (username) {
-          const dirRef = db.collection("messageDirectory").doc(username);
-          const dirDoc = await dirRef.get();
-          if (dirDoc.exists && dirDoc.get("uid") === user.uid) {
-            const rawPrimary = dirDoc.get("publicKey");
-            if (typeof rawPrimary === "string" && rawPrimary) publicKey = rawPrimary;
-            const devicesSnap = await dirRef.collection("devices").get();
-            devices = (devicesSnap?.docs || []).map(doc => {
-              if (doc.get("uid") !== user.uid) return null;
-              const deviceId = doc.get("deviceId");
-              const deviceKey = doc.get("publicKey");
-              if (typeof deviceId !== "string" || !deviceId || typeof deviceKey !== "string" || !deviceKey) {
-                return null;
-              }
-              return {
-                deviceId,
-                publicKey: deviceKey,
-                mgf1Digest: doc.get("mgf1Digest") === "SHA-256" ? "SHA-256" : "SHA-1",
-              };
-            }).filter(Boolean).slice(0, 8);
-          }
-        }
-      } catch {
-        publicKey = "";
-        devices = [];
-      }
-      if (accountKeyset || publicKey || devices.length > 0) {
-        recipients.push({uid: user.uid, accountKeyset, publicKey, devices});
-      }
+      if (!user.disabled && user.customClaims?.role === "ADMIN") admins.set(user.uid, user);
     }
     pageToken = page.pageToken;
   } while (pageToken);
-  return {recipients, adminCount};
+  const usersOf = uids => uids.map(uid => admins.get(uid)).filter(Boolean);
+  let recipients = [];
+  try {
+    recipients = await usableRecipients(usersOf(await savedReaderUids(id)));
+  } catch (error) {
+    logFailure("emergency_readers_failed", error);
+  }
+  if (!recipients.length) {
+    recipients = await usableRecipients(usersOf(leastBusyFirst([...admins.keys()], await openCounts())));
+    try {
+      const chosen = recipients.map(({uid}) => uid);
+      const kept = await keepReaders(id, usersOf(chosen).map(user => ({uid: user.uid, name: adminName(user)})));
+      // Another request with this id was a moment faster.
+      if (kept.join() !== chosen.join()) recipients = await usableRecipients(usersOf(kept));
+    } catch (error) {
+      // Without the note admins are not told who can open the report, but the report itself still arrives.
+      logFailure("emergency_readers_failed", error);
+    }
+  }
+  const order = [...admins.keys()];
+  recipients.sort((a, b) => order.indexOf(a.uid) - order.indexOf(b.uid));
+  return {recipients, adminCount: admins.size};
 }
 
 exports.emergencyStart = onCall(options, async request => {
@@ -124,7 +162,7 @@ exports.emergencyStart = onCall(options, async request => {
   // The alert is already saved here. A failed lookup must not make the phone say it was not sent, so the count is
   // left out and the app then makes no claim about administrators.
   try {
-    const {recipients, adminCount} = await collectEmergencyAdminRecipients();
+    const {recipients, adminCount} = await collectEmergencyAdminRecipients(id);
     return {id, recipients, adminCount};
   } catch (error) {
     console.error(JSON.stringify({event: "emergency_recipients_failed", code: error?.code || error?.name || "unknown"}));
@@ -196,28 +234,35 @@ exports.emergencyAttachUpload = onCall(options, async request => {
 
 // Both sides of this association retry independently, including an upload finishing before association.
 async function linkReport(jobId) {
-  await db.runTransaction(async tx => {
+  return db.runTransaction(async tx => {
     const [link, upload] = await Promise.all([
       tx.get(db.collection("emergencyUploads").doc(jobId)),
       tx.get(db.collection("mediaUploads").doc(jobId)),
     ]);
-    if (!link.exists || !upload.exists || upload.get("status") !== "complete") return;
+    if (!link.exists || !upload.exists || upload.get("status") !== "complete") return null;
     if (link.get("ownerUid") !== upload.get("ownerUid")) throw new Error("Emergency upload owner mismatch");
     const reportRef = db.collection("emergencyReports").doc(link.get("emergencyId"));
     const fileRef = db.collection("files").doc(upload.get("mediaId"));
     const [report, file] = await Promise.all([tx.get(reportRef), tx.get(fileRef)]);
-    if (!report.exists || !file.exists || report.get("ownerUid") !== file.get("owner_id")) return;
-    if (report.get("mediaId") && report.get("mediaId") !== file.id) return;
+    if (!report.exists || !file.exists || report.get("ownerUid") !== file.get("owner_id")) return null;
+    if (report.get("mediaId") && report.get("mediaId") !== file.id) return null;
     tx.update(fileRef, {emergency_id: report.id});
     tx.update(reportRef, {mediaId: file.id, status: "ready"});
+    return {id: report.id, readerUids: file.get("allowed_users") || []};
   });
 }
 
+/** Only the background triggers note who can open the report, so a failure is retried and never reaches the phone. */
+async function linkAndConfirm(jobId) {
+  const linked = await linkReport(jobId);
+  if (linked) await confirmReaders(linked.id, linked.readerUids);
+}
+
 exports.emergencyUploadLinked = onDocumentWritten(
-  {document: "emergencyUploads/{jobId}", retry: true}, event => linkReport(event.params.jobId),
+  {document: "emergencyUploads/{jobId}", retry: true}, event => linkAndConfirm(event.params.jobId),
 );
 exports.emergencyUploadCompleted = onDocumentWritten(
-  {document: "mediaUploads/{jobId}", retry: true}, event => linkReport(event.params.jobId),
+  {document: "mediaUploads/{jobId}", retry: true}, event => linkAndConfirm(event.params.jobId),
 );
 
 /** Sends the first alert. Later ones are sent by emergencyResponse.js. */

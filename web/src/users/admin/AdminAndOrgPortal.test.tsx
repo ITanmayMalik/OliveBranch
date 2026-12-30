@@ -447,7 +447,8 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
 
   const profile = { ...emptyProfile("admin_one", "ADMIN"), fullName: "Admin One", dob: "1990-01-01", email: "a@b.ca" };
   const assigned = (id: string, value: Partial<EmergencyAssignment> = {}): EmergencyAssignment =>
-    ({ id, round: 1, uid: "", name: "", since: 0, askedAt: 0, answerBy: 0, unanswered: false, ...value });
+    ({ id, round: 1, uid: "", name: "", since: 0, askedAt: 0, answerBy: 0, unanswered: false,
+      suggestedUid: "", suggestedName: "", readers: null, ...value });
   const popup = () => screen.queryByTestId("admin-emergency-alert-modal");
 
   // Shows two open alerts and returns a way to change who is working on them.
@@ -541,5 +542,36 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
     view.rerender(panel(null, true));
     expect(status()).toContain("Could not load who is working on this.");
     expect(buttons()).toEqual(["Assign to me"]);
+  });
+
+  it("shows a suggestion as no response, and warns before taking an alert whose report cannot be opened", async () => {
+    const onTaken = vi.fn();
+    const panel = (value: Partial<EmergencyAssignment>) => (
+      <AdminEmergencyAssignment alertId="e1" assignments={{ e1: assigned("e1", value) }} onTaken={onTaken} />
+    );
+    const readers = [{ uid: "b", name: "Ben" }, { uid: "c", name: "Cat" }];
+    const status = () => screen.getByTestId("emergency-assignment").textContent;
+    const view = render(panel({ suggestedUid: "b", suggestedName: "Ben", readers }));
+    expect(status()).toContain("Nobody is working on this yet.");
+    expect(status()).toContain("Suggested: Ben. This is not a response.");
+    expect(status()).toContain("These administrators can: Ben, Cat");
+
+    fireEvent.click(screen.getByRole("button", { name: /Assign to me/ }));
+    expect(mocks.respondToEmergency).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("Take it anyway?");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: /Assign to me/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Take it anyway/ }));
+    await waitFor(() => expect(onTaken).toHaveBeenCalled());
+    expect(mocks.respondToEmergency).toHaveBeenCalledWith("e1", "emergencyTake");
+
+    // Somebody who can open it takes it with one tap. An unknown list claims nothing.
+    view.rerender(panel({ suggestedUid: "admin-1", suggestedName: "admin_one", readers: [{ uid: "admin-1", name: "admin_one" }] }));
+    expect(status()).toContain("Suggested: you.");
+    expect(status()).not.toContain("cannot open");
+    view.rerender(panel({ readers: [] }));
+    expect(status()).toContain("No administrator can open the report");
+    view.rerender(panel({}));
+    expect(status()).not.toContain("open the report");
   });
 });

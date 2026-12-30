@@ -81,14 +81,16 @@ it("never shows who is working on an emergency from the cache as current", async
   const receive = vi.mocked(onSnapshot).mock.calls[0][2] as unknown as (snapshot: unknown) => void;
   const rows = (fromCache: boolean) => ({
     metadata: { fromCache },
-    docs: [{ id: "em-1", data: () => ({ round: 2, assignedUid: "a", assignedName: "Ana", assignedAt: 5 }) }],
+    docs: [{ id: "em-1", data: () => ({ round: 2, assignedUid: "a", assignedName: "Ana", assignedAt: 5,
+      suggestedUid: "b", suggestedName: "Ben", readersKnown: true, readers: [{ uid: "b", name: "Ben" }] }) }],
   });
   receive(rows(true));
   expect(onUpdate).not.toHaveBeenCalled();
   expect(onError).not.toHaveBeenCalled();
   receive(rows(false));
   expect(onUpdate).toHaveBeenCalledWith({
-    "em-1": { id: "em-1", round: 2, uid: "a", name: "Ana", since: 5, askedAt: 0, answerBy: 0, unanswered: false },
+    "em-1": { id: "em-1", round: 2, uid: "a", name: "Ana", since: 5, askedAt: 0, answerBy: 0, unanswered: false,
+      suggestedUid: "b", suggestedName: "Ben", readers: [{ uid: "b", name: "Ben" }] },
   });
   receive(rows(true));
   expect(onError).toHaveBeenCalledTimes(1);

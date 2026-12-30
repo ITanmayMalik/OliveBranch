@@ -19,7 +19,8 @@ export async function observeAdminLiveLocations(update: (rows: Record<string, Ad
   return () => {};
 }
 export async function observeEmergencyAssignments(update: (rows: NonNullable<EmergencyAssignments>) => void) {
-  update({ em1: { id: "em1", round: 1, uid: "", name: "", since: 0, askedAt: 0, answerBy: 0, unanswered: false } });
+  update({ em1: { id: "em1", round: 1, uid: "", name: "", since: 0, askedAt: 0, answerBy: 0, unanswered: false,
+    suggestedUid: "u-admin", suggestedName: "Admin", readers: [{ uid: "u-admin", name: "Admin" }] } });
   return () => {};
 }
 export async function respondToEmergency() {}

@@ -36,16 +36,19 @@ const responseRef = id => db.collection("emergencyResponses").doc(id);
 const reportRef = id => db.collection("emergencyReports").doc(id);
 // The reason lets the app show its own translated sentence.
 const refuse = (reason, message, extra = {}) => new HttpsError("failed-precondition", message, {reason, ...extra});
+const adminName = user => String(user.displayName || String(user.email || "").split("@")[0] || "Administrator").slice(0, 120);
 const logFailure = (event, error) =>
   console.error(JSON.stringify({event, code: error?.code || error?.name || "unknown"}));
 
 const FREE = {assignedUid: "", assignedName: "", assignedAt: 0, held: false, askedAt: 0, answerBy: 0, unanswered: false};
+// A suggestion only helps admins to choose. It never counts as a response and never stops the repeated alerts.
+const NO_READERS = {readersKnown: false, readersConfirmed: false, readers: [], readerUids: [], suggestedUid: "", suggestedName: ""};
 const CLOSED = {open: false, held: false, pending: null, nextAt: null, timerAt: 0, askedAt: 0, answerBy: 0, unanswered: false};
 
 /** The first alert is sent by notifyEmergency when the report is created, so this starts by waiting. */
 function newResponse(ownerUid) {
   const timerAt = runtime.now() + TIMES.ALERT_AGAIN;
-  return {ownerUid, open: true, round: 1, wave: 1, pending: null, timerAt, nextAt: timerAt, ...FREE};
+  return {ownerUid, open: true, round: 1, wave: 1, pending: null, timerAt, nextAt: timerAt, ...FREE, ...NO_READERS};
 }
 
 /**
@@ -66,6 +69,11 @@ function take(saved, caller, now) {
     assignedAt: saved.assignedUid === caller.uid ? saved.assignedAt : now, pending: null, timerAt, nextAt: timerAt,
   };
 }
+
+/** Frees the emergency. Somebody who just gave it back, or left, is not suggested for it again. */
+const release = saved => ({
+  ...FREE, ...(saved.suggestedUid === saved.assignedUid ? {suggestedUid: "", suggestedName: ""} : {}),
+});
 
 /** What happens when the timer runs out. */
 function advance(saved, now) {
@@ -149,7 +157,7 @@ exports.emergencyHandBack = onCall({...options, secrets: EMAIL_SECRETS}, async r
     // The reply to the first tap was lost.
     if (!saved.assignedUid) return saved;
     requireHolder(saved, caller);
-    return save(tx, id, saved, {...FREE, ...plan(saved, "alert", now, now + TIMES.ALERT_AGAIN)}, "handed_back", caller.uid);
+    return save(tx, id, saved, {...release(saved), ...plan(saved, "alert", now, now + TIMES.ALERT_AGAIN)}, "handed_back", caller.uid);
   });
   await runNow(result.id);
   return result;
@@ -164,6 +172,68 @@ function settleResponse(tx, id, response, {resolved, ownerUid, callerUid}) {
   }
   const now = runtime.now();
   save(tx, id, saved, {...FREE, open: true, ...plan(saved, "alert", now, now + TIMES.ALERT_AGAIN)}, "reopened", callerUid);
+}
+
+/** The admins with the fewest open emergencies first, and ties in random order. */
+function leastBusyFirst(uids, openCounts, random = Math.random) {
+  return uids.map(uid => ({uid, open: openCounts.get(uid) || 0, tie: random()}))
+    .sort((a, b) => a.open - b.open || a.tie - b.tie).map(row => row.uid);
+}
+
+/** How many open emergencies each admin has. An unknown number must never delay an alert, so it counts as none. */
+async function openCounts() {
+  const counts = new Map();
+  try {
+    const held = await db.collection("emergencyResponses").where("held", "==", true).get();
+    for (const row of held.docs) counts.set(row.get("assignedUid"), (counts.get(row.get("assignedUid")) || 0) + 1);
+  } catch (error) {
+    logFailure("emergency_counts_failed", error);
+  }
+  return counts;
+}
+
+const readerFields = (readers, suggested) => ({
+  readersKnown: true, readers, readerUids: readers.map(reader => reader.uid),
+  suggestedUid: suggested?.uid || "", suggestedName: suggested?.name || "",
+});
+
+/** The admins whose keys were already given to the phone for this alert. */
+async function savedReaderUids(id) {
+  return (await responseRef(id).get()).get("readerUids") || [];
+}
+
+/**
+ * Remembers who the phone encrypts the report for, the suggested admin first. The first choice stays, because the
+ * phone may already have used it. Returns the admins that count.
+ */
+async function keepReaders(id, readers) {
+  return db.runTransaction(async tx => {
+    const response = await tx.get(responseRef(id));
+    const saved = response.data();
+    if (!saved || saved.readersConfirmed || !readers.length && saved.readersKnown) return readers.map(reader => reader.uid);
+    // Chosen again only when none of the first ones can open anything any more.
+    if (saved.readerUids?.length && saved.readerUids.some(uid => readers.some(reader => reader.uid === uid))) return saved.readerUids;
+    save(tx, id, saved, readerFields(readers, readers[0]));
+    return readers.map(reader => reader.uid);
+  });
+}
+
+/** Once the report is attached, the people it was really encrypted for are the truth. */
+async function confirmReaders(id, uids) {
+  const users = await Promise.all(uids.map(uid => auth.getUser(uid).catch(error => {
+    if (error?.code === "auth/user-not-found") return null;
+    throw error;
+  })));
+  const readers = users.filter(user => user && !user.disabled && user.customClaims?.role === "ADMIN")
+    .map(user => ({uid: user.uid, name: adminName(user)}));
+  const counts = await openCounts();
+  await db.runTransaction(async tx => {
+    const saved = (await tx.get(responseRef(id))).data();
+    if (!saved || saved.readersConfirmed) return;
+    const suggestedUid = readers.some(reader => reader.uid === saved.suggestedUid) ?
+      saved.suggestedUid : leastBusyFirst(readers.map(reader => reader.uid), counts)[0];
+    save(tx, id, saved, {...readerFields(readers, readers.find(reader => reader.uid === suggestedUid)), readersConfirmed: true});
+  });
 }
 
 /**
@@ -258,7 +328,7 @@ async function claim(id, lapsedUid) {
     let action = "", change = {};
     if (lapsed) {
       action = "released";
-      change = {...FREE, ...plan(saved, "alert", now, now + TIMES.ALERT_AGAIN)};
+      change = {...release(saved), ...plan(saved, "alert", now, now + TIMES.ALERT_AGAIN)};
     } else if (saved.timerAt <= now) [action, change] = advance(saved, now);
     const pending = change.pending || saved.pending;
     if (!pending) {
@@ -356,24 +426,32 @@ exports.emergencySweep = onSchedule(
 /** Account deletion: removes what was kept about a person, and frees the emergencies of a deleted admin. */
 async function forgetAccount(uid) {
   const responses = db.collection("emergencyResponses");
-  const [owned, assigned] = await Promise.all([
+  const [owned, assigned, readable] = await Promise.all([
     responses.where("ownerUid", "==", uid).get(), responses.where("assignedUid", "==", uid).get(),
+    responses.where("readerUids", "array-contains", uid).get(),
   ]);
+  const named = new Map([...assigned.docs, ...readable.docs].map(row => [row.id, row.ref]));
   await Promise.all([
     ...owned.docs.flatMap(row => [db.recursiveDelete(row.ref), db.collection("emergencyPushes").doc(row.id).delete()]),
-    ...assigned.docs.map(row => db.runTransaction(async tx => {
-      const saved = (await tx.get(row.ref)).data();
-      if (saved?.assignedUid !== uid) return;
+    ...[...named].map(([id, reference]) => db.runTransaction(async tx => {
+      let saved = (await tx.get(reference)).data();
+      if (!saved) return;
+      if (saved.readerUids?.includes(uid)) {
+        const suggested = saved.suggestedUid === uid ? null : {uid: saved.suggestedUid, name: saved.suggestedName};
+        saved = save(tx, id, saved, readerFields(saved.readers.filter(reader => reader.uid !== uid), suggested));
+      }
+      if (saved.assignedUid !== uid) return;
       const now = runtime.now();
       // The next sweep alerts every admin.
-      save(tx, row.id, saved, {...FREE, ...(saved.open ? plan(saved, "alert", now, now + TIMES.ALERT_AGAIN) : {})}, "released", uid);
+      save(tx, id, saved, {...FREE, ...(saved.open ? plan(saved, "alert", now, now + TIMES.ALERT_AGAIN) : {})}, "released", uid);
     })),
   ]);
 }
 
 // Used by other server modules. index.js deploys only the functions above.
 Object.defineProperty(exports, "internal", {
-  value: {responseRef, newResponse, settleResponse, pushToEveryAdmin, emailAdmins, runNow, forgetAccount},
+  value: {responseRef, newResponse, settleResponse, pushToEveryAdmin, emailAdmins, runNow, forgetAccount,
+    adminName, leastBusyFirst, openCounts, savedReaderUids, keepReaders, confirmReaders, logFailure},
   enumerable: false,
 });
 Object.defineProperty(exports, "_test", {

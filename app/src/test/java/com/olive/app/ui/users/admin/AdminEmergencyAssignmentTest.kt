@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.olive.app.R
@@ -95,6 +96,47 @@ class AdminEmergencyAssignmentTest {
             hidden(R.string.emergency_assign_nobody)
             // The server decides, so a failed list never blocks taking it.
             shown(R.string.emergency_assign_take)
+        }
+    }
+
+    @Test
+    fun aSuggestionIsNotAResponseAndTakingAnUnreadableReportWarnsFirst() {
+        createUiTestSession(role = AccountRole.ADMIN).use { handle ->
+            val me = checkNotNull(handle.session.coverAccountId)
+            var assignment by mutableStateOf(EmergencyAssignment("a", suggestedUid = "ben", suggestedName = "Ben",
+                readers = mapOf("ben" to "Ben", "cat" to "Cat")))
+            compose.setContent {
+                OliveUiTestHost { EmergencyAssignmentPanel(handle.session, "a", EmergencyAssignments(mapOf("a" to assignment))) }
+            }
+            fun show(value: EmergencyAssignment) {
+                compose.runOnUiThread { assignment = value }
+                compose.waitForIdle()
+            }
+            shown(R.string.emergency_assign_nobody)
+            shown(R.string.emergency_assign_suggested, "Ben")
+            shown(R.string.emergency_assign_cannot_open, "Ben, Cat")
+            hidden(R.string.emergency_assign_warning)
+
+            compose.onNodeWithText(context.getString(R.string.emergency_assign_take)).performClick()
+            shown(R.string.emergency_assign_warning)
+            shown(R.string.emergency_assign_take_anyway)
+            compose.onNodeWithText(context.getString(R.string.cancel)).performClick()
+            hidden(R.string.emergency_assign_warning)
+            shown(R.string.emergency_assign_take)
+
+            show(EmergencyAssignment("a", suggestedUid = me, suggestedName = "Me", readers = mapOf(me to "Me")))
+            shown(R.string.emergency_assign_suggested_you)
+            hidden(R.string.emergency_assign_nobody_opens)
+
+            show(EmergencyAssignment("a", readers = emptyMap()))
+            shown(R.string.emergency_assign_nobody_opens)
+
+            // Not known, for example for an older request: nothing is claimed.
+            show(EmergencyAssignment("a"))
+            hidden(R.string.emergency_assign_nobody_opens)
+
+            show(EmergencyAssignment("a", uid = "cat", name = "Cat", since = 1L, suggestedUid = "ben", suggestedName = "Ben"))
+            compose.onNodeWithText(context.getString(R.string.emergency_assign_suggested, "Ben")).assertDoesNotExist()
         }
     }
 

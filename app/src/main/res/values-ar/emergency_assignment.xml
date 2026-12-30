@@ -20,4 +20,10 @@
     <string name="emergency_assign_released">لم يعد هذا معينًا لك.</string>
     <string name="emergency_assign_resolved">تم حل حالة الطوارئ هذه بالفعل.</string>
     <string name="emergency_assign_notification">هل ما زلت تعمل على هذا؟ افتح الاستجابة للطوارئ للإجابة.</string>
+    <string name="emergency_assign_suggested">مقترح: %1$s. هذا لا يعني أن أحدًا استجاب.</string>
+    <string name="emergency_assign_suggested_you">مقترح: أنت. هذا لا يعني أن أحدًا استجاب.</string>
+    <string name="emergency_assign_cannot_open">لا يمكنك فتح تقرير هذا التنبيه. يمكن لهؤلاء المسؤولين فتحه: %1$s</string>
+    <string name="emergency_assign_nobody_opens">لا يمكن لأي مسؤول فتح تقرير هذا التنبيه.</string>
+    <string name="emergency_assign_warning">ستكون مسؤولًا عن هذا التنبيه دون إمكانية فتح تقريره. هل تريد توليه على أي حال؟</string>
+    <string name="emergency_assign_take_anyway">توليه على أي حال</string>
 </resources>

@@ -100,9 +100,12 @@ internal fun EmergencyAssignmentPanel(
     val scope = rememberCoroutineScope()
     var busy by remember(alertId) { mutableStateOf(false) }
     var error by remember(alertId) { mutableStateOf<String?>(null) }
+    var warned by remember(alertId) { mutableStateOf(false) }
     val assignment = assignments.byAlert?.get(alertId)
     val taken = assignment != null && assignment.uid.isNotBlank()
     val mine = taken && assignment.uid == session.coverAccountId
+    val readers = assignment?.readers
+    val cannotOpen = readers != null && session.coverAccountId !in readers
     val asked = mine && assignment.askedAt > 0L
 
     fun run(work: suspend () -> Unit, after: () -> Unit = {}) {
@@ -152,6 +155,20 @@ internal fun EmergencyAssignmentPanel(
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
             )
         }
+        if (!taken && !assignment?.suggestedName.isNullOrBlank()) {
+            Text(
+                if (assignment.suggestedUid == session.coverAccountId) stringResource(R.string.emergency_assign_suggested_you)
+                else stringResource(R.string.emergency_assign_suggested, assignment.suggestedName),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        if (cannotOpen) {
+            Text(
+                if (readers.isEmpty()) stringResource(R.string.emergency_assign_nobody_opens)
+                else stringResource(R.string.emergency_assign_cannot_open, readers.values.joinToString(", ")),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         if (asked) {
             OliveNotice(
                 text = if (assignment.unanswered) stringResource(R.string.emergency_assign_question_late)
@@ -166,10 +183,30 @@ internal fun EmergencyAssignmentPanel(
             ) { ButtonLabel(Icons.Outlined.Check, stringResource(R.string.emergency_assign_still)) }
         }
         if (!mine && (!taken || assignment.unanswered)) {
+            // Asked in place and not in a dialog, because this is also shown inside the alert popup.
+            val confirming = cannotOpen && warned
+            if (confirming) Text(
+                stringResource(R.string.emergency_assign_warning),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+            )
             Button(
-                onClick = { send(EmergencyAction.TAKE, onTaken) }, enabled = !busy,
+                onClick = {
+                    if (cannotOpen && !warned) warned = true
+                    else { warned = false; send(EmergencyAction.TAKE, onTaken) }
+                },
+                enabled = !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) { ButtonLabel(Icons.Outlined.PersonAdd, stringResource(R.string.emergency_assign_take)) }
+            ) {
+                ButtonLabel(
+                    Icons.Outlined.PersonAdd,
+                    stringResource(if (confirming) R.string.emergency_assign_take_anyway else R.string.emergency_assign_take),
+                )
+            }
+            if (confirming) OutlinedButton(
+                onClick = { warned = false },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.cancel)) }
         }
         if (mine) {
             OutlinedButton(

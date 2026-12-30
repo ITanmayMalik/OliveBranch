@@ -13,6 +13,11 @@ export interface EmergencyAssignment {
   answerBy: number;
   // They did not answer in time, so somebody else may take it.
   unanswered: boolean;
+  // Only a suggestion by the server. It is not a response.
+  suggestedUid: string;
+  suggestedName: string;
+  // Everyone who can open the report, or null while that is not known.
+  readers: { uid: string; name: string }[] | null;
 }
 
 // Null until the server answered. An open alert that is missing has nobody.
@@ -31,6 +36,11 @@ export function parseEmergencyAssignment(id: string, data: Record<string, unknow
     askedAt: number(data.askedAt),
     answerBy: number(data.answerBy),
     unanswered: data.unanswered === true,
+    suggestedUid: text(data.suggestedUid),
+    suggestedName: text(data.suggestedName),
+    readers: data.readersKnown === true && Array.isArray(data.readers)
+      ? data.readers.map((row: { uid?: unknown; name?: unknown } | null) => ({ uid: text(row?.uid), name: text(row?.name) }))
+      : null,
   };
 }
 

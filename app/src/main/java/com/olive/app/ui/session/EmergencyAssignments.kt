@@ -16,10 +16,13 @@ import com.olive.app.data.messaging.ChatSubscription
  * @property uid Empty while nobody has it.
  * @property askedAt When they were asked whether they are still working on it, or 0.
  * @property unanswered True when they did not answer in time, so somebody else may take it.
+ * @property suggestedUid The administrator the server suggests. A suggestion is not a response.
+ * @property readers Uid and name of everyone who can open the report, or null while that is not known.
  */
 internal data class EmergencyAssignment(
     val id: String, val round: Long = 1L, val uid: String = "", val name: String = "",
     val since: Long = 0L, val askedAt: Long = 0L, val answerBy: Long = 0L, val unanswered: Boolean = false,
+    val suggestedUid: String = "", val suggestedName: String = "", val readers: Map<String, String>? = null,
 )
 
 internal enum class EmergencyAction(val callable: String) {
@@ -41,6 +44,9 @@ internal fun EmergencyResponseController.observeAssignments(
                     doc.getString("assignedUid").orEmpty(), doc.getString("assignedName").orEmpty(),
                     doc.getLong("assignedAt") ?: 0L, doc.getLong("askedAt") ?: 0L,
                     doc.getLong("answerBy") ?: 0L, doc.getBoolean("unanswered") == true,
+                    doc.getString("suggestedUid").orEmpty(), doc.getString("suggestedName").orEmpty(),
+                    if (doc.getBoolean("readersKnown") != true) null else (doc.get("readers") as? List<*>).orEmpty()
+                        .mapNotNull { it as? Map<*, *> }.associate { "${it["uid"]}" to "${it["name"]}" },
                 )
             })
         }

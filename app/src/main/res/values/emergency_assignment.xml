@@ -20,4 +20,10 @@
     <string name="emergency_assign_released">This is no longer assigned to you.</string>
     <string name="emergency_assign_resolved">This emergency is already resolved.</string>
     <string name="emergency_assign_notification">Are you still working on this? Open Emergency response to answer.</string>
+    <string name="emergency_assign_suggested">Suggested: %1$s. This is not a response.</string>
+    <string name="emergency_assign_suggested_you">Suggested: you. This is not a response.</string>
+    <string name="emergency_assign_cannot_open">You cannot open the report for this alert. These administrators can: %1$s</string>
+    <string name="emergency_assign_nobody_opens">No administrator can open the report for this alert.</string>
+    <string name="emergency_assign_warning">You will be responsible for this alert without being able to open its report. Take it anyway?</string>
+    <string name="emergency_assign_take_anyway">Take it anyway</string>
 </resources>

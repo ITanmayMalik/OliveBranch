@@ -20,4 +20,10 @@
     <string name="emergency_assign_released">此请求不再分配给您。</string>
     <string name="emergency_assign_resolved">此紧急请求已解决。</string>
     <string name="emergency_assign_notification">您还在处理吗？请打开紧急响应进行答复。</string>
+    <string name="emergency_assign_suggested">建议人选：%1$s。这并不表示已有人响应。</string>
+    <string name="emergency_assign_suggested_you">建议人选：您。这并不表示已有人响应。</string>
+    <string name="emergency_assign_cannot_open">您无法打开此警报的报告。以下管理员可以打开：%1$s</string>
+    <string name="emergency_assign_nobody_opens">没有管理员可以打开此警报的报告。</string>
+    <string name="emergency_assign_warning">您将负责此警报，但无法打开其报告。仍要接手吗？</string>
+    <string name="emergency_assign_take_anyway">仍要接手</string>
 </resources>

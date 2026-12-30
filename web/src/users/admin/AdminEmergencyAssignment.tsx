@@ -25,9 +25,14 @@ export function AdminEmergencyAssignment({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [warned, setWarned] = useState(false);
   const assignment = assignments?.[alertId];
   const taken = Boolean(assignment?.uid);
   const mine = taken && assignment?.uid === accounts.identity?.uid;
+  const readers = assignment?.readers ?? null;
+  const cannotOpen = readers !== null && !readers.some((row) => row.uid === accounts.identity?.uid);
+  const canTake = !mine && (!taken || assignment?.unanswered);
+  const confirming = canTake && cannotOpen && warned;
   const asked = mine && assignment!.askedAt > 0;
 
   async function run(work: () => Promise<void>, after?: () => void) {
@@ -64,6 +69,24 @@ export function AdminEmergencyAssignment({
       {assignment && taken && !mine && assignment.askedAt > 0 && !assignment.unanswered && (
         <p>Asked if they are still working on this: {time(assignment.askedAt)}.</p>
       )}
+      {assignment?.suggestedName && !taken && (
+        <p>
+          Suggested: {assignment.suggestedUid === accounts.identity?.uid ? "you" : assignment.suggestedName}. This is not a
+          response.
+        </p>
+      )}
+      {readers && cannotOpen && (
+        <p>
+          {readers.length
+            ? `You cannot open the report for this alert. These administrators can: ${readers.map((row) => row.name).join(", ")}`
+            : "No administrator can open the report for this alert."}
+        </p>
+      )}
+      {confirming && (
+        <p role="alert">
+          <strong>You will be responsible for this alert without being able to open its report. Take it anyway?</strong>
+        </p>
+      )}
       {assignment && asked && (
         <div role="alert">
           <h4>Are you still working on this?</h4>
@@ -80,11 +103,19 @@ export function AdminEmergencyAssignment({
             <CheckCircle2 size={16} aria-hidden="true" /> Still working on it
           </Button>
         )}
-        {!mine && (!taken || assignment?.unanswered) && (
-          <Button disabled={busy} onClick={() => send("emergencyTake", onTaken)}>
-            <UserPlus size={16} aria-hidden="true" /> Assign to me
+        {canTake && (
+          <Button
+            disabled={busy}
+            onClick={() => {
+              if (cannotOpen && !warned) return setWarned(true);
+              setWarned(false);
+              send("emergencyTake", onTaken);
+            }}
+          >
+            <UserPlus size={16} aria-hidden="true" /> {confirming ? "Take it anyway" : "Assign to me"}
           </Button>
         )}
+        {confirming && <Button variant="outline" onClick={() => setWarned(false)}>Cancel</Button>}
         {mine && (
           <Button variant="outline" disabled={busy} onClick={() => send("emergencyHandBack")}>
             <RotateCcw size={16} aria-hidden="true" /> Hand it back
