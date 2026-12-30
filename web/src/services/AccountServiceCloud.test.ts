@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { emptyProfile, type Entry, type Event, type Profile } from "../domain/DomainModels";
+import { emptyHistory, emptyProfile, type Entry, type Event, type Profile } from "../domain/DomainModels";
 import type { UnlockedAccountKeyset } from "./AccountKeysetCrypto";
 
 const mocks = vi.hoisted(() => {
@@ -69,6 +69,10 @@ vi.mock("./LocalDataStore", () => ({
     delete: vi.fn(async (store: string, key: string) => {
       if (store === "device") mocks.deviceStore.delete(key);
       else mocks.accountStore.delete(key);
+    }),
+    getAllKeys: vi.fn(async () => [...mocks.deviceStore.keys()]),
+    clear: vi.fn(async (store: string) => {
+      if (store === "vaults") mocks.localCache.clear();
     }),
   }),
 }));
@@ -148,6 +152,7 @@ import {
   cloudMode,
   notifyAccountChanged,
   observeAccountChanges,
+  protectBrowserStorage,
 } from "./AccountService";
 import { toBase64 } from "./EncryptionService";
 import { loadSharedPrivateEntry } from "./SharedPrivateEntryService";
@@ -230,6 +235,11 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
 
     // Enroll + wrong PIN + lock/unlock + changePassword + changePin + signOut.
     await svc.enroll(profile, "123456");
+    // Nothing private stays in this browser behind the PIN alone, not even from an earlier version.
+    expect(mocks.localCache.size).toBe(0);
+    mocks.localCache.set("uid-1", { profile, history: emptyHistory() });
+    await protectBrowserStorage();
+    expect(mocks.localCache.size).toBe(0);
     await expect(svc.unlock("999999")).rejects.toThrow(/Incorrect PIN/i);
     const unlocked = await svc.unlock("123456");
     expect(unlocked.profile?.username).toBe("user_one");

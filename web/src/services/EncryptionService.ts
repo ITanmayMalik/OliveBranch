@@ -80,12 +80,19 @@ export async function wrapKey(
     box: await encrypt(await deriveKey(secret, salt), toBase64(raw)),
   };
 }
+// A PIN is too short to resist guessing, so its box gets a second lock. A copy of the saved text alone cannot be guessed at.
+export async function guardKey(wrapped: WrappedKey): Promise<WrappedKey> {
+  if (wrapped.guard) return wrapped;
+  const guard = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  return { salt: wrapped.salt, box: await encrypt(guard, wrapped.box), guard };
+}
 // Opens a protected key with the same user secret and salt that locked it.
 export async function unwrapKey(secret: string, wrapped: WrappedKey) {
+  const box = wrapped.guard ? await decrypt<Envelope>(wrapped.guard, wrapped.box) : wrapped.box;
   return fromBase64(
     await decrypt<string>(
       await deriveKey(secret, fromBase64(wrapped.salt)),
-      wrapped.box,
+      box,
     ),
   );
 }

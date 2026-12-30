@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as encryption from "./EncryptionService";
-import { Accounts, pinLockRemainingMs } from "./AccountService";
+import { Accounts, pinLockRemainingMs, protectBrowserStorage } from "./AccountService";
 import { emptyProfile, type Entry } from "../domain/DomainModels";
 import { database, readLocal } from "./LocalDataStore";
 
@@ -37,6 +37,8 @@ vi.mock("idb", () => ({ openDB: async () => ({
     memory.set(key, structuredClone(value));
   },
   delete: async (store: string, key: string) => memory.delete(`${store}:${key}`),
+  getAllKeys: async (store: string) =>
+    [...memory.keys()].filter((key) => key.startsWith(`${store}:`)).map((key) => key.slice(store.length + 1)),
 }) }));
 
 const password = "Test-password1!";
@@ -113,6 +115,50 @@ describe("local account lifecycle with real encryption", () => {
     });
     expect(a.identity?.username).toBe("tester");
   }, 20_000);
+  it("never leaves a saved PIN that a copy of the browser's text could be guessed from", async () => {
+    const a = await enrolled();
+    const { pinKey } = await (await database).get("device", "current");
+    expect(pinKey.guard.extractable).toBe(false);
+    await expect(crypto.subtle.exportKey("raw", pinKey.guard)).rejects.toThrow();
+    // Without the browser's own key even the right PIN looks wrong.
+    const copied = JSON.parse(JSON.stringify(pinKey));
+    delete copied.guard;
+    await expect(encryption.unwrapKey("246810", copied)).rejects.toThrow();
+    await a.unlock("246810");
+  });
+  it("protects a PIN saved by an earlier version without asking for it or changing its lockout", async () => {
+    const a = await enrolled();
+    await a.saveAppLock("4826");
+    const db = await database;
+    const appLock = `app-lock:${a.identity!.uid}`;
+    const old = async (pin: string) => encryption.wrapKey(pin, await encryption.unwrapKey(pin, (await db.get("device", pin === "4826" ? appLock : "current")).pinKey));
+    await db.put("device", { ...await db.get("device", "current"), pinKey: await old("246810"), failures: 3, pinLockouts: 2 }, "current");
+    await db.put("device", { ...await db.get("device", appLock), pinKey: await old("4826") }, appLock);
+    await db.put("device", "other", "signin-device-id");
+    await protectBrowserStorage();
+    const saved = await db.get("device", "current");
+    expect(saved).toMatchObject({ failures: 3, pinLockouts: 2 });
+    expect(saved.pinKey.guard.extractable).toBe(false);
+    expect((await db.get("device", appLock)).pinKey.guard.extractable).toBe(false);
+    expect(await db.get("device", "signin-device-id")).toBe("other");
+    await protectBrowserStorage();
+    expect((await db.get("device", "current")).pinKey.box).toEqual(saved.pinKey.box);
+    await expect(a.unlock("000000")).rejects.toThrow("1 attempts remaining");
+    await a.unlock("246810");
+    a.suspend();
+    await a.resume("4826");
+    expect(a.identity?.username).toBe("tester");
+  }, 20_000);
+  it("still opens a PIN saved by an earlier version when it could not be protected", async () => {
+    const a = await enrolled();
+    const db = await database;
+    const saved = await db.get("device", "current");
+    const plain = await encryption.wrapKey("246810", await encryption.unwrapKey("246810", saved.pinKey));
+    await db.put("device", { ...saved, pinKey: plain }, "current");
+    vi.spyOn(encryption, "guardKey").mockRejectedValue(new Error());
+    await expect(protectBrowserStorage()).rejects.toThrow();
+    await a.unlock("246810");
+  });
   it("accepts legacy records and clears a partial failure count on success", async () => {
     const a = await enrolled();
     const db = await database;

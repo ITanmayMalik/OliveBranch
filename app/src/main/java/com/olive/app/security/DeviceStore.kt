@@ -29,10 +29,14 @@ import com.olive.app.data.messaging.PrivateContactNote
 
 
 // This is the private locker on the phone. PIN verifier, cached profile, and failed-attempt history all stay encrypted.
-class DeviceStore(
+class DeviceStore internal constructor(
     private val vault: EncryptedVault,
     activityVault: EncryptedVault,
+    private val clock: PinClock,
 ) {
+    constructor(vault: EncryptedVault, activityVault: EncryptedVault, context: Context? = null) :
+        this(vault, activityVault, PhonePinClock(context?.applicationContext))
+
     private val histories = DeviceActivityStore(activityVault)
 
     /**
@@ -231,8 +235,7 @@ class DeviceStore(
             root.optJSONObject("enrollments")?.optJSONObject(uid)?.apply {
                 remove("pinVerifier")
                 remove("pinLength")
-                remove("lockedUntil")
-                remove("pinLockouts")
+                PinLockout.clear(this)
                 put("failures", 0)
             }
         }
@@ -272,15 +275,14 @@ class DeviceStore(
     }
 
     private fun removeAppLock(entry: JSONObject) {
-        listOf("pinVerifier", "pinLength", "deviceLockGrant", "entryMethod", "lockedUntil", "pinLockouts")
-            .forEach(entry::remove)
+        listOf("pinVerifier", "pinLength", "deviceLockGrant", "entryMethod").forEach(entry::remove)
+        PinLockout.clear(entry)
         entry.put("failures", 0)
     }
 
     /** Returns how long PIN entry stays blocked after too many wrong tries, in milliseconds. */
     internal fun pinWait(uid: String, now: Long = System.currentTimeMillis()): Long =
-        ((vault.read().optJSONObject("enrollments")?.optJSONObject(uid)?.optLong("lockedUntil") ?: 0L) - now)
-            .coerceAtLeast(0L)
+        vault.read().optJSONObject("enrollments")?.optJSONObject(uid)?.let { PinLockout.left(it, clock, now) } ?: 0L
 
     /**
      * Verify only the active enrollment and count failures here. SessionAccess handles routing for Users after the
@@ -288,7 +290,7 @@ class DeviceStore(
      *
      * @param uid Account whose PIN is checked.
      * @param pin PIN the user entered for verification.
-     * @param now Time used to check whether the PIN lockout has ended.
+     * @param now Time saved with a wrong try. It only affects a wait that an older version of the app started.
      */
     fun verify(uid: String, pin: String, now: Long = System.currentTimeMillis()): PinResult {
         require(InputPolicy.validPin(pin))
@@ -297,7 +299,9 @@ class DeviceStore(
             require(root.optString("activeUid") == uid) { "PIN account is no longer active" }
             val saved = root.getJSONObject("enrollments").getJSONObject(uid)
             check(enrollment(uid, saved).allowsAppPin())
-            if (saved.optLong("lockedUntil") > now) {
+            val left = PinLockout.left(saved, clock, now)
+            if (left > 0L) {
+                PinLockout.keep(saved, left, clock)
                 result = PinResult.Rejected(5)
                 return@update
             }
@@ -311,13 +315,8 @@ class DeviceStore(
             saved.put("failures", if (next.failures >= 5) 0 else next.failures)
             if (accepted) {
                 saved.put("pinLength", pin.length)
-                saved.remove("lockedUntil")
-                saved.remove("pinLockouts")
-            } else if (next.failures >= 5) {
-                val previousLockouts = saved.optInt("pinLockouts").coerceIn(0, 5)
-                saved.put("lockedUntil", now + (30_000L shl previousLockouts).coerceAtMost(900_000L))
-                saved.put("pinLockouts", (previousLockouts + 1).coerceAtMost(5))
-            }
+                PinLockout.clear(saved)
+            } else if (next.failures >= 5) PinLockout.start(saved, clock)
             // Record the failed attempt without storing the PIN that was entered.
             if (!accepted) {
                 val logs = root.child("attempts")

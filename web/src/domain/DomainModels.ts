@@ -111,6 +111,8 @@ export interface Envelope {
 export interface WrappedKey {
   salt: string;
   box: Envelope;
+  /** Set for a PIN: a second lock around the box, whose key this browser can use but never give out. */
+  guard?: CryptoKey;
 }
 export interface Enrollment {
   uid: string;

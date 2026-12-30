@@ -69,6 +69,7 @@ vi.mock("../services/AccountService", () => ({
     },
   })),
   observeAccountChanges: (...args: unknown[]) => mocks.mockObserveAccountChanges(...args),
+  protectBrowserStorage: vi.fn(async () => {}),
   accountKeysetSession: {
     current: () => mocks.keysetCurrent,
   },

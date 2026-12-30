@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import {
-  accounts, cloudMode, firebase, observeAccountChanges,
+  accounts, cloudMode, firebase, observeAccountChanges, protectBrowserStorage,
 } from "../services/AccountService";
 import { database } from "../services/LocalDataStore";
 import {
@@ -211,6 +211,8 @@ export function SessionProvider({
         if (cloudMode && savedEnrollment?.role === "USER") void resumeEmergency(savedEnrollment.uid);
         if (savedEnrollment && (stored?.webCover !== webCover.id || stored?.cover !== undefined))
           await (await database).put("device", savedEnrollment, "current");
+        // The PIN still opens the browser if this fails, and it is tried again at the next start.
+        void protectBrowserStorage().catch(() => {});
         if (!active()) return;
         // The public cover opens /entry without reading account data in its ad document.
         if (requestedSavedEntry && savedEnrollment && !pendingEntry.current) {

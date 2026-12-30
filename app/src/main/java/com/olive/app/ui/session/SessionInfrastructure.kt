@@ -77,7 +77,7 @@ internal class SessionLocalStorage(application: Application, localMode: Boolean)
         application,
         if (localMode) "demo-activity" else "firebase-activity",
     )
-    val deviceStore = DeviceStore(vault, activityVault)
+    val deviceStore = DeviceStore(vault, activityVault, application)
     val coverStore = CoverStateStore(EncryptedVault(application, "cover"))
     val coverSaveMutex = Mutex()
     val newsRevisions = mutableMapOf<String, Long>()

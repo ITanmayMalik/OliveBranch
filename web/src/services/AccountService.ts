@@ -7,7 +7,7 @@ import {
   database,
   changeLocalPassword,
 } from "./LocalDataStore";
-import { unwrapKey, wrapKey, triggerHash } from "./EncryptionService";
+import { guardKey, unwrapKey, wrapKey, triggerHash } from "./EncryptionService";
 import { changePasswordWithRecovery } from "./PasswordChangeCoordinator";
 import { readStoredObject } from "./StoredAccountJson";
 import type { UnlockedAccountKeyset } from "./AccountKeysetCrypto";
@@ -150,6 +150,25 @@ export function pinLockRemainingMs(uid: string, appLock = false) {
 
 // Safe Contacts, Staff and Admins keep their app lock apart from a User's private entry in the same browser.
 const appLockKey = (uid: string) => `app-lock:${uid}`;
+
+/**
+ * Improves what earlier versions left in this browser. A saved PIN keeps working and gets its second lock without
+ * being typed. Copies of the profile and notes of a cloud account are removed: only the PIN protected them, and they
+ * are always read from the account itself.
+ */
+export async function protectBrowserStorage() {
+  const db = await database;
+  if (cloudMode) await db.clear("vaults");
+  for (const key of await db.getAllKeys("device")) {
+    if (typeof key !== "string" || (key !== "current" && !key.startsWith(appLockKey("")))) continue;
+    const old = (await db.get("device", key) as Enrollment | undefined)?.pinKey;
+    if (!old || old.guard) continue;
+    const guarded = await guardKey(old);
+    await updatePinState((saved) => {
+      if (saved && !saved.pinKey.guard && saved.pinKey.salt === old.salt) saved.pinKey = guarded;
+    }, key);
+  }
+}
 
 function retryMessage(ms: number) {
   const minutes = ms >= 60_000;
@@ -338,7 +357,7 @@ export class Accounts {
   }
   async load(): Promise<{ profile: Profile | null; history: History }> {
     const { identity, raw } = this.active();
-    // Local demo accounts read their profile from this browser.
+    // Only local demo accounts keep their profile and history in this browser.
     if (!cloudMode) {
       const value = await readLocal(identity.uid, raw);
       value.history.private_entries = value.history.private_entries.map((e) =>
@@ -398,7 +417,6 @@ export class Accounts {
         history.private_entries = rows.map((row) => purgeEntry(row as unknown as Entry));
       else history[category] = rows as unknown as Event[];
     }
-    await writeLocal(identity.uid, raw, { profile, history });
     this.rememberProfile(identity, profile);
     return { profile, history };
   }
@@ -419,7 +437,7 @@ export class Accounts {
       webCover: "GAME",
       role: profile.role,
       triggerHash: profile.triggerHash,
-      pinKey: await wrapKey(pin, raw),
+      pinKey: await guardKey(await wrapKey(pin, raw)),
       pinLength: validPin(pin) ? pin.length : undefined,
       failures: 0,
       lockedUntil: 0,
@@ -444,12 +462,14 @@ export class Accounts {
       role: enrollment.role,
     };
     try {
-      const value = await readLocal(enrollment.uid, raw);
-      if (!value.profile) throw new Error("Sign in again to finish setup.");
       if (cloudMode) {
         void recordWebSignIn(enrollment.uid, true);
-        return await this.load();
+        const account = await this.load();
+        if (!account.profile) throw new Error("Sign in again to finish setup.");
+        return account;
       }
+      const value = await readLocal(enrollment.uid, raw);
+      if (!value.profile) throw new Error("Sign in again to finish setup.");
       return {
         ...value,
         history: {
@@ -484,7 +504,7 @@ export class Accounts {
       webCover: "GAME",
       role: identity.role,
       triggerHash: "",
-      pinKey: await wrapKey(pin, crypto.getRandomValues(new Uint8Array(32))),
+      pinKey: await guardKey(await wrapKey(pin, crypto.getRandomValues(new Uint8Array(32)))),
       pinLength: pin.length,
       failures: 0,
       lockedUntil: 0,
@@ -557,9 +577,10 @@ export class Accounts {
         );
         this.rememberProfile(identity, savedProfile);
         await notifyAccountChanged(identity.uid);
+      } else {
+        const cache = await readLocal(identity.uid, raw);
+        await writeLocal(identity.uid, raw, { ...cache, profile: savedProfile });
       }
-      const cache = await readLocal(identity.uid, raw);
-      await writeLocal(identity.uid, raw, { ...cache, profile: savedProfile });
       const enrollment: Enrollment | undefined = await (
         await database
       ).get("device", "current");
@@ -594,6 +615,7 @@ export class Accounts {
           { contentType: "application/json" },
         );
         await notifyAccountChanged(identity.uid);
+        return;
       }
       const cache = await readLocal(identity.uid, raw);
       const records = cache.history[category] as (Event | Entry)[];
@@ -668,7 +690,7 @@ export class Accounts {
     let pinKey: Enrollment["pinKey"];
     try {
       if (mismatch) throw new Error("Current PIN is incorrect.");
-      pinKey = await wrapKey(next, raw);
+      pinKey = await guardKey(await wrapKey(next, raw));
     } finally {
       raw.fill(0);
     }

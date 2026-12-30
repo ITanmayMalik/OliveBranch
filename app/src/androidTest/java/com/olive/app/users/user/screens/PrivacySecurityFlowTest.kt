@@ -109,8 +109,8 @@ class PrivacySecurityFlowTest : OliveUiTestBase() {
         val vault = EncryptedVault(InstrumentationRegistry.getInstrumentation().targetContext, "demo")
         vault.update { root ->
             val enrollment = root.child("enrollments").getJSONObject(root.getString("activeUid"))
-            assertTrue(enrollment.has("lockedUntil"))
-            enrollment.put("lockedUntil", System.currentTimeMillis() - 1)
+            assertTrue(enrollment.has("lockLeft"))
+            enrollment.put("lockLeft", 0L)
         }
         compose.runOnIdle {
             session.account.interceptSearch("moon garden")
@@ -165,8 +165,8 @@ class PrivacySecurityFlowTest : OliveUiTestBase() {
             EncryptedVault(InstrumentationRegistry.getInstrumentation().targetContext, "demo")
         vault.update { root ->
             val enrollment = root.child("enrollments").getJSONObject(root.getString("activeUid"))
-            assertTrue(enrollment.getLong("lockedUntil") > System.currentTimeMillis())
-            enrollment.put("lockedUntil", System.currentTimeMillis() - 1)
+            assertTrue(enrollment.getLong("lockLeft") > 0L)
+            enrollment.put("lockLeft", 0L)
         }
         unlock()
         openUserHome()
@@ -177,7 +177,7 @@ class PrivacySecurityFlowTest : OliveUiTestBase() {
         val root = vault.read()
         assertFalse(
             root.getJSONObject("enrollments").getJSONObject(root.getString("activeUid"))
-                .has("lockedUntil")
+                .has("lockLeft")
         )
         assertEquals(
             5,
