@@ -24,6 +24,7 @@ import com.olive.app.data.media.MediaAccessError
 import com.olive.app.data.media.MediaAccessException
 import com.olive.app.data.media.MediaDeviceVerificationException
 import com.olive.app.data.media.MediaKind
+import com.olive.app.data.media.MediaUploadRecipient
 import com.olive.app.data.media.OcrReview
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
@@ -73,9 +74,7 @@ internal class SafetyDocumentsController(
         if (it is MediaAccessException || it is MediaDeviceVerificationException) context.getString(mediaFailureResource(it))
         else context.failureText(R.string.docs_v4_open_failed, it)
     },
-    private val emergencyFunctions: () -> com.google.firebase.functions.FirebaseFunctions = {
-        com.google.firebase.functions.FirebaseFunctions.getInstance("northamerica-northeast1")
-    },
+    private val signedInUid: () -> String? = { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid },
     private val renderEmergencyReport: (Context, UserProfile, List<PrivateEntry>,
         EmergencyReportLocation?, Map<String, EmergencyReportMedia>) -> File = EmergencyReportPdf::create,
     private val copies: DocumentCopyTarget = PhoneDocumentCopyTarget(context),
@@ -500,127 +499,75 @@ internal class SafetyDocumentsController(
     }
 
     /**
-     * The emergency button builds a PDF, encrypts it, and adds it to the user's Documents list.
+     * Builds the PDF for an alert that was already sent, encrypts it, and adds it to the user's Documents list.
      *
+     * @param emergencyId Confirmed alert this report belongs to.
      * @param identity Authenticated account identity containing UID and username.
      * @param profile Profile included in the emergency report.
+     * @param recipients Administrators whose keys can open the report.
      * @param location Provides the current device location for the report.
-     * @param onAlertSent Called once the emergency alert has been sent.
-     * @param onFinished Called when the emergency report flow ends.
+     * @param stillWanted False once the person signed out or switched accounts.
+     * @return Success once the encrypted report is saved for upload.
      */
-    fun createEmergencyReport(
+    suspend fun createEmergencyReport(
+        emergencyId: String,
         identity: AccountIdentity,
         profile: UserProfile,
         entries: List<PrivateEntry>,
+        recipients: List<MediaUploadRecipient>,
         location: suspend () -> EmergencyReportLocation?,
-        onAlertSent: () -> Unit = {},
-        onFinished: (Result<Unit>) -> Unit,
-    ) {
-        val ownerUid = identity.uid
-        if (ownerUid.isBlank()) return onFinished(
-            Result.failure(IllegalStateException("The account is not ready for an emergency export.")),
-        )
-        val token = generation
-        scope.launch {
-            state = state.copy(loading = true, error = null)
-            val emergencyId = java.util.UUID.randomUUID().toString()
-            val result = runCatching {
-                check(token == generation) { "The account changed. Try again." }
-                val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
-                check(user?.uid == ownerUid) { "Sign in again before sending an emergency report." }
-                user.getIdToken(false).await()
-                try {
-                    com.google.firebase.appcheck.FirebaseAppCheck.getInstance().getAppCheckToken(false).await()
-                } catch (error: Exception) {
-                    if (error is CancellationException) throw error
-                    throw MediaDeviceVerificationException(
-                        applicationContext.getString(R.string.emergency_report_device_verification_failed), error,
-                    )
-                }
-                val startResult = emergencyFunctions().getHttpsCallable("emergencyStart").call(mapOf("id" to emergencyId)).await()
-                val adminRecipients = parseEmergencyRecipients(startResult.data)
-                if (token == generation && com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == ownerUid) {
-                    onAlertSent()
-                }
-                val pressedLocation = location()
-                check(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == ownerUid && token == generation) {
-                    applicationContext.getString(R.string.account_changed_try_again)
-                }
-                val incidents = emergencyIncidents(entries)
-                // A just-selected Evidence checkbox must reach the server before the export rereads it.
-                evidenceWrites.values.toList().forEach { it.await() }
-                val available = (repository?.listFor(ownerUid)?.documents ?: state.files)
-                    .filterNot(SafetyDocument::isChatOnlyMedia)
-                val relevantIds = incidents.flatMapTo(linkedSetOf()) { it.attachmentIds }.apply {
-                    // Older emergency PDFs must not be pulled in as standalone evidence.
-                    addAll(
-                        available
-                            .filter { it.evidence && !it.isEmergencyReport }
-                            .map(SafetyDocument::id),
-                    )
-                }
-                val relevant = available.filter { it.id in relevantIds }
-                val files = linkedMapOf<String, EmergencyReportMedia>()
-                relevant.forEach { document ->
-                    val opened = runCatching { openDocument(document, ownerUid) }.getOrNull()
-                    files[document.id] = EmergencyReportMedia(
-                        opened?.document ?: document,
-                        opened?.file,
-                    )
-                }
-                withContext(Dispatchers.IO) {
-                    renderEmergencyReport(applicationContext, profile, incidents, pressedLocation, files)
-                } to adminRecipients
+        stillWanted: () -> Boolean = { true },
+    ): Result<Unit> {
+        var report: File? = null
+        return try {
+            val ownerUid = identity.uid
+            fun checkAccount() = check(ownerUid.isNotBlank() && stillWanted() && signedInUid() == ownerUid) {
+                applicationContext.getString(R.string.account_changed_try_again)
             }
-            result.onFailure { error ->
-                if (token == generation) {
-                    state = state.copy(loading = false, error = applicationContext.failureText(R.string.ft_emergency_failed, error))
-                    onFinished(Result.failure(error))
-                }
-            }.onSuccess { (report, adminRecipients) ->
-                if (token != generation) {
-                    report.delete()
-                    return@onSuccess
-                }
-                val transfers = media
-                if (transfers == null) {
-                    report.delete()
-                    val error = IllegalStateException(
-                        applicationContext.getString(R.string.secure_document_storage_not_ready),
-                    )
-                    if (token == generation) {
-                        state = state.copy(loading = false, error = error.message)
-                        onFinished(Result.failure(error))
-                    }
-                    return@onSuccess
-                }
-                transfers.queueFile(
-                    file = report,
-                    name = "emergency-report-$emergencyId.pdf",
-                    mimeType = "application/pdf",
-                    owner = identity,
-                    kind = MediaKind.DOCUMENT,
-                    ocrReview = OcrReview.NOT_APPLICABLE,
-                    ocr = null,
-                    onQueued = {
-                        report.delete()
-                        if (token == generation) {
-                            state = state.copy(loading = false, error = null)
-                            if (subscription == null) load(identity.uid, identity.username, false)
-                            onFinished(Result.success(Unit))
-                        }
-                    },
-                    onFailure = { message ->
-                        report.delete()
-                        val error = IllegalStateException(message)
-                        if (token == generation) {
-                            state = state.copy(loading = false, error = message)
-                            onFinished(Result.failure(error))
-                        }
-                    },
-                    extraRecipients = adminRecipients,
-                )
+            val transfers = checkNotNull(media) { applicationContext.getString(R.string.secure_document_storage_not_ready) }
+            val pressedLocation = location()
+            checkAccount()
+            val incidents = emergencyIncidents(entries)
+            // A just-selected Evidence checkbox must reach the server before the export rereads it.
+            evidenceWrites.values.toList().forEach { it.await() }
+            val available = (repository?.listFor(ownerUid)?.documents ?: state.files)
+                .filterNot(SafetyDocument::isChatOnlyMedia)
+            val relevantIds = incidents.flatMapTo(linkedSetOf()) { it.attachmentIds }.apply {
+                // Older emergency PDFs must not be pulled in as standalone evidence.
+                addAll(available.filter { it.evidence && !it.isEmergencyReport }.map(SafetyDocument::id))
             }
+            val files = linkedMapOf<String, EmergencyReportMedia>()
+            available.filter { it.id in relevantIds }.forEach { document ->
+                val opened = runCatching { openDocument(document, ownerUid) }.getOrNull()
+                files[document.id] = EmergencyReportMedia(opened?.document ?: document, opened?.file)
+            }
+            val rendered = withContext(Dispatchers.IO) {
+                renderEmergencyReport(applicationContext, profile, incidents, pressedLocation, files)
+            }
+            report = rendered
+            checkAccount()
+            val queued = CompletableDeferred<Unit>()
+            transfers.queueFile(
+                file = rendered,
+                name = "emergency-report-$emergencyId.pdf",
+                mimeType = "application/pdf",
+                owner = identity,
+                kind = MediaKind.DOCUMENT,
+                ocrReview = OcrReview.NOT_APPLICABLE,
+                ocr = null,
+                onQueued = { queued.complete(Unit) },
+                onFailure = { queued.completeExceptionally(IllegalStateException(it)) },
+                extraRecipients = recipients,
+            )
+            queued.await()
+            if (stillWanted() && subscription == null) load(identity.uid, identity.username, false)
+            Result.success(Unit)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Result.failure(failure)
+        } finally {
+            report?.delete()
         }
     }
 

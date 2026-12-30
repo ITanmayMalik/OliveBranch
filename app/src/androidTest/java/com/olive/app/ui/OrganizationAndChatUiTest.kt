@@ -192,10 +192,10 @@ class OrganizationAndChatUiTest {
         compose.onNodeWithText(text(R.string.quick_exit)).performClick()
         compose.onNodeWithTag("cover_root").assertIsDisplayed()
         countdown.assertDoesNotExist()
-        compose.runOnIdle { session.coverEmergencyConfirmation = "different-account" to 1L }
-        compose.onNodeWithTag("cover_emergency_done").assertDoesNotExist()
-        compose.runOnIdle { session.coverEmergencyConfirmation = "countdown-fixture" to 2L }
-        compose.onNodeWithTag("cover_emergency_done").assertIsDisplayed()
+        compose.runOnIdle { session.emergencies.coverNotice = "different-account" to com.olive.app.ui.session.CoverSendNotice.DONE }
+        compose.onNodeWithTag("cover_send_notice").assertDoesNotExist()
+        compose.runOnIdle { session.emergencies.coverNotice = "countdown-fixture" to com.olive.app.ui.session.CoverSendNotice.DONE }
+        compose.onNodeWithTag("cover_send_notice").assertIsDisplayed()
         compose.onNodeWithText(text(R.string.friend_invite_done)).assertIsDisplayed()
     }
 

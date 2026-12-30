@@ -59,5 +59,5 @@
     <string name="app_permissions_files">文件和照片</string>
     <string name="app_permissions_files_why">Android 文件选择器仅允许 Olive 访问您选择的文件，无需访问整个资料库。</string>
     <string name="cover_emergency_help_title">快速帮助</string>
-    <string name="cover_emergency_help">在伪装应用的账号或设置页，按住 Olive 图标 2 秒可向管理员发送紧急警报和报告。振动确认长按完成。双击仍可打开私人入口。</string>
+    <string name="cover_emergency_help">在伪装应用的账号或设置页，按住 Olive 图标 2 秒可向管理员发送紧急警报和报告。振动表示请求已保存在此手机上。“完成”表示已发送，不表示有人已看到。这不会呼叫紧急服务。双击仍可打开私人入口。</string>
 </resources>

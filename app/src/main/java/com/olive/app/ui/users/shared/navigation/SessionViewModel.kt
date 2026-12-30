@@ -63,10 +63,9 @@ internal class SessionViewModel @JvmOverloads constructor(
             accountKeysetUnlocker=runtime.settings::unlockAccountKeysetForMedia,
         )
     }
-    internal var coverEmergencyConfirmation by mutableStateOf<Pair<String, Long>?>(null)
-    internal var coverEmergencyInFlight = false
     internal val documents =
         SafetyDocumentsController(application, viewModelScope, runtime.safetyDocumentRepository, media)
+    internal val emergencies = com.olive.app.ui.session.EmergencyRequestController(runtime, documents)
     internal val encryptedAccessRecovery = EncryptedAccessRecoveryController(
         scope = viewModelScope,
         deviceId = { KeyManager.deviceId() },
@@ -377,8 +376,7 @@ internal class SessionViewModel @JvmOverloads constructor(
         if (accountRole != AccountRole.USER) calls.finish(coverAccountId.orEmpty())
         runtime.leavePrivateArea?.invoke()
         pendingCameraUploadTags = emptySet()
-        coverEmergencyConfirmation = null
-        coverEmergencyInFlight = false
+        emergencies.clear()
         documents.clear()
         locationMap.clear()
         adminLocationMap.close()
@@ -391,8 +389,7 @@ internal class SessionViewModel @JvmOverloads constructor(
      */
     override fun onCleared() {
         runtime.adminPreloader.clear()
-        coverEmergencyConfirmation = null
-        coverEmergencyInFlight = false
+        emergencies.clear()
         documents.clear()
         locationMap.clear()
         adminLocationMap.close()

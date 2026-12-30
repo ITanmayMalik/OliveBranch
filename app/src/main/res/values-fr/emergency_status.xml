@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cover_send_waiting">Enregistré. En attente d’une connexion.</string>
+    <string name="cover_send_nobody">Enregistré, mais personne n’est disponible pour le recevoir.</string>
+    <string name="emergency_status_sending">Envoi de l’alerte d’urgence…</string>
+    <string name="emergency_status_title_sent">Alerte d’urgence envoyée</string>
+    <string name="emergency_status_title_nobody">Alerte d’urgence enregistrée, mais personne ne peut la recevoir</string>
+    <string name="emergency_status_title_waiting">Alerte d’urgence pas encore envoyée</string>
+    <string name="emergency_status_title_unconfirmed_yet">Alerte d’urgence pas encore confirmée</string>
+    <string name="emergency_status_title_unconfirmed">Alerte d’urgence non confirmée</string>
+    <string name="emergency_status_title_not_sent">Alerte d’urgence non envoyée</string>
+    <string name="emergency_status_sent_admins">Alerte envoyée aux administrateurs d’Olive Branch. Cela ne veut pas dire que quelqu’un l’a déjà vue.</string>
+    <string name="emergency_status_sent_unknown">Alerte envoyée à Olive Branch. Cela ne veut pas dire que quelqu’un l’a déjà vue.</string>
+    <string name="emergency_status_nobody">L’alerte a été enregistrée, mais aucun administrateur ne peut la recevoir. Contactez les services d’urgence ou une personne de confiance.</string>
+    <plurals name="emergency_status_waiting">
+        <item quantity="one">L’alerte n’a pas encore été envoyée. Ce téléphone réessaie pendant %1$d minute au maximum lorsqu’il a une connexion.</item>
+        <item quantity="many">L’alerte n’a pas encore été envoyée. Ce téléphone réessaie pendant %1$d minutes au maximum lorsqu’il a une connexion.</item>
+        <item quantity="other">L’alerte n’a pas encore été envoyée. Ce téléphone réessaie pendant %1$d minutes au maximum lorsqu’il a une connexion.</item>
+    </plurals>
+    <plurals name="emergency_status_unconfirmed_yet">
+        <item quantity="one">Nous n’avons pas pu confirmer l’arrivée de l’alerte. Ce téléphone réessaie pendant %1$d minute au maximum lorsqu’il a une connexion.</item>
+        <item quantity="many">Nous n’avons pas pu confirmer l’arrivée de l’alerte. Ce téléphone réessaie pendant %1$d minutes au maximum lorsqu’il a une connexion.</item>
+        <item quantity="other">Nous n’avons pas pu confirmer l’arrivée de l’alerte. Ce téléphone réessaie pendant %1$d minutes au maximum lorsqu’il a une connexion.</item>
+    </plurals>
+    <string name="emergency_status_unconfirmed">Nous n’avons pas pu confirmer l’arrivée de l’alerte et ce téléphone a cessé d’essayer. Si vous en avez encore besoin, envoyez-la maintenant.</string>
+    <string name="emergency_status_not_sent">L’alerte n’a pas été envoyée et ce téléphone n’essaie plus. Si vous en avez encore besoin, envoyez-la maintenant.</string>
+    <string name="emergency_status_requested">Demandée : %1$s</string>
+    <string name="emergency_status_pdf_after">PDF d’urgence : créé une fois l’alerte confirmée.</string>
+    <string name="emergency_status_pdf_working">PDF d’urgence : en cours de création.</string>
+    <string name="emergency_status_pdf_saved">PDF d’urgence : créé. Il est envoyé vers Documents lorsque ce téléphone a une connexion.</string>
+    <string name="emergency_status_pdf_failed">PDF d’urgence : non créé. Pendant un jour, l’application réessaie à chaque démarrage.</string>
+    <string name="emergency_status_no_services">Ceci n’appelle pas les services d’urgence. Si vous êtes en danger, appelez-les ou contactez une personne de confiance.</string>
+    <string name="emergency_status_send_now">Envoyer maintenant</string>
+    <string name="emergency_status_discard">Abandonner</string>
+    <string name="emergency_status_sign_out">Une alerte d’urgence de ce téléphone n’a jamais été confirmée. La déconnexion la supprime et ce téléphone cesse d’essayer.</string>
+</resources>

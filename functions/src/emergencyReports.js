@@ -1,8 +1,8 @@
 // Emergency reports are created by their owner and readable by authenticated administrators.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onDocumentWritten, onDocumentCreated} = require("firebase-functions/v2/firestore");
-const {db, auth, messaging, FieldValue} = require("./firebaseAdminClient");
 const {safetyCaller} = require("./safetyPlanAccess");
+const {db, auth, messaging, FieldValue} = require("./firebaseAdminClient");
 const options = {enforceAppCheck: true, invoker: "public"};
 const validId = value => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
@@ -27,12 +27,14 @@ async function resolveAdminUsername(user) {
 
 async function collectEmergencyAdminRecipients() {
   const recipients = [];
+  let adminCount = 0;
   let pageToken;
   do {
     const page = await auth.listUsers(1000, pageToken);
     for (const user of page.users) {
       if (user.disabled || user.customClaims?.role !== "ADMIN") continue;
-      if (recipients.length >= 24) break;
+      adminCount++;
+      if (recipients.length >= 24) continue;
       let accountKeyset = null;
       try {
         const keysetDoc = await db.collection("accountKeyDirectories").doc(user.uid).get();
@@ -87,10 +89,9 @@ async function collectEmergencyAdminRecipients() {
         recipients.push({uid: user.uid, accountKeyset, publicKey, devices});
       }
     }
-    if (recipients.length >= 24) break;
     pageToken = page.pageToken;
   } while (pageToken);
-  return recipients;
+  return {recipients, adminCount};
 }
 
 exports.emergencyStart = onCall(options, async request => {
@@ -99,20 +100,31 @@ exports.emergencyStart = onCall(options, async request => {
   const id = request.data?.id;
   if (!validId(id)) throw new HttpsError("invalid-argument", "Invalid emergency id.");
   const reference = db.collection("emergencyReports").doc(id);
-  await db.runTransaction(async tx => {
+  const closed = await db.runTransaction(async tx => {
     const existing = await tx.get(reference);
     if (existing.exists) {
       if (existing.get("ownerUid") !== caller.uid) throw new HttpsError("permission-denied", "Access denied.");
-      return;
+      return Boolean(existing.get("resolvedAt"));
     }
     tx.create(reference, {
       ownerUid: caller.uid, ownerName: caller.name || caller.uid,
       createdAt: FieldValue.serverTimestamp(), mediaId: "",
       status: "awaiting_report",
     });
+    return false;
   });
-  const recipients = await collectEmergencyAdminRecipients();
-  return {id, recipients};
+  // The reply to this alert was lost and it has since been resolved. Nobody is alerted again by the same id, so the
+  // app must start a new alert if the person asks for help now.
+  if (closed) return {id, recipients: [], closed: true};
+  // The alert is already saved here. A failed lookup must not make the phone say it was not sent, so the count is
+  // left out and the app then makes no claim about administrators.
+  try {
+    const {recipients, adminCount} = await collectEmergencyAdminRecipients();
+    return {id, recipients, adminCount};
+  } catch (error) {
+    console.error(JSON.stringify({event: "emergency_recipients_failed", code: error?.code || error?.name || "unknown"}));
+    return {id, recipients: []};
+  }
 });
 
 async function setEmergencyResolution(request, resolved) {

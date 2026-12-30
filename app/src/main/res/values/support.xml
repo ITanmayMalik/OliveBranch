@@ -46,8 +46,6 @@
     <string name="support_staff_search_help">Olive Branch will securely connect you with an available staff member.</string>
     <string name="support_cancel_staff_request">Cancel request</string>
     <string name="support_emergency">Emergency</string>
-    <string name="emergency_report_creating">Creating emergency PDF…</string>
-    <string name="emergency_report_saved">Emergency PDF added to Documents for secure upload.</string>
     <string name="emergency_admin_notification">Emergency alert. Open Emergency response to view the report and live map.</string>
     <string name="emergency_response_title">Emergency response</string>
     <string name="emergency_response_empty">No emergency alerts.</string>

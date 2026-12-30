@@ -19,6 +19,7 @@ import { SessionContext, useSession, type SessionValue } from "./SessionContext"
 import { RefreshEnrollmentContext, useSessionSecurity } from "./useSessionSecurity";
 import { accountKeysetSession } from "../services/AccountService";
 import { clearDocumentPreviewCache } from "../services/DocumentPreviewCache";
+import { discardEmergency, resumeEmergency } from "../services/PendingEmergency";
 import {
   enrollBrowserAccountRecovery,
   getBrowserPasswordRecoveryStatus,
@@ -203,6 +204,8 @@ export function SessionProvider({
         const savedEnrollment = stored ? { ...stored, webCover: webCover.id } : null;
         if (savedEnrollment) delete savedEnrollment.cover;
         setEnrollment(savedEnrollment);
+        // An unsent emergency alert continues without unlocking. Nothing about it is shown on the cover.
+        if (cloudMode && savedEnrollment?.role === "USER") void resumeEmergency(savedEnrollment.uid);
         if (savedEnrollment && (stored?.webCover !== webCover.id || stored?.cover !== undefined))
           await (await database).put("device", savedEnrollment, "current");
         if (!active()) return;
@@ -541,6 +544,9 @@ export function SessionProvider({
           : "/";
     const token = ++epoch.current;
     let storageError: unknown;
+    // Signing out deletes this account's unsent emergency alert.
+    const leaving = accounts.identity?.uid ?? enrollment?.uid;
+    if (leaving) void discardEmergency(leaving);
     try {
       await (await database).delete("device", "current");
     } catch (error) {

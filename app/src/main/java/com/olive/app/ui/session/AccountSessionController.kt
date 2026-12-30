@@ -62,6 +62,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
         LocalNotificationEventHandler.cancel(application)
         com.olive.app.data.fakecall.FakeCallScheduler.cancel(application)
         com.olive.app.data.checkin.CheckInReminders.forget(application)
+        com.olive.app.data.emergency.EmergencyAlertWorker.forget(application)
         // A revoked account keeps no call, even one still running behind the cover.
         navigation.quickExit(endCall = true)
         enrollment = null
@@ -372,6 +373,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                 LocalNotificationEventHandler.cancel(application)
                 com.olive.app.data.fakecall.FakeCallScheduler.cancel(application)
                 com.olive.app.data.checkin.CheckInReminders.forget(application)
+                com.olive.app.data.emergency.EmergencyAlertWorker.forget(application)
                 // Also when its time is over, because it may not have been removed from the server yet.
                 if (LiveLocationController.saved(application) != null) LiveLocationController.stop(application)
                 if (AdminLocationService.active(application)) AdminLocationService.stop(application)

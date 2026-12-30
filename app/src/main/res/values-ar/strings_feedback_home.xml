@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="fb_pdf_saved">تم حفظ ملف PDF للطوارئ</string>
-    <string name="fb_pdf_failed">لم يتم حفظ ملف PDF للطوارئ</string>
     <string name="fb_open_documents">فتح المستندات</string>
     <string name="fb_quick_menu">القائمة السريعة</string>
     <string name="fb_choose_shortcuts">اختر اختصاراتك</string>

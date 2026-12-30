@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cover_send_waiting">Saved. Waiting for a connection.</string>
+    <string name="cover_send_nobody">Saved, but nobody is available to receive it.</string>
+    <string name="emergency_status_sending">Sending emergency alert…</string>
+    <string name="emergency_status_title_sent">Emergency alert sent</string>
+    <string name="emergency_status_title_nobody">Emergency alert saved, but nobody can receive it</string>
+    <string name="emergency_status_title_waiting">Emergency alert not sent yet</string>
+    <string name="emergency_status_title_unconfirmed_yet">Emergency alert not confirmed yet</string>
+    <string name="emergency_status_title_unconfirmed">Emergency alert not confirmed</string>
+    <string name="emergency_status_title_not_sent">Emergency alert not sent</string>
+    <string name="emergency_status_sent_admins">Alert sent to Olive Branch administrators. This does not mean anyone has seen it yet.</string>
+    <string name="emergency_status_sent_unknown">Alert sent to Olive Branch. This does not mean anyone has seen it yet.</string>
+    <string name="emergency_status_nobody">The alert was saved, but there is no administrator to receive it. Contact emergency services or someone you trust.</string>
+    <plurals name="emergency_status_waiting">
+        <item quantity="one">The alert has not been sent yet. This phone keeps trying for up to %1$d minute when it has a connection.</item>
+        <item quantity="other">The alert has not been sent yet. This phone keeps trying for up to %1$d minutes when it has a connection.</item>
+    </plurals>
+    <plurals name="emergency_status_unconfirmed_yet">
+        <item quantity="one">We could not confirm that the alert arrived. This phone keeps trying for up to %1$d minute when it has a connection.</item>
+        <item quantity="other">We could not confirm that the alert arrived. This phone keeps trying for up to %1$d minutes when it has a connection.</item>
+    </plurals>
+    <string name="emergency_status_unconfirmed">We could not confirm that the alert arrived, and this phone has stopped trying. If you still need it, send it now.</string>
+    <string name="emergency_status_not_sent">The alert was not sent, and this phone is not trying anymore. If you still need it, send it now.</string>
+    <string name="emergency_status_requested">Requested: %1$s</string>
+    <string name="emergency_status_pdf_after">Emergency PDF: created after the alert is confirmed.</string>
+    <string name="emergency_status_pdf_working">Emergency PDF: being created.</string>
+    <string name="emergency_status_pdf_saved">Emergency PDF: created. It uploads to Documents when this phone has a connection.</string>
+    <string name="emergency_status_pdf_failed">Emergency PDF: not created. For one day, the app tries again each time it starts.</string>
+    <string name="emergency_status_no_services">This does not call emergency services. If you are in danger, call them or contact someone you trust.</string>
+    <string name="emergency_status_send_now">Send now</string>
+    <string name="emergency_status_discard">Discard</string>
+    <string name="emergency_status_sign_out">An emergency alert from this phone was never confirmed. Signing out deletes it, and this phone stops trying.</string>
+</resources>

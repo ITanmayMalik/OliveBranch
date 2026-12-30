@@ -75,7 +75,7 @@ internal fun quickMenuItems(
     open: (SafePage) -> Unit,
 ): List<OliveQuickMenuItem> = buildList {
     add(OliveQuickMenuItem(
-        if (busy) R.string.emergency_report_creating else R.string.support_emergency,
+        if (busy) R.string.emergency_status_sending else R.string.support_emergency,
         Icons.Outlined.WarningAmber, "support_emergency", errorColor,
         emergency = true, enabled = !busy, onClick = onEmergency,
     ))

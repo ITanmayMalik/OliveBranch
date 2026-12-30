@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cover_send_waiting">Guardado. Esperando conexión.</string>
+    <string name="cover_send_nobody">Guardado, pero no hay nadie disponible para recibirlo.</string>
+    <string name="emergency_status_sending">Enviando la alerta de emergencia…</string>
+    <string name="emergency_status_title_sent">Alerta de emergencia enviada</string>
+    <string name="emergency_status_title_nobody">Alerta de emergencia guardada, pero nadie puede recibirla</string>
+    <string name="emergency_status_title_waiting">Alerta de emergencia aún no enviada</string>
+    <string name="emergency_status_title_unconfirmed_yet">Alerta de emergencia aún sin confirmar</string>
+    <string name="emergency_status_title_unconfirmed">Alerta de emergencia sin confirmar</string>
+    <string name="emergency_status_title_not_sent">Alerta de emergencia no enviada</string>
+    <string name="emergency_status_sent_admins">Alerta enviada a los administradores de Olive Branch. Esto no significa que alguien ya la haya visto.</string>
+    <string name="emergency_status_sent_unknown">Alerta enviada a Olive Branch. Esto no significa que alguien ya la haya visto.</string>
+    <string name="emergency_status_nobody">La alerta se guardó, pero no hay ningún administrador que pueda recibirla. Contacte con los servicios de emergencia o con alguien de confianza.</string>
+    <plurals name="emergency_status_waiting">
+        <item quantity="one">La alerta aún no se ha enviado. Este teléfono lo sigue intentando durante %1$d minuto como máximo cuando tiene conexión.</item>
+        <item quantity="many">La alerta aún no se ha enviado. Este teléfono lo sigue intentando durante %1$d minutos como máximo cuando tiene conexión.</item>
+        <item quantity="other">La alerta aún no se ha enviado. Este teléfono lo sigue intentando durante %1$d minutos como máximo cuando tiene conexión.</item>
+    </plurals>
+    <plurals name="emergency_status_unconfirmed_yet">
+        <item quantity="one">No pudimos confirmar que la alerta llegara. Este teléfono lo sigue intentando durante %1$d minuto como máximo cuando tiene conexión.</item>
+        <item quantity="many">No pudimos confirmar que la alerta llegara. Este teléfono lo sigue intentando durante %1$d minutos como máximo cuando tiene conexión.</item>
+        <item quantity="other">No pudimos confirmar que la alerta llegara. Este teléfono lo sigue intentando durante %1$d minutos como máximo cuando tiene conexión.</item>
+    </plurals>
+    <string name="emergency_status_unconfirmed">No pudimos confirmar que la alerta llegara y este teléfono dejó de intentarlo. Si aún la necesita, envíela ahora.</string>
+    <string name="emergency_status_not_sent">La alerta no se envió y este teléfono ya no lo intenta. Si aún la necesita, envíela ahora.</string>
+    <string name="emergency_status_requested">Solicitada: %1$s</string>
+    <string name="emergency_status_pdf_after">PDF de emergencia: se crea cuando se confirme la alerta.</string>
+    <string name="emergency_status_pdf_working">PDF de emergencia: creándose.</string>
+    <string name="emergency_status_pdf_saved">PDF de emergencia: creado. Se sube a Documentos cuando este teléfono tiene conexión.</string>
+    <string name="emergency_status_pdf_failed">PDF de emergencia: no creado. Durante un día, la aplicación lo intenta de nuevo cada vez que se inicia.</string>
+    <string name="emergency_status_no_services">Esto no llama a los servicios de emergencia. Si está en peligro, llámelos o contacte con alguien de confianza.</string>
+    <string name="emergency_status_send_now">Enviar ahora</string>
+    <string name="emergency_status_discard">Descartar</string>
+    <string name="emergency_status_sign_out">Una alerta de emergencia de este teléfono nunca se confirmó. Al cerrar sesión se borra y este teléfono deja de intentarlo.</string>
+</resources>

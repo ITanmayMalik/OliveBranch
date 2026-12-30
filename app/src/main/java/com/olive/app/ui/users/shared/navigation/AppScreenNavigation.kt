@@ -30,11 +30,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.R
+import com.olive.app.ui.covers.text
 import com.olive.app.ui.covers.fitness.FitnessCover
 import com.olive.app.ui.covers.news.NewsCover
 import com.olive.app.ui.covers.games.GamesCover
@@ -577,18 +579,19 @@ internal fun OliveRoot(
                 }
             }
         }
-        if (isCover && !navigation.privacyBlackout && session.coverEmergencyConfirmation?.first == session.coverAccountId &&
-            session.coverEmergencyConfirmation != null) {
+        val coverNotice = session.emergencies.coverNotice?.takeIf { it.first == session.coverAccountId }?.second
+        if (isCover && !navigation.privacyBlackout && coverNotice != null) {
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)
-                    .widthIn(min = 160.dp, max = 280.dp).testTag("cover_emergency_done"),
+                    .widthIn(min = 160.dp, max = 280.dp).testTag("cover_send_notice"),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 shadowElevation = 4.dp,
             ) {
-                Text(stringResource(R.string.friend_invite_done),
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                Text(stringResource(coverNotice.text),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+                        .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     style = MaterialTheme.typography.bodyMedium)
             }

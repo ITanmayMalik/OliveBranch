@@ -276,8 +276,8 @@ class SessionStateTest {
                     assertTrue(vm.sensitive)
                     assertTrue(vm.usesCover)
                     assertNull(vm.preparingVoiceConversationId)
-                    assertNull(vm.coverEmergencyConfirmation)
-                    assertFalse(vm.coverEmergencyInFlight)
+                    assertNull(vm.emergencies.coverNotice)
+                    assertNull(vm.emergencies.status)
                     assertTrue(vm.pendingCameraUploadTags.isEmpty())
 
                     vm.ensureAdminAccounts()

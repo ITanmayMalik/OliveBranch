@@ -399,8 +399,15 @@ class UiScreenGalleryTest {
             safe("quick-menu-home", SafePage.Home, parts = 1) { tap("support_menu_toggle") },
             safe("emergency-not-saved", SafePage.Home, parts = 1) { tap("support_emergency"); awaitTag("emergency_result_ok"); settle(800) },
             Shot("emergency-saved", content = { session ->
-                com.olive.app.ui.users.user.dashboard.EmergencyResultSheet(
-                    com.olive.app.ui.users.user.dashboard.EmergencyResult(true, stringResource(R.string.emergency_report_saved)), {}, session,
+                com.olive.app.ui.users.user.dashboard.EmergencyStatusSheet(
+                    session,
+                    com.olive.app.ui.session.EmergencyStatus(
+                        com.olive.app.data.emergency.PendingEmergency(
+                            "sample", "owner", System.currentTimeMillis(), confirmed = true, adminCount = 2, reportQueued = true,
+                        ),
+                        report = com.olive.app.ui.session.EmergencyReportState.QUEUED,
+                    ),
+                    sending = false, onSend = {}, dismiss = {},
                 )
             }),
             safe("quick-menu-settings", SafePage.Settings, parts = 1) { tap("settings_quick_menu"); settle(800) },

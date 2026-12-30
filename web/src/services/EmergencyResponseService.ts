@@ -193,25 +193,51 @@ export interface SubmitEmergencyResult {
   pdfAttached: boolean;
 }
 
+// One step of an attempt, reported so an unfinished alert can be saved and retried.
+export interface EmergencyProgress {
+  alert?: "sending" | "sent";
+  adminCount?: number;
+  // The alert had arrived earlier and is already resolved, so nobody is alerted by it now.
+  closed?: boolean;
+  location?: "sent" | "unavailable" | "failed";
+  pdf?: "sent" | "failed";
+}
+
 export async function submitEmergencyAlert({
   identity,
   profile,
   entries,
   cloudMode,
   stillOpen = () => true,
+  emergencyId: savedId,
+  locationSent = false,
+  onProgress,
 }: {
   identity: Identity;
-  profile: Profile;
-  entries: Entry[];
+  // A retry made while locked has no profile or notes, so it cannot build the PDF.
+  profile?: Profile;
+  entries?: Entry[];
   cloudMode: boolean;
   stillOpen?: () => boolean;
+  emergencyId?: string;
+  locationSent?: boolean;
+  onProgress?: (step: EmergencyProgress) => Promise<void>;
 }): Promise<SubmitEmergencyResult> {
   if (!cloudMode) return { emergencyId: "", locationShared: false, pdfAttached: false };
 
-  const emergencyId = crypto.randomUUID();
+  const emergencyId = savedId ?? crypto.randomUUID();
   const [{ functions, rtdb }, { httpsCallable }] = await Promise.all([firebase(), import("firebase/functions")]);
-  const start = httpsCallable<{ id: string }, { recipients?: EmergencyAdminRecipient[] }>(functions, "emergencyStart");
+  const start = httpsCallable<{ id: string }, { recipients?: EmergencyAdminRecipient[]; adminCount?: number; closed?: boolean }>(functions, "emergencyStart");
+  await onProgress?.({ alert: "sending" });
   const { data } = await start({ id: emergencyId });
+  if (data?.closed === true) {
+    await onProgress?.({ closed: true });
+    return { emergencyId, locationShared: false, pdfAttached: false };
+  }
+  await onProgress?.({
+    alert: "sent",
+    adminCount: typeof data?.adminCount === "number" ? data.adminCount : undefined,
+  });
 
   // Only the PDF has a deadline. A late fix still goes to administrators.
   const location = new Promise<EmergencyLocationSnapshot | null>((resolve) => {
@@ -219,12 +245,17 @@ export async function submitEmergencyAlert({
     captureCurrentLocation(stillOpen).catch(() => null).then((coords) => {
       clearTimeout(timer);
       resolve(coords);
-      if (coords) void shareLocation(coords).catch(() => undefined);
+      if (locationSent) return;
+      if (!coords) void onProgress?.({ location: "unavailable" });
+      else void shareLocation(coords).then(
+        () => onProgress?.({ location: "sent" }),
+        () => onProgress?.({ location: "failed" }),
+      );
     });
   });
   async function shareLocation(coords: EmergencyLocationSnapshot) {
     await set(ref(rtdb, "adminLiveLocations/" + identity.uid), {
-      name: profile.fullName.trim() || profile.username || identity.uid,
+      name: profile?.fullName.trim() || profile?.username || identity.username,
       latitude: coords.latitude,
       longitude: coords.longitude,
       accuracy: coords.accuracy,
@@ -236,6 +267,7 @@ export async function submitEmergencyAlert({
   const locationShared = Boolean(coords);
 
   let pdfAttached = false;
+  if (!profile || !entries) return { emergencyId, locationShared, pdfAttached };
   try {
     const recipients = Array.isArray(data?.recipients) ? data.recipients : [];
     const pdfBytes = buildEmergencyReportPdf(profile, entries, coords);
@@ -253,6 +285,7 @@ export async function submitEmergencyAlert({
   } catch {
     pdfAttached = false;
   }
+  await onProgress?.({ pdf: pdfAttached ? "sent" : "failed" });
 
   return { emergencyId, locationShared, pdfAttached };
 }

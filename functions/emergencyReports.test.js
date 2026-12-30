@@ -9,6 +9,7 @@ function fixture() {
   const records = new Map();
   const deliveries = [];
   const failures = new Map();
+  const positions = new Map();
   let caller = {uid: "owner", role: "USER", name: "Test user"};
   const users = new Map([
     ["admin", {uid: "admin", customClaims: {role: "ADMIN"}}],
@@ -28,6 +29,12 @@ function fixture() {
     }),
     get: async () => ({docs: [...records.keys()].filter(key => key.startsWith(`${prefix}/`))
       .map(key => snapshot({id: key.split("/").at(-1), path: key}))}),
+    where: (field, _, value) => ({
+      limit: () => ({get: async () => ({docs: []})}),
+      get: async () => ({docs: [...records.keys()]
+        .filter(key => key.startsWith(`${prefix}/`) && records.get(key)[field] === value)
+        .map(key => snapshot({id: key.split("/").at(-1), path: key}))}),
+    }),
   });
   const db = {collection, runTransaction: async action => {
     const writes = [];
@@ -47,6 +54,13 @@ function fixture() {
     "./safetyPlanAccess": {safetyCaller: async () => caller},
     "./firebaseAdminClient": {
       db, FieldValue: {serverTimestamp: () => 100},
+      database: {ref: root => ({child: uid => ({transaction: async change => {
+        const path = `${root}/${uid}`;
+        change(null);
+        const next = change(positions.get(path) ?? null);
+        if (next === null) positions.delete(path);
+        else if (next !== undefined) positions.set(path, next);
+      }})})},
       auth: {getUser: async uid => users.get(uid), listUsers: async () => ({users: [...users.values()]})},
       messaging: {sendEachForMulticast: async message => {
         deliveries.push(message);
@@ -65,7 +79,7 @@ function fixture() {
   )(
     name => { assert.ok(imports[name], name); return imports[name]; }, api,
   );
-  return {api, records, deliveries, failures, users, setCaller: value => { caller = value; }};
+  return {api, records, deliveries, failures, positions, users, setCaller: value => { caller = value; }};
 }
 
 test("emergency start is owner-idempotent and rejects other users and organization callers", async () => {
@@ -263,6 +277,7 @@ test("emergency start returns public encryption keys for active admins only", as
 
   const started = await f.api.emergencyStart({data: {id}});
   assert.equal(started.id, id);
+  assert.equal(started.adminCount, 3);
   assert.deepEqual(started.recipients, [
     {
       uid: "admin",
@@ -282,4 +297,44 @@ test("emergency start returns public encryption keys for active admins only", as
       devices: [],
     },
   ]);
+});
+
+test("emergency start reports when there is no enabled admin", async () => {
+  const f = fixture();
+  f.users.delete("admin");
+  const started = await f.api.emergencyStart({data: {id}});
+  assert.equal(started.adminCount, 0);
+  assert.equal(f.records.has(`emergencyReports/${id}`), true);
+});
+
+test("every enabled admin is counted, beyond the 24 who can open the report", async () => {
+  const f = fixture();
+  f.users.delete("admin");
+  for (let index = 0; index < 30; index++) {
+    const uid = `admin${index}`;
+    f.users.set(uid, {uid, displayName: uid, customClaims: {role: "ADMIN"}});
+    f.records.set(`messageDirectory/${uid}`, {uid, publicKey: `key-${uid}`});
+  }
+  const started = await f.api.emergencyStart({data: {id}});
+  assert.equal(started.adminCount, 30);
+  assert.equal(started.recipients.length, 24);
+});
+
+test("a saved alert is still confirmed when the admin lookup fails, without a claim about admins", async () => {
+  const f = fixture();
+  f.users.set("broken", null);
+  const started = await f.api.emergencyStart({data: {id}});
+  assert.equal(started.id, id);
+  assert.equal(started.adminCount, undefined);
+  assert.equal(f.records.has(`emergencyReports/${id}`), true);
+});
+
+test("a repeated start of a resolved alert says it is closed instead of confirming it", async () => {
+  const f = fixture();
+  assert.equal((await f.api.emergencyStart({data: {id}})).closed, undefined);
+  assert.equal((await f.api.emergencyStart({data: {id}})).closed, undefined);
+  f.records.get(`emergencyReports/${id}`).resolvedAt = 100;
+  const repeated = await f.api.emergencyStart({data: {id}});
+  assert.equal(repeated.closed, true);
+  assert.equal(repeated.adminCount, undefined);
 });

@@ -11,7 +11,6 @@
     <string name="ft_recovery_needed">Configurez d’abord la récupération du compte, puis renvoyez le fichier.</string>
     <string name="ft_review_retake">La numérisation n’a pas passé le contrôle qualité. Recommencez.</string>
     <string name="ft_picker_failed">Aucune application n’a pu ouvrir le sélecteur de fichiers. Activez une app Fichiers, puis réessayez.</string>
-    <string name="ft_emergency_failed">Le PDF d’urgence n’a pas été créé. Réessayez.</string>
     <string name="ft_camera_start_failed">La caméra n’a pas démarré. Fermez les autres apps photo, puis rouvrez-la.</string>
     <string name="ft_camera_photo_failed">La photo n’a pas été prise. Réessayez ou rouvrez la caméra.</string>
     <string name="ft_camera_mic">Autorisez le micro dans les réglages du téléphone pour filmer avec le son.</string>

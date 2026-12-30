@@ -5,6 +5,7 @@ import { emptyHistory, emptyProfile, type Event, type Page } from "../../../doma
 import type { BrowserDocument } from "../../../services/MediaService";
 import { SessionContext } from "../../../session/SessionContext";
 import { installDomMocks, renderWithSession } from "../../../test-utils/domTestHarness";
+import { resetPendingEmergencies } from "../../../services/PendingEmergency";
 
 const mocks = vi.hoisted(() => ({
   identity: { uid: "uid-1", username: "user_one", role: "USER" as const } as {
@@ -30,7 +31,16 @@ const mocks = vi.hoisted(() => ({
   })),
 }));
 
+async function submitAndReport(call: { onProgress: (step: object) => Promise<void> }) {
+  const result = await mocks.submitEmergencyAlert(call);
+  await call.onProgress({ alert: "sent" });
+  await call.onProgress({ location: result.locationShared ? "sent" : "unavailable" });
+  await call.onProgress({ pdf: result.pdfAttached ? "sent" : "failed" });
+  return result;
+}
+
 vi.mock("../../../services/AccountService", () => ({
+  firebase: async () => ({}),
   get cloudMode() {
     return mocks.cloudMode;
   },
@@ -69,12 +79,19 @@ vi.mock("../../../services/PrivateEntryLinks", () => ({
 }));
 
 vi.mock("../../../services/EmergencyResponseService", () => ({
-  submitEmergencyAlert: (...args: unknown[]) => mocks.submitEmergencyAlert(...args),
+  submitEmergencyAlert: (call: never) => submitAndReport(call),
 }));
 
-vi.mock("../../../services/LocalDataStore", () => ({
-  database: Promise.resolve({ get: vi.fn(), put: vi.fn(), delete: vi.fn() }),
-}));
+vi.mock("../../../services/LocalDataStore", () => {
+  const rows = new Map<string, unknown>();
+  return {
+    database: Promise.resolve({
+      get: async (_name: string, key: string) => rows.get(key),
+      put: async (_name: string, value: unknown, key: string) => { rows.set(key, value); },
+      delete: async (_name: string, key: string) => { rows.delete(key); },
+    }),
+  };
+});
 
 vi.mock("../../../session/SessionProvider", async () => {
   const { useSession } = await import("../../../session/SessionContext");
@@ -105,6 +122,7 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
   beforeEach(() => {
     installDomMocks();
     vi.clearAllMocks();
+    resetPendingEmergencies();
     mocks.identity = { uid: "uid-1", username: "user_one", role: "USER" };
     mocks.cloudMode = true;
     window.localStorage.clear();
@@ -552,11 +570,12 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     return session;
   }
 
-  it("explains a failed start and retries only on request", async () => {
+  it("says a failed start is not confirmed and retries the same alert on request", async () => {
     mocks.submitEmergencyAlert.mockRejectedValueOnce({ code: "auth/network-request-failed" });
     const session = sendEmergency();
-    const result = within(await screen.findByRole("dialog", { name: "Emergency alert not sent" }));
-    expect(result.getByText("Unable to connect. Check your connection.")).toBeTruthy();
+    const result = within(await screen.findByRole("dialog", { name: "Emergency alert not sent yet" }));
+    expect(result.getByText("Not sent yet. Trying again.")).toBeTruthy();
+    expect(result.getByText("This does not call 911.")).toBeTruthy();
     expect(result.getByRole("button", { name: "OK" })).toBeTruthy();
     expect(result.queryByRole("button", { name: "Open Documents" })).toBeNull();
     expect(session.record).not.toHaveBeenCalled();
@@ -564,7 +583,9 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     fireEvent.click(result.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("dialog", { name: "Emergency PDF saved" })).toBeTruthy();
     expect(mocks.submitEmergencyAlert).toHaveBeenCalledTimes(2);
-    expect(session.record).toHaveBeenCalledOnce();
+    const [first, second] = mocks.submitEmergencyAlert.mock.calls.map(([call]) => (call as { emergencyId: string }).emergencyId);
+    expect(second).toBe(first);
+    await waitFor(() => expect(session.record).toHaveBeenCalledOnce());
   });
 
   it("offers only OK in the local preview result", async () => {
@@ -582,6 +603,7 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     let finish!: (value: Awaited<ReturnType<typeof mocks.submitEmergencyAlert>>) => void;
     mocks.submitEmergencyAlert.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
     const session = sendEmergency();
+    await waitFor(() => expect(mocks.submitEmergencyAlert).toHaveBeenCalled());
     const { stillOpen } = mocks.submitEmergencyAlert.mock.calls[0][0] as { stillOpen: () => boolean };
     expect(stillOpen()).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: action }));

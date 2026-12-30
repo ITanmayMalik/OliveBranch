@@ -14,6 +14,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -21,10 +23,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.olive.app.R
 import com.olive.app.data.checkin.CheckInStore
+import com.olive.app.data.emergency.EmergencyAlertStore
 import com.olive.app.ui.shared.OliveSheetQuickExit
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTextButton
 import com.olive.app.ui.users.shared.navigation.LocalQuickExit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Signing out also drops messages still waiting to be sent, so it takes a second tap.
@@ -38,6 +43,9 @@ internal fun SignOutConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) 
     val quickExit = LocalQuickExit.current
     val context = LocalContext.current
     val checkInRunning = remember { CheckInStore.saved(context) != null }
+    val alertUnsent by produceState(false) {
+        value = withContext(Dispatchers.IO) { runCatching { EmergencyAlertStore(context).hasUnconfirmed() }.getOrDefault(false) }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { OliveShapeIcon(Icons.AutoMirrored.Outlined.Logout, OliveTint.Clay, solid = true) },
@@ -50,6 +58,11 @@ internal fun SignOutConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) 
                 Text(stringResource(R.string.fb_home3_sign_out_body), style = MaterialTheme.typography.bodyLarge)
                 if (checkInRunning) Text(
                     stringResource(R.string.fb_checkin_sign_out), Modifier.testTag("sign_out_check_in"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                if (alertUnsent) Text(
+                    stringResource(R.string.emergency_status_sign_out), Modifier.testTag("sign_out_emergency"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )

@@ -131,6 +131,7 @@ class PriorityReconciliationWorker(
      * @param uid Account whose local data is removed after revocation.
      */
     private fun purgeRevokedAccount(uid: String, checkpoints: SyncCheckpointDataSource) {
+        com.olive.app.data.emergency.EmergencyAlertWorker.forget(applicationContext)
         MessageOutboxStore(applicationContext).purge(uid)
         ChatCacheStore(applicationContext).purge(uid)
         DocumentIndexStore(applicationContext).purge(uid)

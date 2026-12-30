@@ -11,7 +11,6 @@
     <string name="ft_recovery_needed">Set up account recovery first, then upload the file again.</string>
     <string name="ft_review_retake">The scan did not pass the quality review. Take it again.</string>
     <string name="ft_picker_failed">No app could open the file picker. Turn on a Files app, then try again.</string>
-    <string name="ft_emergency_failed">The emergency PDF was not created. Try again.</string>
     <string name="ft_camera_start_failed">The camera could not start. Close other camera apps, then reopen the camera.</string>
     <string name="ft_camera_photo_failed">The photo was not taken. Try again or reopen the camera.</string>
     <string name="ft_camera_mic">Allow the microphone in phone settings to record video with sound.</string>
