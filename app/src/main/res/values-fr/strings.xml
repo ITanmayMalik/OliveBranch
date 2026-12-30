@@ -126,7 +126,7 @@
 <string name="no_failed_attempts_recorded">Aucune tentative échouée enregistrée.</string>
     <string name="incorrect_pin">NIP incorrect</string>
     <string name="safe_home">Accueil sécurisé</string>
-    <string name="save_trusted_people_here_olive_does_not_send_messages_or_make_calls">Enregistrez vos contacts de confiance ici pour leur envoyer des messages ou les appeler en toute sécurité.</string>
+    <string name="save_trusted_people_here_olive_does_not_send_messages_or_make_calls">Enregistrez vos contacts de confiance ici pour leur envoyer des messages ou les appeler.</string>
     <string name="edit">Modifier</string>
     <string name="remove">Supprimer</string>
     <string name="no_contacts_yet_adding_one_is_optional">Aucun contact pour le moment. L’ajout est facultatif.</string>
@@ -490,7 +490,7 @@
     <string name="email_consent_required">Veuillez cocher la case acceptant les communications par courriel ou effacer le champ du courriel.</string>
     <string name="email_notifications_label">Notifications par courriel</string>
     <string name="email_invalid_message">Entrez une adresse courriel valide.</string>
-    <string name="password_recovery_help">Utilisez le mot de passe de votre compte Olive Branch pour restaurer vos discussions et fichiers chiffrés sur un nouvel appareil. Les clés de récupération restent sur votre appareil ; Firebase Authentication vérifie séparément votre mot de passe de connexion.</string>
+    <string name="password_recovery_help">Le mot de passe de votre compte restaure aussi vos discussions et fichiers chiffrés sur un nouvel appareil. Toute personne qui le connaît peut faire de même. Le service de connexion reçoit ce mot de passe quand vous vous connectez : ce n’est donc pas un système « à divulgation nulle ». Choisissez un mot de passe solide et ne le partagez pas.</string>
     <string name="password_recovery_warning">Une fois activée, la récupération par mot de passe reste activée en permanence afin de protéger votre accès aux données chiffrées entre appareils.</string>
     <string name="password_recovery_dialog_prompt">Entrez le mot de passe de votre compte Olive Branch pour activer la récupération du compte.</string>
     <string name="password_recovery_add">Configurer le mot de passe de récupération</string>

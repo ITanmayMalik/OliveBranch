@@ -126,7 +126,7 @@
 <string name="no_failed_attempts_recorded">No se registraron intentos fallidos.</string>
     <string name="incorrect_pin">PIN incorrecto</string>
     <string name="safe_home">hogar seguro</string>
-    <string name="save_trusted_people_here_olive_does_not_send_messages_or_make_calls">Guarde aquí a personas de confianza para enviarles mensajes o llamarlas de forma segura.</string>
+    <string name="save_trusted_people_here_olive_does_not_send_messages_or_make_calls">Guarde aquí a personas de confianza para enviarles mensajes o llamarlas.</string>
     <string name="edit">Editar</string>
     <string name="remove">Quitar</string>
     <string name="no_contacts_yet_adding_one_is_optional">Aún no hay contactos. Agregar uno es opcional.</string>
@@ -490,7 +490,7 @@
     <string name="email_consent_required">Marca la casilla para aceptar comunicaciones por correo electrónico o borra el campo de correo.</string>
     <string name="email_notifications_label">Notificaciones por correo electrónico</string>
     <string name="email_invalid_message">Ingresa una dirección de correo electrónico válida.</string>
-    <string name="password_recovery_help">Usa la contraseña de tu cuenta de Olive Branch para restaurar chats y archivos cifrados en un dispositivo nuevo. Las claves de recuperación permanecen en tu dispositivo; Firebase Authentication verifica por separado tu contraseña de inicio de sesión.</string>
+    <string name="password_recovery_help">La contraseña de tu cuenta también restaura tus chats y archivos cifrados en un dispositivo nuevo. Cualquiera que la conozca puede hacer lo mismo. El servicio de inicio de sesión recibe esta contraseña cuando entras, así que no es un sistema de «conocimiento cero». Elige una contraseña segura y no la compartas.</string>
     <string name="password_recovery_warning">Una vez activada, la recuperación con contraseña permanece habilitada permanentemente para proteger tu acceso a los datos cifrados entre dispositivos.</string>
     <string name="password_recovery_dialog_prompt">Introduce la contraseña de tu cuenta de Olive Branch para activar la recuperación de cuenta.</string>
     <string name="password_recovery_add">Configurar contraseña de recuperación</string>

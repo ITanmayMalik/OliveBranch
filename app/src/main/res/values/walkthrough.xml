@@ -33,7 +33,7 @@
     <string name="walkthrough_topic_plan_step_3">Share your plan with selected accepted contacts (revoke anytime) or tap Request consultation for staff guidance.</string>
 
     <string name="walkthrough_topic_notes_title">Notes &amp; incident records</string>
-    <string name="walkthrough_topic_notes_step_1">Create a Note for general reminders or an Incident to record date, time, location, and encrypted file attachments.</string>
+    <string name="walkthrough_topic_notes_step_1">Create a Note for general reminders or an Incident to record date, time, location, and files. Attached files are encrypted before upload. The text you write is not end-to-end encrypted yet.</string>
     <string name="walkthrough_topic_notes_step_2">Pin important records to the top, filter by Notes or Incidents, and search by keyword.</string>
     <string name="walkthrough_topic_notes_step_3">View the per-entry edit history log, share an entry with a trusted contact, or restore trashed items.</string>
 
@@ -43,8 +43,8 @@
 
     <string name="walkthrough_topic_chat_title">Friends, messages, voice, media &amp; calls</string>
     <string name="walkthrough_topic_chat_step_1">Tap Add someone to enter a friend’s code or share a 48-hour one-time invite code or link.</string>
-    <string name="walkthrough_topic_chat_step_2">Exchange encrypted text, chat-only voice messages, attachments, notes, safety plans, or live locations in direct or group chats.</string>
-    <string name="walkthrough_topic_chat_step_3">Start an encrypted voice call, search messages, unsend your messages, or open Chat Info to review members and shared items.</string>
+    <string name="walkthrough_topic_chat_step_2">Messages are end-to-end encrypted, so only the people in the chat can read them. Who you talk to, and when, is not hidden from our servers.</string>
+    <string name="walkthrough_topic_chat_step_3">Start a voice or video call, search messages, unsend your messages, or open Chat Info. Calls are not end-to-end encrypted yet.</string>
 
     <string name="walkthrough_topic_location_title">Live location &amp; navigation</string>
     <string name="walkthrough_topic_location_step_1">Open the Location map to see your current position and saved places directory.</string>
@@ -57,7 +57,7 @@
     <string name="walkthrough_topic_staff_step_3">Chat with assigned staff, share relevant notes or plans, and optionally add an accepted friend to the support ticket.</string>
 
     <string name="walkthrough_topic_emergency_title">Emergency alert &amp; PDF report</string>
-    <string name="walkthrough_topic_emergency_step_1">Use Emergency on Home or in the support menu to create an encrypted report and alert administrators when online.</string>
+    <string name="walkthrough_topic_emergency_step_1">Use Emergency on Home or in the support menu to alert administrators when online and save a report.</string>
     <string name="walkthrough_topic_emergency_step_2">Olive Branch compiles your profile details, incident records, and current coordinates into an encrypted PDF in Documents.</string>
     <string name="walkthrough_topic_emergency_step_3">When online, organization administrators receive an emergency alert with your report. They see your location only if this phone can share it.</string>
 

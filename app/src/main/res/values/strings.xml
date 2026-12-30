@@ -196,7 +196,7 @@
 <string name="no_failed_attempts_recorded">No failed attempts recorded.</string>
     <string name="incorrect_pin">Incorrect PIN</string>
     <string name="safe_home">Safe home</string>
-    <string name="save_trusted_people_here_olive_does_not_send_messages_or_make_calls">Save trusted people here so you can message or call them securely.</string>
+    <string name="save_trusted_people_here_olive_does_not_send_messages_or_make_calls">Save trusted people here so you can message or call them.</string>
     <string name="edit">Edit</string>
     <string name="remove">Remove</string>
     <string name="no_contacts_yet_adding_one_is_optional">No contacts yet. Adding one is optional.</string>
@@ -490,7 +490,7 @@
     <string name="safety_waiting_for_staff">Waiting for staff</string>
     <string name="safety_no_plans_in_category">No safety plans in this category.</string>
     <string name="safety_assigned_staff_value">Assigned to %1$s</string>
-    <string name="password_recovery_help">Use your Olive Branch account password to restore encrypted chats and files on a new device. Recovery keys stay on your device; Firebase Authentication separately verifies your sign-in password.</string>
+    <string name="password_recovery_help">Your account password also restores your encrypted chats and files on a new device. Anyone who knows it can do the same. The sign-in service receives this password when you sign in, so this is not a “zero knowledge” system. Choose a strong password and do not share it.</string>
     <string name="password_recovery_warning">Once enabled, password recovery remains permanently active so you can always restore access to encrypted data across devices.</string>
     <string name="password_recovery_dialog_prompt">Enter your Olive Branch account password to enable account recovery.</string>
     <string name="password_recovery_add">Set up recovery password</string>

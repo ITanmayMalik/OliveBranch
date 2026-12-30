@@ -90,7 +90,7 @@ const ALL_TOPICS: WebWalkthroughTopic[] = [
     steps: [
       "Add a note or an incident.",
       "Search, filter and pin.",
-      "See edit history or restore from trash.",
+      "See edit history or restore from trash. Attached files are encrypted before upload; the text you write is not end-to-end encrypted yet.",
     ],
     targetPage: "Notes",
     targetLabel: "Notes & incidents",
@@ -117,7 +117,7 @@ const ALL_TOPICS: WebWalkthroughTopic[] = [
     summary: "Invite, chat and share.",
     steps: [
       "Invite a friend or enter a code.",
-      "Send messages, files or voice.",
+      "Send messages, files or voice. Messages are end-to-end encrypted, but who you talk to, and when, is not.",
       "Search or unsend.",
     ],
     targetPage: "Messages",

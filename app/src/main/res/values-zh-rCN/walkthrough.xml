@@ -32,7 +32,7 @@
     <string name="walkthrough_topic_plan_step_3">将安全计划共享给已接受的好友（可随时撤销），或点击请求工作人员咨询。</string>
 
     <string name="walkthrough_topic_notes_title">笔记与事件记录</string>
-    <string name="walkthrough_topic_notes_step_1">创建普通“笔记”或记录包含日期、时间、位置及加密附件的“事件”。</string>
+    <string name="walkthrough_topic_notes_step_1">创建“笔记”，或记录包含日期、时间、位置和文件的“事件”。附件会在上传前加密。您输入的文字目前还没有端到端加密。</string>
     <string name="walkthrough_topic_notes_step_2">将重要记录置顶、按笔记或事件筛选，并通过关键词搜索。</string>
     <string name="walkthrough_topic_notes_step_3">查看每条记录的修改历史、共享给信任联系人或从回收站恢复。</string>
 
@@ -42,8 +42,8 @@
 
     <string name="walkthrough_topic_chat_title">好友、消息、语音、媒体与通话</string>
     <string name="walkthrough_topic_chat_step_1">点按“添加联系人”输入邀请码，或生成 48 小时有效的一次性邀请码/链接。</string>
-    <string name="walkthrough_topic_chat_step_2">在单聊或群聊中发送加密文字、仅在聊天中保存的语音消息、附件、笔记、安全计划或实时位置。</string>
-    <string name="walkthrough_topic_chat_step_3">发起加密语音通话、搜索聊天记录、撤回消息，或打开“聊天信息”查看成员与共享内容。</string>
+    <string name="walkthrough_topic_chat_step_2">消息采用端到端加密，只有聊天中的人才能阅读。但我们的服务器能看到您与谁联系以及何时联系。</string>
+    <string name="walkthrough_topic_chat_step_3">发起语音或视频通话、搜索聊天记录、撤回消息，或打开“聊天信息”。通话目前还没有端到端加密。</string>
 
     <string name="walkthrough_topic_location_title">实时位置与导航</string>
     <string name="walkthrough_topic_location_step_1">打开位置地图查看当前定位及已保存的地点目录。</string>
@@ -56,7 +56,7 @@
     <string name="walkthrough_topic_staff_step_3">与工作人员沟通、共享相关笔记或计划，并可按需将已接受的好友加入支持工单。</string>
 
     <string name="walkthrough_topic_emergency_title">紧急警报与报告 PDF</string>
-    <string name="walkthrough_topic_emergency_step_1">在主页或支持菜单中使用紧急按钮生成加密报告，联网时通知管理员。</string>
+    <string name="walkthrough_topic_emergency_step_1">在主页或支持菜单中使用紧急按钮，联网时通知管理员并保存报告。</string>
     <string name="walkthrough_topic_emergency_step_2">Olive Branch 会将您的资料、事件记录与当前坐标打包为加密 PDF 并存入“文档”。</string>
     <string name="walkthrough_topic_emergency_step_3">联网状态下，机构管理员会收到紧急警报和您的报告。只有当此手机可以共享位置时，他们才能看到您的位置。</string>
 

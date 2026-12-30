@@ -126,7 +126,7 @@
 <string name="no_failed_attempts_recorded">没有失败的尝试记录。</string>
     <string name="incorrect_pin">PIN 码不正确</string>
     <string name="safe_home">安全回家</string>
-    <string name="save_trusted_people_here_olive_does_not_send_messages_or_make_calls">在这里保存可信联系人，以便安全地发送消息或拨打电话。</string>
+    <string name="save_trusted_people_here_olive_does_not_send_messages_or_make_calls">在这里保存可信联系人，以便发送消息或拨打电话。</string>
     <string name="edit">编辑</string>
     <string name="remove">删除</string>
     <string name="no_contacts_yet_adding_one_is_optional">还没有联系方式。添加一项是可选的。</string>
@@ -484,7 +484,7 @@
     <string name="email_consent_required">请勾选同意接收电子邮件通信，或清空邮箱栏。</string>
     <string name="email_notifications_label">电子邮件通知</string>
     <string name="email_invalid_message">请输入有效的电子邮箱地址。</string>
-    <string name="password_recovery_help">使用您的 Olive Branch 账户密码在新设备上恢复加密聊天和文件。恢复密钥保留在您的设备上；Firebase Authentication 会单独验证您的登录密码。</string>
+    <string name="password_recovery_help">您的账户密码还可以在新设备上恢复加密聊天和文件。任何知道密码的人都能这样做。您登录时，登录服务会收到此密码，因此这不是“零知识”系统。请选择强密码，不要告诉他人。</string>
     <string name="password_recovery_warning">一旦启用，密码恢复将保持永久开启，以便您在更换设备时随时恢复对加密数据的访问权限。</string>
     <string name="password_recovery_dialog_prompt">输入您的 Olive Branch 账户密码以启用账户恢复。</string>
     <string name="password_recovery_add">设置恢复密码</string>

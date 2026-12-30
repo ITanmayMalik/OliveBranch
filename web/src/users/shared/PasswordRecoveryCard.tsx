@@ -1,4 +1,4 @@
-// All signed-in roles: manages zero-knowledge OPAQUE password recovery and ARK access.
+// All signed-in roles: manages OPAQUE password recovery and ARK access.
 import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { Button, Field } from "../../components/SharedComponents";
@@ -20,6 +20,10 @@ export function PasswordRecoveryCard({
       <h2>Password recovery</h2>
       <p>
         Open your documents, notes and messages on any device with your account password.
+      </p>
+      <p className="help-note">
+        Anyone who knows this password can do the same. The sign-in service receives it when you sign in, so this is not
+        a “zero knowledge” system. Choose a strong password and do not share it.
       </p>
       {s.passwordRecoveryEnrolled === null ? (
         <p className="help-note">Checking recovery status…</p>

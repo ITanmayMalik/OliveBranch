@@ -34,7 +34,7 @@
     <string name="walkthrough_topic_plan_step_3">Partagez votre plan avec des contacts acceptés ou demandez une consultation avec le personnel.</string>
 
     <string name="walkthrough_topic_notes_title">Notes et rapports d’incidents</string>
-    <string name="walkthrough_topic_notes_step_1">Créez une note ou un incident avec date, heure, lieu sur la carte et fichiers chiffrés joints.</string>
+    <string name="walkthrough_topic_notes_step_1">Créez une note ou un incident avec date, heure, lieu et fichiers. Les fichiers joints sont chiffrés avant l’envoi. Le texte que vous écrivez n’est pas encore chiffré de bout en bout.</string>
     <string name="walkthrough_topic_notes_step_2">Épinglez les entrées importantes, filtrez par type et recherchez par mot-clé.</string>
     <string name="walkthrough_topic_notes_step_3">Consultez l’historique des modifications, partagez une entrée avec un contact ou restaurez depuis la corbeille.</string>
 
@@ -44,8 +44,8 @@
 
     <string name="walkthrough_topic_chat_title">Amis, messages, voix, médias et appels</string>
     <string name="walkthrough_topic_chat_step_1">Touchez Ajouter une personne pour saisir un code ou partager un code d’invitation unique valable 48 heures.</string>
-    <string name="walkthrough_topic_chat_step_2">Échangez des messages chiffrés, des messages vocaux uniquement dans le chat, des notes, des plans ou votre position.</string>
-    <string name="walkthrough_topic_chat_step_3">Passez un appel vocal chiffré, recherchez dans la discussion, annulez un envoi ou ouvrez Infos de discussion.</string>
+    <string name="walkthrough_topic_chat_step_2">Les messages sont chiffrés de bout en bout : seules les personnes dans la discussion peuvent les lire. Nos serveurs voient toutefois à qui vous parlez et quand.</string>
+    <string name="walkthrough_topic_chat_step_3">Passez un appel vocal ou vidéo, recherchez dans la discussion, annulez un envoi ou ouvrez Infos de discussion. Les appels ne sont pas encore chiffrés de bout en bout.</string>
 
     <string name="walkthrough_topic_location_title">Position en direct et navigation</string>
     <string name="walkthrough_topic_location_step_1">Ouvrez la carte pour voir votre position actuelle et le répertoire des lieux enregistrés.</string>
@@ -58,7 +58,7 @@
     <string name="walkthrough_topic_staff_step_3">Discutez avec le personnel, partagez vos éléments et ajoutez un ami accepté au ticket si nécessaire.</string>
 
     <string name="walkthrough_topic_emergency_title">Alerte et rapport PDF d’urgence</string>
-    <string name="walkthrough_topic_emergency_step_1">Utilisez Urgence dans Accueil ou dans le menu de soutien pour créer un rapport chiffré et alerter les administrateurs en ligne.</string>
+    <string name="walkthrough_topic_emergency_step_1">Utilisez Urgence dans Accueil ou dans le menu de soutien pour alerter les administrateurs une fois en ligne et enregistrer un rapport.</string>
     <string name="walkthrough_topic_emergency_step_2">Olive Branch rassemble votre profil, vos incidents et vos coordonnées GPS dans un PDF chiffré dans Documents.</string>
     <string name="walkthrough_topic_emergency_step_3">En ligne, les administrateurs reçoivent une alerte d’urgence avec votre rapport. Ils ne voient votre position que si ce téléphone peut la partager.</string>
 

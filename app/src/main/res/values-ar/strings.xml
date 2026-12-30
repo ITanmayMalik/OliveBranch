@@ -126,7 +126,7 @@
 <string name="no_failed_attempts_recorded">لم يتم تسجيل أية محاولات فاشلة.</string>
     <string name="incorrect_pin">رقم التعريف الشخصي غير صحيح</string>
     <string name="safe_home">منزل آمن</string>
-    <string name="save_trusted_people_here_olive_does_not_send_messages_or_make_calls">احفظ الأشخاص الموثوق بهم هنا حتى تتمكن من مراسلتهم أو الاتصال بهم بأمان.</string>
+    <string name="save_trusted_people_here_olive_does_not_send_messages_or_make_calls">احفظ الأشخاص الموثوق بهم هنا حتى تتمكن من مراسلتهم أو الاتصال بهم.</string>
     <string name="edit">تحرير</string>
     <string name="remove">إزالة</string>
     <string name="no_contacts_yet_adding_one_is_optional">لا توجد اتصالات حتى الآن. إضافة واحدة أمر اختياري.</string>
@@ -499,7 +499,7 @@
     <string name="email_consent_required">يرجى تحديد مربع الموافقة على تلقي الرسائل عبر البريد الإلكتروني، أو مسح حقل البريد الإلكتروني.</string>
     <string name="email_notifications_label">إشعارات البريد الإلكتروني</string>
     <string name="email_invalid_message">أدخل عنوان بريد إلكتروني صالحاً.</string>
-    <string name="password_recovery_help">استخدم كلمة مرور حسابك في Olive Branch لاستعادة المحادثات والملفات المشفرة على جهاز جديد. تبقى مفاتيح الاسترداد على جهازك؛ وتتحقق Firebase Authentication بشكل منفصل من كلمة مرور تسجيل الدخول.</string>
+    <string name="password_recovery_help">كلمة مرور حسابك تستعيد أيضًا محادثاتك وملفاتك المشفرة على جهاز جديد. ويمكن لأي شخص يعرفها أن يفعل ذلك. تتلقى خدمة تسجيل الدخول كلمة المرور هذه عند دخولك، لذلك فهذا ليس نظام «معرفة صفرية». اختر كلمة مرور قوية ولا تشاركها.</string>
     <string name="password_recovery_warning">بمجرد التفعيل، يبقى استرداد كلمة المرور مفعّلاً بشكل دائم لحماية وصولك إلى البيانات المشفرة على الأجهزة الجديدة.</string>
     <string name="password_recovery_dialog_prompt">أدخل كلمة مرور حسابك في Olive Branch لتفعيل استرداد الحساب.</string>
     <string name="password_recovery_add">إعداد كلمة مرور الاسترداد</string>

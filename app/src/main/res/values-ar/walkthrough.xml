@@ -37,7 +37,7 @@
     <string name="walkthrough_topic_plan_step_3">شارك خطتك مع جهات اتصال مقبولة أو اطلب استشارة من موظفي الدعم.</string>
 
     <string name="walkthrough_topic_notes_title">الملاحظات وسجلات الوقائع</string>
-    <string name="walkthrough_topic_notes_step_1">أنشئ ملاحظة عامة أو واقعة تتضمن التاريخ والوقت والموقع والمرفقات المشفّرة.</string>
+    <string name="walkthrough_topic_notes_step_1">أنشئ ملاحظة عامة أو واقعة تتضمن التاريخ والوقت والموقع والملفات. تُشفَّر الملفات المرفقة قبل الرفع. أما النص الذي تكتبه فليس مشفّرًا من طرف إلى طرف بعد.</string>
     <string name="walkthrough_topic_notes_step_2">ثبّت السجلات المهمة في الأعلى، وصفِّ حسب النوع، وابحث بالكلمات المفتاحية.</string>
     <string name="walkthrough_topic_notes_step_3">اعرض سجل التعديلات لكل عنصر، أو شاركه مع جهة موثوقة، أو استعد العناصر من المهملات.</string>
 
@@ -47,8 +47,8 @@
 
     <string name="walkthrough_topic_chat_title">الأصدقاء والرسائل والصوت والوسائط والمكالمات</string>
     <string name="walkthrough_topic_chat_step_1">اضغط إضافة شخص لإدخال رمز دعوة أو إنشاء رمز أو رابط دعوة صالح لمدة 48 ساعة.</string>
-    <string name="walkthrough_topic_chat_step_2">تبادل نصوصاً مشفّرة ورسائل صوتية داخل المحادثة فقط ومرفقات وملاحظات وخطط أمان ومواقع مباشرة.</string>
-    <string name="walkthrough_topic_chat_step_3">ابدأ مكالمة صوتية مشفّرة، أو ابحث في الرسائل، أو تراجع عن إرسال رسالة، أو افتح معلومات المحادثة.</string>
+    <string name="walkthrough_topic_chat_step_2">الرسائل مشفّرة من طرف إلى طرف، فلا يقرؤها إلا المشاركون في المحادثة. لكن خوادمنا ترى مع من تتحدث ومتى.</string>
+    <string name="walkthrough_topic_chat_step_3">ابدأ مكالمة صوتية أو مرئية، أو ابحث في الرسائل، أو تراجع عن إرسال رسالة، أو افتح معلومات المحادثة. المكالمات ليست مشفّرة من طرف إلى طرف بعد.</string>
 
     <string name="walkthrough_topic_location_title">الموقع المباشر والملاحة</string>
     <string name="walkthrough_topic_location_step_1">افتح خريطة الموقع لرؤية موقعك الحالي ودليل الأماكن المحفوظة.</string>
@@ -61,7 +61,7 @@
     <string name="walkthrough_topic_staff_step_3">تحدث مع الموظف المعيّن، وشارك الملاحظات أو الخطط، وأضف صديقاً مقبولاً إلى التذكرة عند الحاجة.</string>
 
     <string name="walkthrough_topic_emergency_title">تنبيه وتقرير الطوارئ PDF</string>
-    <string name="walkthrough_topic_emergency_step_1">استخدم الطوارئ في الرئيسية أو في قائمة الدعم لإنشاء تقرير مشفر وتنبيه المسؤولين عند الاتصال.</string>
+    <string name="walkthrough_topic_emergency_step_1">استخدم الطوارئ في الرئيسية أو في قائمة الدعم لتنبيه المسؤولين عند الاتصال بالإنترنت وحفظ تقرير.</string>
     <string name="walkthrough_topic_emergency_step_2">يجمع Olive Branch بيانات ملفك وسجلات الوقائع وإحداثياتك الحالية في ملف PDF مشفّر داخل المستندات.</string>
     <string name="walkthrough_topic_emergency_step_3">عند الاتصال بالإنترنت، يتلقى مسؤولو المنظمة تنبيه طوارئ مع تقريرك. ولا يرون موقعك إلا إذا كان هذا الهاتف قادراً على مشاركته.</string>
 
