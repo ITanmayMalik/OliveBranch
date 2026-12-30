@@ -113,7 +113,7 @@ test("deployment keeps the existing callable endpoint names", () => {
     "opaqueRecoveryBeginRegistration", "opaqueRecoveryFinishRegistration", "opaqueRecoveryBeginUnlock",
     "opaqueRecoveryFinishUnlock", "opaqueRecoveryRotate", "opaqueRecoveryRemove",
     "opaqueRecoveryPrepareRotation", "opaqueRecoveryCompleteRotation",
-    "completeOrganizationProfile", "resolveOrganizationLogin", "restoreOrganizationLoginAlias",
+    "completeOrganizationProfile", "resolveOrganizationLogin", "restoreOrganizationLoginAlias", "removedStaffSweep", "ticketOwnerNamesSweep", "hideTicketOwnerName",
     "safetyPlanSync", "safetyPlanOpen", "safetyPlanConsultations", "safetyPlanAvailability", "safetyPlanConsult",
     "safetyPlanShareContacts", "safetyPlanMediaRecipients", "safetyPlansSharedWithMe", "mediaCreateUpload",
     "mediaUploadPartTicket", "mediaCompleteUpload", "mediaAbortUpload",

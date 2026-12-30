@@ -9,7 +9,7 @@ const {safetyCaller, planReference, canEdit, canRead} = require("./safetyPlanAcc
 const {accessLog} = require("./safetyPlanAccessLog");
 const {repairPlanTicket} = require("./supportTicketRepair");
 const {setStaffAvailability} = require("./staffShifts");
-exports.safetyPlanSync = onCall({invoker: "public"}, async (request) => {
+exports.safetyPlanSync = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   const ownerUid = request.data?.ownerUid;
   const reference = planReference(ownerUid);
@@ -83,10 +83,11 @@ exports.safetyPlanSync = onCall({invoker: "public"}, async (request) => {
       if (edited.length) accessLog.recordEdit(transaction, reference, caller, edited.sort());
       if (!changedOnly || edited.length < changes.length) recordRead();
     }
-    return {plan: changedOnly ? accessLog.planSections(plan, sections) : plan, conflicts, conflictValues};
+    const shown = organization ? accessLog.withoutNames(plan) : plan;
+    return {plan: changedOnly ? accessLog.planSections(plan, sections) : shown, conflicts, conflictValues};
   });
 });
-exports.safetyPlanShareContacts = onCall({invoker: "public"}, async (request) => {
+exports.safetyPlanShareContacts = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   const contacts = Array.isArray(request.data?.contacts) ? request.data.contacts : [];
   if (caller.role !== "USER" || contacts.length > 10) throw new HttpsError("permission-denied", "Owner only.");
@@ -124,7 +125,7 @@ exports.safetyPlanShareContacts = onCall({invoker: "public"}, async (request) =>
 });
 
 // Gives a plan owner the public organization identities needed to wrap attachment keys on-device.
-exports.safetyPlanMediaRecipients = onCall({invoker: "public"}, async (request) => {
+exports.safetyPlanMediaRecipients = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   if (caller.role !== "USER") throw new HttpsError("permission-denied", "Owner only.");
   const plan = (await planReference(caller.uid).get()).data();
@@ -137,14 +138,14 @@ exports.safetyPlanMediaRecipients = onCall({invoker: "public"}, async (request) 
   }));
   return {recipients: rows.filter(Boolean)};
 });
-exports.safetyPlansSharedWithMe = onCall({invoker: "public"}, async (request) => {
+exports.safetyPlansSharedWithMe = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   if (caller.role !== "SAFE_CONTACT") throw new HttpsError("permission-denied", "Safe contacts only.");
   const snapshot = await db.collection("safetyPlans").where("safeContactUids", "array-contains", caller.uid).get();
   return {plans: snapshot.docs.map((document) => ({ownerUid: document.id,
     ownerName: document.data().ownerName || "", updatedAt: document.data().updatedAt || 0}))};
 });
-exports.safetyPlanConsultations = onCall({invoker: "public"}, async (request) => {
+exports.safetyPlanConsultations = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   if (!["STAFF", "ADMIN"].includes(caller.role)) throw new HttpsError("permission-denied", "Organization access only.");
   const snapshot = caller.role === "ADMIN" ?
@@ -188,7 +189,8 @@ exports.safetyPlanConsultations = onCall({invoker: "public"}, async (request) =>
     plans: requestedPlans.filter(document => !completedOwnerUids.has(document.id))
         .map((document) => ({
           ownerUid: document.id,
-          ownerName: document.data().ownerName || "",
+          // Kept for older apps, which expect the field.
+          ownerName: "",
           conversationId: document.data().consultationConversationId || "",
           ticketNumber: Number.isSafeInteger(document.data().ticketNumber) ? document.data().ticketNumber : -1,
           staffUid: document.data().staffUid || "",
@@ -196,7 +198,7 @@ exports.safetyPlanConsultations = onCall({invoker: "public"}, async (request) =>
           updatedAt: document.data().updatedAt,
         }))};
 });
-exports.safetyPlanAvailability = onCall({invoker: "public"}, async (request) => {
+exports.safetyPlanAvailability = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   if (caller.role !== "STAFF" || typeof request.data?.available !== "boolean") throw new HttpsError("permission-denied", "Staff only.");
   await setStaffAvailability(caller.uid, request.data.available);

@@ -1,10 +1,10 @@
 // All signed-in roles: the account's devices in Settings, and the warning when a new one joins.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Field, Modal, shakeFormElement } from "../../components/SharedComponents";
 import { friendlyError } from "../../domain/DomainModels";
 import { accounts, observeAccountChanges } from "../../services/AccountService";
 import {
-  confirmDevice, listDevices, onDevicesChanged, reconnect, removeDevice, sessionEnded, SignedOutError, type AccountDevice,
+  accountClosed, confirmDevice, listDevices, onDevicesChanged, reconnect, removeDevice, sessionEnded, SignedOutError, type AccountDevice,
 } from "../../services/AccountDevicesService";
 import { useSession } from "../../session/SessionProvider";
 
@@ -164,6 +164,9 @@ export function NewDeviceWarning() {
   const [removing, setRemoving] = useState<AccountDevice | null>(null);
   const [ended, setEnded] = useState(false);
   const [message, setMessage] = useState("");
+  const organization = s.phase === "portal";
+  const signOut = useRef(s.signOut);
+  signOut.current = s.signOut;
   useEffect(() => {
     if (!open || !uid) return;
     let active = true, timer = 0;
@@ -174,7 +177,13 @@ export function NewDeviceWarning() {
       timer = window.setTimeout(() => {
         listDevices().then(
           (devices) => { if (active) setWaiting(devices.filter((device) => device.warn)); },
-          (failure) => { if (active && sessionEnded(failure)) setEnded(true); },
+          async (failure) => {
+            if (!active || !sessionEnded(failure)) return;
+            // Staff and admins may have been removed. Their page holds other people's details, so it closes at once.
+            if (organization && await accountClosed()) {
+              if (active) void signOut.current().catch(() => undefined);
+            } else if (active) setEnded(true);
+          },
         );
       }, 500);
     };
@@ -192,7 +201,7 @@ export function NewDeviceWarning() {
       setEnded(false);
       setMessage("");
     };
-  }, [open, uid]);
+  }, [open, uid, organization]);
   if (!open) return null;
   const device = waiting[0];
   return (

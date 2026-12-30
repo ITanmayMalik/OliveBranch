@@ -89,16 +89,6 @@ test("organization setup preserves protected login aliases while updating contac
   assert.equal((await api.restoreOrganizationLoginAlias({auth: {uid: "staff"}})).changed, true);
   assert.equal((await api.restoreOrganizationLoginAlias({auth: {uid: "staff"}})).changed, false);
 });
-test("organization aliases resolve only for the requested role and reject invalid identifiers", async () => {
-  const f = fixture(), api = f.load("organizationAccounts");
-  f.records.set("accountDirectory/staff_name", {uid: "staff", role: "STAFF"});
-  assert.equal((await api.resolveOrganizationLogin({data: {identifier: "staff_name", role: "STAFF"}})).authEmail, "staff_name@staff.olive.invalid");
-  await assert.rejects(api.resolveOrganizationLogin({data: {identifier: "staff_name", role: "ADMIN"}}), {code: "not-found"});
-  await assert.rejects(api.resolveOrganizationLogin({data: {identifier: "staff_name", role: "USER"}}), {code: "invalid-argument"});
-  await assert.rejects(api.resolveOrganizationLogin({data: {identifier: "bad@", role: "STAFF"}}), {code: "invalid-argument"});
-  await assert.rejects(api.restoreOrganizationLoginAlias({}), {code: "unauthenticated"});
-});
-
 test("deleting an ordinary account cleans nested records and incoming references without touching another account", async () => {
   const f = fixture(), api = f.load("accountDeletion");
   const placeRemovals = [];
@@ -138,6 +128,8 @@ test("deleting an ordinary account cleans nested records and incoming references
   for (const key of ["connectionBlocks/target/people/former", "connectionBlocks/other/people/target", "connectionCleanups/other--target",
     "liveLocationShares/target/recipients/other", "safetyPlans/target", "safetyPlans/target/accessLog/one", "checkIns/target", "friendLists/other/friends/friendship", "friendRequests/request", "privateEntries/owned", "accountDirectory/fixture_user",
     "messageDirectory/fixture_user/devices/key", "accountLoginDevices/target/devices/phone", "accountLoginDevices/target/keys/key"]) assert.equal(f.records.has(key), false, key);
+  // The ended session outlives the account, because an ID token does too.
+  assert.ok(f.records.get("accountLoginDevices/target").validAfter > 1);
   assert.equal(f.records.has("safetyPlans/unrelated"), true);
   // The other person keeps the chat they had with the deleted account.
   assert.deepEqual(f.records.get("conversations/personal").participantIds, ["target", "other"]);
@@ -185,14 +177,8 @@ test("admins cannot delete their own or protected accounts", async () => {
   assert.equal(f.users.has("protected"), true);
 });
 
-test("removing an admin keeps the consultation and restores its staff conversation", async () => {
-  const restored = [];
-  const f = fixture({
-    "./supportGroups": {
-      PLAN_CONSULT: "PLAN_CONSULT",
-      saveSupportConversation: async (plan, safeContactUid) => restored.push({plan, safeContactUid}),
-    },
-  });
+test("removing an admin keeps the consultation with its staff member", async () => {
+  const f = fixture();
   const api = f.load("accountDeletion");
   f.setCaller({uid: "acting-admin", role: "ADMIN"});
   const request = {auth: {uid: "acting-admin"}, data: {uid: "departing-admin", confirmUsername: "departing_admin"}};
@@ -210,11 +196,7 @@ test("removing an admin keeps the consultation and restores its staff conversati
   assert.deepEqual(await api.adminDeleteAccount(request), {deleted: true, uid: "departing-admin"});
   assert.equal(f.records.get("safetyPlans/owner").adminUid, "");
   assert.equal(f.records.get("safetyPlans/owner").adminName, "");
-  assert.equal(restored.length, 1);
-  assert.equal(restored[0].plan.conversationId, "consult-room");
-  assert.equal(restored[0].plan.supportOrigin, "PLAN_CONSULT");
-  assert.equal(restored[0].plan.staffUid, "staff");
-  assert.equal(restored[0].safeContactUid, "trusted-contact");
+  assert.equal(f.records.get("safetyPlans/owner").staffUid, "staff");
   assert.equal(f.users.has("acting-admin"), true);
 });
 

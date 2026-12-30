@@ -130,6 +130,13 @@ it("encrypts randomized messages and safely renders deleted, corrupt and valid c
   const saved = f.writes.find(w => w[1] === "conversations/chat/messages")[2];
   expect(saved.ciphertext).not.toContain("hello"); expect(saved.body).toBeUndefined();
   expect(f.writes.at(-1)[2].lastMessage).toBe("Secure message");
+  await chat.sendMessage("chat", current, "in a ticket", key, {participantUsernames: {[current.uid]: "123456789012345678901234"}});
+  expect(f.writes.filter(w => w[1] === "conversations/chat/messages").at(-1)[2].senderUsername).toBe("123456789012345678901234");
+  const friends = [{friendshipId: "f", friendUid: "friend", friendUsername: "Bob"}];
+  expect(chat.knownName(current.uid, "123456789012345678901234", current, friends)).toBe(current.username);
+  expect(chat.knownName("friend", "123456789012345678901234", current, friends)).toBe("Bob");
+  expect(chat.knownName("friend", "bob_name", current, friends)).toBe("bob_name");
+  expect(chat.knownName("other", "123456789012345678901234", current, friends)).toBe("Chat member");
   f.failCommit = true; await expect(chat.sendMessage("chat", current, "retry", key)).rejects.toThrow("offline");
 });
 it("only unsends an owned, live message and changes the preview only for the latest message", async () => {

@@ -82,6 +82,7 @@ module.exports = function fixture(overrides = {}) {
       if (!users.has(uid)) throw Object.assign(new Error("No user"), {code: "auth/user-not-found"});
       return users.get(uid);
     },
+      getUsers: async ids => ({users: ids.map(({uid}) => users.get(uid)).filter(Boolean), notFound: ids.filter(({uid}) => !users.has(uid))}),
       listUsers: async () => ({users: [...users.values()]}),
       createUser: async value => {
         if ([...users.values()].some(user => user.email === value.email)) throw Object.assign(new Error("Duplicate"), {code: "auth/email-already-exists"});

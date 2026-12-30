@@ -42,7 +42,14 @@ service cloud.firestore {
 
     function owner(uid) { return request.auth != null && request.auth.uid == uid; }
 
-    function signedIn() { return request.auth != null; }
+    // A removed staff member or admin keeps a valid ID token for up to an hour, so theirs is checked every time.
+    function signedIn() { return request.auth != null && (!organizationToken() || sessionNotEnded()); }
+
+    function organizationToken() { return request.auth.token.get('role', '') in ['STAFF', 'ADMIN']; }
+
+    function currentAdmin() {
+      return request.auth != null && request.auth.token.get('role', '') == 'ADMIN' && sessionNotEnded();
+    }
 
     // Removing a device ends every session at once, but an ID token still works for up to an hour.
     // This refuses it sooner for chat keys, messages and push addresses. Never use it for SOS or location.
@@ -999,7 +1006,11 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['senderUid','senderUsername','body','ciphertext','deleted','sentAt','clientSentAt'])
           && request.resource.data.senderUid == request.auth.uid
           && request.resource.data.senderUsername is string
-          && request.resource.data.senderUsername == parentConversation().participantUsernames[request.auth.uid]
+          // In a ticket the owner has a number for a name. Older apps still send the username, and the server replaces it.
+          && (request.resource.data.senderUsername == parentConversation().participantUsernames[request.auth.uid]
+            || (parentConversation().get('type', '') == 'SUPPORT' && parentConversation().ownerUid == request.auth.uid
+              && request.auth.token.email in [request.resource.data.senderUsername + '@users.olive.invalid',
+                request.resource.data.senderUsername + '@safe.olive.invalid']))
             && request.resource.data.ciphertext is string && request.resource.data.ciphertext.size() > 0
             && request.resource.data.ciphertext.size() <= 12000
             && !request.resource.data.keys().hasAny(['body'])
@@ -1116,17 +1127,16 @@ service cloud.firestore {
     }
 
     match /emergencyReports/{id} {
-      allow read: if request.auth != null &&
-        (request.auth.token.role == 'ADMIN' || resource.data.ownerUid == request.auth.uid);
+      allow read: if owner(resource.data.ownerUid) || currentAdmin();
       allow write: if false;
     }
     // Who is answering an emergency, and its timers. Admins only: the person who asked for help must not be able to
     // read it. Only the server writes it. Delivery records stay hidden.
     match /emergencyResponses/{id} {
-      allow read: if request.auth != null && request.auth.token.role == 'ADMIN';
+      allow read: if currentAdmin();
       allow write: if false;
       match /events/{eventId} {
-        allow read: if request.auth != null && request.auth.token.role == 'ADMIN';
+        allow read: if currentAdmin();
         allow write: if false;
       }
     }

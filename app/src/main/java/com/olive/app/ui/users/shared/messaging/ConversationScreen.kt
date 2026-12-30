@@ -321,7 +321,7 @@ internal fun ChatPane(
                         author = if (target.senderUid == currentUid) stringResource(R.string.chat_you)
                             else timelineSenderName(
                                 active, formerStaffUids(membershipEvents), currentUid, session.accountRole,
-                                target.senderUid, target.senderUsername, uiText,
+                                target.senderUid, session.knownName(target.senderUid, target.senderUsername), uiText,
                             ),
                         quote = label,
                     ) { replyToId = "" }

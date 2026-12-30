@@ -440,6 +440,7 @@ function Inbox({ example }: { example: boolean }) {
     }
   };
   const formerStaff = messaging.formerStaffUids(timeline);
+  const nameOf = (uid: string, stored: string) => messaging.knownName(uid, stored, identity!, social.friends);
   const sharedItems = timeline.flatMap((item) => {
     const shared = item.kind === "message" && !item.message.deleted ? sharedMessage(item.message.body) : null;
     return shared && shared.kind !== "voice" ? [{ key: itemKey(item), shared }] : [];
@@ -622,7 +623,10 @@ function Inbox({ example }: { example: boolean }) {
                   <Fragment key={`membership-${item.event.id}`}>
                     {dayLabel}
                     <p className="chat-membership-event">
-                      {messaging.membershipEventText(conversation, item.event, identity.role)}
+                      {messaging.membershipEventText(conversation, {
+                        ...item.event, actorName: nameOf(item.event.actorUid, item.event.actorName),
+                        participantName: nameOf(item.event.participantUid, item.event.participantName),
+                      }, identity.role)}
                     </p>
                   </Fragment>
                 );
@@ -638,7 +642,9 @@ function Inbox({ example }: { example: boolean }) {
                   <Fragment key={message.id}>
                     {dayLabel}
                     <MessageBubble own={own} follows={sameSender} ends={ends} time={message.clientSentAt}
-                      sender={messaging.chatSenderName(conversation, message, identity.role, formerStaff)}
+                      sender={messaging.chatSenderName(conversation, {
+                        senderUid: message.senderUid, senderUsername: nameOf(message.senderUid, message.senderUsername),
+                      }, identity.role, formerStaff)}
                       onUnsend={own && !message.deleted
                         ? () => void action(() => messaging.unsendMessage(conversation.id, message, identity))
                         : undefined}>
@@ -707,6 +713,7 @@ function Inbox({ example }: { example: boolean }) {
                       identity,
                       draft,
                       roomKey!,
+                      conversation,
                     );
                     setDraft("");
                   });
@@ -747,7 +754,7 @@ function Inbox({ example }: { example: boolean }) {
               <ul className="chat-info-list">
                 {conversation.participantIds.map((uid) => {
                   const name = messaging.chatSenderName(conversation, {
-                    senderUid: uid, senderUsername: conversation.participantUsernames[uid] || "Chat member",
+                    senderUid: uid, senderUsername: nameOf(uid, conversation.participantUsernames[uid] || "Chat member"),
                   }, identity.role, formerStaff);
                   return (
                     <li key={uid}>

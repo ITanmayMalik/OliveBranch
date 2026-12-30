@@ -466,6 +466,7 @@ export default function OrganizationSupportInbox() {
                         identity,
                         draft,
                         roomKey,
+                        selected,
                       );
                       setDrafts((current) => ({ ...current, [selected.id]: "" }));
                     })

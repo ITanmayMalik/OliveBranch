@@ -31,7 +31,6 @@ import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.ProfilePhotoStore
 import com.olive.app.data.messaging.ChatConversation
 import com.olive.app.ui.shared.LocalizedIcon as Icon
-import com.olive.app.ui.shared.OliveAvatar
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import java.io.ByteArrayOutputStream
 import kotlin.coroutines.cancellation.CancellationException
@@ -99,9 +98,7 @@ internal fun ChatAvatar(
     val viewer = LocalChatViewer.current
     val ticket = conversation?.takeIf { it.type == "SUPPORT" }
     when {
-        viewer == AccountRole.STAFF && ticket != null -> TicketAvatar(ticket, size, modifier)
-        viewer == AccountRole.ADMIN && ticket != null ->
-            OliveAvatar(ticket.participantUsernames[ticket.ownerUid].orEmpty(), modifier, size = size)
+        viewer in setOf(AccountRole.STAFF, AccountRole.ADMIN) && ticket != null -> TicketAvatar(ticket, size, modifier)
         viewer !in PICTURE_ROLES -> fallback()
         else -> {
             val picture = peerUid?.let { ChatPictures.byUid[it] }

@@ -422,7 +422,10 @@ class FirebaseAccountRepository(
             // Staff and admin email sign ins can use their protected organization username as an alias.
             if (role in setOf(AccountRole.STAFF, AccountRole.ADMIN)) {
                 val result = functions.getHttpsCallable("resolveOrganizationLogin")
-                    .call(mapOf("identifier" to username.trim().lowercase(), "role" to role.name))
+                    // The server gives the address only to somebody who knows the password.
+                    .call(mapOf(
+                        "identifier" to username.trim().lowercase(), "role" to role.name, "password" to password,
+                    ))
                     .await().data as? Map<*, *>
                 val alias = result?.get("authEmail")?.toString().orEmpty()
                 if (alias.isBlank()) throw primaryError

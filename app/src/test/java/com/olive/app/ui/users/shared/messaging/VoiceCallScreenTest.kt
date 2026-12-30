@@ -106,5 +106,8 @@ class VoiceCallScreenTest {
             "larsvoip3",
             resolveIncomingCaller(invitation, listOf(conversation), "tan-id")?.name,
         )
+        // A shared ticket holds a number instead of the caller's name.
+        val ticket = conversation.copy(type = "SUPPORT", participantUsernames = mapOf("lars-id" to "123456789012345678901234"))
+        assertEquals("larsvoip3", resolveIncomingCaller(invitation, listOf(ticket, conversation), "tan-id")?.name)
     }
 }

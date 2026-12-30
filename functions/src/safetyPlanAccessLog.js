@@ -34,11 +34,16 @@ async function prepareRead(transaction, planRef, caller, sections, {action = "RE
   };
 }
 
+/** Staff and admins see a ticket number. Only an admin who reads a plan in an emergency also receives the name. */
+function withoutNames(plan) {
+  return {...plan, ownerName: "", safeContactNames: {}};
+}
+
 // Keeps only the requested sections, so nobody receives a section that the log does not name.
-function planSections(plan, sections) {
+function planSections(plan, sections, {named = false} = {}) {
   const only = (values) => Object.fromEntries(Object.entries(values || {}).filter(([key]) => sections.includes(key)));
   return {
-    ownerUid: plan.ownerUid || "", ownerName: plan.ownerName || "",
+    ownerUid: plan.ownerUid || "", ownerName: named ? plan.ownerName || "" : "",
     staffUid: plan.staffUid || "", staffName: plan.staffName || "",
     adminUid: plan.adminUid || "", adminName: plan.adminName || "",
     consultationRequested: plan.consultationRequested === true,
@@ -79,7 +84,7 @@ function emergencyReason(value) {
   return reason;
 }
 
-exports.safetyPlanOpen = onCall({invoker: "public"}, async (request) => {
+exports.safetyPlanOpen = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   if (!ORGANIZATION_ROLES.includes(caller.role)) throw new HttpsError("permission-denied", "Organization access only.");
   const ownerUid = request.data?.ownerUid;
@@ -115,7 +120,7 @@ exports.safetyPlanOpen = onCall({invoker: "public"}, async (request) => {
         {action: "EMERGENCY_READ", reason: grant.reason, scope: String(grant.startedAt)});
     if (reason) transaction.set(grantReference, grant);
     record();
-    return {plan: planSections(plan, [section]), olderSections: olderSections(plan), emergency: true,
+    return {plan: planSections(plan, [section], {named: true}), olderSections: olderSections(plan), emergency: true,
       expiresAt: grant.expiresAt};
   });
 });
@@ -133,5 +138,5 @@ async function recordDocumentOpen(ownerUid, caller, sections, mediaId) {
 }
 
 Object.defineProperty(exports, "accessLog", {
-  value: {ORGANIZATION_ROLES, WHOLE_PLAN, prepareRead, recordEdit, planSections, recordDocumentOpen},
+  value: {ORGANIZATION_ROLES, WHOLE_PLAN, prepareRead, recordEdit, planSections, withoutNames, recordDocumentOpen},
 });

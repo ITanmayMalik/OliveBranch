@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fixture = require("./test-support/runtime.cjs");
+const ownerAlias = fixture().load("ticketAlias").ticketAlias("owner");
 test("legacy consultation repair creates a numbered chat once and keeps plan and chat IDs aligned", async () => {
   const f = fixture(), api = f.load("supportTicketRepair");
   f.records.set("safetyPlans/owner", {ownerUid: "owner", consultationRequested: true, staffUid: "staff"});
@@ -15,7 +16,7 @@ test("key preparation normalizes legacy usernames and is limited to members of s
   const f = fixture(), api = f.load("supportTicketRepair");
   f.records.set("conversations/support-owner-legacy", {type: "SUPPORT", ownerUid: "owner", participantIds: ["owner", "staff"], participantUsernames: {owner: " OWNER_NAME ", staff: "STAFF_NAME"}});
   const result = await api.conversationPrepareKeys({data: {conversationId: "support-owner-legacy"}});
-  assert.deepEqual(result.participantUsernames, {owner: "owner_name", staff: "staff_name"});
+  assert.deepEqual(result.participantUsernames, {owner: ownerAlias, staff: "staff_name"});
   assert.equal(result.ticketNumber, 0);
   f.setCaller({uid: "stranger", role: "USER"});
   await assert.rejects(api.conversationPrepareKeys({data: {conversationId: "support-owner-legacy"}}), {code: "permission-denied"});
@@ -60,7 +61,7 @@ test("conversationPrepareKeys reassigns uninitialized tickets to key-ready staff
 
   const repaired = await api.conversationPrepareKeys({data: {conversationId: "support-owner-stuck"}});
   assert.deepEqual(repaired.participantIds, ["owner", "staff2"]);
-  assert.deepEqual(repaired.participantUsernames, {owner: "owner_user", staff2: "staff_ready"});
+  assert.deepEqual(repaired.participantUsernames, {owner: ownerAlias, staff2: "staff_ready"});
   assert.equal(f.records.get("conversations/support-owner-stuck").staffUid, "staff2");
   assert.equal(f.records.get("supportRequests/support-owner-stuck").staffUid, "staff2");
   assert.equal(f.records.get("safetyStaff/staff1").activeCount, 0);

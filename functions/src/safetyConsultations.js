@@ -36,7 +36,7 @@ async function consultCounts(transaction, ownerUid, candidates, consultationConv
   return counts;
 }
 
-exports.safetyPlanConsult = onCall({invoker: "public"}, async (request) => {
+exports.safetyPlanConsult = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   const action = request.data?.action;
   if (caller.role !== "USER" || !["request", "stop"].includes(action)) {

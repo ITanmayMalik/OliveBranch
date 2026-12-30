@@ -7,6 +7,7 @@ const {roleFromUser} = require("./accountPolicy");
 const {staffEligible, chooseStaff} = require("./safetyPlanPolicy");
 const {reserveSupportTicketNumber} = require("./supportTicketNumbers");
 const {blocksBetween, endedPeople} = require("./connectionState");
+const {syncTicketAlias} = require("./ticketAlias");
 const crypto = require("node:crypto");
 
 const PLAN_CONSULT = "PLAN_CONSULT";
@@ -18,11 +19,12 @@ function supportConversationId(ownerUid, origin = SUPPORT, ticketId = crypto.ran
   return `${origin === PLAN_CONSULT ? "plan-consult" : "support"}-${ownerUid}-${ticketId}`;
 }
 
-// Loads display usernames for every participant stored in a support conversation.
-async function participantNames(participantIds) {
+// Loads display usernames for every participant stored in a support conversation. Its owner stays anonymous.
+async function participantNames(participantIds, ownerUid) {
+  const alias = await syncTicketAlias(ownerUid);
   const profiles = await Promise.all(participantIds.map(readProfile));
   return Object.fromEntries(participantIds.map((uid, index) => [
-    uid, (profiles[index]?.username || uid).trim().toLowerCase(),
+    uid, uid === ownerUid ? alias : (profiles[index]?.username || uid).trim().toLowerCase(),
   ]));
 }
 
@@ -100,7 +102,7 @@ async function saveSupportConversation(plan, safeContactUid = "", reopen = false
   if (plan.staffUid && participantIds.length < 2) {
     throw new HttpsError("failed-precondition", "A support chat needs at least two people.");
   }
-  const participantUsernames = await participantNames(participantIds);
+  const participantUsernames = await participantNames(participantIds, plan.ownerUid);
   const reference = db.collection("conversations").doc(conversationId);
   const current = writeContext ? writeContext.snapshot : await reference.get();
   // Completed tickets stay immutable. A later request must receive a new ID and ticket number.
@@ -163,7 +165,7 @@ function canCloseSupportConversation(conversation, caller) {
 }
 
 // Lets a user add one approved safe contact to an active plan consultation.
-exports.safetySupportContact = onCall({invoker: "public"}, async (request) => {
+exports.safetySupportContact = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   if (caller.role !== "USER") throw new HttpsError("permission-denied", "Owner only.");
   const safeContactUid = typeof request.data?.safeContactUid === "string" ? request.data.safeContactUid : "";
@@ -201,7 +203,7 @@ exports.safetySupportContact = onCall({invoker: "public"}, async (request) => {
 });
 
 /** Adds one administrator to an assigned staff member's existing support conversation. */
-exports.safetySupportAdmin = onCall({invoker: "public"}, async (request) => {
+exports.safetySupportAdmin = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   if (caller.role !== "STAFF") throw new HttpsError("permission-denied", "Assigned staff only.");
   const conversationId = typeof request.data?.conversationId === "string" ? request.data.conversationId : "";
@@ -522,7 +524,7 @@ exports.conversationLeave = onCall({invoker: "public"}, async (request) => {
 });
 
 /** Turns a personal chat into a separate support ticket without changing the original chat. */
-exports.conversationRequestStaff = onCall({invoker: "public"}, async (request) => {
+exports.conversationRequestStaff = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   if (!["USER", "SAFE_CONTACT"].includes(caller.role)) {
     throw new HttpsError("permission-denied", "Only personal accounts can request staff for a chat.");
@@ -561,7 +563,7 @@ exports.conversationRequestStaff = onCall({invoker: "public"}, async (request) =
   if (!staffCandidates.length) throw new HttpsError("failed-precondition", "No staff member is available.");
   const conversationId = supportConversationId(caller.uid, SUPPORT);
   const ended = await endedPeople(caller.uid);
-  const names = await participantNames([...personalParticipantUids, ...staffCandidates.map(({uid}) => uid)]);
+  const names = await participantNames([...personalParticipantUids, ...staffCandidates.map(({uid}) => uid)], caller.uid);
   const selected = await db.runTransaction(async transaction => {
     // A group can still hold two people who removed or blocked each other. They never share a new ticket.
     const invited = [];
@@ -608,7 +610,7 @@ exports.conversationRequestStaff = onCall({invoker: "public"}, async (request) =
 });
 
 /** Archives a support conversation for everyone when its assigned staff member or administrator closes it. */
-exports.staffSupportClose = onCall({invoker: "public"}, async (request) => {
+exports.staffSupportClose = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   if (!["STAFF", "ADMIN"].includes(caller.role)) {
     throw new HttpsError("permission-denied", "Organization support accounts only.");

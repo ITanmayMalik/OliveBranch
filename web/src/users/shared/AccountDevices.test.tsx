@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   phase: "safe", role: "USER", devices: [] as unknown[], listError: null as unknown,
   confirm: vi.fn(async (_id: string) => {}), remove: vi.fn(async (_id: string, _password: string) => {}),
+  closed: vi.fn(async () => false), signOut: vi.fn(async () => {}),
   reconnect: vi.fn(async (_password: string) => {}), changed: null as null | (() => void),
 }));
 vi.mock("../../services/AccountService", () => ({
@@ -14,7 +15,7 @@ vi.mock("../../services/AccountService", () => ({
 vi.mock("../../services/AccountDevicesService", () => {
   class SignedOutError extends Error { constructor(readonly removed: boolean) { super("signed out"); } }
   return {
-    SignedOutError,
+    SignedOutError, accountClosed: () => mocks.closed(),
     listDevices: async () => { if (mocks.listError) throw mocks.listError; return mocks.devices; },
     confirmDevice: (id: string) => mocks.confirm(id), removeDevice: (id: string, password: string) => mocks.remove(id, password),
     reconnect: (password: string) => mocks.reconnect(password), onDevicesChanged: () => () => {},
@@ -22,7 +23,7 @@ vi.mock("../../services/AccountDevicesService", () => {
   };
 });
 vi.mock("../../session/SessionProvider", () => ({
-  useSession: () => ({ cloudMode: true, phase: mocks.phase, profile: { role: mocks.role }, signOut: vi.fn() }),
+  useSession: () => ({ cloudMode: true, phase: mocks.phase, profile: { role: mocks.role }, signOut: mocks.signOut }),
 }));
 
 import { SignedOutError } from "../../services/AccountDevicesService";
@@ -36,6 +37,7 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; };
   Object.assign(mocks, { phase: "safe", role: "USER", listError: null, devices: [device("1", { thisDevice: true }), device("2", { warn: true })] });
   mocks.confirm.mockReset().mockResolvedValue(undefined); mocks.remove.mockReset().mockResolvedValue(undefined);
+  mocks.closed.mockReset().mockResolvedValue(false); mocks.signOut.mockReset().mockResolvedValue(undefined);
   mocks.reconnect.mockReset().mockResolvedValue(undefined);
 });
 afterEach(cleanup);
@@ -105,5 +107,14 @@ describe("account devices on the web", () => {
     mocks.listError = { code: "functions/unauthenticated" };
     render(<NewDeviceWarning />);
     expect(await screen.findByText("Sign in again")).toBeTruthy();
+    expect(mocks.signOut).not.toHaveBeenCalled();
+  });
+
+  it("closes the page of a removed staff member without asking for a password", async () => {
+    Object.assign(mocks, { phase: "portal", role: "STAFF", listError: { code: "functions/unauthenticated" } });
+    mocks.closed.mockResolvedValue(true);
+    render(<NewDeviceWarning />);
+    await waitFor(() => expect(mocks.signOut).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("Sign in again")).toBeNull();
   });
 });

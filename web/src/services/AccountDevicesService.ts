@@ -108,8 +108,33 @@ let lastEmail = "";
 /** True when the server ended this session because a device was removed. */
 export const sessionEnded = (error: unknown) => codeOf(error) === "functions/unauthenticated";
 
+let removing = 0;
+/**
+ * True when this account may not work for the organization any more, or was signed out everywhere. Not while this
+ * browser removes a device itself, because then it is signed in again a moment later.
+ */
+export async function accountClosed(): Promise<boolean> {
+  if (removing) return false;
+  const { auth } = await firebase();
+  try {
+    await auth.currentUser?.getIdToken(true);
+    return !auth.currentUser;
+  } catch (error) {
+    return !removing && ["auth/user-disabled", "auth/user-not-found", "auth/user-token-expired"].includes(codeOf(error));
+  }
+}
+
 /** Removes a device. Firebase ends every session, so this browser signs in again with the same password at once. */
 export async function removeDevice(id: string, password: string): Promise<void> {
+  removing++;
+  try {
+    await removeDeviceNow(id, password);
+  } finally {
+    removing--;
+  }
+}
+
+async function removeDeviceNow(id: string, password: string): Promise<void> {
   const { auth } = await firebase();
   const { reauthenticateWithCredential, EmailAuthProvider } = await import("firebase/auth");
   const user = auth.currentUser;

@@ -9,9 +9,10 @@ const {retireAdmin, findUser} = require("./adminRemoval");
 const {deleteOwnedMedia, leaveSharedMedia} = require("./accountMediaCleanup");
 const mediaTickets = require("./mediaTickets");
 const {allowEmergencyLocation} = require("./staffLocation");
-const {deviceAccount} = require("./accountSessions");
-const {saveSupportConversation, PLAN_CONSULT} = require("./supportGroups");
+const {endTimersWith} = require("./connections");
 const {forgetAccount} = require("./emergencyResponse").internal;
+const {ORGANIZATION_ROLES, deviceAccount, endAccountSessions} = require("./accountSessions");
+const {invalidate} = require("./syncInvalidations");
 const {stripeKey, closeFitnessBilling} = require("./fitnessAiBilling");
 
 // A phone that was signed in can keep writing for up to an hour with the ID token it already has.
@@ -85,33 +86,46 @@ const isOwnTicket = (data, uid) => data.type === "SUPPORT" && data.ownerUid === 
 
 // Takes the deleted account out of chats that other people are still in. Their messages stay readable.
 // Only the account's own support tickets, and chats nobody else is in, are deleted.
-async function releaseConversations(uid) {
+// With `workOnly` it touches only tickets of other people that this account was assigned to.
+async function releaseConversations(uid, {workOnly = false, leaveClosed = false} = {}) {
   const chats = await db.collection("conversations").where("participantIds", "array-contains", uid).get();
   await runInBatches(chats.docs, 10, async (chat) => {
     const data = chat.data();
     const others = data.participantIds.filter((id) => id !== uid);
-    if (isOwnTicket(data, uid) || await noneLeft(others)) {
+    if (workOnly && (data.type !== "SUPPORT" || data.ownerUid === uid || !others.length)) return;
+    if (!workOnly && (isOwnTicket(data, uid) || await noneLeft(others))) {
       await db.recursiveDelete(chat.ref);
       return;
     }
-    const deviceKeys = await chat.ref.collection("deviceKeys").where("uid", "==", uid).get();
-    await Promise.all([
-      ...deviceKeys.docs.map((key) => key.ref.delete()),
-      chat.ref.collection("avatars").doc(uid).delete(), chat.ref.collection("readState").doc(uid).delete(),
-    ]);
-    // A one to one chat is the other person's history too, and a finished ticket is a record: both stay as they are.
-    if ((data.type !== "GROUP" && data.type !== "SUPPORT") || data.closedAt) return;
-    const update = {participantIds: others, updatedAt: FieldValue.serverTimestamp()};
-    for (const field of ["participantUsernames", "roomKeys", "participantPublicKeys", "accountRoomKeys"]) {
-      if (Object.hasOwn(data[field] || {}, uid)) {
-        update[field] = {...data[field]};
-        delete update[field][uid];
+    // Read again in one step, so an old copy never brings back somebody who was removed in the meantime.
+    await db.runTransaction(async (transaction) => {
+      const [current, deviceKeys] = await Promise.all([
+        transaction.get(chat.ref), transaction.get(chat.ref.collection("deviceKeys").where("uid", "==", uid)),
+      ]);
+      const data = current.data();
+      if (!data?.participantIds?.includes(uid)) return;
+      const others = data.participantIds.filter((id) => id !== uid);
+      for (const key of deviceKeys.docs) transaction.delete(key.ref);
+      transaction.delete(chat.ref.collection("avatars").doc(uid));
+      transaction.delete(chat.ref.collection("readState").doc(uid));
+      // A one to one chat is the other person's history too, and a finished ticket is a record: both stay as they are.
+      if ((data.type !== "GROUP" && data.type !== "SUPPORT") || (data.closedAt && !leaveClosed)) return;
+      if (data.closedAt) {
+        transaction.update(chat.ref, {participantIds: others});
+        return;
       }
-    }
-    if (data.type === "GROUP" && data.ownerUid === uid) update.ownerUid = others[0];
-    if (data.staffUid === uid) update.staffUid = "";
-    if (data.adminUid === uid) Object.assign(update, {adminUid: "", supportTag: data.supportOrigin || "SUPPORT"});
-    await chat.ref.update(update);
+      const update = {participantIds: others, updatedAt: FieldValue.serverTimestamp()};
+      for (const field of ["participantUsernames", "roomKeys", "participantPublicKeys", "accountRoomKeys"]) {
+        if (Object.hasOwn(data[field] || {}, uid)) {
+          update[field] = {...data[field]};
+          delete update[field][uid];
+        }
+      }
+      if (data.type === "GROUP" && data.ownerUid === uid) update.ownerUid = others[0];
+      if (data.staffUid === uid) update.staffUid = "";
+      if (data.adminUid === uid) Object.assign(update, {adminUid: "", supportTag: data.supportOrigin || "SUPPORT"});
+      transaction.update(chat.ref, update);
+    });
   });
 }
 
@@ -147,19 +161,22 @@ async function leaveSharedPlans(uid) {
   }));
 }
 
-// Returns escalated plans to their staff conversation when an admin is deleted.
+// Returns escalated plans to their staff member. The admin already left the chat, and everyone else stays in it.
 async function clearAdminAssignments(uid) {
   const escalatedPlans = await db.collection("safetyPlans").where("adminUid", "==", uid).get();
-  await runInBatches(escalatedPlans.docs, 10, async (snapshot) => {
-    const plan = {...snapshot.data(), adminUid: "", adminName: ""};
-    await snapshot.ref.update({adminUid: "", adminName: ""});
-    if (plan.staffUid) {
-      await saveSupportConversation(
-        {...plan, conversationId: plan.consultationConversationId, supportOrigin: PLAN_CONSULT},
-        plan.supportSafeContactUid || "",
-      );
-    }
-  });
+  await runInBatches(escalatedPlans.docs, 10, (snapshot) => snapshot.ref.update({adminUid: "", adminName: ""}));
+}
+
+/** Hands on the open work of somebody who may no longer do it. The account itself stays. */
+async function releaseWork(uid, {leaveClosed = false} = {}) {
+  await releaseConversations(uid, {workOnly: true, leaveClosed});
+  await Promise.all([
+    releaseSupportRequests(uid), clearStaffAssignments(uid), clearAdminAssignments(uid), forgetAccount(uid),
+  ]);
+  const staff = db.collection("safetyStaff").doc(uid);
+  if ((await staff.get()).exists) {
+    await staff.set({available: false, activeCount: 0, clockedOutAt: Date.now()}, {merge: true});
+  }
 }
 
 // Deletes the account's block list, its place in other people's block lists, and unfinished removals.
@@ -168,8 +185,14 @@ async function endedConnectionPaths(uid) {
   const own = db.collection("connectionBlocks").doc(uid);
   await Promise.all([
     db.recursiveDelete(own),
-    deleteQuery(db.collection("connectionCleanups").where("actorUid", "==", uid)),
-    deleteQuery(db.collection("connectionCleanups").where("otherUid", "==", uid)),
+    ...["actorUid", "otherUid"].map(async (field) => {
+      const cleanups = await db.collection("connectionCleanups").where(field, "==", uid).get();
+      await runInBatches(cleanups.docs, 10, (row) => {
+        // Somebody else may still have to hear that nobody will be alerted. The row goes once that is sent.
+        const waiting = Object.keys(row.get("endedTimers") || {}).some((owner) => owner !== uid);
+        return waiting ? row.ref.update({ended: true}) : row.ref.delete();
+      });
+    }),
   ]);
   const owners = await db.collection("connectionBlocks").listDocuments();
   await runInBatches(owners, 25, owner => owner.collection("people").doc(uid).delete());
@@ -273,6 +296,16 @@ async function startDeletion(uid, {usernames, role, callerUid}) {
   return record;
 }
 
+// Closes the open apps of an account that was just disabled, while their push addresses still exist.
+async function closeSessions(uid, role) {
+  const organization = ORGANIZATION_ROLES.includes(role);
+  // Tells the sweep of removed staff to delete the mark on the live map once no ID token is left.
+  if (organization) await db.collection("endedAccounts").doc(uid).set({reason: "deleted", at: Date.now()});
+  await endAccountSessions(uid, {organization, removed: true});
+  // Never blocks the deletion.
+  await invalidate([uid], "account", [uid]).catch(() => {});
+}
+
 /**
  * Every step can run again after a failure. The username row goes last: until then the account stays in the admin
  * list, so an unfinished deletion is visible and can be repeated.
@@ -282,6 +315,7 @@ async function eraseAccount(uid, {target, usernames, role, callerUid}) {
   if (target && role === "ADMIN") await retireAdmin(callerUid, uid);
   // A User keeps their sign-in until the end, because an SOS needs it.
   else if (target && role !== "USER") await auth.updateUser(uid, {disabled: true});
+  if (role !== "USER") await closeSessions(uid, role);
   await closeFitnessBilling(uid);
   const {friendUids, chatPeople} = await startDeletion(uid, {usernames, role, callerUid});
   await deleteEmergencies(uid);
@@ -308,6 +342,7 @@ async function eraseAccount(uid, {target, usernames, role, callerUid}) {
     releaseConversations(uid),
     deletePrivateEntryReferences(uid),
     deleteFriendListReferences(uid),
+    endTimersWith(uid),
     db.recursiveDelete(db.collection("friendLists").doc(uid)),
     ...friendUids.flatMap((id) => ["liveLocationShares", "sharedLocations"].map((name) =>
       db.collection(name).doc(id).collection("recipients").doc(uid).delete())),
@@ -339,10 +374,11 @@ async function eraseAccount(uid, {target, usernames, role, callerUid}) {
     ...usernames.map((username) => deleteQuery(
       db.collection("messageDirectory").doc(username).collection("devices").where("uid", "==", uid))),
     deleteQuery(db.collection("organizationLoginAliases").where("uid", "==", uid)),
-    db.recursiveDelete(db.collection("accountLoginDevices").doc(uid)),
+    // The account's own record stays, because it refuses the ID token that is left.
+    ...["devices", "keys"].map((name) => db.recursiveDelete(deviceAccount(uid).collection(name))),
   ]);
   // The rules refuse chats and push addresses to a session that is older than this mark.
-  await deviceAccount(uid).set({validAfter: Math.floor(runtime.now() / 1000)});
+  await deviceAccount(uid).set({validAfter: Math.floor(runtime.now() / 1000) + 1});
   // Frees the username only after everything else is gone.
   await deleteQuery(db.collection("accountDirectory").where("uid", "==", uid));
   await deletionRef(uid).set({chatPeople, purgeAt: runtime.now() + LATE_WRITES});
@@ -350,7 +386,7 @@ async function eraseAccount(uid, {target, usernames, role, callerUid}) {
 
 // Lets an admin remove one non-protected account and all records that identify it.
 exports.adminDeleteAccount = onCall({
-  secrets: [stripeKey, ...mediaTickets.objectStore.secrets], timeoutSeconds: 540,
+  enforceAppCheck: true, secrets: [stripeKey, ...mediaTickets.objectStore.secrets], timeoutSeconds: 540,
 }, async (request) => {
   const {caller} = await requireAdmin(request);
   const uid = text(request.data?.uid, 128);
@@ -417,3 +453,6 @@ exports.accountDeletionSweep = onSchedule({
 Object.defineProperty(exports, "_test", {
   value: {setNow: (now) => { runtime.now = now; }, LATE_WRITES}, enumerable: false,
 });
+
+// Used by other server modules. index.js deploys only the function above.
+Object.defineProperty(exports, "internal", {value: {releaseWork}, enumerable: false});

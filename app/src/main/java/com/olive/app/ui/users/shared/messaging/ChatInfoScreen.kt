@@ -315,7 +315,8 @@ internal fun ChatInfoDialog(
                                     } else {
                                         "Friend"
                                     }
-                                    else -> conversation.participantUsernames[uid].orEmpty().ifBlank { stringResource(R.string.account) }
+                                    else -> session.knownName(uid, conversation.participantUsernames[uid].orEmpty())
+                                        .ifBlank { stringResource(R.string.account) }
                                 }
                                 if (index > 0) HorizontalDivider(Modifier.padding(start = OliveSpace.lg * 2 + OliveSpace.chapter), color = OliveHairline)
                                 ListItem(

@@ -402,7 +402,8 @@ test("a legacy support ticket with mixed-case usernames can initialize encryptio
   await assertFails(updateDoc(doc(owner, "conversations", id), keys));
   await assert.rejects(call(conversationPrepareKeys, "plan-other", {conversationId: id}));
   const prepared = await call(conversationPrepareKeys, "plan-owner", {conversationId: id});
-  assert.deepEqual(prepared.participantUsernames, {"plan-owner": "plan_owner", "plan-staff": "plan_staff"});
+  assert.equal(prepared.participantUsernames["plan-staff"], "plan_staff");
+  assert.match(prepared.participantUsernames["plan-owner"], /^\d{24}$/);
   await updateDoc(doc(owner, "conversations", id), keys);
   await call(conversationPrepareKeys, "plan-staff", {conversationId: id});
   assert.deepEqual((await reference.get()).get("roomKeys"), keys.roomKeys);

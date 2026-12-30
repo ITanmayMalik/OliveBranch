@@ -4,8 +4,9 @@ const {createHash} = require("node:crypto");
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onDocumentWritten} = require("firebase-functions/v2/firestore");
 const adminClient = require("./firebaseAdminClient");
-const {auth, db, FieldValue} = adminClient;
-const {deviceAccount, requireCurrentSession} = require("./accountSessions");
+const {db, FieldValue} = adminClient;
+const {ORGANIZATION_ROLES, deviceAccount, requireCurrentSession, endAccountSessions} = require("./accountSessions");
+const {isTicketAlias, syncTicketAlias} = require("./ticketAlias");
 const {invalidate} = require("./syncInvalidations");
 
 const RECENT_PASSWORD_MS = 5 * 60_000;
@@ -132,6 +133,10 @@ async function noteChatKey(uid, id, platform, mismatch) {
 async function chatKeyWritten(event) {
   const before = event.data?.before?.exists ? event.data.before.data() : null;
   const after = event.data?.after?.exists ? event.data.after.data() : null;
+  const uid = after?.uid || before?.uid;
+  // The copy that support tickets use follows the real entry and is no device of its own.
+  if (isTicketAlias(uid, event.params.username)) return;
+  if (uid) await syncTicketAlias(uid, {onlyWithTicket: true});
   const id = event.params.deviceId;
   if (!after) {
     // An unanswered warning outlives the key, so a device cannot join and hide again.
@@ -148,6 +153,9 @@ async function chatKeyWritten(event) {
 async function mainChatKeyWritten(event) {
   const before = event.data?.before?.exists ? event.data.before.data() : null;
   const after = event.data?.after?.exists ? event.data.after.data() : null;
+  const uid = after?.uid || before?.uid;
+  if (isTicketAlias(uid, event.params?.username)) return;
+  if (uid) await syncTicketAlias(uid, {onlyWithTicket: true});
   if (!after?.uid || before?.publicKey === after.publicKey) return;
   const id = chatKeyId(after.publicKey);
   if (id) await noteChatKey(after.uid, id, "", false);
@@ -268,8 +276,7 @@ exports.accountDeviceRemove = onCall({timeoutSeconds: 120}, async (request) => {
   }
   const {self, target} = selfAndTarget(await readDevices(uid), request.data);
   // Access ends first. If a later step fails the entry stays listed, and removing it again finishes the work.
-  await deviceAccount(uid).set({validAfter: Math.floor(Date.now() / 1000)}, {merge: true});
-  await auth.revokeRefreshTokens(uid);
+  await endAccountSessions(uid, {organization: ORGANIZATION_ROLES.includes(request.auth.token?.role)});
   // Wakes the removed app while its push address still exists, so it closes the account now. Never blocks the removal.
   await invalidate([uid], "account", [uid]).catch(() => {});
   const keyId = target.keyId;

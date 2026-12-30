@@ -1,16 +1,19 @@
 // Users and support staff: checks who can read or edit a safety plan.
 const {HttpsError} = require("firebase-functions/v2/https");
-const {auth, db} = require("./firebaseAdminClient");
+const {db} = require("./firebaseAdminClient");
 const {text, roleFromUser} = require("./accountPolicy");
+const {ORGANIZATION_ROLES, callerAccount, requireCurrentSession} = require("./accountSessions");
 
 // Authenticates a safety-plan caller and returns only server-trusted identity details.
 async function safetyCaller(request) {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
-  const user = await auth.getUser(request.auth.uid);
-  if (user.disabled) throw new HttpsError("permission-denied", "Account disabled.");
+  const user = await callerAccount(request);
   // Organization privileges come from Admin-issued Auth claims, never from an editable profile or request body.
   const role = roleFromUser(user);
   if (!["USER", "SAFE_CONTACT", "STAFF", "ADMIN"].includes(role)) throw new HttpsError("permission-denied", "Safety plan access is unavailable for this role.");
+  // Never for Users: an ended session must not stop someone who is asking for help.
+  if (ORGANIZATION_ROLES.includes(role) || ORGANIZATION_ROLES.includes(request.auth.token?.role)) {
+    await requireCurrentSession(request);
+  }
   return {uid: user.uid, role, name: text(user.displayName, 120) || ""};
 }
 

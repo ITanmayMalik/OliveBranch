@@ -50,7 +50,7 @@ async function staffWorkloads(staffUids) {
   return workloads;
 }
 
-exports.adminListAccounts = onCall(async (request) => {
+exports.adminListAccounts = onCall({enforceAppCheck: true}, async (request) => {
   await requireAdmin(request);
   const view = ["SUMMARY", "ACCOUNTS", "STAFF"].includes(request.data?.view) ?
     request.data.view : "ACCOUNTS";
@@ -98,7 +98,7 @@ exports.adminListAccounts = onCall(async (request) => {
   return {accounts};
 });
 
-exports.adminCreateAccount = onCall(async (request) => {
+exports.adminCreateAccount = onCall({enforceAppCheck: true}, async (request) => {
   await requireAdmin(request);
   const input = request.data || {};
   const username = normalizedUsername(input.username);

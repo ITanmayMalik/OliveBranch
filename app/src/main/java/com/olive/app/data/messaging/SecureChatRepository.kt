@@ -439,9 +439,13 @@ class SecureChatRepository(
                 }
                 return@runTransaction
             }
+            // In a ticket the owner has a number for a name, so staff never receive the username.
+            val ticketName = if (outgoing.conversationId.startsWith("support-") ||
+                outgoing.conversationId.startsWith("plan-consult-")
+            ) transaction.get(conversation).get("participantUsernames").cloudStringMap()?.get(outgoing.ownerUid) else null
             transaction.set(message, mapOf(
                 "senderUid" to outgoing.ownerUid,
-                "senderUsername" to outgoing.senderUsername,
+                "senderUsername" to (ticketName ?: outgoing.senderUsername),
                 "ciphertext" to outgoing.ciphertext,
                 "deleted" to false,
                 "sentAt" to FieldValue.serverTimestamp(),

@@ -8,7 +8,7 @@ const {
 } = require("@aws-sdk/client-s3");
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const { db, FieldValue } = require("./firebaseAdminClient");
-const { requireCurrentSession } = require("./accountSessions");
+const { ORGANIZATION_ROLES, requireCurrentSession } = require("./accountSessions");
 const { accessLog } = require("./safetyPlanAccessLog");
 const { endedPeople } = require("./connectionState");
 const crypto = require("node:crypto");
@@ -30,8 +30,10 @@ const ticketSeconds = 10 * 60;
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 // Returns the authenticated UID or rejects the callable before any storage operation.
-function caller(request) {
+async function caller(request) {
   if (!request.auth) throw new HttpsError("unauthenticated", "Authentication is required");
+  // Removed staff and admins. Users are not checked, because this also carries the files of an emergency.
+  if (ORGANIZATION_ROLES.includes(request.auth.token?.role)) await requireCurrentSession(request);
   return request.auth.uid;
 }
 
@@ -275,7 +277,7 @@ function publicRecord(snapshot) {
 
 // Creates or recovers an idempotent upload session keyed by the client job id.
 exports.mediaCreateUpload = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const value = uploadRequest(request.data, uid);
   const reference = pendingRef(value.jobId);
   const existing = await reference.get();
@@ -318,7 +320,7 @@ exports.mediaCreateUpload = onCall(options, async (request) => {
 
 // Issues a ten-minute R2 PUT capability URL for one validated part number.
 exports.mediaUploadPartTicket = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const jobId = string(request.data?.jobId, "jobId", 64);
   const partNumber = Number(request.data?.partNumber);
   const value = await ownerPending(jobId, uid);
@@ -344,7 +346,7 @@ exports.mediaUploadPartTicket = onCall(options, async (request) => {
 
 // Finalizes R2 multipart state, verifies the remote byte count, and publishes Firestore metadata.
 exports.mediaCompleteUpload = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const jobId = string(request.data?.jobId, "jobId", 64);
   const value = await ownerPending(jobId, uid);
   const parts = Array.isArray(request.data?.parts) ? request.data.parts : [];
@@ -408,7 +410,7 @@ exports.mediaCompleteUpload = onCall(options, async (request) => {
 
 // Aborts unfinished multipart resources, then removes the callable-only session record.
 exports.mediaAbortUpload = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const jobId = string(request.data?.jobId, "jobId", 64);
   const value = await ownerPending(jobId, uid);
   if (value.mode === "MULTIPART" && value.uploadId) {
@@ -444,7 +446,7 @@ exports.mediaDownloadTicket = onCall(options, async (request) => {
 
 // Owner-only recipient update; ciphertext and encrypted display metadata remain unchanged.
 exports.mediaUpdateAccess = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const mediaId = string(request.data?.mediaId, "mediaId", 64);
   const access = accessRequest(request.data, uid);
   const reference = mediaRef(mediaId);
@@ -553,7 +555,7 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
 
 // Publishes the ciphertext message and grants its current conversation recipients access atomically.
 exports.mediaShareInChat = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const data = request.data;
   const mediaId = string(data?.mediaId, "mediaId", 64);
   const conversationId = string(data?.conversationId, "conversationId", 300);
@@ -745,7 +747,7 @@ Object.defineProperty(exports, "reconcilePlanMediaGrants", {value: reconcilePlan
 
 // Adds key copies for new phones or browsers without changing who may access the document.
 exports.mediaUpdateDeviceKeys = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const mediaId = string(request.data?.mediaId, "mediaId", 64);
   const additions = validateDeviceWrappedKeys(request.data?.deviceWrappedKeys, uid);
   const reference = mediaRef(mediaId);
@@ -767,7 +769,7 @@ exports.mediaUpdateDeviceKeys = onCall(options, async (request) => {
 
 // Changes the owner's evidence label without reading or rewriting encrypted file bytes.
 exports.mediaUpdateEvidence = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const mediaId = string(request.data?.mediaId, "mediaId", 64);
   const evidence = evidenceRequest(request.data);
   const reference = mediaRef(mediaId);
@@ -782,7 +784,7 @@ exports.mediaUpdateEvidence = onCall(options, async (request) => {
 
 // Owner-only deletion that removes the R2 object before deleting its Firestore metadata.
 exports.mediaDelete = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const mediaId = string(request.data?.mediaId, "mediaId", 64);
   const reference = mediaRef(mediaId);
   const snapshot = await reference.get();

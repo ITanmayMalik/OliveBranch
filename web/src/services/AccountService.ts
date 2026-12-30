@@ -307,7 +307,7 @@ export class Accounts {
               const result = await httpsCallable(
                 functions,
                 "resolveOrganizationLogin",
-              )({ identifier: username.trim().toLowerCase(), role });
+              )({ identifier: username.trim().toLowerCase(), role, password });
               user = (
                 await sdk.signInWithEmailAndPassword(
                   auth,
@@ -315,9 +315,16 @@ export class Accounts {
                   password,
                 )
               ).user;
-            } catch {
+            } catch (failure) {
+              const code = (failure as { code?: string })?.code;
+              // Counted alike for known and unknown logins, so neither answer says which ones exist.
+              if (code === "functions/resource-exhausted" || code === "auth/too-many-requests")
+                throw new Error("Too many sign-in attempts. Try again in 15 minutes.");
+              if (code === "functions/unavailable" || code === "auth/network-request-failed")
+                throw new Error("Could not connect. Check your connection and try again.");
+              // The same words for a wrong password and an unknown account, so nobody learns which logins exist.
               throw new Error(
-                "This organization account could not be found. Check the selected role and username or email.",
+                "Sign-in did not work. Check the selected role, the username or email, and the password.",
               );
             }
           } else if (role !== "USER")

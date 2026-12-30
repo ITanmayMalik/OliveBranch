@@ -7,6 +7,14 @@ service firebase.storage {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    // A removed staff member or admin keeps a valid ID token for up to an hour. Others are not looked up.
+    function currentSession() {
+      let account = /databases/(default)/documents/accountLoginDevices/$(request.auth.uid);
+      return !(request.auth.token.get('role', '') in ['STAFF', 'ADMIN'])
+        || !firestore.exists(account)
+        || request.auth.token.get('auth_time', 0) >= firestore.get(account).data.get('validAfter', 0);
+    }
+
     // The release publisher writes versioned APKs and latest.json with Admin SDK credentials.
     // Website visitors can read these public release files but can never replace them.
     match /public/android/{releaseFile=**} {
@@ -53,8 +61,8 @@ service firebase.storage {
       }
       allow create, update: if owner(userId) && request.resource.size <= 250 * 1024 * 1024;
       allow read: if owner(userId)
-        || (request.auth != null && resource.metadata['access_' + request.auth.uid] == 'true')
-        || (request.auth != null && sharedByOwner());
+        || (request.auth != null && resource.metadata['access_' + request.auth.uid] == 'true' && currentSession())
+        || (request.auth != null && sharedByOwner() && currentSession());
       allow delete: if owner(userId);
     }
 

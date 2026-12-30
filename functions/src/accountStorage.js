@@ -2,6 +2,7 @@
 const {HttpsError} = require("firebase-functions/v2/https");
 const {auth, db, bucket, FieldValue} = require("./firebaseAdminClient");
 const {isTemporaryEmail, organizationEmailKey, signInEmail, roleFromUser, text} = require("./accountPolicy");
+const {callerAccount, requireCurrentSession} = require("./accountSessions");
 
 // Stores a private email-to-account lookup for staff and admin sign-in.
 async function saveOrganizationLogin(uid, username, role, email, authEmail = signInEmail(username, role)) {
@@ -86,8 +87,8 @@ async function removeStoredTrigger(uid) {
 
 // Rejects callable requests unless Firebase Auth proves that the caller is an admin.
 async function requireAdmin(request) {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
-  const caller = await auth.getUser(request.auth.uid);
+  const caller = await callerAccount(request);
+  await requireCurrentSession(request);
   const profile = await readProfile(caller.uid);
   if (caller.disabled || roleFromUser(caller, profile) !== "ADMIN") throw new HttpsError("permission-denied", "Admin access is required.");
   return {caller, profile};

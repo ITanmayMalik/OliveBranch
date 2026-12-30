@@ -136,7 +136,7 @@ async function setStaffAvailability(staffUid, available) {
 }
 
 /** Lets staff read, start, extend, or end their own shift. */
-exports.staffShift = onCall({invoker: "public"}, async request => {
+exports.staffShift = onCall({enforceAppCheck: true, invoker: "public"}, async request => {
   const caller = await safetyCaller(request);
   if (caller.role !== "STAFF") throw new HttpsError("permission-denied", "Staff only.");
   const action = request.data?.action;
@@ -265,7 +265,7 @@ async function requestNewStaff(reference, caller) {
 }
 
 /** Lets the ticket owner wait for clocked-out staff or ask for someone new, now or later. */
-exports.conversationStaffChoice = onCall({invoker: "public"}, async request => {
+exports.conversationStaffChoice = onCall({enforceAppCheck: true, invoker: "public"}, async request => {
   const caller = await safetyCaller(request);
   const {conversationId, action} = request.data || {};
   if (typeof conversationId !== "string" ||

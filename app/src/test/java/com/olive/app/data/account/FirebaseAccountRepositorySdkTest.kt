@@ -220,7 +220,7 @@ class FirebaseAccountRepositorySdkTest {
             `when`(token.claims).thenReturn(mapOf("role" to "STAFF"), emptyMap())
             `when`(f.user.getIdToken(false)).thenReturn(Tasks.forResult(token))
             assertEquals(identity, f.repository.authenticate(identity.username, password, AccountRole.STAFF))
-            verify(resolver).call(mapOf("identifier" to identity.username, "role" to "STAFF"))
+            verify(resolver).call(mapOf("identifier" to identity.username, "role" to "STAFF", "password" to password))
             verify(aliasRefresh).call()
 
             val safeContact = AccountPolicy.signInEmail(identity.username, AccountRole.SAFE_CONTACT)

@@ -80,6 +80,16 @@ export interface Conversation {
   lastSenderUid?: string;
 }
 
+/**
+ * In a ticket the server replaces the owner's username with a number, so staff never receive it. People who know the
+ * owner still see the name that they know.
+ */
+export function knownName(uid: string, stored: string, current: Identity, friends: readonly Friend[]): string {
+  if (!/^\d{24}$/.test(stored)) return stored;
+  return uid === current.uid ? current.username
+    : friends.find((friend) => friend.friendUid === uid)?.friendUsername ?? "Chat member";
+}
+
 export function chatSenderName(
   conversation: Conversation, message: Pick<Message, "senderUid" | "senderUsername">, viewerRole: Identity["role"],
   formerStaffUids?: ReadonlySet<string>,
@@ -691,6 +701,7 @@ export async function sendMessage(
   current: Identity,
   text: string,
   key: CryptoKey,
+  chat?: Pick<Conversation, "participantUsernames">,
 ) {
   const body = text.trim().replace(/\r\n/g, "\n");
   if (!body || body.length > 2000)
@@ -702,7 +713,7 @@ export async function sendMessage(
   const batch = writeBatch(db);
   batch.set(message, {
     senderUid: current.uid,
-    senderUsername: current.username.toLowerCase(),
+    senderUsername: chat?.participantUsernames[current.uid] || current.username.toLowerCase(),
     ciphertext,
     deleted: false,
     sentAt: serverTimestamp(),

@@ -1,6 +1,6 @@
 // Users and staff: opens regular support tickets and sends FCM alerts for conversation updates.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
-const {onDocumentWritten} = require("firebase-functions/v2/firestore");
+const {onDocumentWritten, onDocumentCreated} = require("firebase-functions/v2/firestore");
 const {db, messaging, FieldValue} = require("./firebaseAdminClient");
 const {listEveryUser, readProfile} = require("./accountStorage");
 const {staffEligible, chooseStaff} = require("./safetyPlanPolicy");
@@ -8,6 +8,7 @@ const {safetyCaller} = require("./safetyPlanAccess");
 const {saveSupportConversation, supportConversationId, SUPPORT, eligibleStaffCandidates} =
   require("./supportGroups");
 const {reserveSupportTicketNumber} = require("./supportTicketNumbers");
+const {ticketAlias} = require("./ticketAlias");
 
 const STALE_FCM_CODES = new Set([
   "messaging/registration-token-not-registered",
@@ -67,7 +68,7 @@ async function candidates() {
 }
 
 // Starts or cancels a user's regular support ticket independently of consultations.
-exports.staffSupportRequest = onCall({invoker: "public"}, async request => {
+exports.staffSupportRequest = onCall({enforceAppCheck: true, invoker: "public"}, async request => {
   const caller = await safetyCaller(request);
   const action = request.data?.action;
   if (caller.role !== "USER" || !["request", "stop"].includes(action)) {
@@ -127,7 +128,7 @@ exports.staffSupportRequest = onCall({invoker: "public"}, async request => {
       activeCount: (selected.activeCount || 0) + 1,
     }, {merge: true});
     const created = {
-      ownerUid: caller.uid, ownerName: caller.name, requested: true,
+      ownerUid: caller.uid, requested: true,
       staffUid: selected?.uid || "", staffName: selected?.name || "",
       adminUid: "", adminName: "", supportOrigin: SUPPORT,
       requestSource: "SUPPORT_BUTTON", sourceConversationId: newConversationId,
@@ -138,6 +139,24 @@ exports.staffSupportRequest = onCall({invoker: "public"}, async request => {
     return created;
   });
   return {ticket};
+});
+
+// Older apps still sign the owner's messages with their username. Staff must not keep it.
+exports.hideTicketOwnerName = onDocumentCreated({
+  document: "conversations/{conversationId}/messages/{messageId}", retry: true,
+}, async event => {
+  const {conversationId} = event.params;
+  const senderUid = event.data?.get("senderUid");
+  if (!senderUid || !/^(support|plan-consult)-/.test(conversationId)) return;
+  const alias = ticketAlias(senderUid);
+  if (event.data.get("senderUsername") === alias) return;
+  const chat = await db.collection("conversations").doc(conversationId).get();
+  if (chat.get("type") === "SUPPORT" && chat.get("ownerUid") === senderUid) {
+    await event.data.ref.update({senderUsername: alias}).catch(error => {
+      // The ticket was deleted in the meantime.
+      if (error?.code !== 5) throw error;
+    });
+  }
 });
 
 // Sends data-only FCM notifications for assignments, clock-outs, messages, and completed plans.

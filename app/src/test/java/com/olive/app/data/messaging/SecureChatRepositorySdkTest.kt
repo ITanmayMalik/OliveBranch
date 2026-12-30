@@ -75,6 +75,18 @@ class SecureChatRepositorySdkTest {
     }
 
     @Test
+    fun aTicketMessageCarriesTheNameThatTheServerGaveItsOwner() = runBlocking<Unit> {
+        val key = EncryptionUtils.generateSymmetricKey()
+        val alias = "123456789012345678901234"
+        transport.records["conversations/support-owner-1"] = mapOf(
+            "participantIds" to listOf("owner", "staff"), "participantUsernames" to mapOf("owner" to alias, "staff" to "staff_name"),
+        )
+        repository.send("support-owner-1", AccountIdentity("owner", "owner_fixture"), "Private sample", key)
+        val saved = transport.records.filterKeys { it.startsWith("conversations/support-owner-1/messages/") }.values.single()
+        assertEquals(alias, saved["senderUsername"])
+    }
+
+    @Test
     fun senderCanUnsendTheirOwnMessageWithoutAlteringTheEarlierMessages() = runBlocking<Unit> {
         val key = EncryptionUtils.generateSymmetricKey()
         repository.send("chat", AccountIdentity("owner", "owner_fixture"), "First sample", key)

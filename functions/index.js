@@ -11,6 +11,7 @@ exports.createPublicAccount = publicAccounts.createPublicAccount;
 exports.syncAccountSummary = publicAccounts.syncAccountSummary;
 Object.assign(exports, require("./src/organizationAccounts"));
 Object.assign(exports, require("./src/accountDeletion"));
+Object.assign(exports, require("./src/removedStaff"));
 Object.assign(exports, require("./src/opaqueRecovery"));
 Object.assign(exports, require("./src/safetyPlans"));
 Object.assign(exports, require("./src/safetyConsultations"));
@@ -34,6 +35,7 @@ exports.supportQueueSweep = supportQueue.supportQueueSweep;
 const supportTicketRepair = require("./src/supportTicketRepair");
 exports.conversationPrepareKeys = supportTicketRepair.conversationPrepareKeys;
 exports.supportTicketsPrepare = supportTicketRepair.supportTicketsPrepare;
+exports.ticketOwnerNamesSweep = supportTicketRepair.ticketOwnerNamesSweep;
 Object.assign(exports, require("./src/mediaTickets"));
 const emergencies = require("./src/emergencyReports");
 for (const [name, handler] of Object.entries(emergencies)) {

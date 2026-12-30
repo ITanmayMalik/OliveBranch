@@ -1026,7 +1026,8 @@ internal fun resolveIncomingCaller(
     currentUid: String,
 ): VoipInvitation? {
     val callerUsername = conversations.firstOrNull { conversation ->
-        invitation.callerId in conversation.participantIds && currentUid in conversation.participantIds
+        // Tickets have no calls, and their owner has a number for a name in them.
+        conversation.type != "SUPPORT" && invitation.callerId in conversation.participantIds && currentUid in conversation.participantIds
     }?.participantUsernames?.get(invitation.callerId).orEmpty()
     return invitation.copy(name = callerUsername).takeIf { callerUsername.isNotBlank() }
 }

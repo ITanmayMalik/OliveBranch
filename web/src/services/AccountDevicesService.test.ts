@@ -31,7 +31,7 @@ vi.mock("firebase/auth", () => ({
   EmailAuthProvider: { credential: (email: string, password: string) => ({ email, password }) },
 }));
 
-import { browserName, listDevices, recordThisBrowser, removeDevice, SignedOutError } from "./AccountDevicesService";
+import { accountClosed, browserName, listDevices, recordThisBrowser, removeDevice, SignedOutError } from "./AccountDevicesService";
 
 const fail = (code: string) => Object.assign(new Error(code), { code });
 const names = () => mocks.calls.map((call) => call.name);
@@ -43,6 +43,21 @@ beforeEach(() => {
 });
 
 describe("account devices", () => {
+  it("knows a removed account, but not while this browser removes a device itself", async () => {
+    expect(await accountClosed()).toBe(false);
+    for (const code of ["auth/user-disabled", "auth/user-not-found", "auth/user-token-expired"]) {
+      mocks.user = { uid: "u1", email: "one@staff.olive.invalid", getIdToken: async () => { throw fail(code); } };
+      expect(await accountClosed()).toBe(true);
+    }
+    mocks.user = { uid: "u1", email: "one@staff.olive.invalid", getIdToken: async () => { throw fail("auth/network-request-failed"); } };
+    expect(await accountClosed()).toBe(false);
+    mocks.user = { uid: "u1", email: "one@staff.olive.invalid", getIdToken: async () => "token" };
+    let during: Promise<boolean> | undefined;
+    mocks.answers.set("accountDeviceRemove", () => { during = accountClosed(); });
+    await removeDevice("d2", "Pass123!");
+    expect(await during).toBe(false);
+  });
+
   it("names the browser and never makes a chat key just to report one", async () => {
     expect(browserName("Mozilla/5.0 (Windows NT 10.0) Chrome/140 Safari/537 Edg/140")).toBe("Edge on Windows");
     expect(browserName("Mozilla/5.0 (Linux; Android 15) Chrome/140 Mobile Safari/537")).toBe("Chrome on Android");
