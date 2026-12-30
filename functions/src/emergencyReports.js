@@ -180,32 +180,82 @@ exports.emergencyUploadCompleted = onDocumentWritten(
   {document: "mediaUploads/{jobId}", retry: true}, event => linkReport(event.params.jobId),
 );
 
-exports.notifyEmergency = onDocumentCreated(
-  {document: "emergencyReports/{id}", retry: true},
-  async event => {
-    // Auth records determine recipients, including admins absent from the directory cache.
-    let pageToken;
-    do {
-      const page = await auth.listUsers(1000, pageToken);
-      for (const user of page.users) {
-        if (user.disabled || user.customClaims?.role !== "ADMIN") continue;
-        const devices = await db.collection("notificationTokens").doc(user.uid).collection("devices").get();
-        const tokens = devices.docs.map(doc => doc.get("token")).filter(token => typeof token === "string" && token);
-        for (let offset = 0; offset < tokens.length; offset += 500) {
-          const result = await messaging.sendEachForMulticast({
-            tokens: tokens.slice(offset, offset + 500),
-            data: {type: "emergency", recipientId: user.uid, emergencyId: event.params.id},
-            android: {priority: "high"},
-          });
-          if (result.responses.some(response => !response.success && ![
-            "messaging/registration-token-not-registered", "messaging/invalid-registration-token",
-          ].includes(response.error?.code))) throw new Error("Emergency notification delivery needs retry");
-        }
+const DEAD_TOKENS = new Set([
+  "messaging/registration-token-not-registered", "messaging/invalid-registration-token",
+]);
+
+/**
+ * Pushes one alert to the admin phones that have not received it yet, and returns the phones that were finished.
+ * Each phone is named "adminUid/deviceId", so no notification token is copied into the delivery record.
+ */
+async function pushToAdmin(uid, emergencyId, delivered) {
+  const devices = await db.collection("notificationTokens").doc(uid).collection("devices").get();
+  const waiting = devices.docs
+    .map(doc => ({key: `${uid}/${doc.id}`, token: doc.get("token")}))
+    .filter(({key, token}) => typeof token === "string" && token && !delivered.has(key));
+  const finished = [];
+  let failed = 0;
+  for (let offset = 0; offset < waiting.length; offset += 500) {
+    const batch = waiting.slice(offset, offset + 500);
+    try {
+      const result = await messaging.sendEachForMulticast({
+        tokens: batch.map(device => device.token),
+        data: {type: "emergency", recipientId: uid, emergencyId},
+        android: {priority: "high"},
+      });
+      result.responses.forEach((response, index) => {
+        // A phone that no longer exists can never succeed, so it is not tried again.
+        if (response.success || DEAD_TOKENS.has(response.error?.code)) finished.push(batch[index].key);
+        else failed++;
+      });
+    } catch {
+      failed += batch.length;
+    }
+  }
+  return {finished, failed};
+}
+
+/** Tries every enabled admin before reporting a failure, so one bad phone never holds back another admin. */
+async function notifyEmergency(event) {
+  const emergencyId = event.params.id;
+  const report = await db.collection("emergencyReports").doc(emergencyId).get();
+  // A late retry must not raise an alarm for a request that was already resolved or removed.
+  if (!report.exists || report.get("resolvedAt")) return;
+  const record = db.collection("emergencyPushes").doc(emergencyId);
+  const saved = await record.get();
+  const delivered = new Set((saved.exists && saved.get("delivered")) || []);
+  const finished = [];
+  let failed = 0;
+  let listError = null;
+  let pageToken;
+  do {
+    let page;
+    try {
+      // Auth records determine recipients, including admins absent from the directory cache.
+      page = await auth.listUsers(1000, pageToken);
+    } catch (error) {
+      listError = error;
+      break;
+    }
+    const admins = page.users.filter(user => !user.disabled && user.customClaims?.role === "ADMIN");
+    const results = await Promise.allSettled(admins.map(user => pushToAdmin(user.uid, emergencyId, delivered)));
+    for (const result of results) {
+      if (result.status === "rejected") {
+        failed++;
+        continue;
       }
-      pageToken = page.pageToken;
-    } while (pageToken);
-  },
-);
+      finished.push(...result.value.finished);
+      failed += result.value.failed;
+    }
+    pageToken = page.pageToken;
+  } while (pageToken);
+  if (!failed && !listError) return;
+  // Saved only when a retry is needed. If this write fails, phones may ring twice, which is safer than not at all.
+  if (finished.length) await record.set({delivered: [...delivered, ...finished]});
+  throw listError || new Error(`Emergency notification delivery needs retry for ${failed} destination(s)`);
+}
+
+exports.notifyEmergency = onDocumentCreated({document: "emergencyReports/{id}", retry: true}, notifyEmergency);
 
 // Emergency access is independent of conversation or safety-plan grants and uses the existing recovery service.
 exports.canReadEmergencyMedia = async (value, uid, mediaId) => {

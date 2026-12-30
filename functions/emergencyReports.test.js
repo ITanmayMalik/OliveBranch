@@ -8,6 +8,7 @@ const jobId = "22222222-2222-4222-8222-222222222222";
 function fixture() {
   const records = new Map();
   const deliveries = [];
+  const failures = new Map();
   let caller = {uid: "owner", role: "USER", name: "Test user"};
   const users = new Map([
     ["admin", {uid: "admin", customClaims: {role: "ADMIN"}}],
@@ -22,6 +23,7 @@ function fixture() {
     doc: key => ({
       id: key, path: `${prefix}/${key}`,
       get: async () => snapshot({id: key, path: `${prefix}/${key}`}),
+      set: async value => { records.set(`${prefix}/${key}`, value); },
       collection: name => collection(`${prefix}/${key}/${name}`),
     }),
     get: async () => ({docs: [...records.keys()].filter(key => key.startsWith(`${prefix}/`))
@@ -48,7 +50,11 @@ function fixture() {
       auth: {getUser: async uid => users.get(uid), listUsers: async () => ({users: [...users.values()]})},
       messaging: {sendEachForMulticast: async message => {
         deliveries.push(message);
-        return {responses: message.tokens.map(() => ({success: true}))};
+        return {responses: message.tokens.map(token => {
+          const code = failures.get(token);
+          if (code === "throw") throw new Error("FCM unavailable");
+          return code ? {success: false, error: {code}} : {success: true};
+        })};
       }},
     },
   };
@@ -59,7 +65,7 @@ function fixture() {
   )(
     name => { assert.ok(imports[name], name); return imports[name]; }, api,
   );
-  return {api, records, deliveries, users, setCaller: value => { caller = value; }};
+  return {api, records, deliveries, failures, users, setCaller: value => { caller = value; }};
 }
 
 test("emergency start is owner-idempotent and rejects other users and organization callers", async () => {
@@ -117,12 +123,70 @@ test("all enabled admins receive private FCM alerts; staff and disabled admins d
   const f = fixture();
   f.users.set("admin2", {uid: "admin2", customClaims: {role: "ADMIN"}});
   for (const uid of f.users.keys()) f.records.set(`notificationTokens/${uid}/devices/phone`, {token: `token-${uid}`});
+  f.records.set(`emergencyReports/${id}`, {ownerUid: "owner"});
   await f.api.notifyEmergency({params: {id}});
   assert.deepEqual(f.deliveries.map(message => message.data.recipientId).sort(), ["admin", "admin2"]);
   for (const message of f.deliveries) {
     assert.deepEqual(Object.keys(message.data).sort(), ["emergencyId", "recipientId", "type"]);
     assert.equal(message.android.priority, "high");
   }
+});
+
+function pushFixture(admins) {
+  const f = fixture();
+  f.users.delete("admin");
+  f.records.set(`emergencyReports/${id}`, {ownerUid: "owner"});
+  for (const uid of admins) {
+    f.users.set(uid, {uid, customClaims: {role: "ADMIN"}});
+    f.records.set(`notificationTokens/${uid}/devices/phone`, {token: `token-${uid}`});
+  }
+  return f;
+}
+const reached = f => f.deliveries.map(message => message.data.recipientId).sort();
+
+for (const failure of ["messaging/internal-error", "messaging/invalid-argument", "throw"]) {
+  test(`a failing admin phone (${failure}) never blocks other admins and only it is retried`, async () => {
+    const f = pushFixture(["a1", "a2", "a3"]);
+    f.failures.set("token-a1", failure);
+    await assert.rejects(f.api.notifyEmergency({params: {id}}), /needs retry/);
+    assert.deepEqual(reached(f), ["a1", "a2", "a3"]);
+    assert.equal(JSON.stringify([...f.records.get(`emergencyPushes/${id}`).delivered]).includes("token-"), false);
+
+    f.deliveries.length = 0;
+    await assert.rejects(f.api.notifyEmergency({params: {id}}), /needs retry/);
+    assert.deepEqual(reached(f), ["a1"]);
+
+    f.deliveries.length = 0;
+    f.failures.clear();
+    await f.api.notifyEmergency({params: {id}});
+    assert.deepEqual(reached(f), ["a1"]);
+  });
+}
+
+test("one failing phone does not stop the same admin's other phone, which is not alerted twice", async () => {
+  const f = pushFixture(["a1"]);
+  f.records.set("notificationTokens/a1/devices/tablet", {token: "token-tablet"});
+  f.failures.set("token-a1", "messaging/internal-error");
+  await assert.rejects(f.api.notifyEmergency({params: {id}}), /needs retry/);
+  f.deliveries.length = 0;
+  f.failures.clear();
+  await f.api.notifyEmergency({params: {id}});
+  assert.deepEqual(f.deliveries.map(message => [...message.tokens]), [["token-a1"]]);
+});
+
+test("phones that no longer exist are not retried", async () => {
+  const f = pushFixture(["a1", "a2"]);
+  f.failures.set("token-a1", "messaging/registration-token-not-registered");
+  await f.api.notifyEmergency({params: {id}});
+  assert.deepEqual(reached(f), ["a1", "a2"]);
+  assert.equal(f.records.has(`emergencyPushes/${id}`), false);
+});
+
+test("a late retry is silent once the emergency is resolved", async () => {
+  const f = pushFixture(["a1"]);
+  f.records.set(`emergencyReports/${id}`, {ownerUid: "owner", resolvedAt: 100});
+  await f.api.notifyEmergency({params: {id}});
+  assert.equal(f.deliveries.length, 0);
 });
 
 test("only admins can resolve an emergency; retries retain the first resolver and report", async () => {
