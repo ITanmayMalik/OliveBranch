@@ -24,7 +24,9 @@ import com.olive.app.ui.shared.*
 import com.olive.app.ui.users.safecontact.SharedEntryViewer
 import com.olive.app.ui.users.shared.camera.CameraScreen
 import com.olive.app.ui.users.shared.messaging.MessagesScreen
+import com.olive.app.ui.users.shared.messaging.StaffWaitNotice
 import com.olive.app.ui.users.shared.messaging.newestStaffTicket
+import com.olive.app.ui.users.shared.messaging.unansweredSince
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.safetyplan.*
 import com.olive.app.ui.users.shared.walkthrough.SafeWalkthroughScreen
@@ -179,6 +181,11 @@ private fun StaffHelpScreen(session: SessionViewModel) {
                 enabled = controller.saving == 0,
                 modifier = Modifier.fillMaxWidth().heightIn(min = OliveSpace.control).testTag("cancel_staff_help"),
             ) { Text(stringResource(R.string.support_cancel_staff_request)) }
+        }
+        // With staff assigned, the chat itself knows whether they answered.
+        val openedAt = remember { System.currentTimeMillis() }
+        if (newest?.staffUid.isNullOrBlank() && controller.staffUid.isBlank()) {
+            StaffWaitNotice(session, newest?.let { unansweredSince(it, emptyList()) }?.takeIf { it > 0L } ?: openedAt)
         }
         // Plain hint lines, so nothing here looks tappable.
         OliveHint(

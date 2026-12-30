@@ -443,6 +443,7 @@ internal fun ChatConversation.toCacheJson() = JSONObject().apply {
     put("closedAt", closedAt)
     put("staffClockedOutAt", staffClockedOutAt)
     put("staffHandoverChoice", staffHandoverChoice)
+    put("createdAt", createdAt)
 }
 
 /**
@@ -476,6 +477,7 @@ internal fun conversationFromCacheJson(value: JSONObject): ChatConversation {
         closedAt = value.optLong("closedAt"),
         staffClockedOutAt = value.optLong("staffClockedOutAt"),
         staffHandoverChoice = value.optString("staffHandoverChoice"),
+        createdAt = value.optLong("createdAt"),
     )
 }
 

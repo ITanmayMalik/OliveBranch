@@ -362,8 +362,14 @@ internal class StaffShiftController(
     fun resumeKeySharing() {
         if (runtime.localMode) return
         val uid = runtime.coverAccountId ?: return
+        // Staff may join a waiting ticket at any time, and then need the key as well.
         runtime.state.conversations.filter {
-            it.ownerUid == uid && runtime.messageReadState.getBoolean(pendingKey(uid, it.id), false)
+            it.ownerUid == uid && it.type == "SUPPORT" && it.closedAt == 0L && it.staffUid.isBlank() &&
+                !runtime.messageReadState.getBoolean(pendingKey(uid, it.id), false)
+        }.forEach { setKeyPending(it.id, true) }
+        runtime.state.conversations.filter {
+            it.ownerUid == uid && it.staffUid.isNotBlank() &&
+                runtime.messageReadState.getBoolean(pendingKey(uid, it.id), false)
         }.forEach { conversation ->
             runtime.scope.launch {
                 val shared = runtime.conversationActions.shareRoomKeyWithMembers(conversation.id)

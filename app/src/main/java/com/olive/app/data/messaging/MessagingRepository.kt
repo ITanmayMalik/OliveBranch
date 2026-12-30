@@ -449,6 +449,7 @@ class MessagingRepository(
             row.getTimestamp("closedAt")?.toDate()?.time ?: 0L,
             (row.get("staffClockedOutAt") as? Number)?.toLong() ?: 0L,
             row.getString("staffHandoverChoice").orEmpty(),
+            row.getTimestamp("createdAt")?.toDate()?.time ?: 0L,
         )
     }
 

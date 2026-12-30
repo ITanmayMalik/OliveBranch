@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   sendMessage: vi.fn(async (..._args: unknown[]) => {}),
   unsendMessage: vi.fn(async (..._args: unknown[]) => {}),
   removeTicketFriend: vi.fn(async (..._args: unknown[]) => {}),
+  requestStaffForChat: vi.fn(async (..._args: unknown[]) => "support-new"),
   createFriendInvite: vi.fn(async (..._args: unknown[]) => ({ code: "", link: "", expiresAt: 0 })),
   activeFriendInvite: vi.fn(async (..._args: unknown[]): Promise<{ code: string; link: string; expiresAt: number } | null> => null),
   claimFriendInvite: vi.fn(async (..._args: unknown[]) => ({ username: "" })),
@@ -83,6 +84,7 @@ vi.mock("../../../services/MessagingService", async () => {
     sendMessage: (...args: unknown[]) => mocks.sendMessage(...args),
     unsendMessage: (...args: unknown[]) => mocks.unsendMessage(...args),
     removeTicketFriend: (...args: unknown[]) => mocks.removeTicketFriend(...args),
+    requestStaffForChat: (...args: unknown[]) => mocks.requestStaffForChat(...args),
   };
 });
 
@@ -419,6 +421,31 @@ describe("FriendsAndMessagesPage, FriendInviteControls, and VoiceMessages", () =
     expect(info.textContent).toContain("user_oneYou");
     expect(info.textContent).toContain("photo.jpg");
     expect(info.textContent).toContain("MyNote");
+  });
+
+  it("requests staff from a private chat in a new ticket, and never from a ticket", async () => {
+    const setRequestedConversation = vi.fn();
+    mocks.subscribeConversations.mockImplementation(async (_uid, cb) => {
+      (cb as (c: Conversation[]) => void)([dmConv, ticketConv]);
+      return () => {};
+    });
+    renderWithSession(<Messages />, { setRequestedConversation });
+    await waitFor(() => expect(screen.getByRole("button", { name: /Hello/ })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: /Hello/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Chat info" }));
+    mocks.requestStaffForChat.mockRejectedValueOnce(Object.assign(new Error("x"), { code: "functions/failed-precondition" }));
+    fireEvent.click(screen.getByRole("button", { name: "Request staff" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("No staff member is free right now");
+    expect(setRequestedConversation).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Request staff" }));
+    await waitFor(() => expect(setRequestedConversation).toHaveBeenCalledWith({ id: "support-new", uid: "uid-1" }));
+    expect(mocks.requestStaffForChat).toHaveBeenLastCalledWith("dm-1");
+    expect(screen.queryByRole("dialog", { name: "Chat info" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Ticket chats" }));
+    fireEvent.click(screen.getByRole("button", { name: /Support Ticket #12/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Chat info" }));
+    expect(screen.queryByRole("button", { name: "Request staff" })).toBeNull();
   });
 
   it("writes short initials, times and day labels", () => {

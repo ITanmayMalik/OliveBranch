@@ -44,9 +44,12 @@ import {
   categoryOfTicket as categoryOf,
   filterSupportTickets,
   roleConversationsForInbox,
+  sortByLongestWait,
   visibleCategoriesForRole,
+  waitLabel,
   type TicketCategory,
 } from "./OrganizationSupportModel";
+import { useTicketWaits } from "./useTicketWaits";
 
 const noMessages: Message[] = [];
 // Each kind of ticket keeps one badge shape and chip colour.
@@ -160,15 +163,18 @@ export default function OrganizationSupportInbox() {
     };
   }, [roomScope, deviceKeyAvailable]);
 
+  const waits = useTicketWaits(conversations);
   const visible = useMemo(
-    () =>
-      filterSupportTickets(
+    () => {
+      const tickets = filterSupportTickets(
         conversations,
         identity?.role,
         category,
         showArchived,
-      ),
-    [conversations, identity?.role, category, showArchived],
+      );
+      return showArchived ? tickets : sortByLongestWait(tickets, waits.since);
+    },
+    [conversations, identity?.role, category, showArchived, waits.since],
   );
   const roleTickets = useMemo(
     () => roleConversationsForInbox(conversations, identity?.role),
@@ -254,6 +260,7 @@ export default function OrganizationSupportInbox() {
             })}
           </div>
         )}
+        {!showArchived && visible.length > 1 && <p className="help-note">Longest wait first</p>}
         {visible.length === 0 ? (
           <Empty
             icon={MessageCircle}
@@ -295,6 +302,7 @@ export default function OrganizationSupportInbox() {
                   </small>
                   <strong>{messaging.conversationName(item, identity)}</strong>
                   <span>{item.lastMessage || "New conversation"}</span>
+                  {!item.closedAt && <span className="organization-ticket-wait">{waitLabel(waits.since[item.id], waits.now)}</span>}
                 </span>
                 <ChevronRight size={18} aria-hidden="true" />
               </button>

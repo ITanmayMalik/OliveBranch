@@ -36,6 +36,7 @@ import {
 } from "../../../components/BlurredDocumentPreview";
 import { sharedMessage, type SharedMessage } from "./SharedMessageContent";
 import { StaffClockedOutPopup, StaffHandoverBar } from "./StaffHandover";
+import { SupportWaitNotice, unansweredSince } from "./SupportWait";
 import { useChatDeviceKey, useChatTimeline, useMembershipHistory } from "../useChatTimeline";
 import { useDecryptedFile } from "../useDecryptedFile";
 import { useWalkthroughAction } from "./WalkthroughCoachmark";
@@ -241,6 +242,8 @@ function Inbox({ example }: { example: boolean }) {
   const [infoFor, setInfoFor] = useState<string>();
   const [ending, setEnding] = useState<ConnectionRequest | null>(null);
   const [showBlocked, setShowBlocked] = useState(false);
+  const [requestingStaff, setRequestingStaff] = useState(false);
+  const [staffRequestError, setStaffRequestError] = useState("");
   const timeline = useChatTimeline(conversation?.id, identity?.uid, rows);
   const [managingTicket, setManagingTicket] = useState<string>();
   const [removingTicketFriend, setRemovingTicketFriend] = useState(false);
@@ -418,6 +421,24 @@ function Inbox({ example }: { example: boolean }) {
     setInfoFor(undefined);
     setEnding({ person: other, block });
   };
+  const canRequestStaff = conversation?.type === "DIRECT" && !conversation.closedAt &&
+    conversation.participantIds.length >= 2 && (identity.role === "USER" || identity.role === "SAFE_CONTACT");
+  // Only the new ticket opens. The private chat stays as it is.
+  const requestStaff = async (conversationId: string) => {
+    setRequestingStaff(true);
+    setStaffRequestError("");
+    try {
+      const id = await messaging.requestStaffForChat(conversationId);
+      setInfoFor(undefined);
+      session.setRequestedConversation({ id, uid: identity.uid });
+    } catch (error) {
+      setStaffRequestError((error as { code?: string })?.code === "functions/failed-precondition"
+        ? "No staff member is free right now. Nothing was sent. You can try again later."
+        : "Could not request staff. Check your connection and try again.");
+    } finally {
+      setRequestingStaff(false);
+    }
+  };
   const formerStaff = messaging.formerStaffUids(timeline);
   const sharedItems = timeline.flatMap((item) => {
     const shared = item.kind === "message" && !item.message.deleted ? sharedMessage(item.message.body) : null;
@@ -561,7 +582,8 @@ function Inbox({ example }: { example: boolean }) {
               name={messaging.conversationName(conversation, identity)}
               subtitle={conversation.type === "SUPPORT" ? "Support conversation"
                 : conversation.participantIds.length > 2 ? "Group chat" : "Direct message"}
-              onBack={() => setConversation(null)} onInfo={() => setInfoFor(conversation.id)}>
+              onBack={() => setConversation(null)}
+              onInfo={() => { setStaffRequestError(""); setInfoFor(conversation.id); }}>
               {ownsOpenTicket && (
                 <Button type="button" variant="outline"
                   onClick={() => setManagingTicket(isManagingTicket ? undefined : conversation.id)}>
@@ -671,6 +693,10 @@ function Inbox({ example }: { example: boolean }) {
               <div ref={messageEnd} />
             </ChatLog>
             <StaffHandoverBar conversation={conversation} identity={identity} />
+            {/* Before the chat is open its messages are unknown, and a wait could be shown that is not there. */}
+            {ownsOpenTicket && (roomKey || conversation.participantIds.length < 2) && (
+              <SupportWaitNotice key={conversation.id} since={unansweredSince(conversation, rows)} />
+            )}
             {!conversation.closedAt && (
               <ChatComposer draft={draft} onChange={setDraft}
                 disabled={session.busy || !draft.trim() || !roomKey || conversation.participantIds.length < 2}
@@ -732,6 +758,17 @@ function Inbox({ example }: { example: boolean }) {
                 })}
               </ul>
             </section>
+            {canRequestStaff && (
+              <section>
+                <h3>Staff support</h3>
+                <p>Opens a separate support chat with everyone in this chat. Staff cannot see the messages here.</p>
+                <Button type="button" variant="outline" disabled={requestingStaff}
+                  onClick={() => void requestStaff(conversation.id)}>
+                  <HeartHandshake size={18} aria-hidden="true" /> {requestingStaff ? "Requesting staff…" : "Request staff"}
+                </Button>
+                {staffRequestError && <p role="alert" className="form-error">{staffRequestError}</p>}
+              </section>
+            )}
             <section>
               <h3>Shared items</h3>
               {sharedItems.length ? (

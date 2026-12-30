@@ -607,6 +607,23 @@
 .staff-handover-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .staff-handover > :is(.staff-handover-actions, .form-error) { grid-column: 1 / -1; }
 
+.support-wait {
+  display: grid;
+  gap: var(--space-8);
+  margin: var(--space-8) var(--space-16) 0;
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--white);
+  color: var(--ink);
+  font-size: var(--text-16);
+  line-height: var(--line-16);
+}
+.support-wait p { margin: 0; }
+.support-wait-lines { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.support-wait-lines .button { max-width: 100%; height: auto; min-height: 3rem; white-space: normal; text-align: start; }
+.support-wait-lines small { display: block; }
+
 /* Chat info slides in from the side, and from the bottom on a phone. */
 @media (min-width: 40.01rem) {
   :root dialog.modal:has(> .chat-info) {

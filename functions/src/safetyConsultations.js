@@ -6,6 +6,36 @@ const {staffEligible, chooseConsultStaff} = require("./safetyPlanPolicy");
 const {safetyCaller, planReference} = require("./safetyPlanAccess");
 const {saveSupportConversation, supportConversationId, PLAN_CONSULT, filterKeyReadyCandidates} = require("./supportGroups");
 const {reserveSupportTicketNumber} = require("./supportTicketNumbers");
+// Counts the open consultations of each staff member, leaving out the plan that is being assigned.
+async function consultCounts(transaction, ownerUid, candidates, consultationConversationId) {
+  const counts = new Map();
+  const activePlans = await transaction.get(
+    db.collection("safetyPlans").where("consultationRequested", "==", true),
+  );
+  const candidateSet = new Set(candidates.map((staff) => staff.uid));
+  const openPlans = activePlans.docs.filter((doc) =>
+    doc.id !== ownerUid && candidateSet.has(doc.get("staffUid")),
+  );
+  const convIds = [...new Set(openPlans
+    .map((doc) => doc.get("consultationConversationId"))
+    .filter((id) => typeof id === "string" && id.length > 0 && id !== consultationConversationId))];
+  const convSnaps = await Promise.all(
+    convIds.map((id) => transaction.get(db.collection("conversations").doc(id))),
+  );
+  const closedConvs = new Set(
+    convSnaps
+      .filter((snap) => snap.exists && (snap.get("closedAt") || snap.get("ticketStatus") === "COMPLETED"))
+      .map((snap) => snap.id),
+  );
+  for (const doc of openPlans) {
+    const convId = doc.get("consultationConversationId");
+    if (convId && closedConvs.has(convId)) continue;
+    const staffUid = doc.get("staffUid");
+    counts.set(staffUid, (counts.get(staffUid) || 0) + 1);
+  }
+  return counts;
+}
+
 exports.safetyPlanConsult = onCall({invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   const action = request.data?.action;
@@ -46,38 +76,13 @@ exports.safetyPlanConsult = onCall({invoker: "public"}, async (request) => {
     const conversation = consultationConversationId ?
       await transaction.get(db.collection("conversations").doc(consultationConversationId)) : null;
     const current = wasRequested && plan.staffUid ? {uid: plan.staffUid, name: plan.staffName || "Staff member"} : null;
-    const consultCounts = new Map();
-    if (assignmentNeeded && !current && candidates.length) {
-      const activePlans = await transaction.get(
-        db.collection("safetyPlans").where("consultationRequested", "==", true),
-      );
-      const candidateSet = new Set(candidates.map((staff) => staff.uid));
-      const openPlans = activePlans.docs.filter((doc) =>
-        doc.id !== caller.uid && candidateSet.has(doc.get("staffUid")),
-      );
-      const convIds = [...new Set(openPlans
-        .map((doc) => doc.get("consultationConversationId"))
-        .filter((id) => typeof id === "string" && id.length > 0 && id !== consultationConversationId))];
-      const convSnaps = await Promise.all(
-        convIds.map((id) => transaction.get(db.collection("conversations").doc(id))),
-      );
-      const closedConvs = new Set(
-        convSnaps
-          .filter((snap) => snap.exists && (snap.get("closedAt") || snap.get("ticketStatus") === "COMPLETED"))
-          .map((snap) => snap.id),
-      );
-      for (const doc of openPlans) {
-        const convId = doc.get("consultationConversationId");
-        if (convId && closedConvs.has(convId)) continue;
-        const staffUid = doc.get("staffUid");
-        consultCounts.set(staffUid, (consultCounts.get(staffUid) || 0) + 1);
-      }
-    }
+    const counts = assignmentNeeded && !current && candidates.length ?
+      await consultCounts(transaction, caller.uid, candidates, consultationConversationId) : new Map();
     const selected = assignmentNeeded ?
       current || chooseConsultStaff(candidates.map((staff) => ({
         ...staff,
         ...settings.get(staff.uid),
-        consultCount: consultCounts.get(staff.uid) || 0,
+        consultCount: counts.get(staff.uid) || 0,
       }))) : null;
     // An active request keeps its number. Every later consultation gets the next number.
     const ticketNumber = consultationRequested ?
@@ -107,3 +112,6 @@ exports.safetyPlanConsult = onCall({invoker: "public"}, async (request) => {
   });
   return result;
 });
+
+// Shared with the queue of waiting tickets without becoming a deployed function.
+Object.defineProperty(exports, "consultCounts", {value: consultCounts});

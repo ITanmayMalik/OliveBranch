@@ -87,9 +87,15 @@ function staffEligible(user, profile) {
 // Staff may clock out during the last 10 minutes of a shift.
 const SHIFT_ENDING_WINDOW_MILLIS = 10 * 60 * 1000;
 
-// Prefers available staff whose shift is not about to end or over, but never leaves a request without staff for it.
+// Checks the saved shift itself, so a shift that ran out counts as over even before it is clocked out.
+function isAssignable(staff, now = Date.now()) {
+  return staff.available !== false && !(staff.clockedOutAt > 0) &&
+    (!(staff.shiftEndsAt > 0) || staff.shiftEndsAt > now);
+}
+
+// Prefers staff whose shift is not about to end, but never leaves a request without staff for it.
 function assignableStaff(candidates, now) {
-  const available = candidates.filter((staff) => staff.available !== false);
+  const available = candidates.filter((staff) => isAssignable(staff, now));
   const staying = available.filter((staff) => !(staff.shiftEndsAt > 0) ||
     staff.shiftEndsAt - now > SHIFT_ENDING_WINDOW_MILLIS);
   return staying.length ? staying : available;
@@ -114,5 +120,5 @@ function chooseConsultStaff(candidates, random = Math.random, now = Date.now()) 
   const tied = consultTied.filter((staff) => (staff.activeCount || 0) === leastAssignments);
   return tied[Math.floor(random() * tied.length)];
 }
-module.exports = {FIELD_KEYS, mergeFields, validFields, staffEligible, chooseStaff, chooseConsultStaff,
+module.exports = {FIELD_KEYS, mergeFields, validFields, staffEligible, isAssignable, chooseStaff, chooseConsultStaff,
   SHIFT_ENDING_WINDOW_MILLIS};

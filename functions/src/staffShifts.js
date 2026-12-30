@@ -100,6 +100,24 @@ async function clockOut(staffUid) {
   });
 }
 
+/**
+ * Clocks out everyone whose shift ran out. Their open chats stay with them, exactly as after a normal clock-out:
+ * the ticket owner is told and chooses to wait or to get someone new.
+ */
+async function endExpiredShifts() {
+  const over = await db.collection("safetyStaff").where("shiftEndsAt", ">=", 1).where("shiftEndsAt", "<=", Date.now()).get();
+  const results = await Promise.allSettled(over.docs.filter(row => !millis(row.get("clockedOutAt")))
+      .map(row => db.runTransaction(async transaction => {
+        const settings = (await transaction.get(row.ref)).data() || {};
+        const now = Date.now();
+        // The shift may have been extended or ended meanwhile.
+        if (millis(settings.clockedOutAt) || !millis(settings.shiftEndsAt) || settings.shiftEndsAt > now) return;
+        transaction.set(row.ref, {available: false, clockedOutAt: now}, {merge: true});
+      })));
+  const failure = results.find(result => result.status === "rejected");
+  if (failure) throw failure.reason;
+}
+
 /** Saves the simple availability switch. Switching on while clocked out counts as returning to work. */
 async function setStaffAvailability(staffUid, available) {
   await db.runTransaction(async transaction => {
@@ -109,7 +127,8 @@ async function setStaffAvailability(staffUid, available) {
     transaction.set(reference, {
       available,
       ...(returning ? {clockedOutAt: 0} : {}),
-      ...(returning && millis(settings.shiftEndsAt) <= Date.now() ? {shiftEndsAt: 0} : {}),
+      // Without this, a shift that already ended would clock the person out again a moment later.
+      ...(available && millis(settings.shiftEndsAt) <= Date.now() ? {shiftEndsAt: 0} : {}),
     }, {merge: true});
   });
   // Runs on every switch-on so a retry also repairs chats missed by an interrupted return.
@@ -262,3 +281,7 @@ exports.conversationStaffChoice = onCall({invoker: "public"}, async request => {
 
 // Shared with the availability switch without becoming a deployed function.
 Object.defineProperty(exports, "setStaffAvailability", {value: setStaffAvailability});
+// Shared with the queue of waiting tickets.
+for (const [name, value] of Object.entries({isOpenTicket, readSourceRecord, endExpiredShifts})) {
+  Object.defineProperty(exports, name, {value});
+}

@@ -189,6 +189,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.organization-workspace .organization-ticket > span:not(.shape-mark) > .organization-ticket-wait { color: var(--ink); font-weight: 600; white-space: normal; }
 .organization-workspace .organization-ticket > svg { flex: 0 0 auto; color: var(--muted); }
 .organization-workspace .organization-ticket .shape-mark { width: 3rem; flex: 0 0 auto; }
 

@@ -412,7 +412,7 @@ private const val CANADA_SUPPORT_DIRECTORY_URL =
  * @param dial Whether to open the dialer for a tel: number instead of a text or website.
  * @return True when an approved intent was started. Nothing is called or sent without the user.
  */
-private fun openHotlineDestination(context: Context, value: String, dial: Boolean): Boolean {
+internal fun openHotlineDestination(context: Context, value: String, dial: Boolean): Boolean {
     val uri = value.toUri()
     val intent = when {
         dial -> Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", hotlineDialNumber(value) ?: return false, null))

@@ -402,10 +402,14 @@ test("new assignments avoid staff whose shift is ending but still use them when 
   const {chooseStaff, chooseConsultStaff} = fixture().load("safetyPlanPolicy");
   const pick = candidates => [chooseStaff, chooseConsultStaff].map(choose => choose(candidates, () => 0, NOW)?.uid);
   const busy = {uid: "busy", activeCount: 9, consultCount: 9};
-  for (const left of [10 * MINUTE, 0, -MINUTE]) {
+  for (const left of [10 * MINUTE, 1]) {
     const ending = {uid: "ending", shiftEndsAt: NOW + left};
     assert.deepEqual(pick([ending, busy]), ["busy", "busy"]);
     assert.deepEqual(pick([ending, {...busy, available: false}]), ["ending", "ending"]);
+  }
+  // A shift that is over, or that was clocked out, never gets a ticket, even when nobody else is free.
+  for (const over of [{shiftEndsAt: NOW}, {shiftEndsAt: NOW - MINUTE}, {clockedOutAt: NOW}]) {
+    assert.deepEqual(pick([{uid: "over", ...over}]), [undefined, undefined]);
   }
   assert.deepEqual(pick([{uid: "staying", shiftEndsAt: NOW + 10 * MINUTE + 1}, busy]), ["staying", "staying"]);
 });

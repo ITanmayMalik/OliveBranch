@@ -75,6 +75,9 @@ export interface Conversation {
   // Server-written: 0 or absent while the assigned staff member is on duty.
   staffClockedOutAt?: number;
   staffHandoverChoice?: "" | "WAIT";
+  createdAt?: number;
+  lastMessageId?: string;
+  lastSenderUid?: string;
 }
 
 export function chatSenderName(
@@ -147,6 +150,36 @@ export async function removeTicketFriend(conversationId: string, participantUid:
   const { functions } = await firebase();
   const { httpsCallable } = await import("firebase/functions");
   await httpsCallable(functions, "conversationRemoveParticipant")({ conversationId, participantUid });
+}
+
+/** Opens a separate support ticket for the people in this chat. Staff never see the chat it came from. */
+export async function requestStaffForChat(conversationId: string): Promise<string> {
+  const { functions } = await firebase();
+  const { httpsCallable } = await import("firebase/functions");
+  const result = await httpsCallable<{ conversationId: string }, { conversationId: string }>(
+    functions, "conversationRequestStaff",
+  )({ conversationId });
+  return result.data.conversationId;
+}
+
+/**
+ * Staff and admins: finds the first message that still waits for an answer.
+ * Only sender and time are used, so nothing has to be decrypted. Returns 0 when staff or an admin wrote last.
+ */
+export async function ticketWaitingSince(conversation: Conversation): Promise<number> {
+  const fromStaff = (uid: unknown) => Boolean(uid) && (uid === conversation.staffUid || uid === conversation.adminUid);
+  if (!conversation.lastMessageId) return conversation.createdAt || conversation.updatedAt;
+  if (fromStaff(conversation.lastSenderUid)) return 0;
+  const { db } = await firebase();
+  const latest = await getDocs(query(
+    collection(db, "conversations", conversation.id, "messages"), orderBy("sentAt"), limitToLast(30),
+  ));
+  let since = 0;
+  for (const row of [...latest.docs].reverse()) {
+    if (fromStaff(row.get("senderUid"))) break;
+    since = row.get("sentAt")?.toMillis?.() ?? since;
+  }
+  return since || conversation.updatedAt;
 }
 // Turns encrypted bytes into text so Firebase can store them safely.
 const bytesToBase64 = (value: ArrayBuffer | Uint8Array) => {
@@ -420,6 +453,9 @@ export async function subscribeConversations(
           supportOrigin: data.supportOrigin ?? "",
           supportTag: data.supportTag ?? "",
           closedAt: data.closedAt?.toMillis?.() ?? 0,
+          createdAt: data.createdAt?.toMillis?.() ?? 0,
+          lastMessageId: String(data.lastMessageId ?? ""),
+          lastSenderUid: String(data.lastSenderUid ?? ""),
           staffClockedOutAt: Number(data.staffClockedOutAt) || 0,
           staffHandoverChoice: data.staffHandoverChoice === "WAIT" ? "WAIT" : "",
           ticketNumber: Number.isSafeInteger(data.ticketNumber) && data.ticketNumber >= 0 ? data.ticketNumber : undefined,

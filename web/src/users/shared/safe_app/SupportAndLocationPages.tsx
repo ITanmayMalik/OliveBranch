@@ -17,9 +17,11 @@ import {
 } from "../../../services/AccountService";
 import { useSession } from "../../../session/SessionProvider";
 import { ShapeMark } from "./ShapeMark";
+import { SupportWaitNotice, unansweredSince } from "./SupportWait";
 import {
   prepareSupportTickets,
   subscribeConversations,
+  type Conversation,
 } from "../../../services/MessagingService";
 
 export { DocumentsPage } from "../../user/contacts_and_notes/UserDocumentsPage";
@@ -41,7 +43,9 @@ export function StaffHelpPage() {
     staffName?: string;
     conversationId?: string;
     ticketNumber?: number;
+    updatedAt?: number;
   } | null>(null);
+  const [chat, setChat] = useState<Conversation>();
 
   useEffect(() => {
     const identity = accounts.identity;
@@ -58,6 +62,7 @@ export function StaffHelpPage() {
             const openSupport = conversations.find(
               (c) => c.type === "SUPPORT" && !c.closedAt && c.supportOrigin !== "PLAN_CONSULT",
             );
+            setChat(openSupport);
             if (openSupport) {
               setTicket({
                 requested: true,
@@ -103,6 +108,10 @@ export function StaffHelpPage() {
                 : "Looking for an available staff member…"}
             </strong>
           </p>
+          {/* With staff assigned, the chat itself knows whether they answered. */}
+          {!ticket.staffName && (
+            <SupportWaitNotice since={chat ? unansweredSince(chat) : ticket.updatedAt ?? 0} />
+          )}
           <div className="staff-help-actions">
             <Button onClick={() => {
               if (ticket.conversationId && accounts.identity) {

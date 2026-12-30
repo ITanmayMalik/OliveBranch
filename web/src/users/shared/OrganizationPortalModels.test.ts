@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   filterSupportTickets,
+  sortByLongestWait,
+  waitLabel,
   roleConversationsForInbox,
   visibleCategoriesForRole,
 } from "./OrganizationSupportModel";
@@ -34,6 +36,22 @@ describe("OrganizationSupportModel", () => {
     expect(filterSupportTickets(sampleTickets, "STAFF", "PLAN_CONSULT", false).map((t) => t.id)).toEqual(["c1"]);
     expect(filterSupportTickets(sampleTickets, "STAFF", "SUPPORT", false).map((t) => t.id)).toEqual(["c2"]);
     expect(filterSupportTickets(sampleTickets, "STAFF", "SUPPORT", true).map((t) => t.id)).toEqual(["c4", "c5"]);
+  });
+});
+
+describe("waiting tickets", () => {
+  it("puts the longest wait first and answered tickets last", () => {
+    const tickets = [{ id: "answered-old", updatedAt: 1 }, { id: "short", updatedAt: 9 }, { id: "answered-new", updatedAt: 5 }, { id: "long", updatedAt: 8 }];
+    expect(sortByLongestWait(tickets, { short: 70, long: 20, "answered-old": 0 }).map(({ id }) => id))
+      .toEqual(["long", "short", "answered-new", "answered-old"]);
+  });
+  it("says the wait in words", () => {
+    const minute = 60_000, now = 1_800_000_000_000;
+    expect(waitLabel(0, now)).toBe("Answered");
+    expect(waitLabel(now + minute, now)).toBe("Waiting less than a minute for a reply");
+    expect(waitLabel(now - 5 * minute, now)).toBe("Waiting 5 min for a reply");
+    expect(waitLabel(now - 65 * minute, now)).toBe("Waiting 1 h 5 min for a reply");
+    expect(waitLabel(now - 25 * 60 * minute, now)).toBe("Waiting 1 day 1 h for a reply");
   });
 });
 
