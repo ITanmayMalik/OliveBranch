@@ -21,7 +21,7 @@
 
     <string name="walkthrough_topic_cover_title">Onglets des paramètres et accès secret</string>
     <string name="walkthrough_topic_cover_step_1">Choisissez Daily Digest, Olive Fitness, Zen, Park Out ou Morning Puzzles dans les paramètres pour adapter l’icône et le nom de l’application.</string>
-    <string name="walkthrough_topic_cover_step_2">Dans toute couverture avec une recherche, saisissez votre phrase déclencheuse dans la recherche. Dans toutes les couvertures, vous pouvez toucher deux fois la petite olive sur la page Compte ou Paramètres. Dans Park Out et Morning Puzzles, vous pouvez aussi maintenir le nom d’un niveau ou d’un jeu ouvert pendant 2 secondes.</string>
+    <string name="walkthrough_topic_cover_step_2">Dans toute couverture avec une recherche, saisissez votre phrase déclencheuse dans la recherche. Dans toutes les couvertures, vous pouvez toucher deux fois la petite olive sur la page Compte ou Paramètres. Dans Park Out et Morning Puzzles, vous pouvez aussi toucher deux fois le nom d’un niveau ou d’un jeu ouvert.</string>
     <string name="walkthrough_topic_cover_step_3">Validez votre NIP à 4–6 chiffres ou le verrouillage de l’appareil Android pour ouvrir votre espace sécurisé.</string>
 
     <string name="walkthrough_topic_exit_title">Raccourcis Accueil et Sortie rapide</string>

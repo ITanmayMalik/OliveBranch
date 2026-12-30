@@ -152,7 +152,7 @@ internal fun GamesCover(session: SessionViewModel, interactive: Boolean = true) 
                     title = stringResource(current?.first?.title ?: R.string.games_app_name),
                     tag = "games", focus = pageFocus, enabled = interactive,
                     onBack = if (current == null) null else goBack,
-                    onHold = if (current == null) null else ({ session.account.beginDiscreetEntry("Morning Puzzles game") }),
+                    onDoubleTap = if (current == null) null else ({ session.account.beginDiscreetEntry("Morning Puzzles game") }),
                     onSettings = { settingsOpen = true },
                 ) {
                     if (current != null) IconButton({ rules = true }, Modifier.size(48.dp).testTag("games_rules"), interactive) {

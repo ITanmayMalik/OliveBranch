@@ -167,7 +167,7 @@ internal fun ParkCover(session: SessionViewModel, interactive: Boolean = true) {
                     },
                     tag = "park", focus = pageFocus, enabled = interactive,
                     onBack = if (page.isEmpty()) null else goBack,
-                    onHold = if (level == null) null else ({ session.account.beginDiscreetEntry("Park Out level") }),
+                    onDoubleTap = if (level == null) null else ({ session.account.beginDiscreetEntry("Park Out level") }),
                     onSettings = { settingsOpen = true },
                 )
                 AnimatedContent(

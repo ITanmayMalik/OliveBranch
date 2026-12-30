@@ -19,17 +19,13 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -42,12 +38,13 @@ import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveIconButton as IconButton
 
-/** How long the page's name is held to ask for the PIN. */
-private const val HOLD_MILLIS = 2_000L
-
 /**
+ * The way in is the same double tap as on the olive. Holding the name does nothing, because holding the olive sends
+ * an emergency alert. Only the words themselves take the double tap, so a stray tap beside a button does not count.
+ * It has no spoken label or action: a screen reader reads a plain heading, and its users open the olive in Settings.
+ *
  * @param tag Start of the test tags, such as "park".
- * @param onHold Runs after a two second hold on the name, or null when a hold does nothing.
+ * @param onDoubleTap Runs after a double tap on the name, or null when a double tap does nothing.
  * @param extra More buttons, placed before Settings.
  */
 @Composable
@@ -57,13 +54,12 @@ internal fun CoverGameHeader(
     focus: FocusRequester,
     enabled: Boolean,
     onBack: (() -> Unit)?,
-    onHold: (() -> Unit)?,
+    onDoubleTap: (() -> Unit)?,
     onSettings: () -> Unit,
     extra: @Composable RowScope.() -> Unit = {},
 ) {
-    val normal = LocalViewConfiguration.current
-    val slow = remember(normal) { object : ViewConfiguration by normal { override val longPressTimeoutMillis = HOLD_MILLIS } }
-    val hold by rememberUpdatedState(onHold)
+    val open by rememberUpdatedState(onDoubleTap)
+    val opens = enabled && onDoubleTap != null
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = OliveSpace.sm),
         horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm), verticalAlignment = Alignment.CenterVertically,
@@ -71,10 +67,11 @@ internal fun CoverGameHeader(
         if (onBack != null) IconButton(onBack, Modifier.size(48.dp).testTag("${tag}_back"), enabled) {
             Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
         } else Spacer(Modifier.width(OliveSpace.xs))
-        CompositionLocalProvider(LocalViewConfiguration provides slow) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             Box(
-                Modifier.weight(1f).heightIn(min = 48.dp).pointerInput(enabled) {
-                    if (enabled) detectTapGestures(onLongPress = { hold?.invoke() })
+                Modifier.heightIn(min = 48.dp).pointerInput(opens) {
+                    // A hold is swallowed, so letting go after one never counts as a tap.
+                    if (opens) detectTapGestures(onDoubleTap = { open?.invoke() }, onLongPress = {})
                 },
                 contentAlignment = Alignment.CenterStart,
             ) {
