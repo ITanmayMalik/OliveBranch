@@ -24,7 +24,7 @@ async function guardRequest(request) {
   return {uid, id, proof};
 }
 
-exports.pinGuardSet = onCall(async (request) => {
+exports.pinGuardSet = onCall({enforceAppCheck: true}, async (request) => {
   const {uid, id, proof} = await guardRequest(request);
   const share = randomBytes(32).toString("base64");
   await db.runTransaction(async (transaction) => {
@@ -40,7 +40,7 @@ exports.pinGuardSet = onCall(async (request) => {
   return {share};
 });
 
-exports.pinGuardCheck = onCall(async (request) => {
+exports.pinGuardCheck = onCall({enforceAppCheck: true}, async (request) => {
   const {uid, id, proof} = await guardRequest(request);
   return db.runTransaction(async (transaction) => {
     const reference = pins(uid).doc(id);
