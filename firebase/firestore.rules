@@ -1030,6 +1030,13 @@ service cloud.firestore {
         );
       allow delete: if false;
 
+      // The key copies that a key change replaced. Only the server writes them.
+      match /keyArchive/{generation} {
+        allow read: if conversationParticipant(
+          get(/databases/$(database)/documents/conversations/$(conversationId)).data) && sessionNotEnded();
+        allow write: if false;
+      }
+
       match /membershipEvents/{eventId} {
         allow read: if conversationParticipant(
           get(/databases/$(database)/documents/conversations/$(conversationId)).data);

@@ -20,6 +20,10 @@ A new key cannot recover an original key that no device/account envelope still h
 
 History grows with key changes and is bounded by the rules/document-size limits. If a bundle cannot be stored, the change fails and sending stays blocked; history is not silently truncated. An authorized malicious current participant can still copy keys or plaintext to someone else; this is not prevention of deliberate disclosure by a reader.
 
+## Replaced keys are kept
+
+Rules cannot check that a new room key or history bundle is real, so a modified app used by a current member could publish junk. When a key change is activated, the `chatKeyArchive` trigger saves the replaced `roomKeys`, `accountRoomKeys` and `keyHistory` of current members in `conversations/{id}/keyArchive/{generation}`. Members can read it and only the server writes it. Apps do not yet restore from it automatically: a damaged chat needs a repair from this record. Deploy the trigger before the rules and apps.
+
 ## Deployment
 
 Within the existing coordinated release: Firestore rules first, then Functions including `conversationPrepareKeyChange` and the membership/media handlers, then Android and web together. Existing call-server changes from earlier phases retain their original deployment slot. No new index or secret is required for key changes. App Check must be configured for the new callable. Do not roll an upgraded chat back to an old sender: it cannot send its missing/stale generation. No live enrollment script or migration was run; enrollment happens when a current client or its message worker opens/prepares a chat.

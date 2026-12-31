@@ -61,3 +61,11 @@ test('a six-person group can complete a key change within the rules evaluation l
  });
  await assertSucceeds(updateDoc(doc(db(ids[0]), `conversations/${name}`), {roomKeys: Object.fromEntries(ids.map(uid => [uid, 'new-wrap'])), participantPublicKeys: publicKeys, roomKeyGeneration: 2, keyHistory: 'encrypted-history', accountRoomKeys: {}, accountRoomKeyGeneration: 2, updatedAt: serverTimestamp()}));
 });
+
+test('replaced keys can be read by members and written by nobody', async () => {
+ await env.withSecurityRulesDisabled(async context => { await setDoc(doc(context.firestore(), `conversations/${id}/keyArchive/0`), {generation: 0}); });
+ await assertSucceeds(getDoc(at('amy', '/keyArchive/0')));
+ await assertFails(getDoc(at('mallory', '/keyArchive/0')));
+ await assertFails(setDoc(at('amy', '/keyArchive/0'), {generation: 0}));
+ await assertFails(setDoc(at('amy', '/keyArchive/9'), {generation: 9}));
+});
