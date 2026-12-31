@@ -191,9 +191,10 @@ cannot be read, these and starting a call fail with `503 chat_check_failed`.
 Declining, leaving and ending never depend on that check.
 
 Every five seconds the server also checks the open call rooms. Somebody who is
-no longer in the chat is removed from the LiveKit room, their room tokens are
-revoked and they are marked as having left. The phones still in the call then
-change the call key. A failed check or removal is tried again on the next run.
+no longer in the chat has their room tokens revoked, also when they are not
+connected just then, is removed from the LiveKit room and is marked as having
+left. When they were connected, the phones still in the call then change the
+call key. A failed check or removal is tried again on the next run.
 This needs the server process to stay running.
 
 Errors use JSON in the form `{"error":{"code":"...","message":"..."}}`.

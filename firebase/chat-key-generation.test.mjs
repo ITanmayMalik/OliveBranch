@@ -49,6 +49,15 @@ test('stale devices, avatars, reactions and call envelopes cannot be published a
  await assertSucceeds(setDoc(at('amy', '/callKeys/rotation-call-0001_0'), {...call, keyGeneration: 1}));
 });
 
+test('a call changes its key while the chat key change after a removal is still pending', async () => {
+ await env.withSecurityRulesDisabled(async context => { await setDoc(doc(context.firestore(), 'conversations/pending'), {type: 'GROUP', participantIds: ['amy', 'ben'], keyGeneration: 2, roomKeyGeneration: 1}); });
+ const key = (epoch, keyGeneration) => setDoc(doc(db('amy'), `conversations/pending/callKeys/pending-call-0001_${epoch}`), {callKey: 'pending-call-0001', epoch, createdBy: 'amy', keys: {'amy--phone': 'sealed'}, createdAt: serverTimestamp(), expiresAt: new Date(Date.now() + 86400000), keyGeneration});
+ await assertFails(key(0, 0));
+ await assertFails(key(0, 2));
+ await assertSucceeds(key(0, 1));
+ await assertFails(setDoc(doc(db('leaver'), 'conversations/pending/callKeys/pending-call-0001_1'), {callKey: 'pending-call-0001', epoch: 1, createdBy: 'leaver', keys: {x: 'sealed'}, createdAt: serverTimestamp(), expiresAt: new Date(Date.now() + 86400000), keyGeneration: 1}));
+});
+
 test('a six-person group can complete a key change within the rules evaluation limit', async () => {
  const name = 'rotation-six';
  const ids = ['one', 'two', 'three', 'four', 'five', 'six'];

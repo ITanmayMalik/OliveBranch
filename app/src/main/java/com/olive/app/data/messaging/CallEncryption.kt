@@ -101,10 +101,23 @@ class FirestoreCallKeys(
 
     override fun observe(conversationId: String, callKey: String): Flow<VoipCallKey> = flow {
         val uid = signedIn()
-        val lock = chatLock(conversationId, uid)
+        var lock = chatLock(conversationId, uid)
         val device = "$uid--${KeyManager.deviceId()}"
         var newest = -1
         snapshots(conversationId, callKey).conflate().collect { rows ->
+            // The chat key can change during a call. This phone's copy of it may arrive a moment after the call key.
+            val needed = rows.documents.maxOfOrNull { it.getLong("keyGeneration") ?: 0L } ?: 0L
+            var tries = 0
+            while (needed > lock.chatGeneration && tries++ < LOCK_TRIES) {
+                try {
+                    lock = chatKey(conversationId, uid) ?: lock
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The present lock is kept, so a call that is working goes on.
+                }
+                if (needed > lock.chatGeneration) delay(LOCK_WAIT_MILLIS)
+            }
             // A damaged newer key is skipped, so it cannot silence a call that is working.
             val key = rows.documents.sortedByDescending { it.getLong("epoch") ?: -1 }
                 .firstNotNullOfOrNull { openCallKey(it, callKey, device, lock) } ?: return@collect
@@ -178,6 +191,8 @@ class FirestoreCallKeys(
     private companion object {
         const val KEY_LIFETIME_MILLIS = 24 * 60 * 60 * 1_000L
         const val MAX_PHONES_PER_MEMBER = 20
+        const val LOCK_TRIES = 10
+        const val LOCK_WAIT_MILLIS = 1_000L
     }
 }
 

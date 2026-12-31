@@ -50,6 +50,18 @@ test('removes somebody who left the chat and keeps the others in the call', asyn
     assert.deepEqual(ended, []);
 });
 
+test('revokes the token of a removed member who is not connected just now', async () => {
+    const { sweep, liveKit, left } = setup({ inRoom: ['alice', 'bob'] });
+    const revoked = [];
+    liveKit.removeParticipant = async (name, identity) => {
+        revoked.push(identity);
+        throw Object.assign(new Error('participant does not exist'), { code: 'not_found' });
+    };
+    await sweep();
+    assert.deepEqual(revoked, ['carol']);
+    assert.deepEqual(left, ['carol']);
+});
+
 test('ends the call when nobody is left to talk to', async () => {
     const { sweep, ended } = setup({ members: ['alice'], inRoom: ['alice', 'bob'] });
     await sweep();

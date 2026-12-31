@@ -1141,7 +1141,10 @@ service cloud.firestore {
         }
         function validCallKey(data) {
           return data.keys().hasOnly(['callKey','epoch','createdBy','keys','createdAt','expiresAt','keyGeneration'])
-            && currentChatKey(callChat(), data.get('keyGeneration', 0))
+            // The active chat key, also while a change of it is pending: a call must be able to drop a removed member
+            // at once. They get no copy of the new call key, and cannot read this collection.
+            && data.get('keyGeneration', 0) is int && data.get('keyGeneration', 0) >= 0
+            && data.get('keyGeneration', 0) == callChat().get('roomKeyGeneration', 0)
             && data.createdBy == request.auth.uid
             && data.callKey is string && data.callKey.matches('^[A-Za-z0-9-]{16,64}$')
             && data.epoch is int && data.epoch >= 0 && data.epoch < 1000
