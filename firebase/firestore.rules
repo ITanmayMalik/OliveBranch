@@ -905,14 +905,6 @@ service cloud.firestore {
               && data.participantUsernames.keys().hasOnly(data.participantIds)));
     }
 
-    function validAdditionalConversationKeys(data) {
-      return data.participantIds.size() >= 2
-        && data.roomKeys.keys().hasAll(data.participantIds)
-        && data.roomKeys.keys().hasOnly(data.participantIds)
-        && data.participantPublicKeys.keys().hasAll(data.participantIds)
-        && data.participantPublicKeys.keys().hasOnly(data.participantIds);
-    }
-
     function validConversationKeys(data) {
       return data.roomKeys is map && data.participantPublicKeys is map
         && data.roomKeys.keys().hasAll(data.participantIds) && data.roomKeys.keys().hasOnly(data.participantIds)
@@ -921,24 +913,53 @@ service cloud.firestore {
         && data.roomKeys[data.participantIds[0]] is string && data.roomKeys[data.participantIds[0]].size() <= 1000
         && data.roomKeys[data.participantIds[1]] is string && data.roomKeys[data.participantIds[1]].size() <= 1000
         && data.participantPublicKeys[data.participantIds[0]] == get(/databases/$(database)/documents/messageDirectory/$(data.participantUsernames[data.participantIds[0]])).data.publicKey
-        && data.participantPublicKeys[data.participantIds[1]] == get(/databases/$(database)/documents/messageDirectory/$(data.participantUsernames[data.participantIds[1]])).data.publicKey
-        && validAdditionalConversationKeys(data);
+        && data.participantPublicKeys[data.participantIds[1]] == get(/databases/$(database)/documents/messageDirectory/$(data.participantUsernames[data.participantIds[1]])).data.publicKey;
     }
 
-    // validConversationKeys checks members one and two; this checks changed keys of members three to six.
-    // Checking more makes large tickets exceed the 1000-expression limit and lose their key updates.
+    // validConversationKeys checks members one and two; this checks the other keys that a write changes. Each check
+    // reads a directory, and a write is allowed only a few reads and 1000 expressions.
     function publishedKeyAt(ids, names, keys, changed, index) {
       return ids.size() <= index || !(ids[index] in changed)
         || keys[ids[index]] == get(/databases/$(database)/documents/messageDirectory/$(names[ids[index]].lower())).data.publicKey;
     }
 
+    // Finds the first listed member from the third whose key changed, by halving, so chat size hardly matters.
+    function changedIndex(ids, changed) {
+      let n = ids.size();
+      let a = 18 < n && !changed.hasAny(ids[2:18]) ? 18 : 2;
+      let b = a + 8 < n && !changed.hasAny(ids[a:a + 8]) ? a + 8 : a;
+      let c = b + 4 < n && !changed.hasAny(ids[b:b + 4]) ? b + 4 : b;
+      let d = c + 2 < n && !changed.hasAny(ids[c:c + 2]) ? c + 2 : c;
+      return ids[d] in changed ? d : d + 1;
+    }
+
+    // Rules have no loops, so at most two of these members are looked up: the first one and one more.
+    function fewKeysPublished(ids, names, keys, rest) {
+      let first = changedIndex(ids, rest);
+      return rest.size() == 0 || (rest.size() <= 2
+        && keys[ids[first]] == get(/databases/$(database)/documents/messageDirectory/$(names[ids[first]].lower())).data.publicKey
+        
+        && (rest.size() == 1
+          || publishedKeyAt(ids, names, keys, rest, changedIndex(ids, rest.difference([ids[first]].toSet())))));
+    }
+
+    // A write that changes a later member's key and only a few others has each of them checked. A larger one has
+    // members three to six checked and may add keys for later members, but not replace any, unless all of the first
+    // six changed too: then everyone's keys are being renewed, as after a large chat goes a long time unopened.
     function changedKeysArePublished(data, before) {
       let ids = data.participantIds;
       let names = data.participantUsernames;
       let keys = data.participantPublicKeys;
-      let changed = keys.diff(before.get('participantPublicKeys', {})).affectedKeys();
-      return publishedKeyAt(ids, names, keys, changed, 2) && publishedKeyAt(ids, names, keys, changed, 3)
-        && publishedKeyAt(ids, names, keys, changed, 4) && publishedKeyAt(ids, names, keys, changed, 5);
+      let difference = keys.diff(before.get('participantPublicKeys', {}));
+      let changed = difference.affectedKeys();
+      return ids.size() <= 2 || (ids.size() > 6 && ids.size() <= 34 && changed.size() <= 4
+          && changed.hasAny(ids[6:ids.size()]) && !changed.hasAll(ids[0:6])
+        // Members one and two are checked already.
+        ? fewKeysPublished(ids, names, keys, changed.difference(ids[0:2].toSet()))
+        : publishedKeyAt(ids, names, keys, changed, 2) && publishedKeyAt(ids, names, keys, changed, 3)
+          && publishedKeyAt(ids, names, keys, changed, 4) && publishedKeyAt(ids, names, keys, changed, 5)
+          && (ids.size() <= 6 || changed.hasAll(ids[0:6])
+            || !difference.changedKeys().hasAny(ids[6:ids.size()])));
     }
 
     // Once a chat has history, a member's room key copy changes only when their public key changed.
@@ -1028,13 +1049,15 @@ service cloud.firestore {
             && currentChatKey(request.resource.data, request.resource.data.get('accountRoomKeyGeneration', 0))
             && validAccountRoomKeys(request.resource.data))
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountRoomKeys','accountRoomKeyGeneration','updatedAt'])
-            // Copies from before a key change can all be replaced. Current ones can be added to, not overwritten.
+            // Copies from before a key change, or in a chat with no messages, can all be replaced. Other current
+            // ones can be added to, not overwritten.
             && currentChatKey(request.resource.data, request.resource.data.get('accountRoomKeyGeneration', 0))
             && (resource.data.get('accountRoomKeyGeneration', 0) != resource.data.get('roomKeyGeneration', 0)
               || (!request.resource.data.accountRoomKeys.diff(resource.data.get('accountRoomKeys', {}))
                   .removedKeys().hasAny(request.resource.data.participantIds)
-                && request.resource.data.accountRoomKeys.diff(resource.data.get('accountRoomKeys', {}))
-                  .changedKeys().hasOnly([request.auth.uid])))
+                && (resource.data.get('lastMessageId', '') == ''
+                  || request.resource.data.accountRoomKeys.diff(resource.data.get('accountRoomKeys', {}))
+                    .changedKeys().hasOnly([request.auth.uid]))))
             && validAccountRoomKeys(request.resource.data))
         );
       allow delete: if false;
@@ -1192,9 +1215,11 @@ service cloud.firestore {
             && registeredDeviceMatches(request.resource.data);
         }
         allow create: if mayWriteDeviceKey();
-        // Somebody else's copy can be filled in, or renewed after a key change, but not overwritten.
+        // Somebody else's copy can be filled in, or renewed after a key change, but not overwritten. A chat with
+        // no messages may still be given a new key at the same generation, so its copies can all be replaced.
         allow update: if mayWriteDeviceKey()
           && (resource.data.uid == request.auth.uid
+            || parentConversation().get('lastMessageId', '') == ''
             || resource.data.get('keyGeneration', 0) < request.resource.data.get('keyGeneration', 0)
             || resource.data.publicKey != request.resource.data.publicKey);
         // A device that cannot open its copy removes it, so another member can give it a working one.

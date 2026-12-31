@@ -719,7 +719,9 @@ async function readKeyArchive(id: string, uid: string, device: MessageDevice) {
 // Publishes device and account envelopes without ever sending the plaintext room key.
 async function shareRoomKeyWithParticipants(id: string, conversation: Conversation, ownUid: string, raw: Uint8Array, generation: number) {
   const { db } = await firebase();
-  // The rules refuse overwriting another member's current copy, so those are left alone.
+  // A chat with no messages may have just been given a new key, so every copy is sent again. After that the
+  // rules refuse overwriting another member's current copy, so those are left alone.
+  const empty = !(await getDoc(doc(db, "conversations", id))).data()?.lastMessageId;
   const published = new Map((await getDocs(collection(db, "conversations", id, "deviceKeys"))).docs
     .map((row) => [row.id, row.data()]));
   for (const uid of conversation.participantIds) {
@@ -733,7 +735,7 @@ async function shareRoomKeyWithParticipants(id: string, conversation: Conversati
       const value = device.data();
       if (value.uid !== uid || typeof value.publicKey !== "string" || typeof value.deviceId !== "string") continue;
       const saved = published.get(`${uid}--${value.deviceId}`);
-      if (uid !== ownUid && saved && saved.publicKey === value.publicKey && Number(saved.keyGeneration ?? 0) >= generation) continue;
+      if (!empty && uid !== ownUid && saved && saved.publicKey === value.publicKey && Number(saved.keyGeneration ?? 0) >= generation) continue;
       batch.set(doc(db, "conversations", id, "deviceKeys", `${uid}--${value.deviceId}`), {
         uid, deviceId: value.deviceId, publicKey: value.publicKey, keyGeneration: generation,
         wrappedKey: await wrapRoomKey(raw, value.publicKey, value.mgf1Digest === "SHA-256" ? "SHA-256" : "SHA-1"),
@@ -774,7 +776,9 @@ async function shareRoomKeyWithParticipants(id: string, conversation: Conversati
       const retained = Number(snapshot.data().accountRoomKeyGeneration ?? 0) === generation && saved && typeof saved === "object" && !Array.isArray(saved)
         ? Object.fromEntries(Object.entries(saved).filter(([uid]) => currentParticipants.includes(uid)))
         : {};
-      const added = Object.fromEntries(Object.entries(wrappers).filter(([uid]) => uid === ownUid || !(uid in retained)));
+      // Once a chat has messages, only missing copies can be added for others.
+      const added = Object.fromEntries(Object.entries(wrappers)
+        .filter(([uid]) => !snapshot.data().lastMessageId || uid === ownUid || !(uid in retained)));
       if (!Object.keys(added).length) return;
       transaction.update(reference, {
         accountRoomKeys: { ...retained, ...added },

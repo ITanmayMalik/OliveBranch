@@ -76,6 +76,90 @@ test('a missing recovery copy can be published for another member, who alone can
     await updateDoc(doc(context.firestore(), `conversations/${id}`), {accountRoomKeys: missing});
   });
   await assertSucceeds(write(ids[1], {...missing, [ids[2]]: recovery('added')}));
-  await assertFails(write(ids[1], {...missing, [ids[2]]: recovery('changed', 'k2')}));
-  await assertSucceeds(write(ids[2], {...missing, [ids[2]]: recovery('changed', 'k2')}));
+  await assertFails(write(ids[1], {...missing, [ids[2]]: recovery('changed')}));
+  await assertSucceeds(write(ids[2], {...missing, [ids[2]]: recovery('changed')}));
+});
+
+const publicKeys = changes => ({...Object.fromEntries(ids.map(uid => [uid, `${uid}-key`])), ...changes});
+const rekey = (uid, changes, members = ids) => updateDoc(chat(uid), {
+  participantPublicKeys: {...publicKeys({}), ...changes},
+  roomKeys: {...Object.fromEntries(members.map(member => [member, 'good'])),
+    ...Object.fromEntries(Object.keys(changes).map(member => [member, 'junk']))},
+  updatedAt: serverTimestamp()});
+
+test('a later member\'s key is replaced only with the key they published', async () => {
+  for (const victim of [ids[2], ids[5], ids[6], ids[7]]) {
+    await assertFails(rekey(ids[1], {[victim]: 'forged'}));
+  }
+  await env.withSecurityRulesDisabled(async context => {
+    for (const uid of [ids[6], ids[7]]) {
+      await updateDoc(doc(context.firestore(), `messageDirectory/${name(uid)}`), {publicKey: `${uid}-new`});
+    }
+  });
+  await assertSucceeds(rekey(ids[1], {[ids[6]]: `${ids[6]}-new`, [ids[7]]: `${ids[7]}-new`}));
+});
+
+test('a large chat can replace a late member\'s key, and only with the published one', async () => {
+  const many = Array.from({length: 20}, (_, index) => `member-${index}`);
+  const keys = Object.fromEntries(many.map(uid => [uid, `${uid}-key`]));
+  await env.withSecurityRulesDisabled(async context => {
+    const admin = context.firestore();
+    await updateDoc(doc(admin, `conversations/${id}`), {participantIds: many, participantPublicKeys: keys,
+      participantUsernames: Object.fromEntries(many.map(uid => [uid, name(uid)])),
+      roomKeys: Object.fromEntries(many.map(uid => [uid, 'good']))});
+    for (const uid of many) {
+      await setDoc(doc(admin, `messageDirectory/${name(uid)}`), {uid, username: name(uid), publicKey: uid === many[19] ? `${uid}-new` : `${uid}-key`});
+    }
+  });
+  const replace = (member, key = `${member}-new`) => updateDoc(chat(ids[1]), {participantPublicKeys: {...keys, [member]: key},
+    roomKeys: {...Object.fromEntries(many.map(uid => [uid, 'good'])), [member]: 'renewed'}, updatedAt: serverTimestamp()});
+  await assertFails(replace(many[19], 'forged'));
+  await assertSucceeds(replace(many[19]));
+});
+
+test('a chat with no messages can have every current copy replaced, and no longer once it has one', async () => {
+  await assertSucceeds(setDoc(deviceKey(ids[0], ids[0]), copy(ids[0])));
+  await env.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(), `conversations/${id}`), {lastMessageId: ''});
+  });
+  await assertSucceeds(setDoc(deviceKey(ids[1], ids[0]), copy(ids[0], {wrappedKey: 'new key'})));
+  await assertSucceeds(write(ids[1], all('new key')));
+  await env.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(), `conversations/${id}`), {lastMessageId: 'm1'});
+  });
+  await assertFails(setDoc(deviceKey(ids[1], ids[0]), copy(ids[0], {wrappedKey: 'junk'})));
+  await assertFails(write(ids[1], {...all('new key'), [ids[6]]: recovery('junk')}));
+});
+
+test('a later member added to a chat gets the key they published', async () => {
+  const added = publicKeys({});
+  delete added[ids[7]];
+  await env.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(), `conversations/${id}`), {participantPublicKeys: added});
+  });
+  await assertFails(rekey(ids[1], {[ids[7]]: 'forged'}));
+  await assertSucceeds(rekey(ids[1], {[ids[7]]: `${ids[7]}-key`}));
+});
+
+test('two keys can be checked at once, wherever their members are listed', async () => {
+  const many = Array.from({length: 25}, (_, index) => `member-${index}`);
+  const keys = Object.fromEntries(many.map(uid => [uid, `${uid}-key`]));
+  for (const changed of [[6], [13], [21], [22], [24], [6, 7], [2, 24], [17, 24]].map(list => list.map(index => many[index]))) {
+    await env.withSecurityRulesDisabled(async context => {
+      const admin = context.firestore();
+      await updateDoc(doc(admin, `conversations/${id}`), {participantIds: many, participantPublicKeys: keys,
+        participantUsernames: Object.fromEntries(many.map(uid => [uid, name(uid)])),
+        roomKeys: Object.fromEntries(many.map(uid => [uid, 'good']))});
+      for (const uid of many) {
+        await setDoc(doc(admin, `messageDirectory/${name(uid)}`),
+          {uid, username: name(uid), publicKey: changed.includes(uid) ? `${uid}-new` : `${uid}-key`});
+      }
+    });
+    const replace = forged => updateDoc(chat(ids[1]), {
+      participantPublicKeys: {...keys, ...Object.fromEntries(changed.map(uid => [uid, uid === forged ? 'forged' : `${uid}-new`]))},
+      roomKeys: {...Object.fromEntries(many.map(uid => [uid, 'good'])), ...Object.fromEntries(changed.map(uid => [uid, 'renewed']))},
+      updatedAt: serverTimestamp()});
+    for (const uid of changed) await assertFails(replace(uid));
+    await assertSucceeds(replace());
+  }
 });

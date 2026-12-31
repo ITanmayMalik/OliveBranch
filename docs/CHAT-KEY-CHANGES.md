@@ -24,6 +24,10 @@ History grows with key changes and is bounded by the rules/document-size limits.
 
 A member can create a device or account-recovery copy that is missing, and renew a device copy from before a key change. Only its owner can replace or remove a current copy. A device that cannot open its own copy removes it so another member can send a working one. A modified app can still be first to create a bad copy for a brand-new device; the owner can remove it, but it could be written again.
 
+A chat with no messages can still be given a new key at the same generation, so until the first message all of its copies can be replaced, and current apps send every copy again when they open it. A modified app used by a member could leave a bad copy there just before the first message; its owner's app removes it once another copy opens the chat's messages and it does not.
+
+A replaced public key must be the one its owner published. A write that changes the key of the seventh or a later member can check two keys, apart from members one and two, in chats of up to 34. A larger write may add keys for later members but not replace any, unless the keys of all of the first six changed too. If a later member and two or more others from the third onwards change their keys before anyone opens the chat, its shared key map cannot be refreshed until a server repair; current device copies still work, but a pending key change stays blocked. Account-recovery copies of others cannot be replaced at any position, but the server rules cannot check that a newly added one is usable: its owner can replace it.
+
 ## Replaced keys are kept and restored
 
 Rules cannot check that a new room key or history bundle is real, so a modified app used by a current member could publish junk. When a key change is activated, the `chatKeyArchive` trigger saves the replaced `roomKeys`, `accountRoomKeys` and `keyHistory` of current members in `conversations/{id}/keyArchive/{generation}`, and `chatDeviceKeyArchive` saves each device copy that the change renews. Members can read the archive and only the server writes it.
@@ -42,7 +46,7 @@ Limits:
 
 ## Deployment
 
-Within the existing coordinated release: Firestore rules first, then Functions including `conversationPrepareKeyChange`, `conversationRestoreChatKey`, both key archive triggers and the membership/media handlers, then Android and web together. Existing call-server changes from earlier phases retain their original deployment slot. No new index or secret is required for key changes. App Check must be configured for the new callable. Do not roll an upgraded chat back to an old sender: it cannot send its missing/stale generation. No live enrollment script or migration was run; enrollment happens when a current client or its message worker opens/prepares a chat.
+Within the existing coordinated release: Firestore rules first, then Functions including `conversationPrepareKeyChange`, `conversationRestoreChatKey`, both key archive triggers and the membership/media handlers, then Android and web together. Existing call-server changes from earlier phases retain their original deployment slot. No new index or secret is required for key changes. App Check must be configured for the new callable. An Android build from before the overwrite rules tries to rewrite every copy when it opens a chat. The rules refuse those batches, and the app then opens the chat with the key it already has. It cannot send copies to a new device in the same batch as an existing one, or refresh account-recovery copies; a current app does both. Do not loosen the rules for old builds. Do not roll an upgraded chat back to an old sender: it cannot send its missing/stale generation. No live enrollment script or migration was run; enrollment happens when a current client or its message worker opens/prepares a chat.
 
 ## Manual checks
 

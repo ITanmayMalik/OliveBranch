@@ -458,7 +458,9 @@ class SecureChatRepository(
         }.awaitAll()
         val conversationRef = firestore.collection("conversations").document(conversation.id)
         val ownUid = this@SecureChatRepository.currentUid()
-        // The rules refuse overwriting another member's current copy, so those are left alone.
+        // A chat with no messages may have just been given a new key, so every copy is sent again. After that the
+        // rules refuse overwriting another member's current copy, so those are left alone.
+        val empty = conversationRef.get(Source.SERVER).await().getString("lastMessageId").isNullOrBlank()
         val published = conversationRef.collection("deviceKeys").get(Source.SERVER).await()
             .documents.associateBy { it.id }
         val deviceCommitTask = async {
@@ -470,7 +472,7 @@ class SecureChatRepository(
                     val deviceId = device.getString("deviceId") ?: return@forEach
                     val encoded = device.getString("publicKey") ?: return@forEach
                     val saved = published["$uid--$deviceId"]
-                    if (uid != ownUid && saved != null && saved.getString("publicKey") == encoded &&
+                    if (!empty && uid != ownUid && saved != null && saved.getString("publicKey") == encoded &&
                         (saved.getLong("keyGeneration") ?: 0L) >= roomKey.chatGeneration
                     ) return@forEach
                     val publicKey = runCatching { KeyManager.decodePublicKey(encoded) }.getOrNull()
@@ -557,8 +559,9 @@ class SecureChatRepository(
             val retained = (if ((snapshot.getLong("accountRoomKeyGeneration") ?: 0L) == roomKey.chatGeneration)
                 snapshot.accountRoomKeys() else emptyMap()).filterKeys { it in participants }.toMutableMap()
             val ownUid = this@SecureChatRepository.currentUid()
-            // The rules refuse replacing another member's current copy, so only missing ones are added for others.
-            val added = wrappers.filterKeys { it == ownUid || it !in retained }
+            // Once a chat has messages, only missing copies can be added for others.
+            val empty = snapshot.getString("lastMessageId").isNullOrBlank()
+            val added = wrappers.filterKeys { empty || it == ownUid || it !in retained }
             if (added.isEmpty()) return@runTransaction
             retained.putAll(added)
             transaction.update(
