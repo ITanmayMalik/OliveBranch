@@ -31,3 +31,41 @@ test("note unsend revokes former readers, preserves direct and overlapping grant
   await unsend("two", "b");
   assert.deepEqual([...records.get("privateEntries/n").allowedUsers], ["owner", "direct"]);
 });
+
+const PHONE = "phone-install-000001", LAPTOP = "laptop-browser-00001";
+function setup() {
+  const f = fixture({"./syncInvalidations": {invalidate: async () => {}}});
+  const api = f.load("accountDevices");
+  const auth = {uid: "u1"};
+  const publicKey = name => Buffer.from("test-key-" + name).toString("base64");
+  const keyId = name => api._test.chatKeyId(publicKey(name));
+  return {...f, keyId,
+    signIn: (id, details, platform = "APP") => api._test.recordLogin(auth.uid, id, platform, details),
+    async publish(name, platform = "ANDROID") {
+      const deviceId = keyId(name);
+      const row = {uid: auth.uid, deviceId, publicKey: publicKey(name), platform};
+      f.records.set("messageDirectory/olive_one", {uid: auth.uid, publicKey: publicKey("phone")});
+      f.records.set("messageDirectory/olive_one/devices/" + deviceId, row);
+      await api.accountDeviceKeyWritten({params: {username: "olive_one", deviceId},
+        data: {after: {exists: true, data: () => row}}});
+    },
+    list: async deviceId => (await api.accountDevices({auth, data: {deviceId}})).devices,
+    confirm: (deviceId, id) => api.accountDeviceConfirm({auth, data: {deviceId, id}}),
+  };
+}
+
+test("a second browser is marked for a warning until a known device confirms it", async () => {
+  const f = setup();
+  await f.signIn(PHONE, {messageDeviceId: f.keyId("phone")});
+  await f.publish("phone");
+  await f.signIn(LAPTOP, {messageDeviceId: f.keyId("browser")}, "WEB");
+  await f.publish("browser", "WEB");
+  const row = name => f.records.get("messageDirectory/olive_one/devices/" + f.keyId(name));
+  assert.equal(row("phone").unconfirmed, undefined);
+  assert.equal(row("browser").unconfirmed, true);
+  const [target] = (await f.list(PHONE)).filter(device => device.warn);
+  await assert.rejects(f.confirm(LAPTOP, target.id), {code: "failed-precondition"});
+  assert.equal(row("browser").unconfirmed, true);
+  await f.confirm(PHONE, target.id);
+  assert.equal(row("browser").unconfirmed, false);
+});

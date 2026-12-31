@@ -77,6 +77,8 @@ export default function OrganizationSupportInbox() {
   const [drafts, setDrafts] = useKeptWhileLocked<Record<string, string>>("ticket-drafts", {});
   const draft = selected ? drafts[selected.id] ?? "" : "";
   const [feedback, setFeedback] = useState("");
+  const [keyWarning, setKeyWarning] = useState("");
+  const [deviceWarning, setDeviceWarning] = useState(false);
   const media = useDecryptedFile(JSON.stringify([identity?.uid, selected?.id]));
   const [viewerEntry, setViewerEntry] = useState<Entry | null>(null);
   const [category, setCategory] = useState<TicketCategory>(() =>
@@ -136,11 +138,20 @@ export default function OrganizationSupportInbox() {
   useEffect(() => {
     setHistory(null);
     setRoom(null);
+    setKeyWarning("");
+    setDeviceWarning(false);
     if (!selected || !identity) return;
     let active = true;
     let stop: (() => void) | undefined;
+    let stopWarning: (() => void) | undefined;
+    void messaging.subscribeDeviceWarning(selected, (found) => { if (active) setDeviceWarning(found); })
+      .then((cleanup) => {
+        if (active) stopWarning = cleanup;
+        else cleanup();
+      })
+      .catch(() => undefined);
     void messaging
-      .roomKey(selected.id, identity, selected)
+      .roomKey(selected.id, identity, selected, (text) => { if (active) setKeyWarning(text); })
       .then((key) => {
         if (!active) return undefined;
         setRoom({ scope: roomScope, key });
@@ -160,6 +171,7 @@ export default function OrganizationSupportInbox() {
     return () => {
       active = false;
       stop?.();
+      stopWarning?.();
     };
   }, [roomScope, deviceKeyAvailable]);
 
@@ -320,6 +332,9 @@ export default function OrganizationSupportInbox() {
             {feedback}
           </p>
         )}
+        {[keyWarning, deviceWarning && messaging.CHAT_NEW_DEVICE_WARNING].filter(Boolean).map((text) => (
+          <p key={String(text)} role="alert" className="form-error message-feedback">{text}</p>
+        ))}
         {!selected ? (
           <Empty icon={MessageCircle} tint="sky" title="Choose a support ticket.">
             The chat opens here.

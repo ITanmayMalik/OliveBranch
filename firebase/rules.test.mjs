@@ -614,6 +614,12 @@ test('users and safe contacts get encrypted private DMs and only the sender can 
   await assertSucceeds(setDoc(doc(alice, notePointer), {entryId:'note'}));
   await assertFails(getDoc(doc(bob, notePointer)));
   await assertFails(setDoc(doc(bob, notePointer), {entryId:'other'}));
+  // The server's warning mark cannot be set or cleared by any app, and never blocks a key copy.
+  const devicePath = 'messageDirectory/social_alice/devices/alice-web-device-1';
+  await assertFails(updateDoc(doc(alice, devicePath), {unconfirmed:false}));
+  await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(),devicePath), {unconfirmed:true}));
+  await assertFails(updateDoc(doc(alice, devicePath), {unconfirmed:false}));
+  await assertSucceeds(updateDoc(doc(alice, devicePath), {updatedAt:serverTimestamp()}));
   await assertSucceeds(setDoc(doc(bob,`conversations/${friendshipId}/deviceKeys/social-a--alice-web-device-1`),deviceRoomKey));
   await assertSucceeds(getDoc(doc(alice,`conversations/${friendshipId}/deviceKeys/social-a--alice-web-device-1`)));
   await assertFails(getDoc(doc(charlie,`conversations/${friendshipId}/deviceKeys/social-a--alice-web-device-1`)));

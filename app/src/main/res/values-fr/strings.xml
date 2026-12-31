@@ -551,4 +551,6 @@
     <string name="camera_zoom_unavailable">Le zoom de la caméra est indisponible</string>
     <string name="camera_photo_failed">Échec de la capture photo</string>
     <string name="camera_video_failed">Échec de la capture vidéo</string>
+    <string name="chat_keys_changed_warning">Les clés de chiffrement de cette discussion ont changé de façon inattendue. Quelqu’un les a peut-être modifiées. Vous pouvez toujours envoyer des messages.</string>
+    <string name="chat_new_device_warning">Un nouvel appareil non confirmé a été ajouté à un compte de cette discussion. Il peut lire les messages échangés ici.</string>
 </resources>

@@ -631,9 +631,10 @@ service cloud.firestore {
       allow delete: if owner(resource.data.uid) && unlocked() && sessionNotEnded();
 
       // Each phone or browser keeps its own private key and publishes only its wrapping key.
+      // `unconfirmed` is set by the server and only warns chat members. It never limits access.
       match /devices/{deviceId} {
         function validMessagingDevice(data) {
-          return data.keys().hasOnly(['uid','deviceId','publicKey','platform','mgf1Digest','updatedAt'])
+          return data.keys().hasOnly(['uid','deviceId','publicKey','platform','mgf1Digest','updatedAt','unconfirmed'])
             && data.uid == get(/databases/$(database)/documents/messageDirectory/$(username)).data.uid
             && data.deviceId == deviceId
             && data.deviceId.matches('^[A-Za-z0-9_-]{16,64}$')
@@ -643,10 +644,11 @@ service cloud.firestore {
         }
         allow get, list: if signedIn() && messagingPeerAllowed(
           get(/databases/$(database)/documents/messageDirectory/$(username)).data.uid, username);
-        allow create: if owner(request.resource.data.uid) && validMessagingDevice(request.resource.data) && sessionNotEnded();
+        allow create: if owner(request.resource.data.uid) && !('unconfirmed' in request.resource.data) && validMessagingDevice(request.resource.data) && sessionNotEnded();
         allow update: if owner(resource.data.uid)
           && request.resource.data.uid == resource.data.uid
           && request.resource.data.deviceId == resource.data.deviceId
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['unconfirmed'])
           // The ID is made from the key, so a different key is a different device.
           && request.resource.data.publicKey == resource.data.publicKey
           && validMessagingDevice(request.resource.data) && sessionNotEnded();

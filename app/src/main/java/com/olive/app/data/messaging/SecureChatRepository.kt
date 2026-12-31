@@ -41,6 +41,9 @@ import org.json.JSONObject
 import java.util.Base64
 
 /** Stores message bodies with a per-conversation AES key wrapped for each participant. */
+/** Marks a device in the fingerprint that the server says its owner has not confirmed. */
+internal const val UNCONFIRMED_DEVICE = ":unconfirmed"
+
 class SecureChatRepository(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val currentUid: () -> String? = { runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull() },
@@ -51,6 +54,9 @@ class SecureChatRepository(
         private set
 
     internal val accountAccessRecovery = ChatAccountAccessRecovery(firestore)
+
+    /** Told when an earlier key is gone or this device's copy is junk. Nothing is blocked. */
+    internal var onDamagedKeys: (String) -> Unit = {}
 
     /** Asks the server to start a new key change for a chat whose keys are damaged. */
     internal var requestKeyRestore: suspend (String, Long) -> Unit = { conversationId, generation ->
@@ -91,7 +97,8 @@ class SecureChatRepository(
             devices.addSnapshotListener { snapshot, failure ->
                 if (failure != null || snapshot == null) return@addSnapshotListener
                 val fingerprint = snapshot.documents.joinToString("|") {
-                    "${it.id}:${it.getString("publicKey")}:${it.getString("mgf1Digest")}"
+                    "${it.id}:${it.getString("publicKey")}:${it.getString("mgf1Digest")}" +
+                        if (it.getBoolean("unconfirmed") == true) UNCONFIRMED_DEVICE else ""
                 }
                 onDevices(devices.path, fingerprint)
             }
@@ -316,6 +323,7 @@ class SecureChatRepository(
                 .get(Source.SERVER).await().getString("publicKey") == local
             broken
         }
+        if (damaged) onDamagedKeys(conversation.id)
         if (damaged && active == (snapshot.getLong("keyGeneration") ?: 0L)) {
             // If the server cannot start a change, the chat opens as it did before.
             runCatching { requestKeyRestore(conversation.id, active) }

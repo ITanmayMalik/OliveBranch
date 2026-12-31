@@ -4,7 +4,7 @@ const {createHash} = require("node:crypto");
 const {db, FieldValue} = require("./firebaseAdminClient");
 
 const BATCH = 400;
-const KEY_FIELDS = ["uid", "deviceId", "publicKey", "platform", "mgf1Digest"];
+const KEY_FIELDS = ["uid", "deviceId", "publicKey", "platform", "mgf1Digest", "unconfirmed"];
 
 /** Always the same for one account. New usernames need a letter, so nobody can register one of these. */
 function ticketAlias(ownerUid) {

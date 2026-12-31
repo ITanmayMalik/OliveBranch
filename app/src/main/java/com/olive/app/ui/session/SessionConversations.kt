@@ -15,6 +15,8 @@ import com.olive.app.security.EncryptionUtils
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.olive.app.data.account.AccountRole
+import com.olive.app.data.messaging.UNCONFIRMED_DEVICE
+import com.olive.app.data.messaging.keepsEarlierKeys
 import com.olive.app.data.messaging.ChatCacheException
 import com.olive.app.data.messaging.ChatConversation
 import com.olive.app.data.messaging.ChatMessage
@@ -110,6 +112,10 @@ internal class SessionConversations(
                 remoteChatMessages = emptyList()
                 activeRoomKey = null
             }
+            if (!sameConversation) {
+                state.chatKeyWarning = false
+                state.chatDeviceWarning = false
+            }
             state.activeConversation = conversation
             state.message = null
             conversationActions.markConversationRead(conversation)
@@ -146,6 +152,10 @@ internal class SessionConversations(
                 observedKeys.clear()
                 keyParticipants = conversation.participantUsernames
                 keyVersion = 0
+                val unconfirmedMembers = mutableSetOf<String>()
+                secureChatRepository?.onDamagedKeys = { id ->
+                    if (epoch == observationEpoch && activeConversation?.id == id) chatKeyWarning = true
+                }
                 keySubscription = secureChatRepository?.observeKeyChanges(
                     conversation,
                     uid,
@@ -165,6 +175,8 @@ internal class SessionConversations(
                             activeConversation?.id != conversation.id ||
                             observedKeys.put(path, fingerprint) == fingerprint
                         ) return@devicesChanged
+                        if (UNCONFIRMED_DEVICE in fingerprint) unconfirmedMembers += path else unconfirmedMembers -= path
+                        chatDeviceWarning = unconfirmedMembers.isNotEmpty()
                         val availableKey = activeRoomKey ?: return@devicesChanged
                         scope.launch {
                             try {
@@ -236,6 +248,12 @@ internal class SessionConversations(
 
                     val key = openRoomKey(secure, conversation, uid, token, cached != null)
                     if (!isCurrentConversation(conversation.id, token)) return
+                    // Compared with the key this device last used. A warning only, never a block.
+                    if (cached != null && cached.messages.isNotEmpty() && runCatching {
+                            !keepsEarlierKeys(restoreChatKey(KeyManager.unwrapKey(cached.wrappedRoomKey),
+                                cached.conversation.roomKeyGeneration, cached.conversation.keyHistory), key)
+                        }.getOrDefault(false)
+                    ) chatKeyWarning = true
                     activeRoomKey = key
                     startMessageObservation(conversation, uid, key, token)
                     publishMessages(conversation.id, uid, key, null, token)
@@ -448,6 +466,8 @@ internal class SessionConversations(
                 activeRoomKey = null
                 chatMessages = emptyList()
                 remoteChatMessages = emptyList()
+                chatKeyWarning = false
+                chatDeviceWarning = false
                 messagingBusy = false
                 message = null
             }

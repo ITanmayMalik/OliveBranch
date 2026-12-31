@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as chat from "./MessagingService";
 import {decryptChatMessage, chatKeyGeneration} from "./ChatKeyHistory";
 import type { Identity } from "../domain/DomainModels";
@@ -335,4 +335,26 @@ for (const junk of ["unreadable", "well formed"] as const) it(`republishes the e
   f.call.mockClear();
   await chat.roomKey("chat", current, conversation());
   expect(f.call).not.toHaveBeenCalledWith("conversationRestoreChatKey", expect.anything());
+});
+
+describe("chat warnings never block", () => {
+  it("opens the chat for both members and warns when a key this browser used is replaced", async () => {
+    const store: Record<string, string> = {};
+    vi.stubGlobal("localStorage", {getItem: (key: string) => store[key] ?? null, setItem: (key: string, value: string) => { store[key] = value; }});
+    const peer = await chat.messageDevice("friend");
+    f.records.set("messageDirectory/buddy", {uid: "friend", publicKey: peer.publicKey});
+    f.records.set("conversations/chat", {participantIds: ["owner", "friend"]});
+    const warn = vi.fn();
+    await chat.roomKey("chat", current, conversation(), warn);
+    f.records.set("conversations/chat", {...f.records.get("conversations/chat"), keyGeneration: 1, lastMessageId: "m1"});
+    f.hasMessages = true;
+    const fresh = await chat.roomKey("chat", current, conversation(), warn);
+    expect(chatKeyGeneration(fresh)).toBe(1);
+    expect(warn).not.toHaveBeenCalled();
+    const name = Object.keys(store).find((key) => key.startsWith("olive-chat-keys:owner:"))!;
+    store[name] = (JSON.stringify({0: "a key that is gone"}));
+    await chat.roomKey("chat", current, conversation(), warn);
+    expect(warn).toHaveBeenCalledWith(chat.CHAT_KEYS_CHANGED_WARNING);
+    vi.unstubAllGlobals();
+  });
 });

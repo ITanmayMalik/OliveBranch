@@ -417,6 +417,8 @@ internal class SessionMessages(private val runtime: SessionRuntime) {
     val privateContactNotes get() = runtime.state.privateContactNotes
     val activeConversation get() = runtime.state.activeConversation
     val chatMessages get() = runtime.state.chatMessages
+    val chatKeyWarning get() = runtime.state.chatKeyWarning
+    val chatDeviceWarning get() = runtime.state.chatDeviceWarning
     val loadingIndex get() = runtime.messaging.loadingIndex
     val conversationIndexLoaded get() = runtime.messaging.serverConversationIndexLoaded
     val loadingConversation get() = runtime.conversationActions.loadingConversation
