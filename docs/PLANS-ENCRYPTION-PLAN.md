@@ -32,8 +32,8 @@ Set by hand in the Firestore document `serverSettings/encryption`. All are off w
 | `endAdminPlanRead` | An admin who is not assigned can no longer open a plan | After `sosPlanCopy` works and the new apps are widely installed. An older app sends no copy, so admins then see no plan for that person |
 | `encryptProfiles` | Apps encrypt private profile fields and activity history values, and the admin form leaves out the abuser and situation inputs | After Functions, Storage rules, Android and web are deployed |
 | `encryptPlans` | Reserved for plan writers. Nothing reads it for writing yet | Not before the writers are built on both platforms |
-| `cleanupReadable` | 30 days after a device verified its encrypted copy, it removes the readable profile fields and seals older history values | After real phones and browsers have opened converted profiles, including a new phone and a reinstall |
-| `refuseReadable` | A profile cleaned while this is on cannot be overwritten by an older app (Storage rules) | With or after `cleanupReadable`. Older apps then fail to save the profile of a cleaned account |
+| `cleanupReadable` | 30 days after a device verified its encrypted copy, it removes the readable profile fields and seals older history values. Does nothing unless `refuseReadable` is also on | After real phones and browsers have opened converted profiles, including a new phone and a reinstall |
+| `refuseReadable` | A cleaned profile cannot be overwritten by an older app (Storage rules). Required for cleanup, because a build from before encryption would erase the only copy left in the account | With `cleanupReadable`. Older apps then fail to save the profile of a cleaned account. Turning it off later reopens that risk |
 
 An admin assigned to an escalated consultation still reads and edits, like assigned staff.
 

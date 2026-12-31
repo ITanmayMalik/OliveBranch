@@ -161,7 +161,8 @@ internal fun prepareProfile(
     check(unchanged || openParts(sealed, uid, keyset) == parts) { LOCKED_PROFILE_MESSAGE }
     // Only an envelope this phone has downloaded and opened counts towards removing the readable fields.
     val verifiedAt = if (opened != null) saved?.verifiedAt else null
-    val due = switches?.cleanupReadable == true && unchanged && verifiedAt != null &&
+    // Never without the refusal: a build from before encryption would erase the only copy left in the account.
+    val due = switches?.cleanupReadable == true && switches.refuseReadable && unchanged && verifiedAt != null &&
         switches.now - verifiedAt >= CLEANUP_WAIT_MS
     val cleaned = saved?.cleaned == true || due
     val stored = (if (cleaned) readable.withParts(blankParts) else readable)
@@ -197,5 +198,5 @@ internal fun needsUpkeep(
     // An older app typed something readable, or the refusal switch changed.
     if (saved.cleaned) return stored.privateParts() != blankParts || (mark == MARK_LOCKED) != switches.refuseReadable
     if (parts != stored.privateParts() || saved.verifiedAt == null) return true
-    return switches.cleanupReadable && switches.now - saved.verifiedAt >= CLEANUP_WAIT_MS
+    return switches.cleanupReadable && switches.refuseReadable && switches.now - saved.verifiedAt >= CLEANUP_WAIT_MS
 }

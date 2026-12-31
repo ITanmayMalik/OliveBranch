@@ -173,7 +173,8 @@ export async function prepareProfile(
   if (JSON.stringify(check) !== JSON.stringify(parts)) throw new Error(lockedProfileMessage);
   // Only an envelope this device has downloaded and opened counts towards removing the readable fields.
   const verifiedAt = opened ? envelope?.verifiedAt : undefined;
-  const due = switches?.cleanupReadable === true && unchanged && verifiedAt !== undefined &&
+  // Never without the refusal: a build from before encryption would erase the only copy left in the account.
+  const due = switches?.cleanupReadable === true && switches.refuseReadable && unchanged && verifiedAt !== undefined &&
     switches.now - verifiedAt >= CLEANUP_WAIT_MS;
   const cleaned = envelope?.cleaned === true || due;
   const stored = cleaned ? withParts(readable, blankParts) : readable;
@@ -212,5 +213,5 @@ export async function needsUpkeep(
   }
   if (JSON.stringify(parts) !== JSON.stringify(privateParts(stored))) return true;
   if (envelope.verifiedAt === undefined) return true;
-  return switches.cleanupReadable && switches.now - envelope.verifiedAt >= CLEANUP_WAIT_MS;
+  return switches.cleanupReadable && switches.refuseReadable && switches.now - envelope.verifiedAt >= CLEANUP_WAIT_MS;
 }
