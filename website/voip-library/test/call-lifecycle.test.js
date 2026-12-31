@@ -103,7 +103,8 @@ test('Firebase adapters send call invitations to registered recipient tokens', a
             callerId: 'alice',
             recipientId: 'carol',
             callName: 'Support'
-        }
+        },
+        android: { priority: 'high' }
     }]);
 });
 

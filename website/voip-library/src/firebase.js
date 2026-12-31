@@ -109,7 +109,9 @@ function createFirebaseAdapters({
                     callerId,
                     recipientId,
                     callName: callName || ''
-                }
+                },
+                // Without this an idle phone may hold the message back and ring late.
+                android: { priority: 'high' }
             });
             if (result.successCount === 0) {
                 const error = new Error('Firebase could not deliver the call invitation');
