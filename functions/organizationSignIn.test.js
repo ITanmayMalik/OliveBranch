@@ -99,3 +99,12 @@ test("a deploy is refused until the sign-in key is set", () => {
     fs.rmSync(directory, {recursive: true, force: true});
   }
 });
+
+test("an IPv6 caller is counted by its /64, an IPv4 caller by its address", () => {
+  const {callerAddress} = setup().signIn;
+  const of = (address) => callerAddress({rawRequest: {headers: {"x-forwarded-for": address}}});
+  assert.equal(of("2001:db8:1:2::1"), of("2001:0DB8:0001:0002:ffff:ffff:ffff:ffff"));
+  assert.notEqual(of("2001:db8:1:2::1"), of("2001:db8:1:3::1"));
+  assert.equal(of("::ffff:203.0.113.5"), "203.0.113.5");
+  assert.equal(of("203.0.113.5"), "203.0.113.5");
+});

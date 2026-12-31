@@ -2,6 +2,7 @@
 // account exists. The address is given only to somebody who already knows the password. Everybody else gets the address
 // that the app would have tried anyway, after the same waiting time.
 const {createHash} = require("node:crypto");
+const {isIPv6} = require("node:net");
 const {HttpsError} = require("firebase-functions/v2/https");
 const {defineString} = require("firebase-functions/params");
 const {db} = require("./firebaseAdminClient");
@@ -25,7 +26,21 @@ const hash = (value) => createHash("sha256").update(value).digest("hex");
 // Google adds the real address last. Anything before it was sent by the caller and cannot be trusted.
 function callerAddress(request) {
   const forwarded = String(request.rawRequest?.headers?.["x-forwarded-for"] || "").split(",").at(-1).trim();
-  return forwarded || request.rawRequest?.ip || "unknown";
+  return network(forwarded || request.rawRequest?.ip || "unknown");
+}
+
+// One household or phone is given a whole IPv6 /64 and can change address inside it at will, so that is counted as one.
+function network(address) {
+  const plain = address.split("%")[0];
+  if (!isIPv6(plain)) return address;
+  // The URL parser writes every IPv6 address the same way, with at most one "::" for the zeros.
+  const [head, tail] = new URL(`http://[${plain}]`).hostname.slice(1, -1).split("::").map((part) => part.split(":").filter(Boolean));
+  const groups = tail ? [...head, ...Array(8 - head.length - tail.length).fill("0"), ...tail] : head;
+  // An IPv4 caller written as IPv6 stays one address. Otherwise all of IPv4 would share one /64.
+  if (groups.slice(0, 6).join(":") === "0:0:0:0:0:ffff") {
+    return groups.slice(6).flatMap((group) => [parseInt(group, 16) >> 8, parseInt(group, 16) & 255]).join(".");
+  }
+  return `${groups.slice(0, 4).join(":")}::/64`;
 }
 
 // Counts known and unknown logins alike. A login is counted per address, so a stranger cannot lock somebody out.
