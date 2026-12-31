@@ -857,8 +857,7 @@ class MediaRepository(
                 "grantIndependentRecipients" to grantIndependentRecipients,
                 "revokeIndependentRecipients" to revokeIndependentRecipients,
                 "independent" to independent,
-                "unsentMessageKey" to unsentMessageKey,
-            ),
+            ) + listOfNotNull(unsentMessageKey?.let { "unsentMessageKey" to it }),
         ).record()
     }
 
