@@ -360,6 +360,15 @@ class SafetyPlanOnlineActionsTest {
                 }
             }
             `when`(repo.mediaRecipients()).thenReturn(mapOf("staff-1" to "staff_user"))
+            // Stubbed before any background sync can call the mock: Mockito stubbing is not safe
+            // while another thread is using the same mock.
+            val friends = listOf(Friend("pair-1", "friend-1", "Friend 1"))
+            `when`(repo.shareContacts(friends))
+                .thenReturn(pendingPlan.copy(safeContactUids = listOf("friend-1")))
+                .thenThrow(IllegalStateException("Share failed"))
+            `when`(repo.setSupportContact("friend-1"))
+                .thenReturn(Unit)
+                .thenThrow(IllegalStateException("Contact failed"))
             val controller = SessionSafetyPlans(f.runtime) { repo }
             try {
                 controller.open("owner", "Owner", emptyMap(), Any())
@@ -387,11 +396,6 @@ class SafetyPlanOnlineActionsTest {
                 f.await { controller.saving == 0 }
 
                 // shareWithContacts success and failure
-                val friends = listOf(Friend("pair-1", "friend-1", "Friend 1"))
-                val sharedRemote = pendingPlan.copy(safeContactUids = listOf("friend-1"))
-                `when`(repo.shareContacts(friends))
-                    .thenReturn(sharedRemote)
-                    .thenThrow(IllegalStateException("Share failed"))
                 controller.shareWithContacts(friends)
                 f.await { controller.saving == 0 }
                 assertNull(controller.error)
@@ -403,7 +407,6 @@ class SafetyPlanOnlineActionsTest {
                 controller.setSupportContact("friend-1")
                 f.await { controller.saving == 0 }
                 assertEquals("friend-1", controller.plan?.supportSafeContactUid)
-                `when`(repo.setSupportContact("friend-1")).thenThrow(IllegalStateException("Contact failed"))
                 controller.setSupportContact("friend-1")
                 f.await { controller.saving == 0 }
                 assertEquals(com.olive.app.R.string.safety_sync_error, controller.error)
