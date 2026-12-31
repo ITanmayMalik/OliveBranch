@@ -1,5 +1,6 @@
 package com.olive.app.ui.shared
 
+import androidx.compose.ui.platform.LocalLocale
 import android.content.res.Resources
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
@@ -776,8 +777,11 @@ internal fun AppVersionFooter() {
  * @return The first Android system locale, or the default locale if the list is empty.
  */
 @Composable
-internal fun systemLocale(): Locale = remember(LocalConfiguration.current) {
-    Resources.getSystem().configuration.locales[0] ?: Locale.getDefault()
+internal fun systemLocale(): Locale {
+    val fallback = LocalLocale.current.platformLocale
+    return remember(LocalConfiguration.current, fallback) {
+        Resources.getSystem().configuration.locales[0] ?: fallback
+    }
 }
 
 /** Card colour with a trace of [accent]. Covers keep the plain card colour. */

@@ -35,6 +35,11 @@ jobs:
       - name: Run Android unit tests and create coverage report
         run: ./gradlew :app:createDebugUnitTestCoverageReport --stacktrace
 
+      # Gradle prints only the line number of a failed test, so show the assertion and its stack.
+      - name: Show failed Android unit tests
+        if: failure()
+        run: grep -h -A25 -E '<(failure|error) ' app/build/test-results/testDebugUnitTest/*.xml || true
+
       - name: Enforce Android line coverage threshold
         run: python3 scripts/check_coverage.py jacoco app/build/reports/coverage/test/debug/report.xml 10 --name Android
 
@@ -174,6 +179,13 @@ jobs:
 
       - name: Build APKs, run lint, and check architecture
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :checkArchitecture --stacktrace
+
+      # Gradle only prints the first lint error, so list all of them when the build fails.
+      - name: Show Android lint errors
+        if: failure()
+        run: |
+          report="$(find app/build -name 'lint-results-debug.txt' | head -n 1)"
+          if [[ -n "$report" ]]; then grep -A4 ': Error:' "$report" || true; fi
 
   web-browser:
     name: Web production build, browser, and accessibility tests

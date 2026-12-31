@@ -20,6 +20,8 @@ class OrganizationAccountActionsTest {
             `when`(f.admin.accounts()).thenAnswer { Thread.sleep(20); listOf(staff) }
             `when`(f.admin.staffAccounts()).thenAnswer { Thread.sleep(20); listOf(staff) }
             `when`(f.admin.summary()).thenAnswer { Thread.sleep(20); totals }
+            // False means the account was erased at once rather than locked for later erasure.
+            `when`(f.admin.delete("staff", "staff_fixture")).thenReturn(false)
         }
     }
 

@@ -1,6 +1,7 @@
 // Search for the map: the floating field, results that update while typing, and the chosen place.
 package com.olive.app.ui.users.user.location
 
+import androidx.compose.ui.platform.LocalLocale
 import com.olive.app.ui.users.shared.navigation.LocalQuickExit
 import com.olive.app.ui.shared.OliveSheet
 import androidx.compose.material.icons.outlined.DirectionsCar
@@ -101,7 +102,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalContext
 import com.olive.app.ui.shared.walkthroughTarget
-import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -241,11 +241,12 @@ internal fun rememberMapResults(search: MapSearch, directoryPlaces: List<Hotline
     if (!search.searching) return emptyList()
     val coordinates = stringResource(R.string.location_gps_coordinates_label, "%1\$s")
     val coordinatesHelp = stringResource(R.string.location_gps_coordinates_hint)
-    val local = remember(search.query, directoryPlaces, coordinates, coordinatesHelp) {
+    val locale = LocalLocale.current.platformLocale
+    val local = remember(search.query, directoryPlaces, coordinates, coordinatesHelp, locale) {
         localDestinationSuggestions(
             query = search.query,
             directoryPlaces = directoryPlaces,
-            coordinateTitle = { String.format(Locale.getDefault(), coordinates, it) },
+            coordinateTitle = { String.format(locale, coordinates, it) },
             coordinateSubtitle = coordinatesHelp,
         )
     }
