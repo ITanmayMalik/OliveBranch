@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_lock_attempts">محاولات قفل الهاتف</string>
+    <string name="phone_lock_not_passed">لم يتم فتح القفل</string>
+</resources>

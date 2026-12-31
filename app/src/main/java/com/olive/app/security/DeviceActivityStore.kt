@@ -1,6 +1,8 @@
 // Stores device activity state.
 package com.olive.app.security
 
+import com.olive.app.data.account.PHONE_LOCK_NOT_PASSED
+import com.olive.app.data.account.PHONE_LOCK_PASSED
 import org.json.JSONArray
 import org.json.JSONObject
 import android.security.keystore.KeyGenParameterSpec
@@ -102,6 +104,29 @@ internal class DeviceActivityStore(private val activityVault: EncryptedVault) {
                     if (accepted && item.optInt("pinAttempts") == 0) break
                     item.put("pinAttempts", item.optInt("pinAttempts") + 1)
                     item.put("lastResult", if (accepted) "Accepted" else "Incorrect PIN")
+                    root.child("historySynced").child(uid).put("triggers/$id", false)
+                    break
+                }
+            }
+        }
+    }
+
+    /**
+     * Records that the phone lock was or was not passed after a trigger. Android does not report wrong phone PINs,
+     * so a closed or rejected prompt is what gets recorded.
+     *
+     * @param uid Account that owns the trigger being updated.
+     */
+    fun recordDeviceLockAttempt(uid: String, id: String, unlocked: Boolean) {
+        activityVault.update { root ->
+            val events = root.optJSONObject("triggerHistory")?.optJSONArray(uid) ?: return@update
+            for (index in 0 until events.length()) {
+                val item = events.getJSONObject(index)
+                if (item.optString("id") == id) {
+                    // A clean first-try unlock is routine.
+                    if (unlocked && item.optInt("pinAttempts") == 0) break
+                    item.put("pinAttempts", item.optInt("pinAttempts") + 1)
+                    item.put("lastResult", if (unlocked) PHONE_LOCK_PASSED else PHONE_LOCK_NOT_PASSED)
                     root.child("historySynced").child(uid).put("triggers/$id", false)
                     break
                 }

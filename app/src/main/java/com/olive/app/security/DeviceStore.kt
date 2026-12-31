@@ -625,6 +625,10 @@ class DeviceStore internal constructor(
     fun recordTriggerAttempt(uid: String, id: String, accepted: Boolean) =
         histories.recordTriggerAttempt(uid, id, accepted)
 
+    /** Records whether the phone lock was passed after a trigger. */
+    fun recordDeviceLockAttempt(uid: String, id: String, unlocked: Boolean) =
+        histories.recordDeviceLockAttempt(uid, id, unlocked)
+
     /**
      * Encrypts and saves one private note or incident entry.
      *

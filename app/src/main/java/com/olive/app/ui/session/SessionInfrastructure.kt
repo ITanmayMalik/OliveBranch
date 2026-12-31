@@ -402,6 +402,14 @@ internal class SessionDeviceAccess(private val runtime: SessionRuntime) {
                 deviceLockRequest = request
                 try {
                     val cipher = request.result.await()
+                    // Recorded before the screen check, so closing the prompt and leaving is still logged.
+                    if (cipher == null && !enroll && trigger == null) {
+                        withContext(Dispatchers.IO) {
+                            triggerJob?.join()
+                            activeTriggerId?.let { store.recordDeviceLockAttempt(uid, it, false) }
+                            history.queueHistorySync()
+                        }
+                    }
                     if (!current(token, expectedScreen, uid, enroll)) return@runOperation
                     if (cipher == null) {
                         message = application.getString(R.string.entry_auth_cancelled)
@@ -419,7 +427,7 @@ internal class SessionDeviceAccess(private val runtime: SessionRuntime) {
                     } else {
                         withContext(Dispatchers.IO) {
                             triggerJob?.join()
-                            activeTriggerId?.let { store.recordTriggerAttempt(uid, it, true) }
+                            activeTriggerId?.let { store.recordDeviceLockAttempt(uid, it, true) }
                         }
                         if (current(token, expectedScreen, uid, false) && version == pinChallengeVersion) {
                             access.unlockVerifiedDevice(device!!, token, expectedScreen, version)

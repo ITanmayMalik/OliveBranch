@@ -1,6 +1,8 @@
 // Lists their private account activity.
 package com.olive.app.ui.users.user.dashboard
 
+import com.olive.app.data.account.PHONE_LOCK_NOT_PASSED
+import com.olive.app.data.account.PHONE_LOCK_PASSED
 import com.olive.app.location.StaffLocationChoice
 import com.olive.app.location.StaffLocationSharing
 import com.olive.app.ui.shared.OlivePill
@@ -266,7 +268,16 @@ internal fun ActivityHistory(session: SessionViewModel) {
                 itemsIndexed(shown, key = { _, event -> event.id }) { index, event ->
                     ActivityTimelineRow(activityRowPlace(times, index), event.timestamp, "trigger_history_row") {
                         Text(event.source, fontWeight = FontWeight.SemiBold)
-                        if (event.pinAttempts > 0) Text(
+                        val phoneLock = event.lastResult == PHONE_LOCK_PASSED || event.lastResult == PHONE_LOCK_NOT_PASSED
+                        if (phoneLock) Text(
+                            "${stringResource(R.string.phone_lock_attempts)}: ${event.pinAttempts} · ${
+                                stringResource(
+                                    if (event.lastResult == PHONE_LOCK_PASSED) R.string.accepted
+                                    else R.string.phone_lock_not_passed
+                                )
+                            }",
+                            style = MaterialTheme.typography.bodySmall,
+                        ) else if (event.pinAttempts > 0) Text(
                             "${stringResource(R.string.pin_attempts)}: ${event.pinAttempts} · ${
                                 // Translates the stored result of the last PIN attempt.
                                 when (event.lastResult) {

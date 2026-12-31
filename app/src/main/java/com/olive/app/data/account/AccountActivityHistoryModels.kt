@@ -260,6 +260,10 @@ data class SettingsEvent(
     }
 }
 
+/** Stored results of a phone lock prompt. The web shows them as they are. */
+internal const val PHONE_LOCK_PASSED = "Phone lock accepted"
+internal const val PHONE_LOCK_NOT_PASSED = "Phone lock not passed"
+
 @Serializable
 data class TriggerEvent(
     val id: String = UUID.randomUUID().toString(),
