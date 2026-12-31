@@ -44,12 +44,44 @@ internal fun restoreChatKey(key: SecretKey, generation: Long, encryptedHistory: 
 
 internal fun changeChatKey(previous: SecretKey, generation: Long): HistoryRoomKey {
     require(generation > previous.chatGeneration)
-    val history = (previous as? HistoryRoomKey)?.previous.orEmpty() + (previous.chatGeneration to SecretKeySpec(previous.encoded, "AES"))
+    return changeChatKeyFrom(
+        (previous as? HistoryRoomKey)?.previous.orEmpty() + (previous.chatGeneration to SecretKeySpec(previous.encoded, "AES")),
+        generation,
+    )
+}
+
+/** Makes the key for a new generation and locks every earlier key under it. */
+internal fun changeChatKeyFrom(history: Map<Long, SecretKey>, generation: Long): HistoryRoomKey {
+    require(history.keys.all { it < generation })
     val next = EncryptionUtils.generateSymmetricKey()
     val encoded = JSONObject()
     history.forEach { (epoch, key) -> encoded.put(epoch.toString(), Base64.getEncoder().encodeToString(key.encoded)) }
     val encrypted = EncryptionUtils.encryptText(encoded.toString(), next)
     return HistoryRoomKey(next, generation, history, encrypted)
+}
+
+/** One replaced state: the copies this device could open for a generation, and that generation's history bundle. */
+internal class ArchivedChatKey(val generation: Long, val encryptedHistory: String?, val candidates: List<SecretKey>)
+
+/**
+ * Collects every earlier key that this member can still open from the server's archive of replaced keys.
+ * A key opened directly wins over a claim in a history bundle, and older records win over newer ones.
+ */
+internal fun archivedChatKeys(entries: List<ArchivedChatKey>): Map<Long, SecretKey> {
+    val known = mutableMapOf<Long, SecretKey>()
+    val claims = mutableListOf<Map<Long, SecretKey>>()
+    entries.groupBy { it.generation }.toSortedMap().forEach { (generation, copies) ->
+        val history = copies.firstNotNullOfOrNull { it.encryptedHistory }.orEmpty()
+        // A copy that cannot open its own generation's history is not that generation's key.
+        for (key in copies.flatMap { it.candidates }) {
+            val opened = runCatching { restoreChatKey(key, generation, history) }.getOrNull() ?: continue
+            known[generation] = key
+            claims += opened.previous
+            break
+        }
+    }
+    claims.forEach { claimed -> claimed.forEach { (generation, key) -> known.getOrPut(generation) { key } } }
+    return known
 }
 
 /** Reactions added after a change use the current key, including reactions to an old message. */

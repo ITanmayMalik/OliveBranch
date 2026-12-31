@@ -52,6 +52,8 @@ Object.assign(exports, require("./src/nutritionFoods"));
 Object.assign(exports, require("./src/chatUnsend"));
 exports.conversationPrepareKeyChange = require("./src/conversationKeyPreparation").conversationPrepareKeyChange;
 exports.chatKeyArchive = require("./src/chatKeyArchive").chatKeyArchive;
+exports.chatDeviceKeyArchive = require("./src/chatKeyArchive").chatDeviceKeyArchive;
+exports.conversationRestoreChatKey = require("./src/conversationKeyPreparation").conversationRestoreChatKey;
 const syncInvalidations = require("./src/syncInvalidations");
 Object.entries(syncInvalidations).filter(([name]) => name !== "_test" && name !== "invalidate")
     .forEach(([name, value]) => { exports[name] = value; });

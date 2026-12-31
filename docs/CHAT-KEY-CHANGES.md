@@ -24,13 +24,25 @@ History grows with key changes and is bounded by the rules/document-size limits.
 
 A member can create a device or account-recovery copy that is missing, and renew a device copy from before a key change. Only its owner can replace or remove a current copy. A device that cannot open its own copy removes it so another member can send a working one. A modified app can still be first to create a bad copy for a brand-new device; the owner can remove it, but it could be written again.
 
-## Replaced keys are kept
+## Replaced keys are kept and restored
 
-Rules cannot check that a new room key or history bundle is real, so a modified app used by a current member could publish junk. When a key change is activated, the `chatKeyArchive` trigger saves the replaced `roomKeys`, `accountRoomKeys` and `keyHistory` of current members in `conversations/{id}/keyArchive/{generation}`. Members can read it and only the server writes it. Apps do not yet restore from it automatically: a damaged chat needs a repair from this record. Deploy the trigger before the rules and apps.
+Rules cannot check that a new room key or history bundle is real, so a modified app used by a current member could publish junk. When a key change is activated, the `chatKeyArchive` trigger saves the replaced `roomKeys`, `accountRoomKeys` and `keyHistory` of current members in `conversations/{id}/keyArchive/{generation}`, and `chatDeviceKeyArchive` saves each device copy that the change renews. Members can read the archive and only the server writes it.
+
+Web and Android compare the chat with the archive when they open it. If an earlier key that the member can still open is missing from the history, or the copy made for the member's first device no longer opens, the app calls `conversationRestoreChatKey`. The server starts a new key change, and the app completes it with every key it can open from the chat and the archive. A change that is already pending is completed the same way. Older apps see an ordinary pending change.
+
+Any member can also write a well formed junk device copy. Apps check a device copy against the history bundle, or against the newest messages before the first change, and use the chat's own envelope instead when it fails.
+
+Limits:
+
+- A chat is repaired only when a current member opens it in an updated app that can still open an archived key: the member's first registered device, a browser with account recovery unlocked, or a device whose own earlier copy was archived. Android does not use account recovery for this.
+- Nothing is restored if the junk was written before the archive trigger was deployed.
+- A modified app can damage the chat again until that member is removed. Messages that it sent with a junk key stay unreadable.
+- A new chat with no messages and no key change has nothing to check a device copy against.
+- The archive only records key changes and device copy renewals. Other overwrites are left to the rules.
 
 ## Deployment
 
-Within the existing coordinated release: Firestore rules first, then Functions including `conversationPrepareKeyChange` and the membership/media handlers, then Android and web together. Existing call-server changes from earlier phases retain their original deployment slot. No new index or secret is required for key changes. App Check must be configured for the new callable. Do not roll an upgraded chat back to an old sender: it cannot send its missing/stale generation. No live enrollment script or migration was run; enrollment happens when a current client or its message worker opens/prepares a chat.
+Within the existing coordinated release: Firestore rules first, then Functions including `conversationPrepareKeyChange`, `conversationRestoreChatKey`, both key archive triggers and the membership/media handlers, then Android and web together. Existing call-server changes from earlier phases retain their original deployment slot. No new index or secret is required for key changes. App Check must be configured for the new callable. Do not roll an upgraded chat back to an old sender: it cannot send its missing/stale generation. No live enrollment script or migration was run; enrollment happens when a current client or its message worker opens/prepares a chat.
 
 ## Manual checks
 

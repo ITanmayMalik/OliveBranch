@@ -6,7 +6,7 @@ import type { Identity } from "../domain/DomainModels";
 const f = vi.hoisted(() => ({
   records: new Map<string, any>(), devices: new Map<string, any>(),
   listeners: [] as {path: string, update: (...args: any[]) => any, error: (...args: any[]) => any, stop: ReturnType<typeof vi.fn>}[],
-  writes: [] as any[], call: vi.fn(), failCommit: false, hasMessages: false,
+  writes: [] as any[], call: vi.fn(), failCommit: false, hasMessages: false, archive: [] as string[],
 }));
 vi.mock("./AccountService", () => ({
   firebase: async () => ({db: {}, functions: {}}),
@@ -28,7 +28,7 @@ vi.mock("firebase/firestore", () => {
   });
   return {
     collection: reference, doc: reference, getDoc: async (ref: any) => snapshot(ref),
-    getDocs: async (ref: any) => ({docs: [], empty: !(f.hasMessages && ref.path.endsWith("/messages"))}),
+    getDocs: async (ref: any) => ({docs: ref.path.endsWith("/keyArchive") ? f.archive.map((path) => ({data: () => f.records.get(path)})) : [], empty: !(f.hasMessages && ref.path.endsWith("/messages"))}),
     getDocsFromServer: async (ref: any) => ({docs: [], empty: !(f.hasMessages && ref.path.endsWith("/messages"))}),
     query: (ref: any) => ref, where: vi.fn(), orderBy: vi.fn(), limitToLast: vi.fn(), limit: vi.fn(),
     serverTimestamp: () => "server-time", writeBatch: batch,
@@ -48,7 +48,7 @@ const conversation = (changes: Partial<chat.Conversation> = {}): chat.Conversati
 });
 const event = (action: chat.ChatMembershipEvent["action"]): chat.ChatMembershipEvent => ({id: "event", action, actorUid: "owner", actorName: "Alice", participantUid: "friend", participantName: "Bob", createdAt: 1});
 const row = (id: string, data: any) => ({id, data: () => data});
-beforeEach(() => {f.records.clear(); f.devices.clear(); f.listeners.length = 0; f.writes.length = 0; f.call.mockReset(); f.failCommit = false; f.hasMessages = false;});
+beforeEach(() => {f.records.clear(); f.devices.clear(); f.listeners.length = 0; f.writes.length = 0; f.call.mockReset(); f.failCommit = false; f.hasMessages = false; f.archive = [];});
 
 it("anonymizes ticket senders and membership logs for staff without hiding names from users", () => {
   const ticket = conversation({type: "SUPPORT", ticketNumber: 524});
@@ -277,4 +277,62 @@ it("atomically publishes a fresh account recovery envelope with the new history 
   const recovered = await restoreChatKey(raw, 1, value.keyHistory);
   expect(await decryptChatMessage(earlier, recovered, 0)).toBe("Recover earlier");
   raw.fill(0);
+});
+
+// Sets up a chat that had one key change, then returns what an attacker would be replacing.
+async function changedChat() {
+  const peer = await chat.messageDevice("friend");
+  f.records.set("messageDirectory/buddy", {uid: "friend", publicKey: peer.publicKey});
+  const own = await chat.messageDevice(current.uid);
+  f.records.set("messageDirectory/ownername", {uid: "owner", publicKey: own.publicKey});
+  f.records.set("conversations/chat", {participantIds: ["owner", "friend"]});
+  const first = await chat.roomKey("chat", current, conversation());
+  const earlier = await chat.encryptChatMessage("Earlier words", first);
+  f.records.set("conversations/chat", {...f.records.get("conversations/chat"), keyGeneration: 1, lastMessageId: "m1"});
+  f.hasMessages = true;
+  const second = await chat.roomKey("chat", current, conversation());
+  const later = await chat.encryptChatMessage("Later words", second);
+  return {own, earlier, later, devicePath: `conversations/chat/deviceKeys/owner--${own.deviceId}`};
+}
+const junkCopy = async (publicKey: string) => {
+  const key = await crypto.subtle.importKey("spki", Uint8Array.from(atob(publicKey), c => c.charCodeAt(0)),
+    {name: "RSA-OAEP", hash: "SHA-256"}, false, ["encrypt"]);
+  return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.encrypt("RSA-OAEP", key, crypto.getRandomValues(new Uint8Array(32))))));
+};
+
+it("skips and removes a well formed junk device copy in favour of the chat's own envelope", async () => {
+  const {own, earlier, later, devicePath} = await changedChat();
+  f.records.set(devicePath, {...f.records.get(devicePath), wrappedKey: await junkCopy(own.publicKey)});
+  f.writes.length = 0;
+  const key = await chat.roomKey("chat", current, conversation());
+  expect(await decryptChatMessage(earlier, key, 0)).toBe("Earlier words");
+  expect(await decryptChatMessage(later, key, 1)).toBe("Later words");
+  expect(f.writes).toContainEqual(["delete", devicePath]);
+  expect(f.call).not.toHaveBeenCalledWith("conversationRestoreChatKey", expect.anything());
+});
+
+for (const junk of ["unreadable", "well formed"] as const) it(`republishes the earlier keys after ${junk} junk replaced them`, async () => {
+  const {own, earlier, later, devicePath} = await changedChat();
+  const good = f.records.get("conversations/chat");
+  // A key change publishes junk. The server keeps what it replaced.
+  f.records.set("conversations/chat/keyArchive/1", {generation: 1, roomKeys: good.roomKeys,
+    participantPublicKeys: good.participantPublicKeys, keyHistory: good.keyHistory});
+  const envelope = junk === "unreadable" ? "junk" : await junkCopy(own.publicKey);
+  f.records.set("conversations/chat", {...good, keyGeneration: 2, roomKeyGeneration: 2, keyHistory: "junk",
+    roomKeys: {owner: envelope, friend: "junk"}});
+  f.records.delete(devicePath);
+  f.call.mockImplementation(async (name: string) => {
+    if (name === "conversationRestoreChatKey") f.records.set("conversations/chat", {...f.records.get("conversations/chat"), keyGeneration: 3});
+  });
+  f.archive = ["conversations/chat/keyArchive/1"];
+  const key = await chat.roomKey("chat", current, conversation());
+  expect(f.call).toHaveBeenCalledWith("conversationRestoreChatKey", {conversationId: "chat", generation: 2});
+  expect(chatKeyGeneration(key)).toBe(3);
+  expect(f.records.get("conversations/chat").roomKeyGeneration).toBe(3);
+  expect(await decryptChatMessage(earlier, key, 0)).toBe("Earlier words");
+  expect(await decryptChatMessage(later, key, 1)).toBe("Later words");
+  // The repaired chat is left alone on the next open.
+  f.call.mockClear();
+  await chat.roomKey("chat", current, conversation());
+  expect(f.call).not.toHaveBeenCalledWith("conversationRestoreChatKey", expect.anything());
 });

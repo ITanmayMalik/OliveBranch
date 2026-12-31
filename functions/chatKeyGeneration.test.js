@@ -23,3 +23,21 @@ test("first current-client open enrolls existing chats once and only current mem
  await assert.rejects(api.conversationPrepareKeyChange({data: {conversationId: "chat"}}), {code: "permission-denied"});
  await assert.rejects(api.conversationPrepareKeyChange({data: {conversationId: "bad/path"}}), {code: "invalid-argument"});
 });
+
+test("a member can start a new change for damaged keys, once, and only for the current generation", async () => {
+ const f = fixture();
+ const chat = {participantIds: ["owner", "friend"], keyGeneration: 2, roomKeyGeneration: 2};
+ f.records.set("conversations/chat", chat);
+ const api = f.load("conversationKeyPreparation");
+ const restore = (generation = 2) => api.conversationRestoreChatKey({data: {conversationId: "chat", generation}});
+ assert.deepEqual(await restore(1), {keyGeneration: 2});
+ assert.deepEqual(await restore(), {keyGeneration: 3});
+ assert.deepEqual(await restore(), {keyGeneration: 3});
+ assert.equal(f.records.get("conversations/chat").keyGeneration, 3);
+ f.records.set("conversations/chat", {...chat, closedAt: 1});
+ await restore();
+ assert.equal(f.records.get("conversations/chat").keyGeneration, 2);
+ await assert.rejects(restore("2"), {code: "invalid-argument"});
+ f.setCaller({uid: "leaver", role: "USER"});
+ await assert.rejects(restore(), {code: "permission-denied"});
+});

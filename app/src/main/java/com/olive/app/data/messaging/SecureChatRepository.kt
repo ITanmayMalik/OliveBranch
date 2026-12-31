@@ -28,7 +28,10 @@ import java.security.PublicKey
 import java.security.spec.MGF1ParameterSpec
 import javax.crypto.SecretKey
 import android.content.Context
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.functions.FirebaseFunctions
+import javax.crypto.spec.SecretKeySpec
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.account.AccountRole
 import com.olive.app.security.EncryptedVault
@@ -48,6 +51,12 @@ class SecureChatRepository(
         private set
 
     internal val accountAccessRecovery = ChatAccountAccessRecovery(firestore)
+
+    /** Asks the server to start a new key change for a chat whose keys are damaged. */
+    internal var requestKeyRestore: suspend (String, Long) -> Unit = { conversationId, generation ->
+        FirebaseFunctions.getInstance("northamerica-northeast1").getHttpsCallable("conversationRestoreChatKey")
+            .call(mapOf("conversationId" to conversationId, "generation" to generation)).await()
+    }
 
     /**
      * Starts observing key changes.
@@ -106,9 +115,13 @@ class SecureChatRepository(
         if (roomKeys.keys != participants || snapshot.participantPublicKeys()?.keys != participants) return null
         val accountEnvelope = roomKeys[uid] ?: return null
         val accountKey = withContext(Dispatchers.Default) {
-            runCatching { KeyManager.unwrapFirstWithEnvelope(listOf(accountEnvelope)) }.getOrNull()
+            runCatching {
+                KeyManager.unwrapFirstWithEnvelope(listOf(accountEnvelope)).let {
+                    it.copy(secretKey = restoreChatKey(it.secretKey, generation, snapshot.getString("keyHistory").orEmpty()))
+                }
+            }.getOrNull()
         }
-        if (accountKey != null) return accountKey.copy(secretKey = restoreChatKey(accountKey.secretKey, generation, snapshot.getString("keyHistory").orEmpty()))
+        if (accountKey != null) return accountKey
         val device = snapshot.reference.collection("deviceKeys")
             .document("$uid--${KeyManager.deviceId()}").get(Source.SERVER).await()
         if ((device.getLong("keyGeneration") ?: 0L) != generation) return null
@@ -214,21 +227,120 @@ class SecureChatRepository(
         val deviceId = KeyManager.deviceId()
         val generation = snapshot.getLong("roomKeyGeneration") ?: 0L
         val device = snapshot.reference.collection("deviceKeys").document("$currentUid--$deviceId").get(source).await()
-        val deviceKey = device.getString("wrappedKey").takeIf { (device.getLong("keyGeneration") ?: 0L) == generation }
-        val candidates = listOfNotNull(deviceKey, snapshot.roomKeys().orEmpty()[currentUid])
-        val local = runCatching { KeyManager.unwrapFirstWithEnvelope(candidates) }.getOrNull()
-        // Nobody else may overwrite this copy, so remove a broken one and let a member send a new one.
-        if (deviceKey != null && runCatching { KeyManager.unwrapFirstWithEnvelope(listOf(deviceKey)) }.isFailure) {
-            // Not awaited: offline, the delete stays queued.
-            runCatching { device.reference.delete() }
+        val current = openCurrentKey(snapshot, device, currentUid, accountKeyset) ?: return null
+        return KeyManager.UnwrappedKeyEnvelope(
+            current.wrappedKeyBase64,
+            restoreChatKey(current.secretKey, generation, snapshot.getString("keyHistory").orEmpty()),
+        )
+    }
+
+    /**
+     * Opens the current key without its history. Any member can write a well formed junk copy, so a copy is checked
+     * against the history bundle, or before the first change against the newest messages, before it is trusted.
+     */
+    private suspend fun openCurrentKey(
+        snapshot: DocumentSnapshot, device: DocumentSnapshot, currentUid: String, accountKeyset: UnlockedAccountKeyset?,
+    ): KeyManager.UnwrappedKeyEnvelope? {
+        val generation = snapshot.getLong("roomKeyGeneration") ?: 0L
+        val history = snapshot.getString("keyHistory").orEmpty()
+        fun unwrap(wrapped: String) = runCatching { KeyManager.unwrapFirstWithEnvelope(listOf(wrapped)) }.getOrNull()
+        val deviceWrapped = device.getString("wrappedKey").takeIf { (device.getLong("keyGeneration") ?: 0L) == generation }
+        val deviceCopy = deviceWrapped?.let(::unwrap)
+        val roomCopy = snapshot.roomKeys().orEmpty()[currentUid]?.let(::unwrap)
+        val accountCopy = accountKeyset?.takeIf { (snapshot.getLong("accountRoomKeyGeneration") ?: 0L) == generation }
+            ?.let { keyset ->
+                snapshot.accountRoomKeys()[currentUid]?.let { wrapper -> runCatching { wrapper.unwrap(keyset) }.getOrNull() }
+            }?.let { KeyManager.UnwrappedKeyEnvelope("", it) }
+        fun same(a: KeyManager.UnwrappedKeyEnvelope?, b: KeyManager.UnwrappedKeyEnvelope?) =
+            a != null && b != null && a.secretKey.encoded.contentEquals(b.secretKey.encoded)
+        val samples = if (history.isBlank() && deviceCopy != null && !same(deviceCopy, roomCopy)) {
+            runCatching {
+                snapshot.reference.collection("messages").orderBy("sentAt").limitToLast(5).get().await().documents
+                    .filter { it.getBoolean("deleted") != true && (it.getLong("keyGeneration") ?: 0L) == generation }
+                    .mapNotNull { it.getString("ciphertext") }
+            }.getOrDefault(emptyList())
+        } else emptyList()
+        fun proves(copy: KeyManager.UnwrappedKeyEnvelope) =
+            if (history.isNotBlank()) runCatching { restoreChatKey(copy.secretKey, generation, history) }.isSuccess
+            else samples.isEmpty() || samples.any { runCatching { EncryptionUtils.decryptText(it, copy.secretKey) }.isSuccess }
+        // Without a history bundle the chat's own envelope is trusted ahead of the device copy.
+        val order = if (history.isBlank()) listOf(roomCopy, deviceCopy, accountCopy) else listOf(deviceCopy, roomCopy, accountCopy)
+        val proven = order.filterNotNull().firstOrNull(::proves)
+        val verified = if (same(deviceCopy, proven)) deviceCopy else proven
+        // Nobody else may overwrite this copy, so remove a bad one and let a member send a new one.
+        val bad = deviceWrapped != null && (deviceCopy == null ||
+            (if (verified != null) !same(deviceCopy, verified) else history.isNotBlank()))
+        // Not awaited: offline, the delete stays queued.
+        if (bad) runCatching { device.reference.delete() }
+        // An unproven device copy is never trusted. The chat's own envelopes still are when the history itself is bad.
+        return verified ?: roomCopy ?: accountCopy
+    }
+
+    /** Earlier keys that the server kept, and whether the copy made for this device is junk. */
+    private class KeyRepair(
+        val generation: Long, val current: SecretKey?, val known: Map<Long, SecretKey>, val brokenCopy: Boolean,
+    ) {
+        /** Every key that can still be opened, to be locked under the key of the pending change. */
+        fun keys(encryptedHistory: String): Map<Long, SecretKey>? {
+            if (current == null && !(brokenCopy && known.isNotEmpty())) return null
+            val readable = current?.let { runCatching { restoreChatKey(it, generation, encryptedHistory).previous }.getOrNull() }
+            return readable.orEmpty() + known +
+                current?.let { mapOf(generation to SecretKeySpec(it.encoded, "AES")) }.orEmpty()
         }
-        if (local != null) return local.copy(secretKey = restoreChatKey(local.secretKey, generation, snapshot.getString("keyHistory").orEmpty()))
-        val recovered = accountKeyset?.takeIf { (snapshot.getLong("accountRoomKeyGeneration") ?: 0L) == generation }?.let { keyset ->
-            snapshot.accountRoomKeys()[currentUid]?.let { wrapper ->
-                runCatching { wrapper.unwrap(keyset) }.getOrNull()
+    }
+
+    /**
+     * Compares the chat with the keys that earlier changes replaced. When an earlier key is gone, or this device's
+     * copy is junk, asks the server to start a new key change so that it can be published again.
+     */
+    private suspend fun checkKeys(conversation: ChatConversation, currentUid: String): KeyRepair? {
+        val ref = firestore.collection("conversations").document(conversation.id)
+        val snapshot = ref.get(Source.SERVER).await()
+        val active = snapshot.getLong("roomKeyGeneration") ?: 0L
+        if (active <= 0 || snapshot.get("closedAt") != null) return null
+        val deviceId = KeyManager.deviceId()
+        val known = readKeyArchive(ref, currentUid, deviceId)
+        if (known.isEmpty()) return null
+        val device = ref.collection("deviceKeys").document("$currentUid--$deviceId").get(Source.SERVER).await()
+        val current = openCurrentKey(snapshot, device, currentUid, null)?.secretKey
+        var broken = false
+        val damaged = if (current != null) {
+            val readable = runCatching {
+                restoreChatKey(current, active, snapshot.getString("keyHistory").orEmpty()).previous
+            }.getOrNull()
+            known.any { (generation, key) -> generation < active && readable?.get(generation)?.encoded?.contentEquals(key.encoded) != true }
+        } else {
+            val username = conversation.participantUsernames[currentUid]?.trim()?.lowercase()
+            val local = Base64.getEncoder().encodeToString(KeyManager.getOrCreatePublicKey().encoded)
+            broken = !username.isNullOrBlank() && firestore.collection("messageDirectory").document(username)
+                .get(Source.SERVER).await().getString("publicKey") == local
+            broken
+        }
+        if (damaged && active == (snapshot.getLong("keyGeneration") ?: 0L)) {
+            // If the server cannot start a change, the chat opens as it did before.
+            runCatching { requestKeyRestore(conversation.id, active) }
+                .onFailure { if (it is CancellationException) throw it }
+        }
+        return KeyRepair(active, current, known, broken)
+    }
+
+    /** Reads the keys that earlier changes replaced, as far as this device can still open them. */
+    private suspend fun readKeyArchive(ref: DocumentReference, currentUid: String, deviceId: String): Map<Long, SecretKey> {
+        val rows = ref.collection("keyArchive").get(Source.SERVER).await().documents
+        fun unwrap(wrapped: Any?) = (wrapped as? String)?.let { runCatching { KeyManager.unwrapKey(it) }.getOrNull() }
+        val entries = rows.mapNotNull { row ->
+            val generation = row.getLong("generation")?.takeIf { it >= 0 } ?: return@mapNotNull null
+            val deviceKeyId = row.getString("deviceKeyId")
+            if (deviceKeyId != null) {
+                if (deviceKeyId != "$currentUid--$deviceId") return@mapNotNull null
+                ArchivedChatKey(generation, null, listOfNotNull(unwrap(row.getString("wrappedKey"))))
+            } else {
+                ArchivedChatKey(generation, row.getString("keyHistory").orEmpty(),
+                    listOfNotNull(unwrap(row.roomKeys()?.get(currentUid))))
             }
-        } ?: return null
-        return KeyManager.UnwrappedKeyEnvelope("", restoreChatKey(recovered, generation, snapshot.getString("keyHistory").orEmpty()))
+        }
+        // Conversation copies go first: a history bundle is needed to check a device copy.
+        return archivedChatKeys(entries.sortedBy { it.encryptedHistory == null })
     }
 
     /**
@@ -246,7 +358,22 @@ class SecureChatRepository(
             Base64.getEncoder().encodeToString(key.encoded)
         }
         val ref = firestore.collection("conversations").document(conversation.id)
-        val locallyAvailableKey = existingRoomKey(conversation.id, currentUid)
+        val repair = try {
+            checkKeys(conversation, currentUid)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Older server rules or no connection: keys are prepared as before.
+            null
+        }
+        val locallyAvailableKey = try {
+            existingRoomKey(conversation.id, currentUid)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            // A bad history bundle must not stop the change that replaces it.
+            if (repair == null) throw failure else null
+        }
         // An empty chat can safely replace stale setup keys because there is no ciphertext to lose.
         val encryptedMessagesExist = !ref.collection("messages").limit(1).get(Source.SERVER).await().isEmpty
         val roomKey = firestore.runTransaction { transaction ->
@@ -262,7 +389,10 @@ class SecureChatRepository(
                 ?: savedWrapped[currentUid]?.let { wrapped -> runCatching {
                     restoreChatKey(KeyManager.unwrapKey(wrapped), active, snapshot.getString("keyHistory").orEmpty())
                 }.getOrNull() }
+            val repaired = repair?.takeIf { required > active && it.generation == active }
+                ?.keys(snapshot.getString("keyHistory").orEmpty())
             val selected = when {
+                repaired != null -> changeChatKeyFrom(repaired, required)
                 existing != null && required > active -> changeChatKey(existing, required)
                 existing != null -> existing
                 else -> {

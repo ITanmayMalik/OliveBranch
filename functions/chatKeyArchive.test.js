@@ -24,3 +24,19 @@ test("ordinary chat updates save nothing", async () => {
   await archiveReplacedKeys(change({participantIds: []}, {participantIds: [], roomKeyGeneration: 1}));
   assert.equal([...f.records.keys()].some(key => key.includes("keyArchive")), false);
 });
+
+test("a device's replaced key copy is kept once, for members only", async () => {
+  const f = fixture();
+  const {archiveReplacedDeviceKey} = f.load("chatKeyArchive")._test;
+  f.records.set("conversations/c", {participantIds: ["amy"]});
+  const copy = (uid, keyGeneration, wrappedKey) => ({uid, keyGeneration, wrappedKey, publicKey: "p"});
+  const event = (from, to) => ({...change(from, to), params: {conversationId: "c", deviceKeyId: `${from.uid}--d`}});
+  await archiveReplacedDeviceKey(event(copy("amy", 1, "a1"), copy("amy", 1, "again")));
+  await archiveReplacedDeviceKey(event(copy("amy", 1, "a1"), copy("amy", 2, "a2")));
+  await archiveReplacedDeviceKey(event(copy("amy", 1, "later"), copy("amy", 2, "a2")));
+  await archiveReplacedDeviceKey(event(copy("gone", 1, "g1"), copy("gone", 2, "g2")));
+  const saved = [...f.records].filter(([key]) => key.includes("keyArchive"));
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0][1].wrappedKey, "a1");
+  assert.equal(saved[0][1].deviceKeyId, "amy--d");
+});

@@ -32,11 +32,22 @@ export async function restoreChatKey(raw: Uint8Array, generation: number, encryp
   contexts.set(key, {generation, history});
   return key;
 }
+/** The raw keys that the history bundle holds, or null when this key cannot open it. */
+export async function readChatHistory(raw: Uint8Array, generation: number, encryptedHistory: string) {
+  try {
+    const key = await restoreChatKey(raw, generation, encryptedHistory);
+    return new Map<number, Uint8Array>(Object.entries(await historyBytes(key, encryptedHistory)).map(([name, value]) => [Number(name), decode(value)]));
+  } catch { return null; }
+}
 export async function changeChatKey(oldRaw: Uint8Array, active: number, required: number, encryptedHistory: string) {
-  if (required <= active) throw new Error("Invalid chat key change");
-  const old = await restoreChatKey(oldRaw, active, encryptedHistory);
-  const history = await historyBytes(old, encryptedHistory);
-  history[String(active)] = encode(oldRaw);
+  const keys = await readChatHistory(oldRaw, active, encryptedHistory);
+  if (!keys) throw new Error("Conversation history key unavailable");
+  return changeChatKeyFrom(keys.set(active, oldRaw), required);
+}
+/** Makes the key for a new generation and locks every earlier key under it. */
+export async function changeChatKeyFrom(keys: Map<number, Uint8Array>, required: number) {
+  if ([...keys.keys()].some(generation => generation >= required)) throw new Error("Invalid chat key change");
+  const history = Object.fromEntries([...keys].map(([generation, key]) => [String(generation), encode(key)]));
   const raw = crypto.getRandomValues(new Uint8Array(32));
   try {
     const key = await importKey(raw);
@@ -48,6 +59,40 @@ export async function changeChatKey(oldRaw: Uint8Array, active: number, required
       return {raw, encryptedHistory: encode(data)};
     } finally { plain.fill(0); }
   } catch (error) { raw.fill(0); throw error; }
+}
+
+export const sameKey = (a?: Uint8Array | null, b?: Uint8Array | null) =>
+  Boolean(a && b && a.length === b.length && a.every((value, index) => value === b[index]));
+
+/** One replaced state: the envelopes this device can try for a generation, and that generation's history bundle. */
+export interface ArchivedChatKey { generation: number; keyHistory?: string; candidates: Uint8Array[] }
+
+/**
+ * Collects every earlier key that this member can still open from the server's archive of replaced keys.
+ * A key opened directly wins over a claim in a history bundle, and older records win over newer ones.
+ */
+export async function archivedChatKeys(entries: ArchivedChatKey[]) {
+  const generations = new Map<number, {history?: string; candidates: Uint8Array[]}>();
+  for (const entry of entries) {
+    const found = generations.get(entry.generation) ?? {candidates: []};
+    found.history ??= entry.keyHistory;
+    found.candidates.push(...entry.candidates);
+    generations.set(entry.generation, found);
+  }
+  const known = new Map<number, Uint8Array>();
+  const claims: Map<number, Uint8Array>[] = [];
+  for (const [generation, {history, candidates}] of [...generations].sort((a, b) => a[0] - b[0])) {
+    for (const raw of candidates) {
+      // A copy that cannot open its own generation's history is not that generation's key.
+      const claimed = await readChatHistory(raw, generation, history ?? "");
+      if (!claimed) continue;
+      known.set(generation, raw);
+      claims.push(claimed);
+      break;
+    }
+  }
+  for (const claimed of claims) for (const [generation, raw] of claimed) if (!known.has(generation)) known.set(generation, raw);
+  return known;
 }
 export async function decryptChatMessage(ciphertext: string, key: CryptoKey, generation = 0) {
   const context = contexts.get(key);
