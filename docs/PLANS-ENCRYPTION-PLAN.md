@@ -22,6 +22,22 @@ SOS must never wait for or fail because of encryption or sharing. Readable copie
 
 Deploy order: Functions, then Android, then web.
 
+## Public key pinning
+
+`KeyPins.ts` and `KeyPins.kt`. Each device remembers, per signed-in account, the public account key of every reader the first time a plan section or SOS copy is encrypted for it. A different public key shows a warning inside the safety plan screen only, with a button to accept it. Password reset makes new keys, so a change is often legitimate.
+
+Until the new key is accepted:
+
+- Plan writes and re-wrapping use the remembered key, never the new one. That reader may not be able to open new changes.
+- Readable sections are not converted.
+- Staff cannot save encrypted text when the plan owner's key is the one that changed, because the owner might not be able to open it.
+- A wrapper another device already made for the accepted key is not undone.
+- **The SOS copy goes to the keys the server gives, including a changed one.** It is never delayed or blocked. The change is recorded and shown later.
+
+A new key of one's own that is already unlocked on the device is accepted without asking.
+
+Limits: a new device or cleared storage trusts what it sees first. The server also chooses who the readers and SOS recipients are, which pinning does not check. Chat, file and profile keys are not pinned. The website warning is in English only, like the rest of the website.
+
 ## Server switches
 
 Set by hand in the Firestore document `serverSettings/encryption`. All are off when missing. Signed-in apps read them through the `encryptionSwitches` function.
@@ -51,7 +67,6 @@ Open: history records from older apps are still uploaded readable, and old objec
 
 ## Choices made until the owner says otherwise
 
-- Recipient public keys are taken from the server as they are. Pinning a known key and warning on a change is not built.
 - Plan owner and safe contact display names and usernames stay readable.
 - An account without password recovery stays on readable data.
 
@@ -59,7 +74,6 @@ Open: history records from older apps are still uploaded readable, and old objec
 
 1. Plan writers on both platforms: wrapping to each reader, re-wrapping on assignment, sharing and removal (a removed reader needs a new key; what they saw cannot be taken back), client-side merging (web has none), publishing `attachmentIds` and `empty`, and resolving conflicts in sealed sections. Until then `encryptPlans` stays off.
 2. Verified conversion, 30 day cleanup and refusal of readable writes for plans. Profiles have them.
-3. Public key pinning.
 
 ## Who reads safety plans today
 
@@ -139,6 +153,5 @@ After a waiting period with confirmed recovery and reads on the new format, remo
 
 ## Still open
 
-- Must a substituted public key be detected, or is it enough that stored data is unreadable?
 - Offer a printed recovery code?
 - Bucket versioning and soft-delete settings.

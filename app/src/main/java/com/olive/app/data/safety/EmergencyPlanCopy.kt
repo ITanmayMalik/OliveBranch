@@ -77,7 +77,9 @@ private suspend fun sendPlanCopy(context: Context, owner: String, emergencyId: S
     val content = withContext(Dispatchers.IO) {
         emergencyPlanCopy(SafetyPlanRepository().get(owner), SafetyPlanStore(context, false).read(owner, owner))
     }
-    val value = SafetyPlanSeal.seal(content.json, owner, sectionName(emergencyId), sealReaders(answer["recipients"]))
+    val recipients = sealReaders(answer["recipients"])
+    appKeyPins(context).note(owner, recipients)
+    val value = SafetyPlanSeal.seal(content.json, owner, sectionName(emergencyId), recipients)
     share.call(mapOf("id" to emergencyId, "value" to value, "complete" to content.complete)).await()
     return content.complete
 }

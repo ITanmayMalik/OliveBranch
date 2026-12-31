@@ -40,8 +40,6 @@ internal fun sealedForNames(value: String): List<String> = runCatching {
     }.sorted().toList()
 }.getOrDefault(emptyList())
 
-private fun List<SealReader>.names() = map { "${it.uid}:${it.keyId}:${it.epoch}" }.sorted()
-
 /** Whether a reader was added or removed since a section was encrypted. */
 internal fun SafetyPlan.hasNewReaders(): Boolean {
     val wanted = planReaderUids(this).toSet()
@@ -66,13 +64,17 @@ private fun sealedChange(ownerUid: String, key: String, text: String, readers: L
     }
 }
 
-private data class PlanReaders(val keyed: List<SealReader>, val complete: Boolean)
+/** [complete] is false while a reader has no key or a changed one, so readable text is not converted meanwhile. */
+private data class PlanReaders(val pinned: PinnedReaders, val complete: Boolean) {
+    val keyed get() = pinned.readers
+}
 
 internal class SafetyPlanSealing(
     private val functions: FirebaseFunctions,
     private val firestore: FirebaseFirestore,
     private val signedIn: () -> String? = { runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull() },
     private val keys: suspend () -> UnlockedAccountKeyset? = ::signedInKeys,
+    private val pins: () -> KeyPins = { appKeyPins() },
 ) {
     /** A reader without password recovery has no account key. A failed lookup throws, so nobody is left out. */
     private suspend fun readers(plan: SafetyPlan): PlanReaders {
@@ -87,7 +89,13 @@ internal class SafetyPlanSealing(
                 row.getString("publicKey") ?: return@mapNotNull null,
             )
         }
-        return PlanReaders(keyed, keyed.size == uids.size)
+        val viewer = signedIn().orEmpty()
+        val pinned = pins().apply(viewer, keyed, if (viewer in uids) keys() else null)
+        // Staff must not replace the owner's text with something only the owner's old key can open.
+        check(viewer == plan.ownerUid || plan.ownerUid !in pinned.changed) {
+            "The plan owner's encryption key has changed"
+        }
+        return PlanReaders(pinned, keyed.size == uids.size && pinned.changed.isEmpty())
     }
 
     private suspend fun encryptPlansOn(): Boolean {
@@ -196,14 +204,13 @@ internal class SafetyPlanSealing(
         val sealed = plan.fields.values.any { it.sealed }
         val encrypt = encryptPlansOn()
         if (!sealed && !encrypt) return null
-        val signature = planReaderUids(plan).toString() +
+        val signature = "${planReaderUids(plan)} ${KeyPins.revision.value} " +
             plan.fields.entries.joinToString { "${it.key}:${it.value.revision}:${it.value.locked}" }
         if (signature == lastSeen) return null
         val readers = readers(plan)
         val convert = encrypt && readers.complete
-        val wanted = readers.keyed.names()
         val changes = plan.fields.filter { (key, field) ->
-            key !in skip && !field.locked && (if (field.sealed) field.sealedFor != wanted else convert)
+            key !in skip && !field.locked && (if (field.sealed) !readers.pinned.covers(field.sealedFor) else convert)
         }.map { (key, field) ->
             // A change of readers gets a new key. What a removed reader already saw cannot be taken back.
             sealedChange(owner, key, field.value, readers.keyed) + mapOf(
