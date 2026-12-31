@@ -279,6 +279,13 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
     expect(JSON.parse(new TextDecoder().decode(mocks.storageObjects.get(profilePath))).coverType).toBe("ZEN");
     expect((await svc.load()).profile?.coverType).toBe("ZEN");
 
+    // Encrypted private fields written by a newer app are kept, even when this tab never read them.
+    const encryptedPrivate = { version: 1, ciphertext: "c2VhbGVk" };
+    mocks.storageObjects.set(profilePath, new TextEncoder().encode(JSON.stringify({ ...profile, encryptedPrivate })));
+    expect((await svc.saveProfile(profile)).encryptedPrivate).toEqual(encryptedPrivate);
+    expect(JSON.parse(new TextDecoder().decode(mocks.storageObjects.get(profilePath))).encryptedPrivate).toEqual(encryptedPrivate);
+    expect((await svc.load()).profile?.encryptedPrivate).toEqual(encryptedPrivate);
+
     // The phone's secret word is never uploaded, and an old check value in the account is reported for deletion.
     const cleanUps = () => mocks.httpsCallable.mock.calls.filter(([, name]) => name === "syncAccountSummary").length;
     const before = cleanUps();

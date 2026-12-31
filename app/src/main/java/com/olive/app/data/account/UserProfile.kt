@@ -28,6 +28,7 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -208,6 +209,8 @@ data class UserProfile(
     val emailNotificationsEnabled: Boolean = true,
     val phone: String = "",
     val safetyIntake: SafetyPlanIntake = SafetyPlanIntake(),
+    // Private fields encrypted on a device. This version cannot open them yet, so it only keeps them when saving.
+    val encryptedPrivate: JsonObject? = null,
 ) {
     /** Whether optional emails are sent: there is an address, the person agreed to email, and it is switched on. */
     val emailNotificationsOn: Boolean

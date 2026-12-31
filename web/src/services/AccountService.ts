@@ -715,6 +715,8 @@ export class Accounts {
             coverType: normalizeCover(current.coverType),
             language: typeof current.language === "string" ? current.language : profile.language,
             ...mergeEmailChoice(profile, lastRead, current),
+            // Another device may have added encrypted fields after this tab read the profile.
+            ...(current.encryptedPrivate ? { encryptedPrivate: current.encryptedPrivate as Profile["encryptedPrivate"] } : {}),
           };
         } catch (error) {
           if ((error as { code?: string }).code !== "storage/object-not-found") throw error;

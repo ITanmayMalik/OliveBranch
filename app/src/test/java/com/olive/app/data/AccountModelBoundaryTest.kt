@@ -75,6 +75,19 @@ class AccountModelBoundaryTest {
         assertEquals(original, UserProfile.fromJson(original.toJson()))
     }
 
+    // Input: a saved profile with encrypted private fields. Expected: saving again keeps them unchanged.
+    @Test
+    fun encryptedPrivateFieldsSurviveARoundTrip() {
+        val envelope = JSONObject().put("version", 1).put("ciphertext", "c2VhbGVk")
+        val restored = UserProfile.fromJson(
+            JSONObject().put("username", "olive_user").put("encryptedPrivate", envelope)
+        )
+        val saved = restored.copy(fullName = "Changed").toJson().getJSONObject("encryptedPrivate")
+        assertEquals(1, saved.getInt("version"))
+        assertEquals("c2VhbGVk", saved.getString("ciphertext"))
+        assertFalse(UserProfile().toJson().has("encryptedPrivate"))
+    }
+
     // Input: null coordinates. Expected: the serialized map does not invent latitude or longitude values.
     @Test
     fun absentCoordinatesAreOmittedFromStoredMap() {

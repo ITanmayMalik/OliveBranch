@@ -51,6 +51,8 @@ export interface Profile {
   phone: string;
   // Answers that shape the safety plan. The phone app reads the same names.
   safetyIntake?: SafetyIntake;
+  // Private fields encrypted on a device. The website cannot open them yet, so it only keeps them when saving.
+  encryptedPrivate?: Record<string, unknown>;
 }
 export interface SafetyIntake {
   completed: boolean;
