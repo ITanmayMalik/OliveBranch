@@ -6,6 +6,7 @@ import {
   observeEmergency,
   resetPendingEmergencies,
   resumeEmergency,
+  resumeSavedEmergencies,
   retryEmergency,
   sendEmergency,
   SOS_AUTO_SEND_LIMIT_MS,
@@ -31,6 +32,7 @@ vi.mock("./LocalDataStore", () => {
   return {
     database: Promise.resolve({
       ...store,
+      getAllKeys: async () => { check(); return [...mocks.rows.keys()]; },
       transaction: () => ({
         store: {
           get: (key: string) => store.get("device", key),
@@ -182,6 +184,15 @@ describe("pending emergency alerts", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(mocks.upload).toHaveBeenCalledOnce();
     expect(status).toMatchObject({ alert: "sent", pdf: "sent" });
+  });
+
+  it("resumes a saved alert with no PIN enrollment in this browser", async () => {
+    mocks.rows.set("pending-emergency:one", {
+      id: "saved-id", uid: "one", createdAt: Date.now(), alert: "pending", attempted: false, location: "pending", pdf: "pending",
+    });
+    await resumeSavedEmergencies();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(starts()[0][1]).toEqual({ id: "saved-id" });
   });
 
   it("runs one attempt at a time and takes the browser lock", async () => {

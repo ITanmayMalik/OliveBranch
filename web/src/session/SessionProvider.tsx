@@ -21,7 +21,7 @@ import { RefreshEnrollmentContext, useSessionSecurity } from "./useSessionSecuri
 import { clearKeptWork } from "./useKeptWhileLocked";
 import { accountKeysetSession } from "../services/AccountService";
 import { clearDocumentPreviewCache } from "../services/DocumentPreviewCache";
-import { discardEmergency, resumeEmergency } from "../services/PendingEmergency";
+import { discardEmergency, resumeSavedEmergencies } from "../services/PendingEmergency";
 import {
   enrollBrowserAccountRecovery,
   getBrowserPasswordRecoveryStatus,
@@ -199,6 +199,8 @@ export function SessionProvider({
     const token = epoch.current;
     const attempt = ++restoreAttempt.current;
     const active = () => token === epoch.current && attempt === restoreAttempt.current;
+    // An unsent emergency alert continues without unlocking. Nothing about it is shown on the cover.
+    if (cloudMode) void resumeSavedEmergencies();
     void database
       .then((db) => db.get("device", "current"))
       .then(async (value) => {
@@ -207,8 +209,6 @@ export function SessionProvider({
         const savedEnrollment = stored ? { ...stored, webCover: webCover.id } : null;
         if (savedEnrollment) delete savedEnrollment.cover;
         setEnrollment(savedEnrollment);
-        // An unsent emergency alert continues without unlocking. Nothing about it is shown on the cover.
-        if (cloudMode && savedEnrollment?.role === "USER") void resumeEmergency(savedEnrollment.uid);
         if (savedEnrollment && (stored?.webCover !== webCover.id || stored?.cover !== undefined))
           await (await database).put("device", savedEnrollment, "current");
         // The PIN still opens the browser if this fails, and it is tried again at the next start.

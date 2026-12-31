@@ -226,10 +226,33 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
     const raw = await unwrapKey(`246810:share-of-${saved.pinServer.id}`, saved.pinKey);
     await db.put("device", { ...saved, pinServer: undefined, pinKey: await wrapKey("246810", raw) }, "current");
     await svc.authenticate("user_nine", "Pass123!", "USER");
+    // Unlocking does not wait for the server's half, and a PIN change made meanwhile still works.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    mocks.httpsCallable.mockImplementation((_f, name) => {
+      if (name !== "pinGuardSet" && name !== "pinGuardCheck") return async () => ({ data: {} });
+      return async (data: unknown) => { await held; return pinServer(name as string)(data); };
+    });
     await svc.unlock("246810");
-    const moved = await db.get("device", "current");
-    expect(moved.pinServer.id).not.toBe(saved.pinServer.id);
+    expect((await db.get("device", "current")).pinServer).toBeUndefined();
+    release();
+    await vi.waitFor(async () => expect((await db.get("device", "current")).pinServer).toBeDefined());
+    expect((await db.get("device", "current")).pinServer.id).not.toBe(saved.pinServer.id);
     await svc.unlock("246810");
+
+    // The first PIN change on a PIN that has no server's half yet.
+    mocks.httpsCallable.mockImplementation((_f, name) =>
+      name === "pinGuardSet" || name === "pinGuardCheck" ? pinServer(name as string) : async () => ({ data: {} }));
+    await db.put("device", { ...saved, pinServer: undefined, pinKey: await wrapKey("246810", raw) }, "current");
+    await svc.changePin("246810", "135790");
+    await svc.unlock("135790");
+
+    // A rejected App Check is not reported as an ended sign-in.
+    mocks.httpsCallable.mockImplementation((_f, name) => {
+      if (name !== "pinGuardCheck") return async () => ({ data: {} });
+      return async () => { throw Object.assign(new Error("Unauthenticated"), { code: "functions/unauthenticated" }); };
+    });
+    await expect(svc.unlock("135790")).rejects.toThrow("could not verify this browser");
   }, 30_000);
 
   it("verifies cloudMode, authenticate (create + staff alias fallback), saveProfile, saveRecord, enroll, unlock, password/pin change, and signOut", async () => {

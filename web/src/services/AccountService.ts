@@ -237,25 +237,31 @@ function retryMessage(ms: number) {
 
 type GuardAnswer = { share?: string; remaining?: number; waitMs?: number; blocked?: boolean };
 
-async function pinGuard(name: "pinGuardSet" | "pinGuardCheck", uid: string, data: { id: string; proof: string }) {
+async function pinGuard(name: "pinGuardSet" | "pinGuardCheck", uid: string, data: { id: string; proof: string }, timeout?: number) {
   const { auth, functions } = await firebase();
   await auth.authStateReady();
   // Another account's answer must never count against this PIN.
   if (auth.currentUser?.uid !== uid) throw new Error("Sign in again.");
   const { httpsCallable } = await import("firebase/functions");
   try {
-    return (await httpsCallable(functions, name)(data)).data as GuardAnswer;
+    return (await httpsCallable(functions, name, { timeout })(data)).data as GuardAnswer;
   } catch (error) {
-    if ((error as { code?: string }).code === "functions/unauthenticated") throw new Error("Sign in again.");
+    const { code, message } = error as { code?: string; message?: string };
+    if (code === "functions/unauthenticated") {
+      // The server's session refusals ask for a sign-in. A rejected App Check does not, and signing in cannot fix it.
+      throw new Error(/sign in/i.test(message ?? "")
+        ? "Sign in again."
+        : "Olive Branch could not verify this browser, so the PIN was not checked. Reload the page and try again.");
+    }
     throw new Error("Could not check the PIN. Connect to the internet and try again.");
   }
 }
 
 // In a cloud account the PIN opens the key only together with a half that the server keeps and rations.
-async function protectPin(uid: string, pin: string, raw: Uint8Array): Promise<Pick<Enrollment, "pinKey" | "pinServer">> {
+async function protectPin(uid: string, pin: string, raw: Uint8Array, timeout?: number): Promise<Pick<Enrollment, "pinKey" | "pinServer">> {
   if (!cloudMode) return { pinKey: await guardKey(await wrapKey(pin, raw)) };
   const pinServer = { id: crypto.randomUUID(), salt: crypto.randomUUID() };
-  const { share } = await pinGuard("pinGuardSet", uid, { id: pinServer.id, proof: await pinProof(pin, pinServer.salt) });
+  const { share } = await pinGuard("pinGuardSet", uid, { id: pinServer.id, proof: await pinProof(pin, pinServer.salt) }, timeout);
   if (!share) throw new Error("Could not save the PIN. Try again.");
   return { pinKey: await guardKey(await wrapKey(`${pin}:${share}`, raw)), pinServer };
 }
@@ -300,15 +306,32 @@ async function verifyWithServer(pin: string, saved: Enrollment, appLock: boolean
   return { enrollment: saved, raw };
 }
 
-// A PIN saved by an earlier version gets the server's half the first time it is typed correctly.
-async function moveToServer(pin: string, saved: Enrollment, raw: Uint8Array, key?: string) {
-  const next = await protectPin(saved.uid, pin, raw);
-  await updatePinState((record) => {
-    if (record?.uid === saved.uid && record.pinKey.salt === saved.pinKey.salt) Object.assign(record, next);
-  }, key);
+// The box salts of PINs this tab gave the server's half, old to new: the PIN itself did not change.
+const upgraded = new Map<string, string>();
+const upgrading = new Set<string>();
+const samePin = (record: Enrollment, seen: Enrollment) =>
+  record.pinKey.salt === seen.pinKey.salt || record.pinKey.salt === upgraded.get(seen.pinKey.salt);
+
+// A PIN saved by an earlier version gets the server's half after it is typed correctly. Unlocking never waits for this.
+async function moveToServer(pin: string, saved: Enrollment, raw: Uint8Array, key = "current") {
+  if (upgrading.has(key)) return;
+  upgrading.add(key);
+  // Locking the tab clears the caller's copy while the server is still being asked.
+  const copy = raw.slice();
+  try {
+    const next = await protectPin(saved.uid, pin, copy, 10_000);
+    await updatePinState((record) => {
+      if (record?.uid !== saved.uid || record.pinKey.salt !== saved.pinKey.salt) return;
+      upgraded.set(saved.pinKey.salt, next.pinKey.salt);
+      Object.assign(record, next);
+    }, key);
+  } finally {
+    copy.fill(0);
+    upgrading.delete(key);
+  }
 }
 
-async function verifyPin(pin: string, uid?: string, appLock = false) {
+async function verifyPin(pin: string, uid?: string, appLock = false, upgrade = true) {
   const key = uid && appLock ? appLockKey(uid) : undefined;
   if (cloudMode) {
     const record: Enrollment | undefined = await (await database).get("device", key ?? "current");
@@ -350,7 +373,7 @@ async function verifyPin(pin: string, uid?: string, appLock = false) {
     throw new Error(rejection);
   }
   const current = await updatePinState((record) => {
-    if (!record || record.uid !== saved.uid || record.pinKey.salt !== saved.pinKey.salt)
+    if (!record || record.uid !== saved.uid || !samePin(record, saved))
       return false;
     // Keep guesses reserved after this one, even if checks finish out of order.
     const later = (record.pinAttempt ?? 0) - (saved.pinAttempt ?? 0);
@@ -367,7 +390,7 @@ async function verifyPin(pin: string, uid?: string, appLock = false) {
     throw new Error("Sign in again.");
   }
   // Tried again at the next unlock if the server cannot be reached now.
-  if (cloudMode) await moveToServer(pin, saved, raw, key).catch(() => undefined);
+  if (cloudMode && upgrade) void moveToServer(pin, saved, raw, key).catch(() => undefined);
   return { enrollment: saved, raw };
 }
 
@@ -831,7 +854,7 @@ export class Accounts {
   async changePin(current: string, next: string) {
     const identity = this.identity;
     if (!identity) throw new Error("Unlock your account first.");
-    const { raw: candidate, enrollment } = await verifyPin(current, identity.uid);
+    const { raw: candidate, enrollment } = await verifyPin(current, identity.uid, false, false);
     if (identity !== this.identity) {
       candidate.fill(0);
       throw new Error("Unlock your account first.");
@@ -848,8 +871,7 @@ export class Accounts {
       raw.fill(0);
     }
     const changed = await updatePinState((saved) => {
-      if (this.identity !== identity || saved?.uid !== identity.uid ||
-        saved.pinKey.salt !== enrollment.pinKey.salt) return false;
+      if (this.identity !== identity || saved?.uid !== identity.uid || !samePin(saved, enrollment)) return false;
       Object.assign(saved, protectedPin);
       saved.pinLength = validPin(next) ? next.length : undefined;
       saved.failures = 0;

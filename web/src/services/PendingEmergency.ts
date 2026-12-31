@@ -307,6 +307,17 @@ export async function resumeEmergency(uid: string) {
   await run(uid);
 }
 
+// Continues every alert saved in this browser after a reload. It does not need the PIN enrollment, which can be gone.
+export async function resumeSavedEmergencies() {
+  try {
+    const prefix = key("");
+    for (const name of await (await database).getAllKeys("device"))
+      if (typeof name === "string" && name.startsWith(prefix)) void resumeEmergency(name.slice(prefix.length));
+  } catch {
+    // Storage is unavailable, so nothing was saved.
+  }
+}
+
 export async function discardEmergency(uid: string) {
   await remove(uid);
   const state = account(uid);
