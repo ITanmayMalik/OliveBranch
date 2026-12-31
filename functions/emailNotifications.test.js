@@ -501,3 +501,62 @@ test("cover emails use selected branding without exposing private topics", async
     assert.doesNotMatch([mail.subject, mail.text, mail.html].join(" "), /Olive Branch|Safe App|safety plan|private chat|emergency|support ticket|coordinates/i);
   }
 });
+
+const stuckLog = (f, key, claimedAt) => {
+  const location = `emailNotificationLogs/${f.emailService._test.logDocId(key)}`;
+  f.records.set(location, { dedupKey: key, status: "sending", claimedAt });
+  return location;
+};
+const MAIL = { to: "someone@example.com", subject: "s", text: "t", html: "h" };
+
+test("a send that died is repeated once, even when two runs retry together", async () => {
+  const f = createEmailFixture();
+  const location = stuckLog(f, "stale", Date.now() - 11 * 60_000);
+  const results = await Promise.allSettled([1, 2].map(() => f.emailService.sendEmailOnce("stale", {}, MAIL)));
+  assert.equal(f.sent.length, 1);
+  assert.equal(results.filter((result) => result.value?.sent).length, 1);
+  assert.equal(f.records.get(location).status, "sent");
+  assert.equal((await f.emailService.sendEmailOnce("stale", {}, MAIL)).reason, "duplicate");
+  assert.equal(f.sent.length, 1);
+});
+
+test("a send that may still be running is not repeated and asks to be retried", async () => {
+  const f = createEmailFixture();
+  stuckLog(f, "fresh", Date.now());
+  await assert.rejects(f.emailService.sendEmailOnce("fresh", {}, MAIL), { code: "email-in-progress" });
+  assert.equal(f.sent.length, 0);
+});
+
+test("a retried safety plan change is not swallowed by its own cooldown, and old events are dropped", async () => {
+  const f = createEmailFixture();
+  seedAccount(f, "owner", "USER", { email: "owner@example.com", consent: true });
+  const event = (time) => ({
+    time, params: { ownerUid: "owner" },
+    data: {
+      before: { exists: true, data: () => ({ lastStaffEditRevision: 0 }) },
+      after: { exists: true, data: () => ({ lastStaffEditRevision: 1 }) },
+    },
+  });
+  await f.notifications.emailOnSafetyPlanUpdated(event(new Date(Date.now() - 2 * 3_600_000).toISOString()));
+  assert.equal(f.sent.length, 0);
+  // The first run claims the cooldown, then dies before the mail goes out.
+  f.records.set("emailCooldowns/safety-plan--owner", { lastSentAt: 1_700_000_000_000, holder: "1" });
+  stuckLog(f, "safety-plan-edit:owner:1", Date.now() - 11 * 60_000);
+  await f.notifications.emailOnSafetyPlanUpdated(event(new Date().toISOString()));
+  assert.equal(f.sent.length, 1);
+});
+
+test("a sign-in notice that never finished is sent by the next report from that device", async () => {
+  const f = createEmailFixture();
+  seedAccount(f, "u1", "USER", { username: "olive_user_1", email: "u1@example.com", consent: true });
+  f.setCaller({ uid: "u1", role: "USER" });
+  const signIn = (deviceId) => f.notifications.recordDeviceSignIn({
+    auth: { uid: "u1" }, data: { deviceId, platform: "APP" },
+  });
+  await signIn("android_device_00001");
+  await signIn("android_device_00002");
+  stuckLog(f, "new-device-signin:u1:android_device_00002", Date.now() - 11 * 60_000);
+  assert.equal((await signIn("android_device_00002")).alerted, true);
+  assert.equal((await signIn("android_device_00002")).alerted, false);
+  assert.equal(f.sent.length, 2);
+});

@@ -12,6 +12,7 @@ const {
   SIGN_IN_NOTICE,
   buildEmail,
   sendEmailOnce,
+  hasUnfinishedSend,
   resolveEmailRecipient,
   claimCooldown,
 } = require("./emailService");
@@ -392,6 +393,7 @@ async function handleSafetyPlanWritten(event) {
     `safety-plan--${ownerUid}`,
     SAFETY_PLAN_EMAIL_COOLDOWN_MS,
     runtime.now(),
+    String(afterRev),
   );
   if (!allowedByCooldown) return;
 
@@ -502,7 +504,9 @@ async function handleRecordDeviceSignIn(request) {
   }
 
   let alerted = false;
-  if (!registerOnly && role === "USER" && !knownDevice && hadPriorDevices) {
+  // A device already on record is only warned about again when its first notice never finished sending.
+  const noticeKey = `new-device-signin:${uid}:${deviceId}`;
+  if (!registerOnly && role === "USER" && (knownDevice ? await hasUnfinishedSend(noticeKey) : hadPriorDevices)) {
     const recipient = await resolveEmailRecipient(uid, ["USER"], { essential: true });
     if (recipient) {
       // The email never says which device or when: another person may read the inbox. The open app shows that.
@@ -512,7 +516,7 @@ async function handleRecordDeviceSignIn(request) {
         paragraphs: SIGN_IN_NOTICE,
       });
       const delivery = await sendEmailOnce(
-        `new-device-signin:${uid}:${deviceId}`,
+        noticeKey,
         { uid, eventType: "cross_device_signin" },
         { to: recipient.email, ...mail },
       );
@@ -523,29 +527,40 @@ async function handleRecordDeviceSignIn(request) {
   return { recorded: true, knownDevice, platform: rawPlatform, alerted };
 }
 
+// A send that died halfway is only repeated if the event is delivered again. sendEmailOnce keeps this from
+// sending anything twice. News older than this is dropped, so a lasting fault cannot retry for a day.
+const RETRY_FOR_MS = 60 * 60_000;
+const retried = (handler) => async (event) => {
+  if (Date.now() - Date.parse(event?.time) > RETRY_FOR_MS) {
+    console.warn(JSON.stringify({ event: "email_event_given_up" }));
+    return;
+  }
+  await handler(event);
+};
+
 exports.emailOnFriendInviteClaimed = onDocumentUpdated(
-  { document: "friendInvites/{codeHash}", secrets: EMAIL_SECRETS },
-  handleFriendInviteUpdated,
+  { document: "friendInvites/{codeHash}", retry: true, secrets: EMAIL_SECRETS },
+  retried(handleFriendInviteUpdated),
 );
 exports.emailOnLiveLocationSession = onDocumentWritten(
-  { document: "liveLocationSessions/{ownerUid}", secrets: EMAIL_SECRETS },
-  handleLiveLocationSessionWritten,
+  { document: "liveLocationSessions/{ownerUid}", retry: true, secrets: EMAIL_SECRETS },
+  retried(handleLiveLocationSessionWritten),
 );
 exports.checkExpiringLocationShares = onSchedule(
   { schedule: "every 1 minutes", secrets: EMAIL_SECRETS },
   handleExpiringLocationShares,
 );
 exports.emailOnConversationUpdated = onDocumentWritten(
-  { document: "conversations/{conversationId}", secrets: EMAIL_SECRETS },
-  handleConversationWritten,
+  { document: "conversations/{conversationId}", retry: true, secrets: EMAIL_SECRETS },
+  retried(handleConversationWritten),
 );
 exports.emailOnSafetyPlanUpdated = onDocumentWritten(
-  { document: "safetyPlans/{ownerUid}", secrets: EMAIL_SECRETS },
-  handleSafetyPlanWritten,
+  { document: "safetyPlans/{ownerUid}", retry: true, secrets: EMAIL_SECRETS },
+  retried(handleSafetyPlanWritten),
 );
 exports.emailOnAppRelease = onDocumentWritten(
-  { document: "appReleases/android", secrets: EMAIL_SECRETS },
-  handleAppReleaseWritten,
+  { document: "appReleases/android", retry: true, secrets: EMAIL_SECRETS },
+  retried(handleAppReleaseWritten),
 );
 exports.emailOnEmergencyCreated = onDocumentCreated(
   { document: "emergencyReports/{id}", retry: true, secrets: EMAIL_SECRETS },
