@@ -6,7 +6,7 @@ const {safetyCaller} = require("./safetyPlanAccess");
 const {allowEmergencyLocation, finishEmergencyLocation} = require("./staffLocation");
 const {EMAIL_SECRETS} = require("./emailService");
 const {responseRef, newResponse, settleResponse, pushToEveryAdmin, runNow, adminName, leastBusyFirst, openCounts,
-  savedReaderUids, keepReaders, confirmReaders, logFailure} = require("./emergencyResponse").internal;
+  savedReaderUids, keepReaders, confirmReaders, logFailure, responseForNewAlert, regroup} = require("./emergencyResponse").internal;
 const {db, auth, FieldValue} = adminClient;
 const options = {enforceAppCheck: true, invoker: "public"};
 const validId = value => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -142,6 +142,8 @@ exports.emergencyStart = onCall(options, async request => {
   const id = request.data?.id;
   if (!validId(id)) throw new HttpsError("invalid-argument", "Invalid emergency id.");
   const reference = db.collection("emergencyReports").doc(id);
+  // Looked up outside the transaction, so it can never make an alert fail.
+  const response = await responseForNewAlert(caller.uid);
   const closed = await db.runTransaction(async tx => {
     const existing = await tx.get(reference);
     if (existing.exists) {
@@ -154,7 +156,7 @@ exports.emergencyStart = onCall(options, async request => {
       status: "awaiting_report",
     });
     // Saved in the same step, so an alert can never exist without the timer that repeats it.
-    tx.set(responseRef(id), newResponse(caller.uid));
+    tx.set(responseRef(id), response);
     return false;
   });
   // The reply to this alert was lost and it has since been resolved. Nobody is alerted again by the same id, so the
@@ -189,6 +191,12 @@ async function setEmergencyResolution(request, resolved) {
   });
   if (resolved) {
     try {
+      await regroup(ownerUid);
+    } catch (error) {
+      // The next sweep does it.
+      logFailure("emergency_regroup_failed", error);
+    }
+    try {
       await finishEmergencyLocation(ownerUid);
     } catch (error) {
       // The emergency is resolved either way. The position stays marked as last known.
@@ -199,7 +207,7 @@ async function setEmergencyResolution(request, resolved) {
   if (!resolved) await Promise.all([runNow(id), allowEmergencyLocation(ownerUid)]);
   return {resolved};
 }
-exports.emergencyResolve = onCall(options, request => setEmergencyResolution(request, true));
+exports.emergencyResolve = onCall({...options, secrets: EMAIL_SECRETS}, request => setEmergencyResolution(request, true));
 exports.emergencyReopen = onCall({...options, secrets: EMAIL_SECRETS}, request => setEmergencyResolution(request, false));
 
 exports.emergencyAttachUpload = onCall(options, async request => {
@@ -261,8 +269,9 @@ async function notifyEmergency(event) {
   const report = await db.collection("emergencyReports").doc(emergencyId).get();
   // A late retry must not raise an alarm for a request that was already resolved or removed.
   if (!report.exists || report.get("resolvedAt")) return;
-  // A later alert already went to every admin, phones that failed here included.
-  if ((await responseRef(emergencyId).get()).get("round") > 1) return;
+  // A later alert already went to every admin, phones that failed here included. A quiet repeat rang moments ago.
+  const response = await responseRef(emergencyId).get();
+  if (response.get("round") > 1 || response.get("quiet")) return;
   const record = db.collection("emergencyPushes").doc(emergencyId);
   const saved = await record.get();
   const delivered = new Set((saved.exists && saved.get("delivered")) || []);

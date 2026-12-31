@@ -290,7 +290,9 @@ test("a run that crashes before or after sending is repeated instead of lost", a
 test("one failing emergency does not hold back another", async () => {
   const f = setup();
   await f.start();
-  await f.start(other);
+  // Another person, so each alert has its own alarm.
+  f.users.set("second", {uid: "second", displayName: "Second", customClaims: {role: "USER"}});
+  await f.as("second", f.reports.emergencyStart, other);
   const damaged = f.records.get(`emergencyResponses/${id}`);
   // A damaged record makes this one fail.
   damaged.pending = {get tries() { throw new Error("Damaged"); }, wave: 1, kind: "alert"};
@@ -527,4 +529,82 @@ test("deleting an account removes its emergency data, and frees what a deleted a
   assert.deepEqual([...f.records.keys()].filter(key => /^emergency(Responses|Pushes)/.test(key)), []);
   await f.minutes(10);
   assert.equal(f.state(), undefined);
+});
+
+const third = "33333333-3333-4333-8333-333333333333";
+const created = (f, target) => f.reports.notifyEmergency({params: {id: target}});
+
+test("repeat presses keep their report and share one ringing alarm", async () => {
+  const f = setup();
+  await f.start();
+  f.clock.now += 2 * MIN;
+  await f.start(other);
+  assert.equal(f.records.has(`emergencyReports/${other}`), true);
+  assert.equal(f.state(other).groupedInto, id);
+  // A press some time after the last one rings at once. One right after it is saved without ringing again.
+  await f.reports.notifyEmergency({params: {id: other}});
+  assert.deepEqual(f.sent().rang, everyone);
+  await f.start(third);
+  await created(f, third);
+  assert.deepEqual(f.sent(), nobody);
+  assert.equal(f.records.has(`emergencyReports/${third}`), true);
+  await f.minutes(3);
+  assert.deepEqual(f.sent(), all);
+  await f.minutes(5);
+  assert.deepEqual(f.sent(), all);
+});
+
+test("a press after somebody took the alarm rings again", async () => {
+  const f = setup();
+  await f.start();
+  await f.as("ben", f.response.emergencyTake);
+  await f.start(other);
+  assert.equal(f.state(other).grouped, false);
+  await created(f, other);
+  assert.deepEqual(f.sent().rang, everyone);
+  await f.minutes(5);
+  assert.deepEqual(f.sent(), all);
+});
+
+test("resolving the ringing alarm moves it to the newest repeat press", async () => {
+  const f = setup();
+  await f.start();
+  await f.start(other);
+  f.clock.now += MIN;
+  await f.start(third);
+  f.sent();
+  await f.as("ana", f.reports.emergencyResolve);
+  assert.deepEqual(f.sent(), all);
+  assert.equal(f.state(third).grouped, false);
+  assert.equal(f.state(other).groupedInto, third);
+  await f.as("ana", f.reports.emergencyResolve, third);
+  assert.deepEqual(f.sent(), all);
+  await f.as("ana", f.reports.emergencyResolve, other);
+  f.sent();
+  await f.minutes(12);
+  assert.deepEqual(f.sent(), nobody);
+});
+
+test("the sweep gives an alarm to a repeat press that lost its ringing alarm", async () => {
+  const f = setup();
+  await f.start();
+  await f.start(other);
+  f.records.delete(`emergencyResponses/${id}`);
+  f.records.delete(`emergencyReports/${id}`);
+  await f.minutes(1);
+  assert.equal(f.state(other).grouped, false);
+  assert.deepEqual(f.sent(), all);
+});
+
+test("a failed grouping lookup still saves the alert with its own alarm", async () => {
+  const f = setup();
+  await f.start();
+  const collection = f.db.collection;
+  f.db.collection = name => {
+    const found = collection(name);
+    return name === "emergencyResponses" ? {...found, where: () => ({get: async () => { throw new Error("down"); }})} : found;
+  };
+  await f.start(other);
+  f.db.collection = collection;
+  assert.equal(f.state(other).grouped, false);
 });

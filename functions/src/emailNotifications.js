@@ -454,7 +454,7 @@ async function handleEmergencyCreated(event) {
     db.collection("emergencyReports").doc(emergencyId).get(), responseRef(emergencyId).get(),
   ]);
   // A late retry is silent once the emergency is resolved, or once a later alert sent its own emails.
-  if (!report.exists || report.get("resolvedAt") || response.get("round") > 1) return;
+  if (!report.exists || report.get("resolvedAt") || response.get("round") > 1 || response.get("quiet")) return;
   const allUsers = await listEveryUser();
   const admins = allUsers.filter((user) => !user.disabled && roleFromUser(user) === "ADMIN");
   const failed = await emailAdmins(admins.map((user) => user.uid), `emergency-alert:${emergencyId}`);

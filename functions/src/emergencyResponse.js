@@ -19,6 +19,8 @@ const TIMES = {
 };
 // While one run is sending, no other run sends the same alert. A run that crashed is repeated after this.
 const LEASE = 2 * MINUTE;
+// A repeat press that joins a ringing alarm rings phones itself only when the person's last alert was this long ago.
+const REPEAT_QUIET = MINUTE;
 const MAX_TRIES = 4;
 const BATCH = 20;
 const PER_RUN = 500;
@@ -40,15 +42,70 @@ const adminName = user => String(user.displayName || String(user.email || "").sp
 const logFailure = (event, error) =>
   console.error(JSON.stringify({event, code: error?.code || error?.name || "unknown"}));
 
-const FREE = {assignedUid: "", assignedName: "", assignedAt: 0, held: false, askedAt: 0, answerBy: 0, unanswered: false};
+// grouped means another alarm of the same person is ringing for this one, so this one has no timer of its own.
+const UNGROUPED = {grouped: false, groupedInto: "", quiet: false};
+const FREE = {assignedUid: "", assignedName: "", assignedAt: 0, held: false, askedAt: 0, answerBy: 0, unanswered: false,
+  ...UNGROUPED};
 // A suggestion only helps admins to choose. It never counts as a response and never stops the repeated alerts.
 const NO_READERS = {readersKnown: false, readersConfirmed: false, readers: [], readerUids: [], suggestedUid: "", suggestedName: ""};
-const CLOSED = {open: false, held: false, pending: null, nextAt: null, timerAt: 0, askedAt: 0, answerBy: 0, unanswered: false};
+const CLOSED = {open: false, held: false, pending: null, nextAt: null, timerAt: 0, askedAt: 0, answerBy: 0, unanswered: false,
+  grouped: false};
 
 /** The first alert is sent by notifyEmergency when the report is created, so this starts by waiting. */
 function newResponse(ownerUid) {
   const timerAt = runtime.now() + TIMES.ALERT_AGAIN;
-  return {ownerUid, open: true, round: 1, wave: 1, pending: null, timerAt, nextAt: timerAt, ...FREE, ...NO_READERS};
+  return {ownerUid, pressedAt: runtime.now(), open: true, round: 1, wave: 1, pending: null, timerAt, nextAt: timerAt,
+    ...FREE, ...NO_READERS};
+}
+
+// Ringing means that every admin is still being alerted again and again, because nobody is working on it.
+const isRinging = saved => saved.open && !saved.grouped && (!saved.assignedUid || saved.unanswered);
+
+const ownedBy = async ownerUid => (await db.collection("emergencyResponses").where("ownerUid", "==", ownerUid).get()).docs;
+
+/**
+ * The record for a new alert. While an earlier alert of the same person is still ringing, the new one joins it instead
+ * of starting a second alarm. The report itself is always kept. Any doubt gives the new alert its own alarm.
+ */
+async function responseForNewAlert(ownerUid) {
+  const fresh = newResponse(ownerUid);
+  try {
+    const rows = await ownedBy(ownerUid);
+    const ringing = rows.find(row => isRinging(row.data()));
+    if (!ringing) return fresh;
+    const report = await reportRef(ringing.id).get();
+    if (!report.exists || report.get("resolvedAt")) return fresh;
+    const quiet = rows.some(row => !row.get("quiet") && runtime.now() - row.get("pressedAt") < REPEAT_QUIET);
+    return {...fresh, grouped: true, groupedInto: ringing.id, quiet, timerAt: 0, nextAt: null};
+  } catch (error) {
+    logFailure("emergency_group_failed", error);
+    return fresh;
+  }
+}
+
+/**
+ * Gives an alarm back to alerts whose ringing alarm was resolved or removed. The newest one rings for the others, so
+ * each stays open until an admin resolves it.
+ */
+async function regroup(ownerUid) {
+  const promoted = await db.runTransaction(async tx => {
+    const rows = await Promise.all((await ownedBy(ownerUid)).map(async row => ({id: row.id, saved: (await tx.get(row.ref)).data()})));
+    const open = new Map(rows.filter(row => row.saved?.open).map(row => [row.id, row.saved]));
+    const orphans = [...open].filter(([, saved]) => saved.grouped && !open.has(saved.groupedInto))
+      .sort(([, a], [, b]) => b.pressedAt - a.pressedAt);
+    if (!orphans.length) return "";
+    let ringing = [...open].find(([, saved]) => isRinging(saved))?.[0];
+    let started = "";
+    if (!ringing) {
+      const [id, saved] = orphans.shift();
+      const now = runtime.now();
+      save(tx, id, saved, {...UNGROUPED, ...plan(saved, "alert", now, now + TIMES.ALERT_AGAIN)}, "alarm_moved");
+      ringing = started = id;
+    }
+    for (const [id, saved] of orphans) save(tx, id, saved, {groupedInto: ringing});
+    return started;
+  });
+  if (promoted) await runNow(promoted);
 }
 
 /**
@@ -400,6 +457,12 @@ async function sweep() {
   const now = runtime.now();
   await adoptRecent(now).catch(error => logFailure("emergency_adopt_failed", error));
   const responses = db.collection("emergencyResponses");
+  try {
+    const grouped = await responses.where("grouped", "==", true).get();
+    for (const ownerUid of new Set(grouped.docs.map(row => row.get("ownerUid")))) await regroup(ownerUid);
+  } catch (error) {
+    logFailure("emergency_regroup_failed", error);
+  }
   const [due, held] = await Promise.all([
     responses.where("nextAt", "<=", now).limit(PER_RUN).get(),
     // Looked at every time: an admin who was disabled or demoted must not keep the alarm quiet.
@@ -455,7 +518,7 @@ async function forgetAccount(uid) {
 
 // Used by other server modules. index.js deploys only the functions above.
 Object.defineProperty(exports, "internal", {
-  value: {responseRef, newResponse, settleResponse, pushToEveryAdmin, emailAdmins, runNow, forgetAccount,
+  value: {responseRef, newResponse, responseForNewAlert, regroup, settleResponse, pushToEveryAdmin, emailAdmins, runNow, forgetAccount,
     adminName, leastBusyFirst, openCounts, savedReaderUids, keepReaders, confirmReaders, logFailure},
   enumerable: false,
 });
