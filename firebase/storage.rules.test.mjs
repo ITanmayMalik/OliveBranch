@@ -10,7 +10,7 @@ import {
   deleteObject,
   updateMetadata,
 } from "firebase/storage";
-import { doc, setDoc } from "firebase/firestore";
+import { deleteDoc, doc, setDoc } from "firebase/firestore";
 import { readFile } from "node:fs/promises";
 import { before, after, test } from "node:test";
 
@@ -297,4 +297,27 @@ test("a sharing record opens only media in its own owner's folder", async () => 
   const friend = env.authenticatedContext("bound-friend").storage();
   await assertSucceeds(getBytes(ref(friend, victimPath)));
   await assertFails(getBytes(ref(attacker.storage(), victimPath)));
+});
+
+test("a locked account cannot delete or overwrite its files and records, but can still stop sharing", async () => {
+  const uid = "locked-user";
+  const profile = `accounts/${uid}/profile.json`;
+  const json = { contentType: "application/json" };
+  await env.withSecurityRulesDisabled(async (context) => {
+    await uploadString(ref(context.storage(), profile), "{}", "raw", json);
+    const store = context.firestore();
+    await setDoc(doc(store, `accountDeletions/${uid}`), { eraseAt: 1 });
+    await setDoc(doc(store, `users/${uid}`), { username: "locked_name" });
+    await setDoc(doc(store, `privateEntries/entry-locked`), { ownerUid: uid, allowedUsers: [uid] });
+    await setDoc(doc(store, `sharedLocations/${uid}/recipients/friend`), { ownerUid: uid });
+  });
+  const client = env.authenticatedContext(uid);
+  await assertFails(deleteObject(ref(client.storage(), profile)));
+  await assertFails(uploadString(ref(client.storage(), profile), "[]", "raw", json));
+  await assertFails(deleteDoc(doc(client.firestore(), `users/${uid}`)));
+  await assertFails(deleteDoc(doc(client.firestore(), `privateEntries/entry-locked`)));
+  await assertSucceeds(deleteDoc(doc(client.firestore(), `sharedLocations/${uid}/recipients/friend`)));
+  await env.withSecurityRulesDisabled((context) => deleteDoc(doc(context.firestore(), `accountDeletions/${uid}`)));
+  await assertSucceeds(deleteObject(ref(client.storage(), profile)));
+  await assertSucceeds(deleteDoc(doc(client.firestore(), `users/${uid}`)));
 });

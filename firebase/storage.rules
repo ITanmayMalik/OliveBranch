@@ -7,6 +7,11 @@ service firebase.storage {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    // A locked account can still be restored, so the token it has left changes and removes nothing.
+    function unlocked() {
+      return !firestore.exists(/databases/(default)/documents/accountDeletions/$(request.auth.uid));
+    }
+
     // A removed staff member or admin keeps a valid ID token for up to an hour. Others are not looked up.
     function currentSession() {
       let account = /databases/(default)/documents/accountLoginDevices/$(request.auth.uid);
@@ -25,31 +30,31 @@ service firebase.storage {
     // Keep this path aligned with FirebaseAccountRepository.profileObject and its tests; each profile belongs to its owner.
     match /accounts/{uid}/profile.json {
       allow read: if owner(uid);
-      allow create, update: if owner(uid)
+      allow create, update: if owner(uid) && (resource == null || unlocked())
         && request.resource.size <= 64 * 1024
         && request.resource.contentType == 'application/json';
-      allow delete: if owner(uid);
+      allow delete: if owner(uid) && unlocked();
     }
 
     // Each account owns its activity history plus private notes and incident records.
     match /accounts/{uid}/history/{kind}/{entry} {
       allow read: if owner(uid) && kind in ['settings', 'triggers', 'private_entries'];
-      allow create, update: if owner(uid)
+      allow create, update: if owner(uid) && (resource == null || unlocked())
         && kind in ['settings', 'triggers', 'private_entries']
         && entry.matches('[A-Za-z0-9-]{8,64}\\.json')
         && ((kind == 'private_entries' && request.resource.size <= 5 * 1024 * 1024)
           || (kind != 'private_entries' && request.resource.size <= 64 * 1024))
         && request.resource.contentType == 'application/json';
-      allow delete: if owner(uid) && kind in ['settings', 'triggers', 'private_entries'];
+      allow delete: if owner(uid) && kind in ['settings', 'triggers', 'private_entries'] && unlocked();
     }
 
     // The Android fitness cover publishes an owner-only summary for the web activity viewer.
     match /accounts/{uid}/fitness/summary.json {
       allow read: if owner(uid);
-      allow create, update: if owner(uid)
+      allow create, update: if owner(uid) && (resource == null || unlocked())
         && request.resource.size <= 128 * 1024
         && request.resource.contentType == 'application/json';
-      allow delete: if owner(uid);
+      allow delete: if owner(uid) && unlocked();
     }
 
     // Media stays in its owner's folder; the Firestore metadata controls any later sharing.
@@ -59,11 +64,11 @@ service firebase.storage {
         let record = firestore.get(/databases/(default)/documents/files/$(fileId)).data;
         return record.owner_id == userId && request.auth.uid in record.allowed_users;
       }
-      allow create, update: if owner(userId) && request.resource.size <= 250 * 1024 * 1024;
+      allow create, update: if owner(userId) && (resource == null || unlocked()) && request.resource.size <= 250 * 1024 * 1024;
       allow read: if owner(userId)
         || (request.auth != null && resource.metadata['access_' + request.auth.uid] == 'true' && currentSession())
         || (request.auth != null && sharedByOwner() && currentSession());
-      allow delete: if owner(userId);
+      allow delete: if owner(userId) && unlocked();
     }
 
     match /{path=**} {

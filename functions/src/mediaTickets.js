@@ -817,6 +817,10 @@ exports.mediaUpdateEvidence = onCall(options, async (request) => {
 // Owner-only deletion that removes the R2 object before deleting its Firestore metadata.
 exports.mediaDelete = onCall(options, async (request) => {
   const uid = await caller(request);
+  // A locked account can still be restored, so the token it has left deletes nothing.
+  if ((await db.collection("accountDeletions").doc(uid).get()).exists) {
+    throw new HttpsError("permission-denied", "Account disabled.");
+  }
   const mediaId = string(request.data?.mediaId, "mediaId", 64);
   const reference = mediaRef(mediaId);
   const snapshot = await reference.get();

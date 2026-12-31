@@ -59,6 +59,12 @@ service cloud.firestore {
         || request.auth.token.get('auth_time', 0) >= get(account).data.get('validAfter', 0);
     }
 
+    // A locked account can still be restored, so the token it has left removes and rewrites nothing that would be
+    // lost. Stopping a location share or a push address stays possible.
+    function unlocked() {
+      return !exists(/databases/$(database)/documents/accountDeletions/$(request.auth.uid));
+    }
+
     match /friendInviteOwners/{uid} {
       allow get: if owner(uid);
       allow list, write: if false;
@@ -451,11 +457,11 @@ service cloud.firestore {
       allow create: if owner(uid) && validProfile(request.resource.data)
         && request.resource.data.username.matches('[a-z0-9_]{8,24}');
 
-      allow update: if owner(uid) && validProfile(request.resource.data)
+      allow update: if owner(uid) && unlocked() && validProfile(request.resource.data)
 
         && request.resource.data.username == resource.data.username;
 
-      allow delete: if owner(uid);
+      allow delete: if owner(uid) && unlocked();
 
     }
 
@@ -516,12 +522,12 @@ service cloud.firestore {
       // it with PERMISSION_DENIED. Schema validation remains mandatory for direct reads and all client
       // writes; callable-created encrypted records are validated before the Admin SDK publishes them.
       allow list: if signedIn() && request.auth.uid in resource.data.allowed_users;
-      allow update: if signedIn() && resource.data.owner_id == request.auth.uid
+      allow update: if signedIn() && unlocked() && resource.data.owner_id == request.auth.uid
         && request.resource.data.owner_id == resource.data.owner_id
         && request.resource.data.storage_path == resource.data.storage_path
         && validFileMetadata(request.resource.data, fileId);
       // Encrypted R2 objects must be deleted through the callable so metadata cannot be orphaned.
-      allow delete: if signedIn() && resource.data.owner_id == request.auth.uid
+      allow delete: if signedIn() && unlocked() && resource.data.owner_id == request.auth.uid
         && resource.data.keys().hasAll(['storage_path']);
     }
 
@@ -574,12 +580,12 @@ service cloud.firestore {
       allow read: if signedIn() && request.auth.uid in resource.data.allowedUsers;
       allow create: if signedIn() && request.auth.uid == request.resource.data.ownerUid
         && validPrivateEntry(request.resource.data);
-      allow update: if signedIn()
+      allow update: if signedIn() && unlocked()
         && request.resource.data.ownerUid == resource.data.ownerUid
         && validPrivateEntry(request.resource.data)
         && (request.auth.uid == resource.data.ownerUid ||
           (request.auth.uid in resource.data.allowedUsers && readerOnlyAddsOwnCopies() && readerDeviceKeysAreOwn()));
-      allow delete: if signedIn() && request.auth.uid == resource.data.ownerUid;
+      allow delete: if signedIn() && unlocked() && request.auth.uid == resource.data.ownerUid;
     }
 
     function messagingPeerAllowed(uid, username) {
@@ -616,7 +622,7 @@ service cloud.firestore {
       allow update: if owner(resource.data.uid)
         && request.resource.data.uid == resource.data.uid
         && validDirectoryEntry() && sessionNotEnded();
-      allow delete: if owner(resource.data.uid);
+      allow delete: if owner(resource.data.uid) && unlocked();
 
       // Each phone or browser keeps its own private key and publishes only its wrapping key.
       match /devices/{deviceId} {
@@ -638,7 +644,7 @@ service cloud.firestore {
           // The ID is made from the key, so a different key is a different device.
           && request.resource.data.publicKey == resource.data.publicKey
           && validMessagingDevice(request.resource.data) && sessionNotEnded();
-        allow delete: if owner(resource.data.uid);
+        allow delete: if owner(resource.data.uid) && unlocked();
       }
     }
 
@@ -664,7 +670,7 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.senderUid == request.auth.uid || resource.data.recipientUid == request.auth.uid);
       allow create: if false;
       allow update: if false;
-      allow delete: if signedIn() && (resource.data.senderUid == request.auth.uid || resource.data.recipientUid == request.auth.uid);
+      allow delete: if signedIn() && unlocked() && (resource.data.senderUid == request.auth.uid || resource.data.recipientUid == request.auth.uid);
     }
 
     function validFriendship(data, friendshipId) {
@@ -1067,7 +1073,7 @@ service cloud.firestore {
             && !request.resource.data.keys().hasAny(['body'])
           && request.resource.data.deleted == false
           && request.resource.data.clientSentAt is int;
-        allow update: if conversationParticipant(parentConversation())
+        allow update: if conversationParticipant(parentConversation()) && unlocked()
           && resource.data.senderUid == request.auth.uid
           && resource.data.deleted == false && request.resource.data.deleted == true
           && ((!resource.data.keys().hasAny(['ciphertext']) && request.resource.data.body == 'Message unsent')
@@ -1124,7 +1130,7 @@ service cloud.firestore {
           && request.resource.data.ciphertext.size() <= 60000
           && currentChatKey(pictureChat(), request.resource.data.get('keyGeneration', 0))
           && request.resource.data.updatedAt == request.time;
-        allow delete: if owner(memberUid);
+        allow delete: if owner(memberUid) && unlocked();
       }
 
       // Keys that protect calls. Each phone's copy is locked for that phone and again with the chat key, so the
@@ -1189,7 +1195,7 @@ service cloud.firestore {
             || resource.data.get('keyGeneration', 0) < request.resource.data.get('keyGeneration', 0)
             || resource.data.publicKey != request.resource.data.publicKey);
         // A device that cannot open its copy removes it, so another member can give it a working one.
-        allow delete: if conversationParticipant(parentConversation()) && resource.data.uid == request.auth.uid
+        allow delete: if conversationParticipant(parentConversation()) && resource.data.uid == request.auth.uid && unlocked()
           && sessionNotEnded();
       }
     }
