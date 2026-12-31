@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_emergency_location_why">Optional. To keep updating your location after an emergency alert even if Android closes the app, allow location all the time. With location only while using the app, updates stop when Android closes it, until you open it again. They do not restart after the phone restarts. Anyone checking this phone\'s settings can see this permission. You can send an alert either way.</string>
+</resources>

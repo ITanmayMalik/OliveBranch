@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_emergency_location_why">可选。若要在发出紧急警报后，即使 Android 关闭了应用也继续更新您的位置，请允许“始终”访问位置。如果仅在使用应用时允许，Android 关闭应用后更新会停止，直到您重新打开。手机重启后不会恢复更新。查看本手机设置的人可以看到此权限。无论如何选择，您都可以发出警报。</string>
+</resources>

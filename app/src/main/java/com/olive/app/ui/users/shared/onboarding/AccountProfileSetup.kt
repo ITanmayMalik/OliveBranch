@@ -1,6 +1,9 @@
 // All safe app roles, collects profile details during account setup.
 package com.olive.app.ui.users.shared.onboarding
 
+import android.os.Build
+import androidx.compose.ui.platform.LocalContext
+import com.olive.app.ui.users.user.dashboard.LocalBackgroundLocationPermissionRequest
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.animation.core.tween
@@ -182,6 +185,42 @@ internal fun EmailConsentSection(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
+    }
+}
+
+/**
+ * Explains and offers location all the time, which an emergency alert needs after Android closes the app.
+ * Setup never waits for it. Shows nothing once it is allowed or where Android has no separate permission.
+ */
+@Composable
+private fun EmergencyLocationSetup() {
+    val request = LocalBackgroundLocationPermissionRequest.current ?: return
+    val scope = rememberCoroutineScope()
+    var opening by remember { mutableStateOf(false) }
+    OnboardingGroup(title = stringResource(R.string.sos_location_title)) {
+        Text(stringResource(R.string.setup_emergency_location_why), color = Muted, style = MaterialTheme.typography.bodySmall)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Text(
+            stringResource(
+                R.string.emergency_readiness_location_settings_path,
+                LocalContext.current.packageManager.backgroundPermissionOptionLabel.toString(),
+            ),
+            color = Muted,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        OutlinedButton(
+            enabled = !opening,
+            onClick = {
+                opening = true
+                scope.launch {
+                    try {
+                        request()
+                    } finally {
+                        opening = false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().testTag("setup_emergency_location"),
+        ) { Text(stringResource(R.string.emergency_readiness_allow_background)) }
     }
 }
 
@@ -387,6 +426,7 @@ internal fun ProfileSetup(session: SessionViewModel) {
                             showErrors = false
                         }
                     }
+                    if (!safeContact && !session.localMode) EmergencyLocationSetup()
                 }
 
                 uiText(R.string.ui_safe_entry_cover) -> Column(

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_emergency_location_why">Facultatif. Pour que votre position continue d\'être mise à jour après une alerte d\'urgence même si Android ferme l\'application, autorisez la localisation en permanence. Si la localisation est autorisée seulement pendant l\'utilisation, les mises à jour s\'arrêtent quand Android ferme l\'application, jusqu\'à ce que vous la rouvriez. Elles ne reprennent pas après un redémarrage du téléphone. Toute personne qui consulte les réglages de ce téléphone peut voir cette autorisation. Vous pouvez envoyer une alerte dans les deux cas.</string>
+</resources>
