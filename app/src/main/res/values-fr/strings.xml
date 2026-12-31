@@ -401,7 +401,7 @@
     <string name="chat_no_contacts_to_add">Tous les contacts admissibles sont déjà dans cette discussion. Ajoutez un autre ami pour l’inviter ici.</string>
     <string name="chat_remove_person">Retirer %1$s de ce groupe</string>
     <string name="chat_request_staff_title">Soutien du personnel</string>
-    <string name="chat_request_staff_description">Créer une discussion de soutien séparée avec toutes les personnes déjà présentes.</string>
+    <string name="chat_request_staff_description">Créer une discussion de soutien séparée entre vous et un membre du personnel. Les autres personnes ne sont pas ajoutées.</string>
     <string name="chat_request_staff_button">Demander du personnel</string>
     <string name="chat_action_requires_sign_in">Connectez-vous en ligne pour ajouter des personnes ou demander du soutien.</string>
     <string name="chat_organization_member">Équipe de soutien Olive</string>

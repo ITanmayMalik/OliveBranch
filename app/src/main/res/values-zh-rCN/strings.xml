@@ -397,7 +397,7 @@
     <string name="chat_no_contacts_to_add">所有可添加的联系人都已在此聊天中。请先添加新好友，再邀请对方加入。</string>
     <string name="chat_remove_person">将 %1$s 移出此群聊</string>
     <string name="chat_request_staff_title">工作人员支持</string>
-    <string name="chat_request_staff_description">创建一个单独的支持聊天，并保留此聊天中的所有人员。</string>
+    <string name="chat_request_staff_description">创建一个只有您和工作人员的单独支持聊天。此聊天中的其他人不会被加入。</string>
     <string name="chat_request_staff_button">请求工作人员</string>
     <string name="chat_action_requires_sign_in">请联网登录后再添加人员或请求工作人员。</string>
     <string name="chat_organization_member">Olive 支持团队</string>

@@ -8,7 +8,7 @@ const {safetyCaller, planReference} = require("./safetyPlanAccess");
 const {roleFromUser} = require("./accountPolicy");
 const {staffEligible, chooseStaff} = require("./safetyPlanPolicy");
 const {reserveSupportTicketNumber} = require("./supportTicketNumbers");
-const {blocksBetween, endedPeople} = require("./connectionState");
+const {blocksBetween} = require("./connectionState");
 const {syncTicketAlias} = require("./ticketAlias");
 const crypto = require("node:crypto");
 
@@ -579,15 +579,9 @@ exports.conversationRequestStaff = onCall({enforceAppCheck: true, invoker: "publ
   const staffCandidates = await eligibleStaffCandidates();
   if (!staffCandidates.length) throw new HttpsError("failed-precondition", "No staff member is available.");
   const conversationId = supportConversationId(caller.uid, SUPPORT);
-  const ended = await endedPeople(caller.uid);
-  const names = await participantNames([...personalParticipantUids, ...staffCandidates.map(({uid}) => uid)], caller.uid);
+  // Only the person asking joins the ticket. Nobody else in the chat is shown to staff unless somebody adds them.
+  const names = await participantNames([caller.uid, ...staffCandidates.map(({uid}) => uid)], caller.uid);
   const selected = await db.runTransaction(async transaction => {
-    // A group can still hold two people who removed or blocked each other. They never share a new ticket.
-    const invited = [];
-    for (const uid of personalParticipantUids) {
-      const block = uid === caller.uid ? {} : await blocksBetween(caller.uid, uid, transaction);
-      if (!block.byFirst && !block.bySecond && !ended.has(uid)) invited.push(uid);
-    }
     const settings = [];
     for (const staff of staffCandidates) {
       const reference = db.collection("safetyStaff").doc(staff.uid);
@@ -596,7 +590,7 @@ exports.conversationRequestStaff = onCall({enforceAppCheck: true, invoker: "publ
     const staff = chooseStaff(settings);
     if (!staff) throw new HttpsError("failed-precondition", "No staff member is available.");
     const ticketNumber = await reserveSupportTicketNumber(transaction);
-    const participantIds = [...invited, staff.uid];
+    const participantIds = [caller.uid, staff.uid];
     transaction.set(staff.reference, {activeCount: (staff.activeCount || 0) + 1}, {merge: true});
     transaction.set(db.collection("conversations").doc(conversationId), {
       type: "SUPPORT",

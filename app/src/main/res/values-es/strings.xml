@@ -401,7 +401,7 @@
     <string name="chat_no_contacts_to_add">Todos los contactos que puedes agregar ya están en este chat. Añade otro amigo para invitarlo aquí.</string>
     <string name="chat_remove_person">Quitar a %1$s de este grupo</string>
     <string name="chat_request_staff_title">Apoyo del personal</string>
-    <string name="chat_request_staff_description">Crea un chat de apoyo separado con todas las personas de esta conversación.</string>
+    <string name="chat_request_staff_description">Crea un chat de apoyo separado entre tú y un miembro del personal. No se añade a las demás personas de esta conversación.</string>
     <string name="chat_request_staff_button">Solicitar personal</string>
     <string name="chat_action_requires_sign_in">Inicia sesión en línea para agregar personas o solicitar personal.</string>
     <string name="chat_organization_member">Equipo de apoyo de Olive</string>

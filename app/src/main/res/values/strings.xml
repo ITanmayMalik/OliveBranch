@@ -116,7 +116,7 @@
     <string name="chat_no_contacts_to_add">Everyone eligible is already in this chat. Add another friend to invite them here.</string>
     <string name="chat_remove_person">Remove %1$s from this group</string>
     <string name="chat_request_staff_title">Staff support</string>
-    <string name="chat_request_staff_description">Create a separate support chat with everyone already in this conversation.</string>
+    <string name="chat_request_staff_description">Create a separate support chat for you and a staff member. Others in this chat are not added.</string>
     <string name="chat_request_staff_button">Request staff</string>
     <string name="chat_action_requires_sign_in">Sign in online to add people or request staff.</string>
     <string name="chat_organization_member">Olive support team</string>

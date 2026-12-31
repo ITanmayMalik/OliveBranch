@@ -370,7 +370,7 @@ test("deployment gets the callables and background functions, not the helpers", 
     "connectionNoteReaders", "connectionRemove", "connectionReopened", "connectionUnblock"]);
 });
 
-test("a new staff ticket from a group leaves out a person the requester removed or blocked, whoever asks", async () => {
+test("a new staff ticket from a group holds only the requester and staff, whoever asks", async () => {
   for (const [action, asker, left] of [["connectionBlock", "ann", "bob"], ["connectionRemove", "ann", "bob"], ["connectionBlock", "bob", "ann"]]) {
     const f = setup();
     await f.call(action);
@@ -381,8 +381,8 @@ test("a new staff ticket from a group leaves out a person the requester removed 
     f.as(asker, asker === "bob" ? "SAFE_CONTACT" : "USER");
     const {conversationId} = await f.load("supportGroups").conversationRequestStaff({data: {conversationId: "group"}});
     const ticket = f.records.get(`conversations/${conversationId}`);
-    assert.deepEqual([...ticket.participantIds].sort(), [asker, "cat", "sam"].sort());
-    assert.equal(Object.hasOwn(ticket.participantUsernames, left), false);
+    assert.deepEqual([...ticket.participantIds].sort(), [asker, "sam"].sort());
+    for (const other of [left, "cat"]) assert.equal(Object.hasOwn(ticket.participantUsernames, other), false);
     assert.equal(f.records.get("conversations/group").participantIds.length, 3);
   }
 });

@@ -162,7 +162,7 @@ test("requesting staff makes a separate numbered ticket and closing it clears wo
   assert.equal(f.records.get("conversations/chat").supportConversationId, undefined);
 });
 
-test("an open legacy DM can request staff without changing the original chat type or members", async () => {
+test("an open legacy DM can request staff without adding the other person or changing the chat", async () => {
   const f = prepared();
   const conversationId = "friend--owner";
   const sourcePath = `conversations/${conversationId}`;
@@ -179,7 +179,7 @@ test("an open legacy DM can request staff without changing the original chat typ
   const ticket = f.records.get(`conversations/${result.conversationId}`);
   assert.equal(ticket.type, "SUPPORT");
   assert.equal(ticket.sourceConversationId, conversationId);
-  assert.deepEqual(ticket.participantIds, ["owner", "friend", "staff"]);
+  assert.deepEqual(ticket.participantIds, ["owner", "staff"]);
   const original = f.records.get(sourcePath);
   assert.equal(original.type, undefined);
   assert.deepEqual(original.participantIds, source.participantIds);

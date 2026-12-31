@@ -774,7 +774,7 @@ function Inbox({ example }: { example: boolean }) {
             {canRequestStaff && (
               <section>
                 <h3>Staff support</h3>
-                <p>Opens a separate support chat with everyone in this chat. Staff cannot see the messages here.</p>
+                <p>Opens a separate support chat for you and staff. Others in this chat are not added, and staff cannot see the messages here.</p>
                 <Button type="button" variant="outline" disabled={requestingStaff}
                   onClick={() => void requestStaff(conversation.id)}>
                   <HeartHandshake size={18} aria-hidden="true" /> {requestingStaff ? "Requesting staff…" : "Request staff"}
