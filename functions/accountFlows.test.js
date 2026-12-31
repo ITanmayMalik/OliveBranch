@@ -17,9 +17,30 @@ test("public account creation normalizes names, sets trusted claims and prevents
   assert.equal(created.username, "fixture_user");
   assert.equal(f.users.get(created.uid).customClaims.role, "USER");
   assert.equal(f.users.get(created.uid).emailVerified, true);
-  await assert.rejects(api.createPublicAccount({data: {...data, role: "SAFE_CONTACT"}}), {code: "already-exists"});
+  await assert.rejects(api.createPublicAccount({data: {...data, role: "SAFE_CONTACT"}}), {code: "invalid-argument", message: "Choose another username."});
   for (const role of ["STAFF", "ADMIN"]) await assert.rejects(api.createPublicAccount({data: {...data, username: "different_name", role}}), {code: "permission-denied"});
   await assert.rejects(api.createPublicAccount({data: {...data, password: "weak"}}), {code: "invalid-argument"});
+});
+test("legacy staff names, retired names and an Auth collision give the same public response", async () => {
+  const f = fixture(), api = f.load("publicAccounts");
+  f.records.set("accountDirectory/legacy_staff", {uid: "staff", role: "STAFF"});
+  f.records.set("accountDirectory/retired_name", {retiredUsername: "retired_name"});
+  f.users.set("race", {email: "race_user@users.olive.invalid"});
+  for (const username of ["legacy_staff", "retired_name", "race_user"]) {
+    await assert.rejects(api.createPublicAccount({data: {...data, username}}),
+      {code: "invalid-argument", message: "Choose another username."});
+  }
+  // The reservation can appear after the availability check, before Auth reports the collision.
+  const auth = f.services["./firebaseAdminClient"].auth;
+  auth.createUser = async () => {
+    f.records.set("accountDirectory/late_name", {retiredUsername: "late_name"});
+    throw Object.assign(new Error("Duplicate"), {code: "auth/email-already-exists"});
+  };
+  await assert.rejects(api.createPublicAccount({data: {...data, username: "late_name"}}),
+    {code: "invalid-argument", message: "Choose another username."});
+  assert.equal(f.records.get("accountDirectory/late_name").retiredUsername, "late_name");
+  assert.equal(f.records.get("accountDirectory/retired_name").retiredUsername, "retired_name");
+  assert.equal(f.users.size, 1);
 });
 test("failed public creation rolls back only the account made by that operation", async () => {
   const f = fixture(), api = f.load("publicAccounts");
@@ -288,7 +309,7 @@ test("public sign-up is limited per address, also for probing taken names, witho
   const from = address => ({rawRequest: {headers: {"x-forwarded-for": `198.51.100.9, ${address}`}}});
   await api.createPublicAccount({data, ...from("203.0.113.1")});
   for (let attempt = 1; attempt < 20; attempt++) {
-    await assert.rejects(api.createPublicAccount({data, ...from("203.0.113.1")}), {code: "already-exists"});
+    await assert.rejects(api.createPublicAccount({data, ...from("203.0.113.1")}), {code: "invalid-argument", message: "Choose another username."});
   }
   await assert.rejects(api.createPublicAccount({data, ...from("203.0.113.1")}), {code: "resource-exhausted"});
   await api.createPublicAccount({data: {...data, username: "someone_else"}, ...from("203.0.113.2")});

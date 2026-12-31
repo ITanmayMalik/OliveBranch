@@ -7,9 +7,10 @@ const {allowEmergencyLocation, finishEmergencyLocation} = require("./staffLocati
 const {EMAIL_SECRETS} = require("./emailService");
 const {encryptionSettings} = require("./encryptionSettings");
 const {responseRef, newResponse, settleResponse, pushToEveryAdmin, runNow, adminName, leastBusyFirst, openCounts,
-  savedReaderUids, keepReaders, confirmReaders, logFailure, responseForNewAlert, confirmGroup, regroup} = require("./emergencyResponse").internal;
+  savedReaderUids, keepReaders, confirmReaders, logFailure, responseForNewAlert, confirmGroup, regroup, mergeTimers} = require("./emergencyResponse").internal;
 const {db, auth, FieldValue} = adminClient;
 const options = {enforceAppCheck: true, invoker: "public"};
+const GROUPING_WAIT_MS = 500;
 const validId = value => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
 // An encrypted file has at most 25 readers, and the owner is one of them.
@@ -139,13 +140,19 @@ async function collectEmergencyAdminRecipients(id) {
 }
 
 exports.emergencyStart = onCall(options, async request => {
+  // Start the optional lookup alongside the required account checks, using only the authenticated UID.
+  const earlyLookup = request.auth?.uid && responseForNewAlert(request.auth.uid);
   const caller = await safetyCaller(request);
   if (caller.role !== "USER") throw new HttpsError("permission-denied", "User access required.");
   const id = request.data?.id;
   if (!validId(id)) throw new HttpsError("invalid-argument", "Invalid emergency id.");
   const reference = db.collection("emergencyReports").doc(id);
-  // Looked up outside the transaction, so it can never make an alert fail.
-  const response = await responseForNewAlert(caller.uid);
+  const lookup = earlyLookup || responseForNewAlert(caller.uid);
+  // The grouping query may never hold up an alert. When it is slow, save an independent alarm.
+  let timer;
+  const response = await Promise.race([lookup,
+    new Promise(done => { timer = setTimeout(() => done(newResponse(caller.uid)), GROUPING_WAIT_MS); })]);
+  clearTimeout(timer);
   const closed = await db.runTransaction(async tx => {
     const existing = await tx.get(reference);
     if (existing.exists) {
@@ -284,7 +291,13 @@ async function notifyEmergency(event) {
   const saved = await record.get();
   const delivered = new Set((saved.exists && saved.get("delivered")) || []);
   const {finished, failed, error} = await pushToEveryAdmin(emergencyId, delivered);
-  if (!failed && !error) return;
+  if (!failed && !error) {
+    // Repair concurrent starts only after delivery. Never hold up another owner's sweep.
+    if (!response.get("grouped") && response.get("ownerUid")) {
+      await mergeTimers(response.get("ownerUid")).catch(failure => logFailure("emergency_group_failed", failure));
+    }
+    return;
+  }
   // Saved only when a retry is needed. If this write fails, phones may ring twice, which is safer than not at all.
   if (finished.length) await record.set({delivered: [...delivered, ...finished]});
   throw error || new Error(`Emergency notification delivery needs retry for ${failed} destination(s)`);

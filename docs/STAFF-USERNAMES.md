@@ -4,8 +4,8 @@ New staff and admin accounts must use a username that starts with `org_`. User a
 use it. The server enforces this, and public sign-up gives the same answer for every `org_` name, so it cannot be used
 to find out which staff usernames exist. The prefix counts toward the 24-character limit.
 
-Accounts created before this rule keep working. Until they are renamed, public sign-up still answers "already in use"
-for their old names.
+Accounts created before this rule keep working. Public sign-up gives the same generic response for all unavailable
+names outside the prefix, including retired names. Successful registration still shows that a name was available.
 
 ## Renaming existing accounts
 
@@ -43,8 +43,7 @@ If an account shows `FAILED`, fix the cause and run the same command again; it f
 
 ## Retiring the old names
 
-An account that still signs in with its old name still makes public sign-up answer "already in use" for that name.
-Once everyone knows their new name, end this:
+Once everyone knows their new name, disable sign-in with the old name.
 
 ```
 npm run rename-staff-usernames -- --retire-old-sign-in            # dry run

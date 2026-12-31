@@ -62,7 +62,7 @@ function newResponse(ownerUid) {
 // Ringing means that every admin is still being alerted again and again, because nobody is working on it.
 const isRinging = saved => saved.open && !saved.grouped && (!saved.assignedUid || saved.unanswered);
 
-const ownedBy = async ownerUid => (await db.collection("emergencyResponses").where("ownerUid", "==", ownerUid).get()).docs;
+const ownedBy = ownerUid => db.collection("emergencyResponses").where("ownerUid", "==", ownerUid).get();
 
 /**
  * The record for a new alert. While an earlier alert of the same person is still ringing, the new one joins it instead
@@ -71,11 +71,9 @@ const ownedBy = async ownerUid => (await db.collection("emergencyResponses").whe
 async function responseForNewAlert(ownerUid) {
   const fresh = newResponse(ownerUid);
   try {
-    const rows = await ownedBy(ownerUid);
+    const {docs: rows} = await ownedBy(ownerUid);
     const ringing = rows.find(row => isRinging(row.data()));
     if (!ringing) return fresh;
-    const report = await reportRef(ringing.id).get();
-    if (!report.exists || report.get("resolvedAt")) return fresh;
     const quiet = rows.some(row => !row.get("quiet") && runtime.now() - row.get("pressedAt") < REPEAT_QUIET);
     return {...fresh, grouped: true, groupedInto: ringing.id, quiet, timerAt: 0, nextAt: null};
   } catch (error) {
@@ -93,7 +91,8 @@ async function confirmGroup(tx, response) {
   try {
     const [report, ringing] = await Promise.all(
       [tx.get(reportRef(response.groupedInto)), tx.get(responseRef(response.groupedInto))]);
-    if (ringing.exists && isRinging(ringing.data()) && report.exists && !report.get("resolvedAt")) return response;
+    if (ringing.exists && ringing.get("ownerUid") === response.ownerUid && isRinging(ringing.data()) &&
+        report.exists && report.get("ownerUid") === response.ownerUid && !report.get("resolvedAt")) return response;
   } catch (error) {
     logFailure("emergency_group_failed", error);
   }
@@ -107,9 +106,9 @@ async function confirmGroup(tx, response) {
  */
 async function regroup(ownerUid) {
   const promoted = await db.runTransaction(async tx => {
-    const rows = await Promise.all((await ownedBy(ownerUid)).map(async row => ({id: row.id, saved: (await tx.get(row.ref)).data()})));
+    const rows = await Promise.all((await ownedBy(ownerUid)).docs.map(async row => ({id: row.id, saved: (await tx.get(row.ref)).data()})));
     const open = new Map(rows.filter(row => row.saved?.open).map(row => [row.id, row.saved]));
-    const orphans = [...open].filter(([, saved]) => saved.grouped && !open.has(saved.groupedInto))
+    const orphans = [...open].filter(([, saved]) => saved.grouped && (!open.has(saved.groupedInto) || open.get(saved.groupedInto).grouped))
       .sort(([, a], [, b]) => b.pressedAt - a.pressedAt);
     if (!orphans.length) return "";
     let ringing = [...open].find(([, saved]) => isRinging(saved))?.[0];
@@ -392,7 +391,7 @@ async function claim(id, lapsedUid) {
   return db.runTransaction(async tx => {
     const [report, response] = await Promise.all([tx.get(reportRef(id)), tx.get(responseRef(id))]);
     const saved = response.data();
-    if (!saved?.open) return null;
+    if (!saved?.open || saved.grouped) return null;
     if (!report.exists || report.get("resolvedAt")) {
       save(tx, id, saved, CLOSED);
       return null;
@@ -471,6 +470,26 @@ async function adoptRecent(now) {
   }));
 }
 
+// Concurrent starts can both see no earlier alarm. Merge their timers in the background,
+// never their first deliveries. An assignment, a pending delivery or a missing report wins over grouping.
+async function mergeTimers(ownerUid) {
+  const candidates = (await ownedBy(ownerUid)).docs.filter(row => isRinging(row.data()) && !row.get("assignedUid"));
+  if (candidates.length < 2) return;
+  await db.runTransaction(async tx => {
+    const rows = await Promise.all(candidates.map(async row => {
+      const [response, report] = await Promise.all([tx.get(row.ref), tx.get(reportRef(row.id))]);
+      const saved = response.data();
+      if (saved?.ownerUid === ownerUid && isRinging(saved) && !saved.assignedUid &&
+          report.get("ownerUid") === ownerUid && !report.get("resolvedAt")) return response;
+    }));
+    const [first, ...rest] = rows.filter(Boolean).sort((a, b) =>
+      a.get("pressedAt") - b.get("pressedAt") || a.id.localeCompare(b.id));
+    for (const row of rest) {
+      if (!row.get("pending")) tx.update(row.ref, {grouped: true, groupedInto: first.id, timerAt: 0, nextAt: null});
+    }
+  });
+}
+
 async function sweep() {
   const now = runtime.now();
   await adoptRecent(now).catch(error => logFailure("emergency_adopt_failed", error));
@@ -536,7 +555,7 @@ async function forgetAccount(uid) {
 
 // Used by other server modules. index.js deploys only the functions above.
 Object.defineProperty(exports, "internal", {
-  value: {responseRef, newResponse, responseForNewAlert, confirmGroup, regroup, settleResponse, pushToEveryAdmin, emailAdmins, runNow, forgetAccount,
+  value: {responseRef, newResponse, responseForNewAlert, confirmGroup, regroup, mergeTimers, settleResponse, pushToEveryAdmin, emailAdmins, runNow, forgetAccount,
     adminName, leastBusyFirst, openCounts, savedReaderUids, keepReaders, confirmReaders, logFailure},
   enumerable: false,
 });

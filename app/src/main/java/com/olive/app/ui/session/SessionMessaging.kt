@@ -620,7 +620,9 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
         val usernameUnavailable = create && (
             failure is FirebaseAuthUserCollisionException ||
                 (failure is FirebaseFunctionsException &&
-                    failure.code == FirebaseFunctionsException.Code.ALREADY_EXISTS) ||
+                    (failure.code == FirebaseFunctionsException.Code.ALREADY_EXISTS ||
+                        (failure.code == FirebaseFunctionsException.Code.INVALID_ARGUMENT &&
+                            details == "Choose another username."))) ||
                 (failure is IllegalStateException && details.contains("unavailable", ignoreCase = true))
             )
         val incorrectLogin = !create && (

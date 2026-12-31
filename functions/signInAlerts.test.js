@@ -71,6 +71,20 @@ test("a new device that reports itself gets one warning in total, a known device
   assert.equal(f.sent.length, 2);
 });
 
+test("a removed device returning with its old ID gets a fresh warning only once", async () => {
+  const f = setup();
+  await f.report("android_device_00001", AT - 1000);
+  const id = "android_device_00002";
+  await f.report(id, AT - 500);
+  assert.equal(f.sent.length, 1);
+  f.records.delete("accountLoginDevices/u1/devices/" + id);
+  await f.signIn();
+  await f.report(id);
+  await f.report(id);
+  await f.sweep();
+  assert.equal(f.sent.length, 2);
+});
+
 test("a warning that the reporting call could not send is sent by the sweep", async () => {
   const f = setup();
   await f.report("android_device_00001", AT - 1000);

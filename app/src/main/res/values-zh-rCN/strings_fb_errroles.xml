@@ -3,7 +3,7 @@
     <string name="err_org_profile_finish">无法完成你的资料。</string>
     <string name="err_org_profile_save">无法保存你的资料。</string>
     <string name="err_account_create">无法创建账户。</string>
-    <string name="err_username_taken">该用户名已被使用，请换一个。</string>
+    <string name="err_username_taken">请选择其他用户名。</string>
     <string name="err_account_delete">无法删除账户。</string>
     <string name="err_accounts_load">无法加载账户。</string>
     <string name="err_staff_load">无法加载员工。</string>

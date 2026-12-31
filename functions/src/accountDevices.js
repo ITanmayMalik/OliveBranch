@@ -103,14 +103,17 @@ async function recordLogin(uid, deviceId, platform, details, hasEarlierKey = asy
       transaction.set(linkedKey.ref, {status: "known"}, {merge: true});
     }
     const noticeDue = current ? current.get("noticeDue") === true : others.length > 0 || earlierKey;
+    // A removed device can return with the same ID. Its old sent log must not silence the new registration.
+    const noticeAt = current ? current.get("noticeAt") : authTime;
     transaction.set(logins(uid).doc(deviceId), {
+      ...(noticeAt ? {noticeAt} : {}),
       uid, deviceId, platform, status, ...link,
       lastSeenAt: FieldValue.serverTimestamp(),
       ...(authTime && !sameSignIn(current?.get("authTimes"), authTime)
         ? {authTimes: withSignIn(current?.get("authTimes"), authTime)} : {}),
       ...(current ? {} : {firstSeenAt: FieldValue.serverTimestamp(), ...(noticeDue ? {noticeDue} : {})}),
     }, {merge: true});
-    return {knownDevice: Boolean(current), noticeDue};
+    return {knownDevice: Boolean(current), noticeDue, noticeAt};
   });
 }
 
@@ -318,5 +321,7 @@ exports.accountDeviceKeyWritten = onDocumentWritten(
 exports.accountMainKeyWritten = onDocumentWritten(
   {document: "messageDirectory/{username}", retry: true}, mainChatKeyWritten);
 
-Object.defineProperty(exports, "signInRecords", {value: {logins, sameSignIn, withSignIn}});
+// Older rows keep their original key so unfinished notices can still be recovered.
+const noticeKeyFor = (uid, id, at) => ["new-device-signin", uid, id, ...(at ? [at] : [])].join(":");
+Object.defineProperty(exports, "signInRecords", {value: {logins, sameSignIn, withSignIn, noticeKeyFor}});
 exports._test = {chatKeyId, deviceDetails, recordLogin};
