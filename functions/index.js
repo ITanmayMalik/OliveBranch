@@ -50,6 +50,7 @@ Object.assign(exports, require("./src/connections"));
 Object.assign(exports, require("./src/liveLocationExpiry"));
 Object.assign(exports, require("./src/nutritionFoods"));
 Object.assign(exports, require("./src/chatUnsend"));
+exports.privateEntryCleanup = require("./src/privateEntryCleanup").privateEntryCleanup;
 exports.conversationPrepareKeyChange = require("./src/conversationKeyPreparation").conversationPrepareKeyChange;
 const syncInvalidations = require("./src/syncInvalidations");
 Object.entries(syncInvalidations).filter(([name]) => name !== "_test" && name !== "invalidate")

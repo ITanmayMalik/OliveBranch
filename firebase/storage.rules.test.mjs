@@ -298,3 +298,21 @@ test("a sharing record opens only media in its own owner's folder", async () => 
   await assertSucceeds(getBytes(ref(friend, victimPath)));
   await assertFails(getBytes(ref(attacker.storage(), victimPath)));
 });
+
+test("encrypted entries and receipts belong to their owner, and a receipt is never rewritten", async () => {
+  const owner = env.authenticatedContext("alice-uid").storage();
+  const other = env.authenticatedContext("mallory-uid").storage();
+  const json = { contentType: "application/json" };
+  const sealed = "accounts/alice-uid/encrypted_entries/12345678-1234.json";
+  const receipt = "accounts/alice-uid/entry_receipts/12345678-1234.1700000000000000.json";
+  for (const path of [sealed, receipt]) {
+    await assertFails(uploadString(ref(other, path), "{}", "raw", json));
+    await assertSucceeds(uploadString(ref(owner, path), "{}", "raw", json));
+    await assertSucceeds(getBytes(ref(owner, path)));
+    await assertFails(getBytes(ref(other, path)));
+    await assertFails(deleteObject(ref(other, path)));
+  }
+  await assertSucceeds(uploadString(ref(owner, sealed), "{}", "raw", json));
+  await assertFails(uploadString(ref(owner, receipt), "{}", "raw", json));
+  await assertFails(uploadString(ref(owner, "accounts/alice-uid/entry_receipts/12345678-1234.json"), "{}", "raw", json));
+});

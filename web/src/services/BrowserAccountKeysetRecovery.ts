@@ -1,4 +1,4 @@
-import { accountKeysetSession, firebase } from "./AccountService";
+import { accountKeysetSession, firebase, pendingRecovery } from "./AccountService";
 import { createOpaqueRecoveryFlow } from "./OpaqueRecoveryFlow";
 import {
   createAccountKeysetEnvelope,
@@ -77,12 +77,40 @@ export async function enrollBrowserAccountRecovery(
       publicKey: envelope.publicKey,
       updatedAt: serverTimestamp(),
     });
+    await pendingRecovery.save(uid, password, recoveryKey);
     await batch.commit();
 
     const flow = createOpaqueRecoveryFlow(
       async (name, data) => (await httpsCallable(functions, name)(data)).data,
     );
     await flow.register(uid, password, recoveryKey);
+    await pendingRecovery.clear(uid);
+    accountKeysetSession.install(keyset);
+  } finally {
+    recoveryKey.fill(0);
+  }
+}
+
+/** Sign-in: enrols a new account, finishes an interrupted enrolment, or unlocks an enrolled one. */
+export async function prepareRecoveryAtSignIn(uid: string, password: string): Promise<void> {
+  const status = await getBrowserPasswordRecoveryStatus(uid);
+  if (!status.hasKeyset) return enrollBrowserAccountRecovery(uid, password);
+  if (status.enrolled) return recoverBrowserAccountKeyset(uid, password);
+  const recoveryKey = await pendingRecovery.read(uid, password);
+  // Without the key, only the device that created this keyset can finish enrolment.
+  if (!recoveryKey) return;
+  try {
+    await reauthenticateForRecovery(uid, password);
+    const { db, functions } = await firebase();
+    const { doc, getDoc } = await import("firebase/firestore");
+    const { httpsCallable } = await import("firebase/functions");
+    const envelope = (await getDoc(doc(db, "accountKeysets", uid))).data() as AccountKeysetEnvelope;
+    const keyset = await unlockAccountKeyset(uid, recoveryKey, envelope);
+    const flow = createOpaqueRecoveryFlow(
+      async (name, data) => (await httpsCallable(functions, name)(data)).data,
+    );
+    await flow.register(uid, password, recoveryKey);
+    await pendingRecovery.clear(uid);
     accountKeysetSession.install(keyset);
   } finally {
     recoveryKey.fill(0);
