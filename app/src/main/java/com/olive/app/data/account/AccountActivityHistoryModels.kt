@@ -271,6 +271,10 @@ data class TriggerEvent(
     val source: String,
     val pinAttempts: Int = 0,
     val lastResult: String = "No PIN attempt",
+    /** Kept apart from PIN attempts: the phone lock prompt opens by itself, so choosing the backup PIN closes it. */
+    val phoneLockDismissals: Int = 0,
+    /** Whether the phone lock was passed after a prompt had been closed. */
+    val phoneLockUnlocked: Boolean = false,
 ) {
     /**
      * Converts this trigger event into JSON with a readable timestamp.

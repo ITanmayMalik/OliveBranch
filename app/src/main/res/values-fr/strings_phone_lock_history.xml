@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="phone_lock_attempts">Tentatives de verrouillage du téléphone</string>
-    <string name="phone_lock_not_passed">Non déverrouillé</string>
+    <string name="phone_lock_closed">Demandes de verrouillage fermées sans déverrouiller : %1$d</string>
 </resources>

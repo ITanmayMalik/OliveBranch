@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="phone_lock_attempts">手机锁验证次数</string>
-    <string name="phone_lock_not_passed">未解锁</string>
+    <string name="phone_lock_closed">未解锁即关闭手机锁提示的次数：%1$d</string>
 </resources>

@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="phone_lock_attempts">Phone lock attempts</string>
-    <string name="phone_lock_not_passed">Not unlocked</string>
+    <string name="phone_lock_closed">Phone lock prompts closed without unlocking: %1$d</string>
 </resources>

@@ -373,6 +373,7 @@ internal class SessionDeviceAccess(private val runtime: SessionRuntime) {
     /**
      * Authenticates the account for session device access.
      */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun authenticate(enroll: Boolean, trigger: String? = null): Unit = with(runtime) {
         with(state) {
             if (busy || privacyBlackout || accountRole != AccountRole.USER) return
@@ -390,6 +391,9 @@ internal class SessionDeviceAccess(private val runtime: SessionRuntime) {
             }
             val uid = if (enroll) identity!!.uid else device!!.uid
             val version = pinChallengeVersion
+            // Leaving the app forgets these, so they are captured before the prompt opens.
+            val entryId = activeTriggerId
+            val entryJob = triggerJob
             operations.runOperation(application.getString(R.string.entry_auth_failed), timeoutMillis = 120_000) { token ->
                 val challenge = withContext(Dispatchers.IO) {
                     keys.prepare(uid, if (enroll) null else store.deviceLockGrant(uid))
@@ -399,17 +403,16 @@ internal class SessionDeviceAccess(private val runtime: SessionRuntime) {
                     return@runOperation
                 }
                 val request = DeviceLockRequest(challenge, settingsChange = trigger != null)
+                if (!enroll && trigger == null && entryId != null) {
+                    // Leaving the app cancels this operation, so a closed prompt is recorded on its own.
+                    request.result.invokeOnCompletion {
+                        if (request.result.isCancelled || request.result.getCompleted() != null) return@invokeOnCompletion
+                        recordClosedPrompt(uid, entryId, entryJob)
+                    }
+                }
                 deviceLockRequest = request
                 try {
                     val cipher = request.result.await()
-                    // Recorded before the screen check, so closing the prompt and leaving is still logged.
-                    if (cipher == null && !enroll && trigger == null) {
-                        withContext(Dispatchers.IO) {
-                            triggerJob?.join()
-                            activeTriggerId?.let { store.recordDeviceLockAttempt(uid, it, false) }
-                            history.queueHistorySync()
-                        }
-                    }
                     if (!current(token, expectedScreen, uid, enroll)) return@runOperation
                     if (cipher == null) {
                         message = application.getString(R.string.entry_auth_cancelled)
@@ -426,8 +429,8 @@ internal class SessionDeviceAccess(private val runtime: SessionRuntime) {
                         settings.saveVerifiedTrigger(device!!, trigger, token)
                     } else {
                         withContext(Dispatchers.IO) {
-                            triggerJob?.join()
-                            activeTriggerId?.let { store.recordDeviceLockAttempt(uid, it, true) }
+                            entryJob?.join()
+                            entryId?.let { store.recordDeviceLockAttempt(uid, it, true) }
                         }
                         if (current(token, expectedScreen, uid, false) && version == pinChallengeVersion) {
                             access.unlockVerifiedDevice(device!!, token, expectedScreen, version)
@@ -437,6 +440,20 @@ internal class SessionDeviceAccess(private val runtime: SessionRuntime) {
                     if (deviceLockRequest === request) deviceLockRequest = null
                     challenge.close()
                 }
+            }
+        }
+    }
+
+    /** Adds a closed or rejected phone lock prompt to the history of the entry that opened it. */
+    private fun recordClosedPrompt(uid: String, entryId: String, entryJob: Job?): Unit = with(runtime) {
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                entryJob?.join()
+                store.recordDeviceLockAttempt(uid, entryId, false)
+                history.queueHistorySync()
+            }.onFailure {
+                if (it is CancellationException) throw it
+                android.util.Log.w("OliveCover", "Could not record the phone lock prompt", it)
             }
         }
     }
