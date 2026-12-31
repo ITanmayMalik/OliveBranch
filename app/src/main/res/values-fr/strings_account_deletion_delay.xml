@@ -8,4 +8,6 @@
     <string name="account_delete_pending">Verrouillé. Sera effacé le %1$s.</string>
     <string name="account_restore">Restaurer</string>
     <string name="err_account_restore">Impossible de restaurer le compte.</string>
+    <string name="delete_checkin_warning">Un minuteur de sécurité en cours continue, et la personne ne peut pas l\'arrêter tant que le compte est verrouillé. Les personnes choisies sont alertées à la fin, vérifiez donc d\'abord avec elle.</string>
+    <string name="delete_staff_work_warning">Son travail de soutien lui reste attribué jusqu\'à l\'effacement, donc une restauration le rétablit. Le personnel est déclaré hors service et les personnes aidées peuvent demander quelqu\'un d\'autre. Transférez ce qui est urgent.</string>
 </resources>

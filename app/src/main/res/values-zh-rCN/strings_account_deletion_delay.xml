@@ -8,4 +8,6 @@
     <string name="account_delete_pending">已锁定。将于 %1$s 清除。</string>
     <string name="account_restore">恢复</string>
     <string name="err_account_restore">无法恢复账户。</string>
+    <string name="delete_checkin_warning">正在运行的平安签到计时器会继续运行，账户锁定期间对方无法停止它。计时结束时，其选定的联系人会收到警报，请先与对方确认。</string>
+    <string name="delete_staff_work_warning">在清除之前，其支持工作仍分配给该账户，因此恢复账户即可找回。工作人员会被签退，受助者可以请求换人。请交接紧急事项。</string>
 </resources>

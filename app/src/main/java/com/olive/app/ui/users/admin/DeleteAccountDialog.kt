@@ -53,6 +53,11 @@ internal fun DeleteAccountDialog(
                 if (account.role == AccountRole.USER) stringResource(R.string.delete_user_data_warning)
                 else uiText(R.string.delete_other_data_warning, account.role.localizedTitle(uiText))
             )
+            // What stays running or assigned while the account is locked.
+            if (account.role == AccountRole.USER) Text(stringResource(R.string.delete_checkin_warning))
+            if (account.role == AccountRole.STAFF || account.role == AccountRole.ADMIN) {
+                Text(stringResource(R.string.delete_staff_work_warning))
+            }
             Text(stringResource(R.string.account_delete_note))
             Field(stringResource(R.string.account_delete_type, account.username), typed, "admin_delete_username") {
                 typed = it.take(40)

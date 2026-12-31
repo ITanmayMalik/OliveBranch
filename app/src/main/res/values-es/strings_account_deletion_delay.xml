@@ -8,4 +8,6 @@
     <string name="account_delete_pending">Bloqueada. Se borrará el %1$s.</string>
     <string name="account_restore">Restaurar</string>
     <string name="err_account_restore">No se pudo restaurar la cuenta.</string>
+    <string name="delete_checkin_warning">Un temporizador de control en marcha sigue funcionando y la persona no puede detenerlo mientras la cuenta esté bloqueada. Las personas que eligió reciben la alerta cuando termina, así que consulte primero con ella.</string>
+    <string name="delete_staff_work_warning">Su trabajo de apoyo sigue asignado hasta el borrado, así que al restaurar la cuenta se recupera. El personal queda fuera de turno y las personas a las que ayuda pueden pedir a otra persona. Traspase lo urgente.</string>
 </resources>

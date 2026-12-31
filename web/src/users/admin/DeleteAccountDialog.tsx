@@ -28,6 +28,18 @@ export function DeleteAccountDialog({ account, busy, deleting, message, onDelete
           : "Erasing permanently removes the account and its data."}
         {" "}Messages and files they shared in chats stay for the other people.
       </p>
+      {account.role === "USER" && (
+        <p>
+          A check-in timer that is running keeps running, and they cannot stop it while locked. The people they chose
+          are alerted when it ends, so check with them first.
+        </p>
+      )}
+      {(account.role === "STAFF" || account.role === "ADMIN") && (
+        <p>
+          Their support work stays assigned to them until erasure, so a restore brings it back. Staff are clocked out,
+          and the people they help can ask for someone else. Hand over anything urgent.
+        </p>
+      )}
       <p>An account with an open emergency cannot be deleted.</p>
       <form onSubmit={(event) => {
         event.preventDefault();
