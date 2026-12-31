@@ -26,7 +26,7 @@ All aliases target `.OliveActivity` (`app/src/main/AndroidManifest.xml` L117-151
 | `.TreeLauncher` | no | Olive Tree (Staff/Admin) |
 | `.OliveLauncher` | exported, no alias | Launcher forwarding activity |
 
-Cover UI: `app/src/main/java/com/olive/app/ui/covers/{news,fitness}`.
+Cover UI: `app/src/main/java/com/olive/app/ui/covers/{fitness,news,zen,park,games}`.
 
 **Entry mechanism:** a small olive icon (`ui/covers/DiscreetCoverEntrySettings.kt`) on every cover. A double-tap calls `beginDiscreetEntry()` (`ui/session/SessionInfrastructure.kt:196`), which asks for the app PIN or device-lock grant. A long-press on the olive (User role only) sends a cover emergency (`sendCoverEmergency`, same file L335). Exact entry-gesture settings live in the Cover & entry settings tab.
 
