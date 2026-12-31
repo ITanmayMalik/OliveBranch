@@ -461,6 +461,8 @@ interface MediaTicketDataSource {
      * @param wrappedKeys Account primary key wrappers, keyed by recipient UID.
      * @param deviceWrappedKeys Key copies wrapped for each recipient device.
      * @param accountWrappedKeys Key value mapping of account keyset wrapped keys entries.
+     * @param independent The owner shared on purpose, so unsending a chat message must not take this access back.
+     * @param unsentMessageKey Set when revoking for an unsend, so access that another message gives is kept.
      */
     suspend fun updateAccess(
         mediaId: String,
@@ -469,6 +471,8 @@ interface MediaTicketDataSource {
         accountWrappedKeys: Map<String, AccountKeysetWrappedKey>,
         grantIndependentRecipients: List<String> = emptyList(),
         revokeIndependentRecipients: List<String> = emptyList(),
+        independent: Boolean = false,
+        unsentMessageKey: String? = null,
     ): CloudMediaRecord
 
     /**
@@ -827,6 +831,8 @@ class MediaRepository(
      * @param wrappedKeys Account primary key wrappers, keyed by recipient UID.
      * @param deviceWrappedKeys Key copies wrapped for each recipient device.
      * @param accountWrappedKeys The account keyset wrappers indexed by recipient UID.
+     * @param independent The owner shared on purpose, so unsending a chat message must not take this access back.
+     * @param unsentMessageKey Set when revoking for an unsend, so access that another message gives is kept.
      */
     override suspend fun updateAccess(
         mediaId: String,
@@ -835,6 +841,8 @@ class MediaRepository(
         accountWrappedKeys: Map<String, AccountKeysetWrappedKey>,
         grantIndependentRecipients: List<String>,
         revokeIndependentRecipients: List<String>,
+        independent: Boolean,
+        unsentMessageKey: String?,
     ): CloudMediaRecord {
         require(wrappedKeys.isNotEmpty() && wrappedKeys.size <= 25)
         require(deviceWrappedKeys.size <= 250)
@@ -848,6 +856,8 @@ class MediaRepository(
                 "accountWrappedKeys" to accountWrappedKeys.mapValues { it.value.toMap() },
                 "grantIndependentRecipients" to grantIndependentRecipients,
                 "revokeIndependentRecipients" to revokeIndependentRecipients,
+                "independent" to independent,
+                "unsentMessageKey" to unsentMessageKey,
             ),
         ).record()
     }

@@ -121,6 +121,8 @@ class MediaPreparationMemoryTest {
             accountWrappedKeys:Map<String,AccountKeysetWrappedKey>,
             grantIndependentRecipients:List<String>,
             revokeIndependentRecipients:List<String>,
+            independent:Boolean,
+            unsentMessageKey:String?,
         ):CloudMediaRecord=error("unused")
         override suspend fun updateDeviceKeys(
             mediaId:String,

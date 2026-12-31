@@ -93,7 +93,7 @@ class SessionSecureSharingTest {
         SessionRuntimeFixture(documents = documents).use { f ->
             fun message(body: String) = ChatMessage("message", "owner", "fixture_owner", body, 1)
             f.runtime.secureSharing.revokeIfShared(message("SHARED_MEDIA:media:Report"), chat, "owner")
-            verify(documents).revokeAccess("media", "owner", "friend")
+            verify(documents).revokeAccess("media", "owner", "friend", "chat~message")
             f.runtime.secureSharing.revokeIfShared(message("SHARED_NOTE:entry:Note"), chat, "owner")
             verify(f.secureDocuments).revokeAccessToEntry("entry", "friend")
             clearInvocations(documents, f.secureDocuments)

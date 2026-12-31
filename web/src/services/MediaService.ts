@@ -631,6 +631,7 @@ export async function shareBrowserDocument(
     accountWrappedKeys,
     grantIndependentRecipients: added.map(({ uid }) => uid),
     revokeIndependentRecipients: removedUids,
+    independent: true,
   })) as { allowedUsers?: unknown } | undefined;
   return Array.isArray(updated?.allowedUsers)
     ? updated.allowedUsers.filter((uid): uid is string => typeof uid === "string")

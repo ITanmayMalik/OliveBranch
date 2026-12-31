@@ -13,9 +13,11 @@ Files and voice notes sent in a chat are now recorded per message by the server 
 Still open:
 
 - Notes and incident reports are shared by the phone writing their keys, not by the message, so the server cannot tell which message gave access. Unsending on the web does not remove it, and Android removes it only from people still in the chat.
-- Files sent before this record existed keep their access, because its source is unknown.
-- Someone added to the chat later is given the key by an Android app as a direct share, so unsending does not remove it.
-- Android still removes a file from everyone in the chat when unsending, including people who also had it from a direct share.
+- Files attached to a shared note keep their access when a message is unsent, because the note still needs them.
+- Files sent before this record existed keep their access on the web, because its source is unknown.
+- Android still removes a file that has no record from everyone in the chat when unsending, including people who also had it from a direct share. It keeps it for people another recorded message gives it to.
+- Installed apps that do not say why they share: a share with one person within five minutes of sending them that file in chat counts as part of the message, as does a share with one person who is in a chat where the file was sent. An older app sharing a note cannot keep its attachment through an unsend.
+- Older Android apps still remove the file for everyone in the chat when unsending, even if another message gives it. Early uploads without encrypted storage do the same in every Android version.
 
 Already downloaded plaintext or keys cannot be recalled.
 

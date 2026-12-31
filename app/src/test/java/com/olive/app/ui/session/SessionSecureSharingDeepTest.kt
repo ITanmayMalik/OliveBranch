@@ -190,7 +190,7 @@ class SessionSecureSharingDeepTest {
                 conv,
                 "owner",
             )
-            verify(docsDataSource).revokeAccess("doc-9", "owner", "peer1")
+            verify(docsDataSource).revokeAccess("doc-9", "owner", "peer1", "conv-sup~m1")
             sharing.revokeIfShared(
                 ChatMessage(id = "m2", senderUid = "owner", senderUsername = "fixture_owner", body = "SHARED_NOTE:note-9:Title", sentAt = 1000L),
                 conv,

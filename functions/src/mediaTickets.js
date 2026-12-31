@@ -460,14 +460,20 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
   const grantIndependentRecipients = recipientList(
     request.data?.grantIndependentRecipients, access.allowedUsers, uid, "grantIndependentRecipients",
   );
-  const revokeIndependentRecipients = recipientList(
+  let revokeIndependentRecipients = recipientList(
     request.data?.revokeIndependentRecipients, null, uid, "revokeIndependentRecipients",
   );
+  // Current apps say when a share is deliberate (a direct share or a shared note) and when a revoke is an unsend.
+  const independent = request.data?.independent === true;
+  const unsentMessageKey = request.data?.unsentMessageKey == null ? null :
+    string(request.data.unsentMessageKey, "unsentMessageKey", 440);
   if (forPlan && (grantIndependentRecipients.length || revokeIndependentRecipients.length)) {
     throw new HttpsError("invalid-argument", "Plan access cannot change independent grants.");
   }
   const ended = await endedPeople(uid);
   await db.runTransaction(async transaction => {
+    let allowedUsers = access.allowedUsers;
+    let revoking = revokeIndependentRecipients;
     const snapshot = await transaction.get(reference);
     if (!snapshot.exists) throw new HttpsError("not-found", "Media was not found");
     const value = snapshot.data();
@@ -480,26 +486,43 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
     const tracked = await transaction.get(grant);
     const chatLedger = chatShares.ledgerRef(db, ownerUid, mediaId);
     const chatGrants = await transaction.get(chatLedger);
-    const planSnapshot = forPlan || revokeIndependentRecipients.length ?
+    const planSnapshot = forPlan || revoking.length ?
       await transaction.get(db.collection("safetyPlans").doc(ownerUid)) : null;
     const plan = planSnapshot?.data() || null;
-    if (access.allowedUsers.some(id => ended.has(id) && !value.allowed_users?.includes(id))) {
+    const previouslyAllowed = new Set(value.allowed_users || []);
+    const kept = unsentMessageKey ? chatShares.keptOnUnsend(chatGrants.data(), unsentMessageKey,
+      revoking.filter(id => previouslyAllowed.has(id) && value.wrapped_keys?.[id])) : [];
+    revoking = revoking.filter(id => !kept.includes(id));
+    allowedUsers = [...new Set([...allowedUsers, ...kept])];
+    let catchUp = null;
+    if (!forPlan && !independent && grantIndependentRecipients.length === 1 && !revokeIndependentRecipients.length) {
+      const [id] = grantIndependentRecipients;
+      const newReader = !previouslyAllowed.has(id);
+      const chats = newReader ? [...new Set(Object.keys(chatGrants.data()?.messages || {}).map(key => key.split("~")[0]))] : [];
+      const found = await Promise.all(chats.map(chatId => transaction.get(db.collection("conversations").doc(chatId))));
+      catchUp = chatShares.withCatchUp(chatGrants.data(), {uid: id, newReader,
+        conversationIds: chats.filter((_, index) => found[index].get("participantIds")?.includes(id))});
+    }
+    if (allowedUsers.some(id => ended.has(id) && !value.allowed_users?.includes(id))) {
       throw new HttpsError("permission-denied", "One of these people cannot receive this file.");
     }
     if (typeof value.object_key !== "string" || typeof value.encrypted_metadata !== "string") {
       throw new HttpsError("failed-precondition", "Only encrypted media supports this access update");
     }
-    let wrappedKeys = {...access.wrappedKeys};
+    const keptKeys = Object.fromEntries(kept.map(id => [id, value.wrapped_keys[id]]));
+    let wrappedKeys = {...access.wrappedKeys, ...keptKeys};
     let accountWrappedKeys = {
       ...Object.fromEntries(
-        Object.entries(value.account_wrapped_keys || {}).filter(([id]) => access.allowedUsers.includes(id)),
+        Object.entries(value.account_wrapped_keys || {}).filter(([id]) => allowedUsers.includes(id)),
       ),
       ...access.accountWrappedKeys,
     };
-    let deviceWrappedKeys = access.deviceWrappedKeys ?? retainedDeviceKeys(value.device_wrapped_keys, access.allowedUsers);
+    let deviceWrappedKeys = access.deviceWrappedKeys == null ?
+      retainedDeviceKeys(value.device_wrapped_keys, allowedUsers) :
+      {...access.deviceWrappedKeys, ...retainedDeviceKeys(value.device_wrapped_keys, kept)};
     if (forPlan) {
       const recipients = planMediaReaders(plan, mediaId);
-      const added = access.allowedUsers.filter(id => id !== uid);
+      const added = allowedUsers.filter(id => id !== uid);
       if (added.some(id => !recipients.has(id))) {
         throw new HttpsError("permission-denied", "The document is not shared with that plan reader.");
       }
@@ -513,24 +536,23 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
         ...access.accountWrappedKeys,
       };
       deviceWrappedKeys = {...value.device_wrapped_keys, ...deviceWrappedKeys};
-    } else if (grantIndependentRecipients.length || revokeIndependentRecipients.length || tracked.exists) {
+    } else if (grantIndependentRecipients.length || revoking.length || tracked.exists) {
       const independentReaders = new Set(tracked.get("independentReaders") || []);
-      const previouslyAllowed = new Set(value.allowed_users || []);
-      for (const id of access.allowedUsers) {
+      for (const id of allowedUsers) {
         if (!previouslyAllowed.has(id) && id !== ownerUid) independentReaders.add(id);
       }
       for (const id of previouslyAllowed) {
-        if (!access.allowedUsers.includes(id)) independentReaders.delete(id);
+        if (!allowedUsers.includes(id)) independentReaders.delete(id);
       }
       grantIndependentRecipients.forEach(id => {
         if (id !== ownerUid) independentReaders.add(id);
       });
-      revokeIndependentRecipients.forEach(id => independentReaders.delete(id));
+      revoking.forEach(id => independentReaders.delete(id));
 
       // Removing a direct share must keep the existing wrapper when an active plan still grants access.
       const stillPlanAuthorized = new Set(planMediaReaders(plan, mediaId));
-      for (const id of revokeIndependentRecipients) {
-        if (!stillPlanAuthorized.has(id) || access.allowedUsers.includes(id)) continue;
+      for (const id of revoking) {
+        if (!stillPlanAuthorized.has(id) || allowedUsers.includes(id)) continue;
         const existingAccountKey = value.wrapped_keys?.[id];
         if (existingAccountKey) wrappedKeys[id] = existingAccountKey;
         const existingAccountWrapper = value.account_wrapped_keys?.[id];
@@ -551,10 +573,11 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
         Object.keys(deviceWrappedKeys).length > 250) {
       throw new HttpsError("failed-precondition", "This document has reached its sharing limit.");
     }
-    if (chatGrants.exists && !forPlan) {
-      const removedPeople = (value.allowed_users || []).filter(id => !access.allowedUsers.includes(id));
-      transaction.set(chatLedger, chatShares.withoutReaders(chatGrants.data(),
-        [...grantIndependentRecipients, ...revokeIndependentRecipients, ...removedPeople]));
+    if ((chatGrants.exists || catchUp) && !forPlan) {
+      const removedPeople = (value.allowed_users || []).filter(id => !allowedUsers.includes(id));
+      // A lone grant has already been judged, so only a deliberate share counts as direct here.
+      transaction.set(chatLedger, chatShares.withoutReaders(catchUp?.ledger || chatGrants.data(),
+        [...(catchUp ? [] : grantIndependentRecipients), ...revoking, ...removedPeople]));
     }
     transaction.update(reference, {
       wrapped_keys: wrappedKeys,

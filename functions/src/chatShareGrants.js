@@ -7,22 +7,51 @@ const messageKey = (conversationId, messageId) => `${conversationId}~${messageId
 const messageRef = (db, conversationId, messageId) =>
   db.collection("chatShareMessages").doc(messageKey(conversationId, messageId));
 
+// Installed apps cannot say why they share a file with one person. Just before or after that file is sent to the same
+// person in chat, it is the app catching the chat up, not a separate share.
+const catchUpWindow = 5 * 60 * 1000;
+const recent = time => Date.now() - time < catchUpWindow;
+const omit = (map, uids) => Object.fromEntries(Object.entries(map || {}).filter(([id]) => !uids.includes(id)));
+
 /** The ledger after one more share. Somebody who already had the file on their own is not counted as a chat reader. */
 function withShare(saved, {conversationId, messageId, recipients, before, plan}) {
   const chatReaders = new Set(saved?.chatReaders || []);
   for (const id of recipients) {
     const planOnly = plan?.readers?.includes(id) && !plan.independentReaders?.includes(id);
-    if (!before.includes(id) || planOnly) chatReaders.add(id);
+    if (!before.includes(id) || planOnly || recent(saved?.catchUps?.[id])) chatReaders.add(id);
   }
   return {
     chatReaders: [...chatReaders],
     messages: {...(saved?.messages || {}), [messageKey(conversationId, messageId)]: recipients},
+    catchUps: omit(saved?.catchUps, recipients),
+    sentAt: {...(saved?.sentAt || {}), ...Object.fromEntries(recipients.map(id => [id, Date.now()]))},
   };
+}
+
+/**
+ * One person was given the file without saying why. Returns the ledger to save and whether the access came from the
+ * chat. `conversationIds` are the chats holding one of these messages that this person belongs to.
+ */
+function withCatchUp(saved, {uid, newReader, conversationIds}) {
+  const ledger = {chatReaders: [], messages: {}, ...saved};
+  const direct = {...ledger, chatReaders: ledger.chatReaders.filter(id => id !== uid)};
+  if (!newReader) {
+    const fromChat = recent(ledger.sentAt?.[uid]);
+    return {ledger: fromChat ? ledger : direct, fromChat};
+  }
+  const messages = Object.fromEntries(Object.entries(ledger.messages).map(([key, people]) =>
+    [key, conversationIds.includes(key.split("~")[0]) ? [...new Set([...people, uid])] : people]));
+  if (conversationIds.length) {
+    return {ledger: {...ledger, messages, chatReaders: [...new Set([...ledger.chatReaders, uid])]}, fromChat: true};
+  }
+  // The message may still be waiting to be sent, so remember this until it arrives.
+  return {ledger: {...direct, catchUps: {...ledger.catchUps, [uid]: Date.now()}}, fromChat: false};
 }
 
 /** The owner shared or removed these people directly, so their access no longer hangs on any message. */
 function withoutReaders(saved, uids) {
-  return {...saved, chatReaders: (saved.chatReaders || []).filter(id => !uids.includes(id))};
+  return {...saved, chatReaders: (saved.chatReaders || []).filter(id => !uids.includes(id)),
+    catchUps: omit(saved.catchUps, uids)};
 }
 
 /** Removes one unsent message and says who loses the file because no other message or grant still gives it. */
@@ -35,4 +64,14 @@ function withoutMessage(saved, key) {
   return {ledger: {...withoutReaders(saved, ended), messages}, ended};
 }
 
-module.exports = {ledgerRef, messageRef, messageKey, withShare, withoutReaders, withoutMessage};
+/** Who keeps the file when the owner's app takes it back itself while unsending the message `key`. */
+function keptOnUnsend(saved, key, uids) {
+  const messages = saved?.messages || {};
+  // The server takes back exactly what a recorded message gave, so the app must remove nothing for it.
+  if (messages[key]) return uids;
+  const held = new Set(Object.values(messages).flat());
+  return uids.filter(id => held.has(id));
+}
+
+module.exports = {ledgerRef, messageRef, messageKey, withShare, withCatchUp, withoutReaders, withoutMessage,
+  keptOnUnsend};

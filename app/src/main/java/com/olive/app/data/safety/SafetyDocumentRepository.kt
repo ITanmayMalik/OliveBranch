@@ -236,10 +236,22 @@ interface SafetyDocumentDataSource {
      * @param documentId ID of the document to remove access from.
      * @param ownerUid Account that owns the document.
      * @param recipientUid Account losing access to the document.
+     * @param unsentMessageKey Set when a chat message is being unsent, as "conversationId~messageId".
      */
-    suspend fun revokeAccess(documentId: String, ownerUid: String, recipientUid: String) {
+    suspend fun revokeAccess(
+        documentId: String, ownerUid: String, recipientUid: String, unsentMessageKey: String? = null,
+    ) {
         error("Encrypted media revocation is unavailable")
     }
+
+    /**
+     * Records that these readers need the file for a shared note, so unsending a chat message leaves it with them.
+     *
+     * @param documentId ID of the note attachment.
+     * @param ownerUid Account that owns the attachment.
+     * @param recipientUids Readers of the note who already have the attachment.
+     */
+    suspend fun keepForNote(documentId: String, ownerUid: String, recipientUids: Set<String>) = Unit
     /**
      * Ensures every current participant in an active chat can open a previously shared document.
      *
@@ -391,6 +403,7 @@ class SafetyDocumentRepository(
                 current.id, access.accountKeys, access.deviceKeys, access.accountKeysetKeys,
                 grantIndependentRecipients = recipients.keys.toList(),
                 revokeIndependentRecipients = revoked,
+                independent = true,
             )
             return
         }
@@ -505,7 +518,9 @@ class SafetyDocumentRepository(
      * @param ownerUid Account that owns the document.
      * @param recipientUid Account losing access to the document.
      */
-    override suspend fun revokeAccess(documentId: String, ownerUid: String, recipientUid: String) {
+    override suspend fun revokeAccess(
+        documentId: String, ownerUid: String, recipientUid: String, unsentMessageKey: String?,
+    ) {
         val document = getFor(ownerUid, documentId)
         require(document.ownerUid == ownerUid && recipientUid != ownerUid)
         if (document.objectKey.isNotBlank()) {
@@ -522,6 +537,7 @@ class SafetyDocumentRepository(
             media.updateAccess(
                 document.id, wrapped, devices, accountWrapped,
                 revokeIndependentRecipients = listOf(recipientUid),
+                unsentMessageKey = unsentMessageKey,
             )
             return
         }
@@ -561,6 +577,27 @@ class SafetyDocumentRepository(
                 }
             }
         }
+    }
+
+    /**
+     * Records that these readers need the file for a shared note.
+     *
+     * @param documentId ID of the note attachment.
+     * @param ownerUid Account that owns the attachment.
+     * @param recipientUids Readers of the note who already have the attachment.
+     */
+    override suspend fun keepForNote(documentId: String, ownerUid: String, recipientUids: Set<String>) {
+        val current = runCatching { getFor(ownerUid, documentId) }.getOrNull() ?: return
+        if (current.ownerUid != ownerUid || current.objectKey.isBlank()) return
+        val readers = recipientUids.filter { it != ownerUid && it in current.wrappedKeys }
+        if (readers.isEmpty()) return
+        media.updateAccess(
+            current.id, current.wrappedKeys,
+            retainAuthorizedDeviceKeys(current.deviceWrappedKeys, current.wrappedKeys.keys),
+            current.accountWrappedKeys.filterKeys { it in current.wrappedKeys },
+            grantIndependentRecipients = readers,
+            independent = true,
+        )
     }
 
     /**
@@ -1074,8 +1111,19 @@ class IndexedSafetyDocumentRepository(
      * @param ownerUid Account that owns the document.
      * @param recipientUid Account losing access to the document.
      */
-    override suspend fun revokeAccess(documentId: String, ownerUid: String, recipientUid: String) =
-        remote.revokeAccess(documentId, ownerUid, recipientUid)
+    override suspend fun revokeAccess(
+        documentId: String, ownerUid: String, recipientUid: String, unsentMessageKey: String?,
+    ) = remote.revokeAccess(documentId, ownerUid, recipientUid, unsentMessageKey)
+
+    /**
+     * Records that these readers need the file for a shared note.
+     *
+     * @param documentId ID of the note attachment.
+     * @param ownerUid Account that owns the attachment.
+     * @param recipientUids Readers of the note who already have the attachment.
+     */
+    override suspend fun keepForNote(documentId: String, ownerUid: String, recipientUids: Set<String>) =
+        remote.keepForNote(documentId, ownerUid, recipientUids)
 
     /**
      * Ensures every target chat recipient has decryption access to [documentId].

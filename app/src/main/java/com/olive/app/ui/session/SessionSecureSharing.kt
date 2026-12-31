@@ -440,7 +440,9 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
         if (parts.firstOrNull() == "SHARED_MEDIA") {
             val entryId = parts.getOrNull(1) ?: return
             conversation.participantIds.filter { it != currentUid }.forEach { recipient ->
-                runtime.safetyDocumentRepository?.revokeAccess(entryId, currentUid, recipient)
+                runtime.safetyDocumentRepository?.revokeAccess(
+                    entryId, currentUid, recipient, "${conversation.id}~${message.id}",
+                )
             }
             return
         }
@@ -635,6 +637,7 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
             for (attachmentId in attachmentIds) {
                 try {
                     docs.ensureChatMediaAccess(attachmentId, callerUid, recipientUsernames)
+                    docs.keepForNote(attachmentId, callerUid, recipientUsernames.keys)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -714,8 +717,10 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
             val repository = messagingRepository ?: return
             val otherUids = conversation.participantIds.filter { it != device.uid }
             if (otherUids.isEmpty()) return
+            // A message still waiting to be sent has shared nothing yet. Granting its file here would
+            // make that access look separate from the message, and unsending would leave it in place.
             val shares = messages.asSequence()
-                .filter { !it.unsent }
+                .filter { !it.unsent && it.deliveryStatus == MessageDeliveryStatus.SENT }
                 .mapNotNull { msg ->
                     val parts = msg.body.split(":", limit = 3)
                     val kind = parts.firstOrNull().orEmpty()
@@ -796,6 +801,11 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                                         safetyDocumentRepository?.ensureChatMediaAccess(
                                             mediaId, device.uid, recipientNames,
                                         )
+                                        if (mediaId in noteAttachmentIds) {
+                                            safetyDocumentRepository?.keepForNote(
+                                                mediaId, device.uid, recipientNames.keys,
+                                            )
+                                        }
                                     }
                                 }
                             }
