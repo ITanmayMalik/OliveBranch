@@ -115,4 +115,4 @@ async function deleteOldAttempts() {
   await batch.commit();
 }
 
-module.exports = {resolveLogin, deleteOldAttempts, runtime, LIMITS};
+module.exports = {resolveLogin, deleteOldAttempts, callerAddress, ATTEMPTS, runtime, LIMITS};

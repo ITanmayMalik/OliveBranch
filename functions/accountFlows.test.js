@@ -253,3 +253,14 @@ test("deleting an account queries many friend lists in parallel batches instead 
     `Expected batched concurrent friend queries (> 1), saw peak=${peakConcurrentFriendQueries}`,
   );
 });
+
+test("public sign-up is limited per address, also for probing taken names, without locking out other addresses", async () => {
+  const f = fixture(), api = f.load("publicAccounts");
+  const from = address => ({rawRequest: {headers: {"x-forwarded-for": `198.51.100.9, ${address}`}}});
+  await api.createPublicAccount({data, ...from("203.0.113.1")});
+  for (let attempt = 1; attempt < 20; attempt++) {
+    await assert.rejects(api.createPublicAccount({data, ...from("203.0.113.1")}), {code: "already-exists"});
+  }
+  await assert.rejects(api.createPublicAccount({data, ...from("203.0.113.1")}), {code: "resource-exhausted"});
+  await api.createPublicAccount({data: {...data, username: "someone_else"}, ...from("203.0.113.2")});
+});
