@@ -3,6 +3,8 @@ import { readSafetyChecklist, writeSafetyChecklist } from "../src/services/Safet
 const viewer = new URLSearchParams(location.search).get("role");
 export const cloudMode = true;
 export const accountKeysetSession = { current: () => null };
+/** Nothing changes the fixture account while a page is open. */
+export async function observeAccountChanges() { return () => {}; }
 export const accounts = {
   identity: viewer === "admin" ? { uid: "admin", role: "ADMIN", username: "Admin fixture" }
     : viewer === "staff" ? { uid: "staff", role: "STAFF", username: "Staff fixture" }
@@ -38,6 +40,8 @@ export async function openPlanSection(uid: keyof typeof plans, key: string) {
   const plan = structuredClone(plans[uid]);
   return { ...plan, fields: Object.fromEntries(Object.entries(plan.fields).filter(([name]) => name === key)) };
 }
+export async function keepPlanSealed() { return null; }
+export const sealedNotice = () => "This section is encrypted.";
 export const planReasonRequired = () => false;
 export const planAccessEnded = () => true;
 export async function loadPlanAccess() { return []; }

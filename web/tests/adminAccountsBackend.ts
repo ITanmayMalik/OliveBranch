@@ -35,8 +35,13 @@ export async function createAccount(form: Record<string, FormDataEntryValue>) {
     email: "", phone: "", profileComplete: false, protected: false,
   });
 }
-export async function deleteAccount(uid: string) {
-  const index = rows.findIndex(row => row.uid === uid && !row.protected);
-  if (index < 0) throw new Error("Account unavailable for deletion");
-  rows.splice(index, 1);
+export async function deleteAccount(uid: string, confirmUsername: string) {
+  const row = rows.find(row => row.uid === uid && !row.protected);
+  if (!row || row.username !== confirmUsername) throw new Error("Account unavailable for deletion");
+  row.eraseAt = Date.UTC(2030, 0, 8);
+}
+export async function restoreAccount(uid: string) {
+  const row = rows.find(row => row.uid === uid);
+  if (!row?.eraseAt) throw new Error("Account is not waiting to be erased");
+  delete row.eraseAt;
 }

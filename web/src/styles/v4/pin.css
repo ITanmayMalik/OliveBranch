@@ -259,7 +259,9 @@
 }
 @media (max-width: 22rem) {
   .pin-dots { --place: min(40px, 12vw); --place-gap: min(6px, 1.5vw); }
-  :root .setup-page:has(.pin-setup) .setup-title h1 { font-size: 1.15rem; }
+  /* Wide fallback fonts must not wrap the title, or Finish slides under Quick Exit. */
+  :root .setup-page:has(.pin-setup) .setup-title h1 { font-size: 1.15rem; line-height: 1.5rem; }
+  .setup-page:has(.pin-setup) .setup-title .entry-cookie { display: none; }
   :root .pin-moment h2 { font-size: 1.05rem; }
   .pin-moment { column-gap: 8px; }
   .pin-again svg { display: none; }

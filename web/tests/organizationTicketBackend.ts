@@ -12,6 +12,10 @@ function ticket(id: string, displayName: string): Conversation {
     supportOrigin: "SUPPORT", supportTag: "SUPPORT", closedAt: 0,
   };
 }
+/** The fixture tickets already carry names, not owner numbers. */
+export const knownName = (_uid: string, stored: string) => stored;
+/** Stands in for the lookup of the first unanswered message. */
+export async function ticketWaitingSince(conversation: Conversation) { return conversation.updatedAt; }
 const inboxListeners = new Set<(rows: Conversation[]) => void>();
 const messageListeners = new Map<string, (rows: Message[]) => void>();
 const eventListeners = new Map<string, (rows: ChatMembershipEvent[]) => void>();

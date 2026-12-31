@@ -349,8 +349,19 @@ test("administrator filters accounts and confirms deletion only for eligible rec
   await expect(row("staff_fixture")).toBeVisible();
   await openActions("staff_fixture");
   await row("staff_fixture").getByRole("button", { name: "Delete" }).click();
-  await confirm.getByRole("button", { name: "Delete @staff_fixture" }).click();
-  await expect(results.getByText("No matching accounts.")).toBeVisible();
+  const remove = confirm.getByRole("button", { name: "Delete @staff_fixture" });
+  await expect(remove).toBeDisabled();
+  await confirm.getByLabel("Type staff_fixture to confirm").fill("staff_fixtur");
+  await expect(remove).toBeDisabled();
+  await confirm.getByLabel("Type staff_fixture to confirm").fill("staff_fixture");
+  await remove.click();
+  await expect(confirm).toHaveCount(0);
+  // Deleting only locks the account until it is erased, so it stays listed and can be restored.
+  await expect(row("staff_fixture")).toContainText("Locked. Erased on");
+  await openActions("staff_fixture");
+  await expect(row("staff_fixture").getByRole("button", { name: "Delete" })).toHaveCount(0);
+  await row("staff_fixture").getByRole("button", { name: "Restore" }).click();
+  await expect(row("staff_fixture")).not.toContainText("Locked. Erased on");
 
   await nav.getByRole("button", { name: "Consultations" }).click();
   await expect(page.getByRole("heading", { name: "Consultation queue" })).toBeVisible();
