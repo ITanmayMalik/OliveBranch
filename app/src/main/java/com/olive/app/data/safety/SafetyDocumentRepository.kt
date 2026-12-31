@@ -245,24 +245,27 @@ interface SafetyDocumentDataSource {
     }
 
     /**
-     * Records that these readers need the file for a shared note, so unsending a chat message leaves it with them.
+     * Records that these readers have the file through a shared note, so unsending takes it back with the note.
      *
      * @param documentId ID of the note attachment.
      * @param ownerUid Account that owns the attachment.
      * @param recipientUids Readers of the note who already have the attachment.
+     * @param noteId ID of the note or incident the file is attached to.
      */
-    suspend fun keepForNote(documentId: String, ownerUid: String, recipientUids: Set<String>) = Unit
+    suspend fun keepForNote(documentId: String, ownerUid: String, recipientUids: Set<String>, noteId: String) = Unit
     /**
      * Ensures every current participant in an active chat can open a previously shared document.
      *
      * @param documentId ID of the chat media document whose access is checked.
      * @param callerUid Firebase UID of the authorized caller wrapping keys for missing participants.
      * @param recipients Map of recipient UID to username.
+     * @param noteId Set when the document is attached to this shared note or incident.
      */
     suspend fun ensureChatMediaAccess(
         documentId: String,
         callerUid: String,
         recipients: Map<String, String>,
+        noteId: String? = null,
     ) = Unit
     /**
      * Deletes a safety document owned by the current user.
@@ -462,6 +465,15 @@ class SafetyDocumentRepository(
         recipientUid: String,
         recipientUsername: String,
         forPlan: Boolean,
+    ) = grant(document, ownerUid, recipientUid, recipientUsername, forPlan, noteId = null)
+
+    private suspend fun grant(
+        document: SafetyDocument,
+        ownerUid: String,
+        recipientUid: String,
+        recipientUsername: String,
+        forPlan: Boolean,
+        noteId: String?,
     ) {
         require(recipientUid != ownerUid && (document.ownerUid == ownerUid || ownerUid in document.allowedUsers))
         val current = getFor(ownerUid, document.id)
@@ -495,6 +507,7 @@ class SafetyDocumentRepository(
             media.updateAccess(
                 current.id, wrapped, devices, accountWrapped,
                 grantIndependentRecipients = listOf(recipientUid),
+                noteId = noteId,
             )
             return
         }
@@ -565,6 +578,7 @@ class SafetyDocumentRepository(
         documentId: String,
         callerUid: String,
         recipients: Map<String, String>,
+        noteId: String?,
     ) {
         var current = runCatching { getFor(callerUid, documentId) }.getOrNull() ?: return
         if (callerUid != current.ownerUid) return
@@ -572,7 +586,7 @@ class SafetyDocumentRepository(
             if (uid == callerUid || username.isBlank()) continue
             if (uid !in current.allowedUsers || (current.objectKey.isNotBlank() && uid !in current.wrappedKeys)) {
                 runCatching {
-                    grantAccess(current, callerUid, uid, username, forPlan = false)
+                    grant(current, callerUid, uid, username, forPlan = false, noteId = noteId)
                     current = getFor(callerUid, documentId)
                 }
             }
@@ -580,13 +594,14 @@ class SafetyDocumentRepository(
     }
 
     /**
-     * Records that these readers need the file for a shared note.
+     * Records that these readers have the file through a shared note.
      *
      * @param documentId ID of the note attachment.
      * @param ownerUid Account that owns the attachment.
      * @param recipientUids Readers of the note who already have the attachment.
+     * @param noteId ID of the note or incident the file is attached to.
      */
-    override suspend fun keepForNote(documentId: String, ownerUid: String, recipientUids: Set<String>) {
+    override suspend fun keepForNote(documentId: String, ownerUid: String, recipientUids: Set<String>, noteId: String) {
         val current = runCatching { getFor(ownerUid, documentId) }.getOrNull() ?: return
         if (current.ownerUid != ownerUid || current.objectKey.isBlank()) return
         val readers = recipientUids.filter { it != ownerUid && it in current.wrappedKeys }
@@ -596,7 +611,7 @@ class SafetyDocumentRepository(
             retainAuthorizedDeviceKeys(current.deviceWrappedKeys, current.wrappedKeys.keys),
             current.accountWrappedKeys.filterKeys { it in current.wrappedKeys },
             grantIndependentRecipients = readers,
-            independent = true,
+            noteId = noteId,
         )
     }
 

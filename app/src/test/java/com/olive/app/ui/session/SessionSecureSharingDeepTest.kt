@@ -107,7 +107,7 @@ class SessionSecureSharingDeepTest {
             sharing.share(note)
             f.await { !f.runtime.state.messagingBusy }
             assertEquals("private_entry_shared", f.runtime.state.message)
-            verify(docsDataSource).ensureChatMediaAccess(eq("att-1") ?: "att-1", eq("owner") ?: "owner", anyMap())
+            verify(docsDataSource).ensureChatMediaAccess(eq("att-1") ?: "att-1", eq("owner") ?: "owner", anyMap(), eq("note-1"))
 
             // Incident failure branch
             Mockito.doThrow(RuntimeException("network")).`when`(f.secureChat).send(

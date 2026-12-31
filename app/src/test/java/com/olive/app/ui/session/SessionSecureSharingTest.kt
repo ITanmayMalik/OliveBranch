@@ -325,8 +325,8 @@ class SessionSecureSharingTest {
             )
             f.runtime.secureSharing.share(entry)
             f.await { !f.runtime.state.messagingBusy }
-            verify(documents).ensureChatMediaAccess("media-1", "owner", mapOf("friend" to "friend_fixture"))
-            verify(documents).ensureChatMediaAccess("media-2", "owner", mapOf("friend" to "friend_fixture"))
+            verify(documents).ensureChatMediaAccess("media-1", "owner", mapOf("friend" to "friend_fixture"), "note-with-media")
+            verify(documents).ensureChatMediaAccess("media-2", "owner", mapOf("friend" to "friend_fixture"), "note-with-media")
 
             clearInvocations(documents)
             val secondFriend = Friend("friendship-2", "ally", "ally_user")
@@ -336,8 +336,8 @@ class SessionSecureSharingTest {
             )
             f.runtime.secureSharing.shareWithFriends(entry, listOf(secondFriend))
             f.await { !f.runtime.state.busy }
-            verify(documents).ensureChatMediaAccess("media-1", "owner", mapOf("ally" to "ally_user"))
-            verify(documents).ensureChatMediaAccess("media-2", "owner", mapOf("ally" to "ally_user"))
+            verify(documents).ensureChatMediaAccess("media-1", "owner", mapOf("ally" to "ally_user"), "note-with-media")
+            verify(documents).ensureChatMediaAccess("media-2", "owner", mapOf("ally" to "ally_user"), "note-with-media")
         }
     }
 

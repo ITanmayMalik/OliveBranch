@@ -79,6 +79,16 @@ class SafetyDocumentGrantSdkTest {
         }
     }
     @Test
+    fun aNoteAttachmentGrantNamesItsNoteInsteadOfClaimingADirectShare()=runBlocking<Unit> {
+        Fixture().use { f ->
+            f.repo.ensureChatMediaAccess("doc","owner",mapOf("friend" to "friend_fixture"),"note")
+            val update=mockingDetails(f.media).invocations.single { it.method.name=="updateAccess" }
+            assertEquals(listOf("friend"),update.arguments[4])
+            assertEquals(false,update.arguments[6])
+            assertEquals("note",update.arguments[8])
+        }
+    }
+    @Test
     fun chatDeliveryKeepsItsOutboxIdentityAndRejectsARecipientWithNoRegisteredDevices()=runBlocking<Unit> {
         Fixture().use { f ->
             val outgoing=prepareOutgoingMessage("chat",AccountIdentity("owner","fixture_owner"),"SHARED_MEDIA:doc:Synthetic.pdf",f.key)

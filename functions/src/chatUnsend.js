@@ -8,8 +8,7 @@ const {planMediaReaders} = require("./mediaTickets").planReaders;
 
 const without = (map, keep) => Object.fromEntries(Object.entries(map || {}).filter(([key]) => keep(key)));
 
-async function revokeMessageShare(conversationId, messageId, senderUid) {
-  const pointer = messageRef(db, conversationId, messageId);
+async function revokeMessageShare(pointer, key, senderUid) {
   const removed = await db.runTransaction(async tx => {
     const saved = (await tx.get(pointer)).data();
     if (!saved || saved.ownerUid !== senderUid) return null;
@@ -27,7 +26,7 @@ async function revokeMessageShare(conversationId, messageId, senderUid) {
     ]);
     const done = () => { tx.delete(pointer); return null; };
     if (!media.exists || media.get("owner_id") !== ownerUid || !record.exists) return done();
-    const {ledger: next, ended} = withoutMessage(record.data(), messageKey(conversationId, messageId));
+    const {ledger: next, ended} = withoutMessage(record.data(), key);
     tx.set(ledger, next);
     if (!ended.length) return done();
 
@@ -53,7 +52,7 @@ async function revokeMessageShare(conversationId, messageId, senderUid) {
     }
     tx.update(file, change);
     // The record stays until the stored file is updated too, so a retry can finish the job.
-    if (value.storage_path) tx.set(pointer, {ownerUid, mediaId, cleanup: {path: value.storage_path, gone}});
+    if (value.storage_path) tx.set(pointer, {...saved, cleanup: {path: value.storage_path, gone}});
     else tx.delete(pointer);
     return {path: value.storage_path, gone};
   });
@@ -100,7 +99,12 @@ exports.chatShareRevocation = onDocumentUpdated(
   async event => {
     const before = event.data.before.data(), after = event.data.after.data();
     if (before?.deleted === true || after?.deleted !== true) return;
-    await revokeMessageShare(event.params.conversationId, event.params.messageId, after.senderUid);
-    await revokeNoteShare(event.params.conversationId, event.params.messageId, after.senderUid);
+    const {conversationId, messageId} = event.params;
+    const key = messageKey(conversationId, messageId);
+    await revokeMessageShare(messageRef(db, conversationId, messageId), key, after.senderUid);
+    await revokeNoteShare(conversationId, messageId, after.senderUid);
+    // Looked up after the note is taken back, so no attachment can be added under this message any more.
+    const files = await db.collection("chatShareMessages").where("messageKey", "==", key).get();
+    for (const file of files.docs) await revokeMessageShare(file.ref, key, after.senderUid);
   },
 );

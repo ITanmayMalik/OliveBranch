@@ -184,8 +184,8 @@ class IndexedSafetyDocumentRepository(
      * @param ownerUid Account that owns the attachment.
      * @param recipientUids Readers of the note who already have the attachment.
      */
-    override suspend fun keepForNote(documentId: String, ownerUid: String, recipientUids: Set<String>) =
-        remote.keepForNote(documentId, ownerUid, recipientUids)
+    override suspend fun keepForNote(documentId: String, ownerUid: String, recipientUids: Set<String>, noteId: String) =
+        remote.keepForNote(documentId, ownerUid, recipientUids, noteId)
 
     /**
      * Ensures every target chat recipient has decryption access to [documentId].
@@ -198,7 +198,8 @@ class IndexedSafetyDocumentRepository(
         documentId: String,
         callerUid: String,
         recipients: Map<String, String>,
-    ) = remote.ensureChatMediaAccess(documentId, callerUid, recipients)
+        noteId: String?,
+    ) = remote.ensureChatMediaAccess(documentId, callerUid, recipients, noteId)
 
     /**
      * Deletes the indexed safety document repository.
