@@ -560,6 +560,16 @@ service cloud.firestore {
           && accounts.affectedKeys().hasOnly([request.auth.uid])
           && accounts.changedKeys().size() == 0 && accounts.removedKeys().size() == 0;
       }
+      // A reader's new device keys carry the reader's own ID and are limited, so a reader can never use up the room
+      // that the owner and the other readers need.
+      function readerDeviceKeysAreOwn() {
+        let after = request.resource.data.get('deviceWrappedKeys', {}).keys();
+        let added = after.removeAll(resource.data.get('deviceWrappedKeys', {}).keys());
+        let own = request.auth.uid + '--[^,]*';
+        return added.size() == 0
+          || (added.join(',').matches('^' + own + '(,' + own + ')*$')
+            && !(',' + after.join(',')).matches('.*(,' + request.auth.uid + '--.*){11}'));
+      }
       allow read: if signedIn() && request.auth.uid in resource.data.allowedUsers;
       allow create: if signedIn() && request.auth.uid == request.resource.data.ownerUid
         && validPrivateEntry(request.resource.data);
@@ -567,7 +577,7 @@ service cloud.firestore {
         && request.resource.data.ownerUid == resource.data.ownerUid
         && validPrivateEntry(request.resource.data)
         && (request.auth.uid == resource.data.ownerUid ||
-          (request.auth.uid in resource.data.allowedUsers && readerOnlyAddsOwnCopies()));
+          (request.auth.uid in resource.data.allowedUsers && readerOnlyAddsOwnCopies() && readerDeviceKeysAreOwn()));
       allow delete: if signedIn() && request.auth.uid == resource.data.ownerUid;
     }
 

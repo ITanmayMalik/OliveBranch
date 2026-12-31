@@ -1313,6 +1313,15 @@ test('a person a note was shared with can add chat members but never touch exist
   // SecureDocumentRepository.unwrapEntryKey: a recovered reader saves a copy for their new phone.
   await assertSucceeds(updateDoc(target,{
     deviceWrappedKeys:{...entry.deviceWrappedKeys,'tamper-staff--new-phone':'staff-phone'},updatedAt:serverTimestamp()}));
+  // A reader cannot add keys under other IDs, or more than a few, and so use up the room for the owner's devices.
+  const kept={...entry.deviceWrappedKeys,'tamper-staff--new-phone':'staff-phone'};
+  for(const id of ['tamper-owner--fake','filler','tamper-staff','tamper-staffx--a','tamper-staff--a,b'])
+    await assertFails(updateDoc(target,{deviceWrappedKeys:{...kept,[id]:'filler'}}));
+  await assertFails(updateDoc(target,{deviceWrappedKeys:{...kept,'tamper-staff--ok':'x','tamper-owner--fake':'x'}}));
+  const devices=count=>Object.fromEntries(Array.from({length:count},(_,i)=>[`tamper-staff--d${i}`,'x']));
+  await assertFails(updateDoc(target,{deviceWrappedKeys:{...kept,...devices(10)}}));
+  await assertSucceeds(updateDoc(target,{deviceWrappedKeys:{...kept,...devices(9)}}));
+  await updateDoc(doc(owner,`privateEntries/${id}`),{deviceWrappedKeys:kept});
   // The owner brings an escalated admin in.
   await assertSucceeds(updateDoc(doc(owner,`privateEntries/${id}`),{...withAdmin,
     accountWrappedKeys:{...entry.accountWrappedKeys,'tamper-staff':wrapper('staff-recovery'),'tamper-admin':wrapper('admin-recovery')}}));
