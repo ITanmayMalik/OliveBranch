@@ -318,6 +318,9 @@ class EncryptedVault(context: Context, mode: String) : JsonVault {
     // Decrypted memory cache for instantaneous reads within an active authenticated session.
     @Volatile private var cachedJson: String? = null
     @Volatile private var cachedLastModified = -1L
+    // Another instance can write twice within one file timestamp, so writes are also counted per file.
+    private val writes = writeCounts.computeIfAbsent(file.baseFile.absolutePath) { java.util.concurrent.atomic.AtomicLong() }
+    private var cachedWrite = -1L
 
     init {
         registerInstance(this)
@@ -368,7 +371,7 @@ class EncryptedVault(context: Context, mode: String) : JsonVault {
     private fun readUnlocked(): JSONObject {
         val currentMod = if (file.baseFile.exists()) file.baseFile.lastModified() else -1L
         val cached = cachedJson
-        if (cached != null && cachedLastModified == currentMod && currentMod != -1L) {
+        if (cached != null && cachedWrite == writes.get() && cachedLastModified == currentMod && currentMod != -1L) {
             return JSONObject(cached)
         }
         if (!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists()) {
@@ -384,6 +387,7 @@ class EncryptedVault(context: Context, mode: String) : JsonVault {
         return try {
             val jsonStr = String(plain, Charsets.UTF_8)
             cachedJson = jsonStr
+            cachedWrite = writes.get()
             cachedLastModified = file.baseFile.lastModified()
             JSONObject(jsonStr)
         } finally {
@@ -416,6 +420,7 @@ class EncryptedVault(context: Context, mode: String) : JsonVault {
             // AtomicFile.finishWrite can silently keep the old file when renameTo cannot replace it.
             Files.move(stagingFile.toPath(), file.baseFile.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
             cachedJson = jsonStr
+            cachedWrite = writes.incrementAndGet()
             cachedLastModified = file.baseFile.lastModified()
         } finally {
             stagingFile.delete()
@@ -429,11 +434,13 @@ class EncryptedVault(context: Context, mode: String) : JsonVault {
     override fun clear() = synchronized(fileLock) {
         cachedJson = null
         cachedLastModified = -1L
+        writes.incrementAndGet()
         file.delete()
     }
 
     companion object {
         private val locks = java.util.concurrent.ConcurrentHashMap<String, Any>()
+        private val writeCounts = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicLong>()
         private val activeInstances =
             java.util.concurrent.CopyOnWriteArrayList<java.lang.ref.WeakReference<EncryptedVault>>()
 
