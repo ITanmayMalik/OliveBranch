@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contact_save_no_alert">Saving a contact does not alert or connect them, and they are not told if you send an emergency alert.</string>
+</resources>

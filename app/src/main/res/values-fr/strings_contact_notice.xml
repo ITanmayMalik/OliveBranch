@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contact_save_no_alert">Enregistrer un contact ne l\'avertit pas et ne vous met pas en lien, et il n\'est pas prévenu si vous envoyez une alerte d\'urgence.</string>
+</resources>

@@ -85,7 +85,7 @@ function ContactFields({ contacts, draft, onContacts, onDraft }: {
   return (
     <section className="setup-contacts" aria-labelledby="setup-contacts">
       <h2 id="setup-contacts">Safe contacts</h2>
-      <p>Optional. Olive never contacts them by itself.</p>
+      <p>Optional. Olive never contacts them by itself. Saving a contact does not alert or connect them, and they are not told if you send an emergency alert.</p>
       {contacts.length > 0 && <ul>{contacts.map((contact) => (
         <li key={contact.id}>
           <span><strong>{contact.name}</strong><small>{[contact.relationship, contact.details].filter((text) => text && text !== contact.name).join(" · ")}</small></span>

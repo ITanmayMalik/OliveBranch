@@ -435,6 +435,11 @@ internal fun ProfileSetup(session: SessionViewModel) {
                         color = Muted,
                         style = MaterialTheme.typography.bodySmall
                     )
+                    Text(
+                        stringResource(R.string.contact_save_no_alert),
+                        color = Muted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                     contacts.forEach { contact ->
                         Surface(
                             color = ElevatedPaper,

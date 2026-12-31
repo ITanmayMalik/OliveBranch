@@ -1,6 +1,7 @@
 // Trusted contacts: a compact card per person with map actions, a hint while the list is empty, and the add form.
 package com.olive.app.ui.users.user.account
 
+import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveHairline
 import com.olive.app.ui.shared.ElevatedPaper
 import com.olive.app.ui.shared.OliveLevel
@@ -176,6 +177,12 @@ internal fun ContactEditor(session: SessionViewModel, profile: UserProfile) {
             if (editing == null) uiText(R.string.add_a_contact) else uiText(R.string.edit_contact),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.walkthroughTarget("contacts_add_form"),
+        )
+        Text(
+            stringResource(R.string.contact_save_no_alert),
+            modifier = Modifier.testTag("contact_save_no_alert"),
+            color = Muted,
+            style = MaterialTheme.typography.bodySmall,
         )
         Field(
             uiText(R.string.ui_contact_name_optional),

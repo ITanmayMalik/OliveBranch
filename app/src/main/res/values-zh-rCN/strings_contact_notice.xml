@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contact_save_no_alert">保存联系人不会提醒对方，也不会与对方建立连接；当您发出紧急警报时，对方不会收到通知。</string>
+</resources>
