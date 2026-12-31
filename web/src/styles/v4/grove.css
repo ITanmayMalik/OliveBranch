@@ -311,6 +311,7 @@ button:hover > .grove-art .still-picture { transform: scale(1.06); }
   .account-tiles { margin-bottom: var(--space-8); }
   .account-card .choice-row { margin-block: var(--space-8); }
   .account-card form { gap: var(--space-8); }
+  .account-card h1 { font-size: 1.3rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .grove-site *, .grove-site *::before { animation: none !important; transition: none !important; }
