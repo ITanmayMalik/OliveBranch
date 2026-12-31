@@ -11,7 +11,7 @@ import com.olive.app.security.SafetyPlanSeal
 import com.olive.app.security.UnlockedAccountKeyset
 
 /** The signed in account and its keys, or null when this phone cannot open them without asking. */
-private suspend fun signedInKeys(): UnlockedAccountKeyset? {
+internal suspend fun signedInKeys(): UnlockedAccountKeyset? {
     val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return null
     val vault = EncryptedVault(FirebaseApp.getInstance().applicationContext, "firebase")
     return privateEntryKeys(AccountKeysetLocalStore(vault), AccountKeysetRepository())(uid)

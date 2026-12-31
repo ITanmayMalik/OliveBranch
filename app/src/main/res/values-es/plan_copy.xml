@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plan_copy_open">Plan enviado con el SOS</string>
+    <string name="plan_copy_close">Cerrar</string>
+    <string name="plan_copy_sent">Enviado el %1$s. La persona puede ver que usted lo abrió.</string>
+    <string name="plan_copy_missing">No está en esta copia porque su teléfono no pudo abrirlo: %1$s</string>
+    <string name="plan_copy_other_version">%1$s, otra versión</string>
+    <string name="plan_copy_unavailable">No se pudo abrir la copia del plan. Puede que aún no haya llegado o que el acceso cifrado esté bloqueado. Inténtelo de nuevo.</string>
+</resources>

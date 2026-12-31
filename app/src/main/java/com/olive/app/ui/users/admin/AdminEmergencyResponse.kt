@@ -187,6 +187,7 @@ internal fun EmergencyResponseScreen(
                     resolveInProgress = alert.id in resolving,
                     resolveError = resolveErrors[alert.id],
                     assignment = { EmergencyAssignmentPanel(session, alert.id, assignments) },
+                    planCopy = { AdminPlanCopyButton(session, alert.id) },
                     onTrack = { onTrack(alert.ownerUid) },
                     onOpenPlan = { onOpenPlan(alert) },
                     onOpenPdf = {
@@ -362,6 +363,7 @@ private fun EmergencyAlertCard(
     resolveInProgress: Boolean,
     resolveError: String?,
     assignment: @Composable () -> Unit,
+    planCopy: @Composable () -> Unit,
     onTrack: () -> Unit,
     onOpenPlan: () -> Unit,
     onOpenPdf: () -> Unit,
@@ -437,6 +439,7 @@ private fun EmergencyAlertCard(
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(stringResource(R.string.plan_access_read_plan))
                 }
+                planCopy()
             } else {
                 OutlinedButton(onClick = onTrack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Icon(Icons.Outlined.MyLocation, null, Modifier.size(24.dp))

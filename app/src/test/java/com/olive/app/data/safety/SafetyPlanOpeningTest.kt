@@ -1,6 +1,7 @@
 package com.olive.app.data.safety
 
 import com.olive.app.security.SafetyPlanSeal
+import com.olive.app.security.SealReader
 import com.olive.app.security.UnlockedAccountKeyset
 import java.security.KeyFactory
 import java.security.spec.PKCS8EncodedKeySpec
@@ -9,8 +10,10 @@ import java.util.Base64
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SafetyPlanOpeningTest {
@@ -36,6 +39,27 @@ class SafetyPlanOpeningTest {
         assertNull(SafetyPlanSeal.open(value, owner, "backup_destination", keyset))
         assertNull(SafetyPlanSeal.open(value, owner, section, keyset.copy(accountId = "friend")))
         assertNull(SafetyPlanSeal.open("Readable text", owner, section, keyset))
+    }
+
+    @Test fun sealsTextThatItsReaderCanOpen() {
+        val reader = SealReader(owner, keyset.keyId, keyset.epoch, fixture.getString("publicKey"))
+        val sealed = SafetyPlanSeal.seal("Copy", owner, "emergency_1", listOf(reader))
+        assertTrue(SafetyPlanSeal.isSealed(sealed))
+        assertEquals("Copy", SafetyPlanSeal.open(sealed, owner, "emergency_1", keyset))
+        assertNull(SafetyPlanSeal.open(sealed, owner, "emergency_2", keyset))
+    }
+
+    @Test fun aPlanCopyNamesLockedSectionsAndKeepsUnsentEdits() {
+        val remote = SafetyPlan(
+            owner,
+            fields = mapOf(section to SafetyField("", 1, sealed = true, locked = true), "primary_travel" to SafetyField("Bus", 1)),
+        )
+        val local = SafetyPlan(owner, fields = mapOf("primary_travel" to SafetyField("Train", 1, mutationId = "m")))
+        val content = emergencyPlanCopy(remote, local)
+        val json = JSONObject(content.json)
+        assertFalse(content.complete)
+        assertEquals("Train", json.getJSONObject("fields").getString("primary_travel"))
+        assertEquals(section, json.getJSONArray("locked").getString(0))
     }
 
     @Test fun aReadablePlanNeverLooksForKeys() = runBlocking<Unit> {
