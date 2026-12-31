@@ -2,11 +2,13 @@
 package com.olive.app.data.messaging
 
 import com.olive.app.data.network.cloudStringMap
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.WriteBatch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +41,7 @@ import java.util.Base64
 class SecureChatRepository(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val authorizePeer: suspend (String) -> Unit = ::authorizeMessagingPeer,
+    private val currentUid: () -> String? = { runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull() },
 ) {
     /** Why the newest message listener stopped, so the screen can say what is wrong. */
     var lastListenerError: Throwable? = null
@@ -214,6 +217,11 @@ class SecureChatRepository(
         val deviceKey = device.getString("wrappedKey").takeIf { (device.getLong("keyGeneration") ?: 0L) == generation }
         val candidates = listOfNotNull(deviceKey, snapshot.roomKeys().orEmpty()[currentUid])
         val local = runCatching { KeyManager.unwrapFirstWithEnvelope(candidates) }.getOrNull()
+        // Nobody else may overwrite this copy, so remove a broken one and let a member send a new one.
+        if (deviceKey != null && runCatching { KeyManager.unwrapFirstWithEnvelope(listOf(deviceKey)) }.isFailure) {
+            // Not awaited: offline, the delete stays queued.
+            runCatching { device.reference.delete() }
+        }
         if (local != null) return local.copy(secretKey = restoreChatKey(local.secretKey, generation, snapshot.getString("keyHistory").orEmpty()))
         val recovered = accountKeyset?.takeIf { (snapshot.getLong("accountRoomKeyGeneration") ?: 0L) == generation }?.let { keyset ->
             snapshot.accountRoomKeys()[currentUid]?.let { wrapper ->
@@ -319,6 +327,10 @@ class SecureChatRepository(
             }
         }.awaitAll()
         val conversationRef = firestore.collection("conversations").document(conversation.id)
+        val ownUid = this@SecureChatRepository.currentUid()
+        // The rules refuse overwriting another member's current copy, so those are left alone.
+        val published = conversationRef.collection("deviceKeys").get(Source.SERVER).await()
+            .documents.associateBy { it.id }
         val deviceCommitTask = async {
             var batch = firestore.batch()
             var writes = 0
@@ -327,6 +339,10 @@ class SecureChatRepository(
                     if (device.getString("uid") != uid) return@forEach
                     val deviceId = device.getString("deviceId") ?: return@forEach
                     val encoded = device.getString("publicKey") ?: return@forEach
+                    val saved = published["$uid--$deviceId"]
+                    if (uid != ownUid && saved != null && saved.getString("publicKey") == encoded &&
+                        (saved.getLong("keyGeneration") ?: 0L) >= roomKey.chatGeneration
+                    ) return@forEach
                     val publicKey = runCatching { KeyManager.decodePublicKey(encoded) }.getOrNull()
                         ?: return@forEach
                     val digest = if (device.getString("mgf1Digest") == "SHA-256")
@@ -344,16 +360,25 @@ class SecureChatRepository(
                     )
                     writes++
                     if (writes == 10) {
-                        batch.commit().await()
+                        commitDeviceKeys(batch)
                         batch = firestore.batch()
                         writes = 0
                     }
                 }
             }
-            if (writes > 0) batch.commit().await()
+            if (writes > 0) commitDeviceKeys(batch)
         }
         shareWithRecoverableAccounts(conversation, roomKey)
         deviceCommitTask.await()
+    }
+
+    /** Another member may have written the same copy a moment ago. The next open fills any gap. */
+    private suspend fun commitDeviceKeys(batch: WriteBatch) {
+        try {
+            batch.commit().await()
+        } catch (failure: FirebaseFirestoreException) {
+            if (failure.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw failure
+        }
     }
 
     /**
@@ -401,7 +426,11 @@ class SecureChatRepository(
                 (snapshot.getLong("roomKeyGeneration") ?: 0L) == roomKey.chatGeneration) { "Conversation key changed" }
             val retained = (if ((snapshot.getLong("accountRoomKeyGeneration") ?: 0L) == roomKey.chatGeneration)
                 snapshot.accountRoomKeys() else emptyMap()).filterKeys { it in participants }.toMutableMap()
-            retained.putAll(wrappers)
+            val ownUid = this@SecureChatRepository.currentUid()
+            // The rules refuse replacing another member's current copy, so only missing ones are added for others.
+            val added = wrappers.filterKeys { it == ownUid || it !in retained }
+            if (added.isEmpty()) return@runTransaction
+            retained.putAll(added)
             transaction.update(
                 reference,
                 mapOf(

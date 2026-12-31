@@ -1021,11 +1021,13 @@ service cloud.firestore {
             && currentChatKey(request.resource.data, request.resource.data.get('accountRoomKeyGeneration', 0))
             && validAccountRoomKeys(request.resource.data))
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountRoomKeys','accountRoomKeyGeneration','updatedAt'])
-            // Apps refresh every copy when a chat opens, so replacing is allowed but removing a member's is not.
+            // Copies from before a key change can all be replaced. Current ones can be added to, not overwritten.
             && currentChatKey(request.resource.data, request.resource.data.get('accountRoomKeyGeneration', 0))
             && (resource.data.get('accountRoomKeyGeneration', 0) != resource.data.get('roomKeyGeneration', 0)
-              || !request.resource.data.accountRoomKeys.diff(resource.data.get('accountRoomKeys', {}))
-                .removedKeys().hasAny(request.resource.data.participantIds))
+              || (!request.resource.data.accountRoomKeys.diff(resource.data.get('accountRoomKeys', {}))
+                  .removedKeys().hasAny(request.resource.data.participantIds)
+                && request.resource.data.accountRoomKeys.diff(resource.data.get('accountRoomKeys', {}))
+                  .changedKeys().hasOnly([request.auth.uid])))
             && validAccountRoomKeys(request.resource.data))
         );
       allow delete: if false;
@@ -1171,13 +1173,23 @@ service cloud.firestore {
           return data.publicKey == get(/databases/$(database)/documents/messageDirectory/$(parentConversation().participantUsernames[data.uid])/devices/$(data.deviceId)).data.publicKey;
         }
         allow read: if conversationParticipant(parentConversation()) && sessionNotEnded();
-        allow create, update: if conversationParticipant(parentConversation())
-          // In a closed private chat each person keeps their own history only.
-          && (request.resource.data.uid == request.auth.uid || parentConversation().get('type', '') == 'SUPPORT'
-            || !parentConversation().keys().hasAny(['closedAt']))
-          && validDeviceRoomKey(request.resource.data)
-          && registeredDeviceMatches(request.resource.data);
-        allow delete: if false;
+        function mayWriteDeviceKey() {
+          return conversationParticipant(parentConversation())
+            // In a closed private chat each person keeps their own history only.
+            && (request.resource.data.uid == request.auth.uid || parentConversation().get('type', '') == 'SUPPORT'
+              || !parentConversation().keys().hasAny(['closedAt']))
+            && validDeviceRoomKey(request.resource.data)
+            && registeredDeviceMatches(request.resource.data);
+        }
+        allow create: if mayWriteDeviceKey();
+        // Somebody else's copy can be filled in, or renewed after a key change, but not overwritten.
+        allow update: if mayWriteDeviceKey()
+          && (resource.data.uid == request.auth.uid
+            || resource.data.get('keyGeneration', 0) < request.resource.data.get('keyGeneration', 0)
+            || resource.data.publicKey != request.resource.data.publicKey);
+        // A device that cannot open its copy removes it, so another member can give it a working one.
+        allow delete: if conversationParticipant(parentConversation()) && resource.data.uid == request.auth.uid
+          && sessionNotEnded();
       }
     }
 

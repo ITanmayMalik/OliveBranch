@@ -1386,8 +1386,9 @@ test('group members cannot replace working chat keys or remove recovery copies o
   await assertSucceeds(write({accountRoomKeys:copies}));
   await assertFails(write({accountRoomKeys:{}}));
   await assertFails(write({accountRoomKeys:{[ids[1]]:recovery(ids[1])}}));
-  // Current apps re-wrap every copy whenever they open a chat, so a refresh must keep working.
-  await assertSucceeds(write({accountRoomKeys:{...copies,[ids[0]]:{...recovery(ids[0]),wrappedKey:'fresh'}}}));
+  // A member refreshes their own copy, and cannot overwrite somebody else's.
+  await assertFails(write({accountRoomKeys:{...copies,[ids[0]]:{...recovery(ids[0]),wrappedKey:'fresh'}}}));
+  await assertSucceeds(write({accountRoomKeys:{...copies,[ids[1]]:{...recovery(ids[1]),wrappedKey:'fresh'}}}));
   // A leftover copy for somebody who is no longer in the chat may still be dropped.
   await seed(db=>updateDoc(doc(db,path),{'accountRoomKeys.gone':recovery('gone')}));
   await assertSucceeds(write({accountRoomKeys:copies}));
@@ -1456,6 +1457,6 @@ test('a large ticket with every optional field can still refresh its keys', asyn
   const member=env.authenticatedContext(ids[13],{email:'large_person_13@users.olive.invalid'}).firestore();
   const write=value=>updateDoc(doc(member,`conversations/${id}`),{...value,updatedAt:serverTimestamp()});
   await assertSucceeds(write({roomKeys:keys('new-wrap'),participantPublicKeys:keys('new')}));
-  await assertSucceeds(write({accountRoomKeys:recovery('fresh')}));
+  await assertSucceeds(write({accountRoomKeys:{...recovery('old'),[ids[13]]:recovery('fresh')[ids[13]]}}));
   await assertSucceeds(write({lastMessage:'Secure message',lastMessageId:'m2',lastSenderUid:ids[13]}));
 });

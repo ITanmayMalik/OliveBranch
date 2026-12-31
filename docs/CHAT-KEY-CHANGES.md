@@ -20,6 +20,10 @@ A new key cannot recover an original key that no device/account envelope still h
 
 History grows with key changes and is bounded by the rules/document-size limits. If a bundle cannot be stored, the change fails and sending stays blocked; history is not silently truncated. An authorized malicious current participant can still copy keys or plaintext to someone else; this is not prevention of deliberate disclosure by a reader.
 
+## Members cannot overwrite each other's copies
+
+A member can create a device or account-recovery copy that is missing, and renew a device copy from before a key change. Only its owner can replace or remove a current copy. A device that cannot open its own copy removes it so another member can send a working one. A modified app can still be first to create a bad copy for a brand-new device; the owner can remove it, but it could be written again.
+
 ## Replaced keys are kept
 
 Rules cannot check that a new room key or history bundle is real, so a modified app used by a current member could publish junk. When a key change is activated, the `chatKeyArchive` trigger saves the replaced `roomKeys`, `accountRoomKeys` and `keyHistory` of current members in `conversations/{id}/keyArchive/{generation}`. Members can read it and only the server writes it. Apps do not yet restore from it automatically: a damaged chat needs a repair from this record. Deploy the trigger before the rules and apps.

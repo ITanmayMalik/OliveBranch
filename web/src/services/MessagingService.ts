@@ -546,6 +546,8 @@ export async function roomKey(id: string, current: Identity, conversationData: C
   try {
     if (saved.exists() && Number(saved.data().keyGeneration ?? 0) === active) {
       oldRaw = await unwrapRoomKeyBytes(current.uid, String(saved.data().wrappedKey)).catch(() => null);
+      // Nobody else may overwrite this copy, so remove a broken one and let a member send a new one.
+      if (!oldRaw) await deleteDoc(deviceReference).catch(() => undefined);
     }
     if (!oldRaw && Number(data.accountRoomKeyGeneration ?? 0) === active) oldRaw = await accountKeysetWrappers.unwrap(current.uid, data.accountRoomKeys?.[current.uid], accountKeysetSession.current(current.uid));
     if (!oldRaw && data.participantPublicKeys?.[current.uid] === device.publicKey && data.roomKeys?.[current.uid]) {
@@ -553,7 +555,7 @@ export async function roomKey(id: string, current: Identity, conversationData: C
     }
     if (oldRaw && active === required) {
       const key = await restoreChatKey(oldRaw, active, history);
-      await shareRoomKeyWithParticipants(id, conversationData, oldRaw, active).catch(() => undefined);
+      await shareRoomKeyWithParticipants(id, conversationData, current.uid, oldRaw, active).catch(() => undefined);
       return key;
     }
     const directory = await Promise.all(participants.map(async uid => {
@@ -609,7 +611,7 @@ export async function roomKey(id: string, current: Identity, conversationData: C
     const raw = selectedRaw as Uint8Array | null;
     if (!raw) throw new Error("Conversation key unavailable");
     const key = await restoreChatKey(raw, required, result.encryptedHistory);
-    await shareRoomKeyWithParticipants(id, conversationData, raw, required);
+    await shareRoomKeyWithParticipants(id, conversationData, current.uid, raw, required);
     return key;
   } finally {
     oldRaw?.fill(0);
@@ -618,8 +620,11 @@ export async function roomKey(id: string, current: Identity, conversationData: C
 }
 
 // Publishes device and account envelopes without ever sending the plaintext room key.
-async function shareRoomKeyWithParticipants(id: string, conversation: Conversation, raw: Uint8Array, generation: number) {
+async function shareRoomKeyWithParticipants(id: string, conversation: Conversation, ownUid: string, raw: Uint8Array, generation: number) {
   const { db } = await firebase();
+  // The rules refuse overwriting another member's current copy, so those are left alone.
+  const published = new Map((await getDocs(collection(db, "conversations", id, "deviceKeys"))).docs
+    .map((row) => [row.id, row.data()]));
   for (const uid of conversation.participantIds) {
     const username = conversation.participantUsernames[uid]?.trim().toLowerCase();
     if (!username) continue;
@@ -630,6 +635,8 @@ async function shareRoomKeyWithParticipants(id: string, conversation: Conversati
     for (const device of devices.docs) {
       const value = device.data();
       if (value.uid !== uid || typeof value.publicKey !== "string" || typeof value.deviceId !== "string") continue;
+      const saved = published.get(`${uid}--${value.deviceId}`);
+      if (uid !== ownUid && saved && saved.publicKey === value.publicKey && Number(saved.keyGeneration ?? 0) >= generation) continue;
       batch.set(doc(db, "conversations", id, "deviceKeys", `${uid}--${value.deviceId}`), {
         uid, deviceId: value.deviceId, publicKey: value.publicKey, keyGeneration: generation,
         wrappedKey: await wrapRoomKey(raw, value.publicKey, value.mgf1Digest === "SHA-256" ? "SHA-256" : "SHA-1"),
@@ -637,12 +644,13 @@ async function shareRoomKeyWithParticipants(id: string, conversation: Conversati
       });
       count++;
       if (count === 10) {
-        await batch.commit();
+        // Another member may have written the same copy a moment ago. The next open fills any gap.
+        await batch.commit().catch(() => undefined);
         batch = writeBatch(db);
         count = 0;
       }
     }
-    if (count) await batch.commit();
+    if (count) await batch.commit().catch(() => undefined);
   }
   const wrappers = Object.fromEntries((await Promise.allSettled(
     conversation.participantIds.map(async (uid) => {
@@ -669,8 +677,10 @@ async function shareRoomKeyWithParticipants(id: string, conversation: Conversati
       const retained = Number(snapshot.data().accountRoomKeyGeneration ?? 0) === generation && saved && typeof saved === "object" && !Array.isArray(saved)
         ? Object.fromEntries(Object.entries(saved).filter(([uid]) => currentParticipants.includes(uid)))
         : {};
+      const added = Object.fromEntries(Object.entries(wrappers).filter(([uid]) => uid === ownUid || !(uid in retained)));
+      if (!Object.keys(added).length) return;
       transaction.update(reference, {
-        accountRoomKeys: { ...retained, ...wrappers },
+        accountRoomKeys: { ...retained, ...added },
         accountRoomKeyGeneration: generation,
         updatedAt: serverTimestamp(),
       });
