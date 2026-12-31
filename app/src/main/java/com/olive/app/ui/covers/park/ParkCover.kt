@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.olive.app.R
 import com.olive.app.ui.covers.CoverGameHeader
+import com.olive.app.ui.covers.coverSosTaps
 import com.olive.app.ui.covers.CoverSettingsPage
 import com.olive.app.ui.covers.rememberCoverSearchSubmit
 import com.olive.app.ui.shared.isMotionEnabled
@@ -169,6 +170,7 @@ internal fun ParkCover(session: SessionViewModel, interactive: Boolean = true) {
                     onBack = if (page.isEmpty()) null else goBack,
                     onDoubleTap = if (level == null) null else ({ session.account.beginDiscreetEntry("Park Out level") }),
                     onSettings = { settingsOpen = true },
+                    sos = Modifier.coverSosTaps(session),
                 )
                 AnimatedContent(
                     page, Modifier.weight(1f).fillMaxWidth().oliveBackPreview(back),

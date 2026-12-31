@@ -1,6 +1,7 @@
 // Tracks meals, macros, calories, and daily steps.
 package com.olive.app.ui.covers.fitness
 
+import com.olive.app.ui.covers.coverSosTaps
 import android.Manifest
 import android.content.pm.PackageManager
 import android.hardware.Sensor
@@ -292,6 +293,7 @@ private fun FitnessCoverPages(session: SessionViewModel, interactive: Boolean) {
                     onBack = if (page in innerPages) ({ page = backTo }) else null,
                     onHistory = { historyDaysAgo = 0; historyReturnPage = page; page = FitnessPage.HISTORY },
                     onSettings = { page = FitnessPage.ACCOUNT },
+                    sos = Modifier.coverSosTaps(session),
                 )
                 if (page !in innerPages) FitnessTabBar(page, interactive) {
                     openAtWorkout = false

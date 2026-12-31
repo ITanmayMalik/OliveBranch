@@ -319,10 +319,14 @@ internal object CoverLauncher {
                 CoverType.GAMES -> "GamesLauncher"
             }
         }
-        val changes = aliases.map { name ->
-            val component = ComponentName(context.packageName, "${context.packageName}.$name")
+        // Only the active cover's widget is offered, so the widget list never names another app.
+        val widget = if (role == AccountRole.USER) com.olive.app.ui.covers.widget.coverWidget(selected) else null
+        val wanted = aliases.map { "${context.packageName}.$it" to (it == target) } +
+            CoverType.entries.map { com.olive.app.ui.covers.widget.coverWidget(it) }.map { it.name to (it == widget) }
+        val changes = wanted.map { (name, on) ->
+            val component = ComponentName(context.packageName, name)
             val state =
-                if (name == target) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             component to state
         }.filter { (component, state) -> manager.getComponentEnabledSetting(component) != state }
         if (changes.isEmpty()) return
@@ -383,17 +387,24 @@ internal fun SessionViewModel.sendCoverEmergency(onSaved: () -> Unit) {
  * Amplitude is a hardware request. Devices without amplitude control use their default strength.
  *
  * @param context Context used to access the vibrator service.
+ * @param usage Audio usage, which decides whether Android allows it in the background.
+ * @param pattern Off and on times for several pulses, or null for the usual single one.
  * @return True when perform emergency vibration.
  */
 @Suppress("DEPRECATION")
-internal fun performEmergencyVibration(context: Context): Boolean {
+internal fun performEmergencyVibration(
+    context: Context,
+    usage: Int = AudioAttributes.USAGE_ASSISTANCE_SONIFICATION,
+    pattern: LongArray? = null,
+): Boolean {
     val vibrator = if (Build.VERSION.SDK_INT >= 31)
         context.getSystemService(VibratorManager::class.java)?.defaultVibrator
     else context.getSystemService(Vibrator::class.java)
     if (vibrator == null || !vibrator.hasVibrator()) return false
     val amplitude = if (vibrator.hasAmplitudeControl()) 179 else VibrationEffect.DEFAULT_AMPLITUDE
-    val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+    val attributes = AudioAttributes.Builder().setUsage(usage)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-    vibrator.vibrate(VibrationEffect.createOneShot(120, amplitude), attributes)
+    val effect = if (pattern == null) VibrationEffect.createOneShot(120, amplitude) else VibrationEffect.createWaveform(pattern, -1)
+    vibrator.vibrate(effect, attributes)
     return true
 }

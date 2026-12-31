@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cover_sos_help_title">SOS desde la cobertura</string>
+    <string name="cover_sos_help">Toca rápidamente tres veces el título de arriba en tu app de cobertura. En Park Out y Morning Puzzles, usa la primera página. Una vibración corta significa que la alerta se guardó en este teléfono. Para cancelar, mantén pulsado el título antes de 5 segundos (dos vibraciones). Después ya no se puede cancelar.\n\nWidget: mantén pulsado un espacio vacío de la pantalla de inicio, elige Widgets y añade el de tu cobertura. Toca tres veces su símbolo redondo para enviar, o tres veces su nombre antes de 5 segundos para cancelar. Desde un widget, la ubicación se comparte al instante solo si está permitida todo el tiempo.\n\nEn el sitio web, toca tres veces la hoja pequeña de la pantalla del PIN. No pasa nada si has cerrado sesión. Sin conexión, la alerta se guarda y se intenta durante 30 minutos. Esto no llama a los servicios de emergencia.</string>
+    <string name="widget_news_line">Tus titulares de la mañana</string>
+    <string name="widget_fitness_line">Anota la actividad de hoy</string>
+    <string name="widget_zen_line">Respira despacio</string>
+    <string name="widget_puzzle_line">El rompecabezas de aparcamiento de hoy</string>
+    <string name="widget_games_line">Los pasatiempos de hoy</string>
+</resources>

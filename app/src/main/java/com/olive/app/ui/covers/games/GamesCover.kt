@@ -61,6 +61,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.olive.app.R
 import com.olive.app.ui.covers.CoverFigure
 import com.olive.app.ui.covers.CoverGameHeader
+import com.olive.app.ui.covers.coverSosTaps
 import com.olive.app.ui.covers.CoverSettingsPage
 import com.olive.app.ui.covers.CoverWinPanel
 import com.olive.app.ui.covers.rememberCoverSearchSubmit
@@ -154,6 +155,7 @@ internal fun GamesCover(session: SessionViewModel, interactive: Boolean = true) 
                     onBack = if (current == null) null else goBack,
                     onDoubleTap = if (current == null) null else ({ session.account.beginDiscreetEntry("Morning Puzzles game") }),
                     onSettings = { settingsOpen = true },
+                    sos = Modifier.coverSosTaps(session),
                 ) {
                     if (current != null) IconButton({ rules = true }, Modifier.size(48.dp).testTag("games_rules"), interactive) {
                         Icon(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.games_rules), Modifier.size(26.dp))

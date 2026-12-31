@@ -174,14 +174,21 @@ internal class EmergencyAlertWorker @JvmOverloads constructor(
         internal const val KEY_ID = "id"
         private const val RETRY_SECONDS = 10L
 
-        /** @param restart Starts at once instead of waiting for the next planned try. */
-        fun enqueue(context: Context, id: String, restart: Boolean) {
+        /**
+         * @param restart Starts at once instead of waiting for the next planned try.
+         * @param delayMillis Waits this long before the first try.
+         */
+        fun enqueue(context: Context, id: String, restart: Boolean, delayMillis: Long = 0L) {
             val request = OneTimeWorkRequestBuilder<EmergencyAlertWorker>()
                 .setInputData(workDataOf(KEY_ID to id))
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_SECONDS, TimeUnit.SECONDS)
                 // Older versions would show a foreground service notification for expedited work.
-                .apply { if (Build.VERSION.SDK_INT >= 31) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) }
+                .apply {
+                    // Android does not allow delayed work to be expedited.
+                    if (delayMillis > 0L) setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
+                    else if (Build.VERSION.SDK_INT >= 31) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                }
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 WORK_NAME, if (restart) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request,

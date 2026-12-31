@@ -744,6 +744,12 @@ class AdminLocationService : Service() {
         private const val IMMEDIATE_UPLOAD_DISTANCE_METERS = 15f
         private const val STATIONARY_UPLOAD_MILLIS = 60_000L
 
+        /** Name last used for this account's feed, for a start that has no open screen. */
+        internal fun savedName(context: Context, uid: String): String {
+            val saved = context.getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+            return if (saved.getString(KEY_UID, null) == uid) saved.getString(KEY_NAME, null).orEmpty() else ""
+        }
+
         /**
          * Starts or refreshes tracking for the currently signed in user account.
          *
