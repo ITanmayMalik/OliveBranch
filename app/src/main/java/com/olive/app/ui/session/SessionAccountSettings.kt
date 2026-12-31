@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.olive.app.R
+import com.olive.app.data.account.PrivateEntryLockedException
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.CoverType
@@ -912,6 +913,8 @@ internal class SessionHistory(private val runtime: SessionRuntime) {
                         while (enrollment?.uid == uid) {
                             val pending = withContext(Dispatchers.IO) { store.pendingHistory(uid) }
                             if (pending.isEmpty()) break
+                            // A locked entry stays pending without holding back the records after it.
+                            var locked = false
                             for (record in pending) {
                                 // Turn an unexpected queue history sync failure into a readable message.
                                 try {
@@ -927,10 +930,13 @@ internal class SessionHistory(private val runtime: SessionRuntime) {
                                     }
                                 } catch (error: CancellationException) {
                                     throw error
+                                } catch (_: PrivateEntryLockedException) {
+                                    locked = true
                                 } catch (_: Exception) { // Local history is already saved, so a failed cloud copy waits for the next refresh.
                                     return@withLock
                                 }
                             }
+                            if (locked) break
                         }
                     }
                 }

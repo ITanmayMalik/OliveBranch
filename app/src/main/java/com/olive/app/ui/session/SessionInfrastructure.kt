@@ -25,6 +25,7 @@ import com.olive.app.data.account.LocalAccountRepository
 import com.olive.app.data.account.OpaqueRecoveryRepository
 import com.olive.app.data.account.TriggerEvent
 import com.olive.app.data.account.UserProfile
+import com.olive.app.data.account.privateEntryKeys
 import com.olive.app.data.location.AdminLocationRepository
 import com.olive.app.data.location.LocationSharingDataSource
 import com.olive.app.data.location.LocationSharingRepository
@@ -122,7 +123,9 @@ internal class SessionDataSources(
         ): SessionDataSources {
             val media: MediaTicketDataSource? = if (localMode) null else MediaRepository()
             return SessionDataSources(
-                accounts = if (localMode) LocalAccountRepository(vault) else FirebaseAccountRepository(),
+                accounts = if (localMode) LocalAccountRepository(vault) else FirebaseAccountRepository(
+                    entryKeys = privateEntryKeys(AccountKeysetLocalStore(vault), AccountKeysetRepository()),
+                ),
                 admin = if (localMode) null else AdminRepository(),
                 messaging = if (localMode) null else MessagingRepository(),
                 secureChat = if (localMode) null else SecureChatRepository(),
