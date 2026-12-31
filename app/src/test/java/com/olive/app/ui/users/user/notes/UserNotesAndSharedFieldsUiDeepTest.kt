@@ -40,6 +40,8 @@ class UserNotesAndSharedFieldsUiDeepTest {
                 PrivateEntry(id = "i1", kind = PrivateEntryKind.Incident, title = "Incident Alpha", body = "Details here", incidentDate = "2026-11-20", incidentTime = "14:30", updatedAt = now - 1000L),
                 PrivateEntry(id = "d1", kind = PrivateEntryKind.Note, title = "Old Draft", body = "Trash body", deletedAt = now - 5000L, updatedAt = now - 5000L),
             )
+            // Pinning reloads the list from storage on another thread, so the same entries must be stored there.
+            handle.session.runtime.state.privateEntries.forEach { handle.session.runtime.store.savePrivateEntry("owner", it) }
 
             compose.setContent {
                 OliveUiTestHost {
