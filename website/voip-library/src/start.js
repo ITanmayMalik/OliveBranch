@@ -4,6 +4,7 @@ const { initializeFirebaseAdapters } = require('./firebase');
 const { createLiveKitTokenIssuer } = require('./livekit');
 const { createApiServer } = require('./server');
 const { configuredPort } = require('./config');
+const { createMembershipSweep, startMembershipSweep } = require('./membership');
 
 function listen(server, port, host) {
     return new Promise((resolve, reject) => {
@@ -44,9 +45,16 @@ async function main() {
 
     console.log(`VoIP HTTP API listening on ${process.env.VOIP_API_HOST || '0.0.0.0'}:${port}`);
 
+    const stopSweep = startMembershipSweep(createMembershipSweep({
+        callStore: firebase.callStore,
+        loadConversation: firebase.loadConversation,
+        liveKit
+    }));
+
     let shutdownPromise;
     function shutdown() {
         if (!shutdownPromise) {
+            stopSweep();
             shutdownPromise = closeHttpServer(apiServer);
         }
         return shutdownPromise;

@@ -42,7 +42,7 @@ enter a call.
    LiveKit Android SDK. Clients receive only a room-scoped token, never the
    LiveKit API secret.
 
-The API currently issues one-hour LiveKit tokens. LiveKit tokens are JWTs
+The API issues five-minute LiveKit tokens, used to enter a room. LiveKit tokens are JWTs
 signed with the API secret and carry participant identity and room grants.
 See LiveKit's [access-token documentation](https://docs.livekit.io/frontends/reference/tokens-grants/).
 
@@ -189,6 +189,12 @@ Accepting, rejoining, getting a token and re-sending an invitation check the cha
 again, so somebody removed from it cannot come back to its calls. If the chat
 cannot be read, these and starting a call fail with `503 chat_check_failed`.
 Declining, leaving and ending never depend on that check.
+
+Every five seconds the server also checks the open call rooms. Somebody who is
+no longer in the chat is removed from the LiveKit room, their room tokens are
+revoked and they are marked as having left. The phones still in the call then
+change the call key. A failed check or removal is tried again on the next run.
+This needs the server process to stay running.
 
 Errors use JSON in the form `{"error":{"code":"...","message":"..."}}`.
 
