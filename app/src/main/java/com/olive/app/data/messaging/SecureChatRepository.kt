@@ -40,8 +40,8 @@ import java.util.Base64
 /** Stores message bodies with a per-conversation AES key wrapped for each participant. */
 class SecureChatRepository(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
-    private val authorizePeer: suspend (String) -> Unit = ::authorizeMessagingPeer,
     private val currentUid: () -> String? = { runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull() },
+    private val authorizePeer: suspend (String) -> Unit = ::authorizeMessagingPeer,
 ) {
     /** Why the newest message listener stopped, so the screen can say what is wrong. */
     var lastListenerError: Throwable? = null
