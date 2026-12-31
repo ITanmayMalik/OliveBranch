@@ -87,16 +87,16 @@ class PriorityReconciliationWorker(
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: FirebaseAuthInvalidUserException) {
-            revoke(uid, checkpoints, auth)
+        } catch (failure: FirebaseAuthInvalidUserException) {
+            revoke(uid, checkpoints, auth, failure)
         } catch (failure: FirebaseFirestoreException) {
             when (failure.code) {
                 FirebaseFirestoreException.Code.PERMISSION_DENIED,
                 FirebaseFirestoreException.Code.UNAUTHENTICATED -> try {
                     AccountAccessReconciler(auth).reconcile(uid)
                     Result.failure()
-                } catch (_: FirebaseAuthInvalidUserException) {
-                    revoke(uid, checkpoints, auth)
+                } catch (ended: FirebaseAuthInvalidUserException) {
+                    revoke(uid, checkpoints, auth, ended)
                 } catch (_: Exception) {
                     Result.retry()
                 }
@@ -113,40 +113,41 @@ class PriorityReconciliationWorker(
      * Revokes the priority reconciliation worker.
      *
      * @param uid Account whose local data is revoked.
+     * @param failure Why Firebase refused the account.
      */
-    private fun revoke(
+    private suspend fun revoke(
         uid: String,
         checkpoints: SyncCheckpointDataSource,
         auth: FirebaseAuth,
+        failure: FirebaseAuthInvalidUserException,
     ): Result {
         if (auth.currentUser?.uid?.let { it != uid } == true) return Result.success()
         // This phone ended the sessions itself by removing a device. It keeps its data and asks for the password.
         if (com.olive.app.data.account.ThisDevice.reconnectNeeded(applicationContext, uid)) return Result.retry()
-        purgeRevokedAccount(uid, checkpoints)
+        // A disabled account may be waiting to be erased. It can be restored, so then nothing is removed.
+        if (failure.errorCode == "ERROR_USER_DISABLED") {
+            val state = LockedAccounts.state(uid)
+            if (state != AccountLockState.ERASED && state != AccountLockState.DISABLED) {
+                keepLockedAccount(uid, auth)
+                return Result.success()
+            }
+        }
+        removeAccountData(applicationContext, uid, checkpoints)
+        LockedAccounts.forget(applicationContext, uid)
         if (auth.currentUser?.uid == uid) auth.signOut()
         AccountRevocationEvents.publish(uid)
         return Result.success()
     }
 
-    /**
-     * Purges revoked account.
-     *
-     * @param uid Account whose local data is removed after revocation.
-     */
-    private fun purgeRevokedAccount(uid: String, checkpoints: SyncCheckpointDataSource) {
-        com.olive.app.data.emergency.EmergencyAlertWorker.forget(applicationContext)
-        MessageOutboxStore(applicationContext).purge(uid)
-        ChatCacheStore(applicationContext).purge(uid)
-        DocumentIndexStore(applicationContext).purge(uid)
-        OfflineMediaCache(applicationContext).purge(uid)
-        SafetyPlanStore(applicationContext, false).purge(uid)
-        SafetyAccessIndexStore(applicationContext).purge(uid)
-        ProfilePhotoStore(applicationContext).remove(uid)
-        checkpoints.purge(uid)
+    // Closes the session like a sign-out, but leaves messages, drafts, uploads, documents and alerts on the phone.
+    private fun keepLockedAccount(uid: String, auth: FirebaseAuth) {
+        LockedAccounts.remember(applicationContext, uid)
         DeviceStore(
             EncryptedVault(applicationContext, "firebase"),
             EncryptedVault(applicationContext, "firebase-activity"),
         ).forgetDevice(expectedUid = uid)
+        if (auth.currentUser?.uid == uid) auth.signOut()
+        AccountLockEvents.publish(uid)
     }
 
     companion object {
@@ -206,6 +207,28 @@ class PriorityReconciliationWorker(
                 .cancelUniqueWork("olive-priority-reconciliation-$uid")
         }
     }
+}
+
+// Removes everything this phone keeps for an account that cannot come back.
+internal fun removeAccountData(
+    context: Context,
+    uid: String,
+    checkpoints: SyncCheckpointDataSource,
+    forgetAlerts: Boolean = true,
+) {
+    if (forgetAlerts) com.olive.app.data.emergency.EmergencyAlertWorker.forget(context)
+    MessageOutboxStore(context).purge(uid)
+    ChatCacheStore(context).purge(uid)
+    DocumentIndexStore(context).purge(uid)
+    OfflineMediaCache(context).purge(uid)
+    SafetyPlanStore(context, false).purge(uid)
+    SafetyAccessIndexStore(context).purge(uid)
+    ProfilePhotoStore(context).remove(uid)
+    checkpoints.purge(uid)
+    DeviceStore(
+        EncryptedVault(context, "firebase"),
+        EncryptedVault(context, "firebase-activity"),
+    ).forgetDevice(expectedUid = uid)
 }
 
 // Persists account scoped reconciliation checkpoints in Keystore-protected storage.
@@ -314,6 +337,9 @@ internal object SyncCompletionEvents : UidEventBus(8)
 
 // Closes an active private session after authoritative account revocation.
 internal object AccountRevocationEvents : UidEventBus(1)
+
+// Closes the session of a locked account, whose data stays.
+internal object AccountLockEvents : UidEventBus(1)
 
 internal interface SyncCheckpointDataSource {
     /**

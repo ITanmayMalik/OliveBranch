@@ -109,7 +109,7 @@ test("R2 upload tickets do not sign the checksum of an empty body", async () => 
 test("deployment keeps the existing callable endpoint names", () => {
   const endpoints = require("./index");
   const names = ["friendInviteCurrent", "friendInviteCreate", "friendInviteClaim", "messagingAuthorizePeer",
-    "adminListAccounts", "adminCreateAccount", "adminDeleteAccount", "adminRestoreAccount", "accountDeletionSweep", "createPublicAccount", "syncAccountSummary",
+    "adminListAccounts", "adminCreateAccount", "adminDeleteAccount", "adminRestoreAccount", "accountLockState", "accountDeletionSweep", "createPublicAccount", "syncAccountSummary",
     "opaqueRecoveryBeginRegistration", "opaqueRecoveryFinishRegistration", "opaqueRecoveryBeginUnlock",
     "opaqueRecoveryFinishUnlock", "opaqueRecoveryRotate", "opaqueRecoveryRemove",
     "opaqueRecoveryPrepareRotation", "opaqueRecoveryCompleteRotation",

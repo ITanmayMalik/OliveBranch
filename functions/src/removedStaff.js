@@ -6,7 +6,7 @@ const adminClient = require("./firebaseAdminClient");
 const {auth, db} = adminClient;
 const {roleFromUser} = require("./accountPolicy");
 const {ORGANIZATION_ROLES, deviceAccount, endAccountSessions} = require("./accountSessions");
-const {releaseWork} = require("./accountDeletion").internal;
+const {releaseWork, holdWork} = require("./accountDeletion").internal;
 const {invalidate} = require("./syncInvalidations");
 const {deleteOldAttempts} = require("./organizationSignIn");
 
@@ -23,12 +23,19 @@ function removalReason(user, role) {
   return roleFromUser(user) === role ? "" : "role";
 }
 
+/** True while an admin can still restore the account. */
+async function canBeRestored(uid) {
+  const record = (await db.collection("accountDeletions").doc(uid).get()).data();
+  return Boolean(record?.eraseAt && !record.startedAt);
+}
+
 // The record is written last, so a run that stopped half way is repeated.
-async function takeAccess(uid, reason) {
+async function takeAccess(uid, reason, role) {
   await endAccountSessions(uid, {organization: true, removed: true});
   // Wakes the app of the removed person, so it signs out now. Never blocks the removal.
   await invalidate([uid], "account", [uid]).catch(() => {});
-  await releaseWork(uid, {leaveClosed: reason === "role"});
+  if (reason === "held") await holdWork(uid, role);
+  else await releaseWork(uid, {leaveClosed: reason === "role"});
   await db.collection(ENDED).doc(uid).set({reason, at: Date.now()});
 }
 
@@ -56,10 +63,11 @@ async function sweepRemovedStaff() {
   const ended = new Map((await db.collection(ENDED).get()).docs.map((row) => [row.id, row]));
   for (const row of rows) {
     const uid = row.get("uid"), saved = ended.get(uid);
-    const reason = removalReason(users.get(uid), row.get("role"));
+    let reason = removalReason(users.get(uid), row.get("role"));
     ended.delete(uid);
     try {
-      if (reason && saved?.get("reason") !== reason) await takeAccess(uid, reason);
+      if (reason === "disabled" && await canBeRestored(uid)) reason = "held";
+      if (reason && saved?.get("reason") !== reason) await takeAccess(uid, reason, row.get("role"));
       // An entry of a deletion that is still running belongs to that deletion.
       else if (!reason && saved && saved.get("reason") !== "deleted") await saved.ref.delete();
     } catch (error) {

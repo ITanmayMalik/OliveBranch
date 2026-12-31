@@ -17,6 +17,7 @@ import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
+import com.olive.app.data.sync.LockedAccounts
 import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.UnknownHostException
@@ -77,6 +78,10 @@ internal class EmergencyAlertSender(
             try {
                 withTimeout(ATTEMPT_TIMEOUT_MILLIS) {
                     val user = auth().currentUser
+                    // A locked account was signed out by the server and can be restored, so its alert is not given up.
+                    if (user == null && LockedAccounts.isLocked(context, alert.ownerUid)) {
+                        return@withTimeout EmergencySendResult.Waiting(current)
+                    }
                     // Never send one person's alert from another account, and do not claim to keep trying without one.
                     if (user?.uid != alert.ownerUid) return@withTimeout turnedAway()
                     user.getIdToken(false).await()

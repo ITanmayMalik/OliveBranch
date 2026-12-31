@@ -19,6 +19,9 @@ const {invalidate} = require("./syncInvalidations");
 const LATE_WRITES = 65 * 60_000;
 // How long a deleted account stays locked, so an admin can restore it, before anything is erased.
 const DELETE_DELAY = 7 * 24 * 60 * 60_000;
+const RETRY_GRACE = 24 * 60 * 60_000;
+// Accounts erased in one run, and accounts looked at to choose them.
+const PER_SWEEP = 20, HELD_LIMIT = 500;
 const runtime = {now: () => Date.now()};
 // Names what an unfinished deletion still needs to know. After it, it stays only until late writes are removed.
 const deletionRef = (uid) => db.collection("accountDeletions").doc(uid);
@@ -167,6 +170,18 @@ async function leaveSharedPlans(uid) {
 async function clearAdminAssignments(uid) {
   const escalatedPlans = await db.collection("safetyPlans").where("adminUid", "==", uid).get();
   await runInBatches(escalatedPlans.docs, 10, (snapshot) => snapshot.ref.update({adminUid: "", adminName: ""}));
+}
+
+/**
+ * For staff and admins whose deletion can still be undone. They keep their assignments, so a restore brings them back.
+ * Staff are clocked out, so the people they help are told and can ask for someone else.
+ */
+async function holdWork(uid, role) {
+  await forgetAccount(uid);
+  if (role !== "STAFF") return;
+  const staff = db.collection("safetyStaff").doc(uid);
+  const clockedOutAt = (await staff.get()).data()?.clockedOutAt || Date.now();
+  await staff.set({available: false, clockedOutAt}, {merge: true});
 }
 
 /** Hands on the open work of somebody who may no longer do it. The account itself stays. */
@@ -406,19 +421,33 @@ async function scheduleDeletion(uid, {target, usernames, role, callerUid, saved}
     if (!saved) await deletionRef(uid).delete();
     throw error;
   }
-  await closeSessions(uid, role);
+  if (ORGANIZATION_ROLES.includes(role)) await closeSessions(uid, role);
+  // Others keep their sign-in, which the disabled account cannot use. Revoking it would make a phone that was offline
+  // until after a restore remove its data.
+  else await invalidate([uid], "account", [uid]).catch(() => {});
   return record.eraseAt;
+}
+
+/** Undoes the lock. An account that was already disabled before the request stays disabled. */
+async function unlock(uid, record) {
+  if (!record.wasDisabled) await auth.updateUser(uid, {disabled: false});
+  if (ORGANIZATION_ROLES.includes(record.role)) await db.collection("endedAccounts").doc(uid).delete();
+  await deletionRef(uid).delete();
+  await invalidate([uid], "account", [uid]).catch(() => {});
 }
 
 // Erases the accounts whose wait is over. An open emergency keeps the account until it is resolved.
 async function eraseDueAccounts() {
-  const due = await db.collection("accountDeletions").where("eraseAt", "<=", runtime.now()).limit(20).get();
+  const due = await db.collection("accountDeletions").where("eraseAt", "<=", runtime.now()).limit(HELD_LIMIT).get();
+  // The least recently tried first, so accounts that have to wait never block the ones behind them.
+  const rows = [...due.docs].sort((a, b) => (a.data().triedAt || 0) - (b.data().triedAt || 0)).slice(0, PER_SWEEP);
   // One at a time, because one account with many files can take minutes.
-  for (const row of due.docs) {
+  for (const row of rows) {
     const uid = row.id;
     try {
+      await row.ref.update({triedAt: runtime.now()});
       if (await hasOpenEmergency(uid)) continue;
-      const rows = await db.collection("accountDirectory").where("uid", "==", uid).get();
+      const directory = await db.collection("accountDirectory").where("uid", "==", uid).get();
       const target = await findUser(uid);
       // Claimed in one step, so a restore and an erasure never both happen.
       const record = await db.runTransaction(async (transaction) => {
@@ -429,8 +458,15 @@ async function eraseDueAccounts() {
       });
       if (!record) continue;
       const {usernames, role, startedBy} = record;
-      if (usernames.some((username) => protectedAccount(target, username)) ||
-          rows.docs.some((entry) => entry.get("protected") === true)) continue;
+      const kept = usernames.some((username) => protectedAccount(target, username)) ||
+        directory.docs.some((entry) => entry.get("protected") === true);
+      // Before anything was removed, the deletion is dropped for an account that became protected, or that somebody
+      // enabled again outside the app.
+      if (!record.startedAt && (kept || (target && !target.disabled))) {
+        await unlock(uid, kept ? record : {...record, wasDisabled: true});
+        continue;
+      }
+      if (kept) continue;
       await eraseAccount(uid, {target, usernames, role, callerUid: startedBy, locked: true});
     } catch (error) {
       // The next run tries again. Nothing was removed yet without a start time, so it can still be restored.
@@ -456,12 +492,28 @@ exports.adminRestoreAccount = onCall({enforceAppCheck: true}, async (request) =>
     transaction.update(deletionRef(uid), {restoring: true});
     return data;
   });
-  // An account that was already disabled before the request stays disabled.
-  if (!record.wasDisabled) await auth.updateUser(uid, {disabled: false});
-  if (ORGANIZATION_ROLES.includes(record.role)) await db.collection("endedAccounts").doc(uid).delete();
-  await deletionRef(uid).delete();
-  await invalidate([uid], "account", [uid]).catch(() => {});
+  try {
+    await unlock(uid, record);
+  } catch (error) {
+    // The admin wanted to keep this account, so it is not erased before they had a day to try again.
+    await deletionRef(uid).update({restoring: false, eraseAt: Math.max(record.eraseAt, runtime.now() + RETRY_GRACE)})
+      .catch((failure) => logFailure("account_restore_release_failed", failure));
+    throw error;
+  }
   return {restored: true, uid};
+});
+
+/**
+ * Tells a phone that was turned away whether its account can come back, so it only removes its data when the account
+ * cannot. The phone is signed out by then, and the answer names nobody.
+ */
+exports.accountLockState = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
+  const uid = text(request.data?.uid, 129);
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw new HttpsError("invalid-argument", "This request is not valid.");
+  const [user, record] = await Promise.all([findUser(uid), deletionRef(uid).get()]);
+  if (!user) return {state: "erased"};
+  if (record.data()?.eraseAt) return {state: "locked"};
+  return {state: user.disabled ? "disabled" : "active"};
 });
 
 // Lets an admin delete one non-protected account. It is locked now and erased after the wait. An erasure that
@@ -544,4 +596,4 @@ Object.defineProperty(exports, "_test", {
 });
 
 // Used by other server modules. index.js does not deploy it.
-Object.defineProperty(exports, "internal", {value: {releaseWork}, enumerable: false});
+Object.defineProperty(exports, "internal", {value: {releaseWork, holdWork}, enumerable: false});

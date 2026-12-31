@@ -16,6 +16,7 @@ import com.olive.app.notification.LocalNotificationEventHandler
 import com.olive.app.data.messaging.VoipPushTokenRegistration
 import com.olive.app.data.sync.PriorityReconciliationWorker
 import com.olive.app.data.sync.SyncCheckpointStore
+import com.olive.app.data.sync.AccountLockEvents
 import com.olive.app.data.sync.AccountRevocationEvents
 import com.olive.app.data.safety.SafetyAccessIndexStore
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +47,10 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
     private val cloudCoverSyncMutex = Mutex()
     init {
         runtime.scope.launch {
-            AccountRevocationEvents.events.collect(::closeRevokedAccount)
+            AccountRevocationEvents.events.collect { closeRevokedAccount(it, keepAlerts = false) }
+        }
+        runtime.scope.launch {
+            AccountLockEvents.events.collect { closeRevokedAccount(it, keepAlerts = true) }
         }
     }
 
@@ -54,8 +58,9 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
      * Closes revoked account.
      *
      * @param uid UID of the revoked account to close.
+     * @param keepAlerts True when the account is only locked, so a waiting SOS stays saved.
      */
-    private fun closeRevokedAccount(uid: String) = with(runtime) {
+    private fun closeRevokedAccount(uid: String, keepAlerts: Boolean) = with(runtime) {
         if (enrollment?.uid != uid) return@with
         accountSyncSubscription?.close()
         accountSyncSubscription = null
@@ -63,7 +68,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
         LocalNotificationEventHandler.cancel(application)
         com.olive.app.data.fakecall.FakeCallScheduler.cancel(application)
         com.olive.app.data.checkin.CheckInReminders.forget(application)
-        com.olive.app.data.emergency.EmergencyAlertWorker.forget(application)
+        if (!keepAlerts) com.olive.app.data.emergency.EmergencyAlertWorker.forget(application)
         // A revoked account keeps no call, even one still running behind the cover.
         navigation.quickExit(endCall = true)
         enrollment = null

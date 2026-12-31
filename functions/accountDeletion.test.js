@@ -339,3 +339,69 @@ test("an emergency that is open when the wait ends keeps the account, which can 
   await f.restore();
   assert.equal(f.users.get("target").disabled, false);
 });
+
+test("locking a User keeps their sign-in, so a phone that was offline keeps its data after a restore", async () => {
+  const f = setup();
+  await f.request();
+  assert.deepEqual(f.revoked, []);
+  const staff = setup("STAFF");
+  await staff.request();
+  assert.deepEqual(staff.revoked, ["target"]);
+});
+
+test("a phone learns whether its account can come back", async () => {
+  const f = setup();
+  const state = () => f.api.accountLockState({data: {uid: "target"}});
+  assert.deepEqual(await state(), {state: "active"});
+  await f.request();
+  assert.deepEqual(await state(), {state: "locked"});
+  f.api._test.setNow(() => Date.now() + 2 * f.api._test.DELETE_DELAY);
+  await f.sweep();
+  assert.deepEqual(await state(), {state: "erased"});
+  f.users.set("target", {uid: "target", disabled: true});
+  f.records.delete("accountDeletions/target");
+  assert.deepEqual(await state(), {state: "disabled"});
+});
+
+for (const [name, change] of [
+  ["became protected", (f) => { f.users.get("target").customClaims.protected = true; }],
+  ["was enabled again outside the app", (f) => { f.users.get("target").disabled = false; }],
+]) {
+  test(`an account that ${name} during the wait is unlocked and not erased`, async () => {
+    const f = setup();
+    await f.request();
+    change(f);
+    f.api._test.setNow(() => Date.now() + 2 * f.api._test.DELETE_DELAY);
+    await f.sweep();
+    assert.equal(f.users.get("target").disabled, false);
+    assert.equal(f.records.has("accountDirectory/target_name"), true);
+    assert.equal(f.records.has("accountDeletions/target"), false);
+  });
+}
+
+test("a restore that fails can be repeated, and the account is not erased for a day", async () => {
+  const f = setup();
+  await f.request();
+  let now = Date.now() + 2 * f.api._test.DELETE_DELAY;
+  f.api._test.setNow(() => now);
+  const auth = f.services.auth, update = auth.updateUser;
+  auth.updateUser = async () => { throw new Error("offline"); };
+  await assert.rejects(f.restore(), /offline/);
+  auth.updateUser = update;
+  assert.equal(f.records.get("accountDeletions/target").restoring, false);
+  await f.sweep();
+  assert.equal(f.users.has("target"), true);
+  assert.deepEqual(await f.restore(), {restored: true, uid: "target"});
+});
+
+test("accounts that have to wait do not block the ones behind them", async () => {
+  const f = setup();
+  await f.request();
+  for (let index = 0; index < 20; index++) {
+    f.add({[`accountDeletions/held${index}`]: {eraseAt: 1, restoring: true, usernames: [], role: "USER"}});
+  }
+  f.api._test.setNow(() => Date.now() + 2 * f.api._test.DELETE_DELAY);
+  await f.sweep();
+  await f.sweep();
+  assert.equal(f.users.has("target"), false);
+});

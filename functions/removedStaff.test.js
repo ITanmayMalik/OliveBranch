@@ -163,3 +163,19 @@ test("a person who is removed while a staff member's tickets are handed on does 
   assert.deepEqual(f.records.get(path).participantIds, ["owner"]);
   assert.deepEqual(f.records.get(path).roomKeys, {owner: "k"});
 });
+
+test("a locked staff member keeps their assignments, is clocked out, and has them again after a restore", async () => {
+  const f = setup();
+  f.setCaller({uid: "admin", role: "ADMIN"});
+  const api = f.load("accountDeletion");
+  await api.adminDeleteAccount({auth: {uid: "admin"}, data: {uid: "staff", confirmUsername: "staff_name"}});
+  await f.sweep(); await f.sweep();
+  assert.equal(f.records.get("conversations/open").staffUid, "staff");
+  assert.equal(f.records.get("safetyPlans/owner").staffUid, "staff");
+  assert.equal(f.records.get("safetyStaff/staff").available, false);
+  assert.ok(f.records.get("safetyStaff/staff").clockedOutAt);
+  await api.adminRestoreAccount({auth: {uid: "admin"}, data: {uid: "staff"}});
+  await f.sweep();
+  assert.deepEqual(f.records.get("conversations/open").participantIds, ["owner", "staff"]);
+  assert.equal(f.records.has("endedAccounts/staff"), false);
+});
