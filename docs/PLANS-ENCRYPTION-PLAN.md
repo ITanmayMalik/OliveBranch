@@ -2,7 +2,7 @@
 
 Goal (owner decision): the server cannot read safety plans or the private parts of profiles, including the abuser's name and the home address. Locations stay readable so SOS and staff maps keep working.
 
-Status: preparation and safety-plan readers only. **Nothing writes encrypted data, so plans and profiles are still readable by the server.** The Android changes have not been compiled or run here. No rules changed and nothing is deployed.
+Status: safety-plan readers and the plan copy sent with SOS. **Plans and profiles themselves are still stored readable by the server.** The Android changes have not been compiled or run here. No rules changed and nothing is deployed.
 
 ## Owner decisions
 
@@ -16,14 +16,26 @@ SOS must never wait for or fail because of encryption or sharing. Readable copie
 ## Built
 
 - Section format: `web/src/services/SafetyPlanSeal.ts` and `SafetyPlanSeal.kt`, with the shared fixture `app/src/test/resources/safety-plan-seal-v1.json`. A sealed field value is `{"oliveSealed":1,"payload":base64(IV and AES-GCM text),"keys":{uid: account-keyset wrapper}}`, bound to the owner and section.
+- SOS copy: when `sosPlanCopy` is on, `emergencyStart` asks the phone or browser for a copy of the plan. It is queued apart from the alert, encrypted for the admins who can open the report (same envelope, bound to `emergency_<id>`), and stored by `emergencyPlanShare` in `emergencyPlanCopies/{id}`. `emergencyPlanCopy` gives it to an admin only while the emergency is open and lists the opening in the owner's plan log. Sections the device could not open are named, not shown empty. Account deletion removes copies of resolved emergencies.
 - Server: sealed values may be up to 32000 characters and are never merged or parsed. Documents sections publish `attachmentIds` for file grants. Older sections publish `empty`. Readable text never replaces sealed text; it is returned as a conflict.
 - Android and web readers: open a sealed section with the account keys and show it read only. One that cannot be opened is marked, never shown as empty and never written over. Android keeps opened text in its encrypted store.
 
 Deploy order: Functions, then Android, then web.
 
+## Server switches
+
+Set by hand in the Firestore document `serverSettings/encryption`. Both are off when missing.
+
+| Field | Effect | Turn on |
+| --- | --- | --- |
+| `sosPlanCopy` | Phones and browsers send the plan copy with SOS | After Functions, Android and web are deployed |
+| `endAdminPlanRead` | An admin who is not assigned can no longer open a plan | After `sosPlanCopy` works and the new apps are widely installed. An older app sends no copy, so admins then see no plan for that person |
+
+Before turning on `sosPlanCopy`, update the text that tells people who can read their plan (`plan_access_who` and the web plan access panel). An admin assigned to an escalated consultation still reads and edits, like assigned staff.
+
 ## Choices made until the owner says otherwise
 
-- Today's admin emergency reading stays until SOS sharing exists.
+- Recipient public keys are taken from the server as they are. Pinning a known key and warning on a change is not built.
 - Plan owner and safe contact display names stay readable, and an emergency read still returns the owner's name. Decision 3 may require changing this.
 - The admin form keeps its abuser and situation inputs.
 - An account without password recovery stays on readable data.
@@ -32,7 +44,7 @@ Deploy order: Functions, then Android, then web.
 
 In this order. None of the writers may ship before the Android readers are widely installed.
 
-1. SOS sharing of a plan copy to admins, queued separately from the alert. Then remove standing admin reading. It must ship before any plan is sealed, or admins lose emergency reading.
+1. Built, behind the switches above. Both must be on before any plan is sealed, or admins lose emergency reading.
 2. Profile readers and writers for `encryptedPrivate`, and questionnaire answers. Encrypt activity history values.
 3. Plan writers on both platforms: wrapping to each reader, re-wrapping on assignment and sharing, client-side merging (web has none), publishing `attachmentIds` and `empty`, and resolving conflicts in sealed sections.
 4. Verified conversion, the 30 day receipts and cleanup (switch off), then refusing readable writes.
