@@ -100,6 +100,30 @@ describe("encrypted private entries", () => {
     expect(await loadEntries(files, uid, null, null)).toEqual({ entries: [], locked: 1 });
   });
 
+  it("encrypts a new note while locked when the password has opened this key before", async () => {
+    const { keyset, directory } = await account();
+    const { data, files } = memory();
+    await expect(saveEntry(files, uid, entry("sealed while locked"), null, directory)).resolves.toBe(true);
+    expect([...data.keys()]).toEqual([SEALED]);
+    expect(text(data.get(SEALED)!.bytes)).not.toContain("sealed while locked");
+    expect(await loadEntries(files, uid, null, null)).toEqual({ entries: [], locked: 1 });
+    expect((await loadEntries(files, uid, keyset, directory)).entries).toEqual([entry("sealed while locked")]);
+  });
+
+  it("keeps the readable form for an edit, and when a locked encrypted save fails", async () => {
+    const { directory } = await account();
+    const { data, files, put } = memory();
+    await put("history/private_entries", entry("old"));
+    await expect(saveEntry(files, uid, entry("edit", 2), null, directory)).resolves.toBe(false);
+    expect([...data.keys()]).toEqual([LEGACY]);
+    data.clear();
+    const write = files.write;
+    files.write = (folder, name, bytes) =>
+      write(folder, name, folder === "encrypted_entries" ? bytes.slice(0, 40) : bytes);
+    await expect(saveEntry(files, uid, entry("must survive"), null, directory)).resolves.toBe(false);
+    expect(text(data.get(LEGACY)!.bytes)).toContain("must survive");
+  });
+
   it("clears the text from the readable copy on permanent deletion", async () => {
     const { keyset, directory } = await account();
     const { data, files, put } = memory();

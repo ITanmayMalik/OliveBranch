@@ -41,11 +41,32 @@ export const cloudMode = Boolean(
 type Cloud = typeof import("./FirebaseClient");
 let cloud: Cloud | null = null;
 let unlockedAccountKeyset: UnlockedAccountKeyset | null = null;
+// Names the account key that password recovery has opened here. It holds no key material.
+const provenKey = (uid: string) => `olive.recoveryProven:${uid}`;
 
 /** Keeps non-extractable recovery keys in this tab only and binds them to one signed-in account. */
 export const accountKeysetSession = {
   install(keyset: UnlockedAccountKeyset) {
     unlockedAccountKeyset = keyset;
+    try {
+      localStorage.setItem(provenKey(keyset.accountId), `${keyset.keyId}:${keyset.epoch}`);
+    } catch {
+      // Without storage, notes saved after a reload stay readable until the next unlock.
+    }
+  },
+  proven(uid: string): string | null {
+    try {
+      return localStorage.getItem(provenKey(uid));
+    } catch {
+      return null;
+    }
+  },
+  forget(uid: string) {
+    try {
+      localStorage.removeItem(provenKey(uid));
+    } catch {
+      // Nothing was stored.
+    }
   },
   current(uid: string) {
     return unlockedAccountKeyset?.accountId === uid ? unlockedAccountKeyset : null;
@@ -529,7 +550,9 @@ export class Accounts {
       try {
         await (await import("./BrowserAccountKeysetRecovery")).prepareRecoveryAtSignIn(user.uid, password);
       } catch {
-        // The recovery card shows the state and lets the person try again.
+        // The recovery card shows the state and lets the person try again. Until the password opens
+        // the key again, new notes are not encrypted to it.
+        accountKeysetSession.forget(user.uid);
       }
       const db = await database;
       const saved = await db.get("accounts", `CLOUD:${user.uid}`);
@@ -551,6 +574,8 @@ export class Accounts {
   }
   /** Entries that exist only in encrypted form and cannot be opened in this tab. */
   lockedEntries = 0;
+  // Notes encrypted while the keys were locked, kept in memory so this tab can still show them.
+  private sealedHere = new Map<string, Entry>();
   async load(): Promise<{ profile: Profile | null; history: History }> {
     const { identity, raw } = this.active();
     // Only local demo accounts keep their profile and history in this browser.
@@ -598,8 +623,12 @@ export class Accounts {
       if (category === "private_entries") {
         const { files, directory } = await entryCloud(identity.uid);
         const loaded = await loadEntries(files, identity.uid, accountKeysetSession.current(identity.uid), directory);
-        this.lockedEntries = loaded.locked;
-        history.private_entries = loaded.entries.map((row) => purgeEntry(row as unknown as Entry));
+        const read = new Set(loaded.entries.map((row) => row.id));
+        const unread = [...this.sealedHere.values()].filter((entry) => !read.has(entry.id));
+        this.lockedEntries = Math.max(0, loaded.locked - unread.length);
+        history.private_entries = [...unread, ...(loaded.entries as unknown as Entry[])].map((entry) =>
+          purgeEntry(entry),
+        );
         continue;
       }
       const listing = await listAll(
@@ -734,6 +763,7 @@ export class Accounts {
     this.raw = null;
     this.identity = null;
     this.lastReadProfile = null;
+    this.sealedHere.clear();
     accountKeysetSession.clear();
   }
   async saveProfile(profile: Profile) {
@@ -804,7 +834,9 @@ export class Accounts {
       if (cloudMode) {
         if (category === "private_entries") {
           const { files, directory } = await entryCloud(identity.uid);
-          await saveEntry(files, identity.uid, record as Entry, accountKeysetSession.current(identity.uid), directory);
+          const entry = record as Entry;
+          if (await saveEntry(files, identity.uid, entry, accountKeysetSession.current(identity.uid), directory))
+            this.sealedHere.set(entry.id, entry);
           await notifyAccountChanged(identity.uid);
           return;
         }

@@ -1,6 +1,6 @@
 # Item 27 — encrypt notes and incidents
 
-Status: implemented in code, not deployed. Android changes have not been compiled or run. Stages 1 to 5 exist; stage 6 (final cutoff) is not implemented or enabled.
+Status: implemented in code, not deployed. CI compiled the first Android version; later CI compiled the first Android version; later Android changes have not been compiled or run. Stages 1 to 5 exist; stage 6 (final cutoff) is not implemented or enabled.
 
 ## Owner decisions
 
@@ -10,6 +10,8 @@ Recovery uses the account password and is set up at sign-in; there is no printed
 
 - Encrypted entries: `accounts/{uid}/encrypted_entries/{id}.json`. Format in `PrivateEntryStore.ts` and `PrivateEntryEnvelope.kt`.
 - If recovery cannot be set up or unlocked, a new note is saved in the old readable form and converted later. An entry that already has an encrypted copy cannot be changed until it is unlocked.
+- Web: after a reload the keys are locked. If the account password has opened the current account key in this browser before, a new note is encrypted to that key; the tab keeps showing it until it is locked or reloaded, then it counts as locked until unlocked.
+- Android: signing in with the password restores the phone's copy of the recovery key, which sign-out removes.
 - Receipts: `accounts/{uid}/entry_receipts/{id}.{readable object generation}.json`. The server's upload time starts the 30 days.
 - Cleanup: `privateEntryCleanup` runs daily and does nothing until the Firestore document `system/privateEntryCleanup` has `enabled: true`. Set it only after the Android release with encrypted readers is out, because older apps cannot see notes whose readable copy is gone.
 - Deploy order: Storage rules, then Functions, then web and Android.

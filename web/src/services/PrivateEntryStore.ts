@@ -199,8 +199,10 @@ export async function loadEntries(
 }
 
 /**
- * Saves one entry. Without unlocked account keys a new entry is still saved, in the readable form used
- * before, and converted at a later sign-in. An entry that already has an encrypted copy needs the keys.
+ * Saves one entry. An entry that already has an encrypted copy needs the unlocked account keys. While
+ * they are locked, a directory is passed only when the account password has opened this key before, and
+ * a new entry is then encrypted to it. Otherwise the entry is saved in the readable form used before and
+ * converted at a later sign-in. Answers true when the entry was saved but cannot be read back here.
  */
 export async function saveEntry(
   files: EntryFiles,
@@ -208,7 +210,7 @@ export async function saveEntry(
   entry: Entry,
   keyset: UnlockedAccountKeyset | null,
   directory: unknown,
-): Promise<void> {
+): Promise<boolean> {
   const name = `${entry.id}.json`;
   const plain = new TextEncoder().encode(JSON.stringify(entry, null, 2));
   const stored = JSON.parse(JSON.stringify(entry)) as Stored;
@@ -217,12 +219,23 @@ export async function saveEntry(
     // A permanent deletion must also clear the text from a readable copy that still exists.
     if (entry.purgedAt && (await files.generation(LEGACY, name)))
       await files.write(LEGACY, name, plain);
-    return;
+    return false;
   }
   if (await files.generation(ENCRYPTED, name)) {
     // Automatic cleanup of old trash waits until the keys are unlocked.
-    if (entry.purgedAt) return;
+    if (entry.purgedAt) return false;
     throw new Error("Unlock your encrypted notes with your account password, then try again.");
   }
+  if (directory && !(await files.generation(LEGACY, name))) {
+    try {
+      const sealed = await sealEntry(uid, stored, directory);
+      await files.write(ENCRYPTED, name, sealed);
+      if (toBase64((await files.read(ENCRYPTED, name)) ?? new Uint8Array()) === toBase64(sealed))
+        return true;
+    } catch {
+      // Keeping the note comes first, so a failed encrypted save falls back to the readable form.
+    }
+  }
   await files.write(LEGACY, name, plain);
+  return false;
 }

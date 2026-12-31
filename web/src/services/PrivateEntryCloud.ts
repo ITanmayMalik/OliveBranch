@@ -9,9 +9,17 @@ export async function entryCloud(uid: string): Promise<{ files: EntryFiles; dire
     ref(storage, `accounts/${uid}/${folder}${name ? `/${name}` : ""}`);
   const missing = (error: unknown) => (error as { code?: string }).code === "storage/object-not-found";
   let directory: unknown = null;
-  if (accountKeysetSession.current(uid)) {
+  const unlocked = accountKeysetSession.current(uid);
+  const proven = unlocked ? null : accountKeysetSession.proven(uid);
+  if (unlocked || proven) {
     const { doc, getDoc } = await import("firebase/firestore");
-    directory = (await getDoc(doc(db, "accountKeyDirectories", uid))).data() ?? null;
+    try {
+      const found = (await getDoc(doc(db, "accountKeyDirectories", uid))).data();
+      // While locked, only the exact key the account password has opened may receive a new note.
+      if (found && (unlocked || `${found.keyId}:${found.epoch}` === proven)) directory = found;
+    } catch (error) {
+      if (unlocked) throw error;
+    }
   }
   return {
     directory,
