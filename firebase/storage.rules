@@ -33,11 +33,27 @@ service firebase.storage {
     }
 
     // Keep this path aligned with FirebaseAccountRepository.profileObject and its tests; each profile belongs to its owner.
+    // Encrypted private fields (serverSettings/encryption). The rules see only metadata, never the content.
+    // baseGeneration: the writer read this version, so it must not replace a newer one.
+    function currentBase() {
+      return resource == null || request.resource.metadata == null
+        || !('baseGeneration' in request.resource.metadata)
+        || request.resource.metadata.baseGeneration == string(resource.generation);
+    }
+
+    // 'locked' is written when readable fields were removed and serverSettings/encryption refuseReadable is on,
+    // so an older app may not put them back. Kept in metadata: these rules have no Firestore lookups to spare.
+    function keepsReadableRemoved() {
+      return resource == null || resource.metadata == null || resource.metadata.get('sealed', '') != 'locked'
+        || (request.resource.metadata != null && request.resource.metadata.get('sealed', '') in ['clean', 'locked']);
+    }
+
     match /accounts/{uid}/profile.json {
       allow read: if owner(uid) && sessionNotEnded();
       allow create, update: if owner(uid) && sessionNotEnded() && (resource == null || unlocked())
         && request.resource.size <= 64 * 1024
-        && request.resource.contentType == 'application/json';
+        && request.resource.contentType == 'application/json'
+        && currentBase() && keepsReadableRemoved();
       allow delete: if owner(uid) && sessionNotEnded() && unlocked();
     }
 

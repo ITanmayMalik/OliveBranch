@@ -43,6 +43,7 @@ for (const [name, handler] of Object.entries(emergencies)) {
 }
 Object.assign(exports, require("./src/emergencyResponse"));
 Object.assign(exports, require("./src/emergencyPlanCopy"));
+exports.encryptionSwitches = require("./src/encryptionSettings").encryptionSwitches;
 const staffLocation = require("./src/staffLocation");
 exports.emergencyLocationAccess = staffLocation.emergencyLocationAccess;
 exports.staffLocationCleanup = staffLocation.staffLocationCleanup;
