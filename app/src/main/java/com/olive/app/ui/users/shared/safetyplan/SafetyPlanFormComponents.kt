@@ -233,6 +233,9 @@ internal fun SafetyChecklistSection(
     suggestions: List<String> = emptyList(),
 ) {
     val field = plan.fields[fieldKey] ?: return
+    // Encrypted sections can be read here but not changed yet.
+    val canEdit = editable && !field.sealed
+    val canAttach = attachmentsEditable && !field.sealed
     val items = remember(field.value) { readSafetyChecklist(field.value) }
     val section = fieldKey.substringAfter('_')
     val title = stringResource(safetySectionLabel(section))
@@ -312,7 +315,12 @@ internal fun SafetyChecklistSection(
                 verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
                 // The prompt is only for an unanswered section.
-                safetySectionHint(section)?.takeIf { items.none { item -> item.text.isNotBlank() } }?.let {
+                if (field.sealed) Text(
+                    stringResource(if (field.locked) R.string.safety_section_locked else R.string.safety_section_read_only),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Ink,
+                )
+                safetySectionHint(section)?.takeIf { !field.locked && items.none { item -> item.text.isNotBlank() } }?.let {
                     Text(
                         stringResource(it),
                         style = MaterialTheme.typography.bodySmall,
@@ -322,7 +330,7 @@ internal fun SafetyChecklistSection(
                 if (section == "contacts") SafetyPlanContactPicker(
                     items,
                     contacts,
-                    contactsEditable,
+                    contactsEditable && !field.sealed,
                     update,
                     onContactsChange,
                 )
@@ -331,7 +339,7 @@ internal fun SafetyChecklistSection(
                     val upload = stringResource(R.string.safety_document_upload_hint)
                     SafetyHelpLine(
                         text = stringResource(R.string.plan4_documents_hint),
-                        detail = if (attachmentsEditable) "$hint\n$upload" else hint,
+                        detail = if (canAttach) "$hint\n$upload" else hint,
                     )
                 }
                 if (section != "contacts") items.forEachIndexed { index, item ->
@@ -340,7 +348,7 @@ internal fun SafetyChecklistSection(
                             item = item,
                             sectionKey = fieldKey,
                             index = index,
-                            editable = editable,
+                            editable = canEdit,
                             onChecked = { checked ->
                                 update(items.map { if (it.id == item.id) it.copy(checked = checked) else it })
                                 onSyncNow()
@@ -354,7 +362,7 @@ internal fun SafetyChecklistSection(
                                 onSyncNow()
                             },
                             attachments = safetyChecklistAttachments(fieldKey, item, documents),
-                            attachmentsEditable = attachmentsEditable,
+                            attachmentsEditable = canAttach,
                             onOpenAttachment = onOpenDocument,
                             onRemoveAttachment = { document ->
                                 update(
@@ -372,7 +380,7 @@ internal fun SafetyChecklistSection(
                         )
                     }
                 }
-                if (section != "contacts" && editable) {
+                if (section != "contacts" && canEdit) {
                     val addDescription = stringResource(R.string.safety_add_to_section, title)
                     OliveFilledTonalButton(
                         onClick = {
@@ -401,7 +409,7 @@ internal fun SafetyChecklistSection(
         }
     } }
     val openItem = items.firstOrNull { it.id == openItemId }
-    if (editable && openItem != null) SafetyAnswerSheet(
+    if (canEdit && openItem != null) SafetyAnswerSheet(
         section = title,
         question = safetySectionHint(section)?.let { stringResource(it) } ?: title,
         icon = icon,

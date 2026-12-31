@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="safety_section_locked">Esta sección está cifrada y no se puede abrir en este teléfono. No se ha borrado nada, y el texto que se muestra puede estar desactualizado. Vuelve a iniciar sesión con la contraseña de tu cuenta para abrirla.</string>
+    <string name="safety_section_read_only">Esta sección está cifrada. Puedes leerla aquí, pero no cambiarla en esta versión.</string>
+</resources>

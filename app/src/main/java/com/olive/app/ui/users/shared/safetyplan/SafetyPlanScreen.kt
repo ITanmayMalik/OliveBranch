@@ -217,7 +217,7 @@ internal fun SafetyPlanScreen(
     val completeLabel = stringResource(R.string.safety_conflict_complete)
     if (session.accountRole == AccountRole.USER && plan != null) {
         val conflict = plan.fields.entries.firstOrNull {
-            it.value.conflictRevision != null || it.key in plan.pendingConflicts
+            !it.value.sealed && (it.value.conflictRevision != null || it.key in plan.pendingConflicts)
         }
         if (conflict != null) {
             val (key, field) = conflict
@@ -230,7 +230,7 @@ internal fun SafetyPlanScreen(
     var olderOpen by rememberSaveable(ownerUid, backup) { mutableStateOf(false) }
     val older = plan?.fields.orEmpty().filter { (key, field) ->
         !oneSection && key.startsWith("${prefix}_") && key.substringAfter('_') !in SAFETY_CHECKLIST_SECTIONS &&
-                (readSafetyChecklist(field.value).isNotEmpty() || field.conflictRevision != null)
+                (field.locked || readSafetyChecklist(field.value).isNotEmpty() || field.conflictRevision != null)
     }
     // Return to the top when switching between primary and backup plans.
     LaunchedEffect(backup) { state.scrollToItem(0) }

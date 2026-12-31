@@ -530,6 +530,8 @@ internal data class SafetyField(
     val writerId: String? = null, val writerUid: String? = null,
     val clientSequence: Long = 0,
     val baseValue: String? = null,
+    // Stored encrypted, so read only here. Locked: not readable here, and the value is not the current text.
+    val sealed: Boolean = false, val locked: Boolean = false,
 ) {
     /**
      * Safety. Converts this record into JSON.
@@ -622,6 +624,8 @@ internal fun mergeSafetyPlan(
         // Chooses the newer safety plan value when phone and cloud edits differ.
         when {
             cloud.revision < local.revision -> local
+            // Keeps text opened earlier when this phone cannot open the newer encrypted copy, and any unsent draft.
+            cloud.locked -> if (local.mutationId == null) cloud.copy(value = local.value) else local
             local.mutationId == null -> cloud.copy(mutationId = null)
             local.mutationId == cloud.mutationId -> cloud.copy(mutationId = null)
             local.mutationId == remote.pendingConflicts[key]?.mutationId -> cloud.copy(mutationId = null)
