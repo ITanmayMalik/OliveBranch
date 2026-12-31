@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   rows: new Map<string, unknown>(),
   callable: vi.fn(),
   upload: vi.fn(),
+  sharePlan: vi.fn(),
   rtdbSet: vi.fn(),
   user: "one" as string | null,
   brokenStore: false,
@@ -52,6 +53,7 @@ vi.mock("./AccountService", () => ({
   }),
 }));
 vi.mock("./MediaService", () => ({ uploadEmergencyReportPdf: (...args: unknown[]) => mocks.upload(...args) }));
+vi.mock("./EmergencyPlanCopy", () => ({ shareEmergencyPlanCopy: (...args: unknown[]) => mocks.sharePlan(...args) }));
 vi.mock("firebase/firestore", () => ({ collection: vi.fn(), onSnapshot: vi.fn() }));
 vi.mock("firebase/database", () => ({ ref: vi.fn(), onValue: vi.fn(), set: (...args: unknown[]) => mocks.rtdbSet(...args) }));
 vi.mock("firebase/functions", () => ({
@@ -125,6 +127,15 @@ describe("pending emergency alerts", () => {
     expect(starts()).toHaveLength(2);
     expect(stored()).toBeUndefined();
     expect(status).toBeNull();
+  });
+
+  it("keeps trying the plan copy after the alert arrived, without sending the report twice", async () => {
+    mocks.callable.mockImplementation(async () => ({ data: { recipients: [], adminCount: 2, planCopy: true } }));
+    mocks.sharePlan.mockRejectedValueOnce(new Error("offline")).mockResolvedValue(true);
+    expect(await sendEmergency(material())).toMatchObject({ alert: "sent" });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(mocks.sharePlan).toHaveBeenCalledTimes(2);
+    expect(mocks.upload).toHaveBeenCalledTimes(1);
   });
 
   it("calls an offline failure not sent", async () => {

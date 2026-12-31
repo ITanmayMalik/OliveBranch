@@ -20,6 +20,8 @@ export interface PendingEmergency {
   adminCount?: number;
   location: "pending" | "sent" | "unavailable" | "failed";
   pdf: "pending" | "sent" | "failed";
+  // The safety plan copy for administrators. Left out when the server does not ask for one.
+  plan?: "pending" | "sent" | "failed";
 }
 
 export interface SosStatus {
@@ -184,7 +186,7 @@ async function attempt(uid: string, id: string, manual: boolean, given?: Emergen
   const material = given ?? state.material?.();
   const needsLocation = record.location === "pending" || record.location === "failed";
   const needsPdf = record.pdf !== "sent" && Boolean(material);
-  if (record.alert === "sent" && !needsLocation && !needsPdf) return publish(uid);
+  if (record.alert === "sent" && !needsLocation && !needsPdf && !needsPlan(record)) return publish(uid);
 
   const progress = async (step: EmergencyProgress) => {
     if (step.alert === "sending") {
@@ -206,12 +208,16 @@ async function attempt(uid: string, id: string, manual: boolean, given?: Emergen
       return publish(uid);
     }
     const patch: Partial<PendingEmergency> = {};
-    if (step.alert === "sent") Object.assign(patch, { alert: "sent", adminCount: step.adminCount });
+    if (step.alert === "sent") {
+      const plan = step.planCopy ? (state.record?.plan === "sent" ? "sent" : "pending") : undefined;
+      Object.assign(patch, { alert: "sent", adminCount: step.adminCount, plan });
+    }
+    if (step.plan) patch.plan = step.plan;
     if (step.location) patch.location = step.location;
     if (step.pdf) patch.pdf = step.pdf;
     await update(uid, id, patch);
     // A location answer can arrive after the rest of the attempt has finished.
-    if (step.location) await finish(uid, id);
+    if (step.location || step.plan) await finish(uid, id);
   };
 
   try {
@@ -223,6 +229,7 @@ async function attempt(uid: string, id: string, manual: boolean, given?: Emergen
       stillOpen: material?.stillOpen ?? (() => false),
       emergencyId: id,
       locationSent: !needsLocation,
+      planSent: record.plan === "sent",
       onProgress: progress,
     });
   } catch (error) {
@@ -236,11 +243,13 @@ async function attempt(uid: string, id: string, manual: boolean, given?: Emergen
   await finish(uid, id);
 }
 
+const needsPlan = (record: PendingEmergency) => record.plan === "pending" || record.plan === "failed";
+
 // Forgets an alert once every step is done. The last status stays on screen.
 async function finish(uid: string, id: string) {
   const record = account(uid).record;
   if (record?.id !== id) return;
-  if (record.alert === "sent" && record.pdf === "sent" &&
+  if (record.alert === "sent" && record.pdf === "sent" && !needsPlan(record) &&
     (record.location === "sent" || record.location === "unavailable")) {
     publish(uid);
     await remove(uid);
@@ -255,7 +264,7 @@ function schedule(uid: string) {
   publish(uid);
   if (!record || record.refused) return;
   const needed = record.alert === "pending" || record.location === "pending" ||
-    record.location === "failed" || (record.pdf !== "sent" && Boolean(state.material));
+    record.location === "failed" || needsPlan(record) || (record.pdf !== "sent" && Boolean(state.material));
   if (!needed || expired(record)) return;
   const remaining = record.createdAt + SOS_AUTO_SEND_LIMIT_MS - Date.now();
   const delay = retryDelays[Math.min(state.tries++, retryDelays.length - 1)];

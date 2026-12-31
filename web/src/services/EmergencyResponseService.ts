@@ -235,6 +235,9 @@ export interface EmergencyProgress {
   closed?: boolean;
   location?: "sent" | "unavailable" | "failed";
   pdf?: "sent" | "failed";
+  // Whether the server asks for a copy of the safety plan, and later whether it was sent.
+  planCopy?: boolean;
+  plan?: "sent" | "failed";
 }
 
 export async function submitEmergencyAlert({
@@ -245,6 +248,7 @@ export async function submitEmergencyAlert({
   stillOpen = () => true,
   emergencyId: savedId,
   locationSent = false,
+  planSent = false,
   onProgress,
 }: {
   identity: Identity;
@@ -255,13 +259,15 @@ export async function submitEmergencyAlert({
   stillOpen?: () => boolean;
   emergencyId?: string;
   locationSent?: boolean;
+  planSent?: boolean;
   onProgress?: (step: EmergencyProgress) => Promise<void>;
 }): Promise<SubmitEmergencyResult> {
   if (!cloudMode) return { emergencyId: "", locationShared: false, pdfAttached: false };
 
   const emergencyId = savedId ?? crypto.randomUUID();
   const [{ functions, rtdb }, { httpsCallable }] = await Promise.all([firebase(), import("firebase/functions")]);
-  const start = httpsCallable<{ id: string }, { recipients?: EmergencyAdminRecipient[]; adminCount?: number; closed?: boolean }>(functions, "emergencyStart");
+  const start = httpsCallable<{ id: string }, { recipients?: EmergencyAdminRecipient[]; adminCount?: number; closed?: boolean; planCopy?: boolean }>(
+    functions, "emergencyStart");
   await onProgress?.({ alert: "sending" });
   const { data } = await start({ id: emergencyId });
   if (data?.closed === true) {
@@ -271,7 +277,15 @@ export async function submitEmergencyAlert({
   await onProgress?.({
     alert: "sent",
     adminCount: typeof data?.adminCount === "number" ? data.adminCount : undefined,
+    ...(data?.planCopy === true ? { planCopy: true } : {}),
   });
+  // Not waited for, so it can never hold back the location or the report.
+  if (data?.planCopy === true && !planSent) {
+    void import("./EmergencyPlanCopy")
+      .then(({ shareEmergencyPlanCopy }) => shareEmergencyPlanCopy(identity.uid, emergencyId, data.recipients ?? []))
+      .catch(() => false)
+      .then((sent) => onProgress?.({ plan: sent ? "sent" : "failed" }));
+  }
 
   // Only the PDF has a deadline. A late fix still goes to administrators.
   const location = new Promise<EmergencyLocationSnapshot | null>((resolve) => {
