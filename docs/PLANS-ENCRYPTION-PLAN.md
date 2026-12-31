@@ -32,7 +32,7 @@ The emergency PDF does not read the safety plan.
 
 | Field | Server use |
 | --- | --- |
-| `abuserName`, `situation`, `affectedNames`, street lines, postal code, `contacts`, `safetyIntake` | None found. Written once by `createPublicAccount` / `adminCreateAccount` from what was typed (`defaultProfile`) |
+| `abuserName`, `situation`, `affectedNames`, street lines, postal code, `contacts`, `safetyIntake` | None found. `adminCreateAccount` writes what the admin typed (`defaultProfile`). Public sign-up saves the profile from the device |
 | `address.city` | `profileComplete` for users and safe contacts |
 | `fullName`, `dob`, `email`, `phone`, consent, `language`, `coverType`, `username`, `role` | Email sending, staff eligibility and names, account summary, completeness |
 
@@ -67,7 +67,7 @@ Each stage ships and is checked on real phones and browsers before the next star
 
 - Profile: write `abuserName`, `situation`, `affectedNames`, street lines, postal code and coordinates into `encryptedPrivate`. Keep `address.city` readable unless the owner chooses otherwise. Write with a Storage generation precondition so a stale device cannot overwrite a newer envelope.
 - History records: encrypt the values or stop recording them.
-- Account creation: stop sending these fields to `createPublicAccount` and `adminCreateAccount`; the device saves them after sign-in.
+- Admin-created accounts: stop sending these fields to `adminCreateAccount`; the person's device saves them.
 - Plans: move merging from `safetyPlanSync` to the devices, with the server only checking a revision number. Raise the section size limit for ciphertext. Publish a readable list of attachment IDs per documents section so file grants still work. Replace the `olderSections` text check with a flag written by the device.
 - Re-wrap keys when a safe contact, staff member or admin is added. Removing one needs a new key for later writes; it cannot take back what they already saw.
 - Refuse readable writes from old apps for converted accounts.
