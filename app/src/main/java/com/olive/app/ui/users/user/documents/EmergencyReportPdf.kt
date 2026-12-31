@@ -197,6 +197,9 @@ internal object EmergencyReportPdf {
             writer.field("Name", profile.fullName.ifBlank { "Not provided" })
             writer.field("Username", profile.username.ifBlank { "Not provided" })
             writer.field("Date of birth", profile.dob.ifBlank { "Not provided" })
+            if (profile.privateLocked) {
+                writer.field("Encrypted details", "Some profile details could not be opened on this phone")
+            }
             writer.field("Abuser name", profile.abuserName.ifBlank { "Not provided" })
             if (profile.affectedNames.isNotBlank()) {
                 writer.field("Other victims or household members", profile.affectedNames)

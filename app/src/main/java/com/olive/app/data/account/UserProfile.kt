@@ -19,6 +19,8 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -208,8 +210,11 @@ data class UserProfile(
     val emailNotificationsEnabled: Boolean = true,
     val phone: String = "",
     val safetyIntake: SafetyPlanIntake = SafetyPlanIntake(),
-    // Private fields encrypted on a device. This version cannot open them yet, so it only keeps them when saving.
+    // Private fields encrypted on a device (ProfilePrivacy.kt).
     val encryptedPrivate: JsonObject? = null,
+    // Kept on this phone only, never uploaded: some of those fields could not be opened here.
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val privateLocked: Boolean = false,
 ) {
     /** Whether optional emails are sent: there is an address, the person agreed to email, and it is switched on. */
     val emailNotificationsOn: Boolean
@@ -390,6 +395,9 @@ data class AdminAccountDraft(
 // Admin actions go through callable Functions so account deletion and role checks never trust the phone.
 class AdminRepository(private val functions: FirebaseFunctions = FirebaseFunctions.getInstance("northamerica-northeast1")) {
 
+
+    /** With profile encryption on, only the person's own device may write their private details. */
+    suspend fun deviceOnlyProfileFields() = encryptionSwitches(functions)?.encryptProfiles == true
 
     /**
      * Fetches and parses one view from the adminListAccounts callable function.

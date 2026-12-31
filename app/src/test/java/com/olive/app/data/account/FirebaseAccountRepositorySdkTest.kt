@@ -48,6 +48,7 @@ class FirebaseAccountRepositorySdkTest {
                     Tasks.forResult(listing)
                 }
                 "getBytes" -> Tasks.forResult(rows[path] ?: error("Missing synthetic object $path"))
+                "getMetadata" -> Tasks.forResult(mock(StorageMetadata::class.java))
                 "putBytes" -> {
                     val bytes=call.getArgument<ByteArray>(0)
                     uploads+=path to bytes.copyOf()
