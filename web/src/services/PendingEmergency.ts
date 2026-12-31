@@ -17,6 +17,8 @@ export interface PendingEmergency {
   // True once a request may have reached the server, so it cannot be called "not sent".
   attempted: boolean;
   refused?: boolean;
+  // The person tapped the PIN screen's leaf again while this was unsent.
+  again?: boolean;
   adminCount?: number;
   location: "pending" | "sent" | "unavailable" | "failed";
   pdf: "pending" | "sent" | "failed";
@@ -49,6 +51,10 @@ interface Account {
   running: Map<string, Promise<void>>;
   timer?: ReturnType<typeof setTimeout>;
   tries: number;
+  // The latest alert raised from the PIN screen.
+  raised?: { id: string; at: number };
+  // Called once, when the server has accepted that alert.
+  onSent?: () => void;
 }
 
 const accountStates = new Map<string, Account>();
@@ -143,6 +149,10 @@ function publish(uid: string) {
   const state = account(uid);
   if (state.record) state.last = statusOf(state.record);
   state.listeners.forEach((listener) => listener(state.last));
+  if (state.last?.alert !== "sent") return;
+  const { onSent } = state;
+  state.onSent = undefined;
+  onSent?.();
 }
 
 function withLock(name: string, work: () => Promise<void>) {
@@ -204,8 +214,15 @@ async function attempt(uid: string, id: string, manual: boolean, given?: Emergen
     if (step.closed) {
       closed.add(id);
       state.last = null;
+      const { again } = state.record ?? {};
       await remove(uid);
-      return publish(uid);
+      publish(uid);
+      // The new tap joined an alert that was already dealt with, so it needs its own.
+      if (again) {
+        await begin(uid);
+        void run(uid);
+      }
+      return;
     }
     const patch: Partial<PendingEmergency> = {};
     if (step.alert === "sent") {
@@ -297,36 +314,35 @@ export async function sendEmergency(material: EmergencyMaterial): Promise<SosSta
   return state.last!;
 }
 
-export const SOS_CANCEL_MS = 5_000;
+// A second three taps this soon is the same call for help, even if the server already has the first.
+const SOS_REPEAT_MS = 10_000;
 
-// Raises an alert from the PIN screen, where there is no profile or notes. A new one waits a moment so it can be
-// taken back; the returned function does that. An unsent one is joined and tried at once, and returns nothing.
-export async function raiseLockedEmergency(uid: string): Promise<(() => Promise<boolean>) | undefined> {
+// Raises an alert from the PIN screen, where there is no profile or notes. It is saved and sent at once; this
+// resolves once it is saved, without waiting for the server. An unsent one is joined and tried again.
+// `onSent` is called only if the server accepts it, which may be after a later retry.
+export async function raiseLockedEmergency(uid: string, onSent?: () => void): Promise<void> {
   const state = account(uid);
   const saved = await load(uid);
   state.tries = 0;
   if (saved && saved.alert !== "sent" && !saved.refused && !expired(saved)) {
+    state.onSent = onSent;
+    await update(uid, saved.id, { again: true });
+    // An attempt already under way has read the flag or will; otherwise this starts one at once.
     void run(uid);
-    return undefined;
+    return;
   }
+  const { raised, last } = state;
+  if (raised && Date.now() - raised.at < SOS_REPEAT_MS && last?.id === raised.id && last.alert === "sent") return onSent?.();
   const { id } = await begin(uid);
-  const timer = setTimeout(async () => {
-    await run(uid);
+  state.raised = { id, at: Date.now() };
+  state.onSent = onSent;
+  void run(uid).then(async () => {
     // The alert had already been dealt with, so the person's new request needs its own.
     if (closed.has(id)) {
       await begin(uid);
       await run(uid);
     }
-  }, SOS_CANCEL_MS);
-  return async () => {
-    const current = await load(uid);
-    if (current?.id !== id || current.attempted || current.alert === "sent") return false;
-    clearTimeout(timer);
-    await remove(uid);
-    state.last = null;
-    publish(uid);
-    return true;
-  };
+  });
 }
 
 // "Try again" and "Send now": the person asked, so the age limit is restarted.
@@ -363,6 +379,7 @@ export async function discardEmergency(uid: string) {
   await remove(uid);
   const state = account(uid);
   state.last = null;
+  state.onSent = undefined;
   publish(uid);
 }
 
