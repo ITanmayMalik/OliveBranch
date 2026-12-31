@@ -312,3 +312,13 @@ test("choosing someone tells only yes or no, only about connected people, and st
   assert.deepEqual(f.pushes, []);
   assert.deepEqual(f.mails, []);
 });
+
+test("an alert email whose run died is sent by a later try, before the timer gives up", async () => {
+  const f = setup();
+  await f.start();
+  const key = f.load("emailService")._test.logDocId(`check-in:${ID}:contact`);
+  f.records.set(`emailNotificationLogs/${key}`, {status: "sending", claimedAt: Date.now() - 100_000});
+  await f.sweepAt(60);
+  assert.deepEqual(f.mails.map(mail => mail.to), ["contact@example.com"]);
+  assert.equal(f.timer().results.contact, "both");
+});

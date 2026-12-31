@@ -631,3 +631,12 @@ for (const action of ["emergencyTake", "emergencyResolve"]) {
     assert.deepEqual(f.sent().rang, everyone);
   });
 }
+
+test("an alert email whose run died is sent by a later try of the same alert", async () => {
+  const f = setup(["ana"]);
+  await f.start();
+  const key = f.load("emailService")._test.logDocId(`emergency:${id}:2:ana`);
+  f.records.set(`emailNotificationLogs/${key}`, {status: "sending", claimedAt: Date.now() - 100_000});
+  await f.minutes(5);
+  assert.deepEqual(f.sent().mailed, ["ana"]);
+});

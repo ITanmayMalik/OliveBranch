@@ -33,6 +33,12 @@ function _setRuntimeOverrides(overrides = {}) {
   if (typeof overrides.now === "function") runtime.now = overrides.now;
 }
 
+// One failed recipient must not stop the sends to the others. The error still reaches the caller, so it is retried.
+async function settleAll(tasks) {
+  const failed = (await Promise.allSettled(tasks)).find((result) => result.status === "rejected");
+  if (failed) throw failed.reason;
+}
+
 function snapData(snap) {
   if (!snap || snap.exists === false) return null;
   return typeof snap.data === "function" ? snap.data() || null : null;
@@ -104,6 +110,9 @@ async function handleFriendInviteUpdated(event) {
   const ownerUid = text(after.ownerUid, 128);
   const claimedBy = text(after.claimedBy, 128);
   if (!ownerUid || !claimedBy || before.claimedBy || claimedBy === ownerUid) return;
+  // A retry can run long after the claim. A connection that was removed since is not news any more.
+  const friendship = await db.collection("friendships").doc([ownerUid, claimedBy].sort().join("--")).get();
+  if (!friendship.exists) return;
   const recipient = await resolveEmailRecipient(ownerUid, ["USER", "SAFE_CONTACT"]);
   if (!recipient) return;
   const claimantName = await lookupUsername(claimedBy);
@@ -133,8 +142,12 @@ async function handleLiveLocationSessionWritten(event) {
   const sessionId = text(after.sessionId, 64);
   if (!sessionId || sessionId === before?.sessionId) return;
 
+  // A retry can run long after the change, so only a share that is still running is announced, to who sees it now.
+  const current = (await db.collection("liveLocationSessions").doc(ownerUid).get()).data();
+  if (current?.active !== true || current.sessionId !== sessionId) return;
+
   const rawRecipients = [...new Set(
-    (Array.isArray(after.recipientUids) ? after.recipientUids : [])
+    (Array.isArray(current.recipientUids) ? current.recipientUids : [])
       .filter((uid) => typeof uid === "string" && uid && uid !== ownerUid),
   )];
   const friendsSnapshot = await db.collection("friendLists").doc(ownerUid).collection("friends").get();
@@ -143,8 +156,8 @@ async function handleLiveLocationSessionWritten(event) {
   );
   const validatedRecipients = rawRecipients.filter((uid) => friendUids.has(uid));
 
-  const startedAt = Number(after.startedAt) || runtime.now();
-  const expiresAt = Number(after.expiresAt) || 0;
+  const startedAt = Number(current.startedAt) || runtime.now();
+  const expiresAt = Number(current.expiresAt) || 0;
   const durationMs = Math.max(0, expiresAt - startedAt);
   const durationLabel = formatDurationLabel(durationMs);
 
@@ -197,21 +210,21 @@ async function handleLiveLocationSessionWritten(event) {
     })());
   }
 
-  await Promise.all(tasks);
+  await settleAll(tasks);
 
   // Short test shares (e.g. 10 seconds) expire faster than a 1-minute scheduler tick.
   if (durationMs > 0 && durationMs <= SHORT_LOCATION_THRESHOLD_MS) {
     await runtime.delay(Math.max(1_000, Math.floor(durationMs / 2)));
     const sessionRef = db.collection("liveLocationSessions").doc(ownerUid);
     const fresh = await sessionRef.get();
-    const current = fresh.exists ? fresh.data() : null;
+    const latest = fresh.exists ? fresh.data() : null;
     if (
-      current &&
-      current.active === true &&
-      current.sessionId === sessionId &&
-      !current.endingSoonNotified
+      latest &&
+      latest.active === true &&
+      latest.sessionId === sessionId &&
+      !latest.endingSoonNotified
     ) {
-      await sendLocationEndingSoonEmail(ownerUid, current);
+      await sendLocationEndingSoonEmail(ownerUid, latest);
       await sessionRef.set({ endingSoonNotified: true }, { merge: true });
     }
   }
@@ -221,7 +234,7 @@ async function handleLiveLocationSessionWritten(event) {
 async function handleExpiringLocationShares() {
   const now = runtime.now();
   const activeSessions = await db.collection("liveLocationSessions").where("active", "==", true).get();
-  await Promise.all(activeSessions.docs.map(async (docSnapshot) => {
+  await settleAll(activeSessions.docs.map(async (docSnapshot) => {
     const data = docSnapshot.data() || {};
     const ownerUid = docSnapshot.id;
     const startedAt = Number(data.startedAt) || 0;
@@ -245,14 +258,19 @@ async function handleConversationWritten(event) {
   const after = snapData(event.data?.after);
   const conversationId = text(event.params?.conversationId, 300);
   if (!after || after.type !== "SUPPORT" || after.closedAt) return;
+  // A retry can run long after the change. Nobody is told about a ticket that was closed or that they have left since.
+  const current = (await db.collection("conversations").doc(conversationId).get()).data();
+  if (!current || current.closedAt) return;
+  const stillIn = Array.isArray(current.participantIds) ? current.participantIds : [];
 
-  const participantIds = Array.isArray(after.participantIds) ? after.participantIds : [];
+  const participantIds = (Array.isArray(after.participantIds) ? after.participantIds : [])
+    .filter((uid) => stillIn.includes(uid));
   const beforeParticipants = new Set(Array.isArray(before.participantIds) ? before.participantIds : []);
   const { typeLabel, ticketLabel } = ticketMetadata(after);
   const tasks = [];
 
   // a) Staff: new ticket assigned + ticket type
-  if (after.staffUid && after.staffUid !== before.staffUid && participantIds.includes(after.staffUid)) {
+  if (after.staffUid && after.staffUid !== before.staffUid && current.staffUid === after.staffUid && participantIds.includes(after.staffUid)) {
     tasks.push((async () => {
       const staff = await resolveEmailRecipient(after.staffUid, ["STAFF"]);
       if (!staff) return;
@@ -274,7 +292,7 @@ async function handleConversationWritten(event) {
   }
 
   // b) Admin: new escalation ticket assigned
-  if (after.adminUid && after.adminUid !== before.adminUid && participantIds.includes(after.adminUid)) {
+  if (after.adminUid && after.adminUid !== before.adminUid && current.adminUid === after.adminUid && participantIds.includes(after.adminUid)) {
     tasks.push((async () => {
       const admin = await resolveEmailRecipient(after.adminUid, ["ADMIN"]);
       if (!admin) return;
@@ -367,7 +385,7 @@ async function handleConversationWritten(event) {
     })());
   }
 
-  await Promise.all(tasks);
+  await settleAll(tasks);
 }
 
 // 5. User: safety plan changed by staff (rate-limited by cooldown to avoid rapid autosave spam).
@@ -413,6 +431,10 @@ async function handleAppReleaseWritten(event) {
   const previousCode = Number(before?.versionCode || 0);
   if (!Number.isSafeInteger(versionCode) || versionCode <= 0 || versionCode <= previousCode) return;
 
+  // A retry must not announce a release that was withdrawn or replaced since.
+  const current = (await db.collection("appReleases").doc("android").get()).data();
+  if (Number(current?.versionCode) !== versionCode) return;
+
   const versionName = text(after.versionName, 40) || String(versionCode);
   const notes = Array.isArray(after.releaseNotes)
     ? after.releaseNotes.map((line) => text(line, 200)).filter(Boolean).slice(0, 10)
@@ -420,7 +442,7 @@ async function handleAppReleaseWritten(event) {
   const allUsers = await listEveryUser();
   const targets = allUsers.filter((user) => !user.disabled && roleFromUser(user) === "USER");
 
-  await Promise.all(targets.map(async (user) => {
+  await settleAll(targets.map(async (user) => {
     const recipient = await resolveEmailRecipient(user.uid, ["USER"]);
     if (!recipient) return;
     const paragraphs = [

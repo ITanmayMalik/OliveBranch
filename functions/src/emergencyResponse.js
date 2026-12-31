@@ -6,7 +6,7 @@ const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {auth, db, messaging, FieldValue} = require("./firebaseAdminClient");
 const {safetyCaller} = require("./safetyPlanAccess");
 const {usernameOrBlank} = require("./accountUsername");
-const {EMAIL_SECRETS, buildEmail, sendEmailOnce, resolveEmailRecipient} = require("./emailService");
+const {EMAIL_SECRETS, buildEmail, sendEmailOnce, resolveEmailRecipient, SWEPT_LEASE_MS} = require("./emailService");
 
 const MINUTE = 60_000;
 /** The only place these times are set. Apps show the resulting times and never calculate them. */
@@ -382,7 +382,7 @@ async function emailAdmins(uids, key, kind = "alert") {
     const recipient = await resolveEmailRecipient(uid, ["ADMIN"]);
     if (!recipient) return;
     await sendEmailOnce(`${key}:${uid}`, {uid, eventType: check ? "emergency_check_up" : "emergency_response_needed"},
-      {to: recipient.email, ...mail});
+      {to: recipient.email, ...mail}, {leaseMs: SWEPT_LEASE_MS});
   }));
   return results.filter(result => result.status === "rejected").length;
 }

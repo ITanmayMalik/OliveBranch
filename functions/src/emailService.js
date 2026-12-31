@@ -168,14 +168,17 @@ function isAlreadyExistsError(error) {
 
 // Longer than any function that sends mail can run (540 seconds), so an older claim belongs to a run that died.
 const SENDING_LEASE_MS = 10 * 60_000;
+// The check-in and emergency sweeps give up after a few tries a minute apart, so they cannot wait that long. One SMTP
+// send ends or times out well within this.
+const SWEPT_LEASE_MS = 90_000;
 
 // Takes over a send that never finished. Only one of several runs can win the transaction.
-async function reclaimStaleSend(ref) {
+async function reclaimStaleSend(ref, leaseMs) {
   return db.runTransaction(async (transaction) => {
     const saved = (await transaction.get(ref)).data();
     if (saved && saved.status !== "sending") return "duplicate";
     const claimedAt = Number(saved?.claimedAt) || saved?.createdAt?.toMillis?.() || 0;
-    if (saved && Date.now() - claimedAt < SENDING_LEASE_MS) return "in_progress";
+    if (saved && Date.now() - claimedAt < leaseMs) return "in_progress";
     transaction.set(ref, {status: "sending", claimedAt: Date.now()}, {merge: true});
     return "claimed";
   });
@@ -186,7 +189,7 @@ async function hasUnfinishedSend(dedupKey) {
   return (await db.collection("emailNotificationLogs").doc(logDocId(dedupKey)).get()).get("status") === "sending";
 }
 
-async function sendEmailOnce(dedupKey, meta, mail) {
+async function sendEmailOnce(dedupKey, meta, mail, {leaseMs = SENDING_LEASE_MS} = {}) {
   const eventType = text(meta?.eventType, 80);
   const recipient = text(mail?.to, 254).toLowerCase();
   if (!validEmail(recipient)) {
@@ -205,7 +208,7 @@ async function sendEmailOnce(dedupKey, meta, mail) {
     });
   } catch (error) {
     if (!isAlreadyExistsError(error)) throw error;
-    const state = await reclaimStaleSend(ref);
+    const state = await reclaimStaleSend(ref, leaseMs);
     if (state === "duplicate") {
       console.info(JSON.stringify({ eventType, status: "skipped", reason: "duplicate" }));
       return { sent: false, reason: "duplicate" };
@@ -272,6 +275,7 @@ async function claimCooldown(cooldownKey, windowMs, now = Date.now(), holder = "
 module.exports = {
   EMAIL_SECRETS,
   SIGN_IN_NOTICE,
+  SWEPT_LEASE_MS,
   buildEmail,
   sendEmail,
   sendEmailOnce,

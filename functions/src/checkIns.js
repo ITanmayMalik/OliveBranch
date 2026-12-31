@@ -5,7 +5,7 @@ const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {auth, db, messaging, FieldValue} = require("./firebaseAdminClient");
 const {safetyCaller} = require("./safetyPlanAccess");
-const {EMAIL_SECRETS, buildEmail, sendEmailOnce, resolveEmailRecipient} = require("./emailService");
+const {EMAIL_SECRETS, buildEmail, sendEmailOnce, resolveEmailRecipient, SWEPT_LEASE_MS} = require("./emailService");
 
 const MINUTE = 60_000;
 const MIN_MINUTES = 15;
@@ -295,8 +295,10 @@ async function email(uid, saved) {
       "Open Olive Branch and read their message now.",
     ],
   });
-  const answer = await sendEmailOnce(`check-in:${saved.id}:${uid}`, {uid, eventType: "check_in_missed"}, {to: recipient.email, ...mail});
-  return answer?.sent ? "sent" : "failed";
+  const answer = await sendEmailOnce(`check-in:${saved.id}:${uid}`, {uid, eventType: "check_in_missed"}, {to: recipient.email, ...mail},
+    {leaseMs: SWEPT_LEASE_MS});
+  // A duplicate was sent by an earlier try that stopped before it could save the result.
+  return answer?.sent || answer?.reason === "duplicate" ? "sent" : "failed";
 }
 
 /** What really happened for one person. Something that was sent in an earlier try stays sent. */

@@ -37,6 +37,17 @@ function seedAccount(f, uid, role, { username = uid, email = "", consent = false
   f.records.set(`accountDirectory/${username}`, { uid, username, role });
 }
 
+// The email handlers read what is saved now, so it has to be there.
+const connect = (f, a, b) => f.records.set(`friendships/${[a, b].sort().join("--")}`, { participantIds: [a, b] });
+const writeTicket = (f, event) => {
+  f.records.set(`conversations/${event.params.conversationId}`, event.data.after.data());
+  return f.notifications.emailOnConversationUpdated(event);
+};
+const publish = (f, event) => {
+  f.records.set("appReleases/android", event.data.after.data());
+  return f.notifications.emailOnAppRelease(event);
+};
+
 test("accountPolicy validates real emails and binds consent to valid personal emails", () => {
   const { accountPolicy } = createEmailFixture();
   assert.equal(accountPolicy.validEmail("user@example.com"), true);
@@ -64,6 +75,7 @@ test("skips sending gracefully when Hostinger SMTP credentials are missing", asy
   const f = createEmailFixture({ SMTP_USER: "", SMTP_PASS: "" });
   seedAccount(f, "user1", "USER", { email: "u1@example.com", consent: true });
   seedAccount(f, "friend1", "SAFE_CONTACT", { email: "f1@example.com", consent: true });
+  connect(f, "user1", "friend1");
   await f.notifications.emailOnFriendInviteClaimed({
     params: { codeHash: "hash1" },
     data: {
@@ -82,6 +94,7 @@ test("friend invite claim notifies User and Safe Contact owners only when consen
   seedAccount(f, "user_no", "USER", { username: "user_no", email: "no@example.com", consent: false });
   seedAccount(f, "safe_yes", "SAFE_CONTACT", { username: "safe_yes", email: "safe@example.com", consent: true });
   seedAccount(f, "claimant", "USER", { username: "claimant_one" });
+  for (const owner of ["user_yes", "user_no", "safe_yes"]) connect(f, owner, "claimant");
 
   await f.notifications.emailOnFriendInviteClaimed({
     params: { codeHash: "hash-user" },
@@ -208,7 +221,7 @@ test("ticket events email Staff with type, Admin on escalation, Safe Contact whe
     lastMessageId: "",
     lastSenderUid: "",
   };
-  await f.notifications.emailOnConversationUpdated({
+  await writeTicket(f, {
     id: "evt-1",
     params: { conversationId: "plan-consult-owner-42" },
     data: { before: { exists: false }, after: { exists: true, data: () => createdTicket } },
@@ -225,7 +238,7 @@ test("ticket events email Staff with type, Admin on escalation, Safe Contact whe
     supportTag: "NEEDS_ADMIN",
     participantIds: ["owner", "staff1", "safe1", "admin1"],
   };
-  await f.notifications.emailOnConversationUpdated({
+  await writeTicket(f, {
     id: "evt-2",
     params: { conversationId: "plan-consult-owner-42" },
     data: {
@@ -241,7 +254,7 @@ test("ticket events email Staff with type, Admin on escalation, Safe Contact whe
 
   // 3. Staff reply triggers User email (and User's own message does NOT)
   const userMessage = { ...updatedTicket, lastMessageId: "m-user", lastSenderUid: "owner" };
-  await f.notifications.emailOnConversationUpdated({
+  await writeTicket(f, {
     id: "evt-3",
     params: { conversationId: "plan-consult-owner-42" },
     data: { before: { exists: true, data: () => updatedTicket }, after: { exists: true, data: () => userMessage } },
@@ -249,7 +262,7 @@ test("ticket events email Staff with type, Admin on escalation, Safe Contact whe
   assert.equal(f.sent.length, 3);
 
   const staffReply = { ...updatedTicket, lastMessageId: "m-staff", lastSenderUid: "staff1" };
-  await f.notifications.emailOnConversationUpdated({
+  await writeTicket(f, {
     id: "evt-4",
     params: { conversationId: "plan-consult-owner-42" },
     data: { before: { exists: true, data: () => userMessage }, after: { exists: true, data: () => staffReply } },
@@ -260,7 +273,7 @@ test("ticket events email Staff with type, Admin on escalation, Safe Contact whe
 
   // 4. Admin reply triggers User email
   const adminReply = { ...staffReply, lastMessageId: "m-admin", lastSenderUid: "admin1" };
-  await f.notifications.emailOnConversationUpdated({
+  await writeTicket(f, {
     id: "evt-5",
     params: { conversationId: "plan-consult-owner-42" },
     data: { before: { exists: true, data: () => staffReply }, after: { exists: true, data: () => adminReply } },
@@ -277,12 +290,12 @@ test("app release sends one-time email per version to consented Users only", asy
   seedAccount(f, "sc1", "SAFE_CONTACT", { email: "sc@example.com", consent: true });
 
   const release1 = { versionCode: 100000001, versionName: "v1.0.0.1", releaseNotes: ["Bug fixes"] };
-  await f.notifications.emailOnAppRelease({
+  await publish(f, {
     params: {},
     data: { before: { exists: false }, after: { exists: true, data: () => release1 } },
   });
   // Metadata rewrite for same versionCode must not send again.
-  await f.notifications.emailOnAppRelease({
+  await publish(f, {
     params: {},
     data: { before: { exists: true, data: () => release1 }, after: { exists: true, data: () => ({ ...release1, releaseNotes: ["Updated"] }) } },
   });
@@ -293,7 +306,7 @@ test("app release sends one-time email per version to consented Users only", asy
 
   // Next version sends once again.
   const release2 = { versionCode: 100000002, versionName: "v1.0.0.2", releaseNotes: ["New icons"] };
-  await f.notifications.emailOnAppRelease({
+  await publish(f, {
     params: {},
     data: { before: { exists: true, data: () => release1 }, after: { exists: true, data: () => release2 } },
   });
@@ -392,6 +405,7 @@ test("turning email notifications off stops optional emails but not the new-devi
   seedAccount(f, "staff_off", "STAFF", { email: "staff@yourolivebranch.ca", notifications: false });
   seedAccount(f, "claimant", "USER");
   for (const ownerUid of ["off", "on", "older", "safe_off", "no_consent"]) {
+    connect(f, ownerUid, "claimant");
     await f.notifications.emailOnFriendInviteClaimed({
       params: { codeHash: `hash-${ownerUid}` },
       data: {
@@ -585,4 +599,54 @@ test("an earlier chat key counts as an earlier device, except on a brand-new acc
     });
     assert.equal(result.alerted, alerted);
   }
+});
+
+const claimedEvent = (ownerUid, claimedBy) => ({
+  params: { codeHash: "h" },
+  data: { before: { data: () => ({ ownerUid }) }, after: { data: () => ({ ownerUid, claimedBy }) } },
+});
+const sessionEvent = (session) => ({
+  params: { ownerUid: "owner" }, data: { before: { exists: false }, after: { exists: true, data: () => session } },
+});
+const failFor = (f, address) => f.emailService._test._setTransportFactory(() => ({
+  sendMail: async (mail) => {
+    if (mail.to === address) throw new Error("SMTP down");
+    f.sent.push({ mail });
+    return {};
+  },
+}));
+
+test("a late retry sends nothing about a connection, share, ticket or release that has changed", async () => {
+  const f = createEmailFixture();
+  seedAccount(f, "owner", "USER", { email: "owner@example.com", consent: true });
+  seedAccount(f, "safe1", "SAFE_CONTACT", { email: "safe@example.com", consent: true });
+  seedAccount(f, "staff1", "STAFF", { email: "staff@yourolivebranch.ca" });
+  await f.notifications.emailOnFriendInviteClaimed(claimedEvent("owner", "safe1"));
+  const session = { sessionId: "sess-12345678", recipientUids: ["safe1"], active: true, expiresAt: 1_700_000_900_000 };
+  await f.notifications.emailOnLiveLocationSession(sessionEvent(session));
+  f.records.set("liveLocationSessions/owner", { ...session, active: false });
+  await f.notifications.emailOnLiveLocationSession(sessionEvent(session));
+
+  const ticket = { type: "SUPPORT", ownerUid: "owner", staffUid: "staff1", participantIds: ["owner", "staff1", "safe1"] };
+  f.records.set("conversations/t1", { ...ticket, staffUid: "staff2", participantIds: ["owner", "staff2"] });
+  await f.notifications.emailOnConversationUpdated({
+    id: "e", params: { conversationId: "t1" },
+    data: { before: { exists: false }, after: { exists: true, data: () => ticket } },
+  });
+  f.records.set("appReleases/android", { versionCode: 3 });
+  await f.notifications.emailOnAppRelease({
+    params: {}, data: { before: { exists: false }, after: { exists: true, data: () => ({ versionCode: 2 }) } },
+  });
+  assert.equal(f.sent.length, 0);
+});
+
+test("one recipient who cannot be reached does not hold back the others", async () => {
+  const f = createEmailFixture();
+  seedAccount(f, "u1", "USER", { email: "u1@example.com", consent: true });
+  seedAccount(f, "u2", "USER", { email: "u2@example.com", consent: true });
+  failFor(f, "u1@example.com");
+  await assert.rejects(publish(f, {
+    params: {}, data: { before: { exists: false }, after: { exists: true, data: () => ({ versionCode: 2 }) } },
+  }), /SMTP down/);
+  assert.deepEqual(f.sent.map(({ mail }) => mail.to), ["u2@example.com"]);
 });
