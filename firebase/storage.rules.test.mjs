@@ -339,3 +339,29 @@ test("encrypted entries and receipts belong to their owner, and a receipt is nev
   await assertFails(uploadString(ref(owner, receipt), "{}", "raw", json));
   await assertFails(uploadString(ref(owner, "accounts/alice-uid/entry_receipts/12345678-1234.json"), "{}", "raw", json));
 });
+
+test("a removed device cannot read or destroy the owner's private files, or delete media", async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "accountLoginDevices/removed-owner"), { validAfter: 1_700_000_000 });
+  });
+  const json = { contentType: "application/json" };
+  const storage = (authTime) => env.authenticatedContext("removed-owner", { auth_time: authTime }).storage();
+  const paths = [
+    "accounts/removed-owner/history/private_entries/entry-0001.json",
+    "accounts/removed-owner/encrypted_entries/entry-0001.json",
+    "accounts/removed-owner/profile.json",
+  ];
+  const media = "users/removed-owner/media/file-0001";
+  for (const path of paths) await assertSucceeds(uploadString(ref(storage(1_700_000_000), path), "{}", "raw", json));
+  const old = storage(1_699_999_999);
+  // An SOS may upload media, so creating it is never held back.
+  await assertSucceeds(uploadString(ref(old, media), "evidence"));
+  for (const path of paths) {
+    await assertFails(getBytes(ref(old, path)));
+    await assertFails(uploadString(ref(old, path), "[]", "raw", json));
+    await assertFails(deleteObject(ref(old, path)));
+  }
+  await assertFails(deleteObject(ref(old, media)));
+  for (const path of paths) await assertSucceeds(deleteObject(ref(storage(1_700_000_000), path)));
+  await assertSucceeds(deleteObject(ref(storage(1_700_000_000), media)));
+});
