@@ -1,4 +1,4 @@
-// Encrypted safety plan text (issue #32). Plan sections are only read so far; the copy sent with SOS is also written.
+// Encrypted safety plan text (issue #32), used for plan sections and for the copy sent with SOS.
 // Android uses the same envelope in SafetyPlanSeal.kt, and both are tested against safety-plan-seal-v1.json.
 import {
   accountKeysetWrappers, fromBase64, toBase64, type AccountWrappedKey, type UnlockedAccountKeyset,

@@ -161,7 +161,7 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
             const key = openKey;
             const field = plan.fields[key];
             const items = readSafetyChecklist(field?.value ?? "");
-            const fixed = readOnly || field?.sealed === true;
+            const fixed = readOnly || field?.locked === true;
             return (
               <fieldset className="safety-checklist" key={key} id={"consultation-" + kind + "-" + section} tabIndex={-1}
                 data-tint={sectionTint(section)}>
@@ -169,7 +169,7 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
                 <p className="safety-progress">
                   {field?.locked ? "Encrypted" : `${items.filter((item) => item.checked).length} of ${items.length} prepared`}
                 </p>
-                {field?.sealed && <p className="help-note">{sealedNotice(field)}</p>}
+                {field?.locked && <p className="help-note">{sealedNotice()}</p>}
                 {items.map((item) => {
                   const draftKey = `${key}:${item.id}`;
                   const draft = drafts[draftKey];

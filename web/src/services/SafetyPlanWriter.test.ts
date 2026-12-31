@@ -1,0 +1,163 @@
+// Encrypted plan writers (issue #32), run against the server's own merge rules.
+import { createRequire } from "node:module";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createAccountKeysetEnvelope, type UnlockedAccountKeyset } from "./AccountKeysetCrypto";
+import { mergeChecklist } from "./SafetyChecklistMerge";
+import { writeSafetyChecklist, type SafetyChecklistItem } from "./SafetyChecklistCodec";
+import { isSealed, openSealed } from "./SafetyPlanSeal";
+import { openPlan, type SafetyPlan } from "./SafetyPlanOpening";
+
+const require = createRequire(import.meta.url);
+const server = require("../../../functions/src/safetyChecklistMerge.js") as { mergeChecklist: typeof mergeChecklist };
+const { mergeFields } = require("../../../functions/src/safetyPlanPolicy.js") as {
+  mergeFields: (fields: object, defaults: object, changes: any[], actor: string) =>
+    { fields: any; conflicts: string[]; conflictValues: object };
+};
+
+const mocks = vi.hoisted(() => ({
+  viewer: "owner", keysets: new Map<string, unknown>(), directories: new Map<string, object>(),
+  call: vi.fn(), switches: vi.fn(),
+}));
+vi.mock("./AccountService", () => ({
+  firebase: async () => ({ db: {}, functions: {}, auth: { currentUser: { uid: mocks.viewer } } }),
+  accountKeysetSession: { current: (uid: string) => mocks.keysets.get(uid) ?? null },
+}));
+vi.mock("./EncryptionSwitches", () => ({ encryptionSwitches: () => mocks.switches() }));
+vi.mock("firebase/functions", () => ({ httpsCallable: (_: unknown, name: string) =>
+  async (data: unknown) => ({ data: mocks.call(name, data) }) }));
+vi.mock("firebase/firestore", () => ({
+  doc: (_: unknown, __: string, id: string) => id,
+  getDocFromServer: async (id: string) =>
+    ({ exists: () => mocks.directories.has(id), data: () => mocks.directories.get(id) }),
+}));
+
+type Writer = typeof import("./SafetyPlanWriter");
+let writer: Writer;
+let record: any;
+let sent: any[];
+const key = "primary_documents";
+const row = (id: string, text: string, extra: Partial<SafetyChecklistItem> = {}) =>
+  ({ id, text, checked: false, ...extra });
+const list = (...items: SafetyChecklistItem[]) => writeSafetyChecklist(items);
+const read = async (uid: string, value: string = record.fields[key].value) =>
+  openSealed("owner", key, value, uid, mocks.keysets.get(uid) as UnlockedAccountKeyset);
+const view = (): Promise<SafetyPlan> => openPlan(structuredClone(record));
+// A fresh module is another device: it writes under its own writer ID.
+const otherDevice = async () => {
+  vi.resetModules();
+  return await import("./SafetyPlanWriter") as Writer;
+};
+
+beforeAll(async () => {
+  for (const uid of ["owner", "staff", "friend"]) {
+    const { envelope, keyset } = await createAccountKeysetEnvelope(uid, crypto.getRandomValues(new Uint8Array(32)));
+    mocks.keysets.set(uid, keyset);
+    mocks.directories.set(uid, { ownerUid: uid, keyId: envelope.keyId, epoch: 1, algorithm: "RSA-OAEP-256",
+      publicKey: envelope.publicKey });
+  }
+}, 30_000);
+
+beforeEach(async () => {
+  vi.resetModules();
+  writer = await otherDevice();
+  mocks.viewer = "owner";
+  mocks.switches.mockResolvedValue({ encryptPlans: true });
+  sent = [];
+  record = { ownerUid: "owner", ownerName: "", staffUid: "", staffName: "", consultationRequested: false,
+    safeContactUids: ["friend"], safeContactNames: {},
+    fields: { [key]: { value: list(row("a", "Passport", { attachmentIds: ["file"] })), revision: 1 } } };
+  mocks.call.mockReset().mockImplementation((_name: string, data: any) => {
+    sent.push(data);
+    const merged = mergeFields(record.fields, {}, data.changes ?? [], mocks.viewer);
+    record.fields = merged.fields;
+    return structuredClone({ plan: record, ...merged,
+      ...(data.readableCopies ? { readableCopies: { [key]: { value: list(row("a", "Passport",
+        { attachmentIds: ["file"] })), revision: 2 } } } : {}) });
+  });
+});
+
+describe("checklist merge", () => {
+  it("answers like the server", () => {
+    const base = list(row("a", "one"), row("b", "two", { attachmentIds: ["x"] }));
+    const cases = [
+      [list(row("a", "mine"), row("b", "two", { attachmentIds: ["x", "y"] })), list(row("a", "one"), row("b", "two"))],
+      [list(row("a", "mine")), list(row("a", "theirs"), row("c", "new"))],
+      [list(row("a", "one"), row("b", "two", { attachmentIds: ["x"] })), list()],
+    ];
+    for (const [local, remote] of cases) {
+      expect(mergeChecklist(base, local, remote)).toEqual(server.mergeChecklist(base, local, remote));
+    }
+    expect(mergeChecklist("free text", base, base)).toBeNull();
+  });
+});
+
+describe("encrypting plan sections", () => {
+  it("encrypts for the current readers, publishes file IDs and confirms the copy", async () => {
+    const next = await writer.keepPlanSealed(await view());
+    expect(isSealed(record.fields[key].value)).toBe(true);
+    expect(await read("friend")).toBe(next!.fields[key].value);
+    expect(await read("staff")).toBeNull();
+    expect(record.fields[key]).toMatchObject({ attachmentIds: ["file"] });
+    expect(sent.at(-1)).toEqual({ ownerUid: "owner", verified: [{ key, revision: 2 }] });
+  });
+
+  it.each([
+    ["the switch is off", () => mocks.switches.mockResolvedValue({ encryptPlans: false })],
+    ["the server cannot be asked", () => mocks.switches.mockResolvedValue(null)],
+    ["a reader has no account key", () => { record.safeContactUids = ["nobody"]; }],
+  ])("leaves the plan readable when %s", async (_, arrange) => {
+    arrange();
+    expect(await writer.keepPlanSealed(await view())).toBeNull();
+    await writer.savePlanSection(await view(), key, list(row("a", "Edited")));
+    expect(record.fields[key].value).toBe(list(row("a", "Edited")));
+  });
+
+  it("wraps a new key when a reader is assigned or removed", async () => {
+    await writer.keepPlanSealed(await view());
+    const first = record.fields[key].value;
+    record.staffUid = "staff";
+    record.consultationRequested = true;
+    record.safeContactUids = [];
+    await writer.keepPlanSealed(await view());
+    expect(await read("staff")).toContain("Passport");
+    expect(await read("friend")).toBeNull();
+    expect(record.fields[key].value).not.toBe(first);
+  });
+
+  it("merges independent edits to an encrypted section on this device", async () => {
+    await writer.keepPlanSealed(await view());
+    const stale = await view();
+    await (await otherDevice()).savePlanSection(await view(), key, list(row("a", "Passport"), row("b", "Theirs")));
+    const result = await writer.savePlanSection(stale, key, list(row("a", "Mine")));
+    expect(result.conflicts).toEqual([]);
+    expect(await read("owner")).toBe(list(row("a", "Mine"), row("b", "Theirs")));
+  });
+
+  it("shows the owner both versions of one step, and keeps a staff version as a proposal", async () => {
+    record.staffUid = "staff";
+    record.consultationRequested = true;
+    await writer.keepPlanSealed(await view());
+    const stale = await view();
+    await (await otherDevice()).savePlanSection(await view(), key, list(row("a", "Theirs")));
+    const owner = await writer.savePlanSection(stale, key, list(row("a", "Mine")));
+    expect(owner.conflicts).toEqual([key]);
+    expect(owner.conflictValues?.[key]).toContain("Mine");
+    expect(await read("owner")).toContain("Theirs");
+
+    mocks.viewer = "staff";
+    sent = [];
+    await writer.savePlanSection({ ...stale, readerUids: ["owner", "friend", "staff"] }, key, list(row("a", "Staff")));
+    const proposal = sent.at(-1).changes[0];
+    expect(proposal.deviceMerges).toBeUndefined();
+    expect(proposal.baseValue).toBeUndefined();
+    expect(await read("owner", proposal.value)).toContain("Staff");
+  });
+
+  it("never sends readable text for an encrypted section", async () => {
+    await writer.keepPlanSealed(await view());
+    mocks.switches.mockResolvedValue({ encryptPlans: false });
+    await writer.savePlanSection(await view(), key, list(row("a", "Secret")));
+    expect(isSealed(record.fields[key].value)).toBe(true);
+    expect(JSON.stringify(sent)).not.toContain("Secret");
+  });
+});
