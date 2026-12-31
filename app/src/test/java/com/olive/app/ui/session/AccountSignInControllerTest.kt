@@ -71,6 +71,19 @@ class AccountSignInControllerTest {
         }
     }
     @Test
+    fun genericRegistrationRejectionStillHighlightsTheUsername() = runBlocking<Unit> {
+        fixture().use { f ->
+            f.runtime.state.screen = SessionScreen.NewCredentials
+            val failure = mock(FirebaseFunctionsException::class.java)
+            `when`(failure.code).thenReturn(FirebaseFunctionsException.Code.INVALID_ARGUMENT)
+            `when`(failure.message).thenReturn("Choose another username.")
+            `when`(f.accounts.create("fixture_owner", "Secret!1234", AccountRole.USER)).thenAnswer { throw failure }
+            f.runtime.accountSignIn.authenticate("fixture_owner", "Secret!1234", true)
+            f.await { f.runtime.state.credentialFieldError == CredentialFieldError.UsernameTaken }
+            assertEquals(CredentialFieldError.UsernameTaken, f.runtime.state.credentialFieldError)
+        }
+    }
+    @Test
     fun everyLoginThatDoesNotMatchReadsTheSameSoAccountsCannotBeDiscovered()=runBlocking<Unit> {
         fun denied(code:FirebaseFunctionsException.Code)=mock(FirebaseFunctionsException::class.java).also { `when`(it.code).thenReturn(code) }
         val failures=listOf(

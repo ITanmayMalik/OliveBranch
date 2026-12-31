@@ -222,6 +222,7 @@ internal fun removeAccountData(
     DocumentIndexStore(context).purge(uid)
     OfflineMediaCache(context).purge(uid)
     SafetyPlanStore(context, false).purge(uid)
+    com.olive.app.data.safety.KeyPins.purge(context, uid)
     SafetyAccessIndexStore(context).purge(uid)
     ProfilePhotoStore(context).remove(uid)
     checkpoints.purge(uid)

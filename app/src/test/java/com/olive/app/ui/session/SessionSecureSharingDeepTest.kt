@@ -107,7 +107,7 @@ class SessionSecureSharingDeepTest {
             sharing.share(note)
             f.await { !f.runtime.state.messagingBusy }
             assertEquals("private_entry_shared", f.runtime.state.message)
-            verify(docsDataSource).ensureChatMediaAccess(eq("att-1") ?: "att-1", eq("owner") ?: "owner", anyMap())
+            verify(docsDataSource).ensureChatMediaAccess(eq("att-1") ?: "att-1", eq("owner") ?: "owner", anyMap(), eq("note-1"))
 
             // Incident failure branch
             Mockito.doThrow(RuntimeException("network")).`when`(f.secureChat).send(
@@ -115,6 +115,7 @@ class SessionSecureSharingDeepTest {
                 any() ?: dummyId,
                 anyString(),
                 any() ?: roomKey,
+                Mockito.any(),
             )
             val incident = PrivateEntry(id = "inc-1", kind = PrivateEntryKind.Incident, title = "Event", body = "Log")
             sharing.share(incident)
@@ -184,6 +185,7 @@ class SessionSecureSharingDeepTest {
             assertEquals("err_open_shared_entry", f.runtime.state.message)
 
             // revokeIfShared on both SHARED_MEDIA and SHARED_NOTE
+            `when`(f.secureDocuments.trackedNote(anyString() ?: "", anyString() ?: "")).thenReturn(false)
             val conv = supportConversation()
             sharing.revokeIfShared(
                 ChatMessage(id = "m1", senderUid = "owner", senderUsername = "fixture_owner", body = "SHARED_MEDIA:doc-9:photo.jpg", sentAt = 1000L),

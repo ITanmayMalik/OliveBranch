@@ -1,6 +1,7 @@
 // All safe-app roles: loads and saves shared safety plans.
 import { accountKeysetSession, firebase } from "./AccountService";
-import { isSealed, openSealed } from "./SafetyPlanSeal";
+import { hasSealed, openPlan as opened, type SafetyField, type SafetyPlan } from "./SafetyPlanOpening";
+import { resolvePlanProposal, savePlanSection } from "./SafetyPlanWriter";
 import { collection, doc, getDocsFromServer, limit, onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { olderSafetySections, safetySections, writeSafetyChecklist } from "./SafetyChecklistCodec";
 import type { Friend } from "./MessagingService";
@@ -14,37 +15,8 @@ export {
   writeSafetyChecklist,
 } from "./SafetyChecklistCodec";
 export type { SafetyChecklistItem } from "./SafetyChecklistCodec";
-
-export type SafetyField = {
-  value: string;
-  revision: number;
-  mutationId?: string;
-  writerId?: string;
-  clientSequence?: number;
-  /** Stored encrypted. This build shows it but cannot change it. */
-  sealed?: boolean;
-  /** Encrypted and not readable here. The value is empty only because it cannot be shown. */
-  locked?: boolean;
-};
-export type SafetyPlan = {
-  ownerUid: string;
-  ownerName: string;
-  fields: Record<string, SafetyField>;
-  staffUid: string;
-  staffName: string;
-  consultationRequested: boolean;
-  safeContactUids: string[];
-  safeContactNames: Record<string, string>;
-  updatedAt?: number;
-  consultationConversationId?: string;
-  ticketNumber?: number;
-  plansCompletedAt?: number;
-  pendingConflicts?: Record<string, { value: string; mutationId: string }>;
-  /** Staff and administrators only: older sections that still hold something. */
-  olderSections?: string[];
-  /** Set while an administrator who is not assigned reads the plan in an emergency. The plan is then read only. */
-  emergencyUntil?: number;
-};
+export type { SafetyField, SafetyPlan } from "./SafetyPlanOpening";
+export { keepPlanSealed } from "./SafetyPlanWriter";
 
 const starterItems: Record<string, string[]> = {
   destination: [
@@ -94,9 +66,6 @@ const starterItems: Record<string, string[]> = {
   ],
 };
 
-const safetyWriterId = crypto.randomUUID();
-let safetyClientSequence = 0;
-
 function initialDefaults(hasAffectedPeople: boolean) {
   return Object.fromEntries(
     ["primary", "backup"].flatMap((kind) =>
@@ -122,33 +91,9 @@ async function call<T>(name: string, data: unknown = {}): Promise<T> {
   const { httpsCallable } = await import("firebase/functions");
   return (await httpsCallable(functions, name)(data)).data as T;
 }
-const protectedSection = "This section is encrypted. This version can show it but cannot change it.";
-
-/** Shown under an encrypted section. */
-export const sealedNotice = (field?: SafetyField) => field?.locked
-  ? "This section is encrypted and cannot be opened here. Nothing was removed. Unlock encrypted access with your account password, then open this page again."
-  : "This section is encrypted. You can read it here but cannot change it in this version.";
-
-const hasSealed = (plan: SafetyPlan) =>
-  Object.values(plan.fields ?? {}).some((field) => isSealed(field?.value)) ||
-  Object.values(plan.pendingConflicts ?? {}).some((proposal) => isSealed(proposal?.value));
-
-// Decrypts on this device. A section that cannot be opened is marked, so it is never taken for an empty one.
-async function opened(plan: SafetyPlan): Promise<SafetyPlan> {
-  if (!hasSealed(plan)) return plan;
-  const viewer = (await firebase()).auth.currentUser?.uid ?? "";
-  const keyset = accountKeysetSession.current(viewer);
-  const open = (key: string, value: string) => openSealed(plan.ownerUid, key, value, viewer, keyset);
-  const fields = await Promise.all(Object.entries(plan.fields ?? {}).map(async ([key, field]) => {
-    if (!isSealed(field.value)) return [key, field] as const;
-    const value = await open(key, field.value);
-    return [key, { ...field, value: value ?? "", sealed: true, ...(value === null ? { locked: true } : {}) }] as const;
-  }));
-  const proposals = await Promise.all(Object.entries(plan.pendingConflicts ?? {}).map(async ([key, proposal]) =>
-    [key, isSealed(proposal.value) ? { ...proposal, value: await open(key, proposal.value) ?? "" } : proposal] as const));
-  return { ...plan, fields: Object.fromEntries(fields),
-    ...(plan.pendingConflicts ? { pendingConflicts: Object.fromEntries(proposals) } : {}) };
-}
+/** Shown under an encrypted section that cannot be opened on this device. */
+export const sealedNotice = () =>
+  "This section is encrypted and cannot be opened here. Nothing was removed. Unlock encrypted access with your account password, then open this page again.";
 
 // Loads one user's safety plan through the protected cloud function.
 export async function loadPlan(ownerUid: string, hasAffectedPeople = false) {
@@ -237,6 +182,7 @@ export async function observePlan(
         staffUid: String(data.staffUid ?? ""),
         staffName: String(data.staffName ?? ""),
         consultationRequested: data.consultationRequested === true,
+        adminUid: String(data.adminUid ?? ""),
         safeContactUids: Array.isArray(data.safeContactUids)
           ? data.safeContactUids.filter((uid: unknown): uid is string => typeof uid === "string")
           : [],
@@ -268,41 +214,8 @@ export async function observeSafetyAccess(uid: string, onUpdate: () => void, onE
   }, onError);
 }
 // Saves one safety-plan field without overwriting a newer edit.
-export async function saveField(
-  plan: SafetyPlan, key: string, value: string, revision?: number, baseValue?: string, changedOnly = false,
-) {
-  const current: SafetyField = plan.fields[key] ?? { value: "", revision: 0 };
-  if (current.sealed) throw new Error(protectedSection);
-  const result = (
-    await call<{ plan: SafetyPlan; conflicts: string[]; conflictValues?: Record<string, string> }>("safetyPlanSync", {
-      ownerUid: plan.ownerUid,
-      defaults: {},
-      ...(changedOnly ? { changedOnly } : {}),
-      changes: [
-        {
-          key,
-          value,
-          revision: revision ?? current.revision,
-          baseValue: baseValue ?? current.value,
-          mutationId: crypto.randomUUID(),
-          writerId: safetyWriterId,
-          clientSequence: ++safetyClientSequence,
-        },
-      ],
-    })
-  );
-  return { ...result, plan: await opened(result.plan) };
-}
-
-export async function resolvePlanConflict(plan: SafetyPlan, key: string, useIncoming: boolean) {
-  const proposal = plan.pendingConflicts?.[key];
-  if (!proposal) throw new Error("This conflict has already been resolved.");
-  if (plan.fields[key]?.sealed) throw new Error(protectedSection);
-  return opened((await call<{ plan: SafetyPlan }>("safetyPlanSync", {
-    ownerUid: plan.ownerUid,
-    resolution: { key, revision: plan.fields[key]?.revision, mutationId: proposal.mutationId, useIncoming },
-  })).plan);
-}
+export const saveField = savePlanSection;
+export const resolvePlanConflict = resolvePlanProposal;
 
 export function completePlans(conversationId: string) {
   return call("staffSupportClose", { conversationId, planCompleted: true });

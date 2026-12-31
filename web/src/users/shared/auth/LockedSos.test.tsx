@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 // Web developers: the PIN screen's leaf raises an SOS only after three quick taps.
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const raise = vi.hoisted(() => vi.fn(async () => undefined));
+const raise = vi.hoisted(() => vi.fn(async (_uid: string, _onSent: () => void) => undefined));
 const user = vi.hoisted(() => ({ uid: "owner" }));
 vi.mock("../../../services/PendingEmergency", () => ({ raiseLockedEmergency: raise }));
 vi.mock("../../../services/AccountService", () => ({
@@ -20,8 +20,12 @@ describe("LockedSos", () => {
     fireEvent.click(leaf);
     expect(raise).not.toHaveBeenCalled();
     fireEvent.click(leaf);
-    await waitFor(() => expect(raise).toHaveBeenCalledWith("owner"));
+    await waitFor(() => expect(raise).toHaveBeenCalledWith("owner", expect.any(Function)));
     await waitFor(() => expect(leaf.dataset.filled).toBe("true"));
+    // Saved is not sent: the leaf shakes only once the server has the alert.
+    expect(leaf.dataset.sent).toBe("false");
+    act(() => raise.mock.calls[0][1]());
+    await waitFor(() => expect(leaf.dataset.sent).toBe("true"));
     view.unmount();
 
     raise.mockClear();

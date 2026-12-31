@@ -4,6 +4,7 @@ const {db, FieldValue} = require("./firebaseAdminClient");
 const {FIELD_KEYS} = require("./safetyPlanPolicy");
 const {safetyCaller, planReference, canRead} = require("./safetyPlanAccess");
 const {isSealed} = require("./sealedSection");
+const {encryptionSettings} = require("./encryptionSettings");
 
 const ORGANIZATION_ROLES = ["STAFF", "ADMIN"];
 const WHOLE_PLAN = "all";
@@ -40,6 +41,11 @@ function withoutNames(plan) {
   return {...plan, ownerName: "", safeContactNames: {}};
 }
 
+function readerUids(plan) {
+  const assigned = plan.consultationRequested === true ? [plan.staffUid, plan.adminUid] : [];
+  return [...new Set([plan.ownerUid, ...(plan.safeContactUids || []), ...assigned].filter(Boolean))];
+}
+
 // Keeps only the requested sections, so nobody receives a section that the log does not name.
 function planSections(plan, sections, {named = false} = {}) {
   const only = (values) => Object.fromEntries(Object.entries(values || {}).filter(([key]) => sections.includes(key)));
@@ -52,6 +58,8 @@ function planSections(plan, sections, {named = false} = {}) {
     ticketNumber: Number.isSafeInteger(plan.ticketNumber) ? plan.ticketNumber : -1,
     plansCompletedAt: plan.plansCompletedAt || 0, updatedAt: plan.updatedAt || 0,
     safeContactUids: [], safeContactNames: {},
+    // Whose account keys an edit of an encrypted section must be wrapped for. Account IDs only, without names.
+    readerUids: readerUids(plan),
     fields: only(plan.fields), pendingConflicts: only(plan.pendingConflicts),
     resolvedConflicts: only(plan.resolvedConflicts),
   };
@@ -104,6 +112,10 @@ exports.safetyPlanOpen = onCall({enforceAppCheck: true, invoker: "public"}, asyn
     }
     if (caller.role !== "ADMIN") {
       throw new HttpsError("permission-denied", "Plan is no longer shared with this account.");
+    }
+    if ((await encryptionSettings(transaction)).endAdminPlanRead) {
+      throw new HttpsError("failed-precondition",
+          "Administrators see a plan only as the copy sent with SOS. Open it from the emergency.", {reason: "SOS_COPY_ONLY"});
     }
     const now = Date.now();
     const reports = await transaction.get(db.collection("emergencyReports").where("ownerUid", "==", ownerUid));

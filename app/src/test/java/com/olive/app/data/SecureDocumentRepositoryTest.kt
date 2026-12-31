@@ -1,6 +1,9 @@
 // Tests wrapped keys and document metadata for approved viewers.
 package com.olive.app.data
 
+import com.google.firebase.firestore.Transaction
+import com.olive.app.data.account.AccountIdentity
+import com.olive.app.data.messaging.SecureChatRepository
 import com.olive.app.data.account.PrivateEntry
 import com.olive.app.data.account.PrivateEntryKind
 import com.olive.app.data.safety.SecureDocumentRepository
@@ -21,6 +24,33 @@ import java.security.KeyPairGenerator
 
 @RunWith(RobolectricTestRunner::class)
 class SecureDocumentRepositoryTest {
+    @Test
+    fun noteGrantCommitsOnlyWithItsMessageAndCurrentRecipients() = runBlocking<Unit> {
+        TestAndroidKeyStore.install().use {
+            val store = FirestoreTestDriver()
+            val notes = SecureDocumentRepository(store.db)
+            val chat = SecureChatRepository(store.db) { }
+            val key = KeyManager.getOrCreatePublicKey()
+            val entry = PrivateEntry(id = "note", title = "Synthetic", body = "Test")
+            var grant: ((Transaction, String) -> Unit)? = null
+            notes.saveMultiRecipientEntry(entry, "owner", mapOf("owner" to key, "peer" to key),
+                deferShare = { grant = it })
+            val sender = AccountIdentity("owner", "owner_name")
+            val room = EncryptionUtils.generateSymmetricKey()
+            store.records["conversations/chat"] = mapOf("participantIds" to listOf("owner", "other"))
+            val failed = runCatching { chat.send("chat", sender, "SHARED_NOTE:note:Test", room, grant) }
+            assertTrue(failed.isFailure)
+            assertFalse(store.records.containsKey("privateEntries/note"))
+            assertFalse(store.records.keys.any { it.startsWith("noteShareOwners/") })
+            store.records["conversations/chat"] = mapOf("participantIds" to listOf("owner", "peer"))
+            chat.send("chat", sender, "SHARED_NOTE:note:Test", room, grant)
+            val id = store.records.getValue("conversations/chat")["lastMessageId"]
+            assertTrue(store.records.containsKey("conversations/chat/messages/$id"))
+            assertEquals("note", store.records.getValue("noteShareOwners/owner/messages/chat~$id")["entryId"])
+            assertEquals(listOf("peer"), store.records.getValue("noteShareOwners/owner/entries/note")["chatReaders"])
+        }
+    }
+
 
     // Inputs: the values shown below. Expected: test envelope encryption math and json mapping.
     @Test

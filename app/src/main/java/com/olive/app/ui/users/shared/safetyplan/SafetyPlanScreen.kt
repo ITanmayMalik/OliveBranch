@@ -217,7 +217,7 @@ internal fun SafetyPlanScreen(
     val completeLabel = stringResource(R.string.safety_conflict_complete)
     if (session.accountRole == AccountRole.USER && plan != null) {
         val conflict = plan.fields.entries.firstOrNull {
-            !it.value.sealed && (it.value.conflictRevision != null || it.key in plan.pendingConflicts)
+            !it.value.locked && (it.value.conflictRevision != null || plan.pendingConflicts[it.key]?.locked == false)
         }
         if (conflict != null) {
             val (key, field) = conflict
@@ -325,6 +325,7 @@ internal fun SafetyPlanScreen(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = OliveSpace.lg),
                 ) {
+                    plan?.let { KeyChangeWarning(it, viewerUid) }
                     SafetyPlanSegmentedTabs(
                         backup = backup,
                         primaryComplete = !oneSection && completionByPlan.getValue("primary").complete,

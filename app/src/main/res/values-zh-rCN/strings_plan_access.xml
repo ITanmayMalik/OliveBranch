@@ -2,7 +2,7 @@
 <resources>
     <string name="plan_access_open">查看谁打开过此计划</string>
     <string name="plan_access_title">谁打开过此计划</string>
-    <string name="plan_access_who">只有您批准的安全联系人才能打开此计划。负责您咨询的工作人员和管理员可以打开并修改它。其他管理员在紧急情况下说明原因后可以阅读。</string>
+    <string name="plan_access_who">只有您批准的安全联系人才能打开此计划。负责您咨询的工作人员和管理员可以打开并修改它。在 SOS 紧急情况下，其他管理员也可能阅读它：可能是您的设备随警报发送的副本，也可能是说明原因后查看计划本身。</string>
     <string name="plan_access_intro">工作人员或管理员每次打开或修改您的计划都会列在这里。安全联系人不会列出。任何人都不能更改此列表。</string>
     <string name="plan_access_empty">列表中没有工作人员或管理员打开过此计划。</string>
     <string name="plan_access_load_error">无法加载列表。请检查网络连接。</string>

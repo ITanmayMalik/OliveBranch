@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="phone_lock_closed">未解锁即关闭手机锁提示的次数：%1$d</string>
+    <string name="phone_lock_closed">手机解锁失败或取消次数：%1$d</string>
 </resources>

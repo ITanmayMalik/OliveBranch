@@ -4,6 +4,7 @@ package com.olive.app.security
 import android.content.Context
 import android.content.SharedPreferences
 import com.olive.app.R
+import com.olive.app.data.account.keepingPrivate
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.news.NewsArticle
 import org.json.JSONArray
@@ -364,7 +365,10 @@ class DeviceStore internal constructor(
         audit: SettingsEvent? = null
     ) {
         vault.update { root ->
-            root.child("profiles").put(uid, profile.toJson())
+            // Details this phone already opened are kept, so an SOS report still has them offline.
+            val previous = root.optJSONObject("profiles")?.optJSONObject(uid)
+                ?.let { runCatching { UserProfile.fromJson(it) }.getOrNull() }
+            root.child("profiles").put(uid, profile.keepingPrivate(previous).toJson())
             root.child("pendingSync").put(uid, pending)
         }
         audit?.let { recordSettings(uid, it) }

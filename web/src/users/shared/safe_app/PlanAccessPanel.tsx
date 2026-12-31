@@ -45,8 +45,9 @@ export function PlanAccessPanel({ ownerUid }: { ownerUid: string }) {
       <h3><ShapeMark shape="square" tint="sky" solid><Eye size={18} /></ShapeMark>Who can open this plan</h3>
       <p>
         Only safe contacts you approve can open it. Staff and administrators assigned to your consultation can open and
-        change it. Another administrator can read it during an emergency by giving a reason. The app lists each time
-        staff or an administrator does this.
+        change it. During an SOS emergency, another administrator may also read it: either a copy your device sends with
+        the alert, or the plan itself after giving a reason. The app lists each time staff or an administrator does
+        this.
       </p>
       <Button variant="outline" onClick={() => { setOpen(true); setEntries(null); load(PAGE); }}>
         See who opened this plan

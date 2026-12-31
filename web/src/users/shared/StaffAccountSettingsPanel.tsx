@@ -35,7 +35,7 @@ export function StaffAccountSettingsPanel() {
   const initials = name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
   return (
-    <div className="organization-settings">
+    <div className="staff-account-settings">
       <div className="organization-identity">
         <span className="organization-avatar" aria-hidden="true">{initials}</span>
         <div>

@@ -51,8 +51,10 @@ export interface Profile {
   phone: string;
   // Answers that shape the safety plan. The phone app reads the same names.
   safetyIntake?: SafetyIntake;
-  // Private fields encrypted on a device. The website cannot open them yet, so it only keeps them when saving.
+  // Private fields encrypted on a device (ProfilePrivacy.ts).
   encryptedPrivate?: Record<string, unknown>;
+  // Never stored: some of those fields could not be opened here, so their blanks do not mean empty.
+  privateLocked?: boolean;
 }
 export interface SafetyIntake {
   completed: boolean;
@@ -93,6 +95,7 @@ export interface Event {
   action?: string;
   source?: string;
   pinAttempts?: number;
+  phoneLockDismissals?: number;
   lastResult?: string;
   changes?: { field: string; before: string; after: string }[];
   error?: string;
@@ -117,6 +120,8 @@ export interface WrappedKey {
   /** Set for a PIN: a second lock around the box, whose key this browser can use but never give out. */
   guard?: CryptoKey;
 }
+/** A blocked PIN leaves only the owner ID for locked emergency entry. */
+export type BrowserEntry = Enrollment | { uid: string; pinKey?: never; pinLength?: never; lockLeft?: never; lockedUntil?: never; webCover?: "GAME" };
 export interface Enrollment {
   uid: string;
   username: string;

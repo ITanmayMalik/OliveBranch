@@ -2,7 +2,7 @@
 <resources>
     <string name="plan_access_open">See who opened this plan</string>
     <string name="plan_access_title">Who opened this plan</string>
-    <string name="plan_access_who">Only Safe Contacts you approve can open this plan. Staff and administrators assigned to your consultation can open and change it. Another administrator can read it during an emergency by giving a reason.</string>
+    <string name="plan_access_who">Only Safe Contacts you approve can open this plan. Staff and administrators assigned to your consultation can open and change it. During an SOS emergency, another administrator may also read it: either a copy your device sends with the alert, or the plan itself after giving a reason.</string>
     <string name="plan_access_intro">Each time staff or an administrator opened or changed your plan. Safe Contacts are not listed. Nobody can change this list.</string>
     <string name="plan_access_empty">No staff member or administrator is listed as opening this plan.</string>
     <string name="plan_access_load_error">Unable to load the list. Check your connection.</string>

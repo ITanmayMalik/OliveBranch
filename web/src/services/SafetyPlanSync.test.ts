@@ -178,7 +178,7 @@ describe("encrypted sections", () => {
   it("marks a section it cannot open, and never sends a change for it", async () => {
     mocks.call.mockResolvedValue({ data: { plan: stored, conflicts: [] } });
     const loaded = await loadPlan("owner");
-    expect(loaded.fields.primary_documents).toEqual({ value: "", revision: 5, sealed: true, locked: true });
+    expect(loaded.fields.primary_documents).toEqual({ value: "", revision: 5, sealed: true, locked: true, stored: value });
     mocks.call.mockClear();
     await expect(saveField(loaded, "primary_documents", "Readable text")).rejects.toThrow("encrypted");
     expect(mocks.call).not.toHaveBeenCalled();

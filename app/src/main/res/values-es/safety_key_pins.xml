@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="safety_key_changed_title">Comprueba antes de compartir</string>
+    <string name="safety_key_changed">La clave de cifrado de %1$s ha cambiado. Esto puede ocurrir tras restablecer una contraseña. Hasta que la aceptes, los cambios nuevos no se cifran para la clave nueva, así que puede que no se puedan abrir con ella. Si tienes dudas, confírmalo primero por otro medio.</string>
+    <string name="safety_key_accept">Aceptar la clave nueva</string>
+    <string name="safety_key_own_account">tu propia cuenta</string>
+    <string name="safety_key_someone">alguien que puede leer este plan</string>
+</resources>

@@ -2,7 +2,7 @@
 <resources>
     <string name="plan_access_open">Ver quién abrió este plan</string>
     <string name="plan_access_title">Quién abrió este plan</string>
-    <string name="plan_access_who">Solo los contactos seguros que apruebe pueden abrir este plan. El personal y los administradores asignados a su consulta pueden abrirlo y cambiarlo. Otro administrador puede leerlo durante una emergencia si da un motivo.</string>
+    <string name="plan_access_who">Solo los contactos seguros que apruebe pueden abrir este plan. El personal y los administradores asignados a su consulta pueden abrirlo y cambiarlo. Durante una emergencia SOS, otro administrador también puede leerlo: una copia que su dispositivo envía con la alerta, o el propio plan si da un motivo.</string>
     <string name="plan_access_intro">Cada vez que el personal o un administrador abrió o cambió su plan. Los contactos seguros no aparecen. Nadie puede cambiar esta lista.</string>
     <string name="plan_access_empty">No consta que ningún miembro del personal ni administrador haya abierto este plan.</string>
     <string name="plan_access_load_error">No se pudo cargar la lista. Compruebe su conexión.</string>

@@ -27,6 +27,36 @@ import java.util.concurrent.atomic.AtomicReference
 @Config(sdk = [35])
 class EmergencyReportDeliveryTest {
     @Test
+    fun cancellationDuringRenderingRemovesThePlaintextBeforeQueueing() {
+        SessionRuntimeFixture().use { fixture ->
+            val context = fixture.application.applicationContext
+            val identity = AccountIdentity("owner", "fixture_owner")
+            val profile = UserProfile("fixture_owner", "Synthetic owner", "", "", "2000-01-01", "English", "", "", "")
+            val media = mock(MediaTransferOperations::class.java)
+            val rendered = File.createTempFile("fixture-report-", ".pdf", context.cacheDir)
+            try {
+                runBlocking {
+                    launch {
+                        val job = checkNotNull(coroutineContext[kotlinx.coroutines.Job])
+                        val controller = SafetyDocumentsController(context, fixture.scope, null, media,
+                            signedInUid = { identity.uid },
+                            renderEmergencyReport = { _, _, _, _, _ ->
+                                job.cancel()
+                                rendered
+                            },
+                        )
+                        controller.createEmergencyReport("alert", identity, profile, emptyList(), emptyList(), { null })
+                    }.join()
+                }
+                assertFalse(rendered.exists())
+                verifyNoInteractions(media)
+            } finally {
+                rendered.delete()
+            }
+        }
+    }
+
+    @Test
     fun emergencyUploadCombinesIncidentAttachmentsAndTaggedEvidenceAndCleansUpTheReport() {
         SessionRuntimeFixture().use { fixture ->
             val identity = AccountIdentity("owner", "fixture_owner")

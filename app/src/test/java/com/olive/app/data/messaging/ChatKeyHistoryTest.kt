@@ -12,6 +12,16 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ChatKeyHistoryTest {
+    @Test
+    fun onlyAChangeThatLosesOrReplacesAKeyIsUnexpected() {
+        val first = EncryptionUtils.generateSymmetricKey()
+        val old = restoreChatKey(first, 0, "")
+        assertTrue(keepsEarlierKeys(old, restoreChatKey(first, 0, "")))
+        assertTrue(keepsEarlierKeys(old, changeChatKey(old, 1)))
+        assertFalse(keepsEarlierKeys(old, restoreChatKey(EncryptionUtils.generateSymmetricKey(), 0, "")))
+        assertFalse(keepsEarlierKeys(old, changeChatKeyFrom(emptyMap(), 1)))
+    }
+
     @Test fun successiveChangesKeepEarlierMessagesAndExcludeTheFormerKey() {
         val old = EncryptionUtils.generateSymmetricKey()
         val earlier = EncryptionUtils.encryptText("Earlier message", old)

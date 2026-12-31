@@ -7,6 +7,7 @@ import { Button, Empty, Modal } from "../../../components/SharedComponents";
 import { accounts, cloudMode } from "../../../services/AccountService";
 import {
   consultation,
+  keepPlanSealed,
   loadPlan,
   observePlan,
   observeSafetyAccess,
@@ -26,6 +27,7 @@ import {
   type SafetyChecklistItem,
   type SafetyPlan as Plan,
 } from "../../../services/SafetyPlanService";
+import KeyChangeWarning from "./KeyChangeWarning";
 import { useSession } from "../../../session/SessionProvider";
 import {
   observeBrowserDocuments,
@@ -111,8 +113,9 @@ export default function SafetyPlan() {
   const [selectedContacts, setSelectedContacts] = useState<string[]>([]);
   const [localConflict, setLocalConflict] = useState<{ key: string; mine: string } | null>(null);
   const [keepMine, setKeepMine] = useState(false);
-  // A conflict in an encrypted section cannot be resolved here, so it is kept for a version that can.
-  const remoteConflictKey = Object.keys(plan?.pendingConflicts ?? {}).find((key) => !plan?.fields[key]?.sealed);
+  // A conflict that cannot be opened here is kept for a device that can.
+  const remoteConflictKey = Object.keys(plan?.pendingConflicts ?? {}).find((key) =>
+    !plan?.fields[key]?.locked && !plan?.pendingConflicts?.[key]?.locked);
   const conflictKey = localConflict?.key ?? remoteConflictKey;
   useEffect(() => setKeepMine(false), [conflictKey, plan?.pendingConflicts?.[conflictKey ?? ""]?.mutationId]);
 
@@ -180,6 +183,14 @@ export default function SafetyPlan() {
     }).catch(() => undefined);
     return () => { active = false; stop?.(); };
   }, [identity?.uid, editable]);
+  // Encrypts, or wraps for new readers, whenever the owner's plan changes.
+  useEffect(() => {
+    if (!editable || !cloudMode || !plan || plan.ownerUid !== identity?.uid) return;
+    void keepPlanSealed(plan).then((next) => {
+      // A newer snapshot may have arrived meanwhile. It arrives again through the listener.
+      if (next && mounted.current && planRef.current === plan) setPlan(next);
+    });
+  }, [plan, editable, identity?.uid]);
   const sharedContacts = JSON.stringify(plan?.safeContactUids ?? []);
   useEffect(() => setSelectedContacts(plan?.safeContactUids ?? []), [sharedContacts]);
   const attachedIds = plan ? [...new Set(Object.values(plan.fields).flatMap((field) =>
@@ -401,6 +412,12 @@ export default function SafetyPlan() {
     : undefined;
   return (
     <div className="safety-plan-web">
+      {identity && <KeyChangeWarning plan={plan} viewerUid={identity.uid} onAccepted={() => {
+        // Encrypts for the accepted key now instead of waiting for the next change.
+        if (editable && cloudMode) void keepPlanSealed(plan).then((next) => {
+          if (next && mounted.current && planRef.current === plan) setPlan(next);
+        });
+      }} />}
       {feedback && (
         <div className="status-banner status-success" role="status">
           <span>{feedback}</span>
@@ -481,15 +498,15 @@ export default function SafetyPlan() {
             {sections.map((section) => {
               const key = `${kind}_${section}`;
               const items = readSafetyChecklist(plan.fields[key]?.value ?? "");
-              const sealed = plan.fields[key]?.sealed === true;
-              const canChange = editable && !sealed;
+              const locked = plan.fields[key]?.locked === true;
+              const canChange = editable && !locked;
               return (
                 <fieldset className="safety-checklist" id={key} key={key} tabIndex={-1} data-tint={sectionTint(section)}>
                   <legend><SectionBadge section={section} /><span>{label(section)}</span></legend>
                   <p className="safety-progress">
                     {plan.fields[key]?.locked ? "Encrypted" : `${items.filter((item) => item.checked).length} of ${items.length} prepared`}
                   </p>
-                  {sealed && <p className="help-note">{sealedNotice(plan.fields[key])}</p>}
+                  {locked && <p className="help-note">{sealedNotice()}</p>}
                   <div className="safety-checklist-items">
                     {items.map((item, index) => {
                       const linkedContact = item.id.startsWith("trusted-contact:");

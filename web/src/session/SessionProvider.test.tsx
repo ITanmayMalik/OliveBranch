@@ -167,6 +167,20 @@ describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   }
 
+  it("keeps locked SOS entry after a PIN block without restoring a usable PIN", async () => {
+    mockDeviceStore.set("blocked-entry", "uid-1");
+    const s = session();
+    await waitFor(() => expect(s.current.enrollment?.uid).toBe("uid-1"));
+    expect(s.current.phase).toBe("public");
+    await act(async () => s.current.beginEntry());
+    expect(s.current.phase).toBe("pin");
+    await expect(s.current.unlock("123456")).rejects.toThrow("no longer works");
+    expect(mockAccounts.unlock).not.toHaveBeenCalled();
+    expect(mockDeviceStore.has("current")).toBe(false);
+    await act(async () => s.current.signOut());
+    expect(mockDeviceStore.has("blocked-entry")).toBe(false);
+  });
+
   it("removes local enrollment before remote sign-out fails and reports the failure", async () => {
     mockDeviceStore.set("current", enrollmentFixture);
     const s = session();

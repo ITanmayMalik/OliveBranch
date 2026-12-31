@@ -113,7 +113,7 @@ internal fun StaffAccountSettings(
                                 Field(
                                     uiText(R.string.full_name),
                                     fullName,
-                                    "organization_settings_name",
+                                    "staff_account_settings_name",
                                     enabled = !session.account.busy,
                                     error = if (profileErrors && fullName.isBlank()) uiText(R.string.ui_name_required) else null,
                                     shakeTrigger = profileShake,
@@ -123,7 +123,7 @@ internal fun StaffAccountSettings(
                                 }
                                 BirthdayPicker(
                                     birthday,
-                                    "organization_settings_dob",
+                                    "staff_account_settings_dob",
                                     !session.account.busy,
                                     profileErrors,
                                     shakeTrigger = profileShake,
@@ -133,7 +133,7 @@ internal fun StaffAccountSettings(
                                 Field(
                                     uiText(R.string.ui_email),
                                     email,
-                                    "organization_settings_email",
+                                    "staff_account_settings_email",
                                     enabled = !session.account.busy,
                                     error = if (profileErrors && !emailValid) uiText(R.string.ui_invalid_email) else null,
                                     shakeTrigger = profileShake,
@@ -144,7 +144,7 @@ internal fun StaffAccountSettings(
                                 Field(
                                     uiText(R.string.ui_phone_optional),
                                     phone,
-                                    "organization_settings_phone",
+                                    "staff_account_settings_phone",
                                     enabled = !session.account.busy,
                                 ) { phone = it.take(40) }
                             }

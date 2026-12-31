@@ -47,6 +47,18 @@ class AndroidDeviceLockAndMediaDeepTest {
     }
 
     @Test
+    fun biometricRejectionsAreRecordedWithoutEndingThePrompt() {
+        val request = DeviceLockRequest(fakeChallenge(enrolling = false))
+        var failures = 0
+        request.onBiometricRejected = { failures++ }
+        repeat(2) { request.biometricRejected() }
+        assertFalse(request.result.isCompleted)
+        request.complete(testCipher())
+        request.biometricRejected()
+        assertEquals(2, failures)
+    }
+
+    @Test
     @Config(sdk = [30])
     fun androidDeviceLockCoversInsecureKeyguardSecurePromptResumeAndCancel() = runBlocking {
         val controller = Robolectric.buildActivity(FragmentActivity::class.java).create().start().resume()

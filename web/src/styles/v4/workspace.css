@@ -226,7 +226,7 @@
 
 
 /* Settings: one readable column of grouped rows. */
-.organization-settings { display: grid; gap: var(--space-24); width: 100%; max-width: 46rem; }
+.staff-account-settings { display: grid; gap: var(--space-24); width: 100%; max-width: 46rem; }
 .organization-identity { display: flex; align-items: center; gap: var(--space-16); padding: var(--space-4); }
 .organization-identity > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .organization-identity strong { font-size: var(--text-20); font-weight: 700; line-height: var(--line-20); }
@@ -242,29 +242,29 @@
   color: var(--white);
   font-weight: 800;
 }
-.organization-settings .panel { display: grid; gap: var(--space-12); }
-.organization-settings .panel h2 { display: flex; align-items: center; gap: var(--space-12); }
-.organization-settings .shape-mark { width: 3rem; }
-.organization-settings form { display: grid; }
-.organization-settings form > .button { justify-self: end; margin-top: var(--space-16); }
-.organization-settings :is(.field, .birthday-field) {
+.staff-account-settings .panel { display: grid; gap: var(--space-12); }
+.staff-account-settings .panel h2 { display: flex; align-items: center; gap: var(--space-12); }
+.staff-account-settings .shape-mark { width: 3rem; }
+.staff-account-settings form { display: grid; }
+.staff-account-settings form > .button { justify-self: end; margin-top: var(--space-16); }
+.staff-account-settings :is(.field, .birthday-field) {
   margin: 0;
   padding-block: var(--space-12);
   border-top: 1px solid var(--line);
 }
 @media (min-width: 40rem) {
-  .organization-settings .field {
+  .staff-account-settings .field {
     display: grid;
     grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr);
     align-items: center;
     gap: var(--space-4) var(--space-16);
   }
-  .organization-settings .field > small { grid-column: 2; }
+  .staff-account-settings .field > small { grid-column: 2; }
 }
 
 @media (max-width: 60rem) {
   /* The theme pull chain hangs below the top bar, so nothing tappable sits under its drop. */
-  .organization-workspace .organization-main > main > :first-child:not(.organization-settings, .organization-inbox, .org-map-page),
+  .organization-workspace .organization-main > main > :first-child:not(.staff-account-settings, .organization-inbox, .org-map-page),
   .organization-workspace :is(.organization-identity, .organization-inbox-heading) { margin-right: var(--space-48); }
   .organization-workspace :is(.organization-chat-heading, .organization-ticket-actions) { padding-right: var(--space-64); }
   .organization-workspace .organization-ticket-chat .workspace-list-back { margin-right: var(--space-48); }
@@ -284,7 +284,7 @@
 
 @media (max-width: 30rem) {
   .organization-workspace :is(.toolbar-actions, .staff-shift-options, .staff-shift-clock-out) > .button { flex: 1 1 100%; }
-  .organization-settings form > .button { justify-self: stretch; }
+  .staff-account-settings form > .button { justify-self: stretch; }
 }
 
 /* Short pages keep their cards at natural height. */

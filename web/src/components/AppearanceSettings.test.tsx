@@ -142,12 +142,12 @@ it("computes 2D all-direction vector with slack", () => {
 
 it("wires ThemePullChain across all website page headers, removes old radios, and keeps dark-mode CSS overrides", () => {
   const settingsTsx = readFileSync(resolve(process.cwd(), "src/users/shared/safe_app/AccountSettingsPage.tsx"), "utf8");
-  const orgSettingsTsx = readFileSync(resolve(process.cwd(), "src/users/shared/StaffAccountSettingsPanel.tsx"), "utf8");
+  const staffAccountSettingsTsx = readFileSync(resolve(process.cwd(), "src/users/shared/StaffAccountSettingsPanel.tsx"), "utf8");
   // Account settings offers Auto, Light and Dark as buttons on the same saved choice, never the old radios.
   expect(settingsTsx).toContain("setAppearance(mode)");
   expect(settingsTsx).not.toContain('type="radio"');
   expect(settingsTsx).not.toContain("<ThemePullChain");
-  expect(orgSettingsTsx).not.toContain("AppearanceSettings");
+  expect(staffAccountSettingsTsx).not.toContain("AppearanceSettings");
   for (const pagePath of [
     "src/users/shared/safe_app/SafeAppLayout.tsx",
     "src/users/shared/OrganizationWorkspace.tsx",

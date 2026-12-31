@@ -181,15 +181,15 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                                 peers.forEach { put(it.uid, KeyManager.decodePublicKey(it.publicKey)) }
                             }
                         }
+                        var grant: ((com.google.firebase.firestore.Transaction, String) -> Unit)? = null
                         documents.saveMultiRecipientEntry(
                             entry,
                             device.uid,
-                            recipients
+                            recipients, deferShare = { grant = it },
                         )
                         val recipientNames = peers.associate {
                             it.uid to (prepared.participantUsernames[it.uid] ?: it.username)
                         }
-                        shareEntryAttachments(entry, device.uid, recipientNames)
                         val prefix =
                             if (entry.kind == PrivateEntryKind.Incident) "SHARED_INCIDENT" else "SHARED_NOTE"
                         chat.send(
@@ -201,8 +201,9 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                                     )
                                 }
                             }",
-                            roomKey(conversation)
+                            roomKey(conversation), grant,
                         )
+                        shareEntryAttachments(entry, device.uid, recipientNames)
                         if (epoch == token) message =
                             runtime.application.getString(R.string.private_entry_shared)
                     } catch (error: CancellationException) {
@@ -449,6 +450,7 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
         }
         if (parts.firstOrNull() !in setOf("SHARED_NOTE", "SHARED_INCIDENT")) return
         val entryId = parts.getOrNull(1) ?: return
+        if (runtime.secureDocumentRepository?.trackedNote(currentUid, "${conversation.id}~${message.id}") == true) return
         conversation.participantIds.filter { it != currentUid }.forEach { recipient ->
             runtime.secureDocumentRepository?.revokeAccessToEntry(entryId, recipient)
         }
@@ -551,7 +553,7 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                                 }
                             }
                             withContext(Dispatchers.IO) {
-                                documents.updateMultiRecipientEntry(entry, device.uid, recipients)
+                                documents.updateMultiRecipientEntry(entry, device.uid, recipients, directSelection = true)
                             }
                             val recipientNames = selectedFriends
                                 .filter { it.uid != device.uid && it.username.isNotBlank() }
@@ -637,8 +639,8 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
         withContext(Dispatchers.IO) {
             for (attachmentId in attachmentIds) {
                 try {
-                    docs.ensureChatMediaAccess(attachmentId, callerUid, recipientUsernames)
-                    docs.keepForNote(attachmentId, callerUid, recipientUsernames.keys)
+                    docs.ensureChatMediaAccess(attachmentId, callerUid, recipientUsernames, entry.id)
+                    docs.keepForNote(attachmentId, callerUid, recipientUsernames.keys, entry.id)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -749,7 +751,7 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                     val noteIds = shares
                         .filter { it.first in setOf("SHARED_NOTE", "SHARED_INCIDENT") }
                         .map { it.second }.distinct()
-                    val noteAttachmentIds = mutableListOf<String>()
+                    val noteAttachments = mutableListOf<Pair<String, String>>() // Note ID to file ID.
                     var allParticipantsResolved = true
                     if (noteIds.isNotEmpty() && secureDocumentRepository != null) {
                         val resolvedKeys = mutableMapOf<String, PublicKey>()
@@ -770,7 +772,7 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                                 for (entryId in noteIds) {
                                     runCatching {
                                         secureDocumentRepository?.ensureRecipientsHaveAccess(
-                                            entryId, device.uid, resolvedKeys,
+                                            entryId, device.uid, resolvedKeys, conversation.id,
                                         )
                                     }
                                     val entry = state.privateEntries.firstOrNull { it.id == entryId }
@@ -779,16 +781,16 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                                             secureDocumentRepository?.loadAndDecryptEntry(entryId, device.uid)
                                         }.getOrNull()
                                     if (entry != null) {
-                                        noteAttachmentIds += entry.attachmentIds.filter(String::isNotBlank)
+                                        noteAttachments += entry.attachmentIds.filter(String::isNotBlank).map { entryId to it }
                                     }
                                 }
                             }
                         }
                     }
-                    val mediaIds = (shares
+                    val mediaIds = shares
                         .filter { it.first in setOf("SHARED_MEDIA", "SHARED_VOICE") }
-                        .map { it.second } + noteAttachmentIds).distinct()
-                    if (mediaIds.isNotEmpty() && safetyDocumentRepository != null) {
+                        .map { it.second }.distinct()
+                    if ((mediaIds.isNotEmpty() || noteAttachments.isNotEmpty()) && safetyDocumentRepository != null) {
                         val recipientNames = buildMap {
                             for (uid in otherUids) {
                                 val username = usernames[uid]?.takeIf(String::isNotBlank)
@@ -802,11 +804,16 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                                         safetyDocumentRepository?.ensureChatMediaAccess(
                                             mediaId, device.uid, recipientNames,
                                         )
-                                        if (mediaId in noteAttachmentIds) {
-                                            safetyDocumentRepository?.keepForNote(
-                                                mediaId, device.uid, recipientNames.keys,
-                                            )
-                                        }
+                                    }
+                                }
+                                for ((noteId, mediaId) in noteAttachments.distinct()) {
+                                    runCatching {
+                                        safetyDocumentRepository?.ensureChatMediaAccess(
+                                            mediaId, device.uid, recipientNames, noteId,
+                                        )
+                                        safetyDocumentRepository?.keepForNote(
+                                            mediaId, device.uid, recipientNames.keys, noteId,
+                                        )
                                     }
                                 }
                             }

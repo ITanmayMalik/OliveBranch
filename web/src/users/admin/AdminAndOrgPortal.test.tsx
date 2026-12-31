@@ -187,6 +187,7 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, StaffAccountSettingsP
 
     renderWithSession(<StaffAccountSettingsPanel />, { profile: adminProfile, refresh, saveProfile, clearMessage });
 
+    expect(screen.getByLabelText("Contact email").closest(".staff-account-settings")).toBeTruthy();
     // Invalid email triggers validation shake, valid email saves in cloudMode.
     fireEvent.change(screen.getByLabelText("Contact email"), { target: { value: "bad" } });
     fireEvent.submit(screen.getByRole("button", { name: /Save profile/i }).closest("form")!);

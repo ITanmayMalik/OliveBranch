@@ -13,6 +13,7 @@ import type { BrowserDocument } from "../../services/MediaService";
 import { accounts } from "../../services/AccountService";
 import type { EmergencyAssignments } from "../../domain/EmergencyAssignment";
 import { AdminEmergencyAssignment } from "./AdminEmergencyAssignment";
+import { AdminPlanCopy } from "./AdminPlanCopy";
 import { SafeMediaViewer } from "../shared/safe_app/SafeMediaViewer";
 import { useSession } from "../../session/SessionProvider";
 
@@ -233,6 +234,7 @@ export function AdminEmergencyResponsePanel({
                     <p className="admin-waiting">Waiting for report PDF upload…</p>
                   )}
 
+                  {!isResolved && <AdminPlanCopy alertId={alert.id} />}
                   {!isResolved && onOpenPlan && (
                     <Button variant="outline" disabled={session.busy} onClick={() => onOpenPlan(alert.ownerUid)}>
                       <ShieldCheck size={16} aria-hidden="true" /> Read safety plan

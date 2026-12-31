@@ -468,6 +468,11 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
   const independent = request.data?.independent === true;
   const unsentMessageKey = request.data?.unsentMessageKey == null ? null :
     string(request.data.unsentMessageKey, "unsentMessageKey", 440);
+  // Set when the file is given because it is attached to this note or incident.
+  const noteId = request.data?.noteId == null ? null : string(request.data.noteId, "noteId", 160);
+  if (noteId && (noteId.includes("/") || forPlan || revokeIndependentRecipients.length || unsentMessageKey)) {
+    throw new HttpsError("invalid-argument", "Invalid noteId");
+  }
   if (forPlan && (grantIndependentRecipients.length || revokeIndependentRecipients.length)) {
     throw new HttpsError("invalid-argument", "Plan access cannot change independent grants.");
   }
@@ -487,6 +492,9 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
     const tracked = await transaction.get(grant);
     const chatLedger = chatShares.ledgerRef(db, ownerUid, mediaId);
     const chatGrants = await transaction.get(chatLedger);
+    const note = noteId ? await transaction.get(db.collection("privateEntries").doc(noteId)) : null;
+    const noteRecord = noteId ? await transaction.get(
+      db.collection("noteShareOwners").doc(ownerUid).collection("entries").doc(noteId)) : null;
     const planSnapshot = forPlan || revoking.length ?
       await transaction.get(db.collection("safetyPlans").doc(ownerUid)) : null;
     const plan = planSnapshot?.data() || null;
@@ -495,9 +503,29 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
       revoking.filter(id => previouslyAllowed.has(id) && value.wrapped_keys?.[id])) : [];
     revoking = revoking.filter(id => !kept.includes(id));
     allowedUsers = [...new Set([...allowedUsers, ...kept])];
+    // A note attachment goes only to people who still hold the note. It lasts as long as the messages that gave them
+    // the note, or for good when they hold the note some other way.
+    let granted = grantIndependentRecipients;
+    let direct = granted;
+    let noteShares = null;
+    let refused = [];
+    if (noteId) {
+      const holders = new Set(note.get("ownerUid") === ownerUid ? note.get("allowedUsers") : []);
+      refused = allowedUsers.filter(id => id !== ownerUid && !previouslyAllowed.has(id) && !holders.has(id));
+      allowedUsers = allowedUsers.filter(id => !refused.includes(id));
+      granted = granted.filter(id => holders.has(id));
+      const fromChat = granted.filter(id => noteRecord.get("chatReaders")?.includes(id));
+      direct = granted.filter(id => !fromChat.includes(id));
+      // Somebody who already had the file on their own keeps it, whatever happens to the message.
+      const bound = fromChat.filter(id => !previouslyAllowed.has(id) || chatGrants.data()?.chatReaders?.includes(id) ||
+        (tracked.data()?.readers?.includes(id) && !tracked.data().independentReaders?.includes(id)));
+      noteShares = Object.fromEntries(Object.entries(noteRecord.get("messages") || {})
+        .map(([key, people]) => [key, people.filter(id => bound.includes(id))])
+        .filter(([, people]) => people.length));
+    }
     let catchUp = null;
-    if (!forPlan && !independent && grantIndependentRecipients.length === 1 && !revokeIndependentRecipients.length) {
-      const [id] = grantIndependentRecipients;
+    if (!forPlan && !independent && !noteId && granted.length === 1 && !revokeIndependentRecipients.length) {
+      const [id] = granted;
       const newReader = !previouslyAllowed.has(id);
       const chats = newReader ? [...new Set(Object.keys(chatGrants.data()?.messages || {}).map(key => key.split("~")[0]))] : [];
       const found = await Promise.all(chats.map(chatId => transaction.get(db.collection("conversations").doc(chatId))));
@@ -537,7 +565,7 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
         ...access.accountWrappedKeys,
       };
       deviceWrappedKeys = {...value.device_wrapped_keys, ...deviceWrappedKeys};
-    } else if (grantIndependentRecipients.length || revoking.length || tracked.exists) {
+    } else if (granted.length || revoking.length || tracked.exists) {
       const independentReaders = new Set(tracked.get("independentReaders") || []);
       for (const id of allowedUsers) {
         if (!previouslyAllowed.has(id) && id !== ownerUid) independentReaders.add(id);
@@ -545,7 +573,7 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
       for (const id of previouslyAllowed) {
         if (!allowedUsers.includes(id)) independentReaders.delete(id);
       }
-      grantIndependentRecipients.forEach(id => {
+      granted.forEach(id => {
         if (id !== ownerUid) independentReaders.add(id);
       });
       revoking.forEach(id => independentReaders.delete(id));
@@ -570,15 +598,28 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
         transaction.delete(grant);
       }
     }
+    for (const id of refused) {
+      delete wrappedKeys[id];
+      delete accountWrappedKeys[id];
+      for (const deviceId of Object.keys(deviceWrappedKeys)) {
+        if (deviceId.startsWith(`${id}--`)) delete deviceWrappedKeys[deviceId];
+      }
+    }
     if (Object.keys(wrappedKeys).length > 25 || Object.keys(accountWrappedKeys).length > 25 ||
         Object.keys(deviceWrappedKeys).length > 250) {
       throw new HttpsError("failed-precondition", "This document has reached its sharing limit.");
     }
-    if ((chatGrants.exists || catchUp) && !forPlan) {
+    const noteKeys = Object.keys(noteShares || {});
+    if ((chatGrants.exists || catchUp || noteKeys.length) && !forPlan) {
       const removedPeople = (value.allowed_users || []).filter(id => !allowedUsers.includes(id));
       // A lone grant has already been judged, so only a deliberate share counts as direct here.
-      transaction.set(chatLedger, chatShares.withoutReaders(catchUp?.ledger || chatGrants.data(),
-        [...(catchUp ? [] : grantIndependentRecipients), ...revoking, ...removedPeople]));
+      const saved = noteKeys.length ? chatShares.withNoteShares(chatGrants.data(), noteShares) :
+        catchUp?.ledger || chatGrants.data();
+      transaction.set(chatLedger, chatShares.withoutReaders(saved,
+        [...(catchUp ? [] : direct), ...revoking, ...removedPeople]));
+      for (const key of noteKeys) {
+        transaction.set(chatShares.noteFileRef(db, key, mediaId), {ownerUid, mediaId, messageKey: key});
+      }
     }
     transaction.update(reference, {
       wrapped_keys: wrappedKeys,

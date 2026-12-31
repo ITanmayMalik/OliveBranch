@@ -28,7 +28,7 @@ class UserSettingsAndSecurityUiDeepTest {
     val compose = createComposeRule()
 
     @Test
-    fun settingsEditorOrganizationSettingsAndSafeEntrySetupRenderAllTabsAndChoices() {
+    fun settingsEditorStaffAccountSettingsAndSafeEntrySetupRenderAllTabsAndChoices() {
         compose.mainClock.autoAdvance = false
         createUiTestSession(role = AccountRole.USER, screen = SessionScreen.Safe, page = SafePage.Settings, localMode = true).use { handle ->
             val profile = UserProfile(

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pinKey } from "../../../services/KeyPins";
 import { emptyProfile } from "../../../domain/DomainModels";
 import type { BrowserDocument } from "../../../services/MediaService";
 import type { Friend } from "../../../services/MessagingService";
@@ -186,6 +187,25 @@ describe("SafetyPlanPage, StaffHelpPage, LocationPage, and DocumentsPage", () =>
 
   afterEach(() => {
     cleanup();
+  });
+
+  it("retries the same staff draft after accepting a changed owner key", async () => {
+    mocks.identity = { uid: "staff-1", username: "staff", role: "STAFF" };
+    const plan = makePlan();
+    pinKey("staff-1", plan.ownerUid, { keyId: "old", epoch: 1, publicKey: "old" });
+    mocks.saveField.mockImplementationOnce(async () => {
+      pinKey("staff-1", plan.ownerUid, { keyId: "new", epoch: 1, publicKey: "new" });
+      throw new Error("Owner key changed");
+    });
+    renderWithSession(<SafetyPlanEditor plan={plan} onChange={vi.fn()} />);
+    const input = await screen.findByLabelText("primary documents step");
+    fireEvent.change(input, { target: { value: "Updated passport" } });
+    const accept = await screen.findByRole("button", { name: "Accept new key" }, { timeout: 2500 });
+    expect(mocks.saveField).toHaveBeenCalledTimes(1);
+    fireEvent.click(accept);
+    await waitFor(() => expect(mocks.saveField).toHaveBeenCalledTimes(2), { timeout: 2500 });
+    expect(mocks.saveField.mock.calls[1]).toEqual(mocks.saveField.mock.calls[0]);
+    expect(mocks.saveField.mock.calls[1][2]).toContain("Updated passport");
   });
 
   it("drives SafetyPlanPage editing, attachments, consultation, sharing, conflicts, and SAFE_CONTACT view", async () => {

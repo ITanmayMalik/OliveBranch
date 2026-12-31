@@ -10,7 +10,6 @@ import {
   resumeSavedEmergencies,
   retryEmergency,
   sendEmergency,
-  SOS_CANCEL_MS,
   SOS_AUTO_SEND_LIMIT_MS,
   type SosStatus,
 } from "./PendingEmergency";
@@ -19,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   rows: new Map<string, unknown>(),
   callable: vi.fn(),
   upload: vi.fn(),
+  sharePlan: vi.fn(),
   rtdbSet: vi.fn(),
   user: "one" as string | null,
   brokenStore: false,
@@ -52,6 +52,7 @@ vi.mock("./AccountService", () => ({
   }),
 }));
 vi.mock("./MediaService", () => ({ uploadEmergencyReportPdf: (...args: unknown[]) => mocks.upload(...args) }));
+vi.mock("./EmergencyPlanCopy", () => ({ shareEmergencyPlanCopy: (...args: unknown[]) => mocks.sharePlan(...args) }));
 vi.mock("firebase/firestore", () => ({ collection: vi.fn(), onSnapshot: vi.fn() }));
 vi.mock("firebase/database", () => ({ ref: vi.fn(), onValue: vi.fn(), set: (...args: unknown[]) => mocks.rtdbSet(...args) }));
 vi.mock("firebase/functions", () => ({
@@ -125,6 +126,15 @@ describe("pending emergency alerts", () => {
     expect(starts()).toHaveLength(2);
     expect(stored()).toBeUndefined();
     expect(status).toBeNull();
+  });
+
+  it("keeps trying the plan copy after the alert arrived, without sending the report twice", async () => {
+    mocks.callable.mockImplementation(async () => ({ data: { recipients: [], adminCount: 2, planCopy: true } }));
+    mocks.sharePlan.mockRejectedValueOnce(new Error("offline")).mockResolvedValue(true);
+    expect(await sendEmergency(material())).toMatchObject({ alert: "sent" });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(mocks.sharePlan).toHaveBeenCalledTimes(2);
+    expect(mocks.upload).toHaveBeenCalledTimes(1);
   });
 
   it("calls an offline failure not sent", async () => {
@@ -221,26 +231,65 @@ describe("pending emergency alerts", () => {
 describe("an alert raised from the PIN screen", () => {
   const starts = () => mocks.callable.mock.calls.filter(([name]) => name === "emergencyStart");
 
-  it("waits a moment, then sends without the profile or notes", async () => {
+  it("sends at once, without the profile or notes", async () => {
     await raiseLockedEmergency("one");
-    expect(starts()).toHaveLength(0);
-    await vi.advanceTimersByTimeAsync(SOS_CANCEL_MS);
+    await vi.advanceTimersByTimeAsync(0);
     expect(starts()).toHaveLength(1);
     expect(mocks.upload).not.toHaveBeenCalled();
   });
 
-  it("can be taken back before it is sent", async () => {
-    const cancel = await raiseLockedEmergency("one");
-    expect(await cancel!()).toBe(true);
-    await vi.advanceTimersByTimeAsync(SOS_CANCEL_MS * 2);
-    expect(starts()).toHaveLength(0);
-    expect(mocks.rows.has("pending-emergency:one")).toBe(false);
+  it("saves the alert and returns without waiting for the server", async () => {
+    mocks.callable.mockReturnValue(new Promise(() => undefined));
+    await raiseLockedEmergency("one");
+    expect(stored()).toMatchObject({ alert: "pending" });
   });
 
-  it("joins an unsent alert at once and offers no cancel", async () => {
+  it("joins an unsent alert when tapped again", async () => {
+    mocks.callable.mockImplementationOnce(lost);
     await raiseLockedEmergency("one");
-    expect(await raiseLockedEmergency("one")).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(0);
+    const id = stored()!.id;
+    await raiseLockedEmergency("one");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(starts().map((call) => call[1])).toEqual([{ id }, { id }]);
+  });
+
+  it("does not raise a second alert right after one was sent, but does later", async () => {
+    await raiseLockedEmergency("one");
+    await vi.advanceTimersByTimeAsync(0);
+    await raiseLockedEmergency("one");
     await vi.advanceTimersByTimeAsync(0);
     expect(starts()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await raiseLockedEmergency("one");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(starts()).toHaveLength(2);
+  });
+
+  it("reports sent only when the server accepts, also after a retry", async () => {
+    const onSent = vi.fn();
+    mocks.callable.mockImplementationOnce(lost).mockImplementation(reply);
+    await raiseLockedEmergency("one", onSent);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onSent).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(onSent).toHaveBeenCalledOnce();
+  });
+
+  it("sends a new alert when tapping again joins one already resolved, even on a later retry", async () => {
+    const resolved = async () => ({ data: { closed: true } });
+    mocks.callable.mockImplementationOnce(lost).mockImplementationOnce(lost)
+      .mockImplementationOnce(resolved).mockImplementation(reply);
+    const onSent = vi.fn();
+    await raiseLockedEmergency("one");
+    await vi.advanceTimersByTimeAsync(0);
+    const id = stored()!.id;
+    await raiseLockedEmergency("one", onSent);
+    await vi.advanceTimersByTimeAsync(120_000);
+    const ids = starts().map((call) => (call[1] as { id: string }).id);
+    expect(ids.slice(0, 3)).toEqual([id, id, id]);
+    expect(ids).toHaveLength(4);
+    expect(ids[3]).not.toBe(id);
+    expect(onSent).toHaveBeenCalledOnce();
   });
 });

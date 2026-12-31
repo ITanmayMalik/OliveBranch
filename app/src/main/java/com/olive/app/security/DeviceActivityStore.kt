@@ -113,7 +113,7 @@ internal class DeviceActivityStore(private val activityVault: EncryptedVault) {
 
     /**
      * Records that the phone lock was or was not passed after a trigger. Android does not report wrong phone PINs,
-     * so a closed or rejected prompt is what gets recorded. These never count as PIN attempts.
+     * so we record biometric rejections and prompts closed without unlocking. These never count as PIN attempts.
      *
      * @param uid Account that owns the trigger being updated.
      */
@@ -594,6 +594,10 @@ internal class AndroidDeviceLock(
                 val cipher = result.cryptoObject?.cipher
                     ?: runCatching { current.challenge.legacyCipher() }.getOrNull()
                 finish(current, cipher)
+            }
+
+            override fun onAuthenticationFailed() {
+                request?.biometricRejected()
             }
 
             /**

@@ -5,7 +5,9 @@ const {accountUsername} = require("./accountUsername");
 const {roleFromUser, text} = require("./accountPolicy");
 const {mergeFields} = require("./safetyPlanPolicy");
 const {mergeChecklist} = require("./safetyChecklistMerge");
-const {publishedDetails} = require("./sealedSection");
+const {isSealed, validEnvelope, validPublishedDetails, publishedDetails} = require("./sealedSection");
+const {encryptionSettings} = require("./encryptionSettings");
+const {readableCopies} = require("./safetyPlanReadableCopies");
 const {safetyCaller, planReference, canEdit, canRead} = require("./safetyPlanAccess");
 const {accessLog} = require("./safetyPlanAccessLog");
 const {repairPlanTicket} = require("./supportTicketRepair");
@@ -25,14 +27,23 @@ exports.safetyPlanSync = onCall({enforceAppCheck: true, invoker: "public"}, asyn
     const old = snapshot.data();
     if (!canRead(caller, old, ownerUid)) throw new HttpsError("permission-denied", "Plan is no longer shared with this account.");
     if (changes.length && !canEdit(caller, old, ownerUid)) throw new HttpsError("permission-denied", "This shared plan is read only.");
-    const {fields, conflicts, conflictValues} = mergeFields(old?.fields || {}, caller.uid === ownerUid ? defaults : {}, changes, caller.uid);
+    const hasEncrypted = Object.values(old?.fields || {}).some((field) => isSealed(field?.value)) ||
+      (Array.isArray(changes) && changes.some((change) => isSealed(change?.value)));
+    const refuseReadable = hasEncrypted &&
+      (await encryptionSettings(transaction)).refuseReadable;
+    const {fields, conflicts, conflictValues} =
+      mergeFields(old?.fields || {}, caller.uid === ownerUid ? defaults : {}, changes, caller.uid, refuseReadable, ownerUid);
     const sections = changedOnly ? changes.map(({key}) => key).sort() : [accessLog.WHOLE_PLAN];
     const recordRead = organization ? await accessLog.prepareRead(transaction, reference, caller, sections) : null;
     const pendingConflicts = {...old?.pendingConflicts};
     const resolvedConflicts = {...old?.resolvedConflicts};
     if (caller.role === "STAFF" || caller.role === "ADMIN") {
       for (const change of changes) {
-        if (conflicts.includes(change.key) && fields[change.key]?.value !== change.value &&
+        // Return refused drafts to the caller without writing them into the shared plan.
+        if (!fields[change.key] || (isSealed(fields[change.key].value) && !isSealed(change.value))) continue;
+        // A device that encrypted the change merges it itself and sends a proposal only when that fails.
+        const deviceMerges = change.deviceMerges === true && isSealed(change.value);
+        if (conflicts.includes(change.key) && !deviceMerges && fields[change.key]?.value !== change.value &&
             !resolvedConflicts[change.key]?.includes(change.mutationId)) {
           pendingConflicts[change.key] = {
             value: conflictValues[change.key] || change.value, mutationId: change.mutationId,
@@ -43,6 +54,13 @@ exports.safetyPlanSync = onCall({enforceAppCheck: true, invoker: "public"}, asyn
     }
     for (const [key, proposal] of Object.entries(pendingConflicts)) {
       const current = fields[key]?.value;
+      // The base of a proposal is only for merging on the server, which an encrypted section never does. A readable
+      // one left from before the section was encrypted is removed.
+      if (isSealed(current) && proposal.baseValue != null && !isSealed(proposal.baseValue)) {
+        const {baseValue: _readable, ...kept} = proposal;
+        pendingConflicts[key] = kept;
+        continue;
+      }
       if (proposal.baseValue != null && current != null && proposal.baseValue !== current) {
         const merged = mergeChecklist(proposal.baseValue, proposal.value, current);
         if (merged) pendingConflicts[key] = {...proposal, value: merged.localValue, baseValue: current};
@@ -57,6 +75,13 @@ exports.safetyPlanSync = onCall({enforceAppCheck: true, invoker: "public"}, asyn
       if (!proposal || proposal.mutationId !== resolution.mutationId ||
           fields[resolution.key]?.revision !== resolution.revision || typeof resolution.useIncoming !== "boolean") {
         throw new HttpsError("aborted", "The conflict changed. Review the latest versions.");
+      }
+      if (resolution.useIncoming && isSealed(fields[resolution.key].value) && !isSealed(proposal.value)) {
+        throw new HttpsError("failed-precondition", "Update the app to resolve a conflict in an encrypted section.");
+      }
+      if (resolution.useIncoming && (!validEnvelope(proposal.value, ownerUid) ||
+          !validPublishedDetails({...proposal, key: resolution.key}))) {
+        throw new HttpsError("failed-precondition", "The proposed section cannot be opened safely.");
       }
       const {attachmentIds, empty} = proposal;
       if (resolution.useIncoming) fields[resolution.key] = {
@@ -79,6 +104,18 @@ exports.safetyPlanSync = onCall({enforceAppCheck: true, invoker: "public"}, asyn
       lastStaffEditBy: caller.uid,
       lastStaffEditRevision: (old?.lastStaffEditRevision || 0) + 1,
     } : {})} : old;
+    // All reads of a transaction come before its writes, so the readable copies are read here.
+    const copies = await readableCopies(transaction, ownerUid, old, fields,
+      caller.uid === ownerUid ? request.data : null);
+    // A well-formed envelope still cannot be authenticated here. Keep the displaced ciphertext
+    // in the same transaction, under the plan so account erasure also removes these revisions.
+    for (const [key, field] of Object.entries(fields)) {
+      const prior = old?.fields?.[key];
+      if (isSealed(prior?.value) && prior.value !== field.value) {
+        transaction.create(reference.collection("encryptedRevisions").doc(`${key}-${prior.revision}`), prior);
+      }
+    }
+    copies?.save();
     if (changed) transaction.set(reference, plan);
     if (organization) {
       const edited = changes.map(({key}) => key).filter((key) => fields[key] !== old.fields?.[key] ||
@@ -87,7 +124,8 @@ exports.safetyPlanSync = onCall({enforceAppCheck: true, invoker: "public"}, asyn
       if (!changedOnly || edited.length < changes.length) recordRead();
     }
     const shown = organization ? accessLog.withoutNames(plan) : plan;
-    return {plan: changedOnly ? accessLog.planSections(plan, sections) : shown, conflicts, conflictValues};
+    return {plan: changedOnly ? accessLog.planSections(plan, sections) : shown, conflicts, conflictValues,
+      ...(copies?.kept ? {readableCopies: copies.kept} : {})};
   });
 });
 exports.safetyPlanShareContacts = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {

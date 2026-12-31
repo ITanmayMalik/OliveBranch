@@ -93,7 +93,7 @@ class NavigationWalkthroughAndOrgUiTest {
     }
 
     @Test
-    fun organizationSettingsAdminAccountsConsultationsAndCredentialsWork() {
+    fun staffAccountSettingsAdminAccountsConsultationsAndCredentialsWork() {
         createUiTestSession(role = AccountRole.ADMIN, screen = SessionScreen.Portal, localMode = true).use { handle ->
             handle.session.runtime.state.profile = UserProfile(
                 username = "admin_1",

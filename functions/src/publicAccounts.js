@@ -41,7 +41,7 @@ exports.createPublicAccount = onCall({enforceAppCheck: true}, async (request) =>
   }
   await countSignUp(request);
   if (await usernameExistsGlobally(username)) {
-    throw new HttpsError("already-exists", "That username is already in use.");
+    throw new HttpsError("invalid-argument", "Choose another username.");
   }
 
   const directory = db.collection("accountDirectory").doc(username);
@@ -67,9 +67,9 @@ exports.createPublicAccount = onCall({enforceAppCheck: true}, async (request) =>
   } catch (error) {
     if (created?.uid) await auth.deleteUser(created.uid).catch(() => {});
     const directoryOwner = await directory.get().catch(() => null);
-    if (directoryOwner?.data()?.uid === created?.uid) await directory.delete().catch(() => {});
+    if (created?.uid && directoryOwner?.data()?.uid === created.uid) await directory.delete().catch(() => {});
     if (error.code === "auth/email-already-exists" || error.code === 6 || error.code === "already-exists") {
-      throw new HttpsError("already-exists", "That username is already in use.");
+      throw new HttpsError("invalid-argument", "Choose another username.");
     }
     throw error;
   }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plan_copy_open">随 SOS 发送的计划</string>
+    <string name="plan_copy_close">关闭</string>
+    <string name="plan_copy_sent">发送于 %1$s。对方可以看到您打开过它。</string>
+    <string name="plan_copy_missing">此副本不包含以下内容，因为对方手机无法打开：%1$s</string>
+    <string name="plan_copy_other_version">%1$s（另一版本）</string>
+    <string name="plan_copy_unavailable">无法打开计划副本。它可能尚未送达，或加密访问已锁定。请重试。</string>
+</resources>

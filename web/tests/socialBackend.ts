@@ -47,3 +47,8 @@ export async function claimFriendInvite(code: string) {
   return {friendshipId: "invite-friend", username: candidate.username};
 }
 export async function subscribeFriendInvite(_uid: string, _update: unknown) { return () => {}; }
+
+export async function callProtected(name: string) {
+  if (name === "connectionBlockedPeople") return { people: [] };
+  throw new Error("Unexpected protected call: " + name);
+}

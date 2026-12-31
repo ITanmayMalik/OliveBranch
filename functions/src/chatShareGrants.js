@@ -7,6 +7,9 @@ const messageKey = (conversationId, messageId) => `${conversationId}~${messageId
 const messageRef = (db, conversationId, messageId) =>
   db.collection("chatShareMessages").doc(messageKey(conversationId, messageId));
 
+// A note can carry several files, so each file has its own record under the message that shared the note.
+const noteFileRef = (db, key, mediaId) => db.collection("chatShareMessages").doc(`${key}~${mediaId}`);
+
 // Installed apps cannot say why they share a file with one person. Just before or after that file is sent to the same
 // person in chat, it is the app catching the chat up, not a separate share.
 const catchUpWindow = 5 * 60 * 1000;
@@ -26,6 +29,14 @@ function withShare(saved, {conversationId, messageId, recipients, before, plan})
     catchUps: omit(saved?.catchUps, recipients),
     sentAt: {...(saved?.sentAt || {}), ...Object.fromEntries(recipients.map(id => [id, Date.now()]))},
   };
+}
+
+/** The ledger after a file attached to a shared note reached these people, listed by the message giving the note. */
+function withNoteShares(saved, shares) {
+  const messages = {...(saved?.messages || {})};
+  for (const [key, people] of Object.entries(shares)) messages[key] = [...new Set([...(messages[key] || []), ...people])];
+  return {...saved, messages,
+    chatReaders: [...new Set([...(saved?.chatReaders || []), ...Object.values(shares).flat()])]};
 }
 
 /**
@@ -73,5 +84,5 @@ function keptOnUnsend(saved, key, uids) {
   return uids.filter(id => held.has(id));
 }
 
-module.exports = {ledgerRef, messageRef, messageKey, withShare, withCatchUp, withoutReaders, withoutMessage,
-  keptOnUnsend};
+module.exports = {ledgerRef, messageRef, noteFileRef, messageKey, withShare, withNoteShares, withCatchUp,
+  withoutReaders, withoutMessage, keptOnUnsend};

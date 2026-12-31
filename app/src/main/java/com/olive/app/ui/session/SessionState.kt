@@ -91,6 +91,8 @@ internal data class SessionMessagingState(
     val messagingBusy: Boolean = false,
     val messagingNeedsReconnect: Boolean = false,
     val conversationLoadFailed: Boolean = false,
+    val chatKeyWarning: Boolean = false,
+    val chatDeviceWarning: Boolean = false,
 )
 
 internal data class SessionDashboardState(
@@ -344,6 +346,12 @@ internal class SessionState(private val canEnterSafe: () -> Boolean) {
     var conversationLoadFailed: Boolean
         get() = messagingSnapshot.conversationLoadFailed
         set(value) = updateMessaging { it.copy(conversationLoadFailed = value) }
+    var chatKeyWarning: Boolean
+        get() = messagingSnapshot.chatKeyWarning
+        set(value) = updateMessaging { it.copy(chatKeyWarning = value) }
+    var chatDeviceWarning: Boolean
+        get() = messagingSnapshot.chatDeviceWarning
+        set(value) = updateMessaging { it.copy(chatDeviceWarning = value) }
 
     private val dashboardFlow = MutableStateFlow(SessionDashboardState())
     val dashboardState = dashboardFlow.asStateFlow()
@@ -387,6 +395,8 @@ internal class SessionState(private val canEnterSafe: () -> Boolean) {
             activeConversation = null,
             chatMessages = emptyList(),
             conversationLoadFailed = false,
+            chatKeyWarning = false,
+            chatDeviceWarning = false,
             messagingBusy = false,
             messagingNeedsReconnect = false,
         )

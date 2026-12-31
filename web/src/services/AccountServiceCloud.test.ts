@@ -223,7 +223,17 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
     await db.put("device", { ...saved }, "current");
 
     answer = { blocked: true };
+    const replacement = { ...saved, pinServer: { ...saved.pinServer, id: "new-pin" } };
+    mocks.httpsCallable.mockImplementationOnce(() => async () => {
+      await db.put("device", replacement, "current");
+      return { data: { blocked: true } };
+    });
     await expect(svc.unlock("246810")).rejects.toThrow("no longer works");
+    expect(await db.get("device", "current")).toEqual(replacement);
+    expect(await db.get("device", "blocked-entry")).toBeUndefined();
+    await db.put("device", saved, "current");
+    await expect(svc.unlock("246810")).rejects.toThrow("no longer works");
+    expect(await db.get("device", "blocked-entry")).toBe(saved.uid);
     expect(await db.get("device", "current")).toBeUndefined();
     answer = undefined;
 

@@ -504,8 +504,54 @@ export function conversationName(conversation: Conversation, current: Identity) 
   return Object.entries(conversation.participantUsernames)
     .filter(([uid]) => uid !== current.uid).map(([, name]) => name).join(", ") || "Conversation";
 }
+// Warnings only. Neither one ever stops a person from reading or sending.
+export const CHAT_KEYS_CHANGED_WARNING =
+  "The encryption keys for this chat changed unexpectedly. Someone may have tampered with them. You can still send messages.";
+export const CHAT_NEW_DEVICE_WARNING =
+  "A new device that has not been confirmed was added to an account in this chat. It can read the messages here.";
+
+// Remembers hashes of the keys this browser has used, so a change that loses or replaces one can be noticed.
+async function keysReplaced(uid: string, id: string, raw: Uint8Array, generation: number, history: string,
+  hasMessages: boolean) {
+  const keys = (await readChatHistory(raw, generation, history)) ?? new Map<number, Uint8Array>();
+  keys.set(generation, raw);
+  const now: Record<string, string> = {};
+  for (const [epoch, key] of keys) {
+    now[epoch] = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", key.slice().buffer))));
+  }
+  try {
+    const name = `olive-chat-keys:${uid}:${id}`;
+    const saved: Record<string, string> = JSON.parse(localStorage.getItem(name) ?? "{}");
+    localStorage.setItem(name, JSON.stringify(now));
+    // A chat with no messages may be given a new first key.
+    return hasMessages && Object.entries(saved).some(([epoch, hash]) => now[epoch] !== hash);
+  } catch {
+    return false;
+  }
+}
+
+/** Watches the members' devices for one that its owner has not confirmed. */
+export async function subscribeDeviceWarning(conversation: Conversation, callback: (unconfirmed: boolean) => void) {
+  const { db } = await firebase();
+  const found = new Set<string>();
+  const stops: (() => void)[] = [];
+  for (const name of Object.values(conversation.participantUsernames)) {
+    const username = name.trim().toLowerCase();
+    // One member who cannot be read must not hide the warning for the others.
+    await authorizeMessagingPeer(username).then(() => {
+      stops.push(onSnapshot(collection(db, "messageDirectory", username, "devices"), (devices) => {
+        if (devices.docs.some((device) => device.data().unconfirmed === true)) found.add(username);
+        else found.delete(username);
+        callback(found.size > 0);
+      }, () => undefined));
+    }).catch(() => undefined);
+  }
+  return () => stops.forEach((stop) => stop());
+}
+
 // Gets the secure key for a chat. It reuses this browser's key or creates one key for every approved participant.
-export async function roomKey(id: string, current: Identity, conversationData: Conversation) {
+export async function roomKey(id: string, current: Identity, conversationData: Conversation,
+  warn?: (text: string) => void) {
   await register(current);
   const { db, functions } = await firebase();
   if (conversationData.type === "SUPPORT") {
@@ -561,6 +607,7 @@ export async function roomKey(id: string, current: Identity, conversationData: C
         damaged = broken;
       }
     }
+    if (damaged) warn?.(CHAT_KEYS_CHANGED_WARNING);
     if (damaged && active === required) {
       // Only the server can start a new key change. If it cannot, the chat opens as it did before.
       await httpsCallable(functions, "conversationRestoreChatKey")({conversationId: id, generation: active}).catch(() => undefined);
@@ -571,6 +618,9 @@ export async function roomKey(id: string, current: Identity, conversationData: C
     }
     if (oldRaw && active === required) {
       const key = await restoreChatKey(oldRaw, active, history);
+      if (await keysReplaced(current.uid, id, oldRaw, active, history, Boolean(data.lastMessageId))) {
+        warn?.(CHAT_KEYS_CHANGED_WARNING);
+      }
       await shareRoomKeyWithParticipants(id, conversationData, current.uid, oldRaw, active).catch(() => undefined);
       return key;
     }
@@ -632,6 +682,9 @@ export async function roomKey(id: string, current: Identity, conversationData: C
     const raw = selectedRaw as Uint8Array | null;
     if (!raw) throw new Error("Conversation key unavailable");
     const key = await restoreChatKey(raw, required, result.encryptedHistory);
+    if (await keysReplaced(current.uid, id, raw, required, result.encryptedHistory, Boolean(data.lastMessageId))) {
+      warn?.(CHAT_KEYS_CHANGED_WARNING);
+    }
     await shareRoomKeyWithParticipants(id, conversationData, current.uid, raw, required);
     return key;
   } finally {

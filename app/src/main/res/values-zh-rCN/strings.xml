@@ -545,4 +545,6 @@
     <string name="camera_zoom_unavailable">相机缩放不可用</string>
     <string name="camera_photo_failed">拍照失败</string>
     <string name="camera_video_failed">视频录制失败</string>
+    <string name="chat_keys_changed_warning">此聊天的加密密钥发生了意外更改，可能有人动过手脚。您仍然可以发送消息。</string>
+    <string name="chat_new_device_warning">此聊天中的某个账户添加了一台尚未确认的新设备。该设备可以读取这里的消息。</string>
 </resources>

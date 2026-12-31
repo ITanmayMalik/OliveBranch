@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="cover_sos_help_title">从伪装应用求助</string>
-    <string name="cover_sos_help">快速连点三下伪装应用顶部的标题。在 Park Out 和 Morning Puzzles 中请在首页操作。一次短振动表示警报已保存在此手机上。要取消，请在 5 秒内按住标题（振动两次）。之后无法取消。\n\n小组件：按住主屏幕空白处，选择“小组件”，添加与伪装应用对应的那一个。连点三下圆形图标即可发送，5 秒内连点三下名称可取消。通过小组件发送时，只有位置权限设为“始终允许”才会立即分享位置。\n\n在网站上，连点三下 PIN 页面上的小叶子。如果已退出登录，则不会有任何反应。离线时警报会保存，并在 30 分钟内重试。这不会呼叫紧急服务。</string>
+    <string name="cover_sos_help">快速连点三下伪装应用顶部的标题。在 Park Out 和 Morning Puzzles 中请在首页操作。一次短振动表示警报已保存在此手机上。警报会立即发送，无法取消。Olive Branch 收到后，会有两次短振动，标题轻轻晃动。\n\n小组件：按住主屏幕空白处，选择“小组件”，添加与伪装应用对应的那一个。连点三下圆形图标即可发送。收到后，图标会轻轻移动，并同样振动两次。通过小组件发送时，只有位置权限设为“始终允许”才会立即分享位置。\n\n在网站上，连点三下 PIN 页面上的小叶子。如果已退出登录，则不会有任何反应。离线时警报会保存，并在 30 分钟内重试。这不会呼叫紧急服务。</string>
     <string name="widget_news_line">你的早间头条</string>
     <string name="widget_fitness_line">记录今天的活动</string>
     <string name="widget_zen_line">慢慢呼吸</string>

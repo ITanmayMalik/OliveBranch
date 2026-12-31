@@ -373,9 +373,11 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     cleanup();
     expect(formatDateTime(Date.now())).toBeTruthy();
     renderWithSession(<Activity />, {
-      history: { ...emptyHistory(), settings: events, triggers: events },
+      history: { ...emptyHistory(), settings: events, triggers: events.map((event, i) =>
+        i === 0 ? { ...event, phoneLockDismissals: 2 } : event) },
     });
     fireEvent.click(screen.getByRole("button", { name: "Triggers" }));
+    expect(screen.getByText("Failed or cancelled phone unlock attempts: 2")).toBeTruthy();
     expect(screen.queryByText(/A little quiet here/i)).toBeNull();
     // The first two days of an earlier month, before any of the events.
     fireEvent.click(screen.getByLabelText("From date"));

@@ -6,7 +6,7 @@ const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {db, FieldValue} = require("./firebaseAdminClient");
 const {roleFromUser} = require("./accountPolicy");
 const {deviceAccount} = require("./accountSessions");
-const {signInRecords: {logins, sameSignIn, withSignIn}} = require("./accountDevices");
+const {signInRecords: {logins, sameSignIn, withSignIn, noticeKeyFor}} = require("./accountDevices");
 const {EMAIL_SECRETS, claimCooldown} = require("./emailService");
 const {_test: {sendSignInNotice, NEW_ACCOUNT_MS}} = require("./emailNotifications");
 
@@ -51,7 +51,7 @@ async function checkSignIn(id, {uid, at}) {
   const [device] = reported;
   if (!device && !(await claimCooldown(`signin-check:${uid}`, NOTICE_COOLDOWN_MS, runtime.now(), id))) return;
   // The same key as recordDeviceSignIn uses for this device, so only one of the two sends.
-  const key = device ? `new-device-signin:${uid}:${device.id}` : `signin-check:${id}`;
+  const key = device ? noticeKeyFor(uid, device.id, device.get("noticeAt")) : `signin-check:${id}`;
   const delivery = await sendSignInNotice(uid, key);
   if (!delivery) return;
   if (!delivery.sent && delivery.reason !== "duplicate") {

@@ -233,9 +233,9 @@ internal fun SafetyChecklistSection(
     suggestions: List<String> = emptyList(),
 ) {
     val field = plan.fields[fieldKey] ?: return
-    // Encrypted sections can be read here but not changed yet.
-    val canEdit = editable && !field.sealed
-    val canAttach = attachmentsEditable && !field.sealed
+    // An encrypted section that this phone cannot open is never changed.
+    val canEdit = editable && !field.locked
+    val canAttach = attachmentsEditable && !field.locked
     val items = remember(field.value) { readSafetyChecklist(field.value) }
     val section = fieldKey.substringAfter('_')
     val title = stringResource(safetySectionLabel(section))
@@ -315,8 +315,8 @@ internal fun SafetyChecklistSection(
                 verticalArrangement = Arrangement.spacedBy(OliveSpace.sm),
             ) {
                 // The prompt is only for an unanswered section.
-                if (field.sealed) Text(
-                    stringResource(if (field.locked) R.string.safety_section_locked else R.string.safety_section_read_only),
+                if (field.locked) Text(
+                    stringResource(R.string.safety_section_locked),
                     style = MaterialTheme.typography.bodySmall,
                     color = Ink,
                 )
@@ -330,7 +330,7 @@ internal fun SafetyChecklistSection(
                 if (section == "contacts") SafetyPlanContactPicker(
                     items,
                     contacts,
-                    contactsEditable && !field.sealed,
+                    contactsEditable && !field.locked,
                     update,
                     onContactsChange,
                 )

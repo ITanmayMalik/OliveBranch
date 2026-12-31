@@ -1,6 +1,7 @@
 // Safe app users and support staff, opens encrypted documents for approved viewers.
 package com.olive.app.data.safety
 
+import com.google.firebase.firestore.Transaction
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -20,22 +21,16 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.security.PublicKey
 import javax.crypto.SecretKey
-import java.util.UUID
 import android.content.Context
 import com.olive.app.data.account.PrivateEntry
 import com.olive.app.data.media.requireIdentity
 import com.olive.app.data.network.cloudStringMap
-import com.olive.app.data.network.decodeJsonObject
-import com.olive.app.data.network.encodeToJsonObject
 import com.olive.app.security.AccountKeysetWrappedKey
 import com.olive.app.security.EncryptedVault
 import com.olive.app.security.JsonVault
 import com.olive.app.security.UnlockedAccountKeyset
 import com.olive.app.security.child
-import kotlinx.serialization.Serializable
 import org.json.JSONArray
-import kotlin.collections.iterator
-
 
 class SecureDocumentRepository(private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()) {
 
@@ -52,6 +47,7 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
         ownerUid: String,
         recipientPublicKeys: Map<String, PublicKey>,
         freshKeys: Boolean = false,
+        deferShare: (((Transaction, String) -> Unit) -> Unit)? = null,
     ) {
         // Encrypt the full report so chat recipients see its date, time, location, body, and links.
         val payload = entry.toJson().toString()
@@ -99,9 +95,16 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
             put("updatedAt", FieldValue.serverTimestamp())
         }
 
-        // 6. Upload to Firestore (using set with merge to handle updates cleanly)
-        documentRef.set(secureEntry).await()
+        if (deferShare == null) {
+            documentRef.set(secureEntry).await()
+            return
+        }
+        deferShare(noteShareWrite(firestore, ownerUid, entry.id, existing, secureEntry,
+            recipientPublicKeys.keys, existingWrapped.keys))
     }
+
+    /** True when the server takes this message's access back itself once the message is unsent. */
+    suspend fun trackedNote(ownerUid: String, key: String): Boolean = isTrackedNote(firestore, ownerUid, key)
 
     /**
      * Revokes a recipient's access to a shared entry. Removes them from the readers together with every copy of the
@@ -186,6 +189,7 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
         entry: PrivateEntry,
         ownerUid: String,
         recipientPublicKeys: Map<String, PublicKey>,
+        directSelection: Boolean = false,
     ) {
         val nonOwnerRecipients = recipientPublicKeys.filterKeys { it != ownerUid }
         if (nonOwnerRecipients.isEmpty()) {
@@ -230,7 +234,20 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
             put("createdAt", existing?.get("createdAt") ?: FieldValue.serverTimestamp())
             put("updatedAt", FieldValue.serverTimestamp())
         }
-        documentRef.set(secureEntry).await()
+        if (directSelection) {
+            // A new explicit selection replaces the complete list of grants.
+            firestore.batch().set(documentRef, secureEntry)
+                .delete(noteLedger(firestore, ownerUid, entry.id)).commit().await()
+        } else if (existing?.exists() == true) {
+            // An edit prepared before an unsend must not restore the old recipient list.
+            firestore.runTransaction { tx ->
+                check(tx.get(documentRef).data == existing.data) { "The shared entry changed" }
+                tx.set(documentRef, secureEntry)
+                Unit
+            }.await()
+        } else {
+            documentRef.set(secureEntry).await()
+        }
     }
 
     /**
@@ -248,7 +265,9 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
             if (error.meansNoRecord) return
             throw error
         }
-        if (snapshot.exists() && snapshot.getString("ownerUid") == ownerUid) documentRef.delete().await()
+        if (snapshot.exists() && snapshot.getString("ownerUid") == ownerUid) {
+            firestore.batch().delete(documentRef).delete(noteLedger(firestore, ownerUid, entryId)).commit().await()
+        }
     }
 
     /**
@@ -264,6 +283,7 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
         entryId: String,
         callerUid: String,
         recipientPublicKeys: Map<String, PublicKey>,
+        conversationId: String? = null,
     ) {
         val documentRef = firestore.collection("privateEntries").document(entryId)
         val snapshot = try {
@@ -298,7 +318,12 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
             if (updatedAccountWrapped.isNotEmpty()) put("accountWrappedKeys", updatedAccountWrapped)
             put("updatedAt", FieldValue.serverTimestamp())
         }
-        documentRef.update(updates).await()
+        if (!isOwner || conversationId == null) {
+            documentRef.update(updates).await()
+            return
+        }
+        addTrackedNoteReaders(firestore, callerUid, conversationId, snapshot, updates,
+            recipientPublicKeys.keys, missing.keys)
     }
 
     /**
@@ -412,13 +437,6 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
      * @param raw Raw Firestore map value for `accountWrappedKeys`.
      * @return Map of UID to parsed [AccountKeysetWrappedKey].
      */
-    private fun parseAccountWrappedKeys(raw: Any?): Map<String, AccountKeysetWrappedKey> =
-        (raw as? Map<*, *>)?.entries?.mapNotNull { (k, v) ->
-            val uid = (k as? String)?.takeIf(String::isNotBlank) ?: return@mapNotNull null
-            val map = v as? Map<*, *> ?: return@mapNotNull null
-            runCatching { uid to AccountKeysetWrappedKey.fromMap(map) }.getOrNull()
-        }?.toMap().orEmpty()
-
     /**
      * Builds account keyset recovery wrappers for every authorized user in [uids], preserving valid existing ones.
      *
@@ -494,272 +512,6 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
     }
 
 }
-
-internal data class SharedPrivateEntry(
-    val entry: PrivateEntry,
-    val ownerUid: String,
-)
-
-internal data class PrivateEntriesSnapshot(
-    val sharedWithMe: List<SharedPrivateEntry> = emptyList(),
-    val ownedSharedRecipients: Map<String, List<String>> = emptyMap(),
-)
-
-// Safe app users and support staff, defines safety plan fields and conflict data.
-
-internal val SAFETY_SECTIONS = listOf(
-    "destination",
-    "travel",
-    "contacts",
-    "essentials",
-    "dependants",
-    "aftercare",
-    "documents",
-    "grab",
-    "finances",
-)
-internal val SAFETY_CHECKLIST_SECTIONS =
-    listOf("documents", "grab", "destination", "travel", "contacts", "finances", "aftercare")
-internal val SAFETY_FIELD_KEYS =
-    listOf("primary", "backup").flatMap { plan -> SAFETY_SECTIONS.map { "${plan}_$it" } }
-
-@Serializable
-internal data class SafetyField(
-    val value: String, val revision: Long = 0, val mutationId: String? = null,
-    val conflictValue: String? = null, val conflictRevision: Long? = null,
-    val writerId: String? = null, val writerUid: String? = null,
-    val clientSequence: Long = 0,
-    val baseValue: String? = null,
-    // Stored encrypted, so read only here. Locked: not readable here, and the value is not the current text.
-    val sealed: Boolean = false, val locked: Boolean = false,
-) {
-    /**
-     * Safety. Converts this record into JSON.
-     *
-     * @return JSON object holding this field's value and metadata.
-     */
-    fun toJson(): JSONObject = encodeToJsonObject()
-
-    companion object {
-        /**
-         * Rebuilds this safety plan record from protected JSON data.
-         *
-         * @param json Stored JSON object with the field value and metadata.
-         * @return Field rebuilt from the JSON object.
-         */
-        fun fromJson(json: JSONObject): SafetyField = json.decodeJsonObject<SafetyField>().let {
-            it.copy(
-                mutationId = it.mutationId?.takeIf(String::isNotEmpty),
-                writerId = it.writerId?.takeIf(String::isNotEmpty),
-                writerUid = it.writerUid?.takeIf(String::isNotEmpty),
-            )
-        }
-    }
-}
-
-@Serializable
-internal data class SafetyConflict(val value: String, val mutationId: String)
-
-@Serializable
-internal data class SafetyPlan(
-    val ownerUid: String,
-    val ownerName: String = "",
-    val fields: Map<String, SafetyField>,
-    val staffUid: String = "",
-    val staffName: String = "",
-    val adminUid: String = "",
-    val adminName: String = "",
-    val consultationRequested: Boolean = false,
-    val shareAction: String = "",
-    val safeContactUids: List<String> = emptyList(),
-    val safeContactNames: Map<String, String> = emptyMap(),
-    val supportSafeContactUid: String = "",
-    val consultationConversationId: String = "",
-    val pendingConflicts: Map<String, SafetyConflict> = emptyMap(),
-    val plansCompletedAt: Long = 0L,
-    val resolvedConflicts: Map<String, List<String>> = emptyMap(),
-) {
-    val hasEdits get() = fields.values.any { it.mutationId != null }
-    val hasConflicts get() = pendingConflicts.isNotEmpty() || fields.values.any { it.conflictRevision != null }
-    val pending get() = fields.values.any { it.mutationId != null && it.conflictRevision == null } ||
-        (shareAction.isNotEmpty() && (shareAction == "stop" || !hasEdits))
-    /**
-     * Safety. Converts this record into JSON.
-     *
-     * @return JSON object holding this plan's fields.
-     */
-    fun toJson(): JSONObject = encodeToJsonObject()
-
-    companion object {
-        /**
-         * Rebuilds a safety plan from its encrypted JSON fields.
-         *
-         * @param json Stored JSON object with the plan fields.
-         * @return Plan rebuilt from the stored JSON object.
-         */
-        fun fromJson(json: JSONObject): SafetyPlan {
-            val decoded = json.decodeJsonObject<SafetyPlan>()
-            return decoded.copy(
-                fields = decoded.fields.filterKeys { it in SAFETY_FIELD_KEYS },
-                pendingConflicts = decoded.pendingConflicts.filterKeys { it in SAFETY_FIELD_KEYS },
-                resolvedConflicts = decoded.resolvedConflicts.filterKeys { it in SAFETY_FIELD_KEYS },
-            )
-        }
-    }
-}
-
-/**
- * Never discard a draft because another device or staff member changed the same section.
- */
-internal fun mergeSafetyPlan(
-    current: SafetyPlan,
-    sent: SafetyPlan,
-    remote: SafetyPlan,
-    ownerEditing: Boolean = true,
-): SafetyPlan {
-    val fields = remote.fields.mapValues { (_, field) -> field.copy(mutationId = null) } + current.fields.mapValues { (key, local) ->
-        val cloud = remote.fields[key] ?: return@mapValues local
-        val checklistMerge = if (local.mutationId != null && local.revision < cloud.revision)
-            mergeSafetyChecklist(local.baseValue, local.value, cloud.value) else null
-        // Chooses the newer safety plan value when phone and cloud edits differ.
-        when {
-            cloud.revision < local.revision -> local
-            // Keeps text opened earlier when this phone cannot open the newer encrypted copy, and any unsent draft.
-            cloud.locked -> if (local.mutationId == null) cloud.copy(value = local.value) else local
-            local.mutationId == null -> cloud.copy(mutationId = null)
-            local.mutationId == cloud.mutationId -> cloud.copy(mutationId = null)
-            local.mutationId == remote.pendingConflicts[key]?.mutationId -> cloud.copy(mutationId = null)
-            local.mutationId in remote.resolvedConflicts[key].orEmpty() -> cloud.copy(mutationId = null)
-            local.value == cloud.value && local.revision < cloud.revision -> cloud.copy(mutationId = null)
-            sent.fields[key]?.mutationId != null && sent.fields[key]?.mutationId == cloud.mutationId ->
-                local.copy(revision = cloud.revision, conflictValue = null, conflictRevision = null,
-                    baseValue = cloud.value)
-
-            checklistMerge != null -> {
-                if (checklistMerge.localValue == cloud.value && !checklistMerge.conflicted) cloud.copy(mutationId = null)
-                else local.copy(
-                    value = checklistMerge.localValue,
-                    revision = if (checklistMerge.conflicted) local.revision else cloud.revision,
-                    baseValue = if (checklistMerge.conflicted) local.baseValue else cloud.value,
-                    conflictValue = checklistMerge.remoteValue.takeIf { checklistMerge.conflicted && ownerEditing },
-                    conflictRevision = cloud.revision.takeIf { checklistMerge.conflicted && ownerEditing },
-                )
-            }
-
-            local.writerUid != null && local.writerUid == cloud.writerUid &&
-                    local.writerId != null && local.writerId == cloud.writerId &&
-                    local.clientSequence > cloud.clientSequence -> local.copy(
-                revision = maxOf(local.revision, cloud.revision),
-                conflictValue = null,
-                conflictRevision = null,
-            )
-
-            ownerEditing && local.revision != cloud.revision -> local.copy(
-                conflictValue = cloud.value,
-                conflictRevision = cloud.revision
-            )
-
-            !ownerEditing -> local.copy(conflictValue = null, conflictRevision = null)
-            else -> local
-        }
-    }
-    return current.copy(
-        fields = fields,
-        staffUid = remote.staffUid,
-        staffName = remote.staffName,
-        adminUid = remote.adminUid,
-        adminName = remote.adminName,
-        consultationRequested = remote.consultationRequested,
-        consultationConversationId = remote.consultationConversationId,
-        safeContactUids = remote.safeContactUids,
-        safeContactNames = remote.safeContactNames,
-        supportSafeContactUid = remote.supportSafeContactUid,
-        pendingConflicts = remote.pendingConflicts,
-        plansCompletedAt = remote.plansCompletedAt,
-        resolvedConflicts = remote.resolvedConflicts,
-    )
-}
-
-/**
- * Keeps an optimistic on-screen draft above intermediate listener echoes until its latest mutation is acknowledged.
- *
- * @param visible Whether the UI component should be visible, or null when not provided.
- * @param actorUid Account that requested the merge. The merge does not use it.
- */
-internal fun mergeVisibleSafetyPlan(
-    visible: SafetyPlan?,
-    stored: SafetyPlan,
-    @Suppress("UNUSED_PARAMETER") actorUid: String,
-): SafetyPlan = visible?.let {
-    mergeSafetyPlan(it, it, stored)
-} ?: stored
-
-/**
- * Gives the safety plan the safety fields with defaults it needs.
- *
- * @receiver The safety plan field to update.
- */
-internal fun SafetyField.edit(
-    value: String,
-    activeWriterId: String = UUID.randomUUID().toString(),
-    activeWriterUid: String = "",
-): SafetyField {
-    val activeUid = activeWriterUid.takeIf(String::isNotBlank)
-    val nextWriterId = if (mutationId != null) writerId ?: activeWriterId else activeWriterId
-    val nextWriterUid = if (mutationId != null) writerUid ?: activeUid else activeUid
-    val nextSequence = if (writerId == nextWriterId && writerUid == nextWriterUid) clientSequence + 1 else 1
-    return copy(
-        value = value,
-        mutationId = UUID.randomUUID().toString(),
-        writerId = nextWriterId,
-        writerUid = nextWriterUid,
-        clientSequence = nextSequence,
-        baseValue = if (mutationId == null) this.value else baseValue,
-    )
-}
-
-/**
- * Upgrade only untouched local placeholders. User-cleared checklists, drafts and remote revisions remain intact.
- *
- * @param existing Key value mapping of existing entries.
- * @param defaults Default values for fields missing from the existing set.
- * @return Field map with missing defaults filled in.
- */
-internal fun safetyFieldsWithDefaults(
-    existing: Map<String, SafetyField>,
-    defaults: Map<String, String>
-): Map<String, SafetyField> {
-    val fields = defaults.mapValues { SafetyField(it.value) } + existing
-    return fields.mapValues { (key, field) ->
-        val suggested = defaults[key]
-        if (key in existing && key.substringAfter('_') in listOf(
-                "destination",
-                "travel",
-                "contacts",
-                "aftercare"
-            ) &&
-            field.revision == 0L && field.mutationId == null && field.conflictRevision == null &&
-            field.value == writeSafetyChecklist(emptyList()) && suggested != null && readSafetyChecklist(
-                suggested
-            ).isNotEmpty()
-        )
-            field.edit(suggested) else field
-    }
-}
-
-internal data class SafetyConsultation(
-    val ownerUid: String,
-    val ownerName: String,
-    val conversationId: String = "",
-    val staffUid: String = "",
-    val staffName: String = "",
-    val ticketNumber: Long = -1L,
-)
-internal data class SharedSafetyPlan(
-    val ownerUid: String,
-    val ownerName: String,
-    val updatedAt: Long = 0
-)
 
 
 data class IndexedDocuments(
@@ -1005,10 +757,6 @@ private fun JSONObject.toDocument(viewerUid: String, id: String): SafetyDocument
         chatOnly = optBoolean("chatOnly"),
     )
 }
-
-/** The rules refuse to read a record that does not exist, so both answers mean that there is none. */
-private val FirebaseFirestoreException.meansNoRecord
-    get() = code == FirebaseFirestoreException.Code.PERMISSION_DENIED || code == FirebaseFirestoreException.Code.NOT_FOUND
 
 private const val MAX_ID_LENGTH = 160
 private const val MAX_INDEXED_ALLOWED_USERS = 200

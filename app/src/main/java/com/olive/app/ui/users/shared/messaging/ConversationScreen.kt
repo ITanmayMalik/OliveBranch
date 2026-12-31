@@ -257,6 +257,17 @@ internal fun ChatPane(
                 )
             }
             Column(Modifier.weight(1f).fillMaxWidth().imePadding()) {
+                listOfNotNull(
+                    R.string.chat_keys_changed_warning.takeIf { session.messages.chatKeyWarning },
+                    R.string.chat_new_device_warning.takeIf { session.messages.chatDeviceWarning },
+                ).forEach { warning ->
+                    Text(
+                        uiText(warning),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer)
+                            .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs),
+                    )
+                }
                 if (incomingAnnouncements > 0) {
                     AccessibleMessage(
                         uiText(R.string.chat_incoming_announcement, incomingAnnouncements),

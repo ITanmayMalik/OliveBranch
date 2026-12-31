@@ -12,6 +12,7 @@ import {
 import { guardKey, pinProof, unwrapKey, wrapKey } from "./EncryptionService";
 import { changePasswordWithRecovery } from "./PasswordChangeCoordinator";
 import { readStoredObject } from "./StoredAccountJson";
+import { openCloudProfile, openHistory, readCurrentProfile, upkeepProfile, writeProfile } from "./ProfileCloud";
 import type { UnlockedAccountKeyset } from "./AccountKeysetCrypto";
 import {
   emptyHistory,
@@ -174,7 +175,7 @@ async function updatePinState<T>(update: (saved: Enrollment | undefined) => T, k
   const result = update(saved);
   const changed = (field: string) =>
     saved?.[field as keyof Enrollment] !== previous?.[field as keyof Enrollment];
-  if (saved && Object.keys(saved).some(changed)) {
+  if (saved && (Object.keys(saved).some(changed) || Object.keys(previous ?? {}).some(changed))) {
     if (tx) await tx.store.put(saved, key);
     else await db.put("device", saved, key);
   }
@@ -188,8 +189,10 @@ const lockMarks = new Map<string, { id: string; left: number; at: number }>();
 let serverClock: { time: number; at: number } | undefined;
 
 async function serverTime() {
-  if (serverClock && performance.now() - serverClock.at < 60_000)
-    return serverClock.time + performance.now() - serverClock.at;
+  if (serverClock) {
+    const elapsed = performance.now() - serverClock.at;
+    if (elapsed >= 0 && elapsed < 60_000) return serverClock.time + elapsed;
+  }
   try {
     const response = await fetch("/api/health", { cache: "no-store", signal: AbortSignal.timeout(2000) });
     const time = Date.parse(response.headers.get("date") ?? "");
@@ -210,7 +213,11 @@ async function lockClock(key: string) {
 function remainingDelay(saved: Enrollment, serverNow?: number) {
   // A wait saved by an earlier version as a date is carried over once.
   if (saved.lockedUntil) {
-    saved.lockLeft = Math.min(Math.max(saved.lockedUntil - Date.now(), 0), maxPinDelay);
+    // Legacy deadlines have no monotonic anchor. Offline, use the delay for this lockout tier.
+    const tier = saved.pinLockouts ?? 0;
+    const fallback = tier > 0 && tier < 5 ? 30_000 * 2 ** (tier - 1) : maxPinDelay;
+    saved.lockLeft = serverNow === undefined ? fallback
+      : Math.min(Math.max(saved.lockedUntil - serverNow, 0), maxPinDelay);
     saved.lockId = crypto.randomUUID();
     saved.lockedUntil = 0;
   }
@@ -256,11 +263,14 @@ export async function protectBrowserStorage() {
   if (cloudMode) await db.clear("vaults");
   for (const key of await db.getAllKeys("device")) {
     if (typeof key !== "string" || (key !== "current" && !key.startsWith(appLockKey("")))) continue;
-    const old = await db.get("device", key) as (Enrollment & { triggerHash?: string }) | undefined;
-    if (!old?.pinKey || (old.pinKey.guard && !old.triggerHash)) continue;
+    type Legacy = Enrollment & { triggerHash?: string; cover?: unknown };
+    const old = await db.get("device", key) as Legacy | undefined;
+    if (!old?.pinKey || (old.pinKey.guard && !old.triggerHash && old.cover === undefined && old.webCover === "GAME")) continue;
     const guarded = await guardKey(old.pinKey);
-    await updatePinState((saved?: Enrollment & { triggerHash?: string }) => {
+    await updatePinState((saved?: Legacy) => {
       if (!saved) return;
+      saved.webCover = "GAME";
+      delete saved.cover;
       if (!saved.pinKey.guard && saved.pinKey.salt === guarded.salt) saved.pinKey = guarded;
       // The secret word belongs to the phone, and nothing here ever used it.
       delete saved.triggerHash;
@@ -313,13 +323,27 @@ async function verifyWithServer(pin: string, saved: Enrollment, appLock: boolean
   const answer = await pinGuard("pinGuardCheck", saved.uid, { id, proof: await pinProof(pin, salt) });
   if (answer.blocked) {
     // With the saved PIN gone, signing in with the password leads to choosing a new one.
-    await (await database).delete("device", key ?? "current");
+    const db = await database;
+    const tx = db.transaction?.("device", "readwrite");
+    const slot = key ?? "current";
+    const current: Enrollment | undefined = tx ? await tx.store.get(slot) : await db.get("device", slot);
+    // A delayed reply must never remove another tab's new PIN or another user's SOS access.
+    if (current?.uid === saved.uid && current.pinServer?.id === id) {
+      if (!appLock) {
+        // Only the private entry screen needs this ID for locked SOS. No key or PIN is retained.
+        if (tx) await tx.store.put(saved.uid, "blocked-entry");
+        else await db.put("device", saved.uid, "blocked-entry");
+      }
+      if (tx) await tx.store.delete(slot);
+      else await db.delete("device", slot);
+    }
+    if (tx) await tx.done;
     throw new Error("Too many wrong tries. This PIN no longer works. Sign in with your password to choose a new one.");
   }
   if (answer.waitMs) {
     const wait = answer.waitMs;
     await updatePinState((record) => {
-      if (record?.uid !== saved.uid) return;
+      if (record?.uid !== saved.uid || record.pinServer?.id !== id) return;
       clearDelay(record);
       record.lockLeft = wait;
       record.lockId = crypto.randomUUID();
@@ -573,7 +597,13 @@ export class Accounts {
         passwordKey: await wrapKey(password, this.raw),
       });
     }
-    return this.load();
+    const account = await this.load();
+    // Converts or cleans the encrypted profile after sign-in. It never delays the sign-in.
+    if (cloudMode) {
+      const uid = this.identity?.uid;
+      if (uid) void this.serialize(() => upkeepProfile(uid)).catch(() => {});
+    }
+    return account;
   }
   /** Entries that exist only in encrypted form and cannot be opened in this tab. */
   lockedEntries = 0;
@@ -618,6 +648,7 @@ export class Accounts {
         profile!.role !== identity.role
       )
         throw new Error("Account profile does not match this sign-in.");
+      profile = await openCloudProfile(identity.uid, profile!, raw);
     } catch (error) {
       if ((error as { code?: string }).code !== "storage/object-not-found")
         throw error;
@@ -643,7 +674,7 @@ export class Accounts {
           listing.items.map(async (item) => readStoredObject(await getBytes(item, 65536))),
         )
       ).filter((row): row is Record<string, unknown> => row !== null);
-      history[category] = rows as unknown as Event[];
+      history[category] = await openHistory(identity.uid, rows as unknown as Event[]);
     }
     this.rememberProfile(identity, profile);
     return { profile, history };
@@ -671,7 +702,9 @@ export class Accounts {
       lockLeft: 0,
       pinLockouts: 0,
     };
-    await (await database).put("device", enrollment, "current");
+    const db = await database;
+    await db.put("device", enrollment, "current");
+    if (cloudMode) await db.delete("device", "blocked-entry");
     return enrollment;
   }
   async unlock(pin: string) {
@@ -782,51 +815,28 @@ export class Accounts {
       let savedProfile = { ...profile, triggerHash: "" };
       // Preserve preferences that can only be changed on the phone.
       if (cloudMode) {
-        const { storage } = await firebase();
-        const { ref, getBytes, uploadBytes } = await import("firebase/storage");
-        const profileRef = ref(storage, `accounts/${identity.uid}/profile.json`);
-        try {
-          const current = readStoredObject(await getBytes(profileRef, 65536));
-          if (!current) throw new Error("The existing profile could not be read.");
+        const current = await readCurrentProfile(identity.uid);
+        if (current) {
           savedProfile = {
             ...savedProfile,
-            coverType: normalizeCover(current.coverType),
-            language: typeof current.language === "string" ? current.language : profile.language,
-            ...mergeEmailChoice(profile, lastRead, current),
-            // Another device may have added encrypted fields after this tab read the profile.
-            ...(current.encryptedPrivate ? { encryptedPrivate: current.encryptedPrivate as Profile["encryptedPrivate"] } : {}),
+            coverType: normalizeCover(current.stored.coverType),
+            language: typeof current.stored.language === "string" ? current.stored.language : profile.language,
+            ...mergeEmailChoice(profile, lastRead, current.stored as Record<string, unknown>),
           };
-        } catch (error) {
-          if ((error as { code?: string }).code !== "storage/object-not-found") throw error;
         }
-        await uploadBytes(
-          profileRef,
-          new TextEncoder().encode(JSON.stringify(savedProfile, null, 2)),
-          {
-            contentType: "application/json",
-            customMetadata: { schemaVersion: "2", format: "pretty-json" },
-          },
-        );
+        const stored = await writeProfile(identity.uid, savedProfile, current);
+        // Another device may have added encrypted fields after this tab read the profile.
+        if (stored.encryptedPrivate) savedProfile = { ...savedProfile, encryptedPrivate: stored.encryptedPrivate };
+        else delete savedProfile.encryptedPrivate;
         this.rememberProfile(identity, savedProfile);
         await notifyAccountChanged(identity.uid);
       } else {
         const cache = await readLocal(identity.uid, raw);
         await writeLocal(identity.uid, raw, { ...cache, profile: savedProfile });
       }
-      const enrollment: Enrollment | undefined = await (
-        await database
-      ).get("device", "current");
-      if (enrollment?.uid === identity.uid)
-        await (
-          await database
-        ).put(
-          "device",
-          {
-            ...enrollment,
-            webCover: "GAME",
-          },
-          "current",
-        );
+      await updatePinState((enrollment) => {
+        if (enrollment?.uid === identity.uid) enrollment.webCover = "GAME";
+      });
       return savedProfile;
     });
   }

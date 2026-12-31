@@ -25,7 +25,7 @@ const session: SessionValue = {
   profile: null, history: emptyHistory(), enrollment: null, page: "SafetyPlan",
   setPage: page => { events.push(["page", page]); },
   requestedConversation: null, setRequestedConversation: value => { events.push(["ticket", value]); },
-  busy: false, message: "", clearMessage: unused, perform: work => work(),
+  busy: false, message: "", clearMessage: () => {}, perform: work => work(),
   authenticate: unused, completeSetup: unused, beginEntry: unused, quickExit: unused,
   unlock: unused, saveProfile: unused, saveEntry: unused, record: unused, refresh: unused,
   signOut: unused, idleSeconds: null, idleTimeoutSeconds: 60, setIdleTimeoutSeconds: unused,

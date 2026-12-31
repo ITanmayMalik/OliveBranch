@@ -328,6 +328,7 @@ internal fun ProfileSetup(session: SessionViewModel) {
             emailCommunicationConsent = email.isNotBlank() && emailConsent,
             safetyIntake = if (safeContact) SafetyPlanIntake() else safetyIntake.copy(completed = true),
             encryptedPrivate = existing?.encryptedPrivate,
+            privateLocked = existing?.privateLocked == true,
         )
         preparingProfile = true
         saveScope.launch {
