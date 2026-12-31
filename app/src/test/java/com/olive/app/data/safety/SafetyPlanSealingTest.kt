@@ -11,6 +11,7 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.HttpsCallableReference
 import com.google.firebase.functions.HttpsCallableResult
 import com.olive.app.security.SafetyPlanSeal
+import com.olive.app.security.SealReader
 import com.olive.app.security.UnlockedAccountKeyset
 import java.security.KeyPairGenerator
 import java.util.Base64
@@ -48,6 +49,8 @@ class SafetyPlanSealingTest {
     private val readable = linkedMapOf<String, Map<String, Any>>()
     private val sent = mutableListOf<Map<*, *>>()
     private var directoryReads = 0
+    private var keyReads = 0
+    private var failVerified = false
     private var contacts = listOf("friend")
     private var assigned = ""
 
@@ -84,13 +87,15 @@ class SafetyPlanSealingTest {
 
     // Each instance is another device: it keeps its own switch answer and upkeep memory.
     private fun device() = SafetyPlanSealing(
-        functions, firestore, signedIn = { viewer }, keys = { keysets[viewer].takeIf { unlocked } },
+        functions, firestore, signedIn = { viewer },
+        keys = { keyReads++; keysets[viewer].takeIf { unlocked } },
         state = SafetyPlanSealingState(), clock = { 0L },
     )
 
     /** Saves changes the way the server does for text it cannot read. */
     private fun save(request: Map<*, *>): Map<String, Any> {
         sent += request
+        check(!failVerified || "verified" !in request) { "offline" }
         val conflicts = mutableListOf<String>()
         (request["changes"] as List<*>).map { it as Map<*, *> }.forEach { change ->
             val key = change["key"] as String
@@ -175,6 +180,7 @@ class SafetyPlanSealingTest {
         )
         assertEquals(list("a" to "Edited"), storedValue())
         assertEquals(0, directoryReads)
+        assertEquals(0, keyReads)
     }
 
     @Test fun encryptsForTheReadersPublishesFileIdsAndConfirmsTheCopy() = runBlocking<Unit> {
@@ -194,6 +200,88 @@ class SafetyPlanSealingTest {
             listOf(mapOf("key" to KEY, "revision" to 2L), mapOf("key" to OTHER, "revision" to 2L)),
             sent.last()["verified"],
         )
+        // Uploaded first, then downloaded by a request of its own.
+        assertEquals(3, sent.size)
+        assertFalse("readableCopies" in sent[0])
+        assertEquals(emptyList<Any>(), sent[1]["changes"])
+        assertEquals(true, sent[1]["readableCopies"])
+    }
+
+    @Test fun nothingCountsAsCheckedUntilTheServerHasRecordedIt() = runBlocking<Unit> {
+        start()
+        val phone = device()
+        failVerified = true
+        phone.keepSealed(view(), emptySet())
+        failVerified = false
+        sent.clear()
+
+        phone.keepSealed(view(), emptySet())
+
+        assertEquals(listOf(mapOf("key" to KEY, "revision" to 2L)), sent.last()["verified"])
+    }
+
+    @Test fun nothingIsUploadedThatDoesNotOpenAgain() = runBlocking<Unit> {
+        start()
+        // The directory names a public key that does not belong to the key this phone holds.
+        val held = keysets.getValue("owner")
+        val wrong = UnlockedAccountKeyset("owner", held.keyId, 1, held.publicKey, keysets.getValue("friend").privateKey)
+        val phone = SafetyPlanSealing(
+            functions, firestore, signedIn = { viewer }, keys = { wrong },
+            state = SafetyPlanSealingState(), clock = { 0L },
+        )
+        val plan = view()
+
+        phone.keepSealed(plan, emptySet())
+        val result = runCatching { phone.send(plan.draft(list("a" to "Edited")), emptyMap()) }
+
+        assertTrue(result.isFailure)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun anEncryptedPlanSendsNoDefaults() = runBlocking<Unit> {
+        start()
+        device().send(view().draft(list("a" to "Edited")), mapOf("defaults" to mapOf(OTHER to "My sister's house")))
+        device().send(view().draft(list("a" to "Again")), mapOf("defaults" to mapOf(OTHER to "My sister's house")))
+
+        assertEquals(listOf(emptyMap<String, String>(), emptyMap()), sent.map { it["defaults"] })
+        assertFalse(stored.containsKey(OTHER))
+    }
+
+    @Test fun anEditSurvivesEncryptionThatOnlyChangedTheRevision() = runBlocking<Unit> {
+        stored[KEY] = mapOf("value" to "Free text", "revision" to 1L)
+        val stale = view()
+        device().keepSealed(view(), emptySet())
+        val draft = stale.draft("Newer free text").let { plan ->
+            plan.copy(fields = plan.fields.mapValues { it.value.copy(sealed = true) })
+        }
+
+        device().send(draft, emptyMap())
+
+        assertEquals("Newer free text", open("owner"))
+    }
+
+    @Test fun emptyTextOpensAgain() {
+        val keyset = keysets.getValue("owner")
+        val reader = SealReader(
+            "owner", keyset.keyId, 1, Base64.getEncoder().encodeToString(keyset.publicKey.encoded),
+        )
+        assertEquals("", open("owner", SafetyPlanSeal.seal("", "owner", KEY, listOf(reader))))
+    }
+
+    @Test fun aDraftOverTextThisPhoneCannotOpenIsKeptButNeitherSentNorCopiedAsCurrent() {
+        val draft = SafetyField("My edit", 2, mutationId = "m", sealed = true)
+        val local = SafetyPlan("owner", fields = mapOf(KEY to draft))
+        val remote = SafetyPlan(
+            "owner", fields = mapOf(KEY to SafetyField("", 3, mutationId = "other", sealed = true, locked = true)),
+        )
+
+        val merged = mergeSafetyPlan(local, local, remote).fields.getValue(KEY)
+
+        assertEquals("My edit", merged.value)
+        assertTrue(merged.locked)
+        val copy = emergencyPlanCopy(remote, local)
+        assertFalse(copy.complete)
+        assertEquals(KEY, JSONObject(copy.json).getJSONArray("locked").getString(0))
     }
 
     @Test fun wrapsANewKeyWhenAReaderIsAssignedOrRemoved() = runBlocking<Unit> {

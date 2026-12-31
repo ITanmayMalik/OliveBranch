@@ -25,6 +25,7 @@ SOS must never wait for or fail because of encryption or sharing. Readable copie
   - An encrypted section stays encrypted, also when the switch is turned off again.
   - Conflicts are merged on the device. When both changed the same step, the owner chooses; staff leave a proposal. The web also saves the parts that did not collide at once, Android saves them after the owner chooses.
   - Each write publishes `empty` and, for documents, `attachmentIds`.
+  - Android opens every value it encrypted before uploading it, sends no starter text for an encrypted plan, and downloads with a separate request before reporting sections as checked. The web does the first and third once the conversion change on `fix/plan-cleanup` is merged.
 - Plan conversion: the server keeps the readable text in `safetyPlanReadableCopies` until the owner's device has opened the encrypted copy. It is removed 30 days later only with `cleanupReadable` and `refuseReadable` on. With `refuseReadable` on, readable text is also refused for new sections of an encrypted plan.
 
 Deploy order: Functions, then Android, then web.

@@ -171,13 +171,14 @@ internal fun mergeSafetyPlan(
         }
     }.mapValues { (key, field) ->
         // A draft takes over how the server stores the section, so it is never sent back readable. An encrypted
-        // section stays encrypted, so an older snapshot cannot turn that off.
+        // section stays encrypted, so an older snapshot cannot turn that off. While the server's text cannot be opened
+        // the draft is kept but locked, so it is neither edited over that text nor sent.
         val cloud = remote.fields[key]
         if (cloud == null || field.mutationId == null) field
         else field.copy(
             sealed = field.sealed || cloud.sealed,
             sealedFor = if (cloud.sealed) cloud.sealedFor else field.sealedFor,
-            locked = false,
+            locked = if (cloud.revision >= field.revision) cloud.locked else field.locked,
         )
     }
     return current.copy(

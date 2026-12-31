@@ -49,6 +49,11 @@ internal fun emergencyPlanCopy(remote: SafetyPlan?, local: SafetyPlan?): PlanCop
     all.forEach { (key, field) ->
         if (field.locked) locked += key else if (field.value.isNotEmpty()) fields.put(key, field.value)
     }
+    // A newer text that cannot be opened is named, also when an unsent edit of the section is copied.
+    unsent.forEach { (key, draft) ->
+        val saved = remote?.fields?.get(key)
+        if (saved != null && saved.locked && saved.revision > draft.revision) locked += key
+    }
     remote?.pendingConflicts.orEmpty().forEach { (key, proposal) ->
         // An encrypted version that cannot be opened arrives without text.
         if (proposal.value.isEmpty()) locked += key else conflicts.put(key, proposal.value)

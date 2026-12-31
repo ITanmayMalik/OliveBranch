@@ -51,11 +51,21 @@ internal fun SafetyPlan.hasNewReaders(): Boolean {
     }
 }
 
-/** The encrypted value, with the two things the server needs but cannot read from it. */
-private fun sealedChange(ownerUid: String, key: String, text: String, readers: List<SealReader>): Map<String, Any> {
+/**
+ * The encrypted value, with the two things the server needs but cannot read from it. It is opened on this phone before
+ * it is uploaded, and it must name the owner, so text that cannot be read never replaces text that can.
+ */
+private fun sealedChange(
+    ownerUid: String, key: String, text: String, readers: List<SealReader>, keyset: UnlockedAccountKeyset?,
+): Map<String, Any> {
     val items = readSafetyChecklist(text)
+    val value = SafetyPlanSeal.seal(text, ownerUid, key, readers)
+    check(
+        JSONObject(value).getJSONObject("keys").has(ownerUid) && keyset != null &&
+            SafetyPlanSeal.open(value, ownerUid, key, keyset) == text,
+    ) { "This section could not be encrypted so that it opens again" }
     return buildMap {
-        put("value", SafetyPlanSeal.seal(text, ownerUid, key, readers))
+        put("value", value)
         put("empty", items.isEmpty())
         // This phone merges a conflict itself, so the server keeps no proposal for it.
         put("deviceMerges", true)
@@ -87,8 +97,14 @@ internal class SafetyPlanSealing(
     private val state: SafetyPlanSealingState = sharedState,
     private val clock: () -> Long = SystemClock::elapsedRealtime,
 ) {
+    /** Looks the keys up at most once for one save, because each lookup asks the server. */
+    private fun keysOnce(): suspend () -> UnlockedAccountKeyset? {
+        var found: UnlockedAccountKeyset? = null
+        return { found ?: keys().also { found = it } }
+    }
+
     /** A reader without password recovery has no account key. A failed lookup throws, so nobody is left out. */
-    private suspend fun readers(plan: SafetyPlan): PlanReaders {
+    private suspend fun readers(plan: SafetyPlan, keyset: suspend () -> UnlockedAccountKeyset?): PlanReaders {
         val uids = planReaderUids(plan)
         val keyed = uids.mapNotNull { uid ->
             val row = firestore.collection("accountKeyDirectories").document(uid).get(Source.SERVER).await()
@@ -104,16 +120,18 @@ internal class SafetyPlanSealing(
         }
         // Nothing is encrypted unless the owner can open it, also with the keys this phone holds.
         val mine = keyed.firstOrNull { it.uid == plan.ownerUid }
-        val held = if (signedIn() == plan.ownerUid) keys() else null
+        val held = if (signedIn() == plan.ownerUid) keyset() else null
         val ownerCanOpen = mine != null && (held == null || (held.keyId == mine.keyId && held.epoch == mine.epoch))
         return PlanReaders(keyed, keyed.size == uids.size, ownerCanOpen)
     }
 
     /** Readers for a section that is already encrypted, so it cannot be saved in any other form. */
-    private suspend fun sealedReaders(plan: SafetyPlan): List<SealReader> {
+    private suspend fun sealedReaders(
+        plan: SafetyPlan, keyset: suspend () -> UnlockedAccountKeyset?,
+    ): List<SealReader> {
         // Staff are not told the contacts, so without the server's list they would leave them out.
         check(signedIn() == plan.ownerUid || plan.readerUids.isNotEmpty()) { "Open the section again before saving" }
-        return readers(plan).also { check(it.ownerCanOpen) { "The owner could not open this section" } }.keyed
+        return readers(plan, keyset).also { check(it.ownerCanOpen) { "The owner could not open this section" } }.keyed
     }
 
     private suspend fun encryptPlansOn(): Boolean {
@@ -127,7 +145,8 @@ internal class SafetyPlanSealing(
     private suspend fun call(plan: SafetyPlan, changes: List<Map<String, Any>>, extra: Map<String, Any>): JSONObject =
         functions.callJsonObject("safetyPlanSync", mapOf("ownerUid" to plan.ownerUid, "changes" to changes) + extra)
 
-    private suspend fun open(result: JSONObject) = openSafetyPlan(SafetyPlan.fromJson(result.getJSONObject("plan")), keys)
+    private suspend fun open(result: JSONObject, keyset: suspend () -> UnlockedAccountKeyset?) =
+        openSafetyPlan(SafetyPlan.fromJson(result.getJSONObject("plan")), keyset)
 
     private fun conflicted(result: JSONObject, key: String): Boolean {
         val conflicts = result.optJSONArray("conflicts") ?: return false
@@ -142,13 +161,15 @@ internal class SafetyPlanSealing(
      */
     suspend fun send(plan: SafetyPlan, extra: Map<String, Any>, changedOnly: Boolean = false): SafetyPlan {
         val actor = signedIn()
+        val keyset = keysOnce()
         val pending = plan.fields.filterValues { it.mutationId != null && it.conflictRevision == null && !it.locked }
         // Only the owner turns a readable section into an encrypted one, and only if every reader can still open it.
         val newReaders = if (actor == plan.ownerUid && pending.values.any { !it.sealed } && encryptPlansOn() &&
-            keys() != null
-        ) readers(plan).takeIf { it.complete && it.ownerCanOpen }?.keyed else null
+            keyset() != null
+        ) readers(plan, keyset).takeIf { it.complete && it.ownerCanOpen }?.keyed else null
         val sealingReaders = newReaders
-            ?: if (pending.values.any { it.sealed }) sealedReaders(plan) else null
+            ?: if (pending.values.any { it.sealed }) sealedReaders(plan, keyset) else null
+        val held = if (sealingReaders == null) null else keyset()
         val sealedKeys = pending.filterValues { it.sealed || newReaders != null }.keys
         val changes = pending.map { (key, field) ->
             val common: Map<String, Any> = mapOf(
@@ -160,15 +181,14 @@ internal class SafetyPlanSealing(
                 "clientSequence" to field.clientSequence,
             ) else emptyMap()
             common + if (key in sealedKeys) {
-                sealedChange(plan.ownerUid, key, field.value, checkNotNull(sealingReaders))
+                sealedChange(plan.ownerUid, key, field.value, checkNotNull(sealingReaders), held)
             } else mapOf("value" to field.value) + (field.baseValue?.let { mapOf("baseValue" to it) } ?: emptyMap())
         }
-        // Starter text is never sent beside its own encrypted copy.
-        val defaults = extra["defaults"] as? Map<*, *>
-        val request = if (defaults == null || sealedKeys.isEmpty()) extra
-        else extra + ("defaults" to defaults.filterKeys { it !in sealedKeys })
+        // The server stores defaults as they are, so an encrypted plan sends none: they can hold the person's answers.
+        val encrypted = newReaders != null || plan.fields.values.any { it.sealed }
+        val request = if (encrypted && "defaults" in extra) extra + ("defaults" to emptyMap<String, String>()) else extra
         val result = call(plan, changes, request)
-        var remote = open(result)
+        var remote = open(result, keyset)
         for (key in sealedKeys) {
             if (!conflicted(result, key)) continue
             val field = pending.getValue(key)
@@ -177,12 +197,14 @@ internal class SafetyPlanSealing(
             var base = field.baseValue
             var attempt = 0
             while (theirs != null && !theirs.locked && attempt++ < MERGE_ATTEMPTS) {
-                val merged = mergeSafetyChecklist(base, text, theirs.value)
+                // Encrypting or a new reader changes only the revision. The edit then applies as it is, free text too.
+                val merged = if (theirs.value == base) SafetyChecklistMerge(text, text, false)
+                else mergeSafetyChecklist(base, text, theirs.value)
                 val clean = merged != null && !merged.conflicted
                 // The owner chooses on screen. Staff leave a proposal, kept by sending an older revision.
                 if (!clean && actor == plan.ownerUid) break
                 val sealed = sealedChange(
-                    plan.ownerUid, key, merged?.localValue ?: text, checkNotNull(sealingReaders),
+                    plan.ownerUid, key, merged?.localValue ?: text, checkNotNull(sealingReaders), held,
                 )
                 val change: Map<String, Any> = if (clean) sealed + mapOf(
                     "key" to key, "revision" to theirs.revision, "mutationId" to UUID.randomUUID().toString(),
@@ -191,7 +213,7 @@ internal class SafetyPlanSealing(
                     "mutationId" to checkNotNull(field.mutationId),
                 )
                 val again = call(plan, listOf(change), if (changedOnly) mapOf("changedOnly" to true) else emptyMap())
-                val next = open(again)
+                val next = open(again, keyset)
                 remote = if (changedOnly) next.copy(
                     fields = remote.fields + next.fields,
                     pendingConflicts = remote.pendingConflicts + next.pendingConflicts,
@@ -224,20 +246,22 @@ internal class SafetyPlanSealing(
         val owner = signedIn()?.takeIf { it == plan.ownerUid } ?: return null
         val sealed = plan.fields.values.any { it.sealed }
         val encrypt = encryptPlansOn()
+        val keyset = keysOnce()
         // Keys are looked for only when there is something to do with them.
-        if ((!sealed && !encrypt) || keys() == null) return null
+        if ((!sealed && !encrypt) || keyset() == null) return null
         val signature = "$owner $encrypt ${planReaderUids(plan)}" +
             plan.fields.entries.joinToString { "${it.key}:${it.value.revision}:${it.value.locked}" }
         if (signature == state.lastSeen) return null
-        val readers = readers(plan)
+        val readers = readers(plan, keyset)
         if (!readers.ownerCanOpen) return null
         val convert = encrypt && readers.complete
         val wanted = readers.keyed.names()
+        val held = keyset()
         val changes = plan.fields.filter { (key, field) ->
             key !in skip && !field.locked && (if (field.sealed) field.sealedFor != wanted else convert)
         }.map { (key, field) ->
             // A change of readers gets a new key. What a removed reader already saw cannot be taken back.
-            sealedChange(owner, key, field.value, readers.keyed) + mapOf(
+            sealedChange(owner, key, field.value, readers.keyed, held) + mapOf(
                 "key" to key, "revision" to field.revision, "mutationId" to UUID.randomUUID().toString(),
             )
         }
@@ -245,10 +269,11 @@ internal class SafetyPlanSealing(
             state.lastSeen = signature
             return null
         }
-        val result = call(plan, changes, mapOf("readableCopies" to true))
-        val opened = open(result)
-        state.checkedOwners += owner
-        // Downloaded and opened again here, and compared with the readable text where that is still the same version.
+        if (changes.isNotEmpty()) call(plan, changes, emptyMap())
+        // Downloaded again by a second request, opened here, and compared with the readable text where that is still the
+        // same version. Nothing counts as checked unless this succeeds, and it is safe to repeat.
+        val result = call(plan, emptyList(), mapOf("readableCopies" to true))
+        val opened = open(result, keyset)
         val copies = result.optJSONObject("readableCopies")
         val verified = copies?.keys()?.asSequence().orEmpty().mapNotNull { key ->
             val copy = checkNotNull(copies).getJSONObject(key)
@@ -258,6 +283,7 @@ internal class SafetyPlanSealing(
             ) mapOf("key" to key, "revision" to field.revision) else null
         }.toList()
         if (verified.isNotEmpty()) call(plan, emptyList(), mapOf("verified" to verified))
+        state.checkedOwners += owner
         state.lastSeen = signature
         return opened
     }

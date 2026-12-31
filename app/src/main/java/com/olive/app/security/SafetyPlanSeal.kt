@@ -57,7 +57,8 @@ internal object SafetyPlanSeal {
         val wrapped = envelope.getJSONObject("keys").getJSONObject(keyset.accountId)
         val key = AccountKeysetWrappedKey.fromJson(wrapped).unwrap(keyset)
         val payload = Base64.getDecoder().decode(envelope.getString("payload"))
-        require(payload.size > IV_BYTES + TAG_BITS / 8) { "Encrypted section is damaged" }
+        // Empty text is exactly the IV and the tag.
+        require(payload.size >= IV_BYTES + TAG_BITS / 8) { "Encrypted section is damaged" }
         val plain = Cipher.getInstance(TRANSFORMATION).run {
             init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, payload, 0, IV_BYTES))
             updateAAD(aad(ownerUid, section))
