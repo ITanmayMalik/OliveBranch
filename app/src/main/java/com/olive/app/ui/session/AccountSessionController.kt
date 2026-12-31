@@ -390,6 +390,14 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                 scope.launch {
                     // Turn an unexpected sign out failure into a readable message.
                     try {
+                        if (!localMode) runCatching {
+                            withTimeoutOrNull(3_000.milliseconds) {
+                                store.pendingHistory(uid).filter { it.category == "private_entries" }.forEach { record ->
+                                    accounts.saveHistoryRecord(AccountIdentity(uid, coverUsername), record)
+                                    withContext(Dispatchers.IO) { store.markHistorySynced(uid, record) }
+                                }
+                            }
+                        }
                         withContext(Dispatchers.IO) {
                             // First, so a later step that fails can never leave the photo behind.
                             runCatching { com.olive.app.data.account.ProfilePhotoStore(application).remove(uid) }

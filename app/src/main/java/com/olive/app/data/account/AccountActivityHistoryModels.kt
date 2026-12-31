@@ -353,12 +353,14 @@ fun profileChanges(before: UserProfile, after: UserProfile): List<FieldChange> =
 // Loads and saves Firebase account profiles.
 
 // Real accounts use Firebase Auth, while each user's private profile gets its own Storage file.
-class FirebaseAccountRepository(
+class FirebaseAccountRepository internal constructor(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val storage: FirebaseStorage = FirebaseStorage.getInstance(),
     private val functions: FirebaseFunctions = FirebaseFunctions.getInstance("northamerica-northeast1"),
+    entryKeys: suspend (String) -> UnlockedAccountKeyset? = { null },
 ) : AccountRepository {
     private val accountSync = AccountSyncRepository()
+    private val privateEntries = PrivateEntryCloudStore(storage, entryKeys)
 
     /**
      * Change this path together with firebase/storage.rules and its tests.
@@ -524,6 +526,11 @@ class FirebaseAccountRepository(
         check(auth.currentUser?.uid == identity.uid)
         require(record.category in setOf("settings", "triggers", "private_entries"))
         require(record.id.matches(Regex("[A-Za-z0-9-]{8,64}")))
+        if (record.category == "private_entries") {
+            privateEntries.save(identity.uid, record.id, record.json)
+            accountSync.notifyChanged(identity.uid)
+            return
+        }
         val bytes = JSONObject(record.json).toString(2).toByteArray(Charsets.UTF_8)
         require(bytes.size <= MAX_EVENT_BYTES)
         // Use the fallback when save history record is unavailable.
@@ -543,7 +550,7 @@ class FirebaseAccountRepository(
      */
     override suspend fun historyRecords(identity: AccountIdentity): List<HistoryRecord> {
         check(auth.currentUser?.uid == identity.uid)
-        return listOf("settings", "triggers", "private_entries").flatMap { category ->
+        return privateEntries.load(identity.uid) + listOf("settings", "triggers").flatMap { category ->
             historyFolder(identity.uid, category).listAll().await().items.map { item ->
                 val bytes = item.getBytes(MAX_EVENT_BYTES.toLong()).await()
                 // Turn an unexpected history records failure into a readable message.
@@ -682,7 +689,6 @@ class FirebaseAccountRepository(
         return when (category) {
             "settings" -> SettingsEvent.fromJson(value).toJson()
             "triggers" -> TriggerEvent.fromJson(value).toJson()
-            "private_entries" -> PrivateEntry.fromJson(value).toJson()
             else -> value
         }.toString(2)
     }

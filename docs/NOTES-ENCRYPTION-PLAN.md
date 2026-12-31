@@ -1,6 +1,20 @@
 # Item 27 — encrypt notes and incidents
 
-Status: plan only. The main cloud copy is still server-readable. No keys, passwords, notes, bucket objects, migrations, retention policies or Storage rules have been changed for this item.
+Status: implemented in code, not deployed. Android changes have not been compiled or run. Stages 1 to 5 exist; stage 6 (final cutoff) is not implemented or enabled.
+
+## Owner decisions
+
+Recovery uses the account password and is set up at sign-in; there is no printed code. A readable copy is removed 30 days after its encrypted copy is verified.
+
+## As built
+
+- Encrypted entries: `accounts/{uid}/encrypted_entries/{id}.json`. Format in `PrivateEntryStore.ts` and `PrivateEntryEnvelope.kt`.
+- If recovery cannot be set up or unlocked, a new note is saved in the old readable form and converted later. An entry that already has an encrypted copy cannot be changed until it is unlocked.
+- Receipts: `accounts/{uid}/entry_receipts/{id}.{readable object generation}.json`. The server's upload time starts the 30 days.
+- Cleanup: `privateEntryCleanup` runs daily and does nothing until the Firestore document `system/privateEntryCleanup` has `enabled: true`. Set it only after the Android release with encrypted readers is out, because older apps cannot see notes whose readable copy is gone.
+- Deploy order: Storage rules, then Functions, then web and Android.
+- Bucket soft delete and object versioning keep removed files for their retention period. Check the bucket settings.
+- Stage 6, later and only with owner approval: deny writes, then reads, on `history/private_entries` in `storage.rules`, and remove the readable fallback.
 
 ## Verified boundary
 
