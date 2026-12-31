@@ -8,7 +8,10 @@ const {db} = require("./firebaseAdminClient");
 const {text, normalizedExistingUsername, normalizedRole, organizationEmailKey, signInEmail} = require("./accountPolicy");
 const {lockedOrganizationAlias} = require("./accountStorage");
 
-/** The project's web API key. It is not a secret, but it must be one that servers may use. */
+/**
+ * The project's web API key. It is not a secret, but it must be one that servers may use. The deploy is refused
+ * without it (scripts/check-deploy-settings.js).
+ */
 const apiKey = defineString("ORG_SIGN_IN_API_KEY", {default: ""});
 const LIMITS = {
   login: {span: 15 * 60_000, count: 10},
@@ -57,12 +60,22 @@ async function findLoginAddress(identifier, role) {
 async function passwordMatches(email, password) {
   const emulator = process.env.FIREBASE_AUTH_EMULATOR_HOST;
   const key = apiKey.value() || (emulator ? "emulator" : "");
-  if (!key) return false;
+  if (!key) {
+    console.error(JSON.stringify({event: "organization_sign_in_unconfigured", missing: "ORG_SIGN_IN_API_KEY"}));
+    return false;
+  }
   const host = emulator ? `http://${emulator}/identitytoolkit.googleapis.com` : "https://identitytoolkit.googleapis.com";
   const response = await runtime.fetch(`${host}/v1/accounts:signInWithPassword?key=${encodeURIComponent(key)}`, {
     method: "POST", headers: {"content-type": "application/json"},
     body: JSON.stringify({email, password, returnSecureToken: false}), signal: AbortSignal.timeout(CHECK_TIMEOUT),
   });
+  // A wrong password answers 400. A key that is wrong or restricted answers 403, or says so.
+  if (!response.ok) {
+    const reason = String((await response.json?.().catch(() => null))?.error?.message || "");
+    if (response.status === 403 || /api.?key/i.test(reason)) {
+      console.error(JSON.stringify({event: "organization_sign_in_key_refused", status: response.status}));
+    }
+  }
   return response.ok;
 }
 

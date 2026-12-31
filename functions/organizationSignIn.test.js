@@ -79,3 +79,18 @@ test("impossible input is refused without a lookup", async () => {
   await assert.rejects(f.ask({identifier: "bad@"}), {code: "invalid-argument"});
   assert.equal(f.checked.length, 0);
 });
+
+test("a deploy is refused until the sign-in key is set", () => {
+  const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+  const {missingSettings} = require("./scripts/check-deploy-settings");
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "settings-"));
+  try {
+    assert.deepEqual(missingSettings(directory, "demo"), ["ORG_SIGN_IN_API_KEY"]);
+    fs.writeFileSync(path.join(directory, ".env"), "ORG_SIGN_IN_API_KEY=\n");
+    assert.deepEqual(missingSettings(directory, "demo"), ["ORG_SIGN_IN_API_KEY"]);
+    fs.writeFileSync(path.join(directory, ".env.demo"), "ORG_SIGN_IN_API_KEY=server-key\n");
+    assert.deepEqual(missingSettings(directory, "demo"), []);
+  } finally {
+    fs.rmSync(directory, {recursive: true, force: true});
+  }
+});
