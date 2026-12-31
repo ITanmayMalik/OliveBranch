@@ -6,7 +6,8 @@ const {safetyCaller, planReference} = require("./safetyPlanAccess");
 const {isSealed} = require("./sealedSection");
 const {prepareRead, WHOLE_PLAN} = require("./safetyPlanAccessLog").accessLog;
 const {encryptionSettings} = require("./encryptionSettings");
-const {collectEmergencyAdminRecipients, validId, options} = require("./emergencyReports").internal;
+const {collectEmergencyAdminRecipients, validId} = require("./emergencyReports").internal;
+const options = {enforceAppCheck: true, invoker: "public"};
 const planCopyRef = id => db.collection("emergencyPlanCopies").doc(id);
 // A whole plan of 18 full sections, with a wrapped key for each admin, stays well below this.
 const MAX_COPY_LENGTH = 600_000;

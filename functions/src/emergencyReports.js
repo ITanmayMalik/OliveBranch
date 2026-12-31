@@ -302,4 +302,4 @@ exports.canReadEmergencyMedia = async (value, uid, mediaId) => {
 };
 
 // Used by emergencyPlanCopy.js. index.js deploys only the functions above.
-Object.defineProperty(exports, "internal", {value: {collectEmergencyAdminRecipients, validId, options}, enumerable: false});
+Object.defineProperty(exports, "internal", {value: {collectEmergencyAdminRecipients, validId}, enumerable: false});
