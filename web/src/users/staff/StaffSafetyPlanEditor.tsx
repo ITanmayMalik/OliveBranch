@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../components/SharedComponents";
 import { accounts } from "../../services/AccountService";
-import { completePlans, observeSafetyAccess, openPlanSection, planAccessEnded, readSafetyChecklist, safetyChecklistText, safetySectionLabels, safetySections, saveField, writeSafetyChecklist, type SafetyPlan } from "../../services/SafetyPlanService";
+import { completePlans, observeSafetyAccess, openPlanSection, planAccessEnded, readSafetyChecklist, safetyChecklistText, safetySectionLabels, safetySections, saveField, sealedNotice, writeSafetyChecklist, type SafetyPlan } from "../../services/SafetyPlanService";
 import { observeBrowserDocuments, openBrowserDocument, type BrowserDocument } from "../../services/MediaService";
 import { useSession } from "../../session/SessionProvider";
 import { SafeMediaViewer } from "../shared/safe_app/SafeMediaViewer";
@@ -161,19 +161,21 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
             const key = openKey;
             const field = plan.fields[key];
             const items = readSafetyChecklist(field?.value ?? "");
+            const fixed = readOnly || field?.sealed === true;
             return (
               <fieldset className="safety-checklist" key={key} id={"consultation-" + kind + "-" + section} tabIndex={-1}
                 data-tint={sectionTint(section)}>
                 <legend><SectionBadge section={section} /><span>{safetySectionLabels[section]}</span></legend>
                 <p className="safety-progress">
-                  {items.filter((item) => item.checked).length} of {items.length} prepared
+                  {field?.locked ? "Encrypted" : `${items.filter((item) => item.checked).length} of ${items.length} prepared`}
                 </p>
+                {field?.sealed && <p className="help-note">{sealedNotice(field)}</p>}
                 {items.map((item) => {
                   const draftKey = `${key}:${item.id}`;
                   const draft = drafts[draftKey];
                   return <div key={item.id}>
                     <label className="safety-checklist-row">
-                      <input type="checkbox" checked={item.checked} disabled={session.busy || readOnly}
+                      <input type="checkbox" checked={item.checked} disabled={session.busy || fixed}
                         aria-label={`Complete ${item.text}`} onChange={(event) => {
                           const checked = event.currentTarget.checked;
                           void session.perform(() => saveStep(key, item.id, { checked }));
@@ -182,7 +184,7 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
                         <span className={item.checked ? "completed" : ""}>{safetyChecklistText(item)}</span>
                       ) : (
                       <input type="text" className={item.checked ? "completed" : ""} value={draft?.text ?? item.text} maxLength={1000}
-                        aria-label={`${kind} ${section} step`} readOnly={session.busy || readOnly}
+                        aria-label={`${kind} ${section} step`} readOnly={session.busy || fixed}
                         onChange={(event) => {
                           lastAttempt.current = null;
                           const text = event.currentTarget.value;
@@ -215,7 +217,7 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
                     })}
                   </div>;
                 })}
-                {!readOnly && <Button variant="outline" disabled={session.busy || items.length >= 80}
+                {!fixed && <Button variant="outline" disabled={session.busy || items.length >= 80}
                   onClick={() => void session.perform(() => saveSection(key, writeSafetyChecklist([
                     ...items, { id: crypto.randomUUID(), text: "", checked: false },
                   ])))}>Add step</Button>}
