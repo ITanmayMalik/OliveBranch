@@ -100,6 +100,10 @@ jobs:
       - name: Prepare JUnit report directory
         run: mkdir -p ../build/reports
 
+      - name: Install server packages the upload contract test loads
+        run: npm ci
+        working-directory: functions
+
       - name: Run web unit tests with coverage
         run: npm run test:coverage
 
