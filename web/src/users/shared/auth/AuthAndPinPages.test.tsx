@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionContext } from "../../../session/SessionContext";
-import { emptyProfile } from "../../../domain/DomainModels";
+import { emptyProfile, type Enrollment } from "../../../domain/DomainModels";
 import { createMockSession, installDomMocks, renderWithSession } from "../../../test-utils/domTestHarness";
 
 const mocks = vi.hoisted(() => ({
@@ -44,7 +44,7 @@ import { easyPin, PinLock, PinPad, PinPlaces } from "./PinSetup";
 import BrowserPinGate from "./BrowserPinGate";
 import { PasswordRecoveryCard } from "../PasswordRecoveryCard";
 
-const createEnrollment = (pinLength?: number) => ({ ...createMockSession().enrollment!, pinLength });
+const createEnrollment = (pinLength?: number) => ({ ...(createMockSession().enrollment as Enrollment), pinLength });
 
 describe("PIN lock, places and pad", () => {
   afterEach(cleanup);

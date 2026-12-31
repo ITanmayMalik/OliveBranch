@@ -408,7 +408,7 @@ describe("word wheel screen", () => {
     spots.forEach((spot, i) => { spot.getBoundingClientRect = () => ({ x: i * 100, y: 0, width: 40, height: 40 }) as DOMRect; });
     const ordered = [...puzzle.common].sort((a, b) => wheelPoints(b, letters) - wheelPoints(a, letters));
     // A word without a doubled letter can be traced on the ring.
-    const slid = ordered.findLast((word) => !/(.)\1/.test(word))!;
+    const slid = [...ordered].reverse().find((word) => !/(.)\1/.test(word))!;
     const path = [...slid].map((letter) => letters.indexOf(letter));
     const at = (spot: number, lift = 0) => ({ pointerId: 3, button: 0, clientX: spot * 100 + 20, clientY: 20 + lift });
     fireEvent.pointerDown(spots[path[0]], at(path[0]));
