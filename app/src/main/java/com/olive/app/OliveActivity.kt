@@ -643,12 +643,12 @@ class OliveActivity : FragmentActivity() {
 }
 
 /**
- * Deletes captures and opened documents that a stopped process left behind. Queued uploads are stored elsewhere.
+ * Deletes captures, opened documents and unencrypted SOS reports that a stopped process left behind. Queued uploads are stored elsewhere.
  *
  * @param cacheDir App cache folder that holds the temporary files.
  */
 internal fun deletePrivateLeftovers(cacheDir: java.io.File) {
-    listOf("captured-media", "profile-photo-capture", "opened-documents").forEach { folder ->
+    listOf("captured-media", "profile-photo-capture", "opened-documents", "emergency-reports").forEach { folder ->
         java.io.File(cacheDir, folder).listFiles()?.forEach(java.io.File::delete)
     }
 }
