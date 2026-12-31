@@ -3,6 +3,7 @@ const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {db, FieldValue} = require("./firebaseAdminClient");
 const {FIELD_KEYS} = require("./safetyPlanPolicy");
 const {safetyCaller, planReference, canRead} = require("./safetyPlanAccess");
+const {isSealed} = require("./sealedSection");
 
 const ORGANIZATION_ROLES = ["STAFF", "ADMIN"];
 const WHOLE_PLAN = "all";
@@ -60,6 +61,7 @@ function planSections(plan, sections, {named = false} = {}) {
 function olderSections(plan) {
   return FIELD_KEYS.filter((key) => /_(essentials|dependants)$/.test(key)).filter((key) => {
     const value = plan.fields?.[key]?.value || "";
+    if (isSealed(value)) return plan.fields[key].empty !== true;
     try {
       return JSON.parse(value).items.length > 0;
     } catch (_) {

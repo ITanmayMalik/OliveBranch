@@ -11,6 +11,7 @@ const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const { db, FieldValue } = require("./firebaseAdminClient");
 const { ORGANIZATION_ROLES, requireCurrentSession } = require("./accountSessions");
 const { accessLog } = require("./safetyPlanAccessLog");
+const { isSealed } = require("./sealedSection");
 const { endedPeople } = require("./connectionState");
 const crypto = require("node:crypto");
 const chatShares = require("./chatShareGrants");
@@ -739,6 +740,8 @@ function retainedDeviceKeys(keys, allowedUsers) {
 
 function planSectionsWithMedia(plan, mediaId) {
   return ["primary_documents", "backup_documents"].filter(key => {
+    const field = plan?.fields?.[key];
+    if (isSealed(field?.value)) return field.attachmentIds?.includes(mediaId) === true;
     try {
       const checklist = JSON.parse(plan?.fields?.[key]?.value || "");
       return checklist?.oliveSafetyChecklist === 1 && Array.isArray(checklist.items) &&

@@ -54,6 +54,15 @@ test("older sections are named without their content", async t => {
   assert.deepEqual(Object.keys(plan.fields), ["primary_destination"]);
 });
 
+test("an encrypted older section is named unless the writing device marked it empty", async t => {
+  clock(t);
+  const sealed = "{\"oliveSealed\":1,\"payload\":\"x\",\"keys\":{}}";
+  const f = prepared({fields: {primary_destination: field("Shelter"), primary_essentials: field(sealed),
+    backup_essentials: {...field(sealed), empty: true}}});
+  f.setCaller(staff);
+  assert.deepEqual((await f.open()).olderSections, ["primary_essentials"]);
+});
+
 test("the plan is not returned when its log entry cannot be saved", async t => {
   clock(t);
   for (const read of [f => f.open(), f => f.sync({})]) {

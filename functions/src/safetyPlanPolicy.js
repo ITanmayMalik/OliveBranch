@@ -1,21 +1,25 @@
 // Users and support staff: checks safety plan rules.
 const {HttpsError} = require("firebase-functions/v2/https");
 const {mergeChecklist} = require("./safetyChecklistMerge");
+const {isSealed, publishedDetails, validPublishedDetails, MAX_SEALED_LENGTH} = require("./sealedSection");
 const SECTIONS = ["destination", "travel", "contacts", "essentials", "dependants", "aftercare", "documents", "grab", "finances"];
 const FIELD_KEYS = ["primary", "backup"].flatMap((plan) => SECTIONS.map((section) => `${plan}_${section}`));
+
+const tooLong = (value) => value.length > (isSealed(value) ? MAX_SEALED_LENGTH : 4000);
 
 // Rejects malformed safety-plan defaults and offline changes before they are merged.
 function validFields(defaults, changes) {
   if (!defaults || typeof defaults !== "object" || Array.isArray(defaults) ||
-      Object.keys(defaults).some((key) => !FIELD_KEYS.includes(key) || typeof defaults[key] !== "string" || defaults[key].length > 4000) ||
+      Object.keys(defaults).some((key) => !FIELD_KEYS.includes(key) || typeof defaults[key] !== "string" || tooLong(defaults[key])) ||
       !Array.isArray(changes) || changes.length > FIELD_KEYS.length) throw new HttpsError("invalid-argument", "Invalid plan fields.");
   const seen = new Set();
   // Validates each section change and prevents duplicate keys in the same request.
   for (const change of changes) {
-    if (!change || !FIELD_KEYS.includes(change.key) || seen.has(change.key) || typeof change.value !== "string" || change.value.length > 4000 ||
+    if (!change || !FIELD_KEYS.includes(change.key) || seen.has(change.key) || typeof change.value !== "string" || tooLong(change.value) ||
         !Number.isSafeInteger(change.revision) || change.revision < 0 || typeof change.mutationId !== "string" ||
         !/^[a-zA-Z0-9-]{1,64}$/.test(change.mutationId) ||
-        (change.baseValue != null && (typeof change.baseValue !== "string" || change.baseValue.length > 4000)) ||
+        (change.baseValue != null && (typeof change.baseValue !== "string" || tooLong(change.baseValue))) ||
+        !validPublishedDetails(change) ||
         ((change.writerId == null) !== (change.clientSequence == null)) ||
         (change.writerId != null && (!/^[a-zA-Z0-9-]{1,64}$/.test(change.writerId) ||
           !Number.isSafeInteger(change.clientSequence) || change.clientSequence < 1))) {
@@ -36,6 +40,14 @@ function mergeFields(existing, defaults, changes, actorUid = "") {
     const sameWriter = actorUid && change.writerId && old?.writerUid === actorUid &&
       old?.writerId === change.writerId && Number.isSafeInteger(old?.clientSequence);
     if (sameWriter && change.clientSequence <= old.clientSequence) continue;
+    // An app that cannot encrypt must not put readable text back. Its text is returned as a conflict, so it is kept.
+    if (isSealed(old?.value) && !isSealed(change.value)) {
+      if (old.mutationId !== change.mutationId) {
+        conflicts.push(change.key);
+        conflictValues[change.key] = change.value;
+      }
+      continue;
+    }
     if (sameWriter) {
       fields[change.key] = {
         value: change.value,
@@ -44,6 +56,7 @@ function mergeFields(existing, defaults, changes, actorUid = "") {
         writerUid: actorUid,
         writerId: change.writerId,
         clientSequence: change.clientSequence,
+        ...publishedDetails(change),
       };
       continue;
     }
@@ -58,15 +71,19 @@ function mergeFields(existing, defaults, changes, actorUid = "") {
         fields[change.key] = merged.conflicted ?
           {...old, value: merged.remoteValue, revision: old.revision + 1} :
           {value: merged.remoteValue, revision: old.revision + 1, mutationId: change.mutationId,
+            ...publishedDetails(change),
             ...(change.writerId ? {writerUid: actorUid, writerId: change.writerId, clientSequence: change.clientSequence} : {})};
       }
       continue;
     }
     fields[change.key] = {value: change.value, revision: (old?.revision || 0) + 1, mutationId: change.mutationId,
+      ...publishedDetails(change),
       ...(change.writerId ? {writerUid: actorUid, writerId: change.writerId, clientSequence: change.clientSequence} : {})};
   }
   // Adds starter content to new plans and to untouched blank plans created by older app versions.
   for (const [key, value] of Object.entries(defaults)) {
+    // Sealed text is saved only as a change, which names its files.
+    if (isSealed(value)) continue;
     if (!fields[key]) {
       fields[key] = {value, revision: 1, mutationId: "initial"};
       continue;
