@@ -30,7 +30,7 @@ import com.olive.app.ui.covers.CoverSettingsPage
 import com.olive.app.ui.covers.news.NewsCover
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
-import com.olive.app.ui.users.shared.organization.OrganizationSettings
+import com.olive.app.ui.users.shared.organization.StaffAccountSettings
 import com.olive.app.ui.users.user.account.SettingsEditor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -193,7 +193,7 @@ class AppearancePullChainUiTest {
                 compose.setContent {
                     OliveUiTestHost {
                         if (stage == 0) SettingsEditor(handle.session, profile)
-                        else OrganizationSettings(handle.session, onBack = {})
+                        else StaffAccountSettings(handle.session, onBack = {})
                     }
                 }
 
@@ -250,7 +250,7 @@ class AppearancePullChainUiTest {
                 compose.setContent {
                     OliveUiTestHost {
                         when (screenStage) {
-                            0 -> OrganizationSettings(handle.session, onBack = {})
+                            0 -> StaffAccountSettings(handle.session, onBack = {})
                             1 -> CoverSettingsPage(handle.session, onBack = {})
                             else -> NewsCover(handle.session)
                         }

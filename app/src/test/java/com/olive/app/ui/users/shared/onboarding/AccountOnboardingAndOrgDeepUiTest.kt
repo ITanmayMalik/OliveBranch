@@ -21,7 +21,7 @@ import com.olive.app.support.OliveUiTestHost
 import com.olive.app.support.createUiTestSession
 import com.olive.app.ui.users.shared.navigation.SessionScreen
 import com.olive.app.ui.users.shared.organization.OrganizationProfileSetup
-import com.olive.app.ui.users.shared.organization.OrganizationSettings
+import com.olive.app.ui.users.shared.organization.StaffAccountSettings
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -88,7 +88,7 @@ class AccountOnboardingAndOrgDeepUiTest {
             compose.setContent {
                 OliveUiTestHost {
                     if (!showSetup) {
-                        OrganizationSettings(session, onBack = {})
+                        StaffAccountSettings(session, onBack = {})
                     } else {
                         OrganizationProfileSetup(session)
                     }

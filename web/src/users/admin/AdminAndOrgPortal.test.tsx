@@ -130,7 +130,7 @@ vi.mock("../staff/ConsultationWorkspace", () => ({
 import AdminPortal from "./AdminDashboardPage";
 import { AdminEmergencyAssignment } from "./AdminEmergencyAssignment";
 import { AdminEmergencyResponsePanel } from "./AdminEmergencyResponsePanel";
-import { OrganizationSettingsPanel } from "../shared/OrganizationSettingsPanel";
+import { StaffAccountSettingsPanel } from "../shared/StaffAccountSettingsPanel";
 
 const sampleAccounts: ManagedAccount[] = [
   { uid: "admin-1", username: "admin_one", role: "ADMIN", fullName: "Admin One", email: "a@org.ca", phone: "", profileComplete: true, protected: true },
@@ -147,7 +147,7 @@ const locationsFixture: Record<string, AdminLiveLocation> = {
   "user-1": { uid: "user-1", name: "Alex Rivera", latitude: 53.54, longitude: -113.49, accuracy: 12, active: true, updatedAt: Date.now() },
 };
 
-describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsPanel, and OrganizationWorkspace", () => {
+describe("AdminDashboardPage, AdminEmergencyResponsePanel, StaffAccountSettingsPanel, and OrganizationWorkspace", () => {
   beforeEach(() => {
     installDomMocks();
     window.localStorage.clear();
@@ -169,12 +169,12 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
     cleanup();
   });
 
-  it("drives OrganizationSettingsPanel profile validation, cloud/local saves, and password changes", async () => {
+  it("drives StaffAccountSettingsPanel profile validation, cloud/local saves, and password changes", async () => {
     const refresh = vi.fn(async () => {});
     const saveProfile = vi.fn(async () => {});
     const clearMessage = vi.fn();
 
-    const emptyView = renderWithSession(<OrganizationSettingsPanel />, { profile: null });
+    const emptyView = renderWithSession(<StaffAccountSettingsPanel />, { profile: null });
     expect(screen.getByText("Account details unavailable")).toBeTruthy();
     emptyView.unmount();
 
@@ -185,7 +185,7 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
       email: "admin@example.com",
     };
 
-    renderWithSession(<OrganizationSettingsPanel />, { profile: adminProfile, refresh, saveProfile, clearMessage });
+    renderWithSession(<StaffAccountSettingsPanel />, { profile: adminProfile, refresh, saveProfile, clearMessage });
 
     // Invalid email triggers validation shake, valid email saves in cloudMode.
     fireEvent.change(screen.getByLabelText("Contact email"), { target: { value: "bad" } });

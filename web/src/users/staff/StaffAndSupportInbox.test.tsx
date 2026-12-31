@@ -174,8 +174,8 @@ vi.mock("../shared/OrganizationLiveMap", () => ({
   ),
 }));
 
-vi.mock("../shared/OrganizationSettingsPanel", () => ({
-  OrganizationSettingsPanel: () => <div data-testid="staff-settings-stub">SettingsStub</div>,
+vi.mock("../shared/StaffAccountSettingsPanel", () => ({
+  StaffAccountSettingsPanel: () => <div data-testid="staff-settings-stub">SettingsStub</div>,
 }));
 
 import OrganizationSupportInbox from "../shared/OrganizationSupportInbox";

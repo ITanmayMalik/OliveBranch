@@ -35,7 +35,7 @@ import com.olive.app.ui.users.safecontact.SharedEntryViewer
 import com.olive.app.ui.users.shared.messaging.MessagesScreen
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.organization.OrganizationMap
-import com.olive.app.ui.users.shared.organization.OrganizationSettings
+import com.olive.app.ui.users.shared.organization.StaffAccountSettings
 import com.olive.app.ui.users.user.account.SettingsCategory
 import com.olive.app.ui.users.user.dashboard.SafeResourcesScreen
 import java.time.Instant
@@ -113,7 +113,7 @@ internal fun StaffPortal(session: SessionViewModel) {
                                 onResources = { page = StaffPage.Resources },
                             )
                             StaffPage.Settings -> Box(Modifier.fillMaxSize().roleSectionInsets()) {
-                                OrganizationSettings(session, onBack = showDashboard, initialTab = settingsTab)
+                                StaffAccountSettings(session, onBack = showDashboard, initialTab = settingsTab)
                             }
                             StaffPage.SafetyPlans -> Box(Modifier.fillMaxSize().roleSectionInsets()) {
                                 SafetyConsultations(

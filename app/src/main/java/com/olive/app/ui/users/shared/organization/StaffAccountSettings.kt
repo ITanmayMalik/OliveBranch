@@ -43,7 +43,7 @@ import com.olive.app.ui.users.user.account.accountSettingsTabs
  * @param initialTab Tab shown when the page opens.
  */
 @Composable
-internal fun OrganizationSettings(
+internal fun StaffAccountSettings(
     session: SessionViewModel,
     onBack: () -> Unit,
     initialTab: SettingsCategory = SettingsCategory.Profile,

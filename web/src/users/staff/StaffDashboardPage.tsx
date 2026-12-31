@@ -26,7 +26,7 @@ import {
 import { ConsultationWorkspace } from "./ConsultationWorkspace";
 import { StaffShiftCard } from "./StaffShiftCard";
 import { OrganizationLiveMap } from "../shared/OrganizationLiveMap";
-import { OrganizationSettingsPanel } from "../shared/OrganizationSettingsPanel";
+import { StaffAccountSettingsPanel } from "../shared/StaffAccountSettingsPanel";
 import {
   OrganizationWorkspace,
   WorkspaceShortcuts,
@@ -225,7 +225,7 @@ export default function StaffPortal() {
           error={locationsError}
         />
       )}
-      {view === "settings" && <OrganizationSettingsPanel />}
+      {view === "settings" && <StaffAccountSettingsPanel />}
     </OrganizationWorkspace>
   );
 }

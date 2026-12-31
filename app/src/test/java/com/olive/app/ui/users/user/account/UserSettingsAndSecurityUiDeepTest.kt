@@ -14,7 +14,7 @@ import com.olive.app.support.OliveUiTestHost
 import com.olive.app.support.createUiTestSession
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
-import com.olive.app.ui.users.shared.organization.OrganizationSettings
+import com.olive.app.ui.users.shared.organization.StaffAccountSettings
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,7 +46,7 @@ class UserSettingsAndSecurityUiDeepTest {
                 OliveUiTestHost {
                     when (stage) {
                         0 -> SettingsEditor(handle.session, profile)
-                        1 -> OrganizationSettings(handle.session, onBack = {})
+                        1 -> StaffAccountSettings(handle.session, onBack = {})
                         else -> SafeEntrySetup(handle.session)
                     }
                 }

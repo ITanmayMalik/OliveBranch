@@ -138,7 +138,7 @@ internal fun AdminPortal(session: SessionViewModel) {
                                 StaffManagement(session = session, onBack = showDashboard)
                             }
                             AdminPage.Settings -> Box(Modifier.fillMaxSize().roleSectionInsets()) {
-                                OrganizationSettings(session, onBack = showDashboard)
+                                StaffAccountSettings(session, onBack = showDashboard)
                             }
                             AdminPage.Map -> Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                                 OrganizationMap(session, onBack = showDashboard, initialFollowUid = trackingUid)

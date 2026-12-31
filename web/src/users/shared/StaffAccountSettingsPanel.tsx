@@ -17,7 +17,7 @@ import { AccountDevicesPanel } from "./AccountDevices";
 import { PasswordRecoveryCard } from "./PasswordRecoveryCard";
 import { ShapeMark } from "./safe_app/ShapeMark";
 
-export function OrganizationSettingsPanel() {
+export function StaffAccountSettingsPanel() {
   const session = useSession();
   const profile = session.profile;
   const [notice, setNotice] = useState("");

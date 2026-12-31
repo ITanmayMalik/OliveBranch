@@ -57,7 +57,7 @@ import { DeleteAccountDialog } from "./DeleteAccountDialog";
 import { PlanReasonDialog } from "./PlanReasonDialog";
 import { AdminEmergencyResponsePanel } from "./AdminEmergencyResponsePanel";
 import { OrganizationLiveMap } from "../shared/OrganizationLiveMap";
-import { OrganizationSettingsPanel } from "../shared/OrganizationSettingsPanel";
+import { StaffAccountSettingsPanel } from "../shared/StaffAccountSettingsPanel";
 import OrganizationSupportInbox from "../shared/OrganizationSupportInbox";
 import {
   openPlanSection,
@@ -791,7 +791,7 @@ export default function AdminPortal() {
         />
       )}
 
-      {view === "settings" && <OrganizationSettingsPanel />}
+      {view === "settings" && <StaffAccountSettingsPanel />}
 
       {creating && (
         <Modal
