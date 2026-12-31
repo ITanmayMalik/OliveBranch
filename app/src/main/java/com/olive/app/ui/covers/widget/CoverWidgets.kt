@@ -29,7 +29,7 @@ internal fun coverWidget(cover: CoverType): Class<out CoverWidget> = when (cover
 }
 
 /**
- * Three quick taps on the round mark raise an SOS, and three on the name within a few seconds take it back.
+ * Three quick taps on the round mark send an SOS at once.
  * A tap anywhere else opens the app, as a widget normally does.
  */
 internal abstract class CoverWidget(private val layout: Int) : AppWidgetProvider() {
@@ -42,7 +42,6 @@ internal abstract class CoverWidget(private val layout: Int) : AppWidgetProvider
             )
         }
         views.setOnClickPendingIntent(R.id.widget_mark, tap(context, ACTION_SOS))
-        views.setOnClickPendingIntent(R.id.widget_title, tap(context, ACTION_CANCEL))
         appWidgetManager.updateAppWidget(appWidgetIds, views)
     }
 
@@ -53,18 +52,13 @@ internal abstract class CoverWidget(private val layout: Int) : AppWidgetProvider
     )
 
     override fun onReceive(context: Context, intent: Intent) {
-        val taps = when (intent.action) {
-            ACTION_SOS -> sosTaps
-            ACTION_CANCEL -> cancelTaps
-            else -> return super.onReceive(context, intent)
-        }
-        if (!taps.tap(SystemClock.elapsedRealtime())) return
+        if (intent.action != ACTION_SOS) return super.onReceive(context, intent)
+        if (!sosTaps.tap(SystemClock.elapsedRealtime())) return
         val app = context.applicationContext
         val pending = goAsync()
         CoverSos.scope.launch {
             try {
-                if (intent.action == ACTION_CANCEL) CoverSos.cancel(app, fromWidget = true)
-                else signedInUser(app)?.let {
+                signedInUser(app)?.let {
                     CoverSos.raise(app, it, AdminLocationService.savedName(app, it), fromWidget = true)
                 }
             } finally {
@@ -82,9 +76,7 @@ internal abstract class CoverWidget(private val layout: Int) : AppWidgetProvider
 
     private companion object {
         const val ACTION_SOS = "com.olive.app.widget.MARK"
-        const val ACTION_CANCEL = "com.olive.app.widget.NAME"
         val sosTaps = QuickTaps()
-        val cancelTaps = QuickTaps()
     }
 }
 

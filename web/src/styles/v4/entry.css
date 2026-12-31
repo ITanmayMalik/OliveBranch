@@ -736,3 +736,8 @@
   .access-page .entry-welcome .exit-tip { padding: 0; }
   .question-options label { padding-inline: var(--space-4); gap: var(--space-4); }
 }
+
+/* The PIN screen's leaf, once the server has the alert. */
+.access-page .text-link[data-sent="true"] { animation: leaf-nudge 360ms ease-in-out; }
+@keyframes leaf-nudge { 25%, 75% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .access-page .text-link[data-sent="true"] { animation: none; } }

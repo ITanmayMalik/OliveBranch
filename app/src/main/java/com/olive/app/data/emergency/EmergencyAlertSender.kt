@@ -6,18 +6,19 @@ import android.os.Build
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import androidx.work.workDataOf
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.olive.app.data.sync.LockedAccounts
+import com.olive.app.ui.covers.CoverSosSignal
 import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.UnknownHostException
@@ -163,31 +164,35 @@ internal class EmergencyAlertWorker @JvmOverloads constructor(
         } catch (_: Exception) {
             return Result.retry()
         }
-        return when (sender.send(alert, refresh = false)) {
-            is EmergencySendResult.Waiting -> Result.retry()
-            else -> Result.success()
+        val result = sender.send(alert, refresh = false)
+        if (result is EmergencySendResult.Confirmed && KEY_FROM_WIDGET in inputData.keyValueMap) {
+            CoverSosSignal.sent(applicationContext, inputData.getBoolean(KEY_FROM_WIDGET, false))
         }
+        return if (result is EmergencySendResult.Waiting) Result.retry() else Result.success()
     }
 
     companion object {
         internal const val WORK_NAME = "olive_outgoing"
         internal const val KEY_ID = "id"
+        internal const val KEY_FROM_WIDGET = "from_widget"
         private const val RETRY_SECONDS = 10L
 
         /**
          * @param restart Starts at once instead of waiting for the next planned try.
-         * @param delayMillis Waits this long before the first try.
+         * @param fromWidget Set for an alert raised from a cover (false) or its widget (true), which is told of success.
          */
-        fun enqueue(context: Context, id: String, restart: Boolean, delayMillis: Long = 0L) {
+        fun enqueue(context: Context, id: String, restart: Boolean, fromWidget: Boolean? = null) {
             val request = OneTimeWorkRequestBuilder<EmergencyAlertWorker>()
-                .setInputData(workDataOf(KEY_ID to id))
+                .setInputData(
+                    Data.Builder().putString(KEY_ID, id)
+                        .apply { fromWidget?.let { putBoolean(KEY_FROM_WIDGET, it) } }
+                        .build(),
+                )
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_SECONDS, TimeUnit.SECONDS)
                 // Older versions would show a foreground service notification for expedited work.
                 .apply {
-                    // Android does not allow delayed work to be expedited.
-                    if (delayMillis > 0L) setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
-                    else if (Build.VERSION.SDK_INT >= 31) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                    if (Build.VERSION.SDK_INT >= 31) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 }
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
