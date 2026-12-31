@@ -3,6 +3,7 @@ const {chatKeyChange} = require("./chatKeyGeneration");
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {auth, db, FieldValue} = require("./firebaseAdminClient");
 const {listEveryUser, readProfile} = require("./accountStorage");
+const {accountUsername} = require("./accountUsername");
 const {safetyCaller, planReference} = require("./safetyPlanAccess");
 const {roleFromUser} = require("./accountPolicy");
 const {staffEligible, chooseStaff} = require("./safetyPlanPolicy");
@@ -23,9 +24,9 @@ function supportConversationId(ownerUid, origin = SUPPORT, ticketId = crypto.ran
 // Loads display usernames for every participant stored in a support conversation. Its owner stays anonymous.
 async function participantNames(participantIds, ownerUid) {
   const alias = await syncTicketAlias(ownerUid);
-  const profiles = await Promise.all(participantIds.map(readProfile));
+  const usernames = await Promise.all(participantIds.map(accountUsername));
   return Object.fromEntries(participantIds.map((uid, index) => [
-    uid, uid === ownerUid ? alias : (profiles[index]?.username || uid).trim().toLowerCase(),
+    uid, uid === ownerUid ? alias : (usernames[index] || uid),
   ]));
 }
 
@@ -387,7 +388,7 @@ exports.conversationAddParticipant = onCall({enforceAppCheck: true, invoker: "pu
     throw new HttpsError("permission-denied", "Organization accounts cannot change personal group members.");
   }
 
-  const targetName = String(targetProfile?.username || friend.docs[0].get("friendUsername") || "").trim().toLowerCase();
+  const targetName = (await accountUsername(participantUid) || String(friend.docs[0].get("friendUsername") || "")).trim().toLowerCase();
   if (!["SUPPORT", "GROUP"].includes(conversation.type)) {
     return {conversationId: await createGroupFromDirect(reference, caller, participantUid, targetName), participantUid};
   }

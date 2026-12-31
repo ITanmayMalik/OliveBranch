@@ -404,3 +404,20 @@ test("deleting a contact ends a timer that only they would receive, and the noti
   assert.equal(f.sent.at(-1).data.type, "check_in_nobody");
   assert.equal(f.records.has("connectionCleanups/bob--ann"), false);
 });
+
+test("a name written in a profile file is not the name other members see", async () => {
+  const f = setup();
+  f.records.delete("accountDirectory/cat");
+  f.records.set("accountDirectory/cat_c", {uid: "cat", username: "cat_c", role: "USER"});
+  f.profiles.set("cat", {username: "police_officer"});
+  const {accountUsername} = f.load("accountUsername");
+  assert.equal(await accountUsername("cat"), "cat_c");
+  // Without a directory row the sign-in address is used, never the profile.
+  f.users.get("cat").email = "cat_c@users.olive.invalid";
+  f.records.delete("accountDirectory/cat_c");
+  assert.equal(await accountUsername("cat"), "cat_c");
+  f.records.set("friendLists/ann/friends/cat", {friendUid: "cat", friendUsername: "cat_c"});
+  f.as("ann", "USER");
+  await f.load("supportGroups").conversationAddParticipant({data: {conversationId: "group", participantUid: "cat"}});
+  assert.notEqual(f.records.get("conversations/group").participantUsernames.cat, "police_officer");
+});

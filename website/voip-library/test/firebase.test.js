@@ -39,9 +39,12 @@ function adapters(get) {
     const requested = [];
     const firebase = createFirebaseAdapters({
         database: { ref: () => ({}) },
-        auth: { getUser: async () => ({ displayName: ' alice_real ' }) },
+        auth: { getUser: async () => ({ displayName: 'made_up', email: 'alice_real@users.olive.invalid' }) },
         messaging: {},
-        firestore: { collection: (name) => ({ doc: (id) => { requested.push(`${name}/${id}`); return { get }; } }) },
+        firestore: { collection: (name) => ({
+            doc: (id) => { requested.push(`${name}/${id}`); return { get }; },
+            where: () => ({ get: async () => ({ docs: [] }) })
+        }) },
         chatLookupTimeoutMs: 20
     });
     return { firebase, requested };

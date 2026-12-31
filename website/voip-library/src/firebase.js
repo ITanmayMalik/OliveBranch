@@ -86,7 +86,12 @@ function createFirebaseAdapters({
             }
         },
         async loadUsername(uid) {
-            return ((await auth.getUser(uid)).displayName || '').trim();
+            // The account directory is written only by the server. A display name can be changed by its owner.
+            const rows = await firestore.collection('accountDirectory').where('uid', '==', uid).get();
+            const address = ((await auth.getUser(uid)).email || '').toLowerCase();
+            const signIn = /^([a-z0-9_]{4,24})@(users|safe|staff|admin)\.olive\.invalid$/.exec(address)?.[1] || '';
+            const row = rows.docs.find((entry) => entry.id === signIn) || rows.docs[0];
+            return row?.id || signIn;
         },
         async sendInvitation({ recipientId, callId, callerId, callName }) {
             const tokens = await callStore.getFcmTokens(recipientId);
