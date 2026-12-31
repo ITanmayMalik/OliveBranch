@@ -6,7 +6,7 @@ const {safetyCaller} = require("./safetyPlanAccess");
 const {allowEmergencyLocation, finishEmergencyLocation} = require("./staffLocation");
 const {EMAIL_SECRETS} = require("./emailService");
 const {responseRef, newResponse, settleResponse, pushToEveryAdmin, runNow, adminName, leastBusyFirst, openCounts,
-  savedReaderUids, keepReaders, confirmReaders, logFailure, responseForNewAlert, regroup} = require("./emergencyResponse").internal;
+  savedReaderUids, keepReaders, confirmReaders, logFailure, responseForNewAlert, confirmGroup, regroup} = require("./emergencyResponse").internal;
 const {db, auth, FieldValue} = adminClient;
 const options = {enforceAppCheck: true, invoker: "public"};
 const validId = value => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -151,13 +151,15 @@ exports.emergencyStart = onCall(options, async request => {
       if (existing.get("ownerUid") !== caller.uid) throw new HttpsError("permission-denied", "Access denied.");
       return Boolean(existing.get("resolvedAt"));
     }
+    // All reads of a transaction come before its writes.
+    const confirmed = await confirmGroup(tx, response);
     tx.create(reference, {
       ownerUid: caller.uid, ownerName: caller.name || caller.uid,
       createdAt: FieldValue.serverTimestamp(), mediaId: "",
       status: "awaiting_report",
     });
     // Saved in the same step, so an alert can never exist without the timer that repeats it.
-    tx.set(responseRef(id), response);
+    tx.set(responseRef(id), confirmed);
     return false;
   });
   // The reply to this alert was lost and it has since been resolved. Nobody is alerted again by the same id, so the

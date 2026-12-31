@@ -608,3 +608,26 @@ test("a failed grouping lookup still saves the alert with its own alarm", async 
   f.db.collection = collection;
   assert.equal(f.state(other).grouped, false);
 });
+
+for (const action of ["emergencyTake", "emergencyResolve"]) {
+  test(`a second alert rings on its own when ${action} happens while it is being saved`, async () => {
+    const f = setup();
+    await f.start();
+    f.clock.now += 2 * MIN;
+    const run = f.db.runTransaction.bind(f.db);
+    // The admin acts after the grouping lookup and before the new alert is saved.
+    f.db.runTransaction = async change => {
+      f.db.runTransaction = run;
+      await f.as("ana", action === "emergencyTake" ? f.response.emergencyTake : f.reports.emergencyResolve);
+      f.setCaller({uid: "owner", role: "USER", name: "owner"});
+      return run(change);
+    };
+    await f.start(other);
+    assert.deepEqual([f.state(other).grouped, f.state(other).quiet], [false, false]);
+    f.sent();
+    await f.reports.notifyEmergency({params: {id: other}});
+    assert.deepEqual(f.sent().rang, everyone);
+    await f.minutes(5);
+    assert.deepEqual(f.sent().rang, everyone);
+  });
+}

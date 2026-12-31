@@ -85,6 +85,23 @@ async function responseForNewAlert(ownerUid) {
 }
 
 /**
+ * Checks the grouping again in the transaction that saves the alert, because an admin may have taken or resolved the
+ * ringing alarm since it was looked up. Otherwise the new alert would be saved with nothing left to ring for it.
+ */
+async function confirmGroup(tx, response) {
+  if (!response.grouped) return response;
+  try {
+    const [report, ringing] = await Promise.all(
+      [tx.get(reportRef(response.groupedInto)), tx.get(responseRef(response.groupedInto))]);
+    if (ringing.exists && isRinging(ringing.data()) && report.exists && !report.get("resolvedAt")) return response;
+  } catch (error) {
+    logFailure("emergency_group_failed", error);
+  }
+  const timerAt = response.pressedAt + TIMES.ALERT_AGAIN;
+  return {...response, ...UNGROUPED, timerAt, nextAt: timerAt};
+}
+
+/**
  * Gives an alarm back to alerts whose ringing alarm was resolved or removed. The newest one rings for the others, so
  * each stays open until an admin resolves it.
  */
@@ -519,7 +536,7 @@ async function forgetAccount(uid) {
 
 // Used by other server modules. index.js deploys only the functions above.
 Object.defineProperty(exports, "internal", {
-  value: {responseRef, newResponse, responseForNewAlert, regroup, settleResponse, pushToEveryAdmin, emailAdmins, runNow, forgetAccount,
+  value: {responseRef, newResponse, responseForNewAlert, confirmGroup, regroup, settleResponse, pushToEveryAdmin, emailAdmins, runNow, forgetAccount,
     adminName, leastBusyFirst, openCounts, savedReaderUids, keepReaders, confirmReaders, logFailure},
   enumerable: false,
 });
