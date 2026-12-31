@@ -2,7 +2,7 @@ const {chatKeyChange} = require("./chatKeyGeneration");
 // Repairs server-owned ticket metadata created before numbered consultation chats.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {auth, db, FieldValue} = require("./firebaseAdminClient");
-const {readProfile} = require("./accountStorage");
+const {accountUsername} = require("./accountUsername");
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {chooseStaff} = require("./safetyPlanPolicy");
 const {safetyCaller, planReference} = require("./safetyPlanAccess");
@@ -30,12 +30,7 @@ async function resolveMissingUsernames(participantIds, currentNames) {
   const resolved = {...currentNames};
   const missing = participantIds.filter(uid => !validUsername(resolved[uid]));
   await Promise.all(missing.map(async uid => {
-    const profile = await readProfile(uid).catch(() => null);
-    let candidate = String(profile?.username || "").trim().toLowerCase();
-    if (!validUsername(candidate)) {
-      const user = await auth.getUser(uid).catch(() => null);
-      candidate = String(user?.displayName || "").trim().toLowerCase();
-    }
+    const candidate = await accountUsername(uid);
     if (validUsername(candidate)) resolved[uid] = candidate;
   }));
   return resolved;

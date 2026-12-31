@@ -298,7 +298,7 @@ test("a request replaces staff once, keeps history keys, moves workload, and rec
   assert.equal(f.staff("staff").activeCount, 1);
   assert.equal(f.staff("backup").activeCount, 2);
   assert.equal(f.records.get(`supportRequests/${CHAT}`).staffUid, "backup");
-  assert.equal(f.records.get(`supportRequests/${CHAT}`).staffName, "backup full");
+  assert.equal(f.records.get(`supportRequests/${CHAT}`).staffName, "backup_name");
   const events = f.events("STAFF_REPLACED");
   assert.equal(events.length, 1);
   const {createdAt, ...event} = events[0];

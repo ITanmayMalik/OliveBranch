@@ -1,7 +1,7 @@
 // Users and support staff: saves safety-plan edits and shares approved plans.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {auth, db} = require("./firebaseAdminClient");
-const {readProfile} = require("./accountStorage");
+const {accountUsername} = require("./accountUsername");
 const {roleFromUser, text} = require("./accountPolicy");
 const {mergeFields} = require("./safetyPlanPolicy");
 const {mergeChecklist} = require("./safetyChecklistMerge");
@@ -132,8 +132,7 @@ exports.safetyPlanMediaRecipients = onCall({enforceAppCheck: true, invoker: "pub
   if (!plan) throw new HttpsError("failed-precondition", "Open the plan before sharing files.");
   const recipients = new Set([...(plan.safeContactUids || []), plan.staffUid, plan.adminUid].filter(Boolean));
   const rows = await Promise.all([...recipients].map(async (uid) => {
-    const profile = await readProfile(uid);
-    const username = text(profile?.username, 24).toLowerCase();
+    const username = await accountUsername(uid);
     return /^[a-z0-9_]{4,24}$/.test(username) ? {uid, username} : null;
   }));
   return {recipients: rows.filter(Boolean)};

@@ -123,7 +123,8 @@ async function collectEmergencyAdminRecipients(id) {
     recipients = await usableRecipients(usersOf(leastBusyFirst([...admins.keys()], await openCounts())));
     try {
       const chosen = recipients.map(({uid}) => uid);
-      const kept = await keepReaders(id, usersOf(chosen).map(user => ({uid: user.uid, name: adminName(user)})));
+      const kept = await keepReaders(id, await Promise.all(usersOf(chosen)
+          .map(async user => ({uid: user.uid, name: await adminName(user)}))));
       // Another request with this id was a moment faster.
       if (kept.join() !== chosen.join()) recipients = await usableRecipients(usersOf(kept));
     } catch (error) {

@@ -1,8 +1,9 @@
 // Users and support staff: checks who can read or edit a safety plan.
 const {HttpsError} = require("firebase-functions/v2/https");
 const {db} = require("./firebaseAdminClient");
-const {text, roleFromUser} = require("./accountPolicy");
+const {roleFromUser} = require("./accountPolicy");
 const {ORGANIZATION_ROLES, callerAccount, requireCurrentSession} = require("./accountSessions");
+const {usernameOrBlank} = require("./accountUsername");
 
 // Authenticates a safety-plan caller and returns only server-trusted identity details.
 async function safetyCaller(request) {
@@ -14,7 +15,7 @@ async function safetyCaller(request) {
   if (ORGANIZATION_ROLES.includes(role) || ORGANIZATION_ROLES.includes(request.auth.token?.role)) {
     await requireCurrentSession(request);
   }
-  return {uid: user.uid, role, name: text(user.displayName, 120) || ""};
+  return {uid: user.uid, role, name: await usernameOrBlank(user.uid)};
 }
 
 // Validates an owner ID before creating its Firestore safety-plan reference.

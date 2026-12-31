@@ -231,7 +231,9 @@ test("a plan document opened by assigned staff is recorded before the file is ha
   await f.api.mediaUpdateAccess(request("owner", {forPlan: true,
     wrappedKeys: {owner: "owner-key", friend: "friend-key", staff: "staff-key"}, accountWrappedKeys: wrappers("owner", "friend", "staff")}));
   const log = () => [...f.records].filter(([key]) => key.startsWith("safetyPlans/owner/accessLog/")).map(([, value]) => value);
-  const staff = {auth: {uid: "staff", token: {role: "STAFF", name: "sam_staff"}}, data: {mediaId: "file"}};
+  // The name in the sign-in token can be changed by its owner; the log takes the server's record.
+  f.records.set("accountDirectory/sam_staff", {uid: "staff"});
+  const staff = {auth: {uid: "staff", token: {role: "STAFF", name: "made up name"}}, data: {mediaId: "file"}};
   await f.api.mediaDownloadTicket(request("friend", {}));
   assert.equal(log().length, 0);
   await f.api.mediaDownloadTicket(staff);

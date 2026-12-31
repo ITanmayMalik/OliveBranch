@@ -175,7 +175,7 @@ internal class LiveFriendObserver(
                 expiresAt = snapshot.child("expiresAt").getValue(Long::class.java)
                 point = if (decoded == null || !allowed) null else MapLocationPoint(
                     friend.uid,
-                    decoded.optString("name", friend.username),
+                    friend.username,
                     decoded.getDouble("latitude"),
                     decoded.getDouble("longitude"),
                     updated,
@@ -272,7 +272,7 @@ internal class LiveFriendObserver(
             point = decoded?.let {
                 MapLocationPoint(
                     friend.uid,
-                    it.optString("name").ifBlank { friend.username },
+                    friend.username,
                     it.getDouble("latitude"),
                     it.getDouble("longitude"),
                     updated,

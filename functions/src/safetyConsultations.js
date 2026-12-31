@@ -2,6 +2,7 @@
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {db, FieldValue} = require("./firebaseAdminClient");
 const {listEveryUser, readProfile} = require("./accountStorage");
+const {accountUsername} = require("./accountUsername");
 const {staffEligible, chooseConsultStaff} = require("./safetyPlanPolicy");
 const {safetyCaller, planReference} = require("./safetyPlanAccess");
 const {saveSupportConversation, supportConversationId, PLAN_CONSULT, filterKeyReadyCandidates} = require("./supportGroups");
@@ -50,11 +51,8 @@ exports.safetyPlanConsult = onCall({enforceAppCheck: true, invoker: "public"}, a
       if (user.disabled || user.customClaims?.role !== "STAFF") continue;
       const profile = await readProfile(user.uid);
       if (staffEligible(user, profile)) {
-        rawCandidates.push({
-          uid: user.uid,
-          name: profile.fullName,
-          username: String(profile.username || user.displayName || "").trim().toLowerCase(),
-        });
+        const username = await accountUsername(user.uid);
+        rawCandidates.push({uid: user.uid, name: username, username});
       }
     }
   }

@@ -62,12 +62,11 @@ async function eligibleStaffCandidates({strictKeyReady = false} = {}) {
   const profiles = await Promise.all(staff.map(user => readProfile(user.uid)));
   const result = staff.flatMap((user, index) => {
     const profile = profiles[index];
-    return staffEligible(user, profile) ? [{
-      uid: user.uid,
-      name: profile.fullName,
-      username: String(profile.username || user.displayName || "").trim().toLowerCase(),
-    }] : [];
+    return staffEligible(user, profile) ? [{uid: user.uid}] : [];
   });
+  await Promise.all(result.map(async staff => {
+    staff.name = staff.username = await accountUsername(staff.uid);
+  }));
   return filterKeyReadyCandidates(result, {strict: strictKeyReady});
 }
 
@@ -233,12 +232,8 @@ exports.safetySupportAdmin = onCall({enforceAppCheck: true, invoker: "public"}, 
   // Builds the list from trusted admin claims and completed profiles.
   for (const user of await listEveryUser()) {
     if (user.disabled || user.customClaims?.role !== "ADMIN") continue;
-    const profile = await readProfile(user.uid);
-    rawCandidates.push({
-      uid: user.uid,
-      name: profile?.fullName || user.displayName || "Administrator",
-      username: String(profile?.username || user.displayName || "").trim().toLowerCase(),
-    });
+    const username = await accountUsername(user.uid);
+    rawCandidates.push({uid: user.uid, name: username || "Administrator", username});
   }
   if (!rawCandidates.length) throw new HttpsError("failed-precondition", "No administrator is available.");
   const candidates = await filterKeyReadyCandidates(rawCandidates);

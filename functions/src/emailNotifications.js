@@ -5,6 +5,7 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { auth, db, FieldValue } = require("./firebaseAdminClient");
 const { roleFromUser, text } = require("./accountPolicy");
 const { listEveryUser, readProfile } = require("./accountStorage");
+const {usernameOrBlank} = require("./accountUsername");
 const { requireCurrentSession } = require("./accountSessions");
 const { _test: { deviceDetails, recordLogin } } = require("./accountDevices");
 const {
@@ -39,15 +40,7 @@ function snapData(snap) {
 
 async function lookupUsername(uid) {
   if (typeof uid !== "string" || !uid) return "";
-  try {
-    const snap = await db.collection("accountDirectory").where("uid", "==", uid).limit(1).get();
-    const dirName = text(snap.docs?.[0]?.get?.("username"), 24).toLowerCase();
-    if (dirName) return dirName;
-  } catch {
-    // Fall back to the stored profile when the directory lookup is unavailable.
-  }
-  const profile = await readProfile(uid).catch(() => null);
-  return text(profile?.username, 24).toLowerCase();
+  return usernameOrBlank(uid);
 }
 
 function ticketMetadata(conversation = {}) {

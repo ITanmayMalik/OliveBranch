@@ -5,6 +5,7 @@ const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {auth, db, messaging, FieldValue} = require("./firebaseAdminClient");
 const {safetyCaller} = require("./safetyPlanAccess");
+const {usernameOrBlank} = require("./accountUsername");
 const {EMAIL_SECRETS, buildEmail, sendEmailOnce, resolveEmailRecipient} = require("./emailService");
 
 const MINUTE = 60_000;
@@ -38,7 +39,7 @@ const responseRef = id => db.collection("emergencyResponses").doc(id);
 const reportRef = id => db.collection("emergencyReports").doc(id);
 // The reason lets the app show its own translated sentence.
 const refuse = (reason, message, extra = {}) => new HttpsError("failed-precondition", message, {reason, ...extra});
-const adminName = user => String(user.displayName || String(user.email || "").split("@")[0] || "Administrator").slice(0, 120);
+const adminName = async user => await usernameOrBlank(user.uid) || "Administrator";
 const logFailure = (event, error) =>
   console.error(JSON.stringify({event, code: error?.code || error?.name || "unknown"}));
 
@@ -281,8 +282,8 @@ async function confirmReaders(id, uids) {
     if (error?.code === "auth/user-not-found") return null;
     throw error;
   })));
-  const readers = users.filter(user => user && !user.disabled && user.customClaims?.role === "ADMIN")
-    .map(user => ({uid: user.uid, name: adminName(user)}));
+  const readers = await Promise.all(users.filter(user => user && !user.disabled && user.customClaims?.role === "ADMIN")
+    .map(async user => ({uid: user.uid, name: await adminName(user)})));
   const counts = await openCounts();
   await db.runTransaction(async tx => {
     const saved = (await tx.get(responseRef(id))).data();

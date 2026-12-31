@@ -13,4 +13,7 @@ async function accountUsername(uid) {
   return rows.find(entry => entry.id === signIn)?.id || signIn || rows[0]?.id || "";
 }
 
-module.exports = {accountUsername};
+// For places that must go on without a name, such as emergencies, when the lookup fails.
+const usernameOrBlank = uid => accountUsername(uid).catch(() => "");
+
+module.exports = {accountUsername, usernameOrBlank};

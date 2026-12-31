@@ -1,5 +1,6 @@
 // Issues short-lived signed URLs and manages metadata for encrypted media transfers.
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const {usernameOrBlank} = require("./accountUsername");
 const { defineSecret } = require("firebase-functions/params");
 const {
   S3Client, PutObjectCommand, CreateMultipartUploadCommand, UploadPartCommand,
@@ -690,7 +691,7 @@ async function requireActivePlanGrant(ownerUid, mediaId, {uid: readerUid, token}
   }
   // The plan owner can see each time staff or an administrator opened a document from the plan.
   const role = plan.get("staffUid") === readerUid ? "STAFF" : plan.get("adminUid") === readerUid ? "ADMIN" : token?.role;
-  await accessLog.recordDocumentOpen(ownerUid, {uid: readerUid, role, name: token?.name || ""},
+  await accessLog.recordDocumentOpen(ownerUid, {uid: readerUid, role, name: await usernameOrBlank(readerUid)},
       planSectionsWithMedia(plan.data(), mediaId), mediaId);
 }
 

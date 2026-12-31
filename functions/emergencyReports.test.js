@@ -88,6 +88,7 @@ function fixture() {
     );
     return api;
   }
+  imports["./accountUsername"] = {usernameOrBlank: async uid => String(users.get(uid)?.displayName || "")};
   imports["./emergencyResponse"] = load("emergencyResponse");
   imports["./staffLocation"] = load("staffLocation");
   const api = load("emergencyReports");

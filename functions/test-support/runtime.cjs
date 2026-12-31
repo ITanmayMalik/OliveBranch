@@ -112,6 +112,12 @@ module.exports = function fixture(overrides = {}) {
       canRead: (...args) => load("safetyPlanAccess").canRead(...args),
     },
     "./supportTicketRepair": {repairPlanTicket: async () => {}},
+    // Most tests give an account its name only in its profile; here that stands for the server's own record.
+    "./accountUsername": {
+      accountUsername: async uid => await load("accountUsername").accountUsername(uid) ||
+        String(profiles.get(uid)?.username || users.get(uid)?.displayName || "").trim().toLowerCase(),
+      usernameOrBlank: uid => imports["./accountUsername"].accountUsername(uid),
+    },
   };
   function load(name) {
     if (cache.has(name)) return cache.get(name);

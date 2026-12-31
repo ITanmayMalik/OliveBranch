@@ -59,6 +59,8 @@ test("attachment recipients are deduplicated and filtered to valid public userna
   await assert.rejects(f.api.safetyPlanMediaRecipients({}), {code: "failed-precondition"});
   f.records.set("safetyPlans/owner", {safeContactUids: ["friend", "friend", "bad"], staffUid: "staff"});
   f.profiles.set("friend", {username: "FRIEND_NAME"}); f.profiles.set("staff", {username: "staff_name"}); f.profiles.set("bad", {username: "bad!"});
+  f.profiles.set("friend", {username: "made_up_name"});
+  f.records.set("accountDirectory/friend_name", {uid: "friend"});
   assert.deepEqual((await f.api.safetyPlanMediaRecipients({})).recipients, [{uid: "friend", username: "friend_name"}, {uid: "staff", username: "staff_name"}]);
   f.setCaller({uid: "staff", role: "STAFF"});
   await assert.rejects(f.api.safetyPlanMediaRecipients({}), {code: "permission-denied"});

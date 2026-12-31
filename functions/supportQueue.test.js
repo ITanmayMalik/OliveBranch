@@ -66,7 +66,7 @@ test("an assignment updates the chat and its request, and keeps the staff name a
   assert.deepEqual([chat.staffUid, chat.participantIds, chat.participantUsernames, chat.updatedAt],
       ["staff", ["ann", "staff"], {ann: "ann_name", staff: "staff_name"}, "earlier"]);
   assert.equal(f.records.get("supportRequests/support-ann-one").staffUid, "staff");
-  assert.equal(f.records.get("supportRequests/support-ann-one").staffName, "staff full");
+  assert.equal(f.records.get("supportRequests/support-ann-one").staffName, "staff_name");
   assert.equal(f.records.get("safetyPlans/ben").staffUid, "staff");
   assert.equal(f.records.get("safetyPlans/ben").staffName, "");
 });
