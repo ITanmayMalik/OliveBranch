@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="setup_emergency_location_why">Opcional. Para que tu ubicación se siga actualizando después de una alerta de emergencia aunque Android cierre la aplicación, permite la ubicación todo el tiempo. Con la ubicación solo mientras se usa la aplicación, las actualizaciones se detienen cuando Android la cierra, hasta que la abras de nuevo. No se reanudan después de reiniciar el teléfono. Quien revise los ajustes de este teléfono puede ver este permiso. Puedes enviar una alerta en ambos casos.</string>
+    <string name="setup_emergency_location_why">Opcional. Para que tu ubicación se siga actualizando después de una alerta de emergencia aunque Android cierre la aplicación o el teléfono se reinicie, permite la ubicación todo el tiempo. Tras un reinicio, las actualizaciones continúan cuando desbloqueas el teléfono. Con la ubicación solo mientras se usa la aplicación, las actualizaciones se detienen cuando Android la cierra o el teléfono se reinicia, hasta que la abras de nuevo. Quien revise los ajustes de este teléfono puede ver este permiso. Puedes enviar una alerta en ambos casos.</string>
 </resources>

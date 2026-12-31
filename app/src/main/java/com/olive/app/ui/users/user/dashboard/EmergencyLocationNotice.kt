@@ -6,9 +6,13 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,11 +25,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import com.olive.app.R
 import com.olive.app.data.emergency.EmergencyLocationLimit
 import com.olive.app.ui.shared.OliveFilledTonalButton
 import com.olive.app.ui.shared.OliveNotice
+import com.olive.app.ui.shared.OliveOutlinedButton
+import com.olive.app.ui.shared.OliveSection
+import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.shared.OliveTileColor
 import com.olive.app.ui.shared.rememberFreshnessClock
 import com.olive.app.ui.users.shared.navigation.LocalSafeSystemLauncher
@@ -42,6 +52,63 @@ private fun EmergencyLocationLimit.action(): Int = when (this) {
 /** Android's own page for this app, where a precise location can be allowed. */
 internal fun appInfoIntent(context: Context) =
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
+
+private const val STEP_PREFERENCES = "olive_emergency_readiness"
+private const val STEP_SEEN = "location_step_seen"
+
+/** Kept for the phone, not the account, because Android's permission belongs to the phone. */
+internal fun emergencyLocationStepSeen(context: Context) =
+    context.getSharedPreferences(STEP_PREFERENCES, Context.MODE_PRIVATE).getBoolean(STEP_SEEN, false)
+
+internal fun markEmergencyLocationStepSeen(context: Context) =
+    context.getSharedPreferences(STEP_PREFERENCES, Context.MODE_PRIVATE).edit { putBoolean(STEP_SEEN, true) }
+
+/**
+ * Offers the location step of account setup once to people who finished setup before it existed. It belongs inside
+ * the private area only.
+ */
+@Composable
+internal fun EmergencyLocationStep(request: suspend () -> Boolean, onAnswered: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    fun answered() {
+        markEmergencyLocationStepSeen(context)
+        onAnswered()
+    }
+    OliveSection(Modifier.fillMaxWidth().testTag("emergency_location_step")) {
+        Column(Modifier.padding(OliveSpace.lg), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+            Text(
+                stringResource(R.string.sos_location_title),
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(stringResource(R.string.setup_emergency_location_why), style = MaterialTheme.typography.bodyMedium)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Text(
+                stringResource(
+                    R.string.emergency_readiness_location_settings_path,
+                    context.packageManager.backgroundPermissionOptionLabel.toString(),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OliveFilledTonalButton(
+                onClick = {
+                    // Asked first, because answering takes this card and its scope away.
+                    scope.launch {
+                        try {
+                            request()
+                        } finally {
+                            answered()
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().testTag("emergency_location_step_allow"),
+            ) { Text(stringResource(R.string.emergency_readiness_allow_background)) }
+            OliveOutlinedButton(::answered, Modifier.fillMaxWidth().testTag("emergency_location_step_not_now")) {
+                Text(stringResource(R.string.staff_location_not_now))
+            }
+        }
+    }
+}
 
 /**
  * Says what is limited, what still works and where to change it. Shows nothing when Android allows everything.

@@ -432,7 +432,7 @@ private fun Context.emergencyReadinessIssues(accountId: String, localMode: Boole
  * Renders the emergency readiness card composable.
  */
 @Composable
-internal fun EmergencyReadinessCard(accountId: String, localMode: Boolean) {
+internal fun EmergencyReadinessCard(accountId: String, localMode: Boolean, askBackground: Boolean = true) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val requestLocation = LocalLocationPermissionRequest.current
@@ -462,7 +462,9 @@ internal fun EmergencyReadinessCard(accountId: String, localMode: Boolean) {
             }
         }
     }
-    if (issues.isEmpty()) return
+    val shown = if (askBackground) issues
+        else issues - setOf(ReadinessIssue.Background, ReadinessIssue.EmergencyBackground)
+    if (shown.isEmpty()) return
 
     /**
      * Opens settings.
@@ -499,7 +501,7 @@ internal fun EmergencyReadinessCard(accountId: String, localMode: Boolean) {
                 )
                 Text(stringResource(R.string.resources_readiness_intro), style = MaterialTheme.typography.bodySmall, color = Muted)
             }
-            issues.forEach { issue ->
+            shown.forEach { issue ->
                 HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
                 Row(horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
                     OliveIconBadge(issue.icon, OliveTileColor.Sky, 42.dp)

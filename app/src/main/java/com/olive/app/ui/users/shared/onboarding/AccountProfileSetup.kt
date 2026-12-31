@@ -4,6 +4,7 @@ package com.olive.app.ui.users.shared.onboarding
 import android.os.Build
 import androidx.compose.ui.platform.LocalContext
 import com.olive.app.ui.users.user.dashboard.LocalBackgroundLocationPermissionRequest
+import com.olive.app.ui.users.user.dashboard.markEmergencyLocationStepSeen
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.animation.core.tween
@@ -197,12 +198,15 @@ private fun EmergencyLocationSetup() {
     val request = LocalBackgroundLocationPermissionRequest.current ?: return
     val scope = rememberCoroutineScope()
     var opening by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    // Seen here, so Home does not offer it a second time.
+    LaunchedEffect(Unit) { markEmergencyLocationStepSeen(context) }
     OnboardingGroup(title = stringResource(R.string.sos_location_title)) {
         Text(stringResource(R.string.setup_emergency_location_why), color = Muted, style = MaterialTheme.typography.bodySmall)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Text(
             stringResource(
                 R.string.emergency_readiness_location_settings_path,
-                LocalContext.current.packageManager.backgroundPermissionOptionLabel.toString(),
+                context.packageManager.backgroundPermissionOptionLabel.toString(),
             ),
             color = Muted,
             style = MaterialTheme.typography.bodySmall,

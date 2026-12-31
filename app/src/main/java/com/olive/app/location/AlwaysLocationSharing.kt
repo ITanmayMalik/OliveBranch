@@ -287,7 +287,10 @@ internal object AlwaysLocationSharing {
     /** Continues after a restart, an update or a stop by Android. Does nothing when Android would refuse it. */
     fun resume(context: Context, inBackground: Boolean) {
         val uid = owner() ?: return
-        if (LiveLocationService.isRunning() || on(context, uid).values.none { running(context, uid, it) } || !mayStart(context, inBackground)) return
+        // An open app continues a timed share on its own, so only a restart in the background is handled here.
+        val timed = inBackground && LiveLocationController.saved(context)?.let { it.ownerUid == uid && it.running() } == true
+        if (LiveLocationService.isRunning() || !mayStart(context, inBackground)) return
+        if (!timed && on(context, uid).values.none { running(context, uid, it) }) return
         runCatching { ContextCompat.startForegroundService(context, Intent(context, LiveLocationService::class.java)) }
     }
 
@@ -352,10 +355,14 @@ internal object AlwaysLocationSharing {
     }
 }
 
-/** Continues always-on sharing after the phone restarts or the app is updated. */
+/**
+ * Continues what was running after the phone restarts or the app is updated: live sharing with contacts and the
+ * feed for staff, also during an SOS. Anything that was stopped is no longer saved, so it stays stopped.
+ */
 class LiveLocationRestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         AlwaysLocationSharing.resume(context, inBackground = true)
+        AdminLocationService.resume(context, inBackground = true)
     }
 }

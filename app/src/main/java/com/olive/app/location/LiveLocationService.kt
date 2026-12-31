@@ -787,13 +787,22 @@ class AdminLocationService : Service() {
             return foreground && (background || emergency)
         }
 
-        /** Continues a feed that was running, if the person's choice and Android still allow it. */
-        internal fun resume(context: Context) {
+        /**
+         * Continues a feed that was running, if the person's choice and Android still allow it.
+         *
+         * @param inBackground True when no screen is open, as after a restart. Android then needs "Allow all the
+         * time", also during an SOS.
+         */
+        internal fun resume(context: Context, inBackground: Boolean = false) {
             if (!active(context)) return
             val uid = context.getSharedPreferences(PREFERENCES, MODE_PRIVATE).getString(KEY_UID, null) ?: return
             val state = StaffLocationSharing.state(context, uid)
             if (!state.mayTrack || !canStart(context, state.emergency)) return
-            ContextCompat.startForegroundService(context, Intent(context, AdminLocationService::class.java))
+            // The account can have left this phone without the usual sign-out.
+            if (inBackground && (StaffLocationSharing.signedInUid() != uid || !AlwaysLocationSharing.mayStart(context, true))) return
+            runCatching {
+                ContextCompat.startForegroundService(context, Intent(context, AdminLocationService::class.java))
+            }
         }
 
         /**

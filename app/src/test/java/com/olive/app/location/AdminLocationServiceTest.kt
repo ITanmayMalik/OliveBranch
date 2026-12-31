@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Service
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.location.Location
 import android.os.Looper
 import com.google.android.gms.location.*
@@ -180,6 +181,32 @@ class AdminLocationServiceTest {
         StaffLocationSharing.consentSeen(app, "owner", agreed = false)
         idle()
         assertFalse(AdminLocationService.active(app))
+    }
+
+    @Test
+    fun aRestartContinuesOnlyAFeedThatWasRunningAndNeedsLocationAllTheTime() {
+        val shadow = shadowOf(app)
+        val signedInUid = LiveLocationCleanup.signedInUid
+        LiveLocationCleanup.signedInUid = { "owner" }
+        try {
+            fun restart() = LiveLocationRestartReceiver().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
+            val feed = app.getSharedPreferences("olive_admin_location", Context.MODE_PRIVATE)
+            shadow.grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+            shadow.denyPermissions(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            StaffLocationSharing.emergencySeen(app, "owner", open = true)
+            feed.edit().putBoolean("active", true).putString("uid", "owner").commit()
+            // Android would refuse it, also during an SOS.
+            restart()
+            assertNull(shadow.nextStartedService)
+            shadow.grantPermissions(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            restart()
+            assertEquals(AdminLocationService::class.java.name, shadow.nextStartedService?.component?.className)
+            feed.edit().putBoolean("active", false).commit()
+            restart()
+            assertNull(shadow.nextStartedService)
+        } finally {
+            LiveLocationCleanup.signedInUid = signedInUid
+        }
     }
 
     @Test

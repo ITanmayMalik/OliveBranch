@@ -273,6 +273,17 @@ class AlwaysLocationSharingTest {
         assertNull(shadowOf(context).nextStartedService)
     }
 
+    @Test
+    fun aRestartContinuesATimedShareUntilItIsStopped() {
+        shadowOf(context).grantPermissions(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        saveTimed(setOf("a"), System.currentTimeMillis() + 60_000)
+        LiveLocationRestartReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertEquals(LiveLocationService::class.java.name, shadowOf(context).nextStartedService?.component?.className)
+        context.getSharedPreferences("olive_location_sharing", 0).edit().putBoolean("live_active", false).commit()
+        LiveLocationRestartReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertNull(shadowOf(context).nextStartedService)
+    }
+
     private fun saveTimed(contacts: Set<String>, end: Long) {
         LiveLocationKeyStore(context).save("owner", EncryptionUtils.generateSymmetricKey())
         context.getSharedPreferences("olive_location_sharing", 0).edit().putBoolean("live_active", true)
