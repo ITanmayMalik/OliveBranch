@@ -90,6 +90,11 @@ test("a deploy is refused until the sign-in key is set", () => {
     assert.deepEqual(missingSettings(directory, "demo"), ["ORG_SIGN_IN_API_KEY"]);
     fs.writeFileSync(path.join(directory, ".env.demo"), "ORG_SIGN_IN_API_KEY=server-key\n");
     assert.deepEqual(missingSettings(directory, "demo"), []);
+    const functions = path.join(directory, "functions");
+    fs.mkdirSync(functions);
+    fs.writeFileSync(path.join(directory, ".firebaserc"), JSON.stringify({projects: {live: "demo"}}));
+    fs.writeFileSync(path.join(functions, ".env.live"), "export ORG_SIGN_IN_API_KEY=server-key\n");
+    assert.deepEqual(missingSettings(functions, "demo"), []);
   } finally {
     fs.rmSync(directory, {recursive: true, force: true});
   }
