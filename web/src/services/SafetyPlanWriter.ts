@@ -47,6 +47,8 @@ async function signedIn() {
 // Opened on this device before it is uploaded, so text that cannot be read here never replaces text that can.
 async function checkedChange(ownerUid: string, key: string, text: string, readers: PlanReader[]) {
   const change = await sealedChange(ownerUid, key, text, readers);
+  // Staff can open their own copy even if wrapping for the owner failed.
+  if (!Object.hasOwn(JSON.parse(change.value).keys, ownerUid)) throw new Error(lockedSectionMessage);
   const viewer = await signedIn();
   if (await openSealed(ownerUid, key, change.value, viewer, accountKeysetSession.current(viewer)) !== text) {
     throw new Error(lockedSectionMessage);
@@ -77,7 +79,9 @@ export async function savePlanSection(
     ownerUid: plan.ownerUid, defaults: {}, ...(changedOnly ? { changedOnly } : {}),
     changes: [{ key, ...change }],
   });
-  const writer = () => ({ mutationId: crypto.randomUUID(), writerId, clientSequence: ++clientSequence });
+  // Reserve the edit's order before any lookup or encryption. Retries belong to this same edit.
+  const sequence = ++clientSequence;
+  const writer = () => ({ mutationId: crypto.randomUUID(), writerId, clientSequence: sequence });
   let readers = current.sealed ? null : await readersForNewEncryption(plan);
   if (!current.sealed && !readers) {
     const result = await request({ value, revision: expected, baseValue: base, ...writer() });
@@ -189,7 +193,7 @@ async function keepSealed(plan: SafetyPlan): Promise<SafetyPlan | null> {
   const opened = await openPlan(result.plan);
   const verified = Object.entries(result.readableCopies ?? {}).flatMap(([key, copy]) => {
     const field = opened.fields[key];
-    return field?.sealed && !field.locked && (field.revision !== copy.revision || field.value === copy.value)
+    return field?.sealed && !field.locked && field.revision === copy.revision && field.value === copy.value
       ? [{ key, revision: field.revision }] : [];
   });
   if (verified.length) await sync({ ownerUid: plan.ownerUid, verified });

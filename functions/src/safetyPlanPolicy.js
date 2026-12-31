@@ -1,14 +1,14 @@
 // Users and support staff: checks safety plan rules.
 const {HttpsError} = require("firebase-functions/v2/https");
 const {mergeChecklist} = require("./safetyChecklistMerge");
-const {isSealed, publishedDetails, validPublishedDetails, MAX_SEALED_LENGTH} = require("./sealedSection");
+const {isSealed, validEnvelope, publishedDetails, validPublishedDetails, MAX_SEALED_LENGTH} = require("./sealedSection");
 const SECTIONS = ["destination", "travel", "contacts", "essentials", "dependants", "aftercare", "documents", "grab", "finances"];
 const FIELD_KEYS = ["primary", "backup"].flatMap((plan) => SECTIONS.map((section) => `${plan}_${section}`));
 
 const tooLong = (value) => value.length > (isSealed(value) ? MAX_SEALED_LENGTH : 4000);
 
 // Rejects malformed safety-plan defaults and offline changes before they are merged.
-function validFields(defaults, changes) {
+function validFields(defaults, changes, ownerUid) {
   if (!defaults || typeof defaults !== "object" || Array.isArray(defaults) ||
       Object.keys(defaults).some((key) => !FIELD_KEYS.includes(key) || typeof defaults[key] !== "string" || tooLong(defaults[key])) ||
       !Array.isArray(changes) || changes.length > FIELD_KEYS.length) throw new HttpsError("invalid-argument", "Invalid plan fields.");
@@ -19,7 +19,7 @@ function validFields(defaults, changes) {
         !Number.isSafeInteger(change.revision) || change.revision < 0 || typeof change.mutationId !== "string" ||
         !/^[a-zA-Z0-9-]{1,64}$/.test(change.mutationId) ||
         (change.baseValue != null && (typeof change.baseValue !== "string" || tooLong(change.baseValue))) ||
-        !validPublishedDetails(change) ||
+        !validEnvelope(change.value, ownerUid) || !validPublishedDetails(change) ||
         ((change.writerId == null) !== (change.clientSequence == null)) ||
         (change.writerId != null && (!/^[a-zA-Z0-9-]{1,64}$/.test(change.writerId) ||
           !Number.isSafeInteger(change.clientSequence) || change.clientSequence < 1))) {
@@ -29,12 +29,13 @@ function validFields(defaults, changes) {
   }
 }
 // Field-level revisions merge independent edits and preserve both versions when the same section changes offline.
-function mergeFields(existing, defaults, changes, actorUid = "", refuseReadable = false) {
-  validFields(defaults, changes);
+function mergeFields(existing, defaults, changes, actorUid = "", refuseReadable = false, ownerUid) {
+  validFields(defaults, changes, ownerUid);
   const fields = {...existing};
   const conflicts = [];
   const conflictValues = {};
-  const converted = Object.values(existing || {}).some((field) => isSealed(field?.value));
+  const converted = Object.values(existing || {}).some((field) => isSealed(field?.value)) ||
+    changes.some((change) => isSealed(change.value));
   // Applies changes only when their revision still matches the stored section.
   for (const change of changes) {
     const old = fields[change.key];
@@ -85,7 +86,7 @@ function mergeFields(existing, defaults, changes, actorUid = "", refuseReadable 
   // Adds starter content to new plans and to untouched blank plans created by older app versions.
   for (const [key, value] of Object.entries(defaults)) {
     // Sealed text is saved only as a change, which names its files.
-    if (isSealed(value)) continue;
+    if (isSealed(value) || (refuseReadable && converted)) continue;
     if (!fields[key]) {
       fields[key] = {value, revision: 1, mutationId: "initial"};
       continue;

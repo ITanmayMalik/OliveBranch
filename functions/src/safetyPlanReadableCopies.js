@@ -35,7 +35,7 @@ async function readableCopies(transaction, ownerUid, old, fields, request) {
     // Only what the device saw counts: the section must still be at the revision it opened. A section encrypted by
     // this same request has not been downloaded yet.
     if (!copy || sealedNow.includes(row.key) || !isSealed(fields[row.key]?.value) ||
-        fields[row.key].revision !== row.revision) continue;
+        copy.revision !== row.revision || fields[row.key].revision !== row.revision) continue;
     if (!copy.verifiedAt) next[row.key] = {...copy, verifiedAt: now};
     else if (cleanupReadable && refuseReadable && now - copy.verifiedAt >= CLEANUP_WAIT_MILLIS) delete next[row.key];
   }

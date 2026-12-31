@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {mergeFields} = require("./src/safetyPlanPolicy");
 
-const sealed = (text) => JSON.stringify({oliveSealed: 1, payload: text, keys: {}});
+const sealed = require("./test-support/sealed.cjs");
 const change = (value, extra = {}) => ({key: "primary_travel", value, revision: 1, mutationId: "m2", ...extra});
 const stored = (value) => ({primary_travel: {value, revision: 1, mutationId: "m1"}});
 
