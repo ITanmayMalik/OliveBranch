@@ -127,6 +127,8 @@ class FirebaseAccountRepositorySdkTest {
                 assertFalse(old in cleaned)
                 assertEquals("Kept",org.json.JSONObject(cleaned).getString("fullName"))
                 f.uploads.clear()
+                // Real storage hands out fresh bytes; this one handed out the array the app then erased.
+                f.rows[path]=cleaned.toByteArray()
                 f.repository.saveProfile(identity,profile.copy(triggerHash=old))
                 assertFalse(old in String(f.uploads.single { it.first==path }.second))
             }
@@ -140,6 +142,7 @@ class FirebaseAccountRepositorySdkTest {
             f.rows["/accounts/owner/profile.json"]=bytes
             assertEquals(profile,f.repository.profile(identity))
             assertTrue(bytes.all { it==0.toByte() })
+            f.rows["/accounts/owner/profile.json"]=profile.toJson().toString().toByteArray()
             f.repository.saveProfile(identity,profile)
             assertEquals("/accounts/owner/profile.json",f.uploads.last().first)
             assertEquals(profile,UserProfile.fromJson(org.json.JSONObject(String(f.uploads.last().second))))
