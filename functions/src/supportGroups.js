@@ -535,7 +535,10 @@ exports.conversationLeave = onCall({enforceAppCheck: true, invoker: "public"}, a
   return {conversationId};
 });
 
-/** Turns a personal chat into a separate support ticket without changing the original chat. */
+/**
+ * Turns a personal chat into a separate support ticket without changing the original chat. Only the ticket records
+ * where it came from, so nothing shows the other members that somebody asked for staff.
+ */
 exports.conversationRequestStaff = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   if (!["USER", "SAFE_CONTACT"].includes(caller.role)) {
@@ -606,10 +609,6 @@ exports.conversationRequestStaff = onCall({enforceAppCheck: true, invoker: "publ
       lastSenderUid: "",
       ticketNumber,
     });
-    transaction.update(sourceReference, {
-      supportConversationId: conversationId,
-      updatedAt: FieldValue.serverTimestamp(),
-    });
     return staff;
   });
   return {conversationId, staffUid: selected.uid};
@@ -646,9 +645,11 @@ exports.staffSupportClose = onCall({enforceAppCheck: true, invoker: "public"}, a
       }
       return;
     }
+    // A ticket made from a chat has no request record, and closing it never touches that chat in a way members see.
+    const fromChat = conversation.supportOrigin !== PLAN_CONSULT && conversation.requestSource === "GROUP_CHAT";
     const sourceReference = conversation.supportOrigin === PLAN_CONSULT ?
       planReference(conversation.ownerUid) :
-      conversation.requestSource === "GROUP_CHAT" && conversation.sourceConversationId ?
+      fromChat && conversation.sourceConversationId ?
         db.collection("conversations").doc(conversation.sourceConversationId) :
         db.collection("supportRequests").doc(conversation.sourceConversationId || conversation.ownerUid);
     const staffReference = conversation.staffUid ? db.collection("safetyStaff").doc(conversation.staffUid) : null;
@@ -668,8 +669,7 @@ exports.staffSupportClose = onCall({enforceAppCheck: true, invoker: "public"}, a
     if (sourceSnapshot.exists) {
       const source = sourceSnapshot.data();
       const sourceConversationId = conversation.supportOrigin === PLAN_CONSULT ?
-        source.consultationConversationId : conversation.requestSource === "GROUP_CHAT" ?
-          source.supportConversationId : source.conversationId;
+        source.consultationConversationId : fromChat ? source.supportConversationId : source.conversationId;
       if (sourceConversationId === conversationId) {
         if (conversation.supportOrigin === PLAN_CONSULT) {
           transaction.set(sourceReference, {
@@ -679,10 +679,9 @@ exports.staffSupportClose = onCall({enforceAppCheck: true, invoker: "public"}, a
             ...(planCompleted ? {plansCompletedAt: Date.now()} : {}),
             updatedAt: Date.now(),
           }, {merge: true});
-        } else if (conversation.requestSource === "GROUP_CHAT") {
-          transaction.set(sourceReference, {
-            supportConversationId: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp(),
-          }, {merge: true});
+        } else if (fromChat) {
+          // Older versions wrote the link on the chat. Remove it without moving the chat in anyone's inbox.
+          transaction.set(sourceReference, {supportConversationId: FieldValue.delete()}, {merge: true});
         } else {
           transaction.set(sourceReference, {requested: false, updatedAt: Date.now()}, {merge: true});
         }

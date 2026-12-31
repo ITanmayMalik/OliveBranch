@@ -148,7 +148,9 @@ test("requesting staff makes a separate numbered ticket and closing it clears wo
   const f = prepared("DIRECT");
   f.records.set("conversations/chat", {type: "DIRECT", participantIds: ["owner", "friend"], participantUsernames: {owner: "owner_name", friend: "friend_name"}});
   Object.assign(f.profiles.get("staff"), {email: "staff@example.invalid", dob: "1990-01-01"});
+  const before = {...f.records.get("conversations/chat")};
   const result = await f.api.conversationRequestStaff({data: {conversationId: "chat"}});
+  assert.deepEqual(f.records.get("conversations/chat"), before);
   assert.ok(result.conversationId.startsWith("support-owner-"));
   assert.equal(f.records.get("conversations/chat").type, "DIRECT");
   const ticket = f.records.get(`conversations/${result.conversationId}`);
@@ -159,7 +161,7 @@ test("requesting staff makes a separate numbered ticket and closing it clears wo
   await f.api.staffSupportClose({data: {conversationId: result.conversationId}});
   assert.equal(f.records.get(`conversations/${result.conversationId}`).ticketStatus, "COMPLETED");
   assert.equal(f.records.get("safetyStaff/staff").activeCount, 0);
-  assert.equal(f.records.get("conversations/chat").supportConversationId, undefined);
+  assert.deepEqual(f.records.get("conversations/chat"), before);
 });
 
 test("an open legacy DM can request staff without adding the other person or changing the chat", async () => {
@@ -183,7 +185,12 @@ test("an open legacy DM can request staff without adding the other person or cha
   const original = f.records.get(sourcePath);
   assert.equal(original.type, undefined);
   assert.deepEqual(original.participantIds, source.participantIds);
-  assert.equal(original.supportConversationId, result.conversationId);
+  assert.deepEqual(original, source);
+  // A link written by an older version is removed on close without moving the chat.
+  f.records.set(sourcePath, {...source, supportConversationId: result.conversationId, updatedAt: 5});
+  f.setCaller({uid: "staff", role: "STAFF"});
+  await f.api.staffSupportClose({data: {conversationId: result.conversationId}});
+  assert.deepEqual(f.records.get(sourcePath), {...source, updatedAt: 5});
 });
 
 test("consultations reuse active ticket numbers and reserve new numbers after stopping", async () => {
