@@ -62,6 +62,8 @@ Object.assign(exports, require("./src/pinGuard"));
 const accountDevices = require("./src/accountDevices");
 Object.entries(accountDevices).filter(([name]) => name !== "_test")
     .forEach(([name, value]) => { exports[name] = value; });
+// Needs Identity Platform, so it is only deployed when switched on. See docs/SIGN-IN-ALERTS.md.
+if (process.env.SIGN_IN_BLOCKING_FUNCTION === "on") Object.assign(exports, require("./src/signInAlerts"));
 const emailNotifications = require("./src/emailNotifications");
 Object.entries(emailNotifications).filter(([name]) => name !== "_test")
     .forEach(([name, value]) => { exports[name] = value; });

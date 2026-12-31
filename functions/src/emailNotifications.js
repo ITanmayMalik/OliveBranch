@@ -7,7 +7,7 @@ const { roleFromUser, text } = require("./accountPolicy");
 const { listEveryUser, readProfile } = require("./accountStorage");
 const {usernameOrBlank} = require("./accountUsername");
 const { deviceAccount, requireCurrentSession } = require("./accountSessions");
-const { _test: { deviceDetails, recordLogin } } = require("./accountDevices");
+const { signInRecords: { sameSignIn }, _test: { deviceDetails, recordLogin } } = require("./accountDevices");
 const {
   EMAIL_SECRETS,
   SIGN_IN_NOTICE,
@@ -481,6 +481,19 @@ async function handleEmergencyCreated(event) {
 const NEW_ACCOUNT_MS = 10 * 60_000;
 
 // 8. User: cross-device sign-in alert (App vs Web) via client registration callable.
+// Null when there is nobody to write to.
+async function sendSignInNotice(uid, noticeKey) {
+  const recipient = await resolveEmailRecipient(uid, ["USER"], { essential: true });
+  if (!recipient) return null;
+  // The email never says which device or when: another person may read the inbox. The open app shows that.
+  const mail = buildEmail({
+    subject: "Olive Branch: Sign-in notice",
+    heading: "Sign-in notice",
+    paragraphs: SIGN_IN_NOTICE,
+  });
+  return sendEmailOnce(noticeKey, { uid, eventType: "cross_device_signin" }, { to: recipient.email, ...mail });
+}
+
 async function handleRecordDeviceSignIn(request) {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Sign in first.");
@@ -518,29 +531,18 @@ async function handleRecordDeviceSignIn(request) {
     // Chat keys are named differently from sign-ins, so this device's own key is left out by its own name.
     return Boolean(chatKeys?.docs?.some((doc) => doc.id !== deviceId && doc.id !== details.messageDeviceId));
   };
-  const {knownDevice, noticeDue} = await recordLogin(uid, deviceId, rawPlatform, details, hasEarlierKey);
+  const authTime = request.auth.token?.auth_time;
+  const {knownDevice, noticeDue} = await recordLogin(uid, deviceId, rawPlatform, details, hasEarlierKey, authTime);
 
   let alerted = false;
   // noticeDue is saved with the sign-in and stays until the warning was sent, so a failure or a crash only delays it.
   const noticeKey = `new-device-signin:${uid}:${deviceId}`;
   if (role === "USER" && (noticeDue || (knownDevice && await hasUnfinishedSend(noticeKey)))) {
     try {
-      const recipient = await resolveEmailRecipient(uid, ["USER"], { essential: true });
-      let delivery = null;
-      if (recipient) {
-        // The email never says which device or when: another person may read the inbox. The open app shows that.
-        const mail = buildEmail({
-          subject: "Olive Branch: Sign-in notice",
-          heading: "Sign-in notice",
-          paragraphs: SIGN_IN_NOTICE,
-        });
-        delivery = await sendEmailOnce(
-          noticeKey,
-          { uid, eventType: "cross_device_signin" },
-          { to: recipient.email, ...mail },
-        );
-        alerted = delivery.sent === true;
-      }
+      // The server's own check may have warned about this very sign-in already.
+      const warned = Number.isFinite(authTime) && sameSignIn((await deviceAccount(uid).get()).get("warnedSignIns"), authTime);
+      const delivery = warned ? { sent: false, reason: "duplicate" } : await sendSignInNotice(uid, noticeKey);
+      alerted = delivery?.sent === true;
       if (noticeDue && (!delivery || delivery.sent || delivery.reason === "duplicate")) {
         // update, so that a device removed in the meantime is not brought back.
         await deviceAccount(uid).collection("devices").doc(deviceId).update({ noticeDue: FieldValue.delete() });
@@ -602,6 +604,8 @@ Object.defineProperty(exports, "_test", {
     formatDurationLabel,
     locationWarningLeadMs,
     sendLocationEndingSoonEmail,
+    sendSignInNotice,
+    NEW_ACCOUNT_MS,
     _setRuntimeOverrides,
   },
   enumerable: false,

@@ -623,6 +623,18 @@ class FirebaseAccountRepository internal constructor(
      * @param deviceId The ID of the device participating in the operation.
      * @param registerOnly Whether the request should only register this device.
      */
+    override fun onNewSignIn(action: () -> Unit) {
+        var seen = 0L
+        auth.addIdTokenListener(FirebaseAuth.IdTokenListener { current ->
+            current.currentUser?.getIdToken(false)?.addOnSuccessListener { token ->
+                if (token.authTimestamp != seen) {
+                    seen = token.authTimestamp
+                    action()
+                }
+            }
+        })
+    }
+
     override suspend fun recordDeviceSignIn(deviceId: String, registerOnly: Boolean, details: Map<String, String>) {
         functions.getHttpsCallable("recordDeviceSignIn")
             .call(details + mapOf("deviceId" to deviceId, "platform" to "APP", "registerOnly" to registerOnly))
@@ -804,6 +816,9 @@ interface AccountRepository {
      * @param details Device name and the IDs that link its chat key and push registrations.
      */
     suspend fun recordDeviceSignIn(deviceId: String, registerOnly: Boolean, details: Map<String, String>) = Unit
+
+    /** Runs [action] after each new sign-in of this phone, also one that only confirmed the password. */
+    fun onNewSignIn(action: () -> Unit) = Unit
 
     /** Lists the phones and browsers on this account. */
     suspend fun accountDevices(thisDeviceId: String): List<AccountDevice> = emptyList()
