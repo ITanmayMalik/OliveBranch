@@ -33,4 +33,6 @@
     <string name="devices_signed_out_unsure">The removal may not have finished, and this phone could not sign in again.</string>
     <string name="devices_signed_out_effect">Until you sign in, the app may not send messages or an SOS from this phone.</string>
     <string name="devices_sign_in">Sign in</string>
+    <string name="devices_not_now">Not now</string>
+    <string name="devices_signed_back_in">You are signed in again. If you did not remove a device yourself, someone else may know your password. Change it now.</string>
 </resources>

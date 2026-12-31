@@ -33,4 +33,6 @@
     <string name="devices_signed_out_unsure">移除可能未完成，而且本手机未能重新登录。</string>
     <string name="devices_signed_out_effect">在您登录之前，本应用可能无法从本手机发送消息或 SOS。</string>
     <string name="devices_sign_in">登录</string>
+    <string name="devices_not_now">暂不</string>
+    <string name="devices_signed_back_in">您已重新登录。如果不是您本人移除了设备，可能有其他人知道您的密码。请立即更改密码。</string>
 </resources>

@@ -33,4 +33,6 @@
     <string name="devices_signed_out_unsure">Es posible que no se haya terminado de quitar, y este teléfono no pudo iniciar sesión de nuevo.</string>
     <string name="devices_signed_out_effect">Hasta que inicies sesión, es posible que la aplicación no envíe mensajes ni un SOS desde este teléfono.</string>
     <string name="devices_sign_in">Iniciar sesión</string>
+    <string name="devices_not_now">Ahora no</string>
+    <string name="devices_signed_back_in">Has vuelto a iniciar sesión. Si no quitaste un dispositivo tú, puede que otra persona sepa tu contraseña. Cámbiala ahora.</string>
 </resources>

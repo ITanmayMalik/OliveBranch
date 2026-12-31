@@ -113,6 +113,7 @@ class SessionAccountDevicesTest {
         await { !devices.working }
         verify(accounts).reconnect(id, AccountIdentity("owner", "fixture_owner"), "Pass123!", AccountRole.USER)
         assertFalse(devices.needsSignIn)
+        assertTrue(devices.signedBackIn)
         assertFalse(ThisDevice.reconnectNeeded(application, "owner"))
     }
 
