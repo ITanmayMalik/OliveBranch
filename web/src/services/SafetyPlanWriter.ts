@@ -1,6 +1,7 @@
 // Saves safety plan sections, encrypting them on this device when switched on (issue #32).
 import { accountKeysetSession, firebase } from "./AccountService";
 import { encryptionSwitches } from "./EncryptionSwitches";
+import { keyPinsRevision } from "./KeyPins";
 import { mergeChecklist } from "./SafetyChecklistMerge";
 import { loadReaders, readerUids, sealedChange, sealedFor, type PlanReader } from "./SafetyPlanSealing";
 import { openPlan, type SafetyField, type SafetyPlan } from "./SafetyPlanOpening";
@@ -43,12 +44,15 @@ async function signedIn() {
   return (await firebase()).auth.currentUser?.uid ?? "";
 }
 
+// Readable text stays readable while a reader's key change is waiting, so nobody loses access to it.
+const canConvert = (reader: PlanReader) => Boolean(reader.accountKeyset) && !reader.changed;
+
 // Only the owner turns a readable section into an encrypted one, and only when every reader can still open it.
 async function readersForNewEncryption(plan: SafetyPlan): Promise<PlanReader[] | null> {
   const viewer = await signedIn();
   if (viewer !== plan.ownerUid || !accountKeysetSession.current(viewer) || !await encryptPlansOn()) return null;
   const readers = await loadReaders(readerUids(plan));
-  return readers.every((reader) => reader.accountKeyset) ? readers : null;
+  return readers.every(canConvert) ? readers : null;
 }
 
 /**
@@ -149,11 +153,11 @@ async function keepSealed(plan: SafetyPlan): Promise<SafetyPlan | null> {
   const encrypt = await encryptPlansOn();
   if (!sealed && !encrypt) return null;
   const uids = readerUids(plan);
-  const signature = JSON.stringify([uids,
+  const signature = JSON.stringify([uids, keyPinsRevision(),
     Object.entries(plan.fields).map(([key, field]) => [key, field.revision, field.locked === true])]);
   if (signature === lastSeen) return null;
   const readers = await loadReaders(uids);
-  const convert = encrypt && readers.every((reader) => reader.accountKeyset);
+  const convert = encrypt && readers.every(canConvert);
   const changes = [];
   for (const [key, field] of Object.entries(plan.fields)) {
     if (field.locked) continue;

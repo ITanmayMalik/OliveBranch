@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../components/SharedComponents";
 import { accounts } from "../../services/AccountService";
 import { completePlans, observeSafetyAccess, openPlanSection, planAccessEnded, readSafetyChecklist, safetyChecklistText, safetySectionLabels, safetySections, saveField, sealedNotice, writeSafetyChecklist, type SafetyPlan } from "../../services/SafetyPlanService";
+import KeyChangeWarning from "../shared/safe_app/KeyChangeWarning";
 import { observeBrowserDocuments, openBrowserDocument, type BrowserDocument } from "../../services/MediaService";
 import { useSession } from "../../session/SessionProvider";
 import { SafeMediaViewer } from "../shared/safe_app/SafeMediaViewer";
@@ -133,6 +134,7 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
   return (
     <section className="panel safety-plan-group consultation-editor">
       <h2>{plan.ticketNumber !== undefined && plan.ticketNumber >= 0 ? "Consult Ticket #" + plan.ticketNumber : "Consult Ticket"}</h2>
+      {identity && <KeyChangeWarning plan={plan} viewerUid={identity.uid} />}
       <p className="help-note">{readOnly
         ? `Emergency read, read only until ${new Date(plan.emergencyUntil!).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. This person can see your name, your reason and each section you open.`
         : "This person can see your name and each section you open or change."}</p>

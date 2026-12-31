@@ -160,4 +160,41 @@ describe("encrypting plan sections", () => {
     expect(isSealed(record.fields[key].value)).toBe(true);
     expect(JSON.stringify(sent)).not.toContain("Secret");
   });
+
+  it("keeps a changed key waiting until it is accepted", async () => {
+    await writer.keepPlanSealed(await view());
+    const original = mocks.directories.get("friend")!;
+    const { envelope } = await createAccountKeysetEnvelope("friend", crypto.getRandomValues(new Uint8Array(32)));
+    mocks.directories.set("friend", { ...original, keyId: envelope.keyId, publicKey: envelope.publicKey });
+    // The same module as the writer, so this is the record the writer reads.
+    const pins = await import("./KeyPins");
+    const wrappedFor = () => JSON.parse(record.fields[key].value).keys.friend.keyId;
+    await writer.savePlanSection(await view(), key, list(row("a", "Edited")));
+    expect(wrappedFor()).toBe((original as { keyId: string }).keyId);
+    const [change] = pins.keyChanges("owner");
+    expect(change).toEqual({ uid: "friend", publicKey: envelope.publicKey });
+    pins.acceptKeyChange("owner", change.uid, change.publicKey);
+    await writer.keepPlanSealed(await view());
+    expect(wrappedFor()).toBe(envelope.keyId);
+    mocks.directories.set("friend", original);
+  }, 30_000);
+
+  it("does not convert, or let staff write, while a key change waits", async () => {
+    const pins = await import("./KeyPins");
+    const original = mocks.directories.get("owner") as { keyId: string };
+    pins.pinKey("owner", "friend", { keyId: "old", epoch: 1, publicKey: "old" });
+    expect(await writer.keepPlanSealed(await view())).toBeNull();
+    expect(isSealed(record.fields[key].value)).toBe(false);
+    for (const { uid, publicKey } of pins.keyChanges("owner")) pins.acceptKeyChange("owner", uid, publicKey);
+
+    record.staffUid = "staff";
+    record.consultationRequested = true;
+    await writer.keepPlanSealed(await view());
+    const before = record.fields[key].value;
+    mocks.viewer = "staff";
+    pins.pinKey("staff", "owner", { ...original, epoch: 1, publicKey: "remembered" });
+    await expect(writer.savePlanSection({ ...await view(), readerUids: ["owner", "staff"] }, key,
+      list(row("a", "Staff")))).rejects.toThrow("Nothing was saved");
+    expect(record.fields[key].value).toBe(before);
+  });
 });

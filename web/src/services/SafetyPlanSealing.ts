@@ -1,11 +1,17 @@
 // Who an encrypted safety plan section is for, and what is published beside it (issue #32).
 // Android follows the same rules in SafetyPlanSealing.kt.
 import { doc, getDocFromServer } from "firebase/firestore";
-import { firebase } from "./AccountService";
+import { accountKeysetSession, firebase } from "./AccountService";
+import { pinKey } from "./KeyPins";
 import { readSafetyChecklist } from "./SafetyChecklistCodec";
 import { sealText } from "./SafetyPlanSeal";
 
-export type PlanReader = { uid: string; accountKeyset: { keyId: string; epoch: number } | null };
+export type PlanReader = {
+  uid: string;
+  accountKeyset: { keyId: string; epoch: number } | null;
+  /** Set while the server's key differs from the remembered one and is not accepted. accountKeyset is the old one. */
+  changed?: { keyId: string; epoch: number; viewerUid: string };
+};
 
 type Shared = {
   ownerUid: string; staffUid?: string; adminUid?: string; consultationRequested?: boolean;
@@ -24,12 +30,23 @@ export function readerUids(plan: Shared): string[] {
     .filter((uid): uid is string => Boolean(uid)))];
 }
 
+/** Keeps a reader on the remembered key until the person accepts a new one (KeyPins.ts). */
+function pinned(viewerUid: string, reader: PlanReader): PlanReader {
+  const result = pinKey(viewerUid, reader.uid, reader.accountKeyset, accountKeysetSession.current(viewerUid));
+  if (!result?.changed) return reader;
+  const { keyId, epoch } = reader.accountKeyset!;
+  return { uid: reader.uid, accountKeyset: { ...reader.accountKeyset, ...result.key },
+    changed: { keyId, epoch, viewerUid } };
+}
+
 /** A reader without password recovery has no account key. A failed lookup throws, so nobody is left out by mistake. */
 export async function loadReaders(uids: string[]): Promise<PlanReader[]> {
-  const { db } = await firebase();
+  const { db, auth } = await firebase();
+  const viewerUid = auth.currentUser?.uid ?? "";
   return Promise.all(uids.map(async (uid) => {
     const snapshot = await getDocFromServer(doc(db, "accountKeyDirectories", uid));
-    return { uid, accountKeyset: snapshot.exists() ? snapshot.data() as PlanReader["accountKeyset"] : null };
+    return pinned(viewerUid,
+      { uid, accountKeyset: snapshot.exists() ? snapshot.data() as PlanReader["accountKeyset"] : null });
   }));
 }
 
@@ -38,8 +55,10 @@ export function sealedFor(stored: string, readers: PlanReader[]) {
   try {
     const keys = (JSON.parse(stored) as { keys?: Record<string, { keyId?: string; epoch?: number }> }).keys ?? {};
     const wanted = readers.filter((reader) => reader.accountKeyset);
-    return Object.keys(keys).length === wanted.length && wanted.every(({ uid, accountKeyset }) =>
-      keys[uid]?.keyId === accountKeyset!.keyId && keys[uid]?.epoch === accountKeyset!.epoch);
+    // A wrapper for a changed key that was accepted on another device is left alone, so devices do not undo each other.
+    return Object.keys(keys).length === wanted.length && wanted.every(({ uid, accountKeyset, changed }) =>
+      [accountKeyset!, ...(changed ? [changed] : [])]
+        .some((key) => keys[uid]?.keyId === key.keyId && keys[uid]?.epoch === key.epoch));
   } catch {
     return false;
   }
@@ -47,6 +66,11 @@ export function sealedFor(stored: string, readers: PlanReader[]) {
 
 /** The encrypted value, with the two things the server needs but cannot read from it. */
 export async function sealedChange(ownerUid: string, key: string, text: string, readers: PlanReader[]) {
+  // Staff must not replace the owner's text with something only the owner's old key can open.
+  if (readers.some(({ uid, changed }) => uid === ownerUid && changed && changed.viewerUid !== ownerUid)) {
+    throw new Error("The plan owner's encryption key has changed. Nothing was saved. " +
+      "Review the warning on this page before saving.");
+  }
   const items = readSafetyChecklist(text);
   return {
     value: await sealText(ownerUid, key, text, readers),
