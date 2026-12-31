@@ -55,17 +55,16 @@ export default function BrowserPinGate({ appLock }: { appLock?: { onSignOut: () 
   const [touch] = useState(() => window.matchMedia?.("(pointer: coarse)")?.matches === true);
   const uid = session.enrollment?.uid;
   const remainingDelay = (id: string) => appLock ? pinLockRemainingMs(id, true) : pinLockRemainingMs(id);
-  const [until, setUntil] = useState(() => session.enrollment?.lockLeft ? Date.now() + session.enrollment.lockLeft : session.enrollment?.lockedUntil ?? 0);
-  const [now, setNow] = useState(Date.now);
+  // Time left in the wait, never a date: changing the computer's date must not change it.
+  // Only a wait saved by an earlier version is a date, until the saved remaining time replaces it.
+  const [left, setLeft] = useState(() => session.enrollment?.lockLeft || Math.max(0, (session.enrollment?.lockedUntil ?? 0) - Date.now()));
   const [wait, setWait] = useState(DELAYS[0]);
-  const locked = until > now;
-  const seconds = Math.ceil((until - now) / 1000);
+  const locked = left > 0;
+  const seconds = Math.ceil(left / 1000);
   // The leaves around the lock grow back while the wait passes.
-  const leaves = locked ? Math.floor(LEAVES * Math.max(0, 1 - (until - now) / wait)) : LEAVES;
+  const leaves = locked ? Math.floor(LEAVES * Math.max(0, 1 - left / wait)) : LEAVES;
   function startDelay(delay: number) {
-    const current = Date.now();
-    setNow(current);
-    setUntil(current + delay);
+    setLeft(delay);
     setWait(DELAYS.find((step) => step >= delay) ?? delay);
   }
 
@@ -81,18 +80,28 @@ export default function BrowserPinGate({ appLock }: { appLock?: { onSignOut: () 
   }, [uid]);
 
   useEffect(() => {
+    if (!locked) return;
+    let active = true;
     let timer: number | undefined;
-    function tick() {
-      const current = Date.now();
-      setNow(current);
-      if (until <= current) return;
-      // Notes how much was waited, so a reload does not start the wait again.
-      if (uid) void remainingDelay(uid).catch(() => undefined);
-      timer = window.setTimeout(tick, Math.min(until - current, 1000));
+    let shown = left;
+    let at = performance.now();
+    async function tick() {
+      const current = performance.now();
+      let next = Math.max(0, shown - (current - at));
+      // The saved time also notes how much was waited, so a reload does not start the wait again.
+      if (uid) next = await remainingDelay(uid).catch(() => next);
+      if (!active) return;
+      shown = next;
+      at = current;
+      setLeft(next);
+      if (next > 0) timer = window.setTimeout(tick, Math.min(next, 1000));
     }
-    tick();
-    return () => window.clearTimeout(timer);
-  }, [until]);
+    timer = window.setTimeout(tick, Math.min(left, 1000));
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [locked]);
 
   // Typing works at once: after a wait, and when a digit is typed with nothing selected.
   useEffect(() => {

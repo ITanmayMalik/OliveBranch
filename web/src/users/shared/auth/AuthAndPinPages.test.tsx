@@ -370,7 +370,8 @@ describe("Auth, Setup, BrowserPinGate, and PasswordRecoveryCard", () => {
 
   it("restores a PIN delay, counts down quietly and enables entry at expiry", async () => {
     vi.useFakeTimers();
-    mocks.pinLockRemainingMs.mockResolvedValue(61000);
+    const start = performance.now();
+    mocks.pinLockRemainingMs.mockImplementation(async () => Math.max(0, 61000 - (performance.now() - start)));
     await act(async () => { renderWithSession(<BrowserPinGate />); });
     expect(mocks.pinLockRemainingMs).toHaveBeenCalledWith("uid-1");
     expect(screen.getByText("Too many tries. Try again in 1:01")).toBeTruthy();
@@ -384,6 +385,8 @@ describe("Auth, Setup, BrowserPinGate, and PasswordRecoveryCard", () => {
     for (let i = 0; i < 2; i++) await act(async () => vi.advanceTimersByTimeAsync(1000));
     expect(screen.getByText("Too many tries. Try again in 0:59")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe(announcement);
+    // Moving the computer's date back does not keep the inputs disabled.
+    vi.setSystemTime(Date.now() - 86_400_000);
     await act(async () => vi.advanceTimersByTimeAsync(59000));
     expect(field.disabled).toBe(false);
     fireEvent.change(field, { target: { value: "123456" } });
