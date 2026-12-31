@@ -112,6 +112,50 @@ describe("encrypting plan sections", () => {
     expect(record.fields[key].value).toBe(list(row("a", "Edited")));
   });
 
+  it("records nothing as checked when the uploaded copy differs, and tries again after a failure", async () => {
+    const plan = await view();
+    const serve = mocks.call.getMockImplementation()!;
+    mocks.call.mockImplementation((name: string, data: any) => {
+      if (data.verified) throw new Error("offline");
+      return serve(name, data);
+    });
+    expect(await writer.keepPlanSealed(plan)).toBeNull();
+    mocks.call.mockImplementation((name: string, data: any) => {
+      const result = serve(name, data);
+      if (result.readableCopies) result.readableCopies[key].value = list(row("a", "Something else"));
+      return result;
+    });
+    sent = [];
+    await writer.keepPlanSealed(await view());
+    expect(sent).toHaveLength(1);
+    expect(sent[0].readableCopies).toBe(true);
+    mocks.call.mockImplementation(serve);
+    sent = [];
+    record.fields[key].revision = 2;
+    await (await otherDevice()).keepPlanSealed(await view());
+    expect(sent.at(-1)).toEqual({ ownerUid: "owner", verified: [{ key, revision: 2 }] });
+  });
+
+  it("uploads nothing that this device cannot open again", async () => {
+    const real = mocks.directories.get("owner")!;
+    mocks.directories.set("owner", { ...mocks.directories.get("friend"), ownerUid: "owner" });
+    try {
+      expect(await writer.keepPlanSealed(await view())).toBeNull();
+      expect(sent).toEqual([]);
+    } finally {
+      mocks.directories.set("owner", real);
+    }
+  });
+
+  it("applies an edit made while a free text section was being encrypted", async () => {
+    record.fields[key].value = "Free text";
+    const stale = await view();
+    await (await otherDevice()).keepPlanSealed(await view());
+    const result = await writer.savePlanSection(stale, key, "Newer free text");
+    expect(result.conflicts).toEqual([]);
+    expect(await read("owner")).toBe("Newer free text");
+  });
+
   it("wraps a new key when a reader is assigned or removed", async () => {
     await writer.keepPlanSealed(await view());
     const first = record.fields[key].value;
@@ -151,6 +195,56 @@ describe("encrypting plan sections", () => {
     expect(proposal.deviceMerges).toBeUndefined();
     expect(proposal.baseValue).toBeUndefined();
     expect(await read("owner", proposal.value)).toContain("Staff");
+  });
+
+  it("refuses a staff save when only the owner's wrapping fails", async () => {
+    record.staffUid = "staff";
+    record.consultationRequested = true;
+    await writer.keepPlanSealed(await view());
+    mocks.viewer = "staff";
+    const real = mocks.directories.get("owner")!;
+    mocks.directories.set("owner", { ...real, publicKey: "invalid" });
+    sent = [];
+    try {
+      await expect(writer.savePlanSection(await view(), key, "Staff edit")).rejects.toThrow(writer.lockedSectionMessage);
+      expect(sent).toEqual([]);
+      expect(await read("owner")).toContain("Passport");
+    } finally {
+      mocks.directories.set("owner", real);
+    }
+  });
+
+  it("does not confirm a different revision after rewrapping incomplete text", async () => {
+    record.fields[key].value = "Incomplete";
+    await writer.keepPlanSealed(await view());
+    record.safeContactUids = [];
+    await writer.keepPlanSealed(await view());
+    expect(record.fields[key].revision).toBe(3);
+    expect(sent.some(request => request.verified)).toBe(false);
+  });
+
+  it("keeps the later edit when the first save finishes encryption last", async () => {
+    await writer.keepPlanSealed(await view());
+    const plan = await view();
+    const { accountKeysetWrappers } = await import("./AccountKeysetCrypto");
+    const wrap = accountKeysetWrappers.wrap.bind(accountKeysetWrappers);
+    let resume!: () => void;
+    const gate = new Promise<void>(resolve => { resume = resolve; });
+    const spy = vi.spyOn(accountKeysetWrappers, "wrap").mockImplementationOnce(async (...args) => {
+      await gate;
+      return wrap(...args);
+    });
+    try {
+      const first = writer.savePlanSection(plan, key, "Earlier");
+      await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+      await writer.savePlanSection(plan, key, "Later");
+      resume();
+      await first;
+      expect(await read("owner")).toBe("Later");
+    } finally {
+      resume();
+      spy.mockRestore();
+    }
   });
 
   it("never sends readable text for an encrypted section", async () => {

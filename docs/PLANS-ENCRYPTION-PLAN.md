@@ -2,7 +2,7 @@
 
 Goal (owner decision): the server cannot read safety plans or the private parts of profiles, including the abuser's name and the home address. Locations stay readable so SOS and staff maps keep working.
 
-Status: safety-plan readers and writers, the plan copy sent with SOS, and profile encryption, all behind switches. **Safety plans stay readable by the server until `encryptPlans` is switched on, and profiles until `encryptProfiles` is.** The Android code builds and its related unit tests run on a development computer. Nothing has been tried on a real phone or browser against a deployed server, and nothing is deployed.
+Status: safety-plan readers and writers with verified conversion and cleanup, the plan copy sent with SOS, and profile encryption, all behind switches. **Safety plans stay readable by the server until `encryptPlans` is switched on, and profiles until `encryptProfiles` is.** The Android code builds and its related unit tests run on a development computer. Nothing has been tried on a real phone or browser against a deployed server, and nothing is deployed.
 
 ## Owner decisions
 
@@ -25,7 +25,7 @@ SOS must never wait for or fail because of encryption or sharing. Readable copie
   - An encrypted section stays encrypted, also when the switch is turned off again.
   - Conflicts are merged on the device. When both changed the same step, the owner chooses; staff leave a proposal. The web also saves the parts that did not collide at once, Android saves them after the owner chooses.
   - Each write publishes `empty` and, for documents, `attachmentIds`.
-  - Android opens every value it encrypted before uploading it, sends no starter text for an encrypted plan, and downloads with a separate request before reporting sections as checked. The web does the first and third once the conversion change on `fix/plan-cleanup` is merged.
+  - Android opens every value it encrypted before uploading it, sends no starter text for an encrypted plan, and downloads with a separate request before reporting sections as checked. The web also opens every value before uploading it and downloads separately before reporting.
 - Plan conversion: the server keeps the readable text in `safetyPlanReadableCopies` until the owner's device has opened the encrypted copy. It is removed 30 days later only with `cleanupReadable` and `refuseReadable` on. With `refuseReadable` on, readable text is also refused for new sections of an encrypted plan.
 
 Deploy order: Functions, then Android, then web.
@@ -40,8 +40,8 @@ Set by hand in the Firestore document `serverSettings/encryption`. All are off w
 | `endAdminPlanRead` | An admin who is not assigned can no longer open a plan | After `sosPlanCopy` works and the new apps are widely installed. An older app sends no copy, so admins then see no plan for that person |
 | `encryptProfiles` | Apps encrypt private profile fields and activity history values, and the admin form leaves out the abuser and situation inputs | After Functions, Storage rules, Android and web are deployed |
 | `encryptPlans` | Apps encrypt the safety plan sections they save and convert the owner's plan | After Functions, rules, Android and web are deployed, the new apps are widely installed, and real phones and browsers have opened each other's sections. An app from before encryption cannot read or change an encrypted section |
-| `cleanupReadable` | 30 days after a device verified its encrypted copy, it removes the readable profile fields and seals older history values. Does nothing unless `refuseReadable` is also on | After real phones and browsers have opened converted profiles, including a new phone and a reinstall |
-| `refuseReadable` | A cleaned profile cannot be overwritten by an older app (Storage rules). Required for cleanup, because a build from before encryption would erase the only copy left in the account | With `cleanupReadable`. Older apps then fail to save the profile of a cleaned account. Turning it off later reopens that risk |
+| `cleanupReadable` | 30 days after a device verified its encrypted copy, it removes the readable profile fields and seals older history values, and the kept readable text of plan sections. Does nothing unless `refuseReadable` is also on | After real phones and browsers have opened converted profiles, including a new phone and a reinstall |
+| `refuseReadable` | A cleaned profile cannot be overwritten by an older app (Storage rules), and an encrypted plan takes no readable text into a new section (`safetyPlanSync`). Readable text never replaces an encrypted section, whatever the switch says. Required for cleanup, because a build from before encryption would erase the only copy left in the account | With `cleanupReadable`. Older apps then fail to save the profile of a cleaned account. Turning it off later reopens that risk |
 
 An admin assigned to an escalated consultation still reads and edits, like assigned staff.
 
@@ -57,6 +57,26 @@ An admin assigned to an escalated consultation still reads and edits, like assig
 
 Open: history records from older apps are still uploaded readable, and old object versions or soft-deleted copies in the bucket are not touched.
 
+## Plan conversion and cleanup
+
+`safetyPlanReadableCopies/{ownerUid}` is `{fields: {sectionKey: {value, revision, verifiedAt?}}, updatedAt}`. No app can read or write it. The server writes it in the same transaction that first stores a section encrypted, whoever sends it, with the readable text that was there and the revision of the encrypted section. Conversion itself sends the revision that was read, so a later edit turns it into a conflict and is not overwritten.
+
+The owner's app does the following with `safetyPlanSync`, only with unlocked recovery keys, and only for locked-free sections:
+
+1. Encrypt. Open the new value on the same device and compare it with the text before uploading. A value that does not open is never sent.
+2. Upload: `{ownerUid, changes: [{key, value, revision, mutationId, deviceMerges: true, empty, attachmentIds?}]}`. `attachmentIds` is required for `_documents` sections.
+3. Download again with a second request: `{ownerUid, changes: [], readableCopies: true}`. The response holds `plan` and `readableCopies: {key: {value, revision, verifiedAt?}}`, every copy still kept.
+4. Open each section of that `plan`. A section passes when it is encrypted, opens, and either its revision differs from `copy.revision` (edited or re-keyed since) or its text equals `copy.value`.
+5. Record: `{ownerUid, verified: [{key, revision}]}` with the revision of the opened section.
+
+Run steps 3 to 5 once per app session while the plan has encrypted sections, and again after a failure (mark the session as checked only after step 5 succeeded). This is safe to repeat.
+
+The first accepted `verified` row sets `verifiedAt`. The server removes a copy only when a later `verified` row for the section's current revision arrives at least 30 days afterwards with `cleanupReadable` and `refuseReadable` on. A device that can no longer open a section therefore never removes its readable text. With either switch off nothing is removed.
+
+A proposal waiting beside a section keeps its text until the owner chooses, readable if an older app wrote it. Its readable `baseValue` is removed once the section is encrypted.
+
+Android (`SafetyPlanSealing.kt`) does all of these steps: it opens each sealed value before uploading (also in `send`), downloads with a separate request after uploading, and adds the owner to `checkedOwners` only after the `verified` call succeeded. In `send`, when a conflicted section's current text equals the edit's base (only encryption or keys changed), it resends the edit with the new revision instead of asking the owner to choose. The web (`SafetyPlanWriter.ts`) is stricter in step 4: it records a section only while its revision and text both still match the kept copy, so a re-keyed or edited section keeps its readable copy.
+
 ## Choices made until the owner says otherwise
 
 - Recipient public keys are taken from the server as they are. Pinning a known key and warning on a change is not built.
@@ -69,7 +89,7 @@ Open: history records from older apps are still uploaded readable, and old objec
 2. A section encrypted while saving an edit is not confirmed until it is written again, so its readable copy is kept and never removed. This errs towards keeping text.
 3. Re-wrapping needs the owner to open the plan. Until then a newly assigned staff member sees the section as locked, and a removed reader keeps the old key.
 4. A proposal waiting beside a section is not wrapped again when readers change.
-5. Older copies in Firestore backups are not touched.
+5. Old object versions, backups and soft-deleted copies of plans and profiles are not removed by the cleanup.
 
 ## Who reads safety plans today
 
