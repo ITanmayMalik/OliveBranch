@@ -473,6 +473,7 @@ interface MediaTicketDataSource {
         revokeIndependentRecipients: List<String> = emptyList(),
         independent: Boolean = false,
         unsentMessageKey: String? = null,
+        noteId: String? = null,
     ): CloudMediaRecord
 
     /**
@@ -833,6 +834,7 @@ class MediaRepository(
      * @param accountWrappedKeys The account keyset wrappers indexed by recipient UID.
      * @param independent The owner shared on purpose, so unsending a chat message must not take this access back.
      * @param unsentMessageKey Set when revoking for an unsend, so access that another message gives is kept.
+     * @param noteId Set when the file is given because it is attached to this note or incident.
      */
     override suspend fun updateAccess(
         mediaId: String,
@@ -843,6 +845,7 @@ class MediaRepository(
         revokeIndependentRecipients: List<String>,
         independent: Boolean,
         unsentMessageKey: String?,
+        noteId: String?,
     ): CloudMediaRecord {
         require(wrappedKeys.isNotEmpty() && wrappedKeys.size <= 25)
         require(deviceWrappedKeys.size <= 250)
@@ -857,7 +860,7 @@ class MediaRepository(
                 "grantIndependentRecipients" to grantIndependentRecipients,
                 "revokeIndependentRecipients" to revokeIndependentRecipients,
                 "independent" to independent,
-            ) + listOfNotNull(unsentMessageKey?.let { "unsentMessageKey" to it }),
+            ) + listOfNotNull(unsentMessageKey?.let { "unsentMessageKey" to it }, noteId?.let { "noteId" to it }),
         ).record()
     }
 

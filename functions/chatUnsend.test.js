@@ -175,3 +175,77 @@ test("a retry still clears the stored file of an early upload", async () => {
   assert.deepEqual(cleared, [["users/owner/media/file", ["access_friend"]]]);
   assert.equal(f.records.has("chatShareMessages/one~m1"), false);
 });
+
+// A note shared by one message, as the app records it, with "file" attached.
+const shareNote = (f, noteId, key, people, fromChat = people) => {
+  f.records.set(`privateEntries/${noteId}`, {ownerUid: "owner", allowedUsers: ["owner", ...people],
+    wrappedKeys: keys("owner", ...people)});
+  if (!key) return;
+  f.records.set(`noteShareOwners/owner/entries/${noteId}`, {chatReaders: fromChat, messages: {[key]: people}});
+  f.records.set(`noteShareOwners/owner/messages/${key}`, {entryId: noteId});
+};
+const attach = (f, noteId, people = ["friend"]) => grant(f, ["owner", ...people], people[0], {noteId});
+
+test("unsending a note takes back its attachment, and a late sync cannot give it again", async () => {
+  const f = prepared();
+  shareNote(f, "n", "one~m1", ["friend"]);
+  await attach(f, "n");
+  assert.deepEqual(f.readers(), ["friend", "owner"]);
+  await f.unsend("one", "m1");
+  assert.deepEqual(f.readers(), ["owner"]);
+  assert.equal(f.records.get("files/file").wrapped_keys.friend, undefined);
+  await assert.rejects(f.api.mediaDownloadTicket({auth: {uid: "friend"}, data: {mediaId: "file"}}),
+    {code: "permission-denied"});
+  await attach(f, "n");
+  assert.deepEqual(f.readers(), ["owner"]);
+  assert.equal(f.records.get("files/file").account_wrapped_keys.friend, undefined);
+});
+
+test("an attachment stays while another message or another note still gives it", async () => {
+  for (const other of ["message", "note"]) {
+    const f = prepared();
+    shareNote(f, "n", "one~m1", ["friend"]);
+    await attach(f, "n");
+    if (other === "message") await f.share("two", "m2");
+    else {
+      shareNote(f, "b", "two~m2", ["friend"]);
+      await attach(f, "b");
+    }
+    await f.unsend("one", "m1");
+    assert.deepEqual(f.readers().filter(id => id === "friend"), ["friend"]);
+    await f.unsend("two", "m2");
+    assert.deepEqual(f.readers().filter(id => id === "friend"), []);
+  }
+});
+
+test("an attachment stays with direct shares of the file or note, and with the safety plan", async () => {
+  const cases = {
+    "file shared first": async f => grant(f, ["owner", "friend"], "friend", {independent: true}),
+    "note shared directly": async f => { shareNote(f, "b", null, ["friend"]); await attach(f, "b"); },
+    "note held before the message": async f => { shareNote(f, "n", "one~m1", ["friend"], []); },
+    "safety plan": async f => {
+      f.records.set("safetyPlans/owner", {safeContactUids: ["friend"], fields: {primary_documents:
+        {value: JSON.stringify({oliveSafetyChecklist: 1, items: [{id: "row", attachmentIds: ["file"]}]})}}});
+      await f.api.mediaUpdateAccess({auth: {uid: "owner"}, data: {mediaId: "file", forPlan: true,
+        wrappedKeys: keys("owner", "friend"), accountWrappedKeys: wrappers("owner", "friend")}});
+    },
+  };
+  for (const [name, other] of Object.entries(cases)) {
+    const f = prepared();
+    shareNote(f, "n", "one~m1", ["friend"]);
+    await other(f);
+    await attach(f, "n");
+    await f.unsend("one", "m1");
+    assert.deepEqual(f.readers(), ["friend", "owner"], name);
+  }
+});
+
+test("a direct share after the note message keeps the attachment", async () => {
+  const f = prepared();
+  shareNote(f, "n", "one~m1", ["friend"]);
+  await attach(f, "n");
+  f.records.delete("noteShareOwners/owner/entries/n");
+  await attach(f, "n");
+  await f.unsend("one", "m1");
+  assert.deepEqual(f.readers(), ["friend", "owner"]);
+});

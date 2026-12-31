@@ -639,8 +639,8 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
         withContext(Dispatchers.IO) {
             for (attachmentId in attachmentIds) {
                 try {
-                    docs.ensureChatMediaAccess(attachmentId, callerUid, recipientUsernames)
-                    docs.keepForNote(attachmentId, callerUid, recipientUsernames.keys)
+                    docs.ensureChatMediaAccess(attachmentId, callerUid, recipientUsernames, entry.id)
+                    docs.keepForNote(attachmentId, callerUid, recipientUsernames.keys, entry.id)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -751,7 +751,7 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                     val noteIds = shares
                         .filter { it.first in setOf("SHARED_NOTE", "SHARED_INCIDENT") }
                         .map { it.second }.distinct()
-                    val noteAttachmentIds = mutableListOf<String>()
+                    val noteAttachments = mutableListOf<Pair<String, String>>() // Note ID to file ID.
                     var allParticipantsResolved = true
                     if (noteIds.isNotEmpty() && secureDocumentRepository != null) {
                         val resolvedKeys = mutableMapOf<String, PublicKey>()
@@ -781,16 +781,16 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                                             secureDocumentRepository?.loadAndDecryptEntry(entryId, device.uid)
                                         }.getOrNull()
                                     if (entry != null) {
-                                        noteAttachmentIds += entry.attachmentIds.filter(String::isNotBlank)
+                                        noteAttachments += entry.attachmentIds.filter(String::isNotBlank).map { entryId to it }
                                     }
                                 }
                             }
                         }
                     }
-                    val mediaIds = (shares
+                    val mediaIds = shares
                         .filter { it.first in setOf("SHARED_MEDIA", "SHARED_VOICE") }
-                        .map { it.second } + noteAttachmentIds).distinct()
-                    if (mediaIds.isNotEmpty() && safetyDocumentRepository != null) {
+                        .map { it.second }.distinct()
+                    if ((mediaIds.isNotEmpty() || noteAttachments.isNotEmpty()) && safetyDocumentRepository != null) {
                         val recipientNames = buildMap {
                             for (uid in otherUids) {
                                 val username = usernames[uid]?.takeIf(String::isNotBlank)
@@ -804,11 +804,16 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                                         safetyDocumentRepository?.ensureChatMediaAccess(
                                             mediaId, device.uid, recipientNames,
                                         )
-                                        if (mediaId in noteAttachmentIds) {
-                                            safetyDocumentRepository?.keepForNote(
-                                                mediaId, device.uid, recipientNames.keys,
-                                            )
-                                        }
+                                    }
+                                }
+                                for ((noteId, mediaId) in noteAttachments.distinct()) {
+                                    runCatching {
+                                        safetyDocumentRepository?.ensureChatMediaAccess(
+                                            mediaId, device.uid, recipientNames, noteId,
+                                        )
+                                        safetyDocumentRepository?.keepForNote(
+                                            mediaId, device.uid, recipientNames.keys, noteId,
+                                        )
                                     }
                                 }
                             }
