@@ -44,12 +44,17 @@ const list = (value: unknown) => (Array.isArray(value) ? value.map(String) : [])
 const contact = (value: Contact): Contact => Object.fromEntries(Object.entries(value)
   .filter(([, field]) => field !== "" && field !== false && field != null)
   .sort(([a], [b]) => a.localeCompare(b))) as unknown as Contact;
-const intake = (value: SafetyIntake | null | undefined): SafetyIntake | null => value ? {
-  completed: value.completed === true, abuseTypes: list(value.abuseTypes),
-  immigrationStatus: text(value.immigrationStatus), dependants: list(value.dependants),
-  financialSituation: text(value.financialSituation), transportSituation: text(value.transportSituation),
-  circumstances: list(value.circumstances),
-} : null;
+// An unanswered questionnaire is the same as none: the phone always writes one, the website only a filled one.
+const intake = (value: SafetyIntake | null | undefined): SafetyIntake | null => {
+  if (!value || (value.completed !== true && !value.abuseTypes?.length && !value.dependants?.length &&
+      !value.circumstances?.length)) return null;
+  return {
+    completed: value.completed === true, abuseTypes: list(value.abuseTypes),
+    immigrationStatus: text(value.immigrationStatus), dependants: list(value.dependants),
+    financialSituation: text(value.financialSituation), transportSituation: text(value.transportSituation),
+    circumstances: list(value.circumstances),
+  };
+};
 
 export function privateParts(profile: Partial<Profile>): PrivateParts {
   const address = (profile.address ?? {}) as Partial<Profile["address"]> &
