@@ -2,7 +2,7 @@
 
 Goal (owner decision): the server cannot read safety plans or the private parts of profiles, including the abuser's name and the home address. Locations stay readable so SOS and staff maps keep working.
 
-Status: safety-plan readers and the plan copy sent with SOS. **Plans and profiles themselves are still stored readable by the server.** The Android changes have not been compiled or run here. No rules changed and nothing is deployed.
+Status: safety-plan readers, the plan copy sent with SOS, and profile encryption behind switches. **Safety plans are still stored readable by the server, and so are profiles until `encryptProfiles` is switched on.** The Android changes have not been compiled or run here. Nothing is deployed.
 
 ## Owner decisions
 
@@ -24,30 +24,42 @@ Deploy order: Functions, then Android, then web.
 
 ## Server switches
 
-Set by hand in the Firestore document `serverSettings/encryption`. Both are off when missing.
+Set by hand in the Firestore document `serverSettings/encryption`. All are off when missing. Signed-in apps read them through the `encryptionSwitches` function.
 
 | Field | Effect | Turn on |
 | --- | --- | --- |
 | `sosPlanCopy` | Phones and browsers send the plan copy with SOS | After Functions, Android and web are deployed |
 | `endAdminPlanRead` | An admin who is not assigned can no longer open a plan | After `sosPlanCopy` works and the new apps are widely installed. An older app sends no copy, so admins then see no plan for that person |
+| `encryptProfiles` | Apps encrypt private profile fields and activity history values, and the admin form leaves out the abuser and situation inputs | After Functions, Storage rules, Android and web are deployed |
+| `encryptPlans` | Reserved for plan writers. Nothing reads it for writing yet | Not before the writers are built on both platforms |
+| `cleanupReadable` | 30 days after a device verified its encrypted copy, it removes the readable profile fields and seals older history values | After real phones and browsers have opened converted profiles, including a new phone and a reinstall |
+| `refuseReadable` | A profile cleaned while this is on cannot be overwritten by an older app (Storage rules) | With or after `cleanupReadable`. Older apps then fail to save the profile of a cleaned account |
 
-Before turning on `sosPlanCopy`, update the text that tells people who can read their plan (`plan_access_who` and the web plan access panel). An admin assigned to an escalated consultation still reads and edits, like assigned staff.
+An admin assigned to an escalated consultation still reads and edits, like assigned staff.
+
+## Profile encryption
+
+- `encryptedPrivate` is `{version: 1, sealed, verifiedAt?, cleaned?}`. `sealed` uses the safety plan section format with the section name `profile`, readable only by the owner. It holds the abuser's name, situation, affected names, street lines, postal code, coordinates, trusted contacts and questionnaire answers. City, province and country stay readable.
+- Until `cleaned`, the readable fields are kept and are the authority, so an older app's edit is not lost.
+- Only an account with unlocked recovery keys writes ciphertext. A copy is marked verified only after it was uploaded, downloaded and opened.
+- Uploads carry the version they read, and Storage rules refuse a stale one. The client libraries have no generation precondition, so the rules compare `baseGeneration` metadata.
+- Turning `encryptProfiles` off again writes readable fields back on the next save by a device that can open them.
+- Both apps keep an opened copy for the emergency PDF: the phone in its encrypted store, the browser encrypted with the value its PIN protects. A report says when details could not be opened.
+- A `cleaned` profile that cannot be opened is never saved over. The save fails with a message.
+
+Open: history records from older apps are still uploaded readable, and old object versions or soft-deleted copies in the bucket are not touched.
 
 ## Choices made until the owner says otherwise
 
 - Recipient public keys are taken from the server as they are. Pinning a known key and warning on a change is not built.
-- Plan owner and safe contact display names stay readable, and an emergency read still returns the owner's name. Decision 3 may require changing this.
-- The admin form keeps its abuser and situation inputs.
+- Plan owner and safe contact display names and usernames stay readable.
 - An account without password recovery stays on readable data.
 
 ## Not built
 
-In this order. None of the writers may ship before the Android readers are widely installed.
-
-1. Built, behind the switches above. Both must be on before any plan is sealed, or admins lose emergency reading.
-2. Profile readers and writers for `encryptedPrivate`, and questionnaire answers. Encrypt activity history values.
-3. Plan writers on both platforms: wrapping to each reader, re-wrapping on assignment and sharing, client-side merging (web has none), publishing `attachmentIds` and `empty`, and resolving conflicts in sealed sections.
-4. Verified conversion, the 30 day receipts and cleanup (switch off), then refusing readable writes.
+1. Plan writers on both platforms: wrapping to each reader, re-wrapping on assignment, sharing and removal (a removed reader needs a new key; what they saw cannot be taken back), client-side merging (web has none), publishing `attachmentIds` and `empty`, and resolving conflicts in sealed sections. Until then `encryptPlans` stays off.
+2. Verified conversion, 30 day cleanup and refusal of readable writes for plans. Profiles have them.
+3. Public key pinning.
 
 ## Who reads safety plans today
 
