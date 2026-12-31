@@ -184,6 +184,8 @@ class SessionConversationDeliveryTest {
             val nextKey = EncryptionUtils.generateSymmetricKey()
             val wrapped = KeyManager.wrapKey(nextKey, KeyManager.getOrCreatePublicKey())
             `when`(t.f.secureChat.wrappedRoomKey(t.chat.id, "owner")).thenReturn(wrapped)
+            // Revalidation only adopts a key when both reads of the server's key copy agree.
+            `when`(t.f.secureChat.existingRoomKey(t.chat.id, "owner")).thenReturn(nextKey)
             t.ciphertext(emptyList())
             t.f.await { t.closed == 1 && t.r.activeRoomKey?.encoded?.contentEquals(nextKey.encoded) == true }
             val cached = t.r.chatCache.open("owner", t.chat.id, KeyManager.deviceId(), System.currentTimeMillis())
