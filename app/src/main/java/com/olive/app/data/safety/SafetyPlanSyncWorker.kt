@@ -100,7 +100,7 @@ class SafetyPlanSyncWorker(context: Context, parameters: WorkerParameters) :
         store.update(owner, owner) { plan ->
             plan.copy(fields = plan.fields.mapValues { (key, field) ->
                 val value = safetyChecklistWithPublishedDocuments(key, field.value, listOf(document))
-                if (value == field.value || value.length > 4000 || field.conflictRevision != null || field.sealed) field
+                if (value == field.value || value.length > 4000 || field.conflictRevision != null || field.locked) field
                 else field.edit(value)
             })
         }

@@ -55,6 +55,7 @@ function fixture() {
     "firebase-functions/v2/scheduler": {onSchedule: (_, handler) => handler},
     "./emailService": {EMAIL_SECRETS: [], buildEmail: mail => mail, resolveEmailRecipient: async () => null},
     "./safetyPlanAccess": {safetyCaller: async () => caller},
+    "./encryptionSettings": {encryptionSettings: async () => ({sosPlanCopy: false})},
     "./firebaseAdminClient": {
       db, FieldValue: {serverTimestamp: () => 100},
       database: {ref: root => ({child: uid => ({

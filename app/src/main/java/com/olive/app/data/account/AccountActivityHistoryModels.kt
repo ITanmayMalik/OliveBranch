@@ -361,7 +361,7 @@ class FirebaseAccountRepository internal constructor(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val storage: FirebaseStorage = FirebaseStorage.getInstance(),
     private val functions: FirebaseFunctions = FirebaseFunctions.getInstance("northamerica-northeast1"),
-    entryKeys: suspend (String) -> UnlockedAccountKeyset? = { null },
+    private val entryKeys: suspend (String) -> UnlockedAccountKeyset? = { null },
 ) : AccountRepository {
     private val accountSync = AccountSyncRepository()
     private val privateEntries = PrivateEntryCloudStore(storage, entryKeys)
@@ -372,6 +372,8 @@ class FirebaseAccountRepository internal constructor(
      * @param uid UID of the account whose profile file is addressed.
      */
     private fun profileObject(uid: String) = storage.reference.child("accounts/$uid/profile.json")
+
+    private fun profileCloud(uid: String) = ProfileCloud(profileObject(uid), functions, uid, entryKeys)
     /**
      * Returns the Firebase Storage folder used by this account's history.
      *
@@ -478,16 +480,17 @@ class FirebaseAccountRepository internal constructor(
                 val current = String(bytes, Charsets.UTF_8)
                 // The secret word belongs to one phone. This also deletes a check value that an older version uploaded.
                 val profile = UserProfile.fromJson(JSONObject(current)).copy(triggerHash = "")
-                val readable = profile.toJson().toString(2)
-                runCatching {
+                // A rewrite would drop the marks the storage rules rely on, so encrypted profiles are left alone.
+                if (profile.encryptedPrivate == null) runCatching {
                     rewriteIfNeeded(
                         profileObject(identity.uid),
                         current,
-                        readable,
+                        profile.toJson().toString(2),
                         MAX_PROFILE_BYTES.toInt()
                     )
                 }
-                profile
+                profileCloud(identity.uid).upkeep()
+                openProfile(profile, identity.uid, if (profile.privateCleaned()) entryKeys(identity.uid) else null)
             } finally {
                 bytes.fill(0)
             }
@@ -505,19 +508,12 @@ class FirebaseAccountRepository internal constructor(
     override suspend fun saveProfile(identity: AccountIdentity, profile: UserProfile) {
         check(auth.currentUser?.uid == identity.uid) { "Sign in again before syncing" }
         check(profile.username == identity.username) { "Profile account mismatch" }
-        // Pretty JSON stays structured for the app while remaining easy to inspect in Firebase Storage.
         // The check value of the secret word never leaves this phone.
-        val bytes = profile.copy(triggerHash = "").toJson().toString(2).toByteArray(Charsets.UTF_8)
-        check(bytes.size <= MAX_PROFILE_BYTES) { "Profile is too large" }
-        try {
-            profileObject(identity.uid).putBytes(bytes, jsonMetadata()).await()
-            accountSync.notifyChanged(identity.uid)
-            // Keeps the admin account list's name and setup status current. The profile is already saved if this fails.
-            if (profile.role == AccountRole.USER || profile.role == AccountRole.SAFE_CONTACT) {
-                runCatching { functions.getHttpsCallable("syncAccountSummary").call() }
-            }
-        } finally {
-            bytes.fill(0)
+        profileCloud(identity.uid).save(profile.copy(triggerHash = ""))
+        accountSync.notifyChanged(identity.uid)
+        // Keeps the admin account list's name and setup status current. The profile is already saved if this fails.
+        if (profile.role == AccountRole.USER || profile.role == AccountRole.SAFE_CONTACT) {
+            runCatching { functions.getHttpsCallable("syncAccountSummary").call() }
         }
     }
 
@@ -535,7 +531,10 @@ class FirebaseAccountRepository internal constructor(
             accountSync.notifyChanged(identity.uid)
             return
         }
-        val bytes = JSONObject(record.json).toString(2).toByteArray(Charsets.UTF_8)
+        val json = JSONObject(record.json).toString(2).let {
+            if (record.category == "settings") profileCloud(identity.uid).historyUpload(it) else it
+        }
+        val bytes = json.toByteArray(Charsets.UTF_8)
         require(bytes.size <= MAX_EVENT_BYTES)
         // Use the fallback when save history record is unavailable.
         try {
@@ -554,7 +553,7 @@ class FirebaseAccountRepository internal constructor(
      */
     override suspend fun historyRecords(identity: AccountIdentity): List<HistoryRecord> {
         check(auth.currentUser?.uid == identity.uid)
-        return privateEntries.load(identity.uid) + listOf("settings", "triggers").flatMap { category ->
+        val events = listOf("settings", "triggers").flatMap { category ->
             historyFolder(identity.uid, category).listAll().await().items.map { item ->
                 val bytes = item.getBytes(MAX_EVENT_BYTES.toLong()).await()
                 // Turn an unexpected history records failure into a readable message.
@@ -562,12 +561,15 @@ class FirebaseAccountRepository internal constructor(
                     val current = String(bytes, Charsets.UTF_8)
                     val readable = readableHistory(category, current)
                     runCatching { rewriteIfNeeded(item, current, readable, MAX_EVENT_BYTES) }
-                    HistoryRecord(category, item.name.removeSuffix(".json"), readable)
+                    item to HistoryRecord(category, item.name.removeSuffix(".json"), readable)
                 } finally {
                     bytes.fill(0)
                 }
             }
         }
+        val opened = profileCloud(identity.uid).historyDownloads(events.map { it.first to it.second.json })
+        return privateEntries.load(identity.uid) +
+            events.mapIndexed { index, (_, record) -> record.copy(json = opened[index]) }
     }
 
     /**

@@ -2,7 +2,6 @@
 package com.olive.app.ui.session
 
 import com.olive.app.data.errors.errorReasonRes
-import kotlin.time.Duration.Companion.milliseconds
 
 import com.olive.app.ui.users.shared.navigation.*
 import androidx.compose.runtime.*
@@ -33,19 +32,17 @@ import com.olive.app.data.safety.SafetyPlanStore
 import com.olive.app.data.safety.SafetyPlanSyncWorker
 import com.olive.app.data.safety.SharedSafetyPlan
 import com.olive.app.data.safety.edit
+import com.olive.app.data.safety.hasNewReaders
 import com.olive.app.data.safety.mergeVisibleSafetyPlan
 import com.olive.app.data.safety.readSafetyChecklist
 import com.olive.app.data.safety.removeOrganizationPlanCopies
 import com.olive.app.data.safety.safetyChecklistWithPublishedDocuments
-import com.olive.app.data.safety.safetyPlanSyncDelayMillis
 import com.olive.app.data.safety.syncSafetyPlan
 import com.olive.app.ui.users.shared.navigation.SessionScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.olive.app.data.sync.SyncCompletionEvents
-import kotlinx.coroutines.channels.Channel
 import java.util.UUID
-import android.os.SystemClock
 
 
 // Private presentation state is cleared on exit. Captured local writes finish without reopening a private screen.
@@ -66,9 +63,29 @@ internal class SessionSafetyPlans(
     private var accessListener: ListenerRegistration? = null
     private var accessActor: String? = null
     private var generation = 0
-    private var foregroundSync: Job? = null
-    private val foregroundSyncRequests = Channel<Unit>(Channel.CONFLATED)
-    private var immediateSyncRequested = false
+    private val foregroundSync = PlanForegroundSync(
+        runtime.scope, ::current,
+        online = { hasValidatedInternetConnection(runtime.application) },
+        upload = { actor, owner ->
+            sync.withLock {
+                withContext(Dispatchers.IO) {
+                    writes.withLock {
+                        val queued = store.read(actor, owner)
+                        if (queued?.pending == true) {
+                            syncSafetyPlan(store, repository, actor, owner)
+                            store.read(actor, owner)
+                        } else queued
+                    }
+                }
+            }
+        },
+        syncingChanged = { syncing = it },
+        uploaded = { actor, saved ->
+            plan = mergeVisibleSafetyPlan(plan, saved, actor)
+            if (!saved.pending && error != R.string.safety_account_required) error = null
+        },
+        failed = { fail(R.string.safety_sync_error, it) },
+    )
     private val consultationRefreshMutex = Mutex()
     private val sharedPlansRefreshMutex = Mutex()
     private var consultationsSession: Pair<String, Long>? = null
@@ -197,11 +214,7 @@ internal class SessionSafetyPlans(
     fun close(screenLease: Any? = null, preserveAdminIndex: Boolean = false) {
         if (screenLease != null && lease !== screenLease) return
         planListener?.remove()
-        foregroundSync?.cancel()
-        while (foregroundSyncRequests.tryReceive().isSuccess) {
-            // Drain requests owned by the screen that is closing.
-        }
-        immediateSyncRequested = false
+        foregroundSync.cancel()
         syncing = false
         planListener = null
         lease = null
@@ -292,7 +305,8 @@ internal class SessionSafetyPlans(
                             if (current(actor, ownerUid, token)) {
                                 plan = mergeVisibleSafetyPlan(plan, updated, actor)
                                 loadingPlan = false
-                                if (updated.pending) SafetyPlanSyncWorker.enqueue(
+                                // A new or removed reader needs a new key, which the owner's sync provides.
+                                if (updated.pending || (actor == ownerUid && updated.hasNewReaders())) SafetyPlanSyncWorker.enqueue(
                                     runtime.application,
                                     actor,
                                     ownerUid
@@ -353,7 +367,7 @@ internal class SessionSafetyPlans(
         val old = plan ?: return
         if (!authorized() || runtime.state.accountRole == AccountRole.SAFE_CONTACT || key !in SAFETY_FIELD_KEYS || value.length > 4000) return
         val field = old.fields[key] ?: return
-        if (field.sealed || field.value == value || uiStateSnapshot.organization.emergencyUntil > 0L) return
+        if (field.locked || field.value == value || uiStateSnapshot.organization.emergencyUntil > 0L) return
         val edited = field.edit(value, safetyWriterId, runtime.coverAccountId.orEmpty())
         plan = old.copy(fields = old.fields + (key to edited))
         if (organization.handles()) organization.send()
@@ -369,8 +383,9 @@ internal class SessionSafetyPlans(
     fun resolve(key: String, keepMine: Boolean) {
         val old = plan ?: return
         if (runtime.state.accountRole != AccountRole.USER) return
-        val field = old.fields[key]?.takeUnless { it.sealed } ?: return
+        val field = old.fields[key]?.takeUnless { it.locked } ?: return
         val proposal = old.pendingConflicts[key]
+        if (!keepMine && proposal?.locked == true) return
         if (field.conflictRevision == null && proposal != null) {
             val actor = runtime.coverAccountId ?: return
             val token = generation
@@ -673,7 +688,7 @@ internal class SessionSafetyPlans(
                 if (!runtime.localMode) {
                     SafetyPlanSyncWorker.enqueue(runtime.application, actor, owner)
                     if (current(actor, owner, token)) {
-                        requestForegroundSync(actor, owner, token)
+                        foregroundSync.request(actor, owner, token)
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -687,71 +702,6 @@ internal class SessionSafetyPlans(
     }
 
     /**
-     * Requests foreground sync.
-     *
-     * @param token Session epoch captured when the sync was requested.
-     */
-    private fun requestForegroundSync(actor: String, owner: String, token: Int, immediate: Boolean = false) {
-        if (immediate) immediateSyncRequested = true
-        foregroundSyncRequests.trySend(Unit)
-        if (foregroundSync?.isActive == true) return
-        val coordinator = runtime.scope.launch(start = CoroutineStart.LAZY) {
-            try {
-                while (current(actor, owner, token)) {
-                    foregroundSyncRequests.receive()
-                    val firstEditAt = SystemClock.elapsedRealtime()
-                    var lastEditAt = firstEditAt
-                    var immediateBatch = immediateSyncRequested
-                    immediateSyncRequested = false
-                    while (!immediateBatch) {
-                        val waitMillis = safetyPlanSyncDelayMillis(
-                            firstEditAt,
-                            lastEditAt,
-                            SystemClock.elapsedRealtime(),
-                        )
-                        if (waitMillis == 0L) break
-                        if (withTimeoutOrNull(waitMillis.milliseconds) {
-                            foregroundSyncRequests.receive()
-                        } == null) break
-                        lastEditAt = SystemClock.elapsedRealtime()
-                        if (immediateSyncRequested) {
-                            immediateBatch = true
-                            immediateSyncRequested = false
-                        }
-                    }
-                    if (!current(actor, owner, token) || !hasValidatedInternetConnection(runtime.application)) continue
-                    syncing = true
-                    val saved = sync.withLock {
-                        withContext(Dispatchers.IO) {
-                            writes.withLock {
-                                val queued = store.read(actor, owner)
-                                if (queued?.pending == true) {
-                                    syncSafetyPlan(store, repository, actor, owner)
-                                    store.read(actor, owner)
-                                } else queued
-                            }
-                        }
-                    }
-                    if (current(actor, owner, token) && saved != null) {
-                        plan = mergeVisibleSafetyPlan(plan, saved, actor)
-                        if (!saved.pending && error != R.string.safety_account_required) error = null
-                    }
-                    syncing = false
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                if (current(actor, owner, token)) fail(R.string.safety_sync_error, failure)
-            } finally {
-                syncing = false
-                if (foregroundSync === currentCoroutineContext()[Job]) foregroundSync = null
-            }
-        }
-        foregroundSync = coordinator
-        coordinator.start()
-    }
-
-    /**
      * Flushes the latest locally durable edit when a field loses focus or a discrete control changes.
      */
     fun flushEdits() {
@@ -759,7 +709,7 @@ internal class SessionSafetyPlans(
         if (organization.handles()) return organization.send(immediate = true)
         val actor = runtime.coverAccountId ?: return
         val owner = activeOwner ?: return
-        requestForegroundSync(actor, owner, generation, immediate = true)
+        foregroundSync.request(actor, owner, generation, immediate = true)
     }
 
     /**

@@ -9,6 +9,7 @@ import {
   getBytes,
   deleteObject,
   updateMetadata,
+  getMetadata,
 } from "firebase/storage";
 import { deleteDoc, doc, setDoc } from "firebase/firestore";
 import { readFile } from "node:fs/promises";
@@ -364,4 +365,22 @@ test("a removed device cannot read or destroy the owner's private files, or dele
   await assertFails(deleteObject(ref(old, media)));
   for (const path of paths) await assertSucceeds(deleteObject(ref(storage(1_700_000_000), path)));
   await assertSucceeds(deleteObject(ref(storage(1_700_000_000), media)));
+});
+
+test("an encrypted profile is not replaced from a stale copy or made readable again once locked", async () => {
+  const storage = env.authenticatedContext("sealed-uid").storage();
+  const profile = ref(storage, "accounts/sealed-uid/profile.json");
+  const upload = (customMetadata) => uploadString(profile, "{}", "raw",
+    { contentType: "application/json", ...(customMetadata ? { customMetadata } : {}) });
+  await assertSucceeds(upload({ sealed: "copy" }));
+  const first = (await getMetadata(profile)).generation;
+  await assertSucceeds(upload({ sealed: "copy", baseGeneration: first }));
+  await assertFails(upload({ sealed: "copy", baseGeneration: first }));
+  // Older apps send no metadata. They may write until the readable fields are locked away.
+  await assertSucceeds(upload());
+  await assertSucceeds(upload({ sealed: "locked" }));
+  await assertFails(upload());
+  await assertFails(upload({ sealed: "copy" }));
+  await assertSucceeds(upload({ sealed: "clean", baseGeneration: (await getMetadata(profile)).generation }));
+  await assertSucceeds(upload());
 });

@@ -758,6 +758,8 @@ internal interface SessionAccountManagementActions {
     /**
      * Creates a staff or admin account from the admin form.
      */
+    suspend fun deviceOnlyProfileFields() = runtime.organization.deviceOnlyProfileFields()
+
     fun createManagedAccount(value: AdminAccountDraft, onCreated: () -> Unit = {}) =
         runtime.organization.createManagedAccount(value, onCreated)
     /**

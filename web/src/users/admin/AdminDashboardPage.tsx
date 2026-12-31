@@ -1,5 +1,6 @@
 // Admins: shows account totals, staff workload, emergency response, live map, escalated chats, and settings.
 import { useEffect, useState } from "react";
+import { encryptionSwitches } from "../../services/EncryptionSwitches";
 import {
   AlertTriangle,
   Briefcase,
@@ -231,6 +232,12 @@ export default function AdminPortal() {
   const [creating, setCreating] = useState(false);
   const [creatingBusy, setCreatingBusy] = useState(false);
   const [createRole, setCreateRole] = useState<Role>("USER");
+  // With profile encryption on, only the person's own device writes these private details.
+  const [deviceOnlyFields, setDeviceOnlyFields] = useState(false);
+  useEffect(() => {
+    if (!cloudMode || !creating) return;
+    void encryptionSwitches().then((switches) => setDeviceOnlyFields(switches?.encryptProfiles === true));
+  }, [creating]);
   const [removing, setRemoving] = useState<ManagedAccount | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [menuUid, setMenuUid] = useState<string | null>(null);
@@ -895,7 +902,7 @@ export default function AdminPortal() {
             ) : (
               <>
                 <Field label="City" name="region" maxLength={160} />
-                {createRole === "USER" && (
+                {createRole === "USER" && !deviceOnlyFields && (
                   <>
                     <Field
                       label="People affected (optional)"

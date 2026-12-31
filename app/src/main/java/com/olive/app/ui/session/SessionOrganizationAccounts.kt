@@ -173,6 +173,9 @@ internal class OrganizationAccounts(private val runtime: SessionRuntime) {
      *
      * @param onCreated Runs once the server has created the account.
      */
+    /** Whether the create form must leave out the details only the person's own device may write. */
+    suspend fun deviceOnlyProfileFields() = runtime.admin?.deviceOnlyProfileFields() == true
+
     fun createManagedAccount(value: AdminAccountDraft, onCreated: () -> Unit = {}) {
         with(runtime) {
             with(state) {

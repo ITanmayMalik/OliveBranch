@@ -465,6 +465,7 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
     var showErrors by remember { mutableStateOf(false) }
     var shakeAttempt by remember { mutableIntStateOf(0) }
     var submitted by remember { mutableStateOf(false) }
+    val deviceOnly by produceState(false) { value = session.deviceOnlyProfileFields() }
     val orgRole = role in setOf(AccountRole.STAFF, AccountRole.ADMIN)
     // Only staff and admin usernames start with the organization prefix.
     val usernamePrefixValid = orgRole == InputPolicy.reservedUsername(username)
@@ -599,7 +600,7 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                                 onChange = { city = it.city },
                             )
                         }
-                        if (role == AccountRole.USER) {
+                        if (role == AccountRole.USER && !deviceOnly) {
                             Field(
                                 uiText(R.string.names_of_people_experiencing_abuse_optional),
                                 affected,
@@ -656,9 +657,9 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                             email = email,
                             phone = phone,
                             city = city,
-                            affectedNames = affected,
-                            abuserName = abuser,
-                            situation = situation
+                            affectedNames = if (deviceOnly) "" else affected,
+                            abuserName = if (deviceOnly) "" else abuser,
+                            situation = if (deviceOnly) "" else situation
                         ),
                         onCreated = onDismiss,
                     )

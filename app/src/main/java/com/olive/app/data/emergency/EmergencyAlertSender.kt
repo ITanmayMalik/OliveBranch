@@ -17,6 +17,7 @@ import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
+import com.olive.app.data.safety.EmergencyPlanCopyWorker
 import com.olive.app.data.sync.LockedAccounts
 import java.net.ConnectException
 import java.net.NoRouteToHostException
@@ -100,6 +101,10 @@ internal class EmergencyAlertSender(
                     }
                     current = change(current, saved) {
                         it.copy(confirmed = true, refused = false, adminCount = emergencyAdminCount(response) ?: it.adminCount)
+                    }
+                    // Queued by itself. A problem with it never changes the result of the alert.
+                    if ((response as? Map<*, *>)?.get("planCopy") == true) {
+                        runCatching { EmergencyPlanCopyWorker.enqueue(context, alert.ownerUid, alert.id) }
                     }
                     EmergencySendResult.Confirmed(current, response)
                 }
@@ -198,6 +203,7 @@ internal class EmergencyAlertWorker @JvmOverloads constructor(
         /** Signing out or switching accounts forgets every alert and stops the retries. */
         fun forget(context: Context) {
             runCatching { WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME) }
+            runCatching { EmergencyPlanCopyWorker.forget(context) }
             runCatching { EmergencyAlertStore(context).keepOnly(null) }
         }
     }

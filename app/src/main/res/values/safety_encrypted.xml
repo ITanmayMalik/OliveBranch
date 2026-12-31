@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="safety_section_locked">This section is encrypted and cannot be opened on this phone. Nothing was removed, and any text shown may be out of date. Sign in again with your account password to open it.</string>
-    <string name="safety_section_read_only">This section is encrypted. You can read it here but cannot change it in this version.</string>
 </resources>

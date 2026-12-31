@@ -12,6 +12,7 @@ import {
 import { guardKey, pinProof, unwrapKey, wrapKey } from "./EncryptionService";
 import { changePasswordWithRecovery } from "./PasswordChangeCoordinator";
 import { readStoredObject } from "./StoredAccountJson";
+import { openCloudProfile, openHistory, readCurrentProfile, upkeepProfile, writeProfile } from "./ProfileCloud";
 import type { UnlockedAccountKeyset } from "./AccountKeysetCrypto";
 import {
   emptyHistory,
@@ -573,7 +574,13 @@ export class Accounts {
         passwordKey: await wrapKey(password, this.raw),
       });
     }
-    return this.load();
+    const account = await this.load();
+    // Converts or cleans the encrypted profile after sign-in. It never delays the sign-in.
+    if (cloudMode) {
+      const uid = this.identity?.uid;
+      if (uid) void this.serialize(() => upkeepProfile(uid)).catch(() => {});
+    }
+    return account;
   }
   /** Entries that exist only in encrypted form and cannot be opened in this tab. */
   lockedEntries = 0;
@@ -618,6 +625,7 @@ export class Accounts {
         profile!.role !== identity.role
       )
         throw new Error("Account profile does not match this sign-in.");
+      profile = await openCloudProfile(identity.uid, profile!, raw);
     } catch (error) {
       if ((error as { code?: string }).code !== "storage/object-not-found")
         throw error;
@@ -643,7 +651,7 @@ export class Accounts {
           listing.items.map(async (item) => readStoredObject(await getBytes(item, 65536))),
         )
       ).filter((row): row is Record<string, unknown> => row !== null);
-      history[category] = rows as unknown as Event[];
+      history[category] = await openHistory(identity.uid, rows as unknown as Event[]);
     }
     this.rememberProfile(identity, profile);
     return { profile, history };
@@ -782,31 +790,19 @@ export class Accounts {
       let savedProfile = { ...profile, triggerHash: "" };
       // Preserve preferences that can only be changed on the phone.
       if (cloudMode) {
-        const { storage } = await firebase();
-        const { ref, getBytes, uploadBytes } = await import("firebase/storage");
-        const profileRef = ref(storage, `accounts/${identity.uid}/profile.json`);
-        try {
-          const current = readStoredObject(await getBytes(profileRef, 65536));
-          if (!current) throw new Error("The existing profile could not be read.");
+        const current = await readCurrentProfile(identity.uid);
+        if (current) {
           savedProfile = {
             ...savedProfile,
-            coverType: normalizeCover(current.coverType),
-            language: typeof current.language === "string" ? current.language : profile.language,
-            ...mergeEmailChoice(profile, lastRead, current),
-            // Another device may have added encrypted fields after this tab read the profile.
-            ...(current.encryptedPrivate ? { encryptedPrivate: current.encryptedPrivate as Profile["encryptedPrivate"] } : {}),
+            coverType: normalizeCover(current.stored.coverType),
+            language: typeof current.stored.language === "string" ? current.stored.language : profile.language,
+            ...mergeEmailChoice(profile, lastRead, current.stored as Record<string, unknown>),
           };
-        } catch (error) {
-          if ((error as { code?: string }).code !== "storage/object-not-found") throw error;
         }
-        await uploadBytes(
-          profileRef,
-          new TextEncoder().encode(JSON.stringify(savedProfile, null, 2)),
-          {
-            contentType: "application/json",
-            customMetadata: { schemaVersion: "2", format: "pretty-json" },
-          },
-        );
+        const stored = await writeProfile(identity.uid, savedProfile, current);
+        // Another device may have added encrypted fields after this tab read the profile.
+        if (stored.encryptedPrivate) savedProfile = { ...savedProfile, encryptedPrivate: stored.encryptedPrivate };
+        else delete savedProfile.encryptedPrivate;
         this.rememberProfile(identity, savedProfile);
         await notifyAccountChanged(identity.uid);
       } else {

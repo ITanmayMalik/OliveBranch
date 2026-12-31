@@ -5,6 +5,7 @@ const adminClient = require("./firebaseAdminClient");
 const {safetyCaller} = require("./safetyPlanAccess");
 const {allowEmergencyLocation, finishEmergencyLocation} = require("./staffLocation");
 const {EMAIL_SECRETS} = require("./emailService");
+const {encryptionSettings} = require("./encryptionSettings");
 const {responseRef, newResponse, settleResponse, pushToEveryAdmin, runNow, adminName, leastBusyFirst, openCounts,
   savedReaderUids, keepReaders, confirmReaders, logFailure, responseForNewAlert, confirmGroup, regroup} = require("./emergencyResponse").internal;
 const {db, auth, FieldValue} = adminClient;
@@ -168,8 +169,12 @@ exports.emergencyStart = onCall(options, async request => {
   // The alert is already saved here. A failed lookup must not make the phone say it was not sent, so the count is
   // left out and the app then makes no claim about administrators.
   try {
-    const [{recipients, adminCount}] = await Promise.all([collectEmergencyAdminRecipients(id), allowEmergencyLocation(caller.uid)]);
-    return {id, recipients, adminCount};
+    const [{recipients, adminCount}, , planCopy] = await Promise.all([
+      collectEmergencyAdminRecipients(id), allowEmergencyLocation(caller.uid),
+      // An unreadable switch only means that no plan copy is asked for this time.
+      encryptionSettings().then(settings => settings.sosPlanCopy, () => false),
+    ]);
+    return {id, recipients, adminCount, ...(planCopy ? {planCopy} : {})};
   } catch (error) {
     console.error(JSON.stringify({event: "emergency_recipients_failed", code: error?.code || error?.name || "unknown"}));
     return {id, recipients: []};
@@ -295,3 +300,6 @@ exports.canReadEmergencyMedia = async (value, uid, mediaId) => {
   const report = await db.collection("emergencyReports").doc(value.emergency_id).get();
   return report.get("ownerUid") === value.owner_id && report.get("mediaId") === mediaId;
 };
+
+// Used by emergencyPlanCopy.js. index.js deploys only the functions above.
+Object.defineProperty(exports, "internal", {value: {collectEmergencyAdminRecipients, validId}, enumerable: false});

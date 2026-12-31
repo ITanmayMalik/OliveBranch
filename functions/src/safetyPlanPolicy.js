@@ -29,11 +29,12 @@ function validFields(defaults, changes) {
   }
 }
 // Field-level revisions merge independent edits and preserve both versions when the same section changes offline.
-function mergeFields(existing, defaults, changes, actorUid = "") {
+function mergeFields(existing, defaults, changes, actorUid = "", refuseReadable = false) {
   validFields(defaults, changes);
   const fields = {...existing};
   const conflicts = [];
   const conflictValues = {};
+  const converted = Object.values(existing || {}).some((field) => isSealed(field?.value));
   // Applies changes only when their revision still matches the stored section.
   for (const change of changes) {
     const old = fields[change.key];
@@ -41,8 +42,9 @@ function mergeFields(existing, defaults, changes, actorUid = "") {
       old?.writerId === change.writerId && Number.isSafeInteger(old?.clientSequence);
     if (sameWriter && change.clientSequence <= old.clientSequence) continue;
     // An app that cannot encrypt must not put readable text back. Its text is returned as a conflict, so it is kept.
-    if (isSealed(old?.value) && !isSealed(change.value)) {
-      if (old.mutationId !== change.mutationId) {
+    // With refuseReadable on, an encrypted plan also takes no readable text into a section it does not have yet.
+    if (!isSealed(change.value) && (isSealed(old?.value) || (refuseReadable && converted && !old))) {
+      if (old?.mutationId !== change.mutationId) {
         conflicts.push(change.key);
         conflictValues[change.key] = change.value;
       }

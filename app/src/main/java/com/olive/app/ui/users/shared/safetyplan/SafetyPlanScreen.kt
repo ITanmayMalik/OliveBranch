@@ -217,7 +217,7 @@ internal fun SafetyPlanScreen(
     val completeLabel = stringResource(R.string.safety_conflict_complete)
     if (session.accountRole == AccountRole.USER && plan != null) {
         val conflict = plan.fields.entries.firstOrNull {
-            !it.value.sealed && (it.value.conflictRevision != null || it.key in plan.pendingConflicts)
+            !it.value.locked && (it.value.conflictRevision != null || plan.pendingConflicts[it.key]?.locked == false)
         }
         if (conflict != null) {
             val (key, field) = conflict

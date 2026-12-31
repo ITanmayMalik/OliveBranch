@@ -11,6 +11,8 @@ import com.olive.app.R
 import com.olive.app.data.location.AdminLocationRepository
 import com.olive.app.data.location.MapLocationPoint
 import com.olive.app.data.messaging.ChatSubscription
+import com.olive.app.data.safety.OpenedPlanCopy
+import com.olive.app.data.safety.openEmergencyPlanCopy
 import com.olive.app.security.*
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.users.shared.navigation.*
@@ -78,6 +80,12 @@ internal class EmergencyResponseController(private val context: Context) {
     /** Takes the emergency, confirms it or hands it back. The server decides and refuses with a reason. */
     suspend fun respond(accountId: String?, alertId: String, action: EmergencyAction) =
         call(accountId, alertId, action.callable)
+
+    /** Opens the safety plan copy that was sent with an open emergency. */
+    suspend fun planCopy(accountId: String?, alertId: String): OpenedPlanCopy {
+        check(accountId != null && FirebaseAuth.getInstance().currentUser?.uid == accountId) { "Sign in again to open this." }
+        return openEmergencyPlanCopy(alertId)
+    }
 
     private suspend fun call(accountId: String?, alertId: String, callable: String) {
         val user = FirebaseAuth.getInstance().currentUser
