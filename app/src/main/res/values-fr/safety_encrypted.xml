@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="safety_section_locked">Cette section est chiffrée et ne peut pas être ouverte sur ce téléphone. Rien n’a été supprimé, et le texte affiché n’est peut-être plus à jour. Reconnectez-vous avec le mot de passe de votre compte pour l’ouvrir.</string>
+    <string name="safety_section_read_only">Cette section est chiffrée. Vous pouvez la lire ici, mais pas la modifier dans cette version.</string>
+</resources>

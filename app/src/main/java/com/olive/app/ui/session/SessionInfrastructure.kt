@@ -593,6 +593,19 @@ internal class SessionRuntime(
     val passwordRecovery = SessionPasswordRecovery(this)
     val operations = SessionOperations(this)
 
+    // Tells the server about each new sign-in, so that confirming a password is not reported as an unknown device.
+    init {
+        if (!localMode) {
+            runCatching {
+                accounts.onNewSignIn {
+                    scope.launch {
+                        runCatching { accounts.accountDevices(com.olive.app.data.account.ThisDevice.signInId(application)) }
+                    }
+                }
+            }
+        }
+    }
+
     val configured get() = enrollment != null
     val coverAccountId get() = enrollment?.uid
     val sensitive get() = state.screen != SessionScreen.Cover

@@ -466,9 +466,16 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
     var shakeAttempt by remember { mutableIntStateOf(0) }
     var submitted by remember { mutableStateOf(false) }
     val orgRole = role in setOf(AccountRole.STAFF, AccountRole.ADMIN)
-    val usernameError = if (showErrors && !InputPolicy.validUsername(username)) {
-        uiText(R.string.ui_invalid_username)
-    } else null
+    // Only staff and admin usernames start with the organization prefix.
+    val usernamePrefixValid = orgRole == InputPolicy.reservedUsername(username)
+    val usernameError = when {
+        !showErrors -> null
+        !InputPolicy.validUsername(username) -> uiText(R.string.ui_invalid_username)
+        !usernamePrefixValid -> uiText(
+            if (orgRole) R.string.err_username_prefix_required else R.string.err_username_reserved
+        )
+        else -> null
+    }
     val passwordError = when {
         !showErrors -> null
         !InputPolicy.passwordExcludesUsername(password, username) -> uiText(R.string.password_excludes_username)
@@ -529,6 +536,16 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                     ) {
                         username = it.take(24)
                         showErrors = false
+                    }
+                    // Hidden while the field already shows the same words as its error.
+                    if (!showErrors || usernamePrefixValid || !InputPolicy.validUsername(username)) {
+                        Text(
+                            uiText(
+                                if (orgRole) R.string.err_username_prefix_required else R.string.err_username_reserved
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Muted
+                        )
                     }
                     Field(
                         uiText(R.string.ui_temporary_password),
@@ -620,7 +637,7 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                 Button(enabled = !session.busy, onClick = create@{
                     showBirthdayErrors = birthday.isNotEmpty() && !InputPolicy.validDob(birthday)
                     val emailValid = !orgRole || email.isBlank() || InputPolicy.validEmail(email.trim())
-                    val validCredentials = InputPolicy.validUsername(username) &&
+                    val validCredentials = InputPolicy.validUsername(username) && usernamePrefixValid &&
                         InputPolicy.passwordExcludesUsername(password, username) &&
                         InputPolicy.validAccountPassword(password, username)
                     if (!validCredentials || !emailValid || showBirthdayErrors) {

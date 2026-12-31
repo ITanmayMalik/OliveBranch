@@ -343,7 +343,7 @@ internal fun Credentials(session: SessionViewModel, create: Boolean) {
         if (organizationLogin && '@' in username) android.util.Patterns.EMAIL_ADDRESS.matcher(
             username.trim()
         ).matches()
-        else if (create) InputPolicy.validUsername(username) else InputPolicy.validExistingUsername(
+        else if (create) InputPolicy.validUsername(username) && !InputPolicy.reservedUsername(username) else InputPolicy.validExistingUsername(
             username
         )
     val passwordValid =
@@ -366,6 +366,7 @@ internal fun Credentials(session: SessionViewModel, create: Boolean) {
     }
     val usernameError = when {
         session.account.credentialFieldError == CredentialFieldError.UsernameTaken -> uiText(R.string.err_username_taken)
+        create && InputPolicy.reservedUsername(username) -> uiText(R.string.err_username_reserved)
         submitted && create && !InputPolicy.usernameHasLetter(username) -> uiText(R.string.ui_at_least_1_letter)
         submitted && !usernameValid -> uiText(
             when {

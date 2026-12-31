@@ -4,7 +4,8 @@ import type { SafetyPlan } from "./SafetyPlanService";
 const mocks = vi.hoisted(() => ({
   call: vi.fn(), subscribe: vi.fn(), stop: vi.fn(),
 }));
-vi.mock("./AccountService", () => ({ cloudMode: true, firebase: async () => ({ db: {}, functions: {} }) }));
+vi.mock("./AccountService", () => ({ cloudMode: true, firebase: async () => ({ db: {}, functions: {}, auth: { currentUser: { uid: "owner" } } }),
+  accountKeysetSession: { current: () => null } }));
 vi.mock("firebase/functions", () => ({ httpsCallable: (_functions: unknown, name: string) =>
   (data: unknown) => mocks.call(name, data) }));
 vi.mock("firebase/firestore", () => ({
@@ -168,4 +169,18 @@ it("uses different server operations to escalate a ticket or close it", async ()
     ["safetySupportAdmin", { conversationId: "ticket" }],
     ["staffSupportClose", { conversationId: "ticket" }],
   ]);
+});
+
+describe("encrypted sections", () => {
+  const value = '{"oliveSealed":1,"payload":"AAAA","keys":{}}';
+  const stored = { ...plan, fields: { primary_documents: { value, revision: 5 } } };
+
+  it("marks a section it cannot open, and never sends a change for it", async () => {
+    mocks.call.mockResolvedValue({ data: { plan: stored, conflicts: [] } });
+    const loaded = await loadPlan("owner");
+    expect(loaded.fields.primary_documents).toEqual({ value: "", revision: 5, sealed: true, locked: true });
+    mocks.call.mockClear();
+    await expect(saveField(loaded, "primary_documents", "Readable text")).rejects.toThrow("encrypted");
+    expect(mocks.call).not.toHaveBeenCalled();
+  });
 });

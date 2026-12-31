@@ -237,6 +237,16 @@ test("initial uploads support multi-recipient device and optional non-owner acco
     {code: "invalid-argument"},
   );
 });
+test("an encrypted documents section grants only the files it publishes", async () => {
+  const f = prepared();
+  const plan = f.records.get("safetyPlans/owner");
+  const value = "{\"oliveSealed\":1,\"payload\":\"x\",\"keys\":{}}";
+  plan.fields = {primary_documents: {value, attachmentIds: ["file"]}};
+  await f.api.mediaUpdateAccess(request("owner", {...access, forPlan: true}));
+  assert.deepEqual(f.records.get(grant).readers, ["friend"]);
+  plan.fields = {primary_documents: {value, attachmentIds: []}};
+  await assert.rejects(f.api.mediaDownloadTicket(request("friend", {})), {code: "permission-denied"});
+});
 test("a plan document opened by assigned staff is recorded before the file is handed out", async t => {
   t.mock.timers.enable({apis: ["Date"], now: Date.UTC(2026, 0, 5, 12)});
   const f = prepared();

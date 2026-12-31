@@ -67,7 +67,15 @@ internal fun PrivacySettings(session: SessionViewModel) {
             tint = OliveTileColor.Rose,
             title = stringResource(R.string.cover_emergency_help_title),
         )
-        if (session.accountRole == AccountRole.USER && !session.localMode) EmergencyLocationNotice()
+        if (session.accountRole == AccountRole.USER && !session.localMode) {
+            OliveNotice(
+                stringResource(R.string.cover_sos_help),
+                icon = Icons.Outlined.TouchApp,
+                tint = OliveTileColor.Rose,
+                title = stringResource(R.string.cover_sos_help_title),
+            )
+            EmergencyLocationNotice()
+        }
     }
     StaffLocationSetting(session)
     Column(Modifier.fillMaxWidth().walkthroughTarget("settings_privacy_idle_group")) { IdleTimeoutSetting(session) }

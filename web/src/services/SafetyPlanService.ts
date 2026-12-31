@@ -1,5 +1,6 @@
 // All safe-app roles: loads and saves shared safety plans.
-import { firebase } from "./AccountService";
+import { accountKeysetSession, firebase } from "./AccountService";
+import { isSealed, openSealed } from "./SafetyPlanSeal";
 import { collection, doc, getDocsFromServer, limit, onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { olderSafetySections, safetySections, writeSafetyChecklist } from "./SafetyChecklistCodec";
 import type { Friend } from "./MessagingService";
@@ -20,6 +21,10 @@ export type SafetyField = {
   mutationId?: string;
   writerId?: string;
   clientSequence?: number;
+  /** Stored encrypted. This build shows it but cannot change it. */
+  sealed?: boolean;
+  /** Encrypted and not readable here. The value is empty only because it cannot be shown. */
+  locked?: boolean;
 };
 export type SafetyPlan = {
   ownerUid: string;
@@ -117,23 +122,51 @@ async function call<T>(name: string, data: unknown = {}): Promise<T> {
   const { httpsCallable } = await import("firebase/functions");
   return (await httpsCallable(functions, name)(data)).data as T;
 }
+const protectedSection = "This section is encrypted. This version can show it but cannot change it.";
+
+/** Shown under an encrypted section. */
+export const sealedNotice = (field?: SafetyField) => field?.locked
+  ? "This section is encrypted and cannot be opened here. Nothing was removed. Unlock encrypted access with your account password, then open this page again."
+  : "This section is encrypted. You can read it here but cannot change it in this version.";
+
+const hasSealed = (plan: SafetyPlan) =>
+  Object.values(plan.fields ?? {}).some((field) => isSealed(field?.value)) ||
+  Object.values(plan.pendingConflicts ?? {}).some((proposal) => isSealed(proposal?.value));
+
+// Decrypts on this device. A section that cannot be opened is marked, so it is never taken for an empty one.
+async function opened(plan: SafetyPlan): Promise<SafetyPlan> {
+  if (!hasSealed(plan)) return plan;
+  const viewer = (await firebase()).auth.currentUser?.uid ?? "";
+  const keyset = accountKeysetSession.current(viewer);
+  const open = (key: string, value: string) => openSealed(plan.ownerUid, key, value, viewer, keyset);
+  const fields = await Promise.all(Object.entries(plan.fields ?? {}).map(async ([key, field]) => {
+    if (!isSealed(field.value)) return [key, field] as const;
+    const value = await open(key, field.value);
+    return [key, { ...field, value: value ?? "", sealed: true, ...(value === null ? { locked: true } : {}) }] as const;
+  }));
+  const proposals = await Promise.all(Object.entries(plan.pendingConflicts ?? {}).map(async ([key, proposal]) =>
+    [key, isSealed(proposal.value) ? { ...proposal, value: await open(key, proposal.value) ?? "" } : proposal] as const));
+  return { ...plan, fields: Object.fromEntries(fields),
+    ...(plan.pendingConflicts ? { pendingConflicts: Object.fromEntries(proposals) } : {}) };
+}
+
 // Loads one user's safety plan through the protected cloud function.
 export async function loadPlan(ownerUid: string, hasAffectedPeople = false) {
-  return (
+  return opened((
     await call<{ plan: SafetyPlan }>("safetyPlanSync", {
       ownerUid,
       defaults: initialDefaults(hasAffectedPeople),
       changes: [],
     })
-  ).plan;
+  ).plan);
 }
 
 // Staff and administrators: opens one section. The server records the opening, then returns the section.
 export async function openPlanSection(ownerUid: string, section: string, reason?: string): Promise<SafetyPlan> {
-  const opened = await call<{ plan: SafetyPlan; olderSections: string[]; emergency: boolean; expiresAt?: number }>(
+  const result = await call<{ plan: SafetyPlan; olderSections: string[]; emergency: boolean; expiresAt?: number }>(
     "safetyPlanOpen", { ownerUid, section, ...(reason ? { reason } : {}) });
-  return { ...opened.plan, olderSections: opened.olderSections,
-    ...(opened.emergency ? { emergencyUntil: opened.expiresAt } : {}) };
+  return opened({ ...result.plan, olderSections: result.olderSections,
+    ...(result.emergency ? { emergencyUntil: result.expiresAt } : {}) });
 }
 
 /** Whether the server asks an administrator who is not assigned for a reason. */
@@ -190,13 +223,14 @@ export async function observePlan(
   onError: (error: Error) => void,
 ) {
   const { db } = await firebase();
+  let latest = 0;
   return onSnapshot(
     doc(db, "safetyPlans", ownerUid),
     { includeMetadataChanges: true },
     (snapshot) => {
       if (!snapshot.exists() || snapshot.metadata.fromCache) return;
       const data = snapshot.data();
-      onUpdate({
+      const next: SafetyPlan = {
         ownerUid: String(data.ownerUid ?? ownerUid),
         ownerName: String(data.ownerName ?? ""),
         fields: (data.fields ?? {}) as Record<string, SafetyField>,
@@ -212,7 +246,11 @@ export async function observePlan(
         ticketNumber: Number.isSafeInteger(data.ticketNumber) ? data.ticketNumber : undefined,
         plansCompletedAt: data.plansCompletedAt,
         pendingConflicts: data.pendingConflicts,
-      });
+      };
+      const revision = ++latest;
+      if (!hasSealed(next)) onUpdate(next);
+      // Decrypting takes time, so an older snapshot must not arrive after a newer one.
+      else void opened(next).then((plan) => { if (revision === latest) onUpdate(plan); }, onError);
     },
     (error) => onError(error),
   );
@@ -233,8 +271,9 @@ export async function observeSafetyAccess(uid: string, onUpdate: () => void, onE
 export async function saveField(
   plan: SafetyPlan, key: string, value: string, revision?: number, baseValue?: string, changedOnly = false,
 ) {
-  const current = plan.fields[key] ?? { value: "", revision: 0 };
-  return (
+  const current: SafetyField = plan.fields[key] ?? { value: "", revision: 0 };
+  if (current.sealed) throw new Error(protectedSection);
+  const result = (
     await call<{ plan: SafetyPlan; conflicts: string[]; conflictValues?: Record<string, string> }>("safetyPlanSync", {
       ownerUid: plan.ownerUid,
       defaults: {},
@@ -252,15 +291,17 @@ export async function saveField(
       ],
     })
   );
+  return { ...result, plan: await opened(result.plan) };
 }
 
 export async function resolvePlanConflict(plan: SafetyPlan, key: string, useIncoming: boolean) {
   const proposal = plan.pendingConflicts?.[key];
   if (!proposal) throw new Error("This conflict has already been resolved.");
-  return (await call<{ plan: SafetyPlan }>("safetyPlanSync", {
+  if (plan.fields[key]?.sealed) throw new Error(protectedSection);
+  return opened((await call<{ plan: SafetyPlan }>("safetyPlanSync", {
     ownerUid: plan.ownerUid,
     resolution: { key, revision: plan.fields[key]?.revision, mutationId: proposal.mutationId, useIncoming },
-  })).plan;
+  })).plan);
 }
 
 export function completePlans(conversationId: string) {
@@ -272,16 +313,16 @@ export async function planMediaRecipients() {
 }
 
 export async function sharePlanWithContacts(friends: Friend[]) {
-  return (await call<{ plan: SafetyPlan }>("safetyPlanShareContacts", {
+  return opened((await call<{ plan: SafetyPlan }>("safetyPlanShareContacts", {
     contacts: friends.map((friend) => ({
       uid: friend.friendUid, friendshipId: friend.friendshipId, name: friend.friendUsername,
     })),
-  })).plan;
+  })).plan);
 }
 // Starts or stops a plan consultation for the signed-in user.
 export async function consultation(action: "request" | "stop") {
-  return (await call<{ plan: SafetyPlan }>("safetyPlanConsult", { action }))
-    .plan;
+  return opened((await call<{ plan: SafetyPlan }>("safetyPlanConsult", { action }))
+    .plan);
 }
 // Loads the safety plans that other users have shared with this account.
 export async function sharedPlans() {

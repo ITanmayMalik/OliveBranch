@@ -2,7 +2,7 @@
 const {createHash} = require("node:crypto");
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {auth, db, FieldValue} = require("./firebaseAdminClient");
-const {text, normalizedUsername, normalizedRole, validPassword, signInEmail, roleFromUser, profileComplete} = require("./accountPolicy");
+const {text, normalizedUsername, normalizedRole, validPassword, signInEmail, roleFromUser, profileComplete, requireUsernameForRole} = require("./accountPolicy");
 const {usernameExistsGlobally, readProfile, removeStoredTrigger} = require("./accountStorage");
 const {callerAddress, ATTEMPTS} = require("./organizationSignIn");
 
@@ -34,6 +34,8 @@ exports.createPublicAccount = onCall({enforceAppCheck: true}, async (request) =>
   if (role !== "USER" && role !== "SAFE_CONTACT") {
     throw new HttpsError("permission-denied", "Staff and Admin accounts must be created by an administrator.");
   }
+  // Answered before any lookup, so a reserved name reads the same whether or not it exists.
+  requireUsernameForRole(username, role);
   if (!validPassword(password, username)) {
     throw new HttpsError("invalid-argument", "Password must meet the account security rules.");
   }

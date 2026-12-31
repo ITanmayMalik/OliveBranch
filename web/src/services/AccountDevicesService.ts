@@ -69,6 +69,27 @@ export async function recordThisBrowser(uid: string, registerOnly: boolean): Pro
   });
 }
 
+let watching = false;
+/**
+ * Reports each new sign-in of this browser, also one that only confirmed the password, so that the server does not
+ * take it for an unknown device. The server ignores it for a browser that is not on record.
+ */
+export async function watchNewSignIns(): Promise<void> {
+  if (watching) return;
+  watching = true;
+  const { auth } = await firebase();
+  const { onIdTokenChanged } = await import("firebase/auth");
+  let seen = "";
+  onIdTokenChanged(auth, (user) => {
+    void (async () => {
+      const at = String((await user?.getIdTokenResult())?.claims.auth_time ?? "");
+      if (!at || at === seen) return;
+      seen = at;
+      await call("accountDevices").catch(() => { seen = ""; });
+    })().catch(() => undefined);
+  });
+}
+
 export async function listDevices(): Promise<AccountDevice[]> {
   const load = async () => (await call<{ devices: AccountDevice[] }>("accountDevices")).devices;
   const devices = await load();

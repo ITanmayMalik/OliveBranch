@@ -19,6 +19,7 @@ import {
   olderSafetySections,
   safetySectionLabels,
   saveField,
+  sealedNotice,
   sharedPlans,
   sharePlanWithContacts,
   writeSafetyChecklist,
@@ -110,7 +111,8 @@ export default function SafetyPlan() {
   const [selectedContacts, setSelectedContacts] = useState<string[]>([]);
   const [localConflict, setLocalConflict] = useState<{ key: string; mine: string } | null>(null);
   const [keepMine, setKeepMine] = useState(false);
-  const remoteConflictKey = Object.keys(plan?.pendingConflicts ?? {})[0];
+  // A conflict in an encrypted section cannot be resolved here, so it is kept for a version that can.
+  const remoteConflictKey = Object.keys(plan?.pendingConflicts ?? {}).find((key) => !plan?.fields[key]?.sealed);
   const conflictKey = localConflict?.key ?? remoteConflictKey;
   useEffect(() => setKeepMine(false), [conflictKey, plan?.pendingConflicts?.[conflictKey ?? ""]?.mutationId]);
 
@@ -390,7 +392,7 @@ export default function SafetyPlan() {
 
   const kind = activeKind;
   const sections = [...safetySections, ...olderSafetySections.filter((section) =>
-    readSafetyChecklist(plan.fields[`${kind}_${section}`]?.value ?? "").length > 0,
+    plan.fields[`${kind}_${section}`]?.locked || readSafetyChecklist(plan.fields[`${kind}_${section}`]?.value ?? "").length > 0,
   )];
   const allItems = sections.flatMap((section) => readSafetyChecklist(plan.fields[`${kind}_${section}`]?.value ?? ""));
   const ready = allItems.filter((item) => item.checked).length;
@@ -479,12 +481,15 @@ export default function SafetyPlan() {
             {sections.map((section) => {
               const key = `${kind}_${section}`;
               const items = readSafetyChecklist(plan.fields[key]?.value ?? "");
+              const sealed = plan.fields[key]?.sealed === true;
+              const canChange = editable && !sealed;
               return (
                 <fieldset className="safety-checklist" id={key} key={key} tabIndex={-1} data-tint={sectionTint(section)}>
                   <legend><SectionBadge section={section} /><span>{label(section)}</span></legend>
                   <p className="safety-progress">
-                    {items.filter((item) => item.checked).length} of {items.length} prepared
+                    {plan.fields[key]?.locked ? "Encrypted" : `${items.filter((item) => item.checked).length} of ${items.length} prepared`}
                   </p>
+                  {sealed && <p className="help-note">{sealedNotice(plan.fields[key])}</p>}
                   <div className="safety-checklist-items">
                     {items.map((item, index) => {
                       const linkedContact = item.id.startsWith("trusted-contact:");
@@ -495,7 +500,7 @@ export default function SafetyPlan() {
                             <input
                               type="checkbox"
                               checked={item.checked}
-                              disabled={!editable || session.busy}
+                              disabled={!canChange || session.busy}
                               aria-label={`${safetyChecklistText(item)}, ${item.checked ? "checked" : "unchecked"}`}
                               onChange={(event) => {
                                 const changed = items.map((candidate) =>
@@ -509,7 +514,7 @@ export default function SafetyPlan() {
                               }}
                             />
                           </label>
-                          {linkedContact || !editable ? (
+                          {linkedContact || !canChange ? (
                             <span className="safety-question-text">
                               {safetyChecklistText(item) || "Empty step"}
                             </span>
@@ -533,7 +538,7 @@ export default function SafetyPlan() {
                       );
                     })}
                   </div>
-                  {editable && items.length < 80 && (
+                  {canChange && items.length < 80 && (
                     <Button
                       variant="outline"
                       disabled={session.busy}

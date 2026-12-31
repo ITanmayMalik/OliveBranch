@@ -37,6 +37,8 @@ test('a session that ended with a removed device loses chat keys, messages and p
   await assertFails(setDoc(doc(old, `messageDirectory/user_amy/devices/${KEY}`), key('amy')));
   await assertFails(updateDoc(doc(old, 'messageDirectory/user_amy'), { publicKey: 'other', updatedAt: serverTimestamp() }));
   await assertFails(setDoc(doc(old, 'notificationTokens/amy/devices/notify-device-00001'), token('amy')));
+  await assertFails(deleteDoc(doc(old, 'messageDirectory/user_amy')));
+  await assertFails(deleteDoc(doc(old, `messageDirectory/user_amy/devices/${KEY}`)));
   // SOS is never held back by this check.
   await assertSucceeds(getDoc(doc(old, 'emergencyReports/sos')));
 });

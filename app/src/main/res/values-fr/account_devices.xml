@@ -33,4 +33,6 @@
     <string name="devices_signed_out_unsure">Le retrait n’est peut-être pas terminé, et ce téléphone n’a pas pu se reconnecter.</string>
     <string name="devices_signed_out_effect">Tant que vous n’êtes pas reconnecté, l’application pourrait ne pas envoyer de messages ni de SOS depuis ce téléphone.</string>
     <string name="devices_sign_in">Se connecter</string>
+    <string name="devices_not_now">Pas maintenant</string>
+    <string name="devices_signed_back_in">Vous êtes de nouveau connecté. Si vous n’avez pas retiré d’appareil vous-même, quelqu’un d’autre connaît peut-être votre mot de passe. Changez-le maintenant.</string>
 </resources>

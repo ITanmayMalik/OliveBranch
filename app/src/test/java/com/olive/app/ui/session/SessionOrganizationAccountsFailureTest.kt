@@ -31,7 +31,7 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class SessionOrganizationAccountsFailureTest {
-    private val draft = AdminAccountDraft("staff_fixture", "Secret!1234", AccountRole.STAFF)
+    private val draft = AdminAccountDraft("org_fixture", "Secret!1234", AccountRole.STAFF)
     private val staff = AdminAccountSummary("staff", "staff_fixture", AccountRole.STAFF, "Fixture Staff", "staff@example.test", "", true, false)
 
     private fun userFixture() = SessionRuntimeFixture().also { fixture ->

@@ -622,7 +622,7 @@ service cloud.firestore {
       allow update: if owner(resource.data.uid)
         && request.resource.data.uid == resource.data.uid
         && validDirectoryEntry() && sessionNotEnded();
-      allow delete: if owner(resource.data.uid) && unlocked();
+      allow delete: if owner(resource.data.uid) && unlocked() && sessionNotEnded();
 
       // Each phone or browser keeps its own private key and publishes only its wrapping key.
       match /devices/{deviceId} {
@@ -644,7 +644,7 @@ service cloud.firestore {
           // The ID is made from the key, so a different key is a different device.
           && request.resource.data.publicKey == resource.data.publicKey
           && validMessagingDevice(request.resource.data) && sessionNotEnded();
-        allow delete: if owner(resource.data.uid) && unlocked();
+        allow delete: if owner(resource.data.uid) && unlocked() && sessionNotEnded();
       }
     }
 

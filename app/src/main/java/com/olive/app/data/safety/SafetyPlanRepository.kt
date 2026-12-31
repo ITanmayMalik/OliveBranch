@@ -83,7 +83,7 @@ internal class SafetyPlanRepository(
     suspend fun get(ownerUid: String): SafetyPlan? {
         val snapshot = firestore.collection("safetyPlans").document(ownerUid)
             .get(Source.SERVER).await()
-        return snapshot.data?.let { SafetyPlan.fromJson(JSONObject(it)) }
+        return snapshot.data?.let { openSafetyPlan(SafetyPlan.fromJson(JSONObject(it))) }
     }
 
     /**
@@ -97,11 +97,12 @@ internal class SafetyPlanRepository(
             "safetyPlanSync",
             mapOf(
                 "ownerUid" to plan.ownerUid,
-                "defaults" to plan.fields.mapValues { it.value.value },
+                // Opened text of an encrypted section must not go back to the server.
+                "defaults" to plan.fields.filterValues { !it.sealed }.mapValues { it.value.value },
                 "changes" to pendingChanges(plan)
             ) + (resolution?.let { mapOf("resolution" to it) } ?: emptyMap())
         )
-        return SafetyPlan.fromJson(result.getJSONObject("plan"))
+        return openSafetyPlan(SafetyPlan.fromJson(result.getJSONObject("plan")))
     }
 
     /**
@@ -109,12 +110,12 @@ internal class SafetyPlanRepository(
      *
      * @param plan Open plan whose pending field changes are sent.
      */
-    suspend fun syncChanges(plan: SafetyPlan): SafetyPlan = SafetyPlan.fromJson(
+    suspend fun syncChanges(plan: SafetyPlan): SafetyPlan = openSafetyPlan(SafetyPlan.fromJson(
         functions.callJsonObject(
             "safetyPlanSync",
             mapOf("ownerUid" to plan.ownerUid, "changes" to pendingChanges(plan), "changedOnly" to true),
         ).getJSONObject("plan")
-    )
+    ))
 
     /**
      * Staff and administrators: opens one section. The server records the opening before it returns the section.
@@ -131,7 +132,7 @@ internal class SafetyPlanRepository(
         )
         val older = result.optJSONArray("olderSections")
         return OpenedPlanSection(
-            SafetyPlan.fromJson(result.getJSONObject("plan")),
+            openSafetyPlan(SafetyPlan.fromJson(result.getJSONObject("plan"))),
             (0 until (older?.length() ?: 0)).map { checkNotNull(older).getString(it) },
             result.optLong("expiresAt"),
         )
@@ -156,12 +157,12 @@ internal class SafetyPlanRepository(
     /**
      * Opens a new plan consult ticket and shares the current safety plan with it.
      */
-    suspend fun consult(action: String) = SafetyPlan.fromJson(
+    suspend fun consult(action: String) = openSafetyPlan(SafetyPlan.fromJson(
         functions.callJsonObject(
             "safetyPlanConsult",
             mapOf("action" to action)
         ).getJSONObject("plan")
-    )
+    ))
 
     /**
      * Shares the safety plan with the selected trusted contacts.
@@ -169,9 +170,9 @@ internal class SafetyPlanRepository(
      * @param friends Friends to share as safety contacts.
      */
     suspend fun shareContacts(friends: List<Friend>) =
-        SafetyPlan.fromJson(functions.callJsonObject("safetyPlanShareContacts", mapOf("contacts" to friends.map {
+        openSafetyPlan(SafetyPlan.fromJson(functions.callJsonObject("safetyPlanShareContacts", mapOf("contacts" to friends.map {
             mapOf("uid" to it.uid, "friendshipId" to it.friendshipId, "name" to it.username)
-        })).getJSONObject("plan"))
+        })).getJSONObject("plan")))
 
     /**
      * Returns only the organization accounts that may open media attached to this user's plan.

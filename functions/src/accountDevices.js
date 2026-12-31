@@ -16,6 +16,10 @@ const ID = /^[A-Za-z0-9_-]{16,64}$/;
 
 const logins = (uid) => deviceAccount(uid).collection("devices");
 const keys = (uid) => deviceAccount(uid).collection("keys");
+// The server's sign-in check compares a sign-in with these. Both times are whole seconds from Firebase.
+const SAME_SIGN_IN_S = 10;
+const sameSignIn = (times, at) => Array.isArray(times) && times.some((time) => Math.abs(time - at) <= SAME_SIGN_IN_S);
+const withSignIn = (times, at) => [...(times || []), at].slice(-10);
 const millis = (value) => (typeof value?.toMillis === "function" ? value.toMillis() : 0);
 const isNew = (row) => row.get("status") === "new";
 const directoryRows = async (uid) => (await db.collection("messageDirectory").where("uid", "==", uid).get()).docs;
@@ -78,7 +82,7 @@ async function ensureBaseline(uid, joiningKey = "") {
 
 // Records one sign-in and links it to the chat key and push registrations of the same device.
 // `hasEarlierKey` is only asked for a new device. noticeDue says that the account still has to be warned about it.
-async function recordLogin(uid, deviceId, platform, details, hasEarlierKey = async () => false) {
+async function recordLogin(uid, deviceId, platform, details, hasEarlierKey = async () => false, authTime = 0) {
   await ensureBaseline(uid);
   const earlierKey = !(await logins(uid).doc(deviceId).get()).exists && await hasEarlierKey();
   return db.runTransaction(async (transaction) => {
@@ -102,9 +106,25 @@ async function recordLogin(uid, deviceId, platform, details, hasEarlierKey = asy
     transaction.set(logins(uid).doc(deviceId), {
       uid, deviceId, platform, status, ...link,
       lastSeenAt: FieldValue.serverTimestamp(),
+      ...(authTime && !sameSignIn(current?.get("authTimes"), authTime)
+        ? {authTimes: withSignIn(current?.get("authTimes"), authTime)} : {}),
       ...(current ? {} : {firstSeenAt: FieldValue.serverTimestamp(), ...(noticeDue ? {noticeDue} : {})}),
     }, {merge: true});
     return {knownDevice: Boolean(current), noticeDue};
+  });
+}
+
+// A device that is already on record has signed in again, for example to confirm the password. An unknown device ID
+// changes nothing.
+async function noteSignIn(request) {
+  const deviceId = optionalId(request.data?.deviceId);
+  const authTime = request.auth.token?.auth_time;
+  if (!deviceId || !Number.isFinite(authTime)) return;
+  const reference = logins(request.auth.uid).doc(deviceId);
+  await db.runTransaction(async (transaction) => {
+    const row = await transaction.get(reference);
+    if (!row.exists || sameSignIn(row.get("authTimes"), authTime)) return;
+    transaction.update(reference, {authTimes: withSignIn(row.get("authTimes"), authTime)});
   });
 }
 
@@ -195,6 +215,7 @@ function selfAndTarget(devices, data) {
 exports.accountDevices = onCall({enforceAppCheck: true}, async (request) => {
   const uid = await requireCurrentSession(request);
   await ensureBaseline(uid);
+  await noteSignIn(request);
   const devices = await readDevices(uid);
   const self = devices.find((device) => device.loginId && device.loginId === request.data?.deviceId);
   const answered = self?.row.get("answered") || [];
@@ -277,6 +298,7 @@ exports.accountDeviceRemove = onCall({enforceAppCheck: true, timeoutSeconds: 120
   if (!(Date.now() - passwordAt <= RECENT_PASSWORD_MS)) {
     throw new HttpsError("failed-precondition", "Enter your password again.", {reason: "password-required"});
   }
+  await noteSignIn(request);
   const {self, target} = selfAndTarget(await readDevices(uid), request.data);
   // Access ends first. If a later step fails the entry stays listed, and removing it again finishes the work.
   await endAccountSessions(uid, {organization: ORGANIZATION_ROLES.includes(request.auth.token?.role)});
@@ -296,4 +318,5 @@ exports.accountDeviceKeyWritten = onDocumentWritten(
 exports.accountMainKeyWritten = onDocumentWritten(
   {document: "messageDirectory/{username}", retry: true}, mainChatKeyWritten);
 
+Object.defineProperty(exports, "signInRecords", {value: {logins, sameSignIn, withSignIn}});
 exports._test = {chatKeyId, deviceDetails, recordLogin};

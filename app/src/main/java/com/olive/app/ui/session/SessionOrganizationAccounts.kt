@@ -184,6 +184,15 @@ internal class OrganizationAccounts(private val runtime: SessionRuntime) {
                     )
                     return
                 }
+                val organization = value.role == AccountRole.STAFF || value.role == AccountRole.ADMIN
+                if (organization != InputPolicy.reservedUsername(value.username)) {
+                    failInput(
+                        runtime.application.getString(
+                            if (organization) R.string.err_username_prefix_required else R.string.err_username_reserved
+                        )
+                    )
+                    return
+                }
                 if (!InputPolicy.passwordExcludesUsername(value.password, value.username)) {
                     failInput(runtime.application.getString(R.string.password_excludes_username))
                     return

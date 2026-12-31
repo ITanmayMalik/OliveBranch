@@ -6,6 +6,7 @@ import { ThemePullChain } from "../../../components/AppearanceSettings";
 import { pinLockRemainingMs } from "../../../services/AccountService";
 import { validPin } from "../../../domain/DomainModels";
 import { useSession } from "../../../session/SessionProvider";
+import LockedSos from "./LockedSos";
 import { PinLock, PinPad, PinPlaces } from "./PinSetup";
 
 const LEAVES = 12;
@@ -177,6 +178,7 @@ export default function BrowserPinGate({ appLock }: { appLock?: { onSignOut: () 
     <main id="main" ref={page} className="access-page pin-page private-shell">
       <header className="access-header" data-settings-header="true">
         <div className="access-header-actions">
+          {!appLock && session.cloudMode && uid && <LockedSos uid={uid} />}
           {!appLock && <Button variant="exit floating-quick-exit" onClick={session.quickExit}>
             <LogOut size={17} aria-hidden="true" /> Quick Exit
           </Button>}

@@ -1,6 +1,7 @@
 // Shows the daily digest cover.
 package com.olive.app.ui.covers.news
 
+import com.olive.app.ui.covers.coverSosTaps
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -278,6 +279,7 @@ internal fun NewsCover(
                     onRefresh = if (tab == "Today") ({ refresh++ }) else null,
                     refreshEnabled = !loading,
                     edition = if (tab == "Today") ({ NewsScopeToggle(scope, { scope = it }) }) else null,
+                    sos = Modifier.coverSosTaps(session),
                 )
             },
             bottomBar = {

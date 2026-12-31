@@ -871,6 +871,11 @@ export default function AdminPortal() {
                 <option value="ADMIN">Administrator</option>
               </select>
             </label>
+            <p className="field-help">
+              {createRole === "STAFF" || createRole === "ADMIN"
+                ? "Staff and administrator usernames must start with org_."
+                : "Usernames starting with org_ are reserved for staff and administrators."}
+            </p>
             <Field label="Full name" name="fullName" maxLength={120} />
             <BirthdayField />
             {createRole === "STAFF" || createRole === "ADMIN" ? (

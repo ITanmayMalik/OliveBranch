@@ -5,6 +5,9 @@ const { createHash } = require("node:crypto");
 const ROLES = new Set(["USER", "SAFE_CONTACT", "STAFF", "ADMIN"]);
 const USERNAME = /^(?=.*[a-z])[a-z0-9_]{8,24}$/;
 const EXISTING_USERNAME = /^[a-z0-9_]{4,24}$/;
+// Only staff and admin accounts may be created with this prefix, so public sign-up never has to say whether such a
+// name is taken. Older staff accounts without it keep working.
+const ORGANIZATION_PREFIX = "org_";
 const PASSWORD = /^(?=.*\p{L})(?=.*\p{N})(?=.*[^\p{L}\p{N}\s]).{8,24}$/u;
 const PROTECTED_USERNAMES = new Set([
   "demoadmin",
@@ -56,6 +59,18 @@ function normalizedUsername(value) {
     );
   }
   return username;
+}
+
+// Refuses a new username that does not fit its account type. The answer depends only on what was typed.
+function requireUsernameForRole(username, role) {
+  const organization = role === "STAFF" || role === "ADMIN";
+  if (organization === username.startsWith(ORGANIZATION_PREFIX)) return;
+  throw new HttpsError(
+    "invalid-argument",
+    organization ?
+      `Staff and Admin usernames must start with ${ORGANIZATION_PREFIX}.` :
+      `Usernames starting with ${ORGANIZATION_PREFIX} are reserved for organization accounts.`,
+  );
 }
 
 // Accepts the shorter username rules used by accounts created before the current policy.
@@ -203,6 +218,8 @@ module.exports = {
   text,
   normalizedUsername,
   normalizedExistingUsername,
+  requireUsernameForRole,
+  ORGANIZATION_PREFIX,
   normalizedRole,
   signInEmail,
   organizationEmailKey,

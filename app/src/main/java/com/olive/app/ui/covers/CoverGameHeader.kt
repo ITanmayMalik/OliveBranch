@@ -44,6 +44,7 @@ import com.olive.app.ui.shared.OliveIconButton as IconButton
  * It has no spoken label or action: a screen reader reads a plain heading, and its users open the olive in Settings.
  *
  * @param tag Start of the test tags, such as "park".
+ * @param sos The hidden SOS gesture, on pages where the name has no double tap.
  * @param onDoubleTap Runs after a double tap on the name, or null when a double tap does nothing.
  * @param extra More buttons, placed before Settings.
  */
@@ -56,6 +57,7 @@ internal fun CoverGameHeader(
     onBack: (() -> Unit)?,
     onDoubleTap: (() -> Unit)?,
     onSettings: () -> Unit,
+    sos: Modifier = Modifier,
     extra: @Composable RowScope.() -> Unit = {},
 ) {
     val open by rememberUpdatedState(onDoubleTap)
@@ -72,7 +74,7 @@ internal fun CoverGameHeader(
                 Modifier.heightIn(min = 48.dp).pointerInput(opens) {
                     // A hold is swallowed, so letting go after one never counts as a tap.
                     if (opens) detectTapGestures(onDoubleTap = { open?.invoke() }, onLongPress = {})
-                },
+                }.then(if (onDoubleTap == null) sos else Modifier),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(

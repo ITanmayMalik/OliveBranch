@@ -288,6 +288,38 @@ export async function sendEmergency(material: EmergencyMaterial): Promise<SosSta
   return state.last!;
 }
 
+export const SOS_CANCEL_MS = 5_000;
+
+// Raises an alert from the PIN screen, where there is no profile or notes. A new one waits a moment so it can be
+// taken back; the returned function does that. An unsent one is joined and tried at once, and returns nothing.
+export async function raiseLockedEmergency(uid: string): Promise<(() => Promise<boolean>) | undefined> {
+  const state = account(uid);
+  const saved = await load(uid);
+  state.tries = 0;
+  if (saved && saved.alert !== "sent" && !saved.refused && !expired(saved)) {
+    void run(uid);
+    return undefined;
+  }
+  const { id } = await begin(uid);
+  const timer = setTimeout(async () => {
+    await run(uid);
+    // The alert had already been dealt with, so the person's new request needs its own.
+    if (closed.has(id)) {
+      await begin(uid);
+      await run(uid);
+    }
+  }, SOS_CANCEL_MS);
+  return async () => {
+    const current = await load(uid);
+    if (current?.id !== id || current.attempted || current.alert === "sent") return false;
+    clearTimeout(timer);
+    await remove(uid);
+    state.last = null;
+    publish(uid);
+    return true;
+  };
+}
+
 // "Try again" and "Send now": the person asked, so the age limit is restarted.
 export async function retryEmergency(uid: string) {
   account(uid).tries = 0;

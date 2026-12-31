@@ -772,6 +772,16 @@ object InputPolicy {
     fun validUsername(value: String) =
         username(value).matches(Regex("[a-z0-9_]{8,24}")) && usernameHasLetter(value)
 
+    /** New staff and admin usernames start with this, and nobody else's may. The server enforces it. */
+    const val ORGANIZATION_USERNAME_PREFIX = "org_"
+
+    /**
+     * Says whether a username is reserved for staff and admin accounts.
+     *
+     * @return True when the normalized username starts with the organization prefix.
+     */
+    fun reservedUsername(value: String) = username(value).startsWith(ORGANIZATION_USERNAME_PREFIX)
+
     /**
      * Existing accounts created under the former four-character minimum remain able to sign in.
      *

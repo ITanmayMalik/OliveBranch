@@ -6,10 +6,10 @@ const mocks = vi.hoisted(() => ({
   phase: "safe", role: "USER", devices: [] as unknown[], listError: null as unknown,
   confirm: vi.fn(async (_id: string) => {}), remove: vi.fn(async (_id: string, _password: string) => {}),
   closed: vi.fn(async () => false), signOut: vi.fn(async () => {}),
-  reconnect: vi.fn(async (_password: string) => {}), changed: null as null | (() => void),
+  reconnect: vi.fn(async (_password: string) => {}), change: vi.fn(async (_current: string, _next: string) => {}), changed: null as null | (() => void),
 }));
 vi.mock("../../services/AccountService", () => ({
-  accounts: { identity: { uid: "u1" } },
+  accounts: { identity: { uid: "u1" }, changePassword: (current: string, next: string) => mocks.change(current, next) },
   observeAccountChanges: async (_uid: string, onChange: () => void) => { mocks.changed = onChange; return () => {}; },
 }));
 vi.mock("../../services/AccountDevicesService", () => {
@@ -23,7 +23,7 @@ vi.mock("../../services/AccountDevicesService", () => {
   };
 });
 vi.mock("../../session/SessionProvider", () => ({
-  useSession: () => ({ cloudMode: true, phase: mocks.phase, profile: { role: mocks.role }, signOut: mocks.signOut }),
+  useSession: () => ({ cloudMode: true, phase: mocks.phase, profile: { role: mocks.role, username: "amy_user" }, signOut: mocks.signOut, record: async () => {} }),
 }));
 
 import { SignedOutError } from "../../services/AccountDevicesService";
@@ -39,6 +39,7 @@ beforeEach(() => {
   mocks.confirm.mockReset().mockResolvedValue(undefined); mocks.remove.mockReset().mockResolvedValue(undefined);
   mocks.closed.mockReset().mockResolvedValue(false); mocks.signOut.mockReset().mockResolvedValue(undefined);
   mocks.reconnect.mockReset().mockResolvedValue(undefined);
+  mocks.change.mockReset().mockResolvedValue(undefined);
 });
 afterEach(cleanup);
 const enterPassword = () => fireEvent.change(screen.getByLabelText("Account password"), { target: { value: "Pass123!" } });
@@ -116,5 +117,34 @@ describe("account devices on the web", () => {
     render(<NewDeviceWarning />);
     await waitFor(() => expect(mocks.signOut).toHaveBeenCalledTimes(1));
     expect(screen.queryByText("Sign in again")).toBeNull();
+  });
+
+  const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it("offers a password change after a removal, and can be declined", async () => {
+    const notice = vi.fn();
+    render(<AccountDevicesPanel onNotice={notice} />);
+    fireEvent.click(await screen.findByLabelText("Remove Browser 2"));
+    enterPassword();
+    fireEvent.click(screen.getByText("Remove device"));
+    expect(await screen.findByText("Change your password?")).toBeTruthy();
+    fireEvent.click(screen.getByText("Not now"));
+    expect(screen.queryByText("Change your password?")).toBeNull();
+    expect(mocks.change).not.toHaveBeenCalled();
+  });
+
+  it("offers a password change to someone who was signed out by another device", async () => {
+    mocks.listError = { code: "functions/unauthenticated" };
+    render(<NewDeviceWarning />);
+    await screen.findByText("Sign in again");
+    enterPassword();
+    fireEvent.click(screen.getByText("Sign in"));
+    expect(await screen.findByText(/did not remove a device yourself/)).toBeTruthy();
+    fill("Current password", "Pass123!");
+    fill("New password", "Newer456!");
+    fill("Confirm new password", "Newer456!");
+    fireEvent.click(screen.getByText("Change password"));
+    await waitFor(() => expect(mocks.change).toHaveBeenCalledWith("Pass123!", "Newer456!"));
+    expect(await screen.findByText("Password updated.")).toBeTruthy();
   });
 });

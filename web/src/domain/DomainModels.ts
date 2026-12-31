@@ -195,6 +195,9 @@ export const normalizeUsername = (v: string) => v.trim().toLowerCase();
 // Account sign-in: Validates a username. It requires 8–24 lowercase letters, numbers, or underscores and at least one letter.
 export const validUsername = (v: string) =>
   /^(?=.*[a-z])[a-z0-9_]{8,24}$/.test(normalizeUsername(v));
+// Account sign-in: New staff and admin usernames start with this, and nobody else's may. The server enforces it.
+export const ORGANIZATION_USERNAME_PREFIX = "org_";
+export const reservedUsername = (v: string) => normalizeUsername(v).startsWith(ORGANIZATION_USERNAME_PREFIX);
 // Account sign-in: Validates a password. It checks the length and requires a letter, number, and special character.
 export const validPassword = (v: string) =>
   v.length >= 8 &&

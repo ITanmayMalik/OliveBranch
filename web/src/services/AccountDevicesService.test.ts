@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   user: null as null | { uid: string; email: string; getIdToken: () => Promise<string> },
   signIn: vi.fn(async (..._args: unknown[]) => ({})),
   reauth: vi.fn(async (..._args: unknown[]) => ({})),
+  tokenChanged: null as null | ((user: unknown) => void),
 }));
 vi.mock("./AccountService", () => ({
   accounts: { get identity() { return { uid: "u1", username: "one", role: "USER" }; } },
@@ -28,10 +29,11 @@ vi.mock("firebase/functions", () => ({
 vi.mock("firebase/auth", () => ({
   signInWithEmailAndPassword: (...args: unknown[]) => mocks.signIn(...args),
   reauthenticateWithCredential: (...args: unknown[]) => mocks.reauth(...args),
+  onIdTokenChanged: (_auth: unknown, listener: (user: unknown) => void) => { mocks.tokenChanged = listener; },
   EmailAuthProvider: { credential: (email: string, password: string) => ({ email, password }) },
 }));
 
-import { accountClosed, browserName, listDevices, recordThisBrowser, removeDevice, SignedOutError } from "./AccountDevicesService";
+import { accountClosed, browserName, listDevices, recordThisBrowser, removeDevice, SignedOutError, watchNewSignIns } from "./AccountDevicesService";
 
 const fail = (code: string) => Object.assign(new Error(code), { code });
 const names = () => mocks.calls.map((call) => call.name);
@@ -43,6 +45,17 @@ beforeEach(() => {
 });
 
 describe("account devices", () => {
+  it("reports each new sign-in once, not each token refresh", async () => {
+    await watchNewSignIns();
+    const user = (at: number) => ({ getIdTokenResult: async () => ({ claims: { auth_time: at } }) });
+    for (const at of [100, 100, 200]) {
+      mocks.tokenChanged?.(user(at));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    mocks.tokenChanged?.(null);
+    expect(names()).toEqual(["accountDevices", "accountDevices"]);
+  });
+
   it("knows a removed account, but not while this browser removes a device itself", async () => {
     expect(await accountClosed()).toBe(false);
     for (const code of ["auth/user-disabled", "auth/user-not-found", "auth/user-token-expired"]) {

@@ -7,6 +7,7 @@ const {auth, db} = adminClient;
 const {roleFromUser} = require("./accountPolicy");
 const {ORGANIZATION_ROLES, deviceAccount, endAccountSessions} = require("./accountSessions");
 const {releaseWork, holdWork} = require("./accountDeletion").internal;
+const {handOverAdminWork} = require("./adminHandover");
 const {invalidate} = require("./syncInvalidations");
 const {deleteOldAttempts} = require("./organizationSignIn");
 
@@ -68,6 +69,8 @@ async function sweepRemovedStaff() {
     try {
       if (reason === "disabled" && await canBeRestored(uid)) reason = "held";
       if (reason && saved?.get("reason") !== reason) await takeAccess(uid, reason, row.get("role"));
+      // Work that no other admin could take yet moves as soon as one can.
+      else if (reason === "held" && row.get("role") === "ADMIN") await handOverAdminWork(uid);
       // An entry of a deletion that is still running belongs to that deletion.
       else if (!reason && saved && saved.get("reason") !== "deleted") await saved.ref.delete();
     } catch (error) {

@@ -1,7 +1,7 @@
 // Admins: lets admins list and manage organization accounts.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {auth, db, bucket, FieldValue} = require("./firebaseAdminClient");
-const {text, normalizedUsername, normalizedRole, validEmail, validPassword, signInEmail, isTemporaryEmail, profileComplete, defaultProfile, roleFromUser, protectedAccount} = require("./accountPolicy");
+const {text, normalizedUsername, normalizedRole, validEmail, validPassword, signInEmail, isTemporaryEmail, profileComplete, defaultProfile, roleFromUser, protectedAccount, requireUsernameForRole} = require("./accountPolicy");
 const {writeProfile, saveOrganizationLogin, requireAdmin, usernameExistsGlobally, listEveryUser} = require("./accountStorage");
 
 // Reads a Firestore aggregate so dashboard totals never download the matching documents.
@@ -109,6 +109,7 @@ exports.adminCreateAccount = onCall({enforceAppCheck: true}, async (request) => 
   const username = normalizedUsername(input.username);
   const role = normalizedRole(input.role);
   const password = String(input.password || "");
+  requireUsernameForRole(username, role);
   if (!validPassword(password, username)) throw new HttpsError("invalid-argument", "Temporary password must use 8–24 characters with a letter, number, and special character and must not contain the username.");
   // An admin may choose an organization login alias only while creating the account.
   const requestedAlias = role === "STAFF" || role === "ADMIN" ? text(input.email, 254) : "";

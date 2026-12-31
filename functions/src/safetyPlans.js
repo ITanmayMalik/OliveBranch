@@ -5,6 +5,7 @@ const {accountUsername} = require("./accountUsername");
 const {roleFromUser, text} = require("./accountPolicy");
 const {mergeFields} = require("./safetyPlanPolicy");
 const {mergeChecklist} = require("./safetyChecklistMerge");
+const {publishedDetails} = require("./sealedSection");
 const {safetyCaller, planReference, canEdit, canRead} = require("./safetyPlanAccess");
 const {accessLog} = require("./safetyPlanAccessLog");
 const {repairPlanTicket} = require("./supportTicketRepair");
@@ -35,7 +36,7 @@ exports.safetyPlanSync = onCall({enforceAppCheck: true, invoker: "public"}, asyn
             !resolvedConflicts[change.key]?.includes(change.mutationId)) {
           pendingConflicts[change.key] = {
             value: conflictValues[change.key] || change.value, mutationId: change.mutationId,
-            baseValue: fields[change.key].value,
+            baseValue: fields[change.key].value, ...publishedDetails(change),
           };
         }
       }
@@ -57,7 +58,9 @@ exports.safetyPlanSync = onCall({enforceAppCheck: true, invoker: "public"}, asyn
           fields[resolution.key]?.revision !== resolution.revision || typeof resolution.useIncoming !== "boolean") {
         throw new HttpsError("aborted", "The conflict changed. Review the latest versions.");
       }
+      const {attachmentIds, empty} = proposal;
       if (resolution.useIncoming) fields[resolution.key] = {
+        ...(attachmentIds ? {attachmentIds} : {}), ...(empty ? {empty} : {}),
         value: proposal.value, mutationId: proposal.mutationId, revision: resolution.revision + 1,
       };
       resolvedConflicts[resolution.key] = [...(resolvedConflicts[resolution.key] || []), proposal.mutationId].slice(-8);

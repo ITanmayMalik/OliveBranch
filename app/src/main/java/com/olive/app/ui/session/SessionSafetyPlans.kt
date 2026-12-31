@@ -287,7 +287,7 @@ internal class SessionSafetyPlans(
                             if (!current(actor, ownerUid, token)) return@launch
                             // Keep unsent local edits while refreshing every section changed on another device.
                             val updated = withContext(Dispatchers.IO) {
-                                writes.withLock { store.mergeRemote(actor, remote) }
+                                com.olive.app.data.safety.openSafetyPlan(remote).let { writes.withLock { store.mergeRemote(actor, it) } }
                             }
                             if (current(actor, ownerUid, token)) {
                                 plan = mergeVisibleSafetyPlan(plan, updated, actor)
@@ -353,7 +353,7 @@ internal class SessionSafetyPlans(
         val old = plan ?: return
         if (!authorized() || runtime.state.accountRole == AccountRole.SAFE_CONTACT || key !in SAFETY_FIELD_KEYS || value.length > 4000) return
         val field = old.fields[key] ?: return
-        if (field.value == value || uiStateSnapshot.organization.emergencyUntil > 0L) return
+        if (field.sealed || field.value == value || uiStateSnapshot.organization.emergencyUntil > 0L) return
         val edited = field.edit(value, safetyWriterId, runtime.coverAccountId.orEmpty())
         plan = old.copy(fields = old.fields + (key to edited))
         if (organization.handles()) organization.send()
@@ -369,7 +369,7 @@ internal class SessionSafetyPlans(
     fun resolve(key: String, keepMine: Boolean) {
         val old = plan ?: return
         if (runtime.state.accountRole != AccountRole.USER) return
-        val field = old.fields[key] ?: return
+        val field = old.fields[key]?.takeUnless { it.sealed } ?: return
         val proposal = old.pendingConflicts[key]
         if (field.conflictRevision == null && proposal != null) {
             val actor = runtime.coverAccountId ?: return

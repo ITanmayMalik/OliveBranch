@@ -1,7 +1,7 @@
 // All signed-in roles: the account's devices in Settings, and the warning when a new one joins.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Field, Modal, shakeFormElement } from "../../components/SharedComponents";
-import { friendlyError } from "../../domain/DomainModels";
+import { friendlyError, newEvent, passwordExcludesUsername, validPassword } from "../../domain/DomainModels";
 import { accounts, observeAccountChanges } from "../../services/AccountService";
 import {
   accountClosed, confirmDevice, listDevices, onDevicesChanged, reconnect, removeDevice, sessionEnded, SignedOutError, type AccountDevice,
@@ -98,12 +98,56 @@ function RemoveDevice({ device, onClose }: { device: AccountDevice | null; onClo
 }
 
 const REMOVED = "Device removed. If it was not yours, change your password now.";
+const AFTER_REMOVAL = "If that device was not yours, whoever used it may know your password.";
+const AFTER_SIGN_OUT = "You are signed in again. If you did not remove a device yourself, someone else may know your password.";
+
+/** Offered after a removal. The device can come back until the password is changed. */
+function ChangePassword({ intro, onClose }: { intro: string; onClose: (changed: boolean) => void }) {
+  const s = useSession();
+  const [error, setError] = useState("");
+  const [working, setWorking] = useState(false);
+  return (
+    <Modal title="Change your password?" onClose={working ? undefined : () => onClose(false)}>
+      <p>{intro}</p>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          const next = String(data.get("next"));
+          if (!validPassword(next) || !passwordExcludesUsername(next, s.profile?.username ?? "") || next !== data.get("confirmation")) {
+            setError("Use matching 8–24 character passwords with a letter, number, and special character (without your username).");
+            return;
+          }
+          setError("");
+          setWorking(true);
+          void accounts.changePassword(String(data.get("current")), next)
+            .then(async () => {
+              await s.record("settings", newEvent("Changed account password")).catch(() => undefined);
+              onClose(true);
+            })
+            .catch((failure: unknown) => setError(friendlyError(failure)))
+            .finally(() => setWorking(false));
+        }}
+      >
+        <Field label="Current password" name="current" type="password" autoComplete="current-password" disabled={working} required />
+        <Field label="New password" name="next" type="password" autoComplete="new-password" disabled={working} required maxLength={24} />
+        <Field label="Confirm new password" name="confirmation" type="password" autoComplete="new-password" disabled={working} required maxLength={24} />
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <div className="modal-actions">
+          <Button type="submit" disabled={working}>{working ? "Working…" : "Change password"}</Button>
+          <Button type="button" variant="quiet" disabled={working} onClick={() => onClose(false)}>Not now</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
 /** Every device on the account. */
 export function AccountDevicesPanel({ onNotice }: { onNotice: (notice: string) => void }) {
   const [devices, setDevices] = useState<AccountDevice[] | null>(null);
   const [error, setError] = useState("");
   const [removing, setRemoving] = useState<AccountDevice | null>(null);
+  const [offerPassword, setOfferPassword] = useState(false);
   const refresh = useCallback(() => {
     setError("");
     listDevices().then(setDevices, () => setError("Your devices could not be loaded. Check your connection."));
@@ -148,7 +192,15 @@ export function AccountDevicesPanel({ onNotice }: { onNotice: (notice: string) =
       {removing && (
         <RemoveDevice device={removing} onClose={(removed) => {
           setRemoving(null);
-          if (removed) onNotice(REMOVED);
+          if (!removed) return;
+          onNotice(REMOVED);
+          setOfferPassword(true);
+        }} />
+      )}
+      {offerPassword && (
+        <ChangePassword intro={AFTER_REMOVAL} onClose={(changed) => {
+          setOfferPassword(false);
+          if (changed) onNotice("Password updated.");
         }} />
       )}
     </div>
@@ -164,6 +216,7 @@ export function NewDeviceWarning() {
   const [removing, setRemoving] = useState<AccountDevice | null>(null);
   const [ended, setEnded] = useState(false);
   const [message, setMessage] = useState("");
+  const [offerPassword, setOfferPassword] = useState("");
   const organization = s.phase === "portal";
   const signOut = useRef(s.signOut);
   signOut.current = s.signOut;
@@ -200,6 +253,7 @@ export function NewDeviceWarning() {
       setRemoving(null);
       setEnded(false);
       setMessage("");
+      setOfferPassword("");
     };
   }, [open, uid, organization]);
   if (!open) return null;
@@ -225,13 +279,26 @@ export function NewDeviceWarning() {
         </section>
       )}
       {message && <p className="status-banner device-warning" role="status">{message}</p>}
-      {ended && !removing && <RemoveDevice device={null} onClose={() => setEnded(false)} />}
+      {ended && !removing && (
+        // This dialog closes only once this browser is signed in again.
+        <RemoveDevice device={null} onClose={() => {
+          setEnded(false);
+          setOfferPassword(AFTER_SIGN_OUT);
+        }} />
+      )}
+      {offerPassword && (
+        <ChangePassword intro={offerPassword} onClose={(changed) => {
+          setOfferPassword("");
+          if (changed) setMessage("Password updated.");
+        }} />
+      )}
       {removing && (
         <RemoveDevice device={removing} onClose={(removed) => {
           setRemoving(null);
           if (removed) {
             setWaiting((old) => old.filter((item) => item.id !== removing.id));
             setMessage(REMOVED);
+            setOfferPassword(AFTER_REMOVAL);
           }
         }} />
       )}

@@ -38,6 +38,11 @@ internal class SessionAccountDevices(private val runtime: SessionRuntime) {
     var removing by mutableStateOf<AccountDevice?>(null)
     var removed by mutableStateOf(false)
         private set
+    /** This phone signed in again after something done elsewhere ended its session. */
+    var signedBackIn by mutableStateOf(false)
+        private set
+    /** The person accepted the offer to change the password. */
+    var changingPassword by mutableStateOf(false)
     private var later by mutableStateOf(emptySet<String>())
     var signInLater by mutableStateOf(false)
         private set
@@ -61,6 +66,8 @@ internal class SessionAccountDevices(private val runtime: SessionRuntime) {
         error = null
         removing = null
         removed = false
+        signedBackIn = false
+        changingPassword = false
         later = emptySet()
         signInLater = false
     }
@@ -122,6 +129,7 @@ internal class SessionAccountDevices(private val runtime: SessionRuntime) {
 
     fun closeNotice() {
         removed = false
+        signedBackIn = false
     }
 
     /** The person says that the new device is theirs. */
@@ -172,6 +180,7 @@ internal class SessionAccountDevices(private val runtime: SessionRuntime) {
         )
         ThisDevice.setReconnectNeeded(runtime.application, null)
         removed = lostWhileRemoving == true
+        signedBackIn = lostWhileRemoving == null
         needsSignIn = false
         lostWhileRemoving = null
         resume(uid)

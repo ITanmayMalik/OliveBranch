@@ -33,4 +33,6 @@
     <string name="devices_signed_out_unsure">ربما لم تكتمل الإزالة، وتعذّر على هذا الهاتف تسجيل الدخول من جديد.</string>
     <string name="devices_signed_out_effect">إلى أن تسجّل الدخول، قد لا يرسل التطبيق رسائل أو نداء استغاثة من هذا الهاتف.</string>
     <string name="devices_sign_in">تسجيل الدخول</string>
+    <string name="devices_not_now">ليس الآن</string>
+    <string name="devices_signed_back_in">تم تسجيل دخولك مجددًا. إذا لم تُزل جهازًا بنفسك، فقد يعرف شخص آخر كلمة مرورك. غيّرها الآن.</string>
 </resources>

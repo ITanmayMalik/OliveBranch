@@ -92,6 +92,9 @@ export const pendingRecovery = {
 export async function firebase() {
   cloud ??= await import("./FirebaseClient");
   await cloud.authReady;
+  if (cloudMode) {
+    void import("./AccountDevicesService").then((devices) => devices.watchNewSignIns()).catch(() => undefined);
+  }
   return cloud;
 }
 // Older versions stored a check value of the phone's secret word in the account. The server deletes it.

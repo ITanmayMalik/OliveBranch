@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.account.AccountDevice
 import com.olive.app.data.account.AccountRole
+import com.olive.app.security.InputPolicy
 import com.olive.app.ui.session.SessionAccountDevices
 import com.olive.app.ui.shared.OliveSpace
 import com.olive.app.ui.users.shared.navigation.Field
@@ -142,12 +143,23 @@ internal fun AccountDeviceDialogs(session: SessionViewModel) {
             state, stringResource(R.string.devices_remove_title, deviceName(removing)), stringResource(R.string.devices_remove),
             stringResource(R.string.cancel), { state.removing = null }, { state.remove(removing, it) },
         ) { RemoveDeviceText(session.accountRole) }
-        state.removed -> AlertDialog(
+        state.changingPassword -> ChangePasswordDialog(session)
+        state.removed || state.signedBackIn -> AlertDialog(
             onDismissRequest = state::closeNotice,
             title = { Text(stringResource(R.string.devices_title)) },
-            text = { Text(stringResource(R.string.devices_removed)) },
+            text = {
+                Text(stringResource(if (state.removed) R.string.devices_removed else R.string.devices_signed_back_in))
+            },
             confirmButton = {
-                Button(onClick = state::closeNotice, Modifier.heightIn(min = 48.dp)) { Text(stringResource(android.R.string.ok)) }
+                Button(
+                    onClick = { state.closeNotice(); state.changingPassword = true },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("devices_change_password"),
+                ) { Text(stringResource(R.string.change_password)) }
+            },
+            dismissButton = {
+                TextButton(onClick = state::closeNotice, Modifier.heightIn(min = 48.dp).testTag("devices_not_now")) {
+                    Text(stringResource(R.string.devices_not_now))
+                }
             },
         )
         question != null -> AlertDialog(
@@ -177,6 +189,63 @@ internal fun AccountDeviceDialogs(session: SessionViewModel) {
             },
         )
     }
+}
+
+/** Changes the password from the notice. The session reports the result as it does in Settings. */
+@Composable
+private fun ChangePasswordDialog(session: SessionViewModel) {
+    val state = session.runtime.accountDevices
+    val username = session.runtime.state.coverUsername
+    var current by remember { mutableStateOf("") }
+    var new by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    val valid = InputPolicy.validAccountPassword(new, username)
+    AlertDialog(
+        onDismissRequest = { state.changingPassword = false },
+        title = { Text(stringResource(R.string.change_password)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
+                Field(
+                    label = stringResource(R.string.current_password), value = current, tag = "devices_current_password",
+                    secret = true, showSecretToggle = true,
+                ) { current = it.take(128) }
+                Field(
+                    label = stringResource(R.string.new_password), value = new, tag = "devices_new_password",
+                    secret = true, showSecretToggle = true,
+                ) { new = it.take(24) }
+                if (new.isNotEmpty() && !valid) Text(
+                    stringResource(
+                        if (InputPolicy.passwordExcludesUsername(new, username))
+                            R.string.ui_use_8_24_characters_with_a_letter_number_and_special_character
+                        else R.string.password_excludes_username
+                    ),
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Field(
+                    label = stringResource(R.string.confirm_new_password), value = confirmation,
+                    tag = "devices_confirm_password", secret = true, showSecretToggle = true,
+                ) { confirmation = it.take(24) }
+                if (confirmation.isNotEmpty() && confirmation != new) Text(
+                    stringResource(R.string.the_new_passwords_do_not_match), color = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    state.changingPassword = false
+                    session.changePassword(current, new, confirmation)
+                },
+                enabled = current.isNotEmpty() && valid && confirmation == new && !session.busy,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("devices_change_password_confirm"),
+            ) { Text(stringResource(R.string.change_password)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { state.changingPassword = false }, Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
 
 /** What a removal does and does not do, said before it happens. */

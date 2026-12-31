@@ -74,6 +74,7 @@ module.exports = function fixture(overrides = {}) {
     },
     "firebase-functions/v2/https": {onCall: (...args) => args.at(-1), HttpsError},
     "firebase-functions/v2/scheduler": {onSchedule: (...args) => args.at(-1)},
+    "firebase-functions/v2/identity": {beforeUserSignedIn: (...args) => args.at(-1)},
     "firebase-functions/params": {
       defineSecret: name => ({value: () => params[name] ?? process.env[name] ?? ""}),
       defineString: (name, opts = {}) => ({value: () => params[name] ?? process.env[name] ?? opts.default ?? ""}),

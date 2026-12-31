@@ -4,11 +4,13 @@ import { emptyProfile } from "../domain/DomainModels";
 import {
   discardEmergency,
   observeEmergency,
+  raiseLockedEmergency,
   resetPendingEmergencies,
   resumeEmergency,
   resumeSavedEmergencies,
   retryEmergency,
   sendEmergency,
+  SOS_CANCEL_MS,
   SOS_AUTO_SEND_LIMIT_MS,
   type SosStatus,
 } from "./PendingEmergency";
@@ -213,5 +215,32 @@ describe("pending emergency alerts", () => {
   it("still sends when browser storage fails", async () => {
     mocks.brokenStore = true;
     expect(await sendEmergency(material())).toMatchObject({ alert: "sent" });
+  });
+});
+
+describe("an alert raised from the PIN screen", () => {
+  const starts = () => mocks.callable.mock.calls.filter(([name]) => name === "emergencyStart");
+
+  it("waits a moment, then sends without the profile or notes", async () => {
+    await raiseLockedEmergency("one");
+    expect(starts()).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(SOS_CANCEL_MS);
+    expect(starts()).toHaveLength(1);
+    expect(mocks.upload).not.toHaveBeenCalled();
+  });
+
+  it("can be taken back before it is sent", async () => {
+    const cancel = await raiseLockedEmergency("one");
+    expect(await cancel!()).toBe(true);
+    await vi.advanceTimersByTimeAsync(SOS_CANCEL_MS * 2);
+    expect(starts()).toHaveLength(0);
+    expect(mocks.rows.has("pending-emergency:one")).toBe(false);
+  });
+
+  it("joins an unsent alert at once and offers no cancel", async () => {
+    await raiseLockedEmergency("one");
+    expect(await raiseLockedEmergency("one")).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(starts()).toHaveLength(1);
   });
 });

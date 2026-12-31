@@ -29,13 +29,13 @@ test("failed public creation rolls back only the account made by that operation"
 });
 test("admins create organization accounts with aliases and roll back failed profile writes", async () => {
   const f = fixture(), api = f.load("adminAccounts"); f.setCaller({uid: "admin", role: "ADMIN"});
-  const created = await api.adminCreateAccount({data: {...data, role: "STAFF", email: "fixture@example.invalid", fullName: "Test Staff", dob: "1990-01-01"}});
+  const created = await api.adminCreateAccount({data: {...data, username: "org_fixture", role: "STAFF", email: "fixture@example.invalid", fullName: "Test Staff", dob: "1990-01-01"}});
   assert.equal(created.email, "fixture@example.invalid");
   assert.equal(f.users.get(created.uid).customClaims.role, "STAFF");
-  assert.equal(f.records.get("accountDirectory/fixture_user").loginAlias, "fixture@example.invalid");
+  assert.equal(f.records.get("accountDirectory/org_fixture").loginAlias, "fixture@example.invalid");
   const broken = fixture(); broken.setCaller({uid: "admin", role: "ADMIN"});
   broken.services["./accountStorage"].writeProfile = async () => {throw new Error("storage unavailable");};
-  await assert.rejects(broken.load("adminAccounts").adminCreateAccount({data: {...data, username: "another_fixture"}}), /storage unavailable/);
+  await assert.rejects(broken.load("adminAccounts").adminCreateAccount({data: {...data, role: "STAFF", username: "org_another"}}), /storage unavailable/);
   assert.equal(broken.users.size, 0);
   assert.equal(f.users.size, 1);
   f.setCaller({uid: "user", role: "USER"});
@@ -45,21 +45,41 @@ test("managed accounts accept external login emails or a username-only login", a
   const f = fixture(), api = f.load("adminAccounts");
   f.setCaller({uid: "admin", role: "ADMIN"});
   const custom = await api.adminCreateAccount({
-    data: {...data, username: "external_admin", role: "ADMIN", email: " Team+Olive@Example.com "},
+    data: {...data, username: "org_external", role: "ADMIN", email: " Team+Olive@Example.com "},
   });
   assert.equal(custom.email, "team+olive@example.com");
   assert.equal(f.users.get(custom.uid).customClaims.role, "ADMIN");
 
   const usernameOnly = await api.adminCreateAccount({
-    data: {...data, username: "username_staff", role: "STAFF"},
+    data: {...data, username: "org_username", role: "STAFF"},
   });
-  assert.equal(usernameOnly.email, "username_staff@staff.olive.invalid");
+  assert.equal(usernameOnly.email, "org_username@staff.olive.invalid");
   assert.equal(f.profiles.get(usernameOnly.uid).email, "");
-  assert.equal(f.records.get("accountDirectory/username_staff").loginAlias, usernameOnly.email);
+  assert.equal(f.records.get("accountDirectory/org_username").loginAlias, usernameOnly.email);
 
   await assert.rejects(api.adminCreateAccount({
-    data: {...data, username: "invalid_admin", role: "ADMIN", email: "without-a-domain"},
+    data: {...data, username: "org_invalid", role: "ADMIN", email: "without-a-domain"},
   }), {code: "invalid-argument"});
+});
+
+test("the organization prefix is refused to the public and required for staff and admins", async () => {
+  const f = fixture(), api = f.load("publicAccounts"), admin = f.load("adminAccounts");
+  f.records.set("accountDirectory/org_taken1", {uid: "staff", username: "org_taken1", role: "STAFF"});
+  const answers = [];
+  for (const username of ["org_taken1", " ORG_Unused1 "]) {
+    for (const role of ["USER", "SAFE_CONTACT"]) {
+      await assert.rejects(api.createPublicAccount({data: {...data, username, role}}), (error) => {
+        answers.push(`${error.code} ${error.message}`); return true;
+      });
+    }
+  }
+  assert.deepEqual([...new Set(answers)], ["invalid-argument Usernames starting with org_ are reserved for organization accounts."]);
+  f.setCaller({uid: "admin", role: "ADMIN"});
+  for (const role of ["STAFF", "ADMIN"]) {
+    await assert.rejects(admin.adminCreateAccount({data: {...data, username: "plain_name", role}}), {code: "invalid-argument"});
+  }
+  await assert.rejects(admin.adminCreateAccount({data: {...data, username: "org_person"}}), {code: "invalid-argument"});
+  assert.equal(f.users.size, 0);
 });
 
 test("admin summaries and workloads count active and completed tickets without downloading profile files", async () => {
