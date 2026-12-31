@@ -2,6 +2,7 @@
 import { accountKeysetSession, firebase } from "./AccountService";
 import { encryptionSwitches } from "./EncryptionSwitches";
 import { mergeChecklist } from "./SafetyChecklistMerge";
+import { openSealed } from "./SafetyPlanSeal";
 import { loadReaders, readerUids, sealedChange, sealedFor, type PlanReader } from "./SafetyPlanSealing";
 import { openPlan, type SafetyField, type SafetyPlan } from "./SafetyPlanOpening";
 
@@ -18,7 +19,7 @@ type SyncResult = {
   plan: SafetyPlan;
   conflicts: string[];
   conflictValues?: Record<string, string>;
-  /** Owner only: the readable text of sections whose encrypted copy no device has checked yet. */
+  /** Owner only, when asked for: the readable text the server still keeps for encrypted sections. */
   readableCopies?: Record<string, { value: string; revision: number }>;
 };
 export type SaveResult = Pick<SyncResult, "plan" | "conflicts" | "conflictValues">;
@@ -41,6 +42,16 @@ async function encryptPlansOn() {
 
 async function signedIn() {
   return (await firebase()).auth.currentUser?.uid ?? "";
+}
+
+// Opened on this device before it is uploaded, so text that cannot be read here never replaces text that can.
+async function checkedChange(ownerUid: string, key: string, text: string, readers: PlanReader[]) {
+  const change = await sealedChange(ownerUid, key, text, readers);
+  const viewer = await signedIn();
+  if (await openSealed(ownerUid, key, change.value, viewer, accountKeysetSession.current(viewer)) !== text) {
+    throw new Error(lockedSectionMessage);
+  }
+  return change;
 }
 
 // Only the owner turns a readable section into an encrypted one, and only when every reader can still open it.
@@ -83,13 +94,16 @@ export async function savePlanSection(
   let text = value;
   for (let attempt = 0; ; attempt++) {
     const result = await request({
-      ...await sealedChange(plan.ownerUid, key, text, readers), revision: expected, deviceMerges: true, ...writer(),
+      ...await checkedChange(plan.ownerUid, key, text, readers), revision: expected, deviceMerges: true, ...writer(),
     });
     const opened = await openPlan(result.plan);
     if (!result.conflicts.includes(key)) return { plan: opened, conflicts: [] };
     const theirs = opened.fields[key];
     if (!theirs || theirs.locked) throw new Error(lockedSectionMessage);
-    const merged = mergeChecklist(base, text, theirs.value);
+    // A conversion or a new reader changes only the revision. The edit then applies as it is, free text too.
+    const merged = theirs.value === base
+      ? { localValue: text, remoteValue: text, conflicted: false }
+      : mergeChecklist(base, text, theirs.value);
     if (merged && !merged.conflicted && attempt < MERGE_ATTEMPTS) {
       text = merged.localValue;
       base = theirs.value;
@@ -102,7 +116,7 @@ export async function savePlanSection(
       // What did not collide is saved. The owner then chooses between the two versions of the rest.
       if (merged && merged.remoteValue !== theirs.value) {
         const saved = await request({
-          ...await sealedChange(plan.ownerUid, key, merged.remoteValue, readers),
+          ...await checkedChange(plan.ownerUid, key, merged.remoteValue, readers),
           revision: theirs.revision, deviceMerges: true, ...writer(),
         });
         return { plan: await openPlan(saved.plan), ...conflict };
@@ -111,7 +125,7 @@ export async function savePlanSection(
     }
     // Staff leave a proposal for the owner. An older revision makes the server keep it beside the current text.
     const proposed = await request({
-      ...await sealedChange(plan.ownerUid, key, mine, readers),
+      ...await checkedChange(plan.ownerUid, key, mine, readers),
       revision: Math.max(theirs.revision - 1, 0), mutationId: crypto.randomUUID(),
     });
     return { plan: await openPlan(proposed.plan), ...conflict };
@@ -160,7 +174,7 @@ async function keepSealed(plan: SafetyPlan): Promise<SafetyPlan | null> {
     // A change of readers gets a new key. What a removed reader already saw cannot be taken back.
     if (field.sealed ? sealedFor(field.stored ?? "", readers) : !convert) continue;
     changes.push({
-      key, ...await sealedChange(plan.ownerUid, key, field.value, readers),
+      key, ...await checkedChange(plan.ownerUid, key, field.value, readers),
       revision: field.revision, mutationId: crypto.randomUUID(), deviceMerges: true,
     });
   }
@@ -168,16 +182,18 @@ async function keepSealed(plan: SafetyPlan): Promise<SafetyPlan | null> {
     lastSeen = signature;
     return null;
   }
-  const result = await sync({ ownerUid: plan.ownerUid, defaults: {}, changes, readableCopies: true });
+  if (changes.length) await sync({ ownerUid: plan.ownerUid, defaults: {}, changes });
+  // Downloaded again by a second request, opened here, and compared with the readable text where that is still the
+  // same version. Nothing is recorded as checked unless this succeeds, and it is safe to repeat.
+  const result = await sync({ ownerUid: plan.ownerUid, defaults: {}, changes: [], readableCopies: true });
   const opened = await openPlan(result.plan);
-  checkedOwners.add(viewer);
-  // Downloaded and opened again here, and compared with the readable text where that is still the same version.
   const verified = Object.entries(result.readableCopies ?? {}).flatMap(([key, copy]) => {
     const field = opened.fields[key];
     return field?.sealed && !field.locked && (field.revision !== copy.revision || field.value === copy.value)
       ? [{ key, revision: field.revision }] : [];
   });
   if (verified.length) await sync({ ownerUid: plan.ownerUid, verified });
+  checkedOwners.add(viewer);
   lastSeen = signature;
   return opened;
 }

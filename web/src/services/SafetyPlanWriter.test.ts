@@ -112,6 +112,50 @@ describe("encrypting plan sections", () => {
     expect(record.fields[key].value).toBe(list(row("a", "Edited")));
   });
 
+  it("records nothing as checked when the uploaded copy differs, and tries again after a failure", async () => {
+    const plan = await view();
+    const serve = mocks.call.getMockImplementation()!;
+    mocks.call.mockImplementation((name: string, data: any) => {
+      if (data.verified) throw new Error("offline");
+      return serve(name, data);
+    });
+    expect(await writer.keepPlanSealed(plan)).toBeNull();
+    mocks.call.mockImplementation((name: string, data: any) => {
+      const result = serve(name, data);
+      if (result.readableCopies) result.readableCopies[key].value = list(row("a", "Something else"));
+      return result;
+    });
+    sent = [];
+    await writer.keepPlanSealed(await view());
+    expect(sent).toHaveLength(1);
+    expect(sent[0].readableCopies).toBe(true);
+    mocks.call.mockImplementation(serve);
+    sent = [];
+    record.fields[key].revision = 2;
+    await (await otherDevice()).keepPlanSealed(await view());
+    expect(sent.at(-1)).toEqual({ ownerUid: "owner", verified: [{ key, revision: 2 }] });
+  });
+
+  it("uploads nothing that this device cannot open again", async () => {
+    const real = mocks.directories.get("owner")!;
+    mocks.directories.set("owner", { ...mocks.directories.get("friend"), ownerUid: "owner" });
+    try {
+      expect(await writer.keepPlanSealed(await view())).toBeNull();
+      expect(sent).toEqual([]);
+    } finally {
+      mocks.directories.set("owner", real);
+    }
+  });
+
+  it("applies an edit made while a free text section was being encrypted", async () => {
+    record.fields[key].value = "Free text";
+    const stale = await view();
+    await (await otherDevice()).keepPlanSealed(await view());
+    const result = await writer.savePlanSection(stale, key, "Newer free text");
+    expect(result.conflicts).toEqual([]);
+    expect(await read("owner")).toBe("Newer free text");
+  });
+
   it("wraps a new key when a reader is assigned or removed", async () => {
     await writer.keepPlanSealed(await view());
     const first = record.fields[key].value;
