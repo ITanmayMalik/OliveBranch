@@ -2,7 +2,40 @@
 
 Goal (owner decision): the server cannot read safety plans or the private parts of profiles, including the abuser's name and the home address. Locations stay readable so SOS and staff maps keep working.
 
-Status: map and plan. Only one preparatory step is in the code: Android and web now keep an `encryptedPrivate` profile field when they save. Nothing writes it yet. No data, rules or functions have changed. Plans and profiles are still readable by the server.
+Status: preparation and safety-plan readers only. **Nothing writes encrypted data, so plans and profiles are still readable by the server.** The Android changes have not been compiled or run here. No rules changed and nothing is deployed.
+
+## Owner decisions
+
+1. No standing admin reading. The phone shares a copy of the plan with admins only when SOS is pressed.
+2. Assigned staff still read and edit.
+3. Encrypt everything about the abuser and the situation, including names, addresses, affected people, trusted contacts, questionnaire answers and the old and new values of these in activity history. City stays readable.
+4. Recovery is set up automatically with the account password, as for notes.
+
+SOS must never wait for or fail because of encryption or sharing. Readable copies are removed only after verified decryption, after 30 days, with the cleanup switch off by default.
+
+## Built
+
+- Section format: `web/src/services/SafetyPlanSeal.ts` and `SafetyPlanSeal.kt`, with the shared fixture `app/src/test/resources/safety-plan-seal-v1.json`. A sealed field value is `{"oliveSealed":1,"payload":base64(IV and AES-GCM text),"keys":{uid: account-keyset wrapper}}`, bound to the owner and section.
+- Server: sealed values may be up to 32000 characters and are never merged or parsed. Documents sections publish `attachmentIds` for file grants. Older sections publish `empty`. Readable text never replaces sealed text; it is returned as a conflict.
+- Android and web readers: open a sealed section with the account keys and show it read only. One that cannot be opened is marked, never shown as empty and never written over. Android keeps opened text in its encrypted store.
+
+Deploy order: Functions, then Android, then web.
+
+## Choices made until the owner says otherwise
+
+- Today's admin emergency reading stays until SOS sharing exists.
+- Plan owner and safe contact display names stay readable, and an emergency read still returns the owner's name. Decision 3 may require changing this.
+- The admin form keeps its abuser and situation inputs.
+- An account without password recovery stays on readable data.
+
+## Not built
+
+In this order. None of the writers may ship before the Android readers are widely installed.
+
+1. SOS sharing of a plan copy to admins, queued separately from the alert. Then remove standing admin reading. It must ship before any plan is sealed, or admins lose emergency reading.
+2. Profile readers and writers for `encryptedPrivate`, and questionnaire answers. Encrypt activity history values.
+3. Plan writers on both platforms: wrapping to each reader, re-wrapping on assignment and sharing, client-side merging (web has none), publishing `attachmentIds` and `empty`, and resolving conflicts in sealed sections.
+4. Verified conversion, the 30 day receipts and cleanup (switch off), then refusing readable writes.
 
 ## Who reads safety plans today
 
@@ -80,19 +113,8 @@ For each account: encrypt on the owner's device, upload, download again, decrypt
 
 After a waiting period with confirmed recovery and reads on the new format, remove the readable fields, readable history values and old object versions. A server cannot check the content, so removal relies on the recorded verification. Then block readable writes in rules and functions. A rollback keeps the readers.
 
-## Questions for the owner
+## Still open
 
-Work stops before envelope readers, writers and any plan change until these are answered.
-
-1. **Who can read a plan in an emergency?** Today any admin can, after giving a reason, even if never assigned. With encryption someone must already hold a key.
-   - a. Wrap every plan to every admin. Keeps today's behavior. Admins could technically decrypt at any time, and new admins need a phone to re-wrap for them.
-   - b. Wrap to a separate emergency key held by trusted admins or split between two. Stronger, needs key custody and rotation.
-   - c. The person's phone shares a copy when they raise SOS. Fails if the phone is taken, broken or cannot finish the upload.
-   - d. No emergency reading of plans. Simplest and most private.
-2. **Staff and admin editing.** Should an assigned staff member still read and edit the plan? If yes, the owner's device wraps the key to them on assignment, and they cannot open the plan until that device has been online.
-3. **Server "cannot read" strength.** The server hands out the public keys that devices wrap to, and serves the web app. Is it enough that stored data is unreadable, or must key substitution also be detected?
-4. **Which profile fields** beyond the abuser's name and address: situation, affected people, trusted contacts and their addresses, the safety plan questionnaire (abuse types, immigration status)? May city stay readable?
-5. **Admin-created accounts.** The admin form collects the abuser's name and situation. Remove those inputs?
-6. **No recovery path.** May an account skip encryption, or is setup required? Forgetting every secret would lose the data for good. Offer a printed recovery code?
-7. **Plan names.** Should `ownerName` still be shown to an admin in an emergency?
-8. **Removal timing.** How long to keep readable copies, and what are the bucket's versioning and soft-delete settings?
+- Must a substituted public key be detected, or is it enough that stored data is unreadable?
+- Offer a printed recovery code?
+- Bucket versioning and soft-delete settings.
