@@ -47,7 +47,7 @@ Status key: IMPLEMENTED = code path exists; PARTIAL = exists but not wired end t
 | Email to admins ("An alert needs a response"; see `emergencyResponse.js`) | backend | IMPLEMENTED (needs email secrets) | `functions/src/emailNotifications.js:575-578` (`emailOnEmergencyCreated`) | |
 | Admin Emergency response screen (active/resolved list, PDF, live location) | admin screen | IMPLEMENTED | `ui/users/admin/AdminEmergencyResponse.kt:92`; `ui/users/admin/AdminDashboard.kt:108` (`AdminPage.Emergencies`) | |
 | Live location sharing to admins | feature | IMPLEMENTED, NEEDS FIREBASE | `location/AdminLocationService` (`location/` package); `ui/users/user/location/UserLocationScreen.kt`; `data/location/LocationSharingRepository.kt` | |
-| Admin mark resolved / reopen | feature | IMPLEMENTED | `functions/src/emergencyReports.js:134-135`; `ui/session/SessionOrganizationAccounts.kt:729` | |
+| Admin mark resolved / reopen | feature | IMPLEMENTED | `functions/src/emergencyReports.js:134-135`; `ui/session/SessionEmergencyResponse.kt:76` | |
 | Safe Contact receives emergency alerts | feature | NOT IMPLEMENTED (no code path; recipients are ADMIN only) | `functions/src/emergencyReports.js:30-60` | |
 | Staff help request (human support, not emergency) | feature | IMPLEMENTED | `ui/users/user/dashboard/UserDashboard.kt:139-162`; `functions/src/safetyPlanAccess.js:25` | |
 | Hotlines directory (user-initiated dialer, `ACTION_DIAL`) | feature | IMPLEMENTED; no automatic dialling; no 911 call or SMS in code | `data/safety/HotlineDirectory.kt`; `ui/users/user/dashboard/UserSupportResources.kt:428-442`; `ui/users/user/location/UserLocationScreen.kt:337` | |
