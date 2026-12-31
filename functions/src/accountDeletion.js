@@ -524,7 +524,7 @@ exports.accountLockState = onCall({enforceAppCheck: true, invoker: "public"}, as
 });
 
 // Lets an admin delete one non-protected account. It is locked now and erased after the wait. An erasure that
-// already started, or an account whose sign-in is already gone, is finished at once.
+// already started can be retried even if its sign-in is gone.
 exports.adminDeleteAccount = onCall({
   enforceAppCheck: true, secrets: [...mediaTickets.objectStore.secrets], timeoutSeconds: 540,
 }, async (request) => {
@@ -558,6 +558,11 @@ exports.adminDeleteAccount = onCall({
   const role = target ? roleFromUser(target) : rows.docs[0]?.get("role") || saved?.role || "USER";
   const underway = Boolean(saved?.startedAt || saved?.erasing);
   try {
+    if (!target && !underway) {
+      // A missing sign-in alone is not evidence that erasure was approved and the wait elapsed.
+      if (saved?.eraseAt) return {deleted: false, scheduled: true, uid, eraseAt: saved.eraseAt};
+      throw new HttpsError("failed-precondition", "The sign-in is missing. Restore it before scheduling deletion.");
+    }
     if (target && !underway) {
       const eraseAt = await scheduleDeletion(uid, {target, usernames, role, callerUid: caller.uid, saved});
       return {deleted: false, scheduled: true, uid, eraseAt};

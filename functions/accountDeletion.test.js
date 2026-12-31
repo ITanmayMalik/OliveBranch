@@ -315,6 +315,19 @@ test("a deletion locks the account at once and erases it only after 7 days", asy
   assert.equal(f.records.has("accountDirectory/target_name"), false);
 });
 
+test("losing the sign-in cannot skip the waiting period or start an immediate erasure", async () => {
+  const f = setup();
+  const user = f.users.get("target");
+  f.users.delete("target");
+  await assert.rejects(f.request(), {code: "failed-precondition"});
+  f.users.set("target", user);
+  const scheduled = await f.request();
+  f.users.delete("target");
+  assert.deepEqual(await f.request(), scheduled);
+  assert.equal(f.records.has("accountDirectory/target_name"), true);
+  assert.equal(f.records.get("accountDeletions/target").startedAt, undefined);
+});
+
 test("a restored account is unlocked and never erased", async () => {
   const f = setup("STAFF");
   await f.request();

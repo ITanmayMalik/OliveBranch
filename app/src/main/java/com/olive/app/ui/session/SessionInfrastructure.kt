@@ -347,6 +347,12 @@ internal class DeviceLockRequest internal constructor(
     @androidx.annotation.StringRes val subtitleRes: Int? = null,
 ) {
     internal val result = CompletableDeferred<Cipher?>()
+    var onBiometricRejected: (() -> Unit)? = null
+
+    fun biometricRejected() {
+        if (result.isActive) onBiometricRejected?.invoke()
+    }
+
     /**
      * Completes the device lock request.
      */
@@ -406,11 +412,16 @@ internal class SessionDeviceAccess(private val runtime: SessionRuntime) {
                     return@runOperation
                 }
                 val request = DeviceLockRequest(challenge, settingsChange = trigger != null)
+                var historyJob = entryJob
                 if (!enroll && trigger == null && entryId != null) {
+                    // A biometric rejection leaves the prompt open. Keep writes in order even on immediate success.
+                    request.onBiometricRejected = {
+                        historyJob = recordFailedAttempt(uid, entryId, historyJob)
+                    }
                     // Leaving the app cancels this operation, so a closed prompt is recorded on its own.
                     request.result.invokeOnCompletion {
                         if (request.result.isCancelled || request.result.getCompleted() != null) return@invokeOnCompletion
-                        recordClosedPrompt(uid, entryId, entryJob)
+                        recordFailedAttempt(uid, entryId, historyJob)
                     }
                 }
                 deviceLockRequest = request
@@ -432,7 +443,7 @@ internal class SessionDeviceAccess(private val runtime: SessionRuntime) {
                         settings.saveVerifiedTrigger(device!!, trigger, token)
                     } else {
                         withContext(Dispatchers.IO) {
-                            entryJob?.join()
+                            historyJob?.join()
                             entryId?.let { store.recordDeviceLockAttempt(uid, it, true) }
                         }
                         if (current(token, expectedScreen, uid, false) && version == pinChallengeVersion) {
@@ -440,6 +451,8 @@ internal class SessionDeviceAccess(private val runtime: SessionRuntime) {
                         }
                     }
                 } finally {
+                    // A timeout can cancel await before Android delivers a terminal callback.
+                    request.complete(null)
                     if (deviceLockRequest === request) deviceLockRequest = null
                     challenge.close()
                 }
@@ -448,7 +461,7 @@ internal class SessionDeviceAccess(private val runtime: SessionRuntime) {
     }
 
     /** Adds a closed or rejected phone lock prompt to the history of the entry that opened it. */
-    private fun recordClosedPrompt(uid: String, entryId: String, entryJob: Job?): Unit = with(runtime) {
+    private fun recordFailedAttempt(uid: String, entryId: String, entryJob: Job?): Job = with(runtime) {
         scope.launch(Dispatchers.IO) {
             runCatching {
                 entryJob?.join()

@@ -69,6 +69,9 @@ export default function Activity() {
               <p>
                 {row.area ?? row.lastResult}
               </p>
+              {category === "triggers" && (row.phoneLockDismissals ?? 0) > 0 && (
+                <p>Failed or cancelled phone unlock attempts: {row.phoneLockDismissals}</p>
+              )}
               {row.changes?.map((change) => (
                 <p key={change.field}>
                   {change.field}: {change.before || "Empty"} →{" "}

@@ -57,10 +57,10 @@
 /* Beside its neighbours, not on a row of its own. */
 .safe-shell .form-grid > .birthday-field { grid-column: auto; }
 @media (min-width: 40rem) {
-  :root .organization-settings .birthday-field { grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr); column-gap: var(--space-16); }
-  :root .organization-settings .birthday-field > legend { margin: 0; }
-  .organization-settings .birthday-field > :is(.birthday-trigger, .birthday-clear) { grid-area: 1 / 2; }
-  .organization-settings .birthday-field > .error { grid-column: 2; }
+  :root .staff-account-settings .birthday-field { grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr); column-gap: var(--space-16); }
+  :root .staff-account-settings .birthday-field > legend { margin: 0; }
+  .staff-account-settings .birthday-field > :is(.birthday-trigger, .birthday-clear) { grid-area: 1 / 2; }
+  .staff-account-settings .birthday-field > .error { grid-column: 2; }
 }
 
 /* Panel. The sign-up page is outside the safe app, so the panel brings the same colours along. */

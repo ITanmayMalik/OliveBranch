@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="phone_lock_closed">Solicitudes de bloqueo cerradas sin desbloquear: %1$d</string>
+    <string name="phone_lock_closed">Intentos de desbloqueo del teléfono fallidos o cancelados: %1$d</string>
 </resources>
