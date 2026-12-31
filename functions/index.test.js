@@ -123,7 +123,7 @@ test("deployment keeps the existing callable endpoint names", () => {
     "conversationRemoveParticipant", "conversationLeave", "conversationRequestStaff", "staffShift", "conversationStaffChoice", "syncStaffShiftNotices", "assignSupportQueue", "supportQueueSweep", "conversationPrepareKeys", "conversationPrepareKeyChange", "supportTicketsPrepare", "staffSupportClose", "nutritionFoodSearch", "pinGuardSet", "pinGuardCheck",
     "syncSafetyPlanInvalidation", "syncMediaInvalidation", "syncConversationInvalidation",
     "syncConversationDeviceKeyInvalidation", "syncAccountInvalidation",
-    "emailOnFriendInviteClaimed", "emailOnLiveLocationSession", "checkExpiringLocationShares",
+    "emailOnFriendInviteClaimed", "emailOnLiveLocationSession", "chatKeyArchive", "checkExpiringLocationShares",
     "emailOnConversationUpdated", "emailOnSafetyPlanUpdated", "emailOnAppRelease",
     "emailOnEmergencyCreated", "recordDeviceSignIn", "accountDevices", "accountDeviceConfirm", "accountDeviceRemove",
     "accountDeviceKeyWritten", "accountMainKeyWritten", "checkIn", "checkInSweep", "liveLocationExpiry",
