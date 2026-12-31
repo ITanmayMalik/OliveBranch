@@ -264,4 +264,21 @@ describe("an alert raised from the PIN screen", () => {
     await vi.advanceTimersByTimeAsync(120_000);
     expect(onSent).toHaveBeenCalledOnce();
   });
+
+  it("sends a new alert when tapping again joins one already resolved, even on a later retry", async () => {
+    const resolved = async () => ({ data: { closed: true } });
+    mocks.callable.mockImplementationOnce(lost).mockImplementationOnce(lost)
+      .mockImplementationOnce(resolved).mockImplementation(reply);
+    const onSent = vi.fn();
+    await raiseLockedEmergency("one");
+    await vi.advanceTimersByTimeAsync(0);
+    const id = stored()!.id;
+    await raiseLockedEmergency("one", onSent);
+    await vi.advanceTimersByTimeAsync(120_000);
+    const ids = starts().map((call) => (call[1] as { id: string }).id);
+    expect(ids.slice(0, 3)).toEqual([id, id, id]);
+    expect(ids).toHaveLength(4);
+    expect(ids[3]).not.toBe(id);
+    expect(onSent).toHaveBeenCalledOnce();
+  });
 });

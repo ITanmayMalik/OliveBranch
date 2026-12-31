@@ -168,7 +168,19 @@ internal class EmergencyAlertWorker @JvmOverloads constructor(
         if (result is EmergencySendResult.Confirmed && KEY_FROM_WIDGET in inputData.keyValueMap) {
             CoverSosSignal.sent(applicationContext, inputData.getBoolean(KEY_FROM_WIDGET, false))
         }
+        // The person pressed again and joined an alert that administrators had already resolved, so nobody was told.
+        // A new alert never counts as pressed again, so this cannot repeat by itself.
+        if (result is EmergencySendResult.Closed && alert.requestedAt > alert.firstAttemptAt) raiseAgain(alert.ownerUid)
         return if (result is EmergencySendResult.Waiting) Result.retry() else Result.success()
+    }
+
+    private suspend fun raiseAgain(ownerUid: String) {
+        val fromWidget = if (KEY_FROM_WIDGET in inputData.keyValueMap) inputData.getBoolean(KEY_FROM_WIDGET, false) else null
+        val saved = runCatching {
+            // Saved and queued first, so it is still sent if this process ends now.
+            enqueue(applicationContext, sender.begin(ownerUid).id, restart = true, fromWidget = fromWidget)
+        }.isSuccess
+        if (!saved) sender.send(PendingEmergency(UUID.randomUUID().toString(), ownerUid, System.currentTimeMillis()), saved = false)
     }
 
     companion object {

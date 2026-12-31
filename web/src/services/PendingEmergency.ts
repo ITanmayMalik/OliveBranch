@@ -17,6 +17,8 @@ export interface PendingEmergency {
   // True once a request may have reached the server, so it cannot be called "not sent".
   attempted: boolean;
   refused?: boolean;
+  // The person tapped the PIN screen's leaf again while this was unsent.
+  again?: boolean;
   adminCount?: number;
   location: "pending" | "sent" | "unavailable" | "failed";
   pdf: "pending" | "sent" | "failed";
@@ -210,8 +212,15 @@ async function attempt(uid: string, id: string, manual: boolean, given?: Emergen
     if (step.closed) {
       closed.add(id);
       state.last = null;
+      const { again } = state.record ?? {};
       await remove(uid);
-      return publish(uid);
+      publish(uid);
+      // The new tap joined an alert that was already dealt with, so it needs its own.
+      if (again) {
+        await begin(uid);
+        void run(uid);
+      }
+      return;
     }
     const patch: Partial<PendingEmergency> = {};
     if (step.alert === "sent") Object.assign(patch, { alert: "sent", adminCount: step.adminCount });
@@ -308,6 +317,8 @@ export async function raiseLockedEmergency(uid: string, onSent?: () => void): Pr
   state.tries = 0;
   if (saved && saved.alert !== "sent" && !saved.refused && !expired(saved)) {
     state.onSent = onSent;
+    await update(uid, saved.id, { again: true });
+    // An attempt already under way has read the flag or will; otherwise this starts one at once.
     void run(uid);
     return;
   }

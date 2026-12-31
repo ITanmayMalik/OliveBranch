@@ -94,12 +94,7 @@ class CoverSosTest {
         val alert = fixture.sender.begin("owner")
         var shakes = 0
         val listening = launch(start = CoroutineStart.UNDISPATCHED) { CoverSosSignal.accepted.collect { shakes++ } }
-        val parameters = mock(WorkerParameters::class.java)
-        `when`(parameters.inputData).thenReturn(
-            Data.Builder().putString(EmergencyAlertWorker.KEY_ID, alert.id)
-                .putBoolean(EmergencyAlertWorker.KEY_FROM_WIDGET, false).build(),
-        )
-        EmergencyAlertWorker(app, parameters, fixture.sender).doWork()
+        send(alert.id)
         yield()
         listening.cancel()
         shakes
@@ -115,5 +110,46 @@ class CoverSosTest {
         fixture.answer = { EmergencyAlertFixture.failure(FirebaseFunctionsException.Code.UNAVAILABLE) }
 
         assertEquals(0, shakesAfterSending())
+    }
+
+    /** The background send of an alert raised from a cover. */
+    private suspend fun send(id: String) {
+        val parameters = mock(WorkerParameters::class.java)
+        `when`(parameters.inputData).thenReturn(
+            Data.Builder().putString(EmergencyAlertWorker.KEY_ID, id)
+                .putBoolean(EmergencyAlertWorker.KEY_FROM_WIDGET, false).build(),
+        )
+        EmergencyAlertWorker(app, parameters, fixture.sender).doWork()
+    }
+
+    @Test
+    fun tapsThatJoinAResolvedAlertSendANewOneAtOnce() = runBlocking {
+        raise()
+        val old = fixture.store.all("owner").single().id
+        fixture.clock += 60_000
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(60))
+        raise()
+        fixture.answer = { EmergencyAlertFixture.success(mapOf("closed" to true)) }
+        val before = queued().size
+
+        send(old)
+
+        val next = fixture.store.all("owner").single()
+        assertNotEquals(old, next.id)
+        assertEquals(listOf(ExistingWorkPolicy.REPLACE to 0L), queued().drop(before))
+        fixture.answer = { EmergencyAlertFixture.success(mapOf("adminCount" to 2)) }
+        send(next.id)
+        assertEquals(listOf(old, next.id), fixture.sentIds)
+    }
+
+    @Test
+    fun aResolvedAlertNobodyPressedAgainIsNotRepeated() = runBlocking {
+        raise()
+        fixture.answer = { EmergencyAlertFixture.success(mapOf("closed" to true)) }
+
+        send(fixture.store.all("owner").single().id)
+
+        assertEquals(emptyList<Any>(), fixture.store.all("owner"))
+        assertEquals(1, queued().size)
     }
 }
