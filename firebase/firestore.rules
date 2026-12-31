@@ -565,10 +565,11 @@ service cloud.firestore {
       function readerDeviceKeysAreOwn() {
         let after = request.resource.data.get('deviceWrappedKeys', {}).keys();
         let added = after.removeAll(resource.data.get('deviceWrappedKeys', {}).keys());
-        let own = request.auth.uid + '--[^,]*';
+        // A device ID is URL-safe base64. Without (?s), a line break in a stored key would stop the count from matching.
+        let own = request.auth.uid + '--[A-Za-z0-9_-]{1,128}';
         return added.size() == 0
           || (added.join(',').matches('^' + own + '(,' + own + ')*$')
-            && !(',' + after.join(',')).matches('.*(,' + request.auth.uid + '--.*){11}'));
+            && !(',' + after.join(',')).matches('(?s).*(,' + request.auth.uid + '--.*){11}'));
       }
       allow read: if signedIn() && request.auth.uid in resource.data.allowedUsers;
       allow create: if signedIn() && request.auth.uid == request.resource.data.ownerUid
