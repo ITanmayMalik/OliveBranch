@@ -41,6 +41,8 @@
     <string name="err_account_type">This account is a different type. Go back and choose its account type, then sign in.</string>
     <string name="err_username_new">Use 8–24 letters, numbers or underscores, with at least 1 letter.</string>
     <string name="err_username_existing">Check the username. It has 4–24 letters, numbers or underscores.</string>
+    <string name="err_username_reserved">Usernames starting with org_ are reserved for organization accounts.</string>
+    <string name="err_username_prefix_required">Staff and Admin usernames must start with org_.</string>
     <string name="err_email_login">Check the email address. It looks like name@example.com.</string>
     <string name="err_password_missing">Enter your password.</string>
     <string name="err_current_password">Your current password is not right. Check it, then try again.</string>

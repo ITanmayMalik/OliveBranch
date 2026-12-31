@@ -569,6 +569,11 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
             )
             return false
         }
+        if (create && InputPolicy.reservedUsername(username)) {
+            state.credentialFieldError = CredentialFieldError.InvalidUsername
+            state.failInput(runtime.application.getString(R.string.err_username_reserved))
+            return false
+        }
         if (create && !InputPolicy.passwordExcludesUsername(password, username)) {
             state.failInput(runtime.application.getString(R.string.password_excludes_username))
             return false

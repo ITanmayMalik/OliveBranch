@@ -16,6 +16,7 @@ import {
 import {
   normalizeUsername,
   passwordExcludesUsername,
+  reservedUsername,
   validUsername,
   validPassword,
   type Role,
@@ -78,7 +79,7 @@ export function AuthPage({
   const name = normalizeUsername(typed.username);
   const matching = typed.confirmation !== "" && typed.confirmation === typed.password;
   const filled = create
-    ? [validUsername(typed.username), validPassword(typed.password) && passwordExcludesUsername(typed.password, typed.username), matching]
+    ? [validUsername(typed.username) && !reservedUsername(typed.username), validPassword(typed.password) && passwordExcludesUsername(typed.password, typed.username), matching]
     : [name.length >= 4, typed.password !== ""];
   const renewingPin = session.path === "/account/link";
   // The same number of steps as the setup pages that follow.
@@ -109,6 +110,7 @@ export function AuthPage({
         ["8–24 characters", name.length >= 8 && name.length <= 24],
         ["Letters, numbers or _", /^[a-z0-9_]+$/.test(name)],
         ["At least 1 letter", /[a-z]/.test(name)],
+        ["Does not start with org_", !reservedUsername(name)],
       ]} />}
     </>
   );
@@ -124,6 +126,10 @@ export function AuthPage({
             throw new Error(
               "Use 8–24 lowercase letters, numbers, or underscores.",
             );
+          }
+          if (create && reservedUsername(username)) {
+            shakeNamedFields(form, ["username"]);
+            throw new Error("Usernames starting with org_ are reserved for organization accounts.");
           }
           if (create && !passwordExcludesUsername(password, username)) {
             shakeNamedFields(form, ["password"]);

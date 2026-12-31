@@ -15,6 +15,7 @@
     "simulate-load-test-locations": "node scripts/simulate-load-test-locations.js",
     "delete-load-test-accounts": "node scripts/delete-load-test-accounts.js",
     "backfill-account-directory-summaries": "node scripts/backfill-account-directory-summaries.js",
+    "rename-staff-usernames": "node scripts/rename-staff-usernames.js",
     "purge-plaintext-ocr": "node scripts/purgePlaintextOcr.js",
     "publish-android-release": "node --trace-warnings scripts/publish-android-release.js"
   },

@@ -41,6 +41,8 @@
     <string name="err_account_type">هذا الحساب من نوع آخر. ارجع واختر نوع الحساب الصحيح ثم سجّل الدخول.</string>
     <string name="err_username_new">استخدم من 8 إلى 24 حرفاً أو رقماً أو شرطة سفلية، مع حرف واحد على الأقل.</string>
     <string name="err_username_existing">تحقق من اسم المستخدم. يتكون من 4 إلى 24 حرفاً أو رقماً أو شرطة سفلية.</string>
+    <string name="err_username_reserved">أسماء المستخدمين التي تبدأ بـ org_ محجوزة لحسابات المؤسسة.</string>
+    <string name="err_username_prefix_required">يجب أن تبدأ أسماء مستخدمي الموظفين والمسؤولين بـ org_.</string>
     <string name="err_email_login">تحقق من البريد الإلكتروني. يكون بالشكل name@example.com.</string>
     <string name="err_password_missing">أدخل كلمة المرور.</string>
     <string name="err_current_password">كلمة المرور الحالية غير صحيحة. تحقق منها ثم حاول مرة أخرى.</string>

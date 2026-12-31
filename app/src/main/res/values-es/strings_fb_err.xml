@@ -41,6 +41,8 @@
     <string name="err_account_type">Esta cuenta es de otro tipo. Vuelva atrás, elija su tipo de cuenta e inicie sesión.</string>
     <string name="err_username_new">Use de 8 a 24 letras, números o guiones bajos, con al menos 1 letra.</string>
     <string name="err_username_existing">Revise el usuario. Tiene de 4 a 24 letras, números o guiones bajos.</string>
+    <string name="err_username_reserved">Los nombres de usuario que empiezan por org_ están reservados para las cuentas de la organización.</string>
+    <string name="err_username_prefix_required">Los nombres de usuario del personal y de los administradores deben empezar por org_.</string>
     <string name="err_email_login">Revise el correo. Tiene la forma nombre@example.com.</string>
     <string name="err_password_missing">Escriba su contraseña.</string>
     <string name="err_current_password">Su contraseña actual no es correcta. Revísela e inténtelo de nuevo.</string>
