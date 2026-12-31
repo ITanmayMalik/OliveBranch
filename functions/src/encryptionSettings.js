@@ -3,7 +3,7 @@
 //   sosPlanCopy      phones send administrators an encrypted copy of the safety plan when SOS is pressed.
 //   endAdminPlanRead administrators can no longer open a plan they are not assigned to.
 //   encryptProfiles  apps encrypt the private profile fields and activity history values.
-//   encryptPlans     apps encrypt the safety plan sections they save.
+//   encryptPlans     apps encrypt the safety plan sections they save, and the owner's app converts readable ones.
 //   cleanupReadable  30 days after a device verified its encrypted copy, it removes the readable one.
 //   refuseReadable   storage rules refuse an upload that would put readable fields back after that removal.
 // Turn on sosPlanCopy first, and endAdminPlanRead only after the apps that send the copy are widely installed.

@@ -658,3 +658,12 @@ test("encrypted chat media sharing is atomic, authorized and idempotent", async 
   assert.equal((await db.collection("conversations").doc(conversationId)
       .collection("messages").doc(incompleteMessageId).get()).exists,false);
 });
+
+test("no app reads or writes the kept readable plan copies or the encryption switches", async () => {
+  const context = env.authenticatedContext("plan-owner", {role: "USER"}).firestore();
+  for (const path of ["safetyPlanReadableCopies/plan-owner", "serverSettings/encryption"]) {
+    await env.withSecurityRulesDisabled((admin) => setDoc(doc(admin.firestore(), path), {fields: {}}));
+    await assertFails(getDoc(doc(context, path)));
+    await assertFails(setDoc(doc(context, path), {refuseReadable: false}));
+  }
+});

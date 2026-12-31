@@ -9,10 +9,12 @@ const readableCopiesRef = (ownerUid) => db.collection("safetyPlanReadableCopies"
 
 /**
  * Reads the copies of one owner and returns the function that saves them. The caller writes the plan in the same
- * transaction, so readable text never leaves the plan without being kept here.
+ * transaction, so readable text never leaves the plan without being kept here, whoever encrypted it.
  *
- * `request.verified` lists sections a device opened at that revision. Removal needs both cleanupReadable and
- * refuseReadable, and happens only on a later request.
+ * `request` is passed only for the owner. `request.readableCopies` returns every copy still kept, to be compared
+ * with what the device downloads and opens. `request.verified` lists the sections that matched, at the revision
+ * opened. The first time records the check. A copy is removed only by another such confirmation 30 days later, with
+ * both cleanupReadable and refuseReadable on, so a device that can no longer open a section never removes it.
  */
 async function readableCopies(transaction, ownerUid, old, fields, request) {
   const sealedNow = Object.keys(fields).filter((key) => old?.fields?.[key] && isSealed(fields[key].value) &&
@@ -24,28 +26,25 @@ async function readableCopies(transaction, ownerUid, old, fields, request) {
   const saved = (await transaction.get(reference)).data()?.fields || {};
   const next = {...saved};
   const now = Date.now();
-  const {cleanupReadable, refuseReadable} = await encryptionSettings(transaction);
-  if (cleanupReadable && refuseReadable) {
-    for (const [key, copy] of Object.entries(saved)) {
-      if (copy.verifiedAt && now - copy.verifiedAt >= CLEANUP_WAIT_MILLIS) delete next[key];
-    }
-  }
+  const {cleanupReadable, refuseReadable} = verified.length ? await encryptionSettings(transaction) : {};
   for (const key of sealedNow) {
     next[key] = {value: old.fields[key].value, revision: fields[key].revision};
   }
   for (const row of verified) {
     const copy = Object.hasOwn(next, row?.key) && next[row.key];
-    // Only what the device saw counts: the section must still be at the revision it opened.
-    if (copy && !copy.verifiedAt && isSealed(fields[row.key]?.value) && fields[row.key].revision === row.revision) {
-      next[row.key] = {...copy, verifiedAt: now};
-    }
+    // Only what the device saw counts: the section must still be at the revision it opened. A section encrypted by
+    // this same request has not been downloaded yet.
+    if (!copy || sealedNow.includes(row.key) || !isSealed(fields[row.key]?.value) ||
+        fields[row.key].revision !== row.revision) continue;
+    if (!copy.verifiedAt) next[row.key] = {...copy, verifiedAt: now};
+    else if (cleanupReadable && refuseReadable && now - copy.verifiedAt >= CLEANUP_WAIT_MILLIS) delete next[row.key];
   }
   const unchanged = JSON.stringify(next) === JSON.stringify(saved);
   return {
     save: () => {
       if (!unchanged) transaction.set(reference, {fields: next, updatedAt: now});
     },
-    ...(asked ? {unverified: Object.fromEntries(Object.entries(next).filter(([, copy]) => !copy.verifiedAt))} : {}),
+    ...(asked ? {kept: next} : {}),
   };
 }
 

@@ -50,6 +50,13 @@ exports.safetyPlanSync = onCall({enforceAppCheck: true, invoker: "public"}, asyn
     }
     for (const [key, proposal] of Object.entries(pendingConflicts)) {
       const current = fields[key]?.value;
+      // The base of a proposal is only for merging on the server, which an encrypted section never does. A readable
+      // one left from before the section was encrypted is removed.
+      if (isSealed(current) && proposal.baseValue != null && !isSealed(proposal.baseValue)) {
+        const {baseValue: _readable, ...kept} = proposal;
+        pendingConflicts[key] = kept;
+        continue;
+      }
       if (proposal.baseValue != null && current != null && proposal.baseValue !== current) {
         const merged = mergeChecklist(proposal.baseValue, proposal.value, current);
         if (merged) pendingConflicts[key] = {...proposal, value: merged.localValue, baseValue: current};
@@ -90,8 +97,8 @@ exports.safetyPlanSync = onCall({enforceAppCheck: true, invoker: "public"}, asyn
       lastStaffEditRevision: (old?.lastStaffEditRevision || 0) + 1,
     } : {})} : old;
     // All reads of a transaction come before its writes, so the readable copies are read here.
-    const copies = caller.uid === ownerUid ?
-      await readableCopies(transaction, ownerUid, old, fields, request.data) : null;
+    const copies = await readableCopies(transaction, ownerUid, old, fields,
+      caller.uid === ownerUid ? request.data : null);
     copies?.save();
     if (changed) transaction.set(reference, plan);
     if (organization) {
@@ -102,7 +109,7 @@ exports.safetyPlanSync = onCall({enforceAppCheck: true, invoker: "public"}, asyn
     }
     const shown = organization ? accessLog.withoutNames(plan) : plan;
     return {plan: changedOnly ? accessLog.planSections(plan, sections) : shown, conflicts, conflictValues,
-      ...(copies?.unverified ? {readableCopies: copies.unverified} : {})};
+      ...(copies?.kept ? {readableCopies: copies.kept} : {})};
   });
 });
 exports.safetyPlanShareContacts = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
