@@ -6,6 +6,7 @@ const adminClient = require("./firebaseAdminClient");
 const {auth, db, bucket, FieldValue} = adminClient;
 const {text, roleFromUser, protectedAccount, isTemporaryEmail} = require("./accountPolicy");
 const {requireAdmin} = require("./accountStorage");
+const {handOverAdminWork} = require("./adminHandover");
 const {retireAdmin, findUser} = require("./adminRemoval");
 const {deleteOwnedMedia, leaveSharedMedia} = require("./accountMediaCleanup");
 const mediaTickets = require("./mediaTickets");
@@ -173,11 +174,13 @@ async function clearAdminAssignments(uid) {
 }
 
 /**
- * For staff and admins whose deletion can still be undone. They keep their assignments, so a restore brings them back.
- * Staff are clocked out, so the people they help are told and can ask for someone else.
+ * For staff and admins whose deletion can still be undone. Staff keep their assignments, so a restore brings them back.
+ * They are clocked out, so the people they help are told and can ask for someone else. An admin's escalations go to
+ * another admin at once, and stay only when no other admin can take them.
  */
 async function holdWork(uid, role) {
   await forgetAccount(uid);
+  if (role === "ADMIN") await handOverAdminWork(uid);
   if (role !== "STAFF") return;
   const staff = db.collection("safetyStaff").doc(uid);
   const clockedOutAt = (await staff.get()).data()?.clockedOutAt || Date.now();
@@ -425,6 +428,8 @@ async function scheduleDeletion(uid, {target, usernames, role, callerUid, saved}
   // Others keep their sign-in, which the disabled account cannot use. Revoking it would make a phone that was offline
   // until after a restore remove its data.
   else await invalidate([uid], "account", [uid]).catch(() => {});
+  // The account is locked already, so a failure here only waits for the sweep of removed staff to try again.
+  if (role === "ADMIN") await handOverAdminWork(uid).catch((error) => logFailure("admin_handover_failed", error));
   return record.eraseAt;
 }
 

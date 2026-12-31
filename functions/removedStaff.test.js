@@ -179,3 +179,55 @@ test("a locked staff member keeps their assignments, is clocked out, and has the
   assert.deepEqual(f.records.get("conversations/open").participantIds, ["owner", "staff"]);
   assert.equal(f.records.has("endedAccounts/staff"), false);
 });
+
+// An admin with an escalation in an open chat, a finished one, a plan and a request, and another admin who is set up.
+function escalated(ready = true) {
+  const f = setup();
+  f.setCaller({uid: "admin", role: "ADMIN"});
+  f.users.set("other", {uid: "other", customClaims: {role: "ADMIN"}});
+  f.profiles.set("other", {username: "other_name", role: "ADMIN"});
+  if (ready) f.records.set("messageDirectory/other_name", {uid: "other", publicKey: "key"});
+  f.users.set("locked", {uid: "locked", customClaims: {role: "ADMIN"}});
+  f.records.set("accountDirectory/locked_name", {uid: "locked", username: "locked_name", role: "ADMIN"});
+  const keys = {owner: "k", staff: "k", locked: "k"};
+  const chat = {type: "SUPPORT", ownerUid: "owner", staffUid: "staff", adminUid: "locked", supportTag: "NEEDS_ADMIN",
+    participantIds: ["owner", "staff", "locked"], participantUsernames: keys, roomKeys: keys, keyGeneration: 1};
+  f.records.set("conversations/open", chat);
+  f.records.set("conversations/done", {...chat, closedAt: 1});
+  f.records.set("conversations/open/deviceKeys/locked--phone", {uid: "locked"});
+  f.records.set("safetyPlans/owner", {ownerUid: "owner", staffUid: "staff", adminUid: "locked", consultationRequested: true});
+  f.records.set("supportRequests/owner", {ownerUid: "owner", adminUid: "locked"});
+  const api = f.load("accountDeletion");
+  const lock = () => api.adminDeleteAccount({auth: {uid: "admin"}, data: {uid: "locked", confirmUsername: "locked_name"}});
+  const restore = () => api.adminRestoreAccount({auth: {uid: "admin"}, data: {uid: "locked"}});
+  return {...f, lock, restore, chat};
+}
+
+test("a locked admin's open escalations move to another admin at once, and a restore leaves them there", async () => {
+  const f = escalated();
+  await f.lock();
+  const open = f.records.get("conversations/open");
+  assert.deepEqual([open.adminUid, open.participantIds, open.keyGeneration], ["other", ["owner", "staff", "other"], 2]);
+  assert.deepEqual(open.participantUsernames, {owner: "k", staff: "k", other: "other_name"});
+  assert.deepEqual(open.roomKeys, {owner: "k", staff: "k"});
+  assert.equal(f.records.has("conversations/open/deviceKeys/locked--phone"), false);
+  assert.equal(f.records.get("safetyPlans/owner").adminUid, "other");
+  assert.equal(f.records.get("supportRequests/owner").adminUid, "other");
+  assert.deepEqual(f.records.get("conversations/done"), {...f.chat, closedAt: 1});
+  await f.restore();
+  await f.sweep();
+  assert.equal(f.users.get("locked").disabled, false);
+  assert.equal(f.records.get("conversations/open").adminUid, "other");
+});
+
+test("with no other admin set up, the work is held until one is", async () => {
+  const f = escalated(false);
+  await f.lock();
+  await f.sweep();
+  assert.deepEqual(f.records.get("conversations/open"), f.chat);
+  assert.equal(f.records.get("safetyPlans/owner").adminUid, "locked");
+  f.records.set("messageDirectory/other_name", {uid: "other", publicKey: "key"});
+  await f.sweep();
+  assert.equal(f.records.get("conversations/open").adminUid, "other");
+  assert.equal(f.records.get("safetyPlans/owner").adminUid, "other");
+});

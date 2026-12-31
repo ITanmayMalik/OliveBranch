@@ -10,4 +10,5 @@
     <string name="err_account_restore">Impossible de restaurer le compte.</string>
     <string name="delete_checkin_warning">Un minuteur de sécurité en cours continue, et la personne ne peut pas l\'arrêter tant que le compte est verrouillé. Les personnes choisies sont alertées à la fin, vérifiez donc d\'abord avec elle.</string>
     <string name="delete_staff_work_warning">Son travail de soutien lui reste attribué jusqu\'à l\'effacement, donc une restauration le rétablit. Le personnel est déclaré hors service et les personnes aidées peuvent demander quelqu\'un d\'autre. Transférez ce qui est urgent.</string>
+    <string name="delete_admin_work_warning">Ses plans de sécurité et discussions d\'assistance transmis en escalade et encore ouverts passent immédiatement à un autre administrateur, et une restauration ne les lui rend pas. Le nouvel administrateur peut lire une discussion après qu\'une personne qui y participait déjà l\'a ouverte. Si aucun autre administrateur n\'est actif et configuré pour la messagerie, le travail reste en attente sur ce compte jusqu\'à ce qu\'il y en ait un, ou jusqu\'à l\'effacement.</string>
 </resources>

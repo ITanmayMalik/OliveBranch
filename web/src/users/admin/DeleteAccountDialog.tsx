@@ -34,10 +34,17 @@ export function DeleteAccountDialog({ account, busy, deleting, message, onDelete
           are alerted when it ends, so check with them first.
         </p>
       )}
-      {(account.role === "STAFF" || account.role === "ADMIN") && (
+      {account.role === "STAFF" && (
         <p>
           Their support work stays assigned to them until erasure, so a restore brings it back. Staff are clocked out,
           and the people they help can ask for someone else. Hand over anything urgent.
+        </p>
+      )}
+      {account.role === "ADMIN" && (
+        <p>
+          Their open escalated safety plans and support chats move to another admin at once, and a restore does not
+          bring them back. The new admin can read a chat after someone already in it opens it. If no other admin is
+          active and set up for messaging, the work stays held with this account until one is, or until erasure.
         </p>
       )}
       <p>An account with an open emergency cannot be deleted.</p>
