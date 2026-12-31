@@ -585,9 +585,10 @@ class SecureChatRepository(
         conversationId: String,
         sender: AccountIdentity,
         text: String,
-        roomKey: SecretKey
+        roomKey: SecretKey,
+        share: ((com.google.firebase.firestore.Transaction, String) -> Unit)? = null,
     ) {
-        deliver(prepareOutgoingMessage(conversationId, sender, text, roomKey))
+        deliverWithShare(prepareOutgoingMessage(conversationId, sender, text, roomKey), share)
     }
 
     /** Re-encrypts an unsent record only after the server confirms its old attempt was never accepted. */
@@ -618,7 +619,12 @@ class SecureChatRepository(
     /**
      * Sends a previously encrypted outbox record using its deterministic idempotency key.
      */
-    suspend fun deliver(outgoing: OutgoingMessage) {
+    suspend fun deliver(outgoing: OutgoingMessage) = deliverWithShare(outgoing, null)
+
+    private suspend fun deliverWithShare(
+        outgoing: OutgoingMessage,
+        share: ((com.google.firebase.firestore.Transaction, String) -> Unit)?,
+    ) {
         val conversation = firestore.collection("conversations").document(outgoing.conversationId)
         val message = conversation.collection("messages").document(outgoing.id)
         firestore.runTransaction { transaction ->
@@ -639,6 +645,7 @@ class SecureChatRepository(
             val ticketName = if (outgoing.conversationId.startsWith("support-") ||
                 outgoing.conversationId.startsWith("plan-consult-")
             ) transaction.get(conversation).get("participantUsernames").cloudStringMap()?.get(outgoing.ownerUid) else null
+            share?.invoke(transaction, "${outgoing.conversationId}~${outgoing.id}")
             transaction.set(message, mapOf(
                 "senderUid" to outgoing.ownerUid,
                 "senderUsername" to (ticketName ?: outgoing.senderUsername),

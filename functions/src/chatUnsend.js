@@ -67,6 +67,33 @@ async function revokeMessageShare(conversationId, messageId, senderUid) {
   await pointer.delete();
 }
 
+async function revokeNoteShare(conversationId, messageId, senderUid) {
+  const owner = db.collection("noteShareOwners").doc(senderUid);
+  const key = messageKey(conversationId, messageId);
+  const pointer = owner.collection("messages").doc(key);
+  await db.runTransaction(async tx => {
+    const entryId = (await tx.get(pointer)).get("entryId");
+    if (typeof entryId !== "string" || !entryId || entryId.includes("/")) return;
+    const ledger = owner.collection("entries").doc(entryId);
+    const entry = db.collection("privateEntries").doc(entryId);
+    // The message record stays, so an app that checks late still sees that the server handles this share.
+    const [record, note] = await Promise.all([tx.get(ledger), tx.get(entry)]);
+    if (!record.exists || note.get("ownerUid") !== senderUid) return;
+    const {ledger: next, ended} = withoutMessage(record.data(), key);
+    // Kept even when empty: a late sync must not give the unsent note back.
+    tx.set(ledger, next);
+    const gone = ended.filter(id => id !== senderUid);
+    if (!gone.length) return;
+    const keep = id => !gone.includes(id);
+    const change = {allowedUsers: note.get("allowedUsers").filter(keep),
+      wrappedKeys: without(note.get("wrappedKeys"), keep)};
+    if (note.get("accountWrappedKeys")) change.accountWrappedKeys = without(note.get("accountWrappedKeys"), keep);
+    if (note.get("deviceWrappedKeys")) change.deviceWrappedKeys = without(note.get("deviceWrappedKeys"),
+      id => !gone.some(uid => id.startsWith(uid + "--")));
+    tx.update(entry, change);
+  });
+}
+
 // Runs again until it succeeds, so unsending cannot silently leave the file open.
 exports.chatShareRevocation = onDocumentUpdated(
   {document: "conversations/{conversationId}/messages/{messageId}", retry: true},
@@ -74,5 +101,6 @@ exports.chatShareRevocation = onDocumentUpdated(
     const before = event.data.before.data(), after = event.data.after.data();
     if (before?.deleted === true || after?.deleted !== true) return;
     await revokeMessageShare(event.params.conversationId, event.params.messageId, after.senderUid);
+    await revokeNoteShare(event.params.conversationId, event.params.messageId, after.senderUid);
   },
 );

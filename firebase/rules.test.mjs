@@ -610,6 +610,10 @@ test('users and safe contacts get encrypted private DMs and only the sender can 
   await assertFails(getDoc(doc(charlie,'conversations/'+friendshipId)));
   const deviceRoomKey={uid:'social-a',deviceId:'alice-web-device-1',publicKey:'alice-web-key',
     wrappedKey:'wrapped-for-alice-browser',updatedAt:serverTimestamp()};
+  const notePointer = 'noteShareOwners/social-a/messages/test~message';
+  await assertSucceeds(setDoc(doc(alice, notePointer), {entryId:'note'}));
+  await assertFails(getDoc(doc(bob, notePointer)));
+  await assertFails(setDoc(doc(bob, notePointer), {entryId:'other'}));
   await assertSucceeds(setDoc(doc(bob,`conversations/${friendshipId}/deviceKeys/social-a--alice-web-device-1`),deviceRoomKey));
   await assertSucceeds(getDoc(doc(alice,`conversations/${friendshipId}/deviceKeys/social-a--alice-web-device-1`)));
   await assertFails(getDoc(doc(charlie,`conversations/${friendshipId}/deviceKeys/social-a--alice-web-device-1`)));

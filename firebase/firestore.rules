@@ -540,6 +540,12 @@ service cloud.firestore {
     // Upload sessions contain internal R2 identifiers and are callable-only.
     match /mediaUploads/{jobId} { allow read, write: if false; }
 
+    // Keep message links private to the sender. The revocation trigger verifies entry ownership.
+    match /noteShareOwners/{uid}/{kind}/{id} {
+      allow get, create, update, delete: if signedIn() && owner(uid) && sessionNotEnded()
+        && kind in ['entries', 'messages'];
+    }
+
     match /privateEntries/{entryId} {
       function validPrivateEntry(data) {
         return data.keys().hasOnly(['id','ownerUid','ciphertext','wrappedKeys','deviceWrappedKeys','accountWrappedKeys','allowedUsers','createdAt','updatedAt'])

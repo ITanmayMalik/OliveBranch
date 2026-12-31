@@ -94,6 +94,7 @@ class SessionSecureSharingTest {
             fun message(body: String) = ChatMessage("message", "owner", "fixture_owner", body, 1)
             f.runtime.secureSharing.revokeIfShared(message("SHARED_MEDIA:media:Report"), chat, "owner")
             verify(documents).revokeAccess("media", "owner", "friend", "chat~message")
+            `when`(f.secureDocuments.trackedNote("owner", "chat~message")).thenReturn(false)
             f.runtime.secureSharing.revokeIfShared(message("SHARED_NOTE:entry:Note"), chat, "owner")
             verify(f.secureDocuments).revokeAccessToEntry("entry", "friend")
             clearInvocations(documents, f.secureDocuments)
@@ -107,13 +108,13 @@ class SessionSecureSharingTest {
         SessionRuntimeFixture().use { f ->
             val key = prepare(f)
             f.runtime.secureSharing.shareSafetyPlan()
-            verify(f.secureChat, never()).send(anyString(), any<AccountIdentity>() ?: AccountIdentity("", ""), anyString(), any<javax.crypto.SecretKey>() ?: key)
+            verify(f.secureChat, never()).send(anyString(), any<AccountIdentity>() ?: AccountIdentity("", ""), anyString(), any<javax.crypto.SecretKey>() ?: key, org.mockito.Mockito.any())
             val ticket = chat.copy(type = "SUPPORT")
             f.runtime.state.activeConversation = ticket
             `when`(f.messaging.prepareTicketParticipantNames("chat")).thenReturn(chat.participantUsernames)
             f.runtime.secureSharing.shareSafetyPlan()
             f.await { !f.runtime.state.messagingBusy }
-            verify(f.secureChat).send("chat", AccountIdentity("owner", "fixture_owner"), "SHARED_SAFETY_PLAN:owner:Safety plan", key)
+            verify(f.secureChat).send("chat", AccountIdentity("owner", "fixture_owner"), "SHARED_SAFETY_PLAN:owner:Safety plan", key, null)
             assertEquals("safety_plan_shared_in_chat", f.runtime.state.message)
         }
     }
