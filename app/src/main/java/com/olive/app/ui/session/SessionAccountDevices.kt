@@ -68,7 +68,7 @@ internal class SessionAccountDevices(private val runtime: SessionRuntime) {
     /**
      * Tells the server which phone this is.
      *
-     * @param registerOnly Whether no email should follow. A new device still shows up as new.
+     * @param registerOnly Sent for older servers. The server now warns about every new device regardless.
      */
     suspend fun report(registerOnly: Boolean) {
         val details = withContext(Dispatchers.Default) { ThisDevice.details(runtime.application) }

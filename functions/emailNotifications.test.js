@@ -560,3 +560,29 @@ test("a sign-in notice that never finished is sent by the next report from that 
   assert.equal((await signIn("android_device_00002")).alerted, false);
   assert.equal(f.sent.length, 2);
 });
+
+test("the signing-in device cannot silence the new-device notice", async () => {
+  const f = createEmailFixture();
+  seedAccount(f, "u1", "USER", { username: "olive_user_1", email: "u1@example.com", consent: true });
+  f.setCaller({ uid: "u1", role: "USER" });
+  const signIn = (deviceId) => f.notifications.recordDeviceSignIn({
+    auth: { uid: "u1" }, data: { deviceId, platform: "APP", registerOnly: true },
+  });
+  assert.equal((await signIn("android_device_00001")).alerted, false);
+  assert.equal((await signIn("android_device_00002")).alerted, true);
+  assert.equal(f.sent.length, 1);
+});
+
+test("an earlier chat key counts as an earlier device, except on a brand-new account", async () => {
+  for (const [age, alerted] of [[60_000, false], [86_400_000, true]]) {
+    const f = createEmailFixture();
+    seedAccount(f, "u1", "USER", { username: "olive_user_1", email: "u1@example.com", consent: true });
+    f.users.get("u1").metadata = { creationTime: new Date(1_700_000_000_000 - age).toUTCString() };
+    f.records.set("messageDirectory/olive_user_1/devices/chat_key_000000001", { uid: "u1" });
+    f.setCaller({ uid: "u1", role: "USER" });
+    const result = await f.notifications.recordDeviceSignIn({
+      auth: { uid: "u1" }, data: { deviceId: "web_browser_00000001", platform: "WEB", registerOnly: true },
+    });
+    assert.equal(result.alerted, alerted);
+  }
+});

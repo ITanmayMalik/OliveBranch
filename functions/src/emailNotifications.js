@@ -463,6 +463,8 @@ async function handleEmergencyCreated(event) {
   if (failed) throw new Error(`Emergency email delivery needs retry for ${failed} recipient(s)`);
 }
 
+const NEW_ACCOUNT_MS = 10 * 60_000;
+
 // 8. User: cross-device sign-in alert (App vs Web) via client registration callable.
 async function handleRecordDeviceSignIn(request) {
   if (!request.auth) {
@@ -477,7 +479,7 @@ async function handleRecordDeviceSignIn(request) {
   if (rawPlatform !== "APP" && rawPlatform !== "WEB") {
     throw new HttpsError("invalid-argument", "Invalid sign-in platform.");
   }
-  const registerOnly = request.data?.registerOnly === true;
+  // Older apps also send `registerOnly`. It is ignored: the signing-in device must not be able to silence the warning.
 
   const user = await auth.getUser(uid);
   if (user.disabled) {
@@ -487,7 +489,9 @@ async function handleRecordDeviceSignIn(request) {
   const {knownDevice, priorDeviceCount} = await recordLogin(uid, deviceId, rawPlatform, deviceDetails(request.data));
 
   let hadPriorDevices = priorDeviceCount > 0;
-  if (!hadPriorDevices && !knownDevice && !registerOnly) {
+  // A new account publishes its own first chat key around now, which must not look like an earlier device.
+  const justCreated = runtime.now() - Date.parse(user.metadata?.creationTime) < NEW_ACCOUNT_MS;
+  if (!hadPriorDevices && !knownDevice && !justCreated) {
     const username = await lookupUsername(uid);
     if (username) {
       const legacyDevices = await db
@@ -506,7 +510,7 @@ async function handleRecordDeviceSignIn(request) {
   let alerted = false;
   // A device already on record is only warned about again when its first notice never finished sending.
   const noticeKey = `new-device-signin:${uid}:${deviceId}`;
-  if (!registerOnly && role === "USER" && (knownDevice ? await hasUnfinishedSend(noticeKey) : hadPriorDevices)) {
+  if (role === "USER" && (knownDevice ? await hasUnfinishedSend(noticeKey) : hadPriorDevices)) {
     const recipient = await resolveEmailRecipient(uid, ["USER"], { essential: true });
     if (recipient) {
       // The email never says which device or when: another person may read the inbox. The open app shows that.
