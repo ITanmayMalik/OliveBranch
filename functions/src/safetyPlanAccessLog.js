@@ -4,6 +4,7 @@ const {db, FieldValue} = require("./firebaseAdminClient");
 const {FIELD_KEYS} = require("./safetyPlanPolicy");
 const {safetyCaller, planReference, canRead} = require("./safetyPlanAccess");
 const {isSealed} = require("./sealedSection");
+const {encryptionSettings} = require("./encryptionSettings");
 
 const ORGANIZATION_ROLES = ["STAFF", "ADMIN"];
 const WHOLE_PLAN = "all";
@@ -104,6 +105,10 @@ exports.safetyPlanOpen = onCall({enforceAppCheck: true, invoker: "public"}, asyn
     }
     if (caller.role !== "ADMIN") {
       throw new HttpsError("permission-denied", "Plan is no longer shared with this account.");
+    }
+    if ((await encryptionSettings(transaction)).endAdminPlanRead) {
+      throw new HttpsError("failed-precondition",
+          "Administrators see a plan only as the copy sent with SOS. Open it from the emergency.", {reason: "SOS_COPY_ONLY"});
     }
     const now = Date.now();
     const reports = await transaction.get(db.collection("emergencyReports").where("ownerUid", "==", ownerUid));

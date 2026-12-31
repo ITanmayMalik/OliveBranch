@@ -249,6 +249,7 @@ async function deleteEmergencies(uid) {
     if (!removed) return;
     await db.recursiveDelete(db.collection("emergencyResponses").doc(report.id));
     await db.collection("emergencyPushes").doc(report.id).delete();
+    await db.collection("emergencyPlanCopies").doc(report.id).delete();
   });
   const uploads = await db.collection("emergencyUploads").where("ownerUid", "==", uid).get();
   await runInBatches(uploads.docs, 10, async (upload) => {
