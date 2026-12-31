@@ -12,6 +12,7 @@ const { ORGANIZATION_ROLES, requireCurrentSession } = require("./accountSessions
 const { accessLog } = require("./safetyPlanAccessLog");
 const { endedPeople } = require("./connectionState");
 const crypto = require("node:crypto");
+const chatShares = require("./chatShareGrants");
 
 // Secrets are resolved only in the Functions runtime and are never returned to clients.
 const accountId = defineSecret("R2_ACCOUNT_ID");
@@ -472,6 +473,8 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
     }
     const grant = planMediaGrantRef(ownerUid, mediaId);
     const tracked = await transaction.get(grant);
+    const chatLedger = chatShares.ledgerRef(db, ownerUid, mediaId);
+    const chatGrants = await transaction.get(chatLedger);
     const planSnapshot = forPlan || revokeIndependentRecipients.length ?
       await transaction.get(db.collection("safetyPlans").doc(ownerUid)) : null;
     const plan = planSnapshot?.data() || null;
@@ -543,6 +546,11 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
         Object.keys(deviceWrappedKeys).length > 250) {
       throw new HttpsError("failed-precondition", "This document has reached its sharing limit.");
     }
+    if (chatGrants.exists && !forPlan) {
+      const removedPeople = (value.allowed_users || []).filter(id => !access.allowedUsers.includes(id));
+      transaction.set(chatLedger, chatShares.withoutReaders(chatGrants.data(),
+        [...grantIndependentRecipients, ...revokeIndependentRecipients, ...removedPeople]));
+    }
     transaction.update(reference, {
       wrapped_keys: wrappedKeys,
       allowed_users: Object.keys(wrappedKeys),
@@ -578,6 +586,13 @@ exports.mediaShareInChat = onCall(options, async (request) => {
       transaction.get(file), transaction.get(chat), transaction.get(message), transaction.get(grants),
     ]);
     const value = media.data();
+    const chatGrants = await transaction.get(chatShares.ledgerRef(db, uid, mediaId));
+    // Records what this message gives, so unsending it can take back exactly that.
+    const recordShare = (saved, plan) => {
+      transaction.set(chatShares.ledgerRef(db, uid, mediaId), chatShares.withShare(chatGrants.data(),
+        {conversationId, messageId, recipients, before: saved.allowed_users || [], plan}));
+      transaction.set(chatShares.messageRef(db, conversationId, messageId), {ownerUid: uid, mediaId});
+    };
     const participants = conversation.get("participantIds");
     const senderUsername = conversation.get("participantUsernames")?.[uid];
     if (!value || value.owner_id !== uid || !Array.isArray(participants) ||
@@ -629,6 +644,7 @@ exports.mediaShareInChat = onCall(options, async (request) => {
       transaction.set(grants, {
         independentReaders: [...new Set([...(tracked.get("independentReaders") || []), ...recipients])],
       }, {merge: true});
+      recordShare(value, tracked.data());
     } else {
       if (value.storage_path !== `users/${uid}/media/${mediaId}`) {
         throw new HttpsError("failed-precondition", "This file cannot be shared in chat.");
@@ -638,6 +654,7 @@ exports.mediaShareInChat = onCall(options, async (request) => {
         throw new HttpsError("failed-precondition", "This document has reached its sharing limit.");
       }
       transaction.update(file, {allowed_users: allowedUsers});
+      recordShare(value, tracked.data());
     }
     transaction.create(message, {
       senderUid: uid,
@@ -804,11 +821,15 @@ exports.mediaDelete = onCall(options, async (request) => {
   );
   const batch = db.batch();
   batch.delete(reference);
+  batch.delete(chatShares.ledgerRef(db, uid, mediaId));
   // Remove any escrow record left by a older client that used server key escrow.
   batch.delete(db.collection("mediaAccessKeys").doc(mediaId));
   await batch.commit();
   return { deleted: true };
 });
+
+// The unsend trigger needs the same answer about who a safety plan gives a file to.
+Object.defineProperty(exports, "planReaders", {value: {planMediaReaders}, enumerable: false});
 
 // Account deletion removes stored bytes through the same client. Not a deployed endpoint.
 Object.defineProperty(exports, "objectStore", {

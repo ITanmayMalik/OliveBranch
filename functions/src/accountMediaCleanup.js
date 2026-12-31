@@ -77,6 +77,9 @@ async function deleteOwnedMedia(uid, chatPeople) {
   await inBatches(stored.filter((object) => !kept.has(object.name.slice(legacyFolder(uid).length))),
     (object) => object.delete({ignoreNotFound: true}));
   await db.recursiveDelete(grants);
+  await db.recursiveDelete(db.collection("chatShareGrants").doc(uid));
+  const shares = await db.collection("chatShareMessages").where("ownerUid", "==", uid).get();
+  await inBatches(shares.docs, (share) => share.ref.delete());
 }
 
 /** Takes the account out of files other people own. A file whose owner is already deleted goes with its last reader. */

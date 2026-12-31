@@ -646,7 +646,13 @@ function Inbox({ example }: { example: boolean }) {
                         senderUid: message.senderUid, senderUsername: nameOf(message.senderUid, message.senderUsername),
                       }, identity.role, formerStaff)}
                       onUnsend={own && !message.deleted
-                        ? () => void action(() => messaging.unsendMessage(conversation.id, message, identity))
+                        ? () => void action(async () => {
+                          await messaging.unsendMessage(conversation.id, message, identity);
+                          // A note or incident is not shared by the message itself, so unsending cannot take it back.
+                          setFeedback(shared?.kind === "note" || shared?.kind === "incident"
+                            ? "Message unsent. People who received this note or report may still be able to open it."
+                            : "");
+                        })
                         : undefined}>
                       {shared?.kind === "voice" ? (
                         <VoiceMessageBubble key={identity.uid + shared.id} mediaId={shared.id} identity={identity} />

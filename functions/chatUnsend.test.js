@@ -1,0 +1,96 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fixture = require("./test-support/runtime.cjs");
+
+const wrapper = () => ({keyId: "123e4567-e89b-42d3-a456-426614174000", epoch: 1,
+  algorithm: "RSA-OAEP-256", wrappedKey: Buffer.alloc(384, 1).toString("base64")});
+const wrappers = (...uids) => Object.fromEntries(uids.map(uid => [uid, wrapper()]));
+const keys = (...uids) => Object.fromEntries(uids.map(uid => [uid, `${uid}-key`]));
+
+function prepared() {
+  const f = fixture({
+    "firebase-functions/params": {defineSecret: () => ({value: () => Buffer.alloc(32, 1).toString("base64")})},
+    "firebase-functions/v2/firestore": {onDocumentUpdated: (_, handler) => handler, onDocumentWritten: (_, h) => h,
+      onDocumentCreated: (_, h) => h},
+    "./emergencyReports": {canReadEmergencyMedia: async () => false},
+  });
+  f.records.set("files/file", {owner_id: "owner", allowed_users: ["owner"], wrapped_keys: keys("owner"),
+    account_wrapped_keys: wrappers("owner"), object_key: "encrypted/file", encrypted_metadata: "ciphertext"});
+  for (const [chat, members] of [["one", ["owner", "friend"]], ["two", ["owner", "friend", "other"]]]) {
+    f.records.set(`conversations/${chat}`, {participantIds: members, participantUsernames: {owner: "owner"}});
+  }
+  const api = f.load("mediaTickets");
+  const revoke = f.load("chatUnsend").chatShareRevocation;
+  const share = (chat, id) => {
+    const members = f.records.get(`conversations/${chat}`).participantIds;
+    return api.mediaShareInChat({auth: {uid: "owner"}, data: {mediaId: "file", conversationId: chat, messageId: id,
+      ciphertext: "sealed", clientSentAt: 1, recipientUids: members.slice(1), wrappedKeys: keys(...members),
+      accountWrappedKeys: wrappers(...members), deviceWrappedKeys: {"friend--phone": "device-key"}}});
+  };
+  const unsend = (chat, id, senderUid = "owner") => revoke({params: {conversationId: chat, messageId: id}, data: {
+    before: {data: () => ({deleted: false, senderUid})}, after: {data: () => ({deleted: true, senderUid})}}});
+  const readers = () => [...f.records.get("files/file").allowed_users].sort();
+  return {...f, api, share, unsend, readers};
+}
+
+test("unsending takes back every key the message gave, also from someone who left the chat", async () => {
+  const f = prepared();
+  await f.share("one", "m1");
+  assert.deepEqual(f.readers(), ["friend", "owner"]);
+  f.records.get("conversations/one").participantIds = ["owner"];
+  await f.unsend("one", "m1");
+  const file = f.records.get("files/file");
+  assert.deepEqual(f.readers(), ["owner"]);
+  assert.equal(file.wrapped_keys.friend, undefined);
+  assert.equal(file.account_wrapped_keys.friend, undefined);
+  assert.equal(file.device_wrapped_keys["friend--phone"], undefined);
+  await assert.rejects(f.api.mediaDownloadTicket({auth: {uid: "friend"}, data: {mediaId: "file"}}),
+    {code: "permission-denied"});
+});
+
+test("a file sent twice stays until both messages are unsent", async () => {
+  const f = prepared();
+  await f.share("one", "m1");
+  await f.share("two", "m2");
+  await f.unsend("one", "m1");
+  assert.deepEqual(f.readers(), ["friend", "other", "owner"]);
+  await f.unsend("two", "m2");
+  assert.deepEqual(f.readers(), ["owner"]);
+});
+
+test("access given outside the chat is kept, whether it came before or after the message", async () => {
+  const direct = {wrappedKeys: keys("owner", "friend"), accountWrappedKeys: wrappers("owner", "friend"),
+    grantIndependentRecipients: ["friend"]};
+  for (const directFirst of [true, false]) {
+    const f = prepared();
+    const grant = () => f.api.mediaUpdateAccess({auth: {uid: "owner"}, data: {mediaId: "file", ...direct}});
+    if (directFirst) await grant();
+    await f.share("one", "m1");
+    if (!directFirst) await grant();
+    await f.unsend("one", "m1");
+    assert.deepEqual(f.readers(), ["friend", "owner"]);
+  }
+});
+
+test("a safety plan keeps its access, and removing the file from the plan then ends it", async () => {
+  const f = prepared();
+  const plan = {safeContactUids: ["friend"], fields: {primary_documents:
+    {value: JSON.stringify({oliveSafetyChecklist: 1, items: [{id: "row", attachmentIds: ["file"]}]})}}};
+  f.records.set("safetyPlans/owner", plan);
+  await f.api.mediaUpdateAccess({auth: {uid: "owner"}, data: {mediaId: "file", forPlan: true,
+    wrappedKeys: keys("owner", "friend"), accountWrappedKeys: wrappers("owner", "friend")}});
+  await f.share("one", "m1");
+  await f.unsend("one", "m1");
+  assert.deepEqual(f.readers(), ["friend", "owner"]);
+  f.records.set("safetyPlans/owner", {safeContactUids: ["friend"], fields: {}});
+  await f.api.reconcilePlanMediaGrants("owner");
+  assert.deepEqual(f.readers(), ["owner"]);
+});
+
+test("shares from before this record, and unsends by someone else, change nothing", async () => {
+  const f = prepared();
+  await f.share("one", "m1");
+  await f.unsend("one", "m1", "friend");
+  await f.unsend("one", "unknown");
+  assert.deepEqual(f.readers(), ["friend", "owner"]);
+});

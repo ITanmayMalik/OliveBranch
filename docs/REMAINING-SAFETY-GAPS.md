@@ -6,9 +6,18 @@ Status: proposals only. These are not implemented or deployment claims. The user
 
 Current location sharing allows the staff map to show a name, which can identify a numbered ticket when location is available under consent or an open SOS. The current owner policy explicitly allows staff to see names, so do not silently change it. Proposed option: a separate staff-facing map projection with stable aliases and only the fields needed for that role, while admins retain the identity needed for their assigned emergency workflow. Enforce the selected read policy on the server; cosmetic hiding alone is insufficient if staff can fetch the name elsewhere. Test consent withdrawal, open/resolved SOS, staff removal and alias consistency. Never tighten the SOS write or delay the alert as a workaround. Owner decision: which staff may see real names, if any?
 
-## b–c. Unsend must revoke the actual sharing grant
+## b–c. Unsend and sharing grants
 
-`web/src/services/MessagingService.ts` currently hides a message without revoking its note/file access. Android's `SecureChatRepository.unsend` and sharing coordination can miss readers who already left because the current chat list is not a complete grant ledger. Proposed fix: a server transaction marks the message unsent and revokes its message-specific sharing grants, with owner authorization and an authoritative recipient ledger. Remove the affected recipients' primary, device and account-recovery envelopes, including former chat members. Track independent grants from other chats/plan sharing so unsending one message does not accidentally erase a separate authorized share or evidence. Existing grants without provenance require an explicit safe migration policy rather than guessing from current membership. Test both clients, departed readers, owner-only authorization, multiple independent grants, offline retries, partial failures and grant/ticket races. Explain that already downloaded plaintext or keys cannot be recalled.
+Files and voice notes sent in a chat are now recorded per message by the server (`functions/src/chatShareGrants.js`). Unsending takes back the access that message created, including from people who have left, for every app version (`functions/src/chatUnsend.js`). Access from a direct share, a safety plan or another message stays.
+
+Still open:
+
+- Notes and incident reports are shared by the phone writing their keys, not by the message, so the server cannot tell which message gave access. Unsending on the web does not remove it, and Android removes it only from people still in the chat.
+- Files sent before this record existed keep their access, because its source is unknown.
+- Someone added to the chat later is given the key by an Android app as a direct share, so unsending does not remove it.
+- Android still removes a file from everyone in the chat when unsending, including people who also had it from a direct share.
+
+Already downloaded plaintext or keys cannot be recalled.
 
 ## d. Cut a removed member off from an active call
 

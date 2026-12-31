@@ -423,6 +423,16 @@ describe("FriendsAndMessagesPage, FriendInviteControls, and VoiceMessages", () =
     expect(info.textContent).toContain("MyNote");
   });
 
+  it("says that unsending a note or incident does not take it back", async () => {
+    mocks.timelineItems = [{ kind: "message", message: { id: "m9", senderUid: "uid-1", senderUsername: "user_one",
+      body: "SHARED_NOTE:note-mine:Mine", deleted: false, clientSentAt: 5000 } }];
+    renderWithSession(<Messages />, { history: { ...emptyHistory(), private_entries: [] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Chat with sam" }));
+    fireEvent.contextMenu(await screen.findByText("Mine"));
+    fireEvent.click(screen.getByRole("button", { name: "Unsend" }));
+    await waitFor(() => expect(screen.getByText(/may still be able to open it/)).toBeTruthy());
+  });
+
   it("requests staff from a private chat in a new ticket, and never from a ticket", async () => {
     const setRequestedConversation = vi.fn();
     mocks.subscribeConversations.mockImplementation(async (_uid, cb) => {
