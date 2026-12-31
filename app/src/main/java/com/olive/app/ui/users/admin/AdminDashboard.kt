@@ -213,7 +213,7 @@ internal fun AdminPortal(session: SessionViewModel) {
  * @param emergencyError Message shown when alerts could not be loaded.
  * @param onAccounts Called when accounts is triggered.
  * @param onStaffManagement Called when staff management is triggered.
- * @param onSettings Called when the user opens organization settings.
+ * @param onSettings Called when the user opens staff account settings.
  * @param onMap Called when map is triggered.
  * @param onSafetyPlans Called when safety plans is triggered.
  * @param onMessages Called when messages is triggered.

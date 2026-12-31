@@ -70,7 +70,7 @@ class AccountOnboardingAndOrgDeepUiTest {
     }
 
     @Test
-    fun organizationSettingsAndProfileSetupExerciseValidationTabsAndSteps() {
+    fun staffAccountSettingsAndProfileSetupExerciseValidationTabsAndSteps() {
         createUiTestSession(role = AccountRole.STAFF, screen = SessionScreen.Portal, localMode = true).use { handle ->
             val session = handle.session
             val profile = UserProfile(
@@ -97,10 +97,10 @@ class AccountOnboardingAndOrgDeepUiTest {
             compose.waitForIdle()
 
             // Validation fail and valid save on Profile tab
-            compose.onNodeWithTag("organization_settings_name").performScrollTo().performTextReplacement("")
+            compose.onNodeWithTag("staff_account_settings_name").performScrollTo().performTextReplacement("")
             compose.onNodeWithText(context.getString(R.string.save_profile)).performScrollTo().performClick()
             compose.waitForIdle()
-            compose.onNodeWithTag("organization_settings_name").performScrollTo().performTextReplacement("Staff Updated")
+            compose.onNodeWithTag("staff_account_settings_name").performScrollTo().performTextReplacement("Staff Updated")
             compose.onNodeWithText(context.getString(R.string.save_profile)).performScrollTo().performClick()
             compose.waitForIdle()
 

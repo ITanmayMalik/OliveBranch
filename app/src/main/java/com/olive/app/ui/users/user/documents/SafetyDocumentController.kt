@@ -542,9 +542,9 @@ internal class SafetyDocumentsController(
                 files[document.id] = EmergencyReportMedia(opened?.document ?: document, opened?.file)
             }
             val rendered = withContext(Dispatchers.IO) {
-                renderEmergencyReport(applicationContext, profile, incidents, pressedLocation, files)
+                // Cancellation can discard the result on the way back from IO.
+                renderEmergencyReport(applicationContext, profile, incidents, pressedLocation, files).also { report = it }
             }
-            report = rendered
             checkAccount()
             val queued = CompletableDeferred<Unit>()
             transfers.queueFile(

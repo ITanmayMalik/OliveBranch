@@ -129,7 +129,7 @@ class SafetyPlanDeepUiTest {
     }
 
     @Test
-    fun adminAccountManagementAndOrganizationSettingsInteractCleanly() {
+    fun adminAccountManagementAndStaffAccountSettingsInteractCleanly() {
         compose.mainClock.autoAdvance = false
         createUiTestSession(role = AccountRole.ADMIN, screen = SessionScreen.Safe, page = SafePage.Home, localMode = true).use { handle ->
             handle.session.runtime.state.adminAccounts = listOf(

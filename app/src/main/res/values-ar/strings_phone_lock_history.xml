@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="phone_lock_closed">مرات إغلاق طلب قفل الهاتف دون فتحه: %1$d</string>
+    <string name="phone_lock_closed">محاولات فتح قفل الهاتف الفاشلة أو الملغاة: %1$d</string>
 </resources>

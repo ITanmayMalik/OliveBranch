@@ -2,7 +2,7 @@
 import { createContext, useContext } from "react";
 import type {
   Category,
-  Enrollment,
+  BrowserEntry,
   Entry,
   Event,
   History,
@@ -28,7 +28,7 @@ export type SessionValue = {
   hasEntryToken: boolean;
   profile: Profile | null;
   history: History;
-  enrollment: Enrollment | null;
+  enrollment: BrowserEntry | null;
   page: Page;
   setPage: (page: Page) => void;
   requestedConversation: { id: string; uid: string } | null;

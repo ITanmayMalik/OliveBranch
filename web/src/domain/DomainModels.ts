@@ -93,6 +93,7 @@ export interface Event {
   action?: string;
   source?: string;
   pinAttempts?: number;
+  phoneLockDismissals?: number;
   lastResult?: string;
   changes?: { field: string; before: string; after: string }[];
   error?: string;
@@ -117,6 +118,8 @@ export interface WrappedKey {
   /** Set for a PIN: a second lock around the box, whose key this browser can use but never give out. */
   guard?: CryptoKey;
 }
+/** A blocked PIN leaves only the owner ID for locked emergency entry. */
+export type BrowserEntry = Enrollment | { uid: string; pinKey?: never; pinLength?: never; lockLeft?: never; lockedUntil?: never; webCover?: "GAME" };
 export interface Enrollment {
   uid: string;
   username: string;

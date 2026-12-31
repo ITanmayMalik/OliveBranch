@@ -180,10 +180,8 @@ internal object EmergencyReportPdf {
         media: Map<String, EmergencyReportMedia>,
     ): File {
         val directory = File(context.cacheDir, "emergency-reports").apply { mkdirs() }
-        // Remove abandoned temporary reports before creating the PDF that will be encrypted into Documents.
-        directory.listFiles { file -> file.name.startsWith("emergency-report-") && file.extension == "pdf" }
-            ?.forEach(File::delete)
-        val output = File(directory, "emergency-report-${System.currentTimeMillis()}.pdf")
+        // Other reports may still be queued for encryption. Startup handles abandoned files.
+        var pending: File? = null
         val pdf = PdfDocument()
         val writer = ReportWriter(pdf)
         try {
@@ -245,12 +243,22 @@ internal object EmergencyReportPdf {
                 unattachedEvidence.forEach { writer.media(it, "Unattached evidence") }
             }
             writer.finish()
+            val output = File.createTempFile("emergency-report-", ".pdf", directory)
+            pending = output
             FileOutputStream(output).use(pdf::writeTo)
-            return output
+        } catch (failure: Throwable) {
+            pending?.delete()
+            throw failure
         } finally {
-            writer.closeOpenPage()
-            pdf.close()
+            try {
+                writer.closeOpenPage()
+                pdf.close()
+            } catch (failure: Throwable) {
+                pending?.delete()
+                throw failure
+            }
         }
+        return checkNotNull(pending)
     }
 
     /**

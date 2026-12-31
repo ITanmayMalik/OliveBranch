@@ -14,7 +14,7 @@ import { validEntryToken } from "../services/PrivateEntryLinks";
 import { database } from "../services/LocalDataStore";
 import {
   emptyHistory,
-  type Enrollment,
+  type BrowserEntry,
   type Profile,
   type Role,
 } from "../domain/DomainModels";
@@ -68,7 +68,7 @@ export function useSessionSecurity({
   setPhase,
   setProfile,
 }: {
-  enrollment: Enrollment | null;
+  enrollment: BrowserEntry | null;
   entryOwner: MutableRefObject<string | null>;
   epoch: MutableRefObject<number>;
   mode: SiteMode;

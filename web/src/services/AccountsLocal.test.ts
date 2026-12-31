@@ -145,6 +145,12 @@ describe("local account lifecycle with real encryption", () => {
     expect(await db.get("device", "signin-device-id")).toBe("other");
     await protectBrowserStorage();
     expect((await db.get("device", "current")).pinKey.box).toEqual(saved.pinKey.box);
+    await db.put("device", { ...saved, cover: "legacy", triggerHash: "old" }, "current");
+    await protectBrowserStorage();
+    const cleaned = await db.get("device", "current");
+    expect(cleaned).not.toHaveProperty("cover");
+    expect(cleaned).not.toHaveProperty("triggerHash");
+    expect(cleaned.pinKey.box).toEqual(saved.pinKey.box);
     await expect(a.unlock("000000")).rejects.toThrow("1 attempts remaining");
     await a.unlock("246810");
     a.suspend();
@@ -211,13 +217,30 @@ describe("local account lifecycle with real encryption", () => {
     vi.useFakeTimers({ toFake: ["Date", "performance"] });
     let website = Date.parse("2030-01-01T00:00:00Z");
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { headers: { date: new Date(website).toUTCString() } })));
-    await db.put("device", { ...await db.get("device", "current"), lockedUntil: Date.now() + 600_000 }, "current");
+    await db.put("device", { ...await db.get("device", "current"), lockedUntil: website + 600_000 }, "current");
+    vi.setSystemTime(website + 86_400_000);
     expect(await pinLockRemainingMs(uid)).toBe(600_000);
     // A reopened page has run for no time, but the website's clock has moved on.
     website += 500_000;
     vi.advanceTimersByTime(61_000);
     expect(await pinLockRemainingMs(uid)).toBe(100_000);
     vi.unstubAllGlobals();
+  });
+  it("uses the legacy lockout tier offline even after the date was moved forward", async () => {
+    const a = await enrolled();
+    const db = await database;
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    try {
+      await db.put("device", { ...await db.get("device", "current"), pinLockouts: 1,
+        lockedUntil: Date.now() + 30_000 }, "current");
+      vi.setSystemTime(Date.now() + 86_400_000);
+      expect(await pinLockRemainingMs(a.identity!.uid)).toBe(30_000);
+      vi.advanceTimersByTime(30_000);
+      expect(await pinLockRemainingMs(a.identity!.uid)).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
   it("reserves only five parallel guesses across accounts and shares the lock with PIN changes", async () => {
     const a = await enrolled();

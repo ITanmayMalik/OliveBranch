@@ -65,6 +65,13 @@ class EmergencyReportPdfRenderingTest {
             )),
         )
         assertTrue(generated.parentFile == File(context.cacheDir, "emergency-reports"))
+        // A second render must leave the first file available until its owner finishes encryption.
+        val second = EmergencyReportPdf.create(context, profile, emptyList(), null, emptyMap())
+        try {
+            assertTrue(second != generated && second.isFile && generated.isFile)
+        } finally {
+            second.delete()
+        }
         val preview = File(context.getExternalFilesDir(null), "emergency-report-sample.pdf")
         generated.copyTo(preview, overwrite = true)
 

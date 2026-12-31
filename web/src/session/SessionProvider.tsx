@@ -13,7 +13,7 @@ import {
 } from "../sites/SiteRouting";
 import {
   emptyHistory, friendlyError, newEvent,
-  type Enrollment, type History, type Profile, type Role,
+  type BrowserEntry, type Enrollment, type History, type Profile, type Role,
   type Page, type Entry, type Event, type Category,
 } from "../domain/DomainModels";
 import { SessionContext, useSession, type SessionValue } from "./SessionContext";
@@ -28,6 +28,18 @@ import {
   recoverBrowserAccountKeyset,
 } from "../services/BrowserAccountKeysetRecovery";
 export { useSession };
+
+async function readBrowserEntry(): Promise<BrowserEntry | null> {
+  const db = await database;
+  const stored: (Enrollment & { cover?: unknown }) | undefined = await db.get("device", "current");
+  if (stored) {
+    const entry: Enrollment & { cover?: unknown } = { ...stored, webCover: webCover.id };
+    delete entry.cover;
+    return entry;
+  }
+  const uid = cloudMode && await db.get("device", "blocked-entry");
+  return typeof uid === "string" && uid ? { uid } : null;
+}
 
 // Converts Firestore permission errors into a clear user-facing explanation.
 function accountSyncError(error: unknown) {
@@ -69,7 +81,7 @@ export function SessionProvider({
   const entryOwner = useRef<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [history, setHistory] = useState<History>(emptyHistory);
-  const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
+  const [enrollment, setEnrollment] = useState<BrowserEntry | null>(null);
   const [page, setPage] = useState<Page>("Home");
   const [requestedConversation, setRequestedConversation] = useState<{ id: string; uid: string } | null>(null);
   const [onboardingProfile, setOnboardingProfile] = useState<Profile | null>(null);
@@ -201,16 +213,10 @@ export function SessionProvider({
     const active = () => token === epoch.current && attempt === restoreAttempt.current;
     // An unsent emergency alert continues without unlocking. Nothing about it is shown on the cover.
     if (cloudMode) void resumeSavedEmergencies();
-    void database
-      .then((db) => db.get("device", "current"))
-      .then(async (value) => {
+    void readBrowserEntry()
+      .then(async (savedEnrollment) => {
         if (!active()) return;
-        const stored = value as (Enrollment & { cover?: unknown }) | undefined;
-        const savedEnrollment = stored ? { ...stored, webCover: webCover.id } : null;
-        if (savedEnrollment) delete savedEnrollment.cover;
         setEnrollment(savedEnrollment);
-        if (savedEnrollment && (stored?.webCover !== webCover.id || stored?.cover !== undefined))
-          await (await database).put("device", savedEnrollment, "current");
         // The PIN still opens the browser if this fails, and it is tried again at the next start.
         void protectBrowserStorage().catch(() => {});
         if (!active()) return;
@@ -413,7 +419,7 @@ export function SessionProvider({
     restoreAttempt.current++;
     const epochAtEntry = epoch.current;
     setMessage("");
-    const current: Enrollment | undefined = await (await database).get("device", "current");
+    const current = await readBrowserEntry();
     if (epochAtEntry !== epoch.current) return;
     if (!current || current.uid !== enrollment?.uid) {
       setPath("/account/sign-in");
@@ -472,6 +478,7 @@ export function SessionProvider({
     )
       throw new Error("Open your current personal link before unlocking.");
     if (token !== epoch.current) return;
+    if (!enrollment.pinKey) throw new Error("This PIN no longer works. Sign in with your password to choose a new one.");
     const loaded = await accounts.unlock(pin);
     if (token !== epoch.current) {
       accounts.lock();
@@ -590,7 +597,8 @@ export function SessionProvider({
     const leaving = accounts.identity?.uid ?? accounts.lockedIdentity?.uid ?? enrollment?.uid;
     if (leaving) void discardEmergency(leaving);
     try {
-      await (await database).delete("device", "current");
+      const db = await database;
+      await Promise.all([db.delete("device", "current"), db.delete("device", "blocked-entry")]);
     } catch (error) {
       storageError = error;
     }
