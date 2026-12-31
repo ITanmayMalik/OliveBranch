@@ -77,6 +77,9 @@ export function buildEmergencyReportPdf(
   if (profile.affectedNames.trim()) {
     lines.push(...wrapLines(`Affected people: ${profile.affectedNames.trim()}`));
   }
+  if (profile.privateLocked) {
+    lines.push(...wrapLines("Some profile details are encrypted and could not be opened on this device."));
+  }
   if (profile.abuserName.trim()) {
     lines.push(...wrapLines(`Person causing harm: ${profile.abuserName.trim()}`));
   }
