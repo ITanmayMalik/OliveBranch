@@ -10,7 +10,7 @@ import { openPlan, type SafetyPlan } from "./SafetyPlanOpening";
 const require = createRequire(import.meta.url);
 const server = require("../../../functions/src/safetyChecklistMerge.js") as { mergeChecklist: typeof mergeChecklist };
 const { mergeFields } = require("../../../functions/src/safetyPlanPolicy.js") as {
-  mergeFields: (fields: object, defaults: object, changes: any[], actor: string) =>
+  mergeFields: (fields: object, defaults: object, changes: any[], actor: string, refuseReadable?: boolean) =>
     { fields: any; conflicts: string[]; conflictValues: object };
 };
 
@@ -58,6 +58,11 @@ beforeAll(async () => {
 }, 30_000);
 
 beforeEach(async () => {
+  const storage = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (name: string) => storage.get(name) ?? null,
+    setItem: (name: string, value: string) => storage.set(name, value),
+  });
   vi.resetModules();
   writer = await otherDevice();
   mocks.viewer = "owner";
@@ -206,7 +211,7 @@ describe("encrypting plan sections", () => {
     mocks.directories.set("owner", { ...real, publicKey: "invalid" });
     sent = [];
     try {
-      await expect(writer.savePlanSection(await view(), key, "Staff edit")).rejects.toThrow(writer.lockedSectionMessage);
+      await expect(writer.savePlanSection(await view(), key, "Staff edit")).rejects.toThrow("Could not encrypt for every intended reader. Nothing was saved.");
       expect(sent).toEqual([]);
       expect(await read("owner")).toContain("Passport");
     } finally {
@@ -253,5 +258,99 @@ describe("encrypting plan sections", () => {
     await writer.savePlanSection(await view(), key, list(row("a", "Secret")));
     expect(isSealed(record.fields[key].value)).toBe(true);
     expect(JSON.stringify(sent)).not.toContain("Secret");
+  });
+
+  it("keeps a changed key waiting until it is accepted", async () => {
+    await writer.keepPlanSealed(await view());
+    const original = mocks.directories.get("friend")!;
+    const { envelope } = await createAccountKeysetEnvelope("friend", crypto.getRandomValues(new Uint8Array(32)));
+    mocks.directories.set("friend", { ...original, keyId: envelope.keyId, publicKey: envelope.publicKey });
+    // The same module as the writer, so this is the record the writer reads.
+    const pins = await import("./KeyPins");
+    const wrappedFor = () => JSON.parse(record.fields[key].value).keys.friend.keyId;
+    await writer.savePlanSection(await view(), key, list(row("a", "Edited")));
+    expect(wrappedFor()).toBe((original as { keyId: string }).keyId);
+    const [change] = pins.keyChanges("owner");
+    expect(change).toEqual({ uid: "friend", keyId: envelope.keyId, epoch: 1, publicKey: envelope.publicKey });
+    pins.acceptKeyChange("owner", change);
+    await writer.keepPlanSealed(await view());
+    expect(wrappedFor()).toBe(envelope.keyId);
+    mocks.directories.set("friend", original);
+  }, 30_000);
+
+  it("keeps the switch-off save unchanged with a pending key warning", async () => {
+    const pins = await import("./KeyPins");
+    pins.pinKey("owner", "friend", { keyId: "old", epoch: 1, publicKey: "old" });
+    pins.pinKey("owner", "friend", mocks.directories.get("friend"));
+    mocks.switches.mockResolvedValue({ encryptPlans: false });
+    await writer.savePlanSection(await view(), key, "Readable");
+    expect(record.fields[key].value).toBe("Readable");
+    expect(pins.keyChanges("owner")).toHaveLength(1);
+  });
+
+  it("does not fall back to a readable save when pins cannot be read", async () => {
+    localStorage.setItem("olive.keyPins.owner", "{");
+    await expect(writer.savePlanSection(await view(), key, "Secret")).rejects.toThrow("Nothing was saved");
+    expect(sent).toHaveLength(0);
+    expect(localStorage.getItem("olive.keyPins.owner")).toBe("{");
+  });
+
+  it("saves new and readable edits under remembered keys while a metadata change waits", async () => {
+    const original = mocks.directories.get("friend")!;
+    const pins = await import("./KeyPins");
+    pins.pinKey("owner", "friend", original);
+    mocks.directories.set("friend", { ...original, epoch: 2 });
+    try {
+      await writer.savePlanSection(await view(), key, list(row("a", "Secret edit")));
+      expect(await read("friend")).toContain("Secret edit");
+      const old = structuredClone(record.fields);
+      await writer.savePlanSection(await view(), "primary_travel", "Secret route");
+      const changes = sent.at(-1).changes;
+      expect(mergeFields(old, {}, changes, "owner", true).conflicts).toEqual([]);
+      expect(await openSealed("owner", "primary_travel", changes[0].value, "owner",
+        mocks.keysets.get("owner") as UnlockedAccountKeyset)).toBe("Secret route");
+      expect(JSON.stringify(sent)).not.toContain("Secret");
+      expect(JSON.stringify(sent)).not.toContain("Passport");
+    } finally {
+      mocks.directories.set("friend", original);
+    }
+  });
+
+  it("never writes for a substituted public key carrying the unlocked owner metadata", async () => {
+    const original = mocks.directories.get("owner")!;
+    const friend = mocks.directories.get("friend") as { publicKey: string };
+    const pins = await import("./KeyPins");
+    pins.pinKey("owner", "owner", mocks.directories.get("staff"));
+    mocks.directories.set("owner", { ...original, publicKey: friend.publicKey });
+    try {
+      await expect(writer.savePlanSection(await view(), key, "Secret")).rejects.toThrow();
+      expect(sent).toHaveLength(0);
+      expect(pins.keyChanges("owner")[0].publicKey).toBe(friend.publicKey);
+      mocks.directories.set("owner", original);
+      await writer.savePlanSection(await view(), key, "Safe again");
+      expect(await read("owner")).toBe("Safe again");
+      expect(pins.keyChanges("owner")).toEqual([]);
+    } finally {
+      mocks.directories.set("owner", original);
+    }
+  });
+
+  it("does not convert, or let staff write, while a key change waits", async () => {
+    const pins = await import("./KeyPins");
+    const original = mocks.directories.get("owner") as { keyId: string };
+    pins.pinKey("owner", "friend", { keyId: "old", epoch: 1, publicKey: "old" });
+    expect(await writer.keepPlanSealed(await view())).toBeNull();
+    expect(isSealed(record.fields[key].value)).toBe(false);
+    for (const change of pins.keyChanges("owner")) pins.acceptKeyChange("owner", change);
+
+    record.staffUid = "staff";
+    record.consultationRequested = true;
+    await writer.keepPlanSealed(await view());
+    const before = record.fields[key].value;
+    mocks.viewer = "staff";
+    pins.pinKey("staff", "owner", { ...original, epoch: 1, publicKey: "remembered" });
+    await expect(writer.savePlanSection({ ...await view(), readerUids: ["owner", "staff"] }, key,
+      list(row("a", "Staff")))).rejects.toThrow("Nothing was saved");
+    expect(record.fields[key].value).toBe(before);
   });
 });

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../components/SharedComponents";
 import { accounts } from "../../services/AccountService";
 import { completePlans, observeSafetyAccess, openPlanSection, planAccessEnded, readSafetyChecklist, safetyChecklistText, safetySectionLabels, safetySections, saveField, sealedNotice, writeSafetyChecklist, type SafetyPlan } from "../../services/SafetyPlanService";
+import KeyChangeWarning from "../shared/safe_app/KeyChangeWarning";
 import { observeBrowserDocuments, openBrowserDocument, type BrowserDocument } from "../../services/MediaService";
 import { useSession } from "../../session/SessionProvider";
 import { SafeMediaViewer } from "../shared/safe_app/SafeMediaViewer";
@@ -21,6 +22,7 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
   const identity = accounts.identity;
   const [drafts, setDrafts] = useState<Record<string, { key: string; itemId: string; text: string; revision: number; baseValue: string }>>({});
   const lastAttempt = useRef<{ draftKey: string; text: string } | null>(null);
+  const retryAccepted = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -110,6 +112,7 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
       items.map((current) => current.id === itemId ? { ...current, ...change } : current),
     ), revision, baseValue);
     setDrafts((current) => {
+      if (current[`${key}:${itemId}`]?.text !== change.text) return current;
       const next = { ...current };
       delete next[`${key}:${itemId}`];
       return next;
@@ -120,12 +123,13 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
     const next = Object.entries(drafts).find(([key, draft]) =>
       lastAttempt.current?.draftKey !== key || lastAttempt.current.text !== draft.text,
     );
-    if (!next) return;
+    if (!next) { retryAccepted.current = false; return; }
     const [draftKey, draft] = next;
     const timer = window.setTimeout(() => {
+      retryAccepted.current = false;
       lastAttempt.current = { draftKey, text: draft.text };
       void session.perform(() => saveStep(draft.key, draft.itemId, { text: draft.text }, draft.revision, draft.baseValue));
-    }, 800); // Each save is one line in the owner's list, so typing is not saved letter by letter.
+    }, retryAccepted.current ? 0 : 800); // Each save is one line in the owner's list, so typing is not saved letter by letter.
     return () => window.clearTimeout(timer);
   }, [drafts, plan, session.busy]);
   const sections = [...safetySections, ...(plan.olderSections ?? [])
@@ -133,6 +137,11 @@ export default function SafetyPlanEditor({ plan, onChange, onCompleted }: Safety
   return (
     <section className="panel safety-plan-group consultation-editor">
       <h2>{plan.ticketNumber !== undefined && plan.ticketNumber >= 0 ? "Consult Ticket #" + plan.ticketNumber : "Consult Ticket"}</h2>
+      {identity && <KeyChangeWarning plan={plan} viewerUid={identity.uid} onAccepted={() => {
+        lastAttempt.current = null;
+        retryAccepted.current = true;
+        setDrafts(current => ({ ...current }));
+      }} />}
       <p className="help-note">{readOnly
         ? `Emergency read, read only until ${new Date(plan.emergencyUntil!).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. This person can see your name, your reason and each section you open.`
         : "This person can see your name and each section you open or change."}</p>

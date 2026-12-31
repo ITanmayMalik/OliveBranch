@@ -85,9 +85,13 @@ class SafetyPlanSealingTest {
         }
     }
 
+    private fun newPins() = mutableMapOf<String, String>().let { KeyPins(it::get) { uid, raw -> it[uid] = raw } }
+
     // Each instance is another device: it keeps its own switch answer and upkeep memory.
-    private fun device() = SafetyPlanSealing(
-        functions, firestore, signedIn = { viewer },
+    private fun device(
+        pins: KeyPins = newPins(),
+    ) = SafetyPlanSealing(
+        functions, firestore, signedIn = { viewer }, pins = { pins },
         keys = { keyReads++; keysets[viewer].takeIf { unlocked } },
         state = SafetyPlanSealingState(), clock = { 0L },
     )
@@ -226,7 +230,7 @@ class SafetyPlanSealingTest {
         val held = keysets.getValue("owner")
         val wrong = UnlockedAccountKeyset("owner", held.keyId, 1, held.publicKey, keysets.getValue("friend").privateKey)
         val phone = SafetyPlanSealing(
-            functions, firestore, signedIn = { viewer }, keys = { wrong },
+            functions, firestore, signedIn = { viewer }, keys = { wrong }, pins = { newPins() },
             state = SafetyPlanSealingState(), clock = { 0L },
         )
         val plan = view()
@@ -310,6 +314,33 @@ class SafetyPlanSealingTest {
             device().send(view().draft(list("a" to "Kept for $missing")), emptyMap())
             assertEquals(list("a" to "Kept for $missing"), storedValue())
         }
+    }
+
+    @Test fun aSaveIsNotSentReadableWhileAChangeWaitsAndAReaderHasNoKey() = runBlocking<Unit> {
+        start()
+        val pins = newPins()
+        val friend = keysets.getValue("friend")
+        pins.apply("owner", listOf(SealReader(
+            "friend", "earlier", 1, Base64.getEncoder().encodeToString(friend.publicKey.encoded),
+        )))
+        assigned = "staff"
+        withoutDirectory += "staff"
+
+        val result = runCatching { device(pins).send(view().draft(list("a" to "Secret")), emptyMap()) }
+
+        assertTrue(result.isFailure)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun aLockedPhoneLooksForTheKeysOnceForOneSave() = runBlocking<Unit> {
+        start()
+        device().keepSealed(view(), emptySet())
+        val draft = view().draft(list("a" to "Edited"))
+        unlocked = false
+        keyReads = 0
+
+        assertTrue(runCatching { device().send(draft, emptyMap()) }.isFailure)
+        assertEquals(1, keyReads)
     }
 
     @Test fun mergesIndependentEditsOnThisDeviceWithoutSendingReadableText() = runBlocking<Unit> {

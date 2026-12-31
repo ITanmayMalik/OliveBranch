@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="safety_key_changed_title">分享前请确认</string>
+    <string name="safety_key_changed">%1$s 的加密密钥已更改。重置密码后可能会出现这种情况。在您接受之前，新的更改不会为新密钥加密，因此对方可能无法打开。如果不确定，请先通过其他方式向对方确认。</string>
+    <string name="safety_key_accept">接受新密钥</string>
+    <string name="safety_key_own_account">您自己的账户</string>
+    <string name="safety_key_someone">可以阅读此计划的人</string>
+</resources>

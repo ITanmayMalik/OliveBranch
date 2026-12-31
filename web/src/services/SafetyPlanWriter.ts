@@ -1,6 +1,7 @@
 // Saves safety plan sections, encrypting them on this device when switched on (issue #32).
 import { accountKeysetSession, firebase } from "./AccountService";
 import { encryptionSwitches } from "./EncryptionSwitches";
+import { keyPinsRevision } from "./KeyPins";
 import { mergeChecklist } from "./SafetyChecklistMerge";
 import { openSealed } from "./SafetyPlanSeal";
 import { loadReaders, readerUids, sealedChange, sealedFor, type PlanReader } from "./SafetyPlanSealing";
@@ -44,6 +45,9 @@ async function signedIn() {
   return (await firebase()).auth.currentUser?.uid ?? "";
 }
 
+// Background conversion waits for acceptance. Explicit edits use remembered keys.
+const canConvert = (reader: PlanReader) => Boolean(reader.accountKeyset) && !reader.changed;
+
 // Opened on this device before it is uploaded, so text that cannot be read here never replaces text that can.
 async function checkedChange(ownerUid: string, key: string, text: string, readers: PlanReader[]) {
   const change = await sealedChange(ownerUid, key, text, readers);
@@ -61,7 +65,9 @@ async function readersForNewEncryption(plan: SafetyPlan): Promise<PlanReader[] |
   const viewer = await signedIn();
   if (viewer !== plan.ownerUid || !accountKeysetSession.current(viewer) || !await encryptPlansOn()) return null;
   const readers = await loadReaders(readerUids(plan));
-  return readers.every((reader) => reader.accountKeyset) ? readers : null;
+  if (readers.every(reader => reader.accountKeyset)) return readers;
+  if (readers.some(reader => reader.changed)) throw new Error("Missing encryption key. Nothing was saved.");
+  return null;
 }
 
 /**
@@ -167,11 +173,11 @@ async function keepSealed(plan: SafetyPlan): Promise<SafetyPlan | null> {
   const encrypt = await encryptPlansOn();
   if (!sealed && !encrypt) return null;
   const uids = readerUids(plan);
-  const signature = JSON.stringify([uids,
+  const signature = JSON.stringify([uids, keyPinsRevision(),
     Object.entries(plan.fields).map(([key, field]) => [key, field.revision, field.locked === true])]);
   if (signature === lastSeen) return null;
   const readers = await loadReaders(uids);
-  const convert = encrypt && readers.every((reader) => reader.accountKeyset);
+  const convert = encrypt && readers.every(canConvert);
   const changes = [];
   for (const [key, field] of Object.entries(plan.fields)) {
     if (field.locked) continue;

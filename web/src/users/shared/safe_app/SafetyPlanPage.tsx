@@ -27,6 +27,7 @@ import {
   type SafetyChecklistItem,
   type SafetyPlan as Plan,
 } from "../../../services/SafetyPlanService";
+import KeyChangeWarning from "./KeyChangeWarning";
 import { useSession } from "../../../session/SessionProvider";
 import {
   observeBrowserDocuments,
@@ -411,6 +412,12 @@ export default function SafetyPlan() {
     : undefined;
   return (
     <div className="safety-plan-web">
+      {identity && <KeyChangeWarning plan={plan} viewerUid={identity.uid} onAccepted={() => {
+        // Encrypts for the accepted key now instead of waiting for the next change.
+        if (editable && cloudMode) void keepPlanSealed(plan).then((next) => {
+          if (next && mounted.current && planRef.current === plan) setPlan(next);
+        });
+      }} />}
       {feedback && (
         <div className="status-banner status-success" role="status">
           <span>{feedback}</span>

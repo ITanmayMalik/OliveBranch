@@ -10,10 +10,23 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.olive.app.data.messaging.Friend
 import com.olive.app.security.EncryptedVault
 import com.olive.app.security.JsonVault
+import com.olive.app.security.SafetyPlanSeal
 import com.olive.app.security.child
 import kotlinx.coroutines.tasks.await
 import org.json.JSONArray
 import org.json.JSONObject
+
+/** Defaults are assembled before encryption. Never send a second, readable copy of a sealed edit. */
+internal fun withoutSealedDefaults(data: Map<String, Any>): Map<String, Any> {
+    val defaults = data["defaults"] as? Map<*, *> ?: return data
+    val changes = data["changes"] as? List<*> ?: return data
+    val sealed = changes.mapNotNull { item ->
+        val change = item as Map<*, *>
+        (change["key"] as String).takeIf { SafetyPlanSeal.isSealed(change["value"] as String) }
+    }.toSet()
+    if (sealed.isEmpty()) return data
+    return data + ("defaults" to defaults.filterKeys { it !is String || it !in sealed })
+}
 
 /**
  * Invokes a protected Firebase HTTPS callable function and parses its Map response as JSON.
@@ -27,7 +40,8 @@ internal suspend fun FirebaseFunctions.callJsonObject(
     name: String,
     data: Map<String, Any> = emptyMap(),
 ): JSONObject {
-    val result = getHttpsCallable(name).call(data).await().data as? Map<*, *>
+    val request = if (name == "safetyPlanSync") withoutSealedDefaults(data) else data
+    val result = getHttpsCallable(name).call(request).await().data as? Map<*, *>
         ?: error("Invalid response")
     return JSONObject(result)
 }

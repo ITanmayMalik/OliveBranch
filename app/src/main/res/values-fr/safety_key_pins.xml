@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="safety_key_changed_title">Vérifiez avant de partager</string>
+    <string name="safety_key_changed">La clé de chiffrement de %1$s a changé. Cela peut arriver après la réinitialisation d’un mot de passe. Tant que vous ne l’acceptez pas, les nouvelles modifications ne sont pas chiffrées pour la nouvelle clé : elles risquent de ne pas pouvoir être ouvertes avec elle. En cas de doute, vérifiez d’abord par un autre moyen.</string>
+    <string name="safety_key_accept">Accepter la nouvelle clé</string>
+    <string name="safety_key_own_account">votre propre compte</string>
+    <string name="safety_key_someone">une personne qui peut lire ce plan</string>
+</resources>

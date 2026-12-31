@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="safety_key_changed_title">تحقّق قبل المشاركة</string>
+    <string name="safety_key_changed">تغيّر مفتاح التشفير الخاص بـ %1$s. قد يحدث هذا بعد إعادة تعيين كلمة المرور. إلى أن تقبله، لن تُشفَّر التغييرات الجديدة للمفتاح الجديد، لذا قد لا يمكن فتحها به. إذا لم تكن متأكدًا، فتحقّق أولًا بطريقة أخرى.</string>
+    <string name="safety_key_accept">قبول المفتاح الجديد</string>
+    <string name="safety_key_own_account">حسابك</string>
+    <string name="safety_key_someone">شخص يمكنه قراءة هذه الخطة</string>
+</resources>

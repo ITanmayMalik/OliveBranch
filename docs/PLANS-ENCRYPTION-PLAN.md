@@ -2,7 +2,7 @@
 
 Goal (owner decision): the server cannot read safety plans or the private parts of profiles, including the abuser's name and the home address. Locations stay readable so SOS and staff maps keep working.
 
-Status: safety-plan readers and writers with verified conversion and cleanup, the plan copy sent with SOS, and profile encryption, all behind switches. **Safety plans stay readable by the server until `encryptPlans` is switched on, and profiles until `encryptProfiles` is.** The Android code builds and its related unit tests run on a development computer. Nothing has been tried on a real phone or browser against a deployed server, and nothing is deployed.
+Status: safety-plan readers and writers with verified conversion and cleanup, the plan copy sent with SOS, and profile encryption, all behind switches, and public key pinning, which has no switch. **Safety plans stay readable by the server until `encryptPlans` is switched on, and profiles until `encryptProfiles` is.** The Android code builds and its related unit tests run on a development computer. Nothing has been tried on a real phone or browser against a deployed server, and nothing is deployed.
 
 ## Owner decisions
 
@@ -29,6 +29,22 @@ SOS must never wait for or fail because of encryption or sharing. Readable copie
 - Plan conversion: the server keeps the readable text in `safetyPlanReadableCopies` until the owner's device has opened the encrypted copy. It is removed 30 days later only with `cleanupReadable` and `refuseReadable` on. With `refuseReadable` on, readable text is also refused for new sections of an encrypted plan.
 
 Deploy order: Functions, then Android, then web.
+
+## Public key pinning
+
+`KeyPins.ts` and `KeyPins.kt`. Each device remembers, per signed-in account, the public account key of every reader the first time a plan section or SOS copy is encrypted for it. A different public key shows a warning inside the safety plan screen only, with a button to accept it. Password reset makes new keys, so a change is often legitimate.
+
+Until the new key is accepted:
+
+- Plan writes and re-wrapping use the remembered key, never the new one. That reader may not be able to open new changes.
+- The background upkeep does not convert readable sections. A save the person makes still encrypts, with the remembered key; it is never sent readable because a change is pending. If a reader also has no account key, that save fails and the edit stays on the device.
+- Staff cannot save encrypted text when the plan owner's key is the one that changed, because the owner might not be able to open it.
+- A wrapper another device already made for the accepted key is not undone.
+- **The SOS copy goes to the keys the server gives, including a changed one.** It is never delayed or blocked. The change is recorded and shown later.
+
+A new key of one's own that is already unlocked on the device is accepted without asking.
+
+Limits: a new device or cleared storage trusts what it sees first. The server also chooses who the readers and SOS recipients are, which pinning does not check. Chat, file and profile keys are not pinned. The website warning is in English only, like the rest of the website.
 
 ## Server switches
 
@@ -79,17 +95,15 @@ Android (`SafetyPlanSealing.kt`) does all of these steps: it opens each sealed v
 
 ## Choices made until the owner says otherwise
 
-- Recipient public keys are taken from the server as they are. Pinning a known key and warning on a change is not built.
 - Plan owner and safe contact display names and usernames stay readable.
 - An account without password recovery stays on readable data.
 
 ## Not built
 
-1. Public key pinning, with a warning when a key changes.
-2. A section encrypted while saving an edit is not confirmed until it is written again, so its readable copy is kept and never removed. This errs towards keeping text.
-3. Re-wrapping needs the owner to open the plan. Until then a newly assigned staff member sees the section as locked, and a removed reader keeps the old key.
-4. A proposal waiting beside a section is not wrapped again when readers change.
-5. Old object versions, backups and soft-deleted copies of plans and profiles are not removed by the cleanup.
+1. A section encrypted while saving an edit is not confirmed until it is written again, so its readable copy is kept and never removed. This errs towards keeping text.
+2. Re-wrapping needs the owner to open the plan. Until then a newly assigned staff member sees the section as locked, and a removed reader keeps the old key.
+3. A proposal waiting beside a section is not wrapped again when readers change.
+4. Old object versions, backups and soft-deleted copies of plans and profiles are not removed by the cleanup.
 
 ## Who reads safety plans today
 
@@ -169,6 +183,5 @@ After a waiting period with confirmed recovery and reads on the new format, remo
 
 ## Still open
 
-- Must a substituted public key be detected, or is it enough that stored data is unreadable?
 - Offer a printed recovery code?
 - Bucket versioning and soft-delete settings.

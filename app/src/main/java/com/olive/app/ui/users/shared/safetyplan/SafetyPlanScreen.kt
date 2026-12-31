@@ -325,6 +325,7 @@ internal fun SafetyPlanScreen(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = OliveSpace.lg),
                 ) {
+                    plan?.let { KeyChangeWarning(it, viewerUid) }
                     SafetyPlanSegmentedTabs(
                         backup = backup,
                         primaryComplete = !oneSection && completionByPlan.getValue("primary").complete,

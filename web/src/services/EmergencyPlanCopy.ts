@@ -2,6 +2,7 @@
 // Android writes and reads the same format in EmergencyPlanCopy.kt.
 import { doc, getDocFromServer } from "firebase/firestore";
 import { accountKeysetSession, firebase } from "./AccountService";
+import { noteRecipientKeys } from "./KeyPins";
 import { isSealed, openSealed, sealText } from "./SafetyPlanSeal";
 import type { EmergencyAdminRecipient } from "./MediaService";
 
@@ -46,6 +47,7 @@ export async function shareEmergencyPlanCopy(
   const rows = (name: string) => Object.entries((snapshot.data()[name] ?? {}) as Record<string, { value?: unknown }>);
   for (const [key, field] of rows("fields")) await readInto(copy.fields, key, field?.value);
   for (const [key, proposal] of rows("pendingConflicts")) await readInto(copy.conflicts, key, proposal?.value);
+  noteRecipientKeys(uid, recipients);
   const value = await sealText(uid, sectionName(emergencyId), JSON.stringify(copy), recipients);
   const complete = copy.locked.length === 0;
   const result = await call<{ saved?: boolean }>("emergencyPlanShare", { id: emergencyId, value, complete });
