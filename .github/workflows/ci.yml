@@ -1,8 +1,9 @@
 name: CI
 
 on:
-  # if every push did the tests it will eat up our github action minutes really quickly
-  #push:
+  # Standard runners are free while the repository is public.
+  push:
+    branches: [main, "fix/**"]
   pull_request:
 
 permissions:
@@ -151,7 +152,6 @@ jobs:
 
   android-build-and-lint:
     name: Android build, UI-test APK, lint, and architecture
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -173,7 +173,6 @@ jobs:
 
   web-browser:
     name: Web production build, browser, and accessibility tests
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -203,7 +202,6 @@ jobs:
 
   functions-audit:
     name: Cloud Functions production dependency audit
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -222,7 +220,6 @@ jobs:
 
   firebase-rules:
     name: Firebase rules emulator tests
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     defaults:
       run:
