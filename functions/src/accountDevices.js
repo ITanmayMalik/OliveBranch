@@ -77,8 +77,10 @@ async function ensureBaseline(uid, joiningKey = "") {
 }
 
 // Records one sign-in and links it to the chat key and push registrations of the same device.
-async function recordLogin(uid, deviceId, platform, details) {
+// `hasEarlierKey` is only asked for a new device. noticeDue says that the account still has to be warned about it.
+async function recordLogin(uid, deviceId, platform, details, hasEarlierKey = async () => false) {
   await ensureBaseline(uid);
+  const earlierKey = !(await logins(uid).doc(deviceId).get()).exists && await hasEarlierKey();
   return db.runTransaction(async (transaction) => {
     const signIns = (await transaction.get(logins(uid))).docs;
     const chatKeys = (await transaction.get(keys(uid))).docs;
@@ -96,12 +98,13 @@ async function recordLogin(uid, deviceId, platform, details) {
     if (linkedKey && isNew(linkedKey) && status === "known" && !linkedKey.get("mismatch")) {
       transaction.set(linkedKey.ref, {status: "known"}, {merge: true});
     }
+    const noticeDue = current ? current.get("noticeDue") === true : others.length > 0 || earlierKey;
     transaction.set(logins(uid).doc(deviceId), {
       uid, deviceId, platform, status, ...link,
       lastSeenAt: FieldValue.serverTimestamp(),
-      ...(current ? {} : {firstSeenAt: FieldValue.serverTimestamp()}),
+      ...(current ? {} : {firstSeenAt: FieldValue.serverTimestamp(), ...(noticeDue ? {noticeDue} : {})}),
     }, {merge: true});
-    return {knownDevice: Boolean(current), priorDeviceCount: others.length};
+    return {knownDevice: Boolean(current), noticeDue};
   });
 }
 

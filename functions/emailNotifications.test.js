@@ -650,3 +650,46 @@ test("one recipient who cannot be reached does not hold back the others", async 
   }), /SMTP down/);
   assert.deepEqual(f.sent.map(({ mail }) => mail.to), ["u2@example.com"]);
 });
+
+test("a new-device notice that failed or was cut off is sent by the next report", async () => {
+  for (const crashed of [false, true]) {
+    const f = createEmailFixture();
+    seedAccount(f, "u1", "USER", { email: "u1@example.com", consent: true });
+    f.setCaller({ uid: "u1", role: "USER" });
+    const signIn = (deviceId) => f.notifications.recordDeviceSignIn({ auth: { uid: "u1" }, data: { deviceId, platform: "APP" } });
+    await signIn("android_device_00001");
+    const location = "accountLoginDevices/u1/devices/android_device_00002";
+    failFor(f, "u1@example.com");
+    assert.equal((await signIn("android_device_00002")).alerted, false);
+    // A run that stopped after recording the sign-in leaves only the device record.
+    if (crashed) assert.equal(f.records.get(location).noticeDue, true);
+    failFor(f, "");
+    assert.equal((await signIn("android_device_00002")).alerted, true);
+    assert.equal(f.records.get(location).noticeDue, undefined);
+    assert.equal((await signIn("android_device_00002")).alerted, false);
+    assert.equal(f.sent.length, 1);
+  }
+});
+
+test("reports of one new device that arrive together all succeed and warn once", async () => {
+  const f = createEmailFixture();
+  seedAccount(f, "u1", "USER", { email: "u1@example.com", consent: true });
+  f.setCaller({ uid: "u1", role: "USER" });
+  const signIn = (deviceId) => f.notifications.recordDeviceSignIn({ auth: { uid: "u1" }, data: { deviceId, platform: "APP" } });
+  await signIn("android_device_00001");
+  const results = await Promise.all([1, 2, 3].map(() => signIn("android_device_00002")));
+  assert.deepEqual(results.map((result) => result.recorded), [true, true, true]);
+  assert.equal(f.sent.length, 1);
+});
+
+test("a device's own chat key is not taken for an earlier device", async () => {
+  const f = createEmailFixture();
+  seedAccount(f, "u1", "USER", { username: "olive_user_1", email: "u1@example.com", consent: true });
+  f.records.set("messageDirectory/olive_user_1/devices/chat_key_000000001", { uid: "u1" });
+  f.setCaller({ uid: "u1", role: "USER" });
+  const result = await f.notifications.recordDeviceSignIn({
+    auth: { uid: "u1" },
+    data: { deviceId: "web_browser_00000001", platform: "WEB", messageDeviceId: "chat_key_000000001" },
+  });
+  assert.equal(result.alerted, false);
+});

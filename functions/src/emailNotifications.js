@@ -6,7 +6,7 @@ const { auth, db, FieldValue } = require("./firebaseAdminClient");
 const { roleFromUser, text } = require("./accountPolicy");
 const { listEveryUser, readProfile } = require("./accountStorage");
 const {usernameOrBlank} = require("./accountUsername");
-const { requireCurrentSession } = require("./accountSessions");
+const { deviceAccount, requireCurrentSession } = require("./accountSessions");
 const { _test: { deviceDetails, recordLogin } } = require("./accountDevices");
 const {
   EMAIL_SECRETS,
@@ -501,45 +501,53 @@ async function handleRecordDeviceSignIn(request) {
     throw new HttpsError("permission-denied", "Account disabled.");
   }
   const role = roleFromUser(user);
-  const {knownDevice, priorDeviceCount} = await recordLogin(uid, deviceId, rawPlatform, deviceDetails(request.data));
-
-  let hadPriorDevices = priorDeviceCount > 0;
-  // A new account publishes its own first chat key around now, which must not look like an earlier device.
-  const justCreated = runtime.now() - Date.parse(user.metadata?.creationTime) < NEW_ACCOUNT_MS;
-  if (!hadPriorDevices && !knownDevice && !justCreated) {
+  const details = deviceDetails(request.data);
+  // Asked only for a device that is not on record yet: does an older chat key show an earlier device?
+  const hasEarlierKey = async () => {
+    // A new account publishes its own first chat key around now, which must not look like an earlier device.
+    if (runtime.now() - Date.parse(user.metadata?.creationTime) < NEW_ACCOUNT_MS) return false;
     const username = await lookupUsername(uid);
-    if (username) {
-      const legacyDevices = await db
-        .collection("messageDirectory")
-        .doc(username)
-        .collection("devices")
-        .limit(2)
-        .get()
-        .catch(() => null);
-      if (legacyDevices?.docs?.some((doc) => doc.id !== deviceId)) {
-        hadPriorDevices = true;
-      }
-    }
-  }
+    if (!username) return false;
+    const chatKeys = await db
+      .collection("messageDirectory")
+      .doc(username)
+      .collection("devices")
+      .limit(2)
+      .get()
+      .catch(() => null);
+    // Chat keys are named differently from sign-ins, so this device's own key is left out by its own name.
+    return Boolean(chatKeys?.docs?.some((doc) => doc.id !== deviceId && doc.id !== details.messageDeviceId));
+  };
+  const {knownDevice, noticeDue} = await recordLogin(uid, deviceId, rawPlatform, details, hasEarlierKey);
 
   let alerted = false;
-  // A device already on record is only warned about again when its first notice never finished sending.
+  // noticeDue is saved with the sign-in and stays until the warning was sent, so a failure or a crash only delays it.
   const noticeKey = `new-device-signin:${uid}:${deviceId}`;
-  if (role === "USER" && (knownDevice ? await hasUnfinishedSend(noticeKey) : hadPriorDevices)) {
-    const recipient = await resolveEmailRecipient(uid, ["USER"], { essential: true });
-    if (recipient) {
-      // The email never says which device or when: another person may read the inbox. The open app shows that.
-      const mail = buildEmail({
-        subject: "Olive Branch: Sign-in notice",
-        heading: "Sign-in notice",
-        paragraphs: SIGN_IN_NOTICE,
-      });
-      const delivery = await sendEmailOnce(
-        noticeKey,
-        { uid, eventType: "cross_device_signin" },
-        { to: recipient.email, ...mail },
-      );
-      alerted = delivery.sent === true;
+  if (role === "USER" && (noticeDue || (knownDevice && await hasUnfinishedSend(noticeKey)))) {
+    try {
+      const recipient = await resolveEmailRecipient(uid, ["USER"], { essential: true });
+      let delivery = null;
+      if (recipient) {
+        // The email never says which device or when: another person may read the inbox. The open app shows that.
+        const mail = buildEmail({
+          subject: "Olive Branch: Sign-in notice",
+          heading: "Sign-in notice",
+          paragraphs: SIGN_IN_NOTICE,
+        });
+        delivery = await sendEmailOnce(
+          noticeKey,
+          { uid, eventType: "cross_device_signin" },
+          { to: recipient.email, ...mail },
+        );
+        alerted = delivery.sent === true;
+      }
+      if (noticeDue && (!delivery || delivery.sent || delivery.reason === "duplicate")) {
+        // update, so that a device removed in the meantime is not brought back.
+        await deviceAccount(uid).collection("devices").doc(deviceId).update({ noticeDue: FieldValue.delete() });
+      }
+    } catch (error) {
+      // The sign-in is recorded. Another report may be sending right now, and the next one tries again.
+      console.warn(JSON.stringify({ event: "sign_in_notice_delayed", code: error?.code || error?.name || "unknown" }));
     }
   }
 
