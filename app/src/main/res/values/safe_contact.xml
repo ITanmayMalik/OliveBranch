@@ -9,7 +9,7 @@
     <string name="safe_contact_shared_user">Connected user</string>
     <string name="safe_contact_view_shared_plan">View shared plan</string>
     <string name="safety_share_safe_contacts">Share with safe contacts</string>
-    <string name="safety_share_safe_contacts_help">You can remove a Safe Contact at any time. Assigned staff and administrators can open the plan too. Another administrator can read it during an emergency by giving a reason. Each time staff or an administrator opens it, it is listed under “See who opened this plan”.</string>
+    <string name="safety_share_safe_contacts_help">You can remove a Safe Contact at any time. Assigned staff and administrators can open the plan too. During an SOS emergency, another administrator may also read it, from a copy your device sends or after giving a reason. Each time staff or an administrator opens it, it is listed under “See who opened this plan”.</string>
     <string name="safety_save_sharing">Save sharing access</string>
     <string name="documents_storage_help">Keep photos, videos and important documents together.</string>
     <string name="documents_add">Upload a file</string>

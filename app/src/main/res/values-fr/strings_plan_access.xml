@@ -2,7 +2,7 @@
 <resources>
     <string name="plan_access_open">Voir qui a ouvert ce plan</string>
     <string name="plan_access_title">Qui a ouvert ce plan</string>
-    <string name="plan_access_who">Seuls les contacts sûrs que vous approuvez peuvent ouvrir ce plan. Le personnel et les administrateurs affectés à votre consultation peuvent l’ouvrir et le modifier. Un autre administrateur peut le lire pendant une urgence en donnant une raison.</string>
+    <string name="plan_access_who">Seuls les contacts sûrs que vous approuvez peuvent ouvrir ce plan. Le personnel et les administrateurs affectés à votre consultation peuvent l’ouvrir et le modifier. Pendant une urgence SOS, un autre administrateur peut aussi le lire : soit une copie que votre appareil envoie avec l’alerte, soit le plan lui-même après avoir donné une raison.</string>
     <string name="plan_access_intro">Chaque fois que le personnel ou un administrateur a ouvert ou modifié votre plan. Les contacts sûrs ne sont pas indiqués. Personne ne peut modifier cette liste.</string>
     <string name="plan_access_empty">Aucun membre du personnel ni administrateur n’est indiqué comme ayant ouvert ce plan.</string>
     <string name="plan_access_load_error">Impossible de charger la liste. Vérifiez votre connexion.</string>

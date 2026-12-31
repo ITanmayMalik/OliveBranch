@@ -9,7 +9,7 @@
     <string name="safe_contact_shared_user">已连接用户</string>
     <string name="safe_contact_view_shared_plan">查看共享计划</string>
     <string name="safety_share_safe_contacts">与安全联系人分享</string>
-    <string name="safety_share_safe_contacts_help">您可以随时移除安全联系人。分配给您的工作人员和管理员也可以打开计划。其他管理员在紧急情况下说明原因后可以阅读。工作人员或管理员每次打开都会列在“查看谁打开过此计划”中。</string>
+    <string name="safety_share_safe_contacts_help">您可以随时移除安全联系人。分配给您的工作人员和管理员也可以打开计划。在 SOS 紧急情况下，其他管理员也可能通过您的设备发送的副本或在说明原因后阅读。工作人员或管理员每次打开都会列在“查看谁打开过此计划”中。</string>
     <string name="safety_save_sharing">保存分享权限</string>
     <string name="documents_storage_help">集中保存照片、视频和重要文档。</string>
     <string name="documents_add">上传文件</string>
