@@ -41,6 +41,11 @@ function withoutNames(plan) {
   return {...plan, ownerName: "", safeContactNames: {}};
 }
 
+function readerUids(plan) {
+  const assigned = plan.consultationRequested === true ? [plan.staffUid, plan.adminUid] : [];
+  return [...new Set([plan.ownerUid, ...(plan.safeContactUids || []), ...assigned].filter(Boolean))];
+}
+
 // Keeps only the requested sections, so nobody receives a section that the log does not name.
 function planSections(plan, sections, {named = false} = {}) {
   const only = (values) => Object.fromEntries(Object.entries(values || {}).filter(([key]) => sections.includes(key)));
@@ -53,6 +58,8 @@ function planSections(plan, sections, {named = false} = {}) {
     ticketNumber: Number.isSafeInteger(plan.ticketNumber) ? plan.ticketNumber : -1,
     plansCompletedAt: plan.plansCompletedAt || 0, updatedAt: plan.updatedAt || 0,
     safeContactUids: [], safeContactNames: {},
+    // Whose account keys an edit of an encrypted section must be wrapped for. Account IDs only, without names.
+    readerUids: readerUids(plan),
     fields: only(plan.fields), pendingConflicts: only(plan.pendingConflicts),
     resolvedConflicts: only(plan.resolvedConflicts),
   };
